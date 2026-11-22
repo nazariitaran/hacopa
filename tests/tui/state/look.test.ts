@@ -3,7 +3,8 @@ import { writeFileSync } from "node:fs";
 import { ICONS } from "../../../src/core/icons.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
-import { setProjectSetting, setUserSetting } from "../../../src/service/settings.ts";
+import { setProjectSetting } from "../../../src/service/settings.ts";
+import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { settingsPath } from "../../../src/store/paths.ts";
 import { closeHandles, loadedApp, logLines } from "./helpers.ts";
 

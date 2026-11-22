@@ -12,9 +12,10 @@ import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts
 import type { Logger } from "../../log/logger.ts";
 import type { ProjectHandle } from "../../service/projects.ts";
 import { checkProjectSchema } from "../../service/schema.ts";
-import { listProjectSettings, userSettings } from "../../service/settings.ts";
+import { listProjectSettings } from "../../service/settings.ts";
 import { listStatuses } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
+import { userSettings } from "../../service/user-settings.ts";
 
 export type ScreenKind = "tickets" | "docs";
 

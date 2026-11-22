@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createProject, openProject, resolveProject } from "../../src/service/projects.ts";
-import {
-  effectiveTheme,
-  setProjectSetting,
-  setUserSetting,
-  userLogLevel,
-  userSettings,
-} from "../../src/service/settings.ts";
+import { effectiveTheme, setProjectSetting } from "../../src/service/settings.ts";
+import { setUserSetting, userLogLevel, userSettings } from "../../src/service/user-settings.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 
 async function withHandle(

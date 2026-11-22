@@ -7,7 +7,7 @@ import { LIGHT } from "../../src/core/themes/light.ts";
 import { THEMES } from "../../src/core/themes/registry.ts";
 import type { Theme } from "../../src/core/themes/tokens.ts";
 import { createLogger } from "../../src/log/logger.ts";
-import { setUserSetting } from "../../src/service/settings.ts";
+import { setUserSetting } from "../../src/service/user-settings.ts";
 import { RootFrame } from "../../src/tui/root-frame.tsx";
 import { createAppStore } from "../../src/tui/state/app-state.ts";
 import {
