@@ -57,5 +57,5 @@ export function logKeyBindingProblems(log: Logger, problems: readonly KeyBinding
 
 /** Shows the key bindings' notice, unless opening the project left one of its own. */
 export function showKeyBindingNotice(app: AppStore, notice: string | null): void {
-  if (notice !== null && app.getState().notice === null) app.actions.showNotice(notice);
+  if (notice !== null && app.getState().notice === null) app.actions.showNotice(notice, "error");
 }

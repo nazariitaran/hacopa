@@ -1,12 +1,13 @@
 import type { CliRenderer } from "@opentui/core";
 import type { KeyBindings } from "../../core/settings.ts";
 import { type CommandName, commandName } from "../../log/logger.ts";
+import type { AppClipboard } from "../editing/clipboard.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { type AppKeymap, modModifier } from "./keymap.ts";
 
-export type LayerKind = "global" | "page" | "overlay" | "field";
+export type LayerKind = "global" | "stack" | "page" | "overlay" | "field";
 /** One set of commands; keys may clash only across layers, never inside one. */
-export type LayerId = "global" | `${"page" | "overlay" | "field"}:${string}`;
+export type LayerId = "global" | "stack" | `${"page" | "overlay" | "field"}:${string}`;
 
 /** What a command's handler reaches. */
 export interface CommandContext {
@@ -14,6 +15,7 @@ export interface CommandContext {
   /** The app state, once it has opened after the first frame. */
   app(): AppStore | undefined;
   quit(): void;
+  readonly clipboard: AppClipboard;
 }
 
 export interface CommandSpec {
@@ -22,7 +24,8 @@ export interface CommandSpec {
   readonly layer: LayerId;
   /** The default keys. A `mod+` key on a letter is bound with `ctrl+` too. */
   readonly keys: readonly string[];
-  run(context: CommandContext): void;
+  /** Returns `false` when it had nothing to do: the key goes on to the next binding. */
+  run(context: CommandContext): unknown;
 }
 
 export type KeyBindingProblem =
@@ -55,7 +58,7 @@ const COMMAND_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
 export function isCommandId(id: string): boolean {
   return COMMAND_ID.test(id);
 }
-const LAYER_ID = /^(global|(page|overlay|field):[a-z][a-z0-9-]*)$/;
+const LAYER_ID = /^(global|stack|(page|overlay|field):[a-z][a-z0-9-]*)$/;
 
 function definitionError(message: string): Error {
   return new Error(`command registry: ${message}`);

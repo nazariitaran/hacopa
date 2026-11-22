@@ -1,0 +1,44 @@
+import type { ReactNode } from "react";
+import { layerKind } from "../commands/registry.ts";
+import type { ScreenKind } from "../state/app-state.ts";
+import { useColours } from "../theme.tsx";
+import { Text } from "../widgets/text.tsx";
+
+export interface ScreenDefinition {
+  readonly title: string;
+  /**
+   * The screen's command layer, active only while it is on top. A `page:` screen covers the page
+   * area; an `overlay:` screen is drawn over the screen below, which shows around it.
+   */
+  readonly layer: `page:${string}` | `overlay:${string}`;
+  /** A page with a tab in the header. */
+  readonly tab?: boolean;
+  readonly Component: () => ReactNode;
+}
+
+/** What each kind of screen on the stack draws. */
+export type ScreenSet = { readonly [K in ScreenKind]: ScreenDefinition };
+
+export function isOverlay(definition: ScreenDefinition): boolean {
+  return layerKind(definition.layer) === "overlay";
+}
+
+function Placeholder({ title }: { title: string }) {
+  const colours = useColours();
+  return <Text fg={colours.mutedText}>{title}</Text>;
+}
+
+export const APP_SCREENS: ScreenSet = {
+  tickets: {
+    title: "Tickets",
+    layer: "page:tickets",
+    tab: true,
+    Component: () => <Placeholder title="Tickets" />,
+  },
+  docs: {
+    title: "Docs",
+    layer: "page:docs",
+    tab: true,
+    Component: () => <Placeholder title="Docs" />,
+  },
+};

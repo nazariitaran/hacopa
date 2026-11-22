@@ -11,6 +11,7 @@ import { testRender } from "@opentui/react/test-utils";
 import { act, createElement, type ReactNode } from "react";
 import { ICONS } from "../../src/core/icons.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
+import { type AppClipboard, appClipboard } from "../../src/tui/editing/clipboard.ts";
 import { createLookStore, type Look, LookProvider } from "../../src/tui/theme.tsx";
 
 export const DARK_LOOK: Look = { theme: DARK, icons: ICONS.unicode };
@@ -23,20 +24,42 @@ export function withLook(node: ReactNode, look: Look = DARK_LOOK): ReactNode {
 
 export interface MemoryClipboard {
   clipboard: ClipboardService;
+  /** The app's clipboard over the same host and terminal, as a command context holds it. */
+  appClipboard: AppClipboard;
   /** What the fake host clipboard holds. */
   hostText(): string | null;
+  /** Puts text on the fake host clipboard, as another program's copy would. */
+  setHostText(text: string): void;
+  /** How many times the fake host clipboard was read. */
+  hostReads(): number;
+  /** Holds every host read until the returned function is called. */
+  holdReads(): () => void;
   /** What was sent to the fake terminal, as OSC 52 would be. */
   terminalWrites: string[];
 }
 
+export interface MemoryClipboardOptions {
+  /** The terminal adapter reports a remote session. */
+  readonly remote?: boolean;
+  /** Every host read and write fails, and the terminal write fails too. */
+  readonly failing?: boolean;
+}
+
 /** `createClipboard()` over a host and a terminal that only remember what they were given. */
-export function memoryClipboard(remote = false): MemoryClipboard {
+export function memoryClipboard(options: MemoryClipboardOptions = {}): MemoryClipboard {
+  const { remote = false, failing = false } = options;
   const encoder = new TextEncoder();
+  const failure = { status: "failed", error: new Error("the fake clipboard fails") } as const;
   let stored: string | null = null;
+  let reads = 0;
+  let held: Promise<void> | undefined;
   const terminalWrites: string[] = [];
   const host: HostClipboardService = {
     maxWriteBytes: 1 << 20,
     async read(): Promise<ClipboardReadResult> {
+      reads++;
+      await held;
+      if (failing) return failure;
       if (stored === null) return { status: "empty" };
       return {
         status: "read",
@@ -44,6 +67,7 @@ export function memoryClipboard(remote = false): MemoryClipboard {
       };
     },
     async writeText(text) {
+      if (failing) return failure;
       stored = text;
       return { status: "written" };
     },
@@ -56,6 +80,7 @@ export function memoryClipboard(remote = false): MemoryClipboard {
   const terminal: TerminalClipboardAdapter = {
     remote,
     writeText(text) {
+      if (failing) return { status: "local-failure", capability: "supported" };
       terminalWrites.push(text);
       return { status: "attempted", capability: "supported" };
     },
@@ -63,7 +88,27 @@ export function memoryClipboard(remote = false): MemoryClipboard {
       return { status: "attempted", capability: "supported" };
     },
   };
-  return { clipboard: createClipboard({ host, terminal }), hostText: () => stored, terminalWrites };
+  const clipboard = createClipboard({ host, terminal });
+  return {
+    clipboard,
+    appClipboard: appClipboard(terminal, () => clipboard),
+    hostText: () => stored,
+    setHostText: (text) => {
+      stored = text;
+    },
+    hostReads: () => reads,
+    holdReads() {
+      let release = () => {};
+      held = new Promise((resolve) => {
+        release = () => {
+          held = undefined;
+          resolve();
+        };
+      });
+      return release;
+    },
+    terminalWrites,
+  };
 }
 
 export interface Mounted extends TestRendererSetup, MemoryClipboard {}

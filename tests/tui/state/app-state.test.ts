@@ -34,6 +34,7 @@ describe("the app state", () => {
       project: null,
       screens: [],
       notice: null,
+      noticeKind: "info",
       readOnly: false,
       theme: DARK,
       icons: ICONS.unicode,
@@ -90,6 +91,29 @@ describe("the screen stack", () => {
     const top = app.actions.replaceScreen("docs");
     expect(app.getState().screens).toEqual([top]);
   });
+
+  test("showing a page keeps the page of that kind at the bottom and closes what is over it", () => {
+    const app = emptyApp();
+    const tickets = app.actions.pushScreen("tickets");
+    app.actions.pushScreen("docs");
+    app.actions.pushScreen("docs");
+    app.actions.showPage("tickets");
+    expect(app.getState().screens).toEqual([tickets]);
+    const before = app.getState();
+    app.actions.showPage("tickets");
+    expect(app.getState()).toBe(before);
+  });
+
+  test("showing another page, or one on an empty stack, makes it the only screen", () => {
+    const app = emptyApp();
+    app.actions.showPage("docs");
+    const [docs] = app.getState().screens;
+    expect(app.getState().screens).toEqual([{ id: docs?.id ?? 0, kind: "docs" }]);
+    app.actions.pushScreen("tickets");
+    app.actions.showPage("tickets");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(app.getState().screens[0]?.id).not.toBe(docs?.id);
+  });
 });
 
 describe("the notice line", () => {
@@ -100,6 +124,22 @@ describe("the notice line", () => {
     expect(app.getState().notice).toBe("second");
     app.actions.clearNotice();
     expect(app.getState().notice).toBeNull();
+  });
+
+  test("a notice is info unless it is shown as an error, and clearing makes it info again", () => {
+    const app = emptyApp();
+    app.actions.showNotice("saved");
+    expect(app.getState().noticeKind).toBe("info");
+    app.actions.showNotice("it failed", "error");
+    expect(app.getState().noticeKind).toBe("error");
+    app.actions.clearNotice();
+    expect(app.getState()).toMatchObject({ notice: null, noticeKind: "info" });
+  });
+
+  test("a refused write is an error notice", async () => {
+    const app = emptyApp();
+    await app.actions.createTicket({ title: "x" });
+    expect(app.getState()).toMatchObject({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
   });
 });
 
@@ -244,6 +284,7 @@ describe("a failing service call", () => {
     });
     expect(result).toBeUndefined();
     expect(app.getState().notice).toBe("a ticket title cannot contain a control character");
+    expect(app.getState().noticeKind).toBe("error");
     expect(app.getState().readOnly).toBe(false);
     expect(logLines(logText())).toMatchObject([
       { level: "error", event: "tui.error", code: "validation" },

@@ -61,6 +61,35 @@ describe("the registry", () => {
           "layer": "global",
           "title": "Refresh",
         },
+        {
+          "id": "page.tickets",
+          "keys": [],
+          "layer": "global",
+          "title": "Tickets",
+        },
+        {
+          "id": "page.docs",
+          "keys": [],
+          "layer": "global",
+          "title": "Docs",
+        },
+        {
+          "id": "selection.copy",
+          "keys": [
+            "super+c",
+            "ctrl+c",
+          ],
+          "layer": "page:selection",
+          "title": "Copy",
+        },
+        {
+          "id": "screen.back",
+          "keys": [
+            "escape",
+          ],
+          "layer": "stack",
+          "title": "Back",
+        },
       ]
     `);
   });
@@ -70,6 +99,10 @@ describe("the registry", () => {
     expect(listed(keymap).map(({ id, keys }) => ({ id, keys }))).toEqual([
       { id: "app.quit", keys: ["q", "ctrl+c"] },
       { id: "app.refresh", keys: ["ctrl+r"] },
+      { id: "page.tickets", keys: [] },
+      { id: "page.docs", keys: [] },
+      { id: "selection.copy", keys: ["ctrl+c"] },
+      { id: "screen.back", keys: ["escape"] },
     ]);
   });
 

@@ -14,6 +14,7 @@ import {
 /** A higher layer takes a key first. */
 export const LAYER_PRIORITY: Record<LayerKind, number> = {
   global: 0,
+  stack: 5,
   page: 10,
   overlay: 20,
   field: 30,
@@ -31,6 +32,11 @@ function useCommands(): Commands {
   if (commands === null)
     throw new Error("no command registry: wrap the tree in <CommandsProvider>");
   return commands;
+}
+
+/** What the commands' handlers reach, for a component that acts as one. */
+export function useCommandContext(): CommandContext {
+  return useCommands().context;
 }
 
 /** False while a field has focus, so typed letters reach the field; it tells the footer when it flips. */
@@ -98,9 +104,7 @@ export function useCommandLayer(
         name: spec.id,
         title: spec.title,
         layer,
-        run: () => {
-          spec.run(context);
-        },
+        run: () => (spec.run(context) === false ? false : undefined),
       })),
       bindings: specs.flatMap((spec) =>
         registry.keysOf(spec.id).map((key) => ({ key, cmd: spec.id })),

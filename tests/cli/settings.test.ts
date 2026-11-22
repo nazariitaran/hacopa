@@ -112,6 +112,12 @@ describe("settings list --json", () => {
           },
           {
             "isDefault": true,
+            "key": "editingKeys",
+            "scope": "user",
+            "value": "platform",
+          },
+          {
+            "isDefault": true,
             "key": "name",
             "scope": "user",
             "value": null,
@@ -181,6 +187,12 @@ describe("settings list --json", () => {
             "key": "keyBindings",
             "scope": "user",
             "value": {},
+          },
+          {
+            "isDefault": true,
+            "key": "editingKeys",
+            "scope": "user",
+            "value": "platform",
           },
           {
             "isDefault": true,
@@ -381,13 +393,14 @@ describe("settings get --json", () => {
                   "theme",
                   "icons",
                   "keyBindings",
+                  "editingKeys",
                   "name",
                   "logLevel",
                   "agentIntegration",
                 ],
               },
             },
-            "message": "there is no setting "view"; the user settings: theme, icons, keyBindings, name, logLevel, agentIntegration; the project settings: name, startupPage, theme",
+            "message": "there is no setting "view"; the user settings: theme, icons, keyBindings, editingKeys, name, logLevel, agentIntegration; the project settings: name, startupPage, theme",
           },
         },
       }
@@ -410,13 +423,14 @@ describe("settings get --json", () => {
                 "theme",
                 "icons",
                 "keyBindings",
+                "editingKeys",
                 "name",
                 "logLevel",
                 "agentIntegration",
               ],
               "scope": "user",
             },
-            "message": "there is no user setting "startupPage"; the user settings: theme, icons, keyBindings, name, logLevel, agentIntegration",
+            "message": "there is no user setting "startupPage"; the user settings: theme, icons, keyBindings, editingKeys, name, logLevel, agentIntegration",
           },
         },
       }
@@ -432,6 +446,7 @@ describe("settings set --json", () => {
       ["theme", "light"],
       ["icons", "nerd-font"],
       ["keyBindings", '{"app.quit":["ctrl+q"],"app.refresh":["ctrl+r","f5"]}'],
+      ["editingKeys", "pc"],
       ["name", "Ada"],
       ["logLevel", "warn"],
       ["agentIntegration", "true"],
@@ -479,6 +494,15 @@ describe("settings set --json", () => {
           "exitCode": 0,
           "stdout": {
             "isDefault": false,
+            "key": "editingKeys",
+            "scope": "user",
+            "value": "pc",
+          },
+        },
+        {
+          "exitCode": 0,
+          "stdout": {
+            "isDefault": false,
             "key": "name",
             "scope": "user",
             "value": "Ada",
@@ -517,6 +541,7 @@ describe("settings set --json", () => {
             "f5"
           ]
         },
+        "editingKeys": "pc",
         "name": "Ada",
         "logLevel": "warn",
         "agentIntegration": true
@@ -663,6 +688,7 @@ describe("settings set --json", () => {
     for (const argv of [
       ["logLevel", "loud"],
       ["icons", "emoji"],
+      ["editingKeys", "windows"],
       ["agentIntegration", "yes"],
       ["keyBindings", "{"],
       ["keyBindings", '{"app.quit":"ctrl+q"}'],
@@ -708,6 +734,23 @@ describe("settings set --json", () => {
                 ],
               },
               "message": "icons is one of unicode, nerd-font",
+            },
+          },
+        },
+        {
+          "exitCode": 1,
+          "stderr": {
+            "error": {
+              "code": "validation",
+              "details": {
+                "rule": "editing-keys",
+                "values": [
+                  "platform",
+                  "mac",
+                  "pc",
+                ],
+              },
+              "message": "editingKeys is one of platform, mac, pc",
             },
           },
         },
@@ -898,6 +941,7 @@ describe("plain text", () => {
         "user     theme             dark (default)",
         "user     icons             unicode (default)",
         'user     keyBindings       {"app.quit":["ctrl+q"]}',
+        "user     editingKeys       platform (default)",
         "user     name              (not set)",
         "user     logLevel          info (default)",
         "user     agentIntegration  false (default)",

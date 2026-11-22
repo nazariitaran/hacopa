@@ -1,7 +1,7 @@
 // Shows the widget kit in a named theme, for checking it by hand in each terminal.
 // Usage: bun scripts/widget-gallery.tsx [theme] [unicode|nerd-font]
 // Tab moves focus between the widgets, a click focuses one; q or ctrl+c quits. It reads no settings
-// and writes nothing.
+// and writes nothing; no widget here copies or pastes.
 import { writeSync } from "node:fs";
 import { createCliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
@@ -16,6 +16,7 @@ import { Footer } from "../src/tui/commands/footer.tsx";
 import { createKeymap } from "../src/tui/commands/keymap.ts";
 import { CommandsProvider, useCommandLayer } from "../src/tui/commands/layers.tsx";
 import { type CommandSpec, createCommandRegistry } from "../src/tui/commands/registry.ts";
+import { systemClipboard } from "../src/tui/editing/clipboard.ts";
 import { createLookStore, LookProvider, rendererColours, useColours } from "../src/tui/theme.tsx";
 import { List } from "../src/tui/widgets/list.tsx";
 import type { RowKey } from "../src/tui/widgets/rows.tsx";
@@ -267,7 +268,12 @@ async function main(argv: readonly string[]): Promise<void> {
     keyBindings: {},
     keymap,
   });
-  const context = { renderer, app: () => undefined, quit: () => renderer.destroy() };
+  const context = {
+    renderer,
+    app: () => undefined,
+    quit: () => renderer.destroy(),
+    clipboard: systemClipboard(renderer),
+  };
   createRoot(renderer).render(
     <KeymapProvider keymap={keymap}>
       <LookProvider store={createLookStore(look, renderer)}>
