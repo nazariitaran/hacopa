@@ -13,6 +13,7 @@ import { APP_COMMANDS } from "../src/tui/commands/app-commands.ts";
 import { createKeymap } from "../src/tui/commands/keymap.ts";
 import { CommandsProvider } from "../src/tui/commands/layers.tsx";
 import { type CommandSpec, createCommandRegistry } from "../src/tui/commands/registry.ts";
+import { systemClipboard } from "../src/tui/editing/clipboard.ts";
 import { RootFrame } from "../src/tui/root-frame.tsx";
 import { AppSlotProvider, createAppSlot } from "../src/tui/shell/app-slot.tsx";
 import { useScreen } from "../src/tui/shell/screen-stack.tsx";
@@ -110,6 +111,7 @@ const context = {
   quit: () => {
     renderer.destroy();
   },
+  clipboard: systemClipboard(renderer),
 };
 void renderer.closed.then(() => process.exit(0));
 

@@ -1,4 +1,5 @@
 import type { CliRenderer } from "@opentui/core";
+import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import type { CommandSpec } from "./registry.ts";
 
 /**
@@ -56,4 +57,15 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     keys: [],
     run: (context) => context.app()?.actions.showPage("docs"),
   },
+  // With a selection on the screen, ctrl+c copies it instead of quitting.
+  {
+    id: "selection.copy",
+    title: "Copy",
+    layer: "page:selection",
+    keys: ["mod+c"],
+    run: copySelection,
+  },
+  { id: "field.copy", title: "Copy", layer: "field:text", keys: ["mod+c"], run: copySelection },
+  { id: "field.cut", title: "Cut", layer: "field:text", keys: ["mod+x"], run: cutSelection },
+  { id: "field.paste", title: "Paste", layer: "field:text", keys: ["mod+v"], run: pasteIntoField },
 ];

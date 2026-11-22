@@ -1,6 +1,7 @@
 import type { CliRenderer } from "@opentui/core";
 import type { KeyBindings } from "../../core/settings.ts";
 import { type CommandName, commandName } from "../../log/logger.ts";
+import type { AppClipboard } from "../editing/clipboard.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { type AppKeymap, modModifier } from "./keymap.ts";
 
@@ -14,6 +15,7 @@ export interface CommandContext {
   /** The app state, once it has opened after the first frame. */
   app(): AppStore | undefined;
   quit(): void;
+  readonly clipboard: AppClipboard;
 }
 
 export interface CommandSpec {
@@ -22,7 +24,8 @@ export interface CommandSpec {
   readonly layer: LayerId;
   /** The default keys. A `mod+` key on a letter is bound with `ctrl+` too. */
   readonly keys: readonly string[];
-  run(context: CommandContext): void;
+  /** Returns `false` when it had nothing to do: the key goes on to the next binding. */
+  run(context: CommandContext): unknown;
 }
 
 export type KeyBindingProblem =

@@ -74,6 +74,15 @@ describe("the registry", () => {
           "title": "Docs",
         },
         {
+          "id": "selection.copy",
+          "keys": [
+            "super+c",
+            "ctrl+c",
+          ],
+          "layer": "page:selection",
+          "title": "Copy",
+        },
+        {
           "id": "screen.back",
           "keys": [
             "escape",
@@ -92,6 +101,7 @@ describe("the registry", () => {
       { id: "app.refresh", keys: ["ctrl+r"] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
+      { id: "selection.copy", keys: ["ctrl+c"] },
       { id: "screen.back", keys: ["escape"] },
     ]);
   });

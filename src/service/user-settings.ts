@@ -1,5 +1,6 @@
 import type { LogLevel } from "../core/log-levels.ts";
 import {
+  type EditingKeys,
   type SettingEntry,
   USER_SETTING_DEFAULTS,
   USER_SETTING_KEYS,
@@ -20,6 +21,11 @@ export function userSettings(env: Env): UserSettings {
 /** The level the user settings give the log. */
 export function userLogLevel(env: Env): LogLevel {
   return readUserSettings(env).logLevel ?? USER_SETTING_DEFAULTS.logLevel;
+}
+
+/** The editing key family the user settings name, or `platform`. */
+export function userEditingKeys(env: Env): EditingKeys {
+  return readUserSettings(env).editingKeys ?? USER_SETTING_DEFAULTS.editingKeys;
 }
 
 export function listUserSettings(env: Env): SettingEntry[] {

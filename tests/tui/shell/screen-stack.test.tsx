@@ -196,7 +196,12 @@ describe("the key layers", () => {
     await step(setup, () => app.actions.pushScreen("tickets"));
     const back = APP_COMMANDS.find((spec) => spec.id === "screen.back");
     await step(setup, () =>
-      back?.run({ renderer: setup.renderer, app: () => app, quit: () => {} }),
+      back?.run({
+        renderer: setup.renderer,
+        app: () => app,
+        quit: () => {},
+        clipboard: harness.clipboard.appClipboard,
+      }),
     );
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
   });
