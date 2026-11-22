@@ -195,3 +195,35 @@ describe("the default editor keys", () => {
     });
   });
 });
+
+describe("a selection made with shift and a key", () => {
+  test("holds the character after the cursor as well, and a cut takes it too", async () => {
+    async function select(element: "input" | "textarea", name: string): Promise<string[]> {
+      const node =
+        element === "input" ? (
+          <input focused value="one two three" />
+        ) : (
+          <textarea focused initialValue="one two three" width={30} height={2} />
+        );
+      return once(node, { kittyKeyboard: true }, async (setup) => {
+        // The cursor sits between "th" and "ree".
+        editor(setup).cursorOffset = 10;
+        await step(setup, () => setup.mockInput.pressKey(name, { shift: true }));
+        const selected = editor(setup).getSelectedText();
+        await step(setup, () => editor(setup).deleteSelection());
+        return [selected, editor(setup).plainText];
+      });
+    }
+    expect({
+      "input shift+left": await select("input", "ARROW_LEFT"),
+      "input shift+right": await select("input", "ARROW_RIGHT"),
+      "input shift+home": await select("input", "HOME"),
+      "textarea shift+left": await select("textarea", "ARROW_LEFT"),
+    }).toEqual({
+      "input shift+left": ["hr", "one two tee"],
+      "input shift+right": ["re", "one two the"],
+      "input shift+home": ["one two thr", "ee"],
+      "textarea shift+left": ["hr", "one two tee"],
+    });
+  });
+});

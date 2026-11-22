@@ -21,7 +21,8 @@ export interface AppClipboard {
 
 /**
  * Over a remote session the host clipboard is the server's, not the clipboard of the person typing,
- * and OpenTUI reads it anyway; so a read there is never made.
+ * and OpenTUI reads it anyway. So there a copy goes to the terminal alone, a read is never made, and
+ * the host service is never started: on a headless server it may not start at all.
  */
 export function appClipboard(
   terminal: TerminalClipboardAdapter,
@@ -35,6 +36,13 @@ export function appClipboard(
   const decoder = new TextDecoder();
   return {
     async copy(text) {
+      if (terminal.remote) {
+        try {
+          return terminal.writeText(text, "clipboard").status === "attempted";
+        } catch {
+          return false;
+        }
+      }
       try {
         const result = await get().writeText(text, { destination: "best-available" });
         return result.host.status === "written" || result.terminal.status === "attempted";
@@ -55,7 +63,9 @@ export function appClipboard(
       }
     },
     async dispose() {
-      await made?.dispose();
+      const disposed = made;
+      made = undefined;
+      await disposed?.dispose();
     },
   };
 }

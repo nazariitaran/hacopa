@@ -38,22 +38,28 @@ export function copySelection(context: CommandContext): boolean {
 export function cutSelection(context: CommandContext): boolean {
   const editor = context.renderer.currentFocusedEditor;
   if (editor === null || !editor.hasSelection()) return false;
-  copyText(context, editor.getSelectedText());
+  const text = editor.getSelectedText();
+  if (text === "") return false;
+  copyText(context, text);
   editor.deleteSelection();
   return true;
 }
 
 /**
  * Pastes into the focused field through its own paste handling, so the text is cleaned as a
- * terminal paste is: an input drops the newlines.
+ * terminal paste is: an input drops the newlines. The read takes time, and the text goes nowhere if
+ * the field lost focus meanwhile.
  */
 export function pasteIntoField(context: CommandContext): boolean {
-  const editor = context.renderer.currentFocusedEditor;
+  const { renderer } = context;
+  const editor = renderer.currentFocusedEditor;
   if (editor === null) return false;
   void context.clipboard.read().then((read) => {
     switch (read.status) {
       case "text":
-        if (!editor.isDestroyed) editor.handlePaste?.(new PasteEvent(encoder.encode(read.text)));
+        if (!editor.isDestroyed && renderer.currentFocusedEditor === editor) {
+          editor.handlePaste?.(new PasteEvent(encoder.encode(read.text)));
+        }
         return;
       case "remote":
         notify(context, PASTE_REMOTE_NOTICE);

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type EditingFamily,
   editingFamily,
@@ -6,6 +8,7 @@ import {
   fieldKeyBindings,
   userEditingFamily,
 } from "../../../src/tui/editing/keys.ts";
+import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { INPUT_TEXT, InputField, mountField, TEXTAREA_TEXT } from "./fields.tsx";
@@ -18,6 +21,10 @@ type Press = readonly [name: string, modifiers?: Modifiers];
 const ctrl = { ctrl: true };
 const meta = { meta: true };
 const cmd = { super: true };
+const shift = { shift: true };
+const ctrlShift = { ctrl: true, shift: true };
+const metaShift = { meta: true, shift: true };
+const cmdShift = { super: true, shift: true };
 
 type Move =
   | "select all"
@@ -27,7 +34,13 @@ type Move =
   | "line end"
   | "document start"
   | "document end"
-  | "delete to line start";
+  | "delete to line start"
+  | "select to line start"
+  | "select to line end"
+  | "select to document start"
+  | "select to document end"
+  | "select word backward"
+  | "select word forward";
 
 const MOVES: Record<EditingFamily, Record<Move, readonly Press[]>> = {
   mac: {
@@ -54,6 +67,24 @@ const MOVES: Record<EditingFamily, Record<Move, readonly Press[]>> = {
       ["\b", cmd],
       ["u", ctrl],
     ],
+    "select to line start": [
+      ["a", ctrlShift],
+      ["ARROW_LEFT", cmdShift],
+    ],
+    "select to line end": [
+      ["e", ctrlShift],
+      ["ARROW_RIGHT", cmdShift],
+    ],
+    "select to document start": [
+      ["HOME", shift],
+      ["ARROW_UP", cmdShift],
+    ],
+    "select to document end": [
+      ["END", shift],
+      ["ARROW_DOWN", cmdShift],
+    ],
+    "select word backward": [["ARROW_LEFT", metaShift]],
+    "select word forward": [["ARROW_RIGHT", metaShift]],
   },
   pc: {
     "select all": [["a", ctrl]],
@@ -67,6 +98,12 @@ const MOVES: Record<EditingFamily, Record<Move, readonly Press[]>> = {
       ["u", ctrl],
       ["\b", cmd],
     ],
+    "select to line start": [["HOME", shift]],
+    "select to line end": [["END", shift]],
+    "select to document start": [["HOME", ctrlShift]],
+    "select to document end": [["END", ctrlShift]],
+    "select word backward": [["ARROW_LEFT", ctrlShift]],
+    "select word forward": [["ARROW_RIGHT", ctrlShift]],
   },
 };
 
@@ -98,6 +135,7 @@ const START: Record<FieldKind, { text: string; cursor: number }> = {
   textarea: { text: TEXTAREA_TEXT, cursor: TEXTAREA_TEXT.length - 3 },
 };
 
+// A backward selection holds the character after the cursor too (row K10 of the OpenTUI notes).
 const EXPECTED: Record<FieldKind, Record<Move, Result>> = {
   input: {
     "select all": { text: INPUT_TEXT, cursor: 13, selected: INPUT_TEXT },
@@ -108,6 +146,12 @@ const EXPECTED: Record<FieldKind, Record<Move, Result>> = {
     "document start": { text: INPUT_TEXT, cursor: 0, selected: "" },
     "document end": { text: INPUT_TEXT, cursor: 13, selected: "" },
     "delete to line start": { text: "ree", cursor: 0, selected: "" },
+    "select to line start": { text: INPUT_TEXT, cursor: 0, selected: "one two thr" },
+    "select to line end": { text: INPUT_TEXT, cursor: 13, selected: "ree" },
+    "select to document start": { text: INPUT_TEXT, cursor: 0, selected: "one two thr" },
+    "select to document end": { text: INPUT_TEXT, cursor: 13, selected: "ree" },
+    "select word backward": { text: INPUT_TEXT, cursor: 8, selected: "thr" },
+    "select word forward": { text: INPUT_TEXT, cursor: 13, selected: "ree" },
   },
   textarea: {
     "select all": { text: TEXTAREA_TEXT, cursor: 18, selected: TEXTAREA_TEXT },
@@ -118,6 +162,12 @@ const EXPECTED: Record<FieldKind, Record<Move, Result>> = {
     "document start": { text: TEXTAREA_TEXT, cursor: 0, selected: "" },
     "document end": { text: TEXTAREA_TEXT, cursor: 18, selected: "" },
     "delete to line start": { text: "one two\nour", cursor: 8, selected: "" },
+    "select to line start": { text: TEXTAREA_TEXT, cursor: 8, selected: "three fo" },
+    "select to line end": { text: TEXTAREA_TEXT, cursor: 18, selected: "our" },
+    "select to document start": { text: TEXTAREA_TEXT, cursor: 0, selected: "one two\nthree fo" },
+    "select to document end": { text: TEXTAREA_TEXT, cursor: 18, selected: "our" },
+    "select word backward": { text: TEXTAREA_TEXT, cursor: 14, selected: "fo" },
+    "select word forward": { text: TEXTAREA_TEXT, cursor: 18, selected: "our" },
   },
 };
 
@@ -140,14 +190,13 @@ describe("the family", () => {
   });
 
   test("comes from settings.json, and from the platform when the file does not read", async () => {
-    const { mkdtempSync, writeFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const home = mkdtempSync(join(process.env.HACOPA_HOME ?? "", "editing-"));
+    const home = freshHome();
     const env = { HACOPA_HOME: home };
     expect(userEditingFamily(env, "darwin")).toBe("mac");
     writeFileSync(join(home, "settings.json"), '{"editingKeys":"pc"}');
     expect(userEditingFamily(env, "darwin")).toBe("pc");
     writeFileSync(join(home, "settings.json"), "{");
+    expect(userEditingFamily(env, "darwin")).toBe("mac");
     expect(userEditingFamily(env, "linux")).toBe("pc");
   });
 });
@@ -204,7 +253,7 @@ test("the families differ on ctrl+a, home and ctrl+z", async () => {
 for (const family of ["mac", "pc"] as const) {
   for (const kind of ["input", "textarea"] as const) {
     describe(`the ${family} family in an ${kind}`, () => {
-      test("each move and deletion key does its action", async () => {
+      test("each move, selection and deletion key does its action", async () => {
         const { setup, editor } = await mountField(mount, family, kind);
         const results: Record<string, Result> = {};
         const expected: Record<string, Result> = {};

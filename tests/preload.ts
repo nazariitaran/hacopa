@@ -2,7 +2,11 @@ import { afterAll, afterEach } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { guardClipboardPrograms, takeSystemClipboardCalls } from "./system-clipboard.ts";
+import {
+  guardClipboardPrograms,
+  guardNativeClipboard,
+  takeSystemClipboardCalls,
+} from "./system-clipboard.ts";
 
 function canonical(path: string): string {
   try {
@@ -42,6 +46,7 @@ Object.assign(Bun, {
 // A test never reaches the system clipboard: the refusal throws where it is asked, and a refusal
 // that something caught still fails the test here.
 guardClipboardPrograms();
+guardNativeClipboard();
 afterEach(() => {
   const calls = takeSystemClipboardCalls();
   if (calls.length > 0) {

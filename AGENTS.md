@@ -388,8 +388,9 @@ bump, run `bun test tests/opentui` and update the notes.
   - A command that returns `false` lets the key go on to the next binding that matches it, in its
     layer or a lower one, and the key reaches the field when none takes it.
 - Clipboard: OpenTUI copies nothing on a mouse selection. The app copies on selection release, pastes
-  through the field's `handlePaste()`, and skips the host read on a remote session. Over SSH
-  OpenTUI's `best-available` copy goes to the terminal as OSC 52, never the host.
+  through the field's `handlePaste()`, and on a remote session copies through the terminal's OSC 52
+  alone and never reads or starts the host clipboard.
+- A selection made with `shift` and a key holds the character after the cursor too (row K10).
 - React:
   - An element never switches between the `content` prop and children, and never drops `content`. A
     block that changes type gets a new key.
@@ -423,10 +424,11 @@ bump, run `bun test tests/opentui` and update the notes.
 - A lone `esc` arrives 20 ms after it is sent: pass a `ManualClock` and advance it. Never send `esc`
   and a letter back to back; they arrive as `meta+` the letter.
 - A test never touches the system clipboard: it uses `createClipboard()` over a fake host and terminal.
-  `tests/system-clipboard.ts` refuses OpenTUI's host clipboard (its native calls, guarded once
-  `tests/tui/render.ts` or `tests/opentui/harness.ts` loads) and `pbcopy`, `pbpaste`, `xclip`,
-  `xsel`, `wl-copy`, `wl-paste` and `clip.exe` (guarded by `tests/preload.ts`): the call throws, and
-  the preload's `afterEach` fails the test even when it caught the error.
+  `tests/preload.ts` installs `tests/system-clipboard.ts`, which refuses OpenTUI's host clipboard
+  and `pbcopy`, `pbpaste`, `xclip`, `xsel`, `wl-copy`, `wl-paste` and `clip.exe`: the call throws,
+  and the preload's `afterEach` fails the test even when it caught the error. The host clipboard's
+  native calls are replaced by a `Bun.plugin` load hook as `@opentui/core` loads, so a run that
+  never loads OpenTUI pays nothing for it.
 - The OpenTUI probes' pty and by-hand checks live in `spikes/opentui-0.9.2/`.
 
 ## TUI
@@ -535,16 +537,20 @@ bump, run `bun test tests/opentui` and update the notes.
   `ctrl+u` and `super+backspace` are defaults in both.
 - The clipboard is an `AppClipboard` (`clipboard.ts`) in the `CommandContext`: `systemClipboard()`
   in the app, over OpenTUI's clipboard service with the host clipboard and the renderer's terminal
-  adapter. The host service starts at the first copy or paste and is disposed after
-  `renderer.closed`. A copy is `best-available` and counts as done when the host was written or the
-  terminal write was attempted. A read is never made when the adapter reports `remote`.
+  adapter. The host service starts at the first local copy or paste and is disposed after
+  `renderer.closed`. A local copy is `best-available` and counts as done when the host was written or
+  the terminal write was attempted. When the adapter reports `remote`, a copy goes to the terminal
+  alone, no read is made, and the host service never starts.
 - `field.copy` copies the field's selection, else the screen's; `field.cut` copies the field's
-  selection and deletes it; each returns `false` with nothing selected. `field.paste` reads the
-  clipboard and hands the text to the field's `handlePaste()`, so an input drops the newlines. On a
-  remote session, or when the read fails, the notice says to use the terminal's paste key; a failed
-  copy is a notice too (`clipboard-keys.ts`).
+  selection and deletes it; each returns `false` when no text is selected. `field.paste` reads the
+  clipboard and hands the text to the field's `handlePaste()`, so an input drops the newlines; if the
+  field lost focus while the read ran, the text goes nowhere. An empty clipboard pastes nothing and
+  shows nothing. On a remote session, or when the read fails, the notice says to use the terminal's
+  paste key; a failed copy is a notice too (`clipboard-keys.ts`).
 - `SelectionClipboard` (`selection.tsx`), beside the root frame, copies a mouse selection on release
-  (`useSelectionHandler`) and registers the `page:selection` layer.
+  (`useSelectionHandler`) and registers the `page:selection` layer. OpenTUI reports a selection
+  only when it ends, not when a click or `clearSelection()` clears it, so the layer's matcher checks
+  on each frame whether there is a selected text.
 - By hand: `bun scripts/try-fields.tsx [mac|pc]` shows an input, a text area and a line to select,
   wired as the app wires them, with what each copy and paste did. It reads no settings and uses the
   real system clipboard.
@@ -636,9 +642,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `tests/tui/theme.test.tsx` walks a frame's cells: each background and each glyph's colour is a token
   of the theme.
 - `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
-  in-memory clipboard (`memoryClipboard(remote)`: `createClipboard()` over a fake host and terminal,
-  with the `AppClipboard` over them, what the host holds, how often it was read, and what the
-  terminal was sent), and disposes every renderer after its test; `step()` runs a change in `act()`
+  in-memory clipboard (`memoryClipboard({ remote, failing })`: `createClipboard()` over a fake host
+  and terminal, with the `AppClipboard` over them, what the host holds, how often it was read, a
+  way to hold reads, and what the terminal was sent), and disposes every renderer after its test; `step()` runs a change in `act()`
   and draws a frame.
 - `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry and
   the providers as `runTui()` wires them, with a `settings.json` of the test's own, host overrides

@@ -60,17 +60,39 @@ const NATIVE_CLIPBOARD = [
   "clipboardClearOperationStart",
 ] as const;
 
-let nativeGuarded = false;
+const GUARD = Symbol.for("hacopa.guardNativeClipboard");
 
-/** Refuses OpenTUI's host clipboard, which reaches the system clipboard through its native library. */
-export async function guardNativeClipboard(): Promise<void> {
-  if (nativeGuarded) return;
-  nativeGuarded = true;
-  const { resolveRenderLib } = await import("@opentui/core");
-  const lib = resolveRenderLib() as unknown as Record<string, unknown>;
+let guardedLib: object | undefined;
+
+function guardLib(resolveRenderLib: () => object): void {
+  const lib = resolveRenderLib() as Record<string, unknown>;
+  if (guardedLib === lib) return;
+  guardedLib = lib;
   for (const name of NATIVE_CLIPBOARD) {
     lib[name] = () => {
       throw refuse(name);
     };
   }
+}
+
+/**
+ * Refuses OpenTUI's host clipboard, which reaches the system clipboard through its native library.
+ * The guard goes on as `@opentui/core` loads, so a run that never loads it pays nothing.
+ */
+export function guardNativeClipboard(): void {
+  (globalThis as Record<symbol, unknown>)[GUARD] = guardLib;
+  Bun.plugin({
+    name: "hacopa: no system clipboard in tests",
+    setup(build) {
+      build.onLoad({ filter: /[\\/]@opentui[\\/]core[\\/]index\.bun\.js$/ }, async (args) => {
+        const source = await Bun.file(args.path).text();
+        // The module imports itself to reach its public export once every binding is set.
+        const guard = [
+          `import * as hacopaCore from ${JSON.stringify(args.path)};`,
+          `globalThis[Symbol.for("hacopa.guardNativeClipboard")](hacopaCore.resolveRenderLib);`,
+        ].join("\n");
+        return { contents: `${source}\n${guard}\n`, loader: "js" };
+      });
+    },
+  });
 }

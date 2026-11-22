@@ -27,15 +27,26 @@ function find(frame: string, text: string): { x: number; y: number } {
 }
 
 function failingClipboard(): MemoryClipboard {
-  const memory = memoryClipboard();
-  return {
-    ...memory,
-    appClipboard: {
-      copy: async () => false,
-      read: async () => ({ status: "failed" }),
-      dispose: async () => {},
-    },
-  };
+  return memoryClipboard({ failing: true });
+}
+
+/** Two inputs; `control.focus()` moves the focus from one to the other. */
+function Switch({ control }: { control: { focus?: (index: 0 | 1) => void } }) {
+  const [focus, setFocus] = useState<0 | 1>(0);
+  control.focus = setFocus;
+  const first = useTextField("input");
+  const second = useTextField("input");
+  return (
+    <box flexDirection="column">
+      <input ref={first.ref} keyBindings={first.keyBindings} focused={focus === 0} value="first" />
+      <input
+        ref={second.ref}
+        keyBindings={second.keyBindings}
+        focused={focus === 1}
+        value="second"
+      />
+    </box>
+  );
 }
 
 for (const family of ["mac", "pc"] as const) {
@@ -87,6 +98,23 @@ for (const family of ["mac", "pc"] as const) {
       await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
       await settle(setup);
       expect(editor().plainText).toBe("A\nBone two\nthree four");
+    });
+
+    test("a cut with nothing selected leaves the clipboard and the text", async () => {
+      const { setup, editor, clipboard } = await mountField(mount, family, "input");
+      clipboard.setHostText("kept");
+      await step(setup, () => editor().setSelection(4, 4));
+      await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
+      await settle(setup);
+      expect([clipboard.hostText(), editor().plainText]).toEqual(["kept", "one two three"]);
+    });
+
+    test("a paste from an empty clipboard changes nothing and shows no notice", async () => {
+      const { setup, editor, app, clipboard } = await mountField(mount, family, "textarea");
+      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+      await settle(setup);
+      expect(clipboard.hostReads()).toBe(1);
+      expect([editor().plainText, app.getState().notice]).toEqual(["one two\nthree four", null]);
     });
 
     test("a paste replaces the selection", async () => {
@@ -188,9 +216,26 @@ describe("two fields", () => {
   });
 });
 
+describe("a paste whose read ends after the focus moved", () => {
+  test("goes into neither field", async () => {
+    const control: { focus?: (index: 0 | 1) => void } = {};
+    const { setup, clipboard } = await mountApp(mount, { children: <Switch control={control} /> });
+    const first = setup.renderer.currentFocusedEditor;
+    clipboard.setHostText("pasted");
+    const release = clipboard.holdReads();
+    await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+    await step(setup, () => control.focus?.(1));
+    const second = setup.renderer.currentFocusedEditor;
+    expect(second).not.toBe(first);
+    release();
+    await settle(setup);
+    expect([first?.plainText, second?.plainText]).toEqual(["first", "second"]);
+  });
+});
+
 describe("on a remote session", () => {
   test("a paste does not read the host clipboard and shows how to paste", async () => {
-    const clipboard = memoryClipboard(true);
+    const clipboard = memoryClipboard({ remote: true });
     clipboard.setHostText("the server's clipboard");
     const { setup, editor, app } = await mountField(mount, "pc", "input", { clipboard });
     await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
@@ -201,7 +246,7 @@ describe("on a remote session", () => {
   });
 
   test("a copy goes to the terminal, not the host", async () => {
-    const clipboard = memoryClipboard(true);
+    const clipboard = memoryClipboard({ remote: true });
     const { setup, editor } = await mountField(mount, "pc", "input", { clipboard });
     await step(setup, () => editor().setSelection(0, 3));
     await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true }));
@@ -256,11 +301,22 @@ describe("a mouse selection on a page", () => {
     expect(ran).toEqual(["quit"]);
   });
 
-  test("shows ctrl+c Copy in the footer while there is one", async () => {
+  test("shows ctrl+c Copy in the footer while there is one, and not after it is cleared", async () => {
     const { setup, x, y } = await withPageText();
-    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh");
+    const without = "q Quit  ctrl+r Refresh";
+    const withCopy = "ctrl+c Copy  q Quit  ctrl+r Refresh";
+    expect(footerOf(await step(setup))).toBe(without);
     await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
-    expect(footerOf(await settle(setup))).toBe("ctrl+c Copy  q Quit  ctrl+r Refresh");
+    expect(footerOf(await settle(setup))).toBe(withCopy);
+    await step(setup, () => setup.mockMouse.click(x + 10, y));
+    await settle(setup);
+    expect(setup.renderer.getSelection()?.getSelectedText() ?? "").toBe("");
+    expect(footerOf(await settle(setup))).toBe(without);
+
+    await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
+    expect(footerOf(await settle(setup))).toBe(withCopy);
+    await step(setup, () => setup.renderer.clearSelection());
+    expect(footerOf(await settle(setup))).toBe(without);
   });
 
   test("a failed copy shows a notice", async () => {
