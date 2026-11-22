@@ -1,4 +1,5 @@
 import type { Logger } from "../log/logger.ts";
+import type { ProjectHandle } from "../service/projects.ts";
 import type { Env } from "./io.ts";
 
 /** `strings` is a repeatable string flag, as in `--tag a --tag b`. */
@@ -32,6 +33,7 @@ export interface CommandOutput {
 export interface Call {
   readonly cwd: string;
   readonly env: Env;
+  /** The `--project` value as typed. */
   readonly project: string | undefined;
   readonly debug: boolean;
   /** The call's logger. Project lookup calls `setProject` on it once the call's project is known. */
@@ -40,6 +42,11 @@ export interface Call {
   string(name: string): string | undefined;
   strings(name: string): readonly string[];
   boolean(name: string): boolean;
+  /**
+   * The call's project, for a command whose spec sets `needsProject`. The handler passes it to
+   * service functions; the runner closes it once the handler returns or throws.
+   */
+  resolvedProject(): ProjectHandle;
 }
 
 export interface CommandSpec {
@@ -49,6 +56,8 @@ export interface CommandSpec {
   /** Every argument is required, in this order. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
+  /** The runner finds and opens the call's project before `run`, and fails with `no-project`. */
+  readonly needsProject?: boolean;
   readonly run: (call: Call) => CommandOutput | Promise<CommandOutput>;
 }
 

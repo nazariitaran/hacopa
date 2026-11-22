@@ -1,7 +1,9 @@
+import { COMMANDS } from "../../src/cli/commands.ts";
 import type { CliIo } from "../../src/cli/io.ts";
 import type { CommandSpec } from "../../src/cli/registry.ts";
 import { type CallOutcome, runCli } from "../../src/cli/run.ts";
 import { HacopaError } from "../../src/core/errors.ts";
+import { projectRecord } from "../../src/service/projects.ts";
 
 export const TEST_COMMANDS: readonly CommandSpec[] = [
   {
@@ -60,6 +62,16 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     }),
   },
   {
+    name: "where",
+    summary: "print the call's project, as its database holds it",
+    needsProject: true,
+    run: async (call) => {
+      const project = call.resolvedProject();
+      const record = await projectRecord(project);
+      return { value: { id: project.id, name: project.name, record }, text: project.name };
+    },
+  },
+  {
     name: "fail",
     summary: "fail with not-found",
     run: () => {
@@ -75,6 +87,9 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
   },
 ];
 
+/** The shipped commands with the test-only ones, as `tests/cli/entry.ts` has them. */
+export const ALL_COMMANDS: readonly CommandSpec[] = [...COMMANDS, ...TEST_COMMANDS];
+
 export interface Result extends CallOutcome {
   readonly stdout: string;
   readonly stderr: string;
@@ -87,6 +102,8 @@ export async function run(
     commands?: readonly CommandSpec[];
     /** The data folder; the preload's by default. */
     home?: string;
+    /** The working directory; a folder that does not exist by default. */
+    cwd?: string;
   } = {},
 ): Promise<Result> {
   let stdout = "";
@@ -105,7 +122,7 @@ export async function run(
       if (reads > 1) throw new Error("stdin was read twice");
       return typeof stdin === "string" ? new TextEncoder().encode(stdin) : stdin;
     },
-    cwd: "/work/here",
+    cwd: options.cwd ?? "/work/here",
     env: { HACOPA_HOME: options.home ?? process.env.HACOPA_HOME },
     flush: async () => {},
   };

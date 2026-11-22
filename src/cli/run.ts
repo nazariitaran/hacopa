@@ -8,6 +8,7 @@ import {
   type Logger,
 } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
+import type { ProjectHandle } from "../service/projects.ts";
 import { checkComplete, type FlagValue, type ParsedLine, parseLine, usageError } from "./args.ts";
 import { helpFor } from "./help.ts";
 import { type CliIo, decodeBody, processIo } from "./io.ts";
@@ -34,6 +35,7 @@ function makeCall(
   flags: ReadonlyMap<string, FlagValue>,
   io: CliIo,
   log: Logger,
+  project: ProjectHandle | undefined,
 ): Call {
   const flag = (name: string, kind: FlagKind): FlagValue | undefined => {
     const spec = command.flags?.find((f) => f.name === name);
@@ -61,7 +63,20 @@ function makeCall(
       return Array.isArray(value) ? value : [];
     },
     boolean: (name) => flag(name, "boolean") === true,
+    resolvedProject() {
+      if (project === undefined) throw new Error(`"${command.name}" does not set needsProject`);
+      return project;
+    },
   };
+}
+
+/** Loaded only for a command that needs a project, so other calls stay cheap. */
+async function openCallProject(line: ParsedLine, io: CliIo, log: Logger): Promise<ProjectHandle> {
+  const projects = await import("../service/projects.ts");
+  const place = { cwd: io.cwd, env: io.env, project: line.globals.project };
+  const project = projects.resolveProject(place);
+  log.setProject(project.id);
+  return projects.openProject(project, io.env);
 }
 
 /** One body per call: at most one body flag may be given `-`. */
@@ -179,8 +194,13 @@ export async function runCli(
     } else {
       const spec = checkComplete(line);
       command = spec.name;
-      const flags = await readBodies(spec, line, io);
-      output = await spec.run(makeCall(spec, line, flags, io, logger));
+      const project = spec.needsProject ? await openCallProject(line, io, logger) : undefined;
+      try {
+        const flags = await readBodies(spec, line, io);
+        output = await spec.run(makeCall(spec, line, flags, io, logger, project));
+      } finally {
+        await project?.close();
+      }
     }
     io.stdout(renderOutput(output, json));
     exitCode = 0;

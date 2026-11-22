@@ -172,11 +172,13 @@ describe("adding a project", () => {
     expect(error.details).toEqual({ id: first.id, name: "a" });
   });
 
-  test("refuses a bad id, an empty name and a folder that does not exist", () => {
+  test("refuses a bad id, a name the core rule refuses and a folder that does not exist", () => {
     const { options, folder } = setup();
     const cases: [Parameters<typeof addProject>[0], string][] = [
       [{ id: crypto.randomUUID(), name: "a", folders: [folder("a")] }, "project-id"],
       [{ id: id(), name: "", folders: [folder("a")] }, "project-name"],
+      [{ id: id(), name: "  ", folders: [folder("a")] }, "project-name"],
+      [{ id: id(), name: "a\tb", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "a", folders: [join(folder("a"), "missing")] }, "project-folder"],
     ];
     for (const [project, rule] of cases) {

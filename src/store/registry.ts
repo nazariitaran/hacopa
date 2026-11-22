@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { HacopaError } from "../core/errors.ts";
+import { checkProjectName } from "../core/project.ts";
 import { isProjectId, registryPath } from "./paths.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -82,11 +83,7 @@ export function canonicalFolder(folder: string): string {
 }
 
 function checkName(registry: Registry, name: string, self?: string): void {
-  if (name === "") {
-    throw new HacopaError("validation", "a project name cannot be empty", {
-      rule: "project-name",
-    });
-  }
+  checkProjectName(name);
   const other = projectByName(registry, name);
   if (other !== undefined && other.id !== self) {
     throw new HacopaError("name-taken", `a project named "${other.name}" exists`, {

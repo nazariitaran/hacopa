@@ -1,18 +1,198 @@
 import { HacopaError } from "../core/errors.ts";
 import { isProjectId, type ProjectId } from "../core/ids.ts";
-import { projectByName, readRegistry } from "../store/registry.ts";
+import { checkProjectName, defaultProjectName } from "../core/project.ts";
+import {
+  canonicalFolder,
+  lockRegistry,
+  projectByFolder,
+  projectById,
+  projectByName,
+  type Registry,
+  type RegistryProject,
+  readRegistry,
+  withFolder,
+  withProject,
+} from "../store/registry.ts";
+import { createProjectDatabase, openProjectDatabase } from "../store/sqlite/sqlite-store.ts";
+import { mainCheckoutOf } from "../store/worktree.ts";
+import { handleFor, type ProjectHandle, storeOf } from "./handle.ts";
+
+export type { ProjectHandle } from "./handle.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+export interface Project {
+  readonly id: ProjectId;
+  readonly name: string;
+  /** Absolute paths with symlinks resolved. */
+  readonly folders: readonly string[];
+}
+
+/** A project and the folder a call registered for it. */
+export interface RegisteredFolder {
+  readonly project: Project;
+  readonly folder: string;
+}
+
+export interface CallPlace {
+  /** The working directory. */
+  readonly cwd: string;
+  readonly env: Env;
+}
+
+function toProject(project: RegistryProject): Project {
+  if (!isProjectId(project.id)) {
+    throw new HacopaError("unexpected", "the registry holds an id that is not a project id");
+  }
+  return { id: project.id, name: project.name, folders: project.folders };
+}
+
+function names(registry: Registry): string[] {
+  return registry.projects.map((p) => p.name);
+}
+
+function knownProjects(registry: Registry): string {
+  const all = names(registry);
+  return all.length === 0 ? "there are no projects" : `the projects: ${all.join(", ")}`;
+}
+
+function named(registry: Registry, name: string): Project {
+  const project = projectByName(registry, name);
+  if (project !== undefined) return toProject(project);
+  throw new HacopaError("not-found", `no project is named "${name}"; ${knownProjects(registry)}`, {
+    name,
+    projects: names(registry),
+  });
+}
+
 /** Names are compared ignoring case. An unknown name is `not-found`, listing the names. */
 export function findProjectIdByName(name: string, env: Env): ProjectId {
-  const registry = readRegistry({ env });
-  const project = projectByName(registry, name);
-  if (project !== undefined && isProjectId(project.id)) return project.id;
-  const names = registry.projects.map((p) => p.name);
-  const known = names.length === 0 ? "there are no projects" : `the projects: ${names.join(", ")}`;
-  throw new HacopaError("not-found", `no project is named "${name}"; ${known}`, {
-    name,
-    projects: names,
-  });
+  return named(readRegistry({ env }), name).id;
+}
+
+export function listProjects(env: Env): Project[] {
+  return readRegistry({ env }).projects.map(toProject);
+}
+
+/**
+ * The working directory and the folder `init` registers for it: the main checkout when the working
+ * directory is the root of a linked worktree, the working directory itself otherwise.
+ */
+function initFolders(cwd: string): { folder: string; target: string } {
+  const folder = canonicalFolder(cwd);
+  return { folder, target: mainCheckoutOf(folder) ?? folder };
+}
+
+function checkFoldersFree(registry: Registry, folders: readonly string[]): void {
+  for (const folder of folders) {
+    const owner = projectByFolder(registry, folder);
+    if (owner !== undefined) {
+      throw new HacopaError("project-exists", `${folder} already opens project "${owner.name}"`, {
+        id: owner.id,
+        name: owner.name,
+        folder,
+      });
+    }
+  }
+}
+
+function checkNameFree(registry: Registry, name: string): void {
+  const other = projectByName(registry, name);
+  if (other !== undefined) {
+    throw new HacopaError(
+      "name-taken",
+      `a project named "${other.name}" exists; pass --name <name> to choose another name`,
+      { name: other.name, id: other.id },
+    );
+  }
+}
+
+function newProjectId(): ProjectId {
+  const id = Bun.randomUUIDv7();
+  if (!isProjectId(id)) throw new HacopaError("unexpected", "a new project id is malformed");
+  return id;
+}
+
+/**
+ * Creates a project for the working directory. The registry lock is held from the first check to the
+ * registry write, so of several processes in one folder only the first creates anything. A crash
+ * before the write leaves a project folder that the registry does not name, and nothing opens it.
+ */
+export async function createProject(
+  place: CallPlace & { readonly name?: string | undefined },
+): Promise<RegisteredFolder> {
+  using lock = lockRegistry({ env: place.env });
+  const { folder, target } = initFolders(place.cwd);
+  const name = place.name ?? defaultProjectName(target);
+  checkProjectName(name);
+  const registry = lock.read();
+  checkFoldersFree(registry, [folder, target]);
+  checkNameFree(registry, name);
+  const id = newProjectId();
+  const store = await createProjectDatabase({ id, name }, place.env);
+  await store.close();
+  const project = { id, name, folders: [target] };
+  lock.write(withProject(registry, project));
+  return { project, folder: target };
+}
+
+/** Makes the working directory open the named project. */
+export function linkFolder(place: CallPlace & { readonly project: string }): RegisteredFolder {
+  using lock = lockRegistry({ env: place.env });
+  const { folder, target } = initFolders(place.cwd);
+  const registry = lock.read();
+  const project = named(registry, place.project);
+  checkFoldersFree(registry, [folder, target]);
+  const next = withFolder(registry, project.id, target);
+  const linked = projectById(next, project.id);
+  if (linked === undefined) throw new HacopaError("unexpected", "the linked project vanished");
+  lock.write(next);
+  return { project: toProject(linked), folder: target };
+}
+
+function realFolder(cwd: string): string | undefined {
+  try {
+    return canonicalFolder(cwd);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The call's project: the one named by `--project`, else the one the working directory opens, else
+ * the one the main checkout opens when the working directory is a linked worktree's root. A
+ * subfolder does not open its parent's project.
+ */
+export function resolveProject(
+  place: CallPlace & { readonly project?: string | undefined },
+): Project {
+  const registry = readRegistry({ env: place.env });
+  if (place.project !== undefined) return named(registry, place.project);
+  const folder = realFolder(place.cwd);
+  if (folder !== undefined) {
+    const own = projectByFolder(registry, folder);
+    if (own !== undefined) return toProject(own);
+    const main = mainCheckoutOf(folder);
+    const shared = main === undefined ? undefined : projectByFolder(registry, main);
+    if (shared !== undefined) return toProject(shared);
+  }
+  throw new HacopaError(
+    "no-project",
+    `no project opens ${folder ?? place.cwd}; run "hacopa init" to create one, ` +
+      `"hacopa init --link <name>" to open an existing one here, or pass --project <name>; ` +
+      knownProjects(registry),
+    { projects: names(registry) },
+  );
+}
+
+export async function openProject(project: Project, env: Env): Promise<ProjectHandle> {
+  return handleFor(project.id, project.name, await openProjectDatabase(project.id, env));
+}
+
+/** The project's id and name as its database holds them. */
+export async function projectRecord(
+  handle: ProjectHandle,
+): Promise<{ readonly id: string; readonly name: string }> {
+  const { id, name } = await storeOf(handle).getProject();
+  return { id, name };
 }

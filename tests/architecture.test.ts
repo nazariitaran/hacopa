@@ -84,12 +84,25 @@ function scanTree(base: string): FileMap {
     const imports = new Bun.Transpiler({ loader })
       .scanImports(code)
       .map((record) => ({ kind: record.kind, specifier: record.path }));
+    // The scanner drops type-only imports and exports; they are checked as static imports.
+    for (const specifier of fromClauses(code)) {
+      if (!imports.some((record) => record.specifier === specifier)) {
+        imports.push({ kind: "import-statement", specifier });
+      }
+    }
     files.set(path, { path, source, imports });
   }
   for (const path of TEXT_GLOB.scanSync({ cwd: base })) {
     files.set(path, { path, source: readFileSync(join(base, path), "utf8"), imports: [] });
   }
   return files;
+}
+
+const FROM_CLAUSE = /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["']([^"']+)["']/gm;
+const EXPORT_FROM = /^\s*export\b[^;'"]*?\bfrom\s*["']([^"']+)["']/gm;
+
+function fromClauses(code: string): string[] {
+  return [...code.matchAll(FROM_CLAUSE)].map((match) => match[1] ?? "");
 }
 
 function layerOf(path: string): Layer | undefined {
@@ -265,7 +278,54 @@ const testFlagsInTui: Rule = {
   },
 };
 
-const RULES: Rule[] = [layerTable, cliLoadsNoTui, noNetworkModule, testFlagsInTui];
+const HANDLE = "src/service/handle.ts";
+
+/** The store interface and its providers; `store/paths` and the registry are plain functions. */
+function isStoreModule(path: string): boolean {
+  return path === "src/store/store.ts" || path.startsWith("src/store/sqlite/");
+}
+
+const storeStaysInService: Rule = {
+  name: "store stays in service",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      const layer = layerOf(file.path);
+      if (layer === "service") {
+        for (const [, specifier = ""] of file.source.matchAll(EXPORT_FROM)) {
+          const target = resolve(files, file.path, specifier);
+          if (target.kind === "file" && isStoreModule(target.path)) {
+            violations.push({
+              rule: this.name,
+              file: file.path,
+              message: `re-exports "${specifier}"; service hands out no store module`,
+            });
+          }
+        }
+      }
+      if (layer === "service") continue;
+      for (const { specifier } of file.imports) {
+        const target = resolve(files, file.path, specifier);
+        if (target.kind === "file" && target.path === HANDLE) {
+          violations.push({
+            rule: this.name,
+            file: file.path,
+            message: `imports "${specifier}"; only service reaches a project's store`,
+          });
+        }
+      }
+    }
+    return violations;
+  },
+};
+
+const RULES: Rule[] = [
+  layerTable,
+  cliLoadsNoTui,
+  noNetworkModule,
+  testFlagsInTui,
+  storeStaysInService,
+];
 
 function report(violations: Violation[]): string[] {
   return violations.map(({ rule, file, message }) => `${file} ${message} [${rule}]`);
@@ -332,6 +392,24 @@ describe("fixtures", () => {
   test("a test flag read outside tui", () => {
     expect(checkAll(scanTree(join(FIXTURES, "test-flag-outside-tui")))).toEqual([
       "src/cli/run.ts reads a HACOPA_TEST_ flag; only tui reads them, so the CLI never acts on one [test flags in tui]",
+    ]);
+  });
+
+  test("a type-only store import in cli", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "store-type-in-cli")))).toEqual([
+      'src/cli/list.ts imports "../store/store.ts": reaches store; cli may import core, service, log [layer table]',
+    ]);
+  });
+
+  test("a store type re-exported from service", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "store-reexport-in-service")))).toEqual([
+      'src/service/projects.ts re-exports "../store/store.ts"; service hands out no store module [store stays in service]',
+    ]);
+  });
+
+  test("the project handle's module imported from cli", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "handle-in-cli")))).toEqual([
+      'src/cli/list.ts imports "../service/handle.ts"; only service reaches a project\'s store [store stays in service]',
     ]);
   });
 
