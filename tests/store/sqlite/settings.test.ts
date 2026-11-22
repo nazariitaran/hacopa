@@ -50,6 +50,7 @@ describe("project settings in SQLite", () => {
     for (const [key, value, name] of [
       ["startup-page", "tickets", "startupPage"],
       ["theme", "", "theme"],
+      ["project-name", "two\nlines", "name"],
     ] as const) {
       const project = newProject("demo");
       await (await createProjectDatabase(project)).close();
@@ -61,11 +62,29 @@ describe("project settings in SQLite", () => {
           "validation",
           { rule: "project-setting", key: name },
         ]);
-        await (name === "theme" ? store.setProjectTheme(undefined) : store.setStartupPage("docs"));
+        const replace = {
+          startupPage: () => store.setStartupPage("docs"),
+          theme: () => store.setProjectTheme(undefined),
+          name: () => store.renameProject("demo"),
+        };
+        await replace[name]();
         expect(await store.getProjectSettings()).toMatchObject({ name: "demo" });
       } finally {
         await store.close();
       }
+    }
+  });
+
+  test("a write succeeds while another setting's row is invalid", async () => {
+    const project = newProject("demo");
+    await (await createProjectDatabase(project)).close();
+    put(project.id, "theme", "");
+    const store = await openProjectDatabase(project.id);
+    try {
+      await store.setStartupPage("docs");
+      expect(rows(project.id)["startup-page"]).toBe("docs");
+    } finally {
+      await store.close();
     }
   });
 });

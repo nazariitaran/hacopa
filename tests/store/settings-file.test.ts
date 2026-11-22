@@ -35,6 +35,17 @@ describe("settings.json", () => {
     expect(readdirSync(home)).toEqual(["settings.json"]);
   });
 
+  test("a write of invalid settings is refused and leaves the file as it was", () => {
+    const { env, file } = place();
+    writeUserSettings(env, { theme: "light" });
+    const before = readFileSync(file, "utf8");
+    const invalid = { logLevel: "loud" } as unknown as Parameters<typeof writeUserSettings>[1];
+    const error = refusal(() => writeUserSettings(env, invalid));
+    expect(error.code).toBe("unexpected");
+    expect(error.message).toStartWith("refusing to write an invalid settings file");
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
   test("a write creates the data folder", () => {
     const home = join(freshHome(), "new");
     writeUserSettings({ HACOPA_HOME: home }, { icons: "nerd-font" });

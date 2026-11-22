@@ -233,21 +233,26 @@ export class SqliteStore implements Store {
     });
   }
 
-  /** A value that breaks its rule, from an edit outside hacopa, is refused rather than used. */
+  /**
+   * One statement reads every settings row, so the values come from one snapshot. A value that
+   * breaks its rule, from an edit outside hacopa, is refused rather than used.
+   */
   #projectSettings(): StoredProjectSettings {
-    const { name } = this.#project();
-    const startupPage = this.#setting(SETTING.startupPage);
-    const theme = this.#setting(SETTING.theme);
+    const keys = [SETTING.projectName, SETTING.startupPage, SETTING.theme];
+    const rows = this.#db
+      .query<{ key: string; value: string }, string[]>(
+        `SELECT key, value FROM setting WHERE key IN (${keys.map(() => "?").join(", ")})`,
+      )
+      .all(...keys);
+    const value = (key: string) => rows.find((row) => row.key === key)?.value;
+    const name = value(SETTING.projectName);
+    const startupPage = value(SETTING.startupPage);
+    const theme = value(SETTING.theme);
+    if (name === undefined || !passes(() => checkProjectName(name))) throw invalidSetting("name");
     if (startupPage !== undefined && !isStartupPage(startupPage)) {
       throw invalidSetting("startupPage");
     }
-    if (theme !== undefined) {
-      try {
-        checkThemeName(theme);
-      } catch {
-        throw invalidSetting("theme");
-      }
-    }
+    if (theme !== undefined && !passes(() => checkThemeName(theme))) throw invalidSetting("theme");
     return {
       name,
       ...(startupPage === undefined ? {} : { startupPage }),
@@ -255,8 +260,8 @@ export class SqliteStore implements Store {
     };
   }
 
-  /** Reads the settings after the write commits, so a write can replace an invalid value. */
-  #putSetting(key: string, value: string | undefined): StoredProjectSettings {
+  /** Writes one row and reads no other, so an invalid value elsewhere cannot fail it. */
+  #putSetting(key: string, value: string | undefined): void {
     this.#write(() => {
       if (value === undefined) {
         this.#db.run("DELETE FROM setting WHERE key = ?", [key]);
@@ -267,25 +272,33 @@ export class SqliteStore implements Store {
         );
       }
     });
-    return this.#projectSettings();
   }
 
   async getProjectSettings(): Promise<StoredProjectSettings> {
     return this.#projectSettings();
   }
 
-  async setStartupPage(page: StartupPage | undefined): Promise<StoredProjectSettings> {
+  async setStartupPage(page: StartupPage | undefined): Promise<void> {
     if (page !== undefined) checkStartupPage(page);
-    return this.#putSetting(SETTING.startupPage, page);
+    this.#putSetting(SETTING.startupPage, page);
   }
 
-  async setProjectTheme(theme: string | undefined): Promise<StoredProjectSettings> {
+  async setProjectTheme(theme: string | undefined): Promise<void> {
     if (theme !== undefined) checkThemeName(theme);
-    return this.#putSetting(SETTING.theme, theme);
+    this.#putSetting(SETTING.theme, theme);
   }
 
   async close(): Promise<void> {
     this.#db.close();
+  }
+}
+
+function passes(check: () => void): boolean {
+  try {
+    check();
+    return true;
+  } catch {
+    return false;
   }
 }
 

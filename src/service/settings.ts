@@ -1,5 +1,6 @@
 import type { LogLevel } from "../core/log-levels.ts";
 import {
+  changedProjectSettingEntry,
   PROJECT_SETTING_KEYS,
   type ProjectSettingChange,
   type ProjectSettingKey,
@@ -65,7 +66,10 @@ export async function getProjectSetting(
   return projectSettingEntry(await projectSettings(handle), key);
 }
 
-/** A new name is written to the project's database and to the registry. */
+/**
+ * A new name is written to the project's database and to the registry. The entry comes from the
+ * write itself, so another setting's invalid row cannot fail a write that has been made.
+ */
 export async function setProjectSetting(
   handle: ProjectHandle,
   change: ProjectSettingChange,
@@ -73,17 +77,17 @@ export async function setProjectSetting(
 ): Promise<SettingEntry> {
   const store = storeOf(handle);
   switch (change.key) {
-    case "name":
-      await renameProject(handle, change.value, env);
-      break;
+    case "name": {
+      const { name } = await renameProject(handle, change.value, env);
+      return changedProjectSettingEntry({ key: "name", value: name });
+    }
     case "startupPage":
       await store.setStartupPage(change.value);
-      break;
+      return changedProjectSettingEntry(change);
     case "theme":
       await store.setProjectTheme(change.value);
-      break;
+      return changedProjectSettingEntry(change);
   }
-  return getProjectSetting(handle, change.key);
 }
 
 /** The project's theme when it has one, else the user's, else the default. */

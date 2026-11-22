@@ -70,10 +70,10 @@ export interface Store {
   deleteTicket(id: number, now: number): Promise<TicketDeletion>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
-  // default applies.
+  // default applies. A write changes its own row and reads no other.
   getProjectSettings(): Promise<StoredProjectSettings>;
-  setStartupPage(page: StartupPage | undefined): Promise<StoredProjectSettings>;
-  setProjectTheme(theme: string | undefined): Promise<StoredProjectSettings>;
+  setStartupPage(page: StartupPage | undefined): Promise<void>;
+  setProjectTheme(theme: string | undefined): Promise<void>;
 
   close(): Promise<void>;
 }

@@ -970,6 +970,27 @@ describe("renaming a project", () => {
     ]);
   });
 
+  test("succeeds and prints the new name while another setting's row is invalid", async () => {
+    const place = await withProject("first");
+    const db = new Database(join(place.home, "projects", place.id, "project.db"));
+    db.run("INSERT INTO setting (key, value) VALUES ('theme', '')");
+    db.close();
+    const renamed = await run(
+      ["settings", "set", "name", "second", "--scope", "project", "--json"],
+      place,
+    );
+    expect(renamed.exitCode).toBe(0);
+    expect(JSON.parse(renamed.stdout)).toEqual({
+      scope: "project",
+      key: "name",
+      value: "second",
+      isDefault: false,
+    });
+    expect(registryOf(place.home).projects.map((p) => p.name)).toEqual(["second"]);
+    const listed = await run(["settings", "list", "--scope", "project", "--json"], place);
+    expect(errorOf(listed).details).toEqual({ rule: "project-setting", key: "theme" });
+  });
+
   test("stopped between its two writes, the project still opens and the next rename succeeds", async () => {
     const place = await withProject("first");
     const registry = readFileSync(join(place.home, "registry.json"), "utf8");

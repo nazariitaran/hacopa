@@ -248,22 +248,29 @@ export function projectSettingFromText(key: ProjectSettingKey, text: string): Pr
   }
 }
 
+const PROJECT_DEFAULTS: { readonly [K in ProjectSettingKey]: string | null } = {
+  name: null,
+  startupPage: DEFAULT_STARTUP_PAGE,
+  theme: null,
+};
+
+function projectEntry(key: ProjectSettingKey, value: string | undefined): SettingEntry {
+  return {
+    scope: "project",
+    key,
+    value: value ?? PROJECT_DEFAULTS[key],
+    isDefault: value === undefined,
+  };
+}
+
 export function projectSettingEntry(
   stored: StoredProjectSettings,
   key: ProjectSettingKey,
 ): SettingEntry {
-  const entry = (value: string | undefined, fallback: string | null): SettingEntry => ({
-    scope: "project",
-    key,
-    value: value ?? fallback,
-    isDefault: value === undefined,
-  });
-  switch (key) {
-    case "name":
-      return entry(stored.name, null);
-    case "startupPage":
-      return entry(stored.startupPage, DEFAULT_STARTUP_PAGE);
-    case "theme":
-      return entry(stored.theme, null);
-  }
+  return projectEntry(key, stored[key]);
+}
+
+/** The entry a change leaves, built from the change alone. */
+export function changedProjectSettingEntry(change: ProjectSettingChange): SettingEntry {
+  return projectEntry(change.key, change.value);
 }

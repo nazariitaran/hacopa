@@ -56,6 +56,15 @@ export function writeUserSettings(env: Env, settings: StoredUserSettings): void 
       settings[key],
     ]),
   );
+  try {
+    checkStoredUserSettings(ordered);
+  } catch (error) {
+    if (!(error instanceof HacopaError)) throw error;
+    throw new HacopaError(
+      "unexpected",
+      `refusing to write an invalid settings file: ${error.message}`,
+    );
+  }
   mkdirSync(dirname(path), { recursive: true });
   writeFileAtomically(path, `${JSON.stringify(ordered, null, 2)}\n`);
 }

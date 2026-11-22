@@ -13,15 +13,12 @@ export function settingsContract(factory: StoreFactory): void {
 
     test("the startup page and the theme are set, kept on reopening, and removed again", async () => {
       const project = await withNewStore(factory, async (store, project) => {
-        expect(await store.setStartupPage("docs")).toEqual({
+        await store.setStartupPage("docs");
+        expect(await store.getProjectSettings()).toEqual({
           name: project.name,
           startupPage: "docs",
         });
-        expect(await store.setProjectTheme("light")).toEqual({
-          name: project.name,
-          startupPage: "docs",
-          theme: "light",
-        });
+        await store.setProjectTheme("light");
         return project;
       });
       await withOpenedStore(factory, project.id, async (store) => {
@@ -30,12 +27,12 @@ export function settingsContract(factory: StoreFactory): void {
           startupPage: "docs",
           theme: "light",
         });
-        expect(await store.setStartupPage("board")).toMatchObject({ startupPage: "board" });
-        expect(await store.setStartupPage(undefined)).toEqual({
-          name: project.name,
-          theme: "light",
-        });
-        expect(await store.setProjectTheme(undefined)).toEqual({ name: project.name });
+        await store.setStartupPage("board");
+        expect(await store.getProjectSettings()).toMatchObject({ startupPage: "board" });
+        await store.setStartupPage(undefined);
+        expect(await store.getProjectSettings()).toEqual({ name: project.name, theme: "light" });
+        await store.setProjectTheme(undefined);
+        expect(await store.getProjectSettings()).toEqual({ name: project.name });
       });
     });
 
