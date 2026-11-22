@@ -407,6 +407,77 @@ const keyListenersStayInCommands: Rule = {
   },
 };
 
+const WIDGET_KIT = "src/tui/widgets/";
+
+/** OpenTUI's text element and its inline nodes, and the kit's own line: each draws strings. */
+const TEXT_ELEMENTS = new Set(["text", "span", "b", "strong", "i", "em", "u", "a", "kit-line"]);
+/** An element made from a tag name, as JSX transpiles to or as `createElement` makes it. */
+const ELEMENT_CALL = /\b(?:jsx\w*|createElement)\s*\(\s*(["'`])([a-z][\w-]*)\1\s*,\s*/g;
+
+/** The keys of the object literal that starts at `start`, at its top level only. */
+function topLevelKeys(code: string, start: number): string[] {
+  const keys: string[] = [];
+  let depth = 0;
+  let expectKey = true;
+  for (let i = start; i < code.length; i++) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") {
+      const close = code.indexOf(c, i + 1);
+      i = close < 0 ? code.length : close;
+      continue;
+    }
+    if (c === "{" || c === "(" || c === "[") {
+      depth++;
+      if (depth === 1) expectKey = true;
+      continue;
+    }
+    if (c === "}" || c === ")" || c === "]") {
+      depth--;
+      if (depth === 0) return keys;
+      continue;
+    }
+    if (depth !== 1) continue;
+    if (c === ",") expectKey = true;
+    else if (expectKey && /[A-Za-z_$]/.test(c ?? "")) {
+      const key = /^[\w$]+/.exec(code.slice(i))?.[0] ?? "";
+      keys.push(key);
+      i += key.length - 1;
+      expectKey = false;
+    }
+  }
+  return keys;
+}
+
+const textOnlyInKit: Rule = {
+  name: "text only in the widget kit",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (file.path.startsWith(WIDGET_KIT) || file.path.endsWith(".sql")) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      // Transpiling drops comments and turns JSX into calls with the tag name first.
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));
+      const found = new Set<string>();
+      for (const match of code.matchAll(ELEMENT_CALL)) {
+        const tag = match[2] ?? "";
+        const props = match.index + match[0].length;
+        if (TEXT_ELEMENTS.has(tag)) found.add(`draws a raw <${tag}>`);
+        else if (code[props] === "{" && topLevelKeys(code, props).includes("content")) {
+          found.add(`passes content to <${tag}>`);
+        }
+      }
+      for (const what of found) {
+        violations.push({
+          rule: this.name,
+          file: file.path,
+          message: `${what}; text reaches the screen through the widget kit in ${WIDGET_KIT}, which strips escape sequences`,
+        });
+      }
+    }
+    return violations;
+  },
+};
+
 const THEMES = "src/core/themes/";
 
 /** OpenTUI's colour names, which `fg`, `bg` and the `*Color` props take as well as hex. */
@@ -456,6 +527,7 @@ const RULES: Rule[] = [
   appStateWaitsForNothing,
   keyListenersStayInCommands,
   colourLiteralsInThemes,
+  textOnlyInKit,
 ];
 
 function report(violations: Violation[]): string[] {
@@ -584,6 +656,19 @@ describe("fixtures", () => {
       `src/tui/frame.tsx has the colour literal fromHex("; ${rule}`,
       `src/tui/frame.tsx has the colour literal fromInts(2; ${rule}`,
       `src/tui/frame.tsx has the colour literal rgb(; ${rule}`,
+    ]);
+  });
+
+  test("text drawn outside the widget kit, through JSX, createElement or a content prop", () => {
+    const rule =
+      "text reaches the screen through the widget kit in src/tui/widgets/, which strips escape sequences [text only in the widget kit]";
+    expect(checkAll(scanTree(join(FIXTURES, "text-outside-kit"))).sort()).toEqual([
+      `src/tui/frame.tsx draws a raw <span>; ${rule}`,
+      `src/tui/frame.tsx draws a raw <text>; ${rule}`,
+      `src/tui/frame.tsx passes content to <markdown>; ${rule}`,
+      `src/tui/screens/board.tsx draws a raw <b>; ${rule}`,
+      `src/tui/screens/board.tsx draws a raw <kit-line>; ${rule}`,
+      `src/tui/screens/board.tsx passes content to <code>; ${rule}`,
     ]);
   });
 

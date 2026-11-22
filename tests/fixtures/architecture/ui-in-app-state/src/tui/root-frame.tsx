@@ -1,3 +1,3 @@
 export function RootFrame() {
-  return <text content="hacopa" />;
+  return <box title="hacopa" />;
 }

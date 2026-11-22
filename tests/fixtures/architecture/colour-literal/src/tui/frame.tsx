@@ -8,7 +8,7 @@ export const options = { backgroundColor: "#fff" };
 export function Frame() {
   return (
     <box borderColor="white">
-      <text fg="#FFFFFF" content="hacopa" />
+      <box backgroundColor="#FFFFFF" title="hacopa" />
     </box>
   );
 }
