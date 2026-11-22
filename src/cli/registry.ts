@@ -49,6 +49,9 @@ export interface Call {
   resolvedProject(): ProjectHandle;
 }
 
+/** What a spec's `needsProject` can read: the call's arguments and flags. */
+export type CallLine = Pick<Call, "arg" | "string" | "strings" | "boolean">;
+
 export interface CommandSpec {
   /** The command path, words separated by a space, as in `ticket create`. */
   readonly name: string;
@@ -56,8 +59,12 @@ export interface CommandSpec {
   /** Every argument is required, in this order. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
-  /** The runner finds and opens the call's project before `run`, and fails with `no-project`. */
-  readonly needsProject?: boolean;
+  /**
+   * The runner finds and opens the call's project before `run`, and fails with `no-project`. A
+   * function decides from the call's arguments and flags; it is called before anything else runs,
+   * so it may throw a usage or validation error.
+   */
+  readonly needsProject?: boolean | ((line: CallLine) => boolean | Promise<boolean>);
   readonly run: (call: Call) => CommandOutput | Promise<CommandOutput>;
 }
 
