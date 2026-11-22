@@ -183,6 +183,41 @@ describe("a newer database", () => {
   });
 });
 
+describe("loading another project", () => {
+  test("after a read-only one, makes the state writable again", async () => {
+    const { app, fixture } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.refresh();
+    const other = await loadedApp();
+    expect(await app.actions.load(other.handle)).toBe(true);
+    expect(app.getState().readOnly).toBe(false);
+    expect(await app.actions.createTicket({ title: "Allowed" })).toBeDefined();
+    expect(ticketRows(other.fixture.databasePath)).toBe(4);
+  });
+
+  test("whose database is newer shows its message and leaves the open project writable", async () => {
+    const { app, handle } = await loadedApp();
+    const other = await loadedApp();
+    stampDatabase(other.fixture.databasePath, SCHEMA_VERSION + 1);
+    expect(await app.actions.load(other.handle)).toBe(false);
+    expect(app.getState().notice).toContain("upgrade hacopa");
+    expect(app.getState().readOnly).toBe(false);
+    expect(app.getState().project?.handle).toBe(handle);
+  });
+
+  test("that fails logs with its id, then gives the log back the open project's", async () => {
+    const { app, handle, log, logText } = await loadedApp();
+    const other = await loadedApp();
+    stampDatabase(other.fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.load(other.handle);
+    log.info("test.after");
+    expect(logLines(logText())).toMatchObject([
+      { event: "tui.error", project: other.handle.id },
+      { event: "test.after", project: handle.id },
+    ]);
+  });
+});
+
 describe("an older database", () => {
   test("turns the state read-only with the error's own message", async () => {
     const { app, fixture } = await loadedApp();

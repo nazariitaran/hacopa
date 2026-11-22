@@ -32,12 +32,18 @@ export interface AppState {
   /** The last entry is the screen on top. */
   readonly screens: readonly Screen[];
   readonly notice: string | null;
-  /** Set once the database's version stamp is not this hacopa's; no write runs after it. */
+  /**
+   * Set once the open project's version stamp is not this hacopa's. No write runs while it is set,
+   * and only loading another project clears it.
+   */
   readonly readOnly: boolean;
 }
 
 export interface AppActions {
-  /** Reads the project into the state and makes it the open one. False when the read failed. */
+  /**
+   * Reads the project into the state and makes it the open one. False when the read failed, which
+   * leaves the open project as it was.
+   */
   load(project: ProjectHandle): Promise<boolean>;
   /** Reads everything the state holds again. False when the read failed. */
   refresh(): Promise<boolean>;
@@ -101,9 +107,14 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
     return next;
   }
 
-  function fail(error: unknown): void {
+  /**
+   * Shows the error and logs it. A stamp mismatch of the open project, named by `handle`, turns the
+   * state read-only; one of a project that is not open yet only shows its message.
+   */
+  function fail(error: unknown, handle?: ProjectHandle): void {
     log.logError("tui.error", error);
-    if (error instanceof HacopaError && error.code === "schema-version") {
+    const ofOpenProject = handle !== undefined && state.project?.handle === handle;
+    if (ofOpenProject && error instanceof HacopaError && error.code === "schema-version") {
       readOnlyNotice = isNewerSchema(error) ? RESTART_NOTICE : error.message;
       set({ readOnly: true, notice: readOnlyNotice });
       return;
@@ -116,21 +127,14 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
     });
   }
 
-  async function read(handle: ProjectHandle): Promise<boolean> {
-    try {
-      await checkProjectSchema(handle);
-      const [settings, statuses, tickets] = await Promise.all([
-        listProjectSettings(handle),
-        listStatuses(handle),
-        listTickets(handle),
-      ]);
-      const name = projectName(handle, settings);
-      set({ project: { handle, name, settings, statuses, tickets } });
-      return true;
-    } catch (error) {
-      fail(error);
-      return false;
-    }
+  async function read(handle: ProjectHandle): Promise<ProjectState> {
+    await checkProjectSchema(handle);
+    const [settings, statuses, tickets] = await Promise.all([
+      listProjectSettings(handle),
+      listStatuses(handle),
+      listTickets(handle),
+    ]);
+    return { handle, name: projectName(handle, settings), settings, statuses, tickets };
   }
 
   /** Checks the stamp, runs the service call and puts its result in the state with `apply`. */
@@ -155,7 +159,7 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
         if (current?.handle === project.handle) set({ project: apply(current, result) });
         return result;
       } catch (error) {
-        fail(error);
+        fail(error, project.handle);
         return undefined;
       }
     });
@@ -167,11 +171,37 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
 
   const actions: AppActions = {
     load(handle) {
-      log.setProject(handle.id);
-      return queued(() => read(handle));
+      return queued(async () => {
+        const previous = state.project?.handle;
+        log.setProject(handle.id);
+        try {
+          const project = await read(handle);
+          if (previous === handle) {
+            set({ project });
+          } else {
+            readOnlyNotice = null;
+            set({ project, readOnly: false });
+          }
+          return true;
+        } catch (error) {
+          fail(error, handle);
+          log.setProject(previous?.id ?? null);
+          return false;
+        }
+      });
     },
     refresh() {
-      return queued(async () => (state.project === null ? false : read(state.project.handle)));
+      return queued(async () => {
+        const handle = state.project?.handle;
+        if (handle === undefined) return false;
+        try {
+          set({ project: await read(handle) });
+          return true;
+        } catch (error) {
+          fail(error, handle);
+          return false;
+        }
+      });
     },
     createTicket(ticket) {
       return write(

@@ -6,6 +6,7 @@ import { createRoot } from "@opentui/react";
 import { HacopaError } from "../core/errors.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
+import type { Project, ProjectHandle } from "../service/projects.ts";
 import { captureConsole, logKeymapDiagnostics } from "./console.ts";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
@@ -66,15 +67,33 @@ export async function openAppState(
     import("../service/projects.ts"),
   ]);
   const app = createAppStore({ log });
+  let project: Project;
   try {
-    const project = resolveProject(place);
-    await app.actions.load(await openProject(project, place.env));
+    project = resolveProject(place);
   } catch (error) {
     if (!(error instanceof HacopaError && error.code === "no-project")) {
       app.actions.showError(error);
     }
+    return app;
   }
+  log.setProject(project.id);
+  let handle: ProjectHandle;
+  try {
+    handle = await openProject(project, place.env);
+  } catch (error) {
+    app.actions.showError(error);
+    log.setProject(null);
+    return app;
+  }
+  if (!(await app.actions.load(handle))) await handle.close();
   return app;
+}
+
+/** Closes the open project's handle; a failure to close is left to the process exit. */
+async function closeProject(app: AppStore | undefined): Promise<void> {
+  try {
+    await app?.getState().project?.handle.close();
+  } catch {}
 }
 
 /** Runs the TUI until it quits, is signalled or crashes; each way ends the process. */
@@ -87,6 +106,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
   let renderer: CliRenderer | undefined;
   let ending: Ending | undefined;
   let exiting = false;
+  let app: AppStore | undefined;
 
   function exit(final: Ending): never {
     const exitCode = exitCodeOf(final);
@@ -158,7 +178,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
   }
 
   renderer.closed.then(
-    () => exit(ending ?? QUIT),
+    () => closeProject(app).then(() => exit(ending ?? QUIT)),
     (error: unknown) => {
       log.logError("tui.crash", error);
       exitWithoutRenderer(CRASH);
@@ -179,7 +199,10 @@ export async function runTui(env: Env = process.env): Promise<void> {
     logKeymapDiagnostics(keymap, log);
     active.once("frame", () => {
       log.prune();
-      openAppState({ cwd: process.cwd(), env }, log).catch(crash);
+      openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
+        if (ending === undefined) app = opened;
+        else await closeProject(opened);
+      }, crash);
     });
     const crashMode = testCrashMode(env);
     createRoot(active).render(

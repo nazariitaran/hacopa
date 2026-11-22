@@ -55,9 +55,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   re-exports `src/store/store.ts` or the SQLite provider.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
-- `src/tui/state/` imports no `@opentui/*` and no `react`, type-only imports included, and starts no
-  timer or file watcher (`setTimeout`, `setInterval`, `setImmediate`, `Bun.sleep`, `node:timers`,
-  `watch`, `watchFile`). The architecture test checks both.
+- `src/tui/state/` imports no `@opentui/*`, no `react` and no other `src/tui` file, type-only imports
+  included. It starts no timer or file watcher: no `setTimeout`, `setInterval`, `setImmediate`,
+  `watchFile` (named at all, so an alias is caught), `watch(`, `Bun.sleep`, `node:timers`, and no
+  `node:fs` or `node:fs/promises`, since it reaches files only through service. The architecture
+  test checks both.
 
 ## Logging
 
@@ -212,7 +214,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
 - Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
   `BEGIN IMMEDIATE`. A transaction that reads and then writes without it fails with `SQLITE_BUSY`
-  when other processes write at the same time.
+  when other processes write at the same time. Under that lock it checks the version stamp first, so
+  a write after another hacopa changed the file fails with `schema-version` and writes nothing. Only
+  the creation of a database, whose stamp is 0 until that transaction sets it, skips the check.
 - Services reach a project through the `Store` interface in `src/store/store.ts`. `src/store/sqlite/`
   is the provider behind it. Every method returns a promise; `tests/store/store-types.test.ts` fails
   the type check otherwise.
@@ -361,15 +365,22 @@ bump, run `bun test tests/opentui` and update the notes.
   land after a later write.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
-- Every read and write starts with `checkProjectSchema()`. A database with another stamp turns the
-  state read-only for good: a newer one shows `RESTART_NOTICE`, an older one the error's message,
-  and every later write is refused before it reaches the service, with the same notice.
+- Every read and write starts with `checkProjectSchema()`. When the open project's database has
+  another stamp, the state turns read-only: a newer one shows `RESTART_NOTICE`, an older one the
+  error's message, and every later write is refused before it reaches the service, with the same
+  notice. A refresh keeps it read-only; only a successful load of another project clears it. A
+  project that fails to load is not the open one, so its stamp error only shows its message (for a
+  newer database, the upgrade message).
+- `load()` sets the log's project while it runs, and gives back the open project's id if it fails.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
   shows its message and logs its `code`; any other error shows a notice that points to the log file
   and logs only its name and frames. A write that fails or is refused returns `undefined`.
 - `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
   project service, loads the working directory's project when one resolves and shows an open error as
-  the notice. No project leaves the state empty.
+  the notice. No project leaves the state empty. The log names the project from its resolution, and
+  names none again if it does not open. A handle that does not load is closed at once; the loaded
+  one is closed after `renderer.closed`, before the exit, or at once when an ending came while it
+  loaded.
 - Tests: `tests/tui/state/` runs the state with no renderer, against fixture projects in a data
   folder of the test's own (`helpers.ts`), and in headless renders.
 
