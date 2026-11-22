@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { ERROR_CODES, exitCodeOf } from "../../src/core/errors.ts";
 import { freshHome, workFolder } from "../workspace.ts";
@@ -59,6 +66,17 @@ describe("the skill file", () => {
   });
 });
 
+function canonical(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+const TEMP = canonical(tmpdir());
+const REAL_DATA = join(canonical(homedir()), ".hacopa");
+
 const bash = Bun.which("bash");
 const jq = Bun.which("jq");
 if (bash === null || jq === null) {
@@ -73,7 +91,7 @@ type Outcome = { exit: number; stdout: string; stderr: string };
  */
 async function runLines(lines: readonly ShellLine[]) {
   const home = freshHome();
-  const work = realpathSync(workFolder("work"));
+  const work = canonical(workFolder("work"));
   const out = workFolder("out");
   const bin = workFolder("bin");
   writeFileSync(join(bin, "hacopa"), `#!/bin/sh\nexec "${process.execPath}" "${MAIN}" "$@"\n`);
@@ -92,19 +110,27 @@ async function runLines(lines: readonly ShellLine[]) {
     env: {
       PATH: `${bin}:${process.env.PATH ?? ""}`,
       HOME: workFolder("home"),
-      TMPDIR: realpathSync(tmpdir()),
+      TMPDIR: TEMP,
       HACOPA_HOME: home,
     },
-    stdout: "pipe",
+    stdout: "ignore",
     stderr: "pipe",
   });
   const [stderr, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited]);
-  const read = (name: string) => readFileSync(join(out, name), "utf8");
-  const outcomes: Outcome[] = lines.map((_, n) => ({
-    exit: Number(read(`${n}.exit`).trim()),
-    stdout: read(`${n}.out`),
-    stderr: read(`${n}.err`),
-  }));
+  // A line whose files are missing never ran: bash stopped before it.
+  const read = (name: string) => {
+    const path = join(out, name);
+    return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  };
+  const outcomes: (Outcome | undefined)[] = lines.map((_, n) => {
+    const exit = read(`${n}.exit`);
+    if (exit === undefined) return undefined;
+    return {
+      exit: Number(exit.trim()),
+      stdout: read(`${n}.out`) ?? "",
+      stderr: read(`${n}.err`) ?? "",
+    };
+  });
   return { exitCode, stderr, home, work, outcomes };
 }
 
@@ -121,9 +147,8 @@ describe.skipIf(bash === null || jq === null)("the skill's examples", () => {
     const run = await runLines(LINES);
     expect({ exitCode: run.exitCode, stderr: run.stderr }).toEqual({ exitCode: 0, stderr: "" });
 
-    const realData = join(realpathSync(homedir()), ".hacopa");
-    expect(run.home.startsWith(`${realpathSync(tmpdir())}/`)).toBe(true);
-    expect(relative(realData, run.home).startsWith("..")).toBe(true);
+    expect(canonical(run.home).startsWith(`${TEMP}/`)).toBe(true);
+    expect(relative(REAL_DATA, canonical(run.home)).startsWith("..")).toBe(true);
     expect(readdirSync(run.home).length).toBeGreaterThan(0);
 
     const results = LINES.map((line, n) => {

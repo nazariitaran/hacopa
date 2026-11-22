@@ -30,11 +30,14 @@ export function frontMatter(text: string): Record<string, string> {
   return fields;
 }
 
+/** Fenced blocks with ``` or ~~~, indented or not; the language is the info string's first word. */
 export function codeBlocks(text: string): CodeBlock[] {
-  return [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)].map((match) => ({
-    lang: match[1] ?? "",
-    lines: (match[2] ?? "").split("\n").filter((line) => line.trim() !== ""),
-  }));
+  return [...text.matchAll(/^[ \t]*(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\1[`~]*[ \t]*$/gm)].map(
+    (match) => ({
+      lang: (match[2] ?? "").trim().split(/[^\w-]/)[0] ?? "",
+      lines: (match[3] ?? "").split("\n").filter((line) => line.trim() !== ""),
+    }),
+  );
 }
 
 const OUTCOME = /\s+# exits (\d+)(?:, code: ([a-z-]+))?(?:, rule: ([a-z-]+))?$/;
@@ -62,13 +65,16 @@ export function shellLines(text: string): ShellLine[] {
 
 /** The hacopa call that ends the line's pipeline, as in `printf ... | hacopa ticket create ...`. */
 export function finalHacopaCall(shell: string): string | undefined {
-  const last = shell.split(" | ").at(-1)?.trim() ?? "";
-  return last.startsWith("hacopa ") ? last : undefined;
+  const last = shell.split(/[|;&]/).at(-1)?.trim() ?? "";
+  return /^hacopa(\s|$)/.test(last) ? last : undefined;
 }
 
-/** Every hacopa call on the line, a command substitution's included. */
+/**
+ * Every hacopa call on the line: at its start, indented or not, or after `|`, `;`, `&&`, `||`, `(`
+ * or a backtick, a command substitution's included.
+ */
 export function hacopaCalls(shell: string): string[] {
-  return [...shell.matchAll(/(?:^|[|(]\s*)(hacopa [^|)]*)/g)].map((match) =>
-    (match[1] ?? "").trim(),
+  return [...shell.matchAll(/(?:^|[|;&(`])\s*(hacopa(?:\s[^|;&)`]*)?)(?=$|[|;&)`])/g)].map(
+    (match) => (match[1] ?? "").trim(),
   );
 }
