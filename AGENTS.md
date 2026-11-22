@@ -49,6 +49,30 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
 
+## CLI
+
+- `src/main.ts` hands the command line to `runProcess` in `src/cli/run.ts`. `runCli` runs one call
+  against an injected `CliIo` (stdout, stderr, stdin, working directory, environment), and every
+  call starts and ends there. It returns the command name, the exit code and the duration.
+- A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
+  summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
+  own entries and change no one else's.
+- `run` loads its module with `import()`, so a call loads only the command it runs and
+  `hacopa --version` stays cheap.
+- Flags are `boolean`, `string` or `strings` (repeatable). `--flag value` and `--flag=value` both
+  work, a string flag takes the next token whatever it starts with, and `--` ends the flags. Every
+  argument is required. A flag marked `body` reads all of stdin when given `-`; one body per call.
+- The global flags `--project`, `--json`, `--debug`, `--help` and `--version` stand anywhere on the
+  line. A command's flags cannot reuse their names.
+- A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
+  prints `value` as one JSON document, with every control character escaped. Otherwise it prints
+  `text` (or the value as indented JSON) through `core/sanitize`.
+- A handler fails by throwing a `HacopaError`. stdout stays empty and stderr gets
+  `{"error":{"code","message","details"}}` with `--json`, or one `hacopa: <message>` line. Any other
+  error becomes `unexpected` and its message is not printed. The exit code comes from `exitCodeOf`.
+- Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
+  commands. `tests/cli/entry.ts` is the process entry with those commands added.
+
 ## Other folders
 
 - `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
