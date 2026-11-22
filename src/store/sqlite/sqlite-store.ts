@@ -25,7 +25,7 @@ import {
   statusNameTaken,
 } from "../../core/status.ts";
 import type { TagDeletion, TagRecord, TagRename } from "../../core/tag.ts";
-import { checkStoredThemeName } from "../../core/themes/names.ts";
+import { checkStoredThemeName, checkThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
   newEtag,
@@ -322,7 +322,7 @@ export class SqliteStore implements Store {
   }
 
   async setProjectTheme(theme: string | undefined): Promise<void> {
-    if (theme !== undefined) checkStoredThemeName(theme);
+    if (theme !== undefined) checkThemeName(theme);
     this.#putSetting(SETTING.theme, theme);
   }
 
