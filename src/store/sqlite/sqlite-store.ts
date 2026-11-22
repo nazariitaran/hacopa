@@ -37,7 +37,14 @@ import {
 } from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
-import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
+import {
+  checkSchemaVersion,
+  createDatabaseFile,
+  openDatabaseFile,
+  SETTING,
+  userVersion,
+  writeTransaction,
+} from "./database.ts";
 import { readStatuses } from "./status-rows.ts";
 import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
@@ -100,6 +107,10 @@ export class SqliteStore implements Store {
       this.#db.run("UPDATE setting SET value = ? WHERE key = ?", [name, SETTING.projectName]);
       return this.#project();
     });
+  }
+
+  async checkSchemaVersion(): Promise<void> {
+    checkSchemaVersion(userVersion(this.#db));
   }
 
   #statuses(): StatusRecord[] {

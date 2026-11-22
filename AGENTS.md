@@ -16,11 +16,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | Command | What it does |
 | --- | --- |
 | `bun install --frozen-lockfile` | install exactly what `bun.lock` lists |
-| `bun run check` | the pin check, lint, the type check and the tests; must pass before every merge |
+| `bun run check` | the pin check, lint, the type check, the tests, then the CLI startup bench; must pass before every merge |
 | `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | `bun test` over `tests/` |
+| `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
@@ -55,6 +56,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   re-exports `src/store/store.ts` or the SQLite provider.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
+- `src/tui/state/` imports no `@opentui/*`, no `react` and no other `src/tui` file, type-only imports
+  included. It starts no timer or file watcher: no `setTimeout`, `setInterval`, `setImmediate`,
+  `watchFile` (named at all, so an alias is caught), `watch(`, `Bun.sleep`, `node:timers`, and no
+  `node:fs` or `node:fs/promises`, since it reaches files only through service. The architecture
+  test checks both.
 
 ## Logging
 
@@ -157,6 +163,22 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `expectErrorRow()`. `tests/cli/tickets-session.test.ts` runs the agent sessions from the plan under
   `bash` with `jq`, and is skipped when either is missing.
 
+### CLI startup budget
+
+- `scripts/bench-cli.ts` builds the 4,000-ticket fixture, with 2,000 dependencies, in a temporary
+  data folder and times fresh `bun` processes, stdout read to the end: an empty script
+  (`scripts/bench-cli/empty.ts`), a bare script that prints the tickets from plain SQL
+  (`scripts/bench-cli/list-tickets.ts`), `hacopa --version` and
+  `hacopa ticket list --json --project bench`. It runs one warm-up round, then 30 rounds, each
+  running the four in a new random order, and prints each one's median, min and max.
+- Budgets: `--version` within 10 ms of the empty script's median, `ticket list --json` within 20 ms
+  of the bare script's. Before timing, the bench checks that the bare script prints the same bytes
+  as hacopa, so the gap is hacopa's own cost.
+- A missed budget is measured again, with 30 more rounds of its pair alone. The bench fails only when
+  both runs miss: load from other processes can push one run over.
+- When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
+  where it is used. The budgets are the user's to change.
+
 ## Other folders
 
 - `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
@@ -235,12 +257,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
   `schema-version`, and its data is recreated.
+- `checkProjectSchema()` in `src/service/schema.ts` (the store's `checkSchemaVersion()`) reads the
+  open connection's `PRAGMA user_version` and fails with `schema-version` when another hacopa has
+  changed it. It reads nothing else.
 - Opening checks the version before anything writes, so a refused database is left unchanged. Then it
   turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
   switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
 - Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
   `BEGIN IMMEDIATE`. A transaction that reads and then writes without it fails with `SQLITE_BUSY`
-  when other processes write at the same time.
+  when other processes write at the same time. Under that lock it checks the version stamp first, so
+  a write after another hacopa changed the file fails with `schema-version` and writes nothing. Only
+  the creation of a database, whose stamp is 0 until that transaction sets it, skips the check.
 - Services reach a project through the `Store` interface in `src/store/store.ts`. `src/store/sqlite/`
   is the provider behind it. Every method returns a promise; `tests/store/store-types.test.ts` fails
   the type check otherwise.
@@ -364,7 +391,8 @@ bump, run `bun test tests/opentui` and update the notes.
     start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
     app; see <log file>`, exit 1.
 - Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode` and `signal` when there was one;
-  `tui.crash`; `console.output` for `console.*` and the keymap's `warning` and `error` events
+  `tui.crash`; `tui.error` for a failed app state action, with `code` for a `HacopaError`;
+  `console.output` for `console.*` and the keymap's `warning` and `error` events
   (`logKeymapDiagnostics()`). An error passed to the console keeps its name and frames, never its
   message (`redactedStack()` in `src/core/errors.ts`, which `logError()` uses too), objects are written
   one level deep, and a value that throws when shown drops its line. `prune()` runs after the first frame.
@@ -372,6 +400,40 @@ bump, run `bun test tests/opentui` and update the notes.
   `hacopa: <message>` line and exit 1.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: then `x` makes the app throw in a
   component, throw in a timer or reject a promise (`src/tui/test-crash.tsx`).
+
+### App state
+
+- `createAppStore({ log })` in `src/tui/state/app-state.ts` is the one state object, outside React:
+  `getState()`, `subscribe()` and `actions`. A change replaces the state object, so a component reads
+  it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
+  `app.getState()` at the moment it runs, never a value from its render.
+- It holds the open project (`project`: the handle, the name, the project settings, the statuses and
+  the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`), the notice
+  line (`notice`, one string or `null`; the next one replaces it) and `readOnly`. A later slice is a
+  new field with its own actions.
+- The state holds no copy of the data beside the service's: a write action calls the service and puts
+  the record the service returns into the state. Service calls run one at a time, so a read cannot
+  land after a later write.
+- `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
+  no polling, no timer, no file watcher.
+- Every read and write starts with `checkProjectSchema()`. When the open project's database has
+  another stamp, the state turns read-only: a newer one shows `RESTART_NOTICE`, an older one the
+  error's message, and every later write is refused before it reaches the service, with the same
+  notice. A refresh keeps it read-only; only a successful load of another project clears it. A
+  project that fails to load is not the open one, so its stamp error only shows its message (for a
+  newer database, the upgrade message).
+- `load()` sets the log's project while it runs, and gives back the open project's id if it fails.
+- A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
+  shows its message and logs its `code`; any other error shows a notice that points to the log file
+  and logs only its name and frames. A write that fails or is refused returns `undefined`.
+- `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
+  project service, loads the working directory's project when one resolves and shows an open error as
+  the notice. No project leaves the state empty. The log names the project from its resolution, and
+  names none again if it does not open. A handle that does not load is closed at once; the loaded
+  one is closed after `renderer.closed`, before the exit, or at once when an ending came while it
+  loaded.
+- Tests: `tests/tui/state/` runs the state with no renderer, against fixture projects in a data
+  folder of the test's own (`helpers.ts`), and in headless renders.
 
 ### TUI tests
 
