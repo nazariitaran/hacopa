@@ -175,6 +175,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Ticket ids come from `AUTOINCREMENT`, so a deleted ticket's id is never given again.
 - A new ticket's rank is `rankAfter()` of the largest rank (`src/core/rank.ts`), read in its write
   transaction. Every ticket list is ordered by rank, and no record holds the rank.
+- `moveTicket` places a ticket before or after another, or at the top or the bottom. It reads the
+  neighbours' ranks in its write transaction and writes only the moved ticket's rank,
+  `rankBetween()` of the two (a midpoint; null is the open end). The etag and `updated` stay, so a
+  reorder never conflicts with an edit. A ticket already in its place writes nothing. A rank longer
+  than `MAX_RANK_LENGTH` rewrites every rank with `evenRanks()` in the same transaction, each row
+  first set to a value no rank can be, since the rank is unique row by row.
 - The store keeps times as milliseconds; a `TicketRecord` holds them as ISO 8601 in UTC. A service
   passes the write's time to the store.
 - Names (projects, statuses, tags), ticket titles and assignees are not blank and hold no control
