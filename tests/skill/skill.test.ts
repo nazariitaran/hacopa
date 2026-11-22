@@ -1,0 +1,172 @@
+import { describe, expect, test } from "bun:test";
+import { chmodSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { COMMANDS } from "../../src/cli/commands.ts";
+import { ERROR_CODES, exitCodeOf } from "../../src/core/errors.ts";
+import { freshHome, workFolder } from "../workspace.ts";
+import {
+  codeBlocks,
+  finalHacopaCall,
+  frontMatter,
+  hacopaCalls,
+  LINKED_SKILL_PATH,
+  type ShellLine,
+  shellLines,
+  skillText,
+} from "./skill-file.ts";
+
+const MAIN = join(import.meta.dir, "../../src/main.ts");
+const TEXT = skillText();
+const LINES = shellLines(TEXT);
+
+describe("the skill file", () => {
+  test("has name and description front matter and at most 150 lines", () => {
+    const fields = frontMatter(TEXT);
+    expect(fields.name).toBe("hacopa");
+    expect(fields.description?.length ?? 0).toBeGreaterThan(0);
+    expect(TEXT.endsWith("\n")).toBe(true);
+    expect(TEXT.split("\n").length - 1).toBeLessThanOrEqual(150);
+  });
+
+  test("puts every hacopa command line in an sh block", () => {
+    const elsewhere = codeBlocks(TEXT)
+      .filter((block) => block.lang !== "sh")
+      .flatMap((block) => block.lines.filter((line) => hacopaCalls(line).length > 0));
+    expect(elsewhere).toEqual([]);
+  });
+
+  test("runs every shipped command in an example", () => {
+    const calls = LINES.flatMap((line) => hacopaCalls(line.shell));
+    const missing = COMMANDS.map((command) => command.name).filter(
+      (name) =>
+        !calls.some((call) => call === `hacopa ${name}` || call.startsWith(`hacopa ${name} `)),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test("names every error code with its exit code", () => {
+    const rows = new Map(
+      [...TEXT.matchAll(/^\| `([a-z-]+)` \| (\d) \|/gm)].map((m) => [m[1], Number(m[2])]),
+    );
+    expect(Object.fromEntries(rows)).toEqual(
+      Object.fromEntries(ERROR_CODES.map((code) => [code, exitCodeOf(code)])),
+    );
+  });
+
+  test("is what .claude/skills/hacopa holds", () => {
+    expect(readFileSync(LINKED_SKILL_PATH, "utf8")).toBe(TEXT);
+  });
+});
+
+const bash = Bun.which("bash");
+const jq = Bun.which("jq");
+if (bash === null || jq === null) {
+  console.warn("the skill examples are skipped: they need bash and jq on PATH");
+}
+
+type Outcome = { exit: number; stdout: string; stderr: string };
+
+/**
+ * Runs the lines in order under one bash, in an empty working folder with a data folder of the
+ * test's own and a temporary HOME, and gives each line's exit status and output.
+ */
+async function runLines(lines: readonly ShellLine[]) {
+  const home = freshHome();
+  const work = realpathSync(workFolder("work"));
+  const out = workFolder("out");
+  const bin = workFolder("bin");
+  writeFileSync(join(bin, "hacopa"), `#!/bin/sh\nexec "${process.execPath}" "${MAIN}" "$@"\n`);
+  chmodSync(join(bin, "hacopa"), 0o755);
+  const script = [
+    "set -o pipefail",
+    // An empty HACOPA_HOME counts as unset, which is the real data folder: nothing runs without one.
+    `[ -n "$HACOPA_HOME" ] && [ -d "$HACOPA_HOME" ] || { echo "HACOPA_HOME is not a folder" >&2; exit 1; }`,
+    `cd "${work}" || exit 1`,
+    ...lines.map(
+      (line, n) =>
+        `{ ${line.shell}\n} >"${out}/${n}.out" 2>"${out}/${n}.err"; echo $? >"${out}/${n}.exit"`,
+    ),
+  ].join("\n");
+  const child = Bun.spawn([bash ?? "bash", "-c", script], {
+    env: {
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      HOME: workFolder("home"),
+      TMPDIR: realpathSync(tmpdir()),
+      HACOPA_HOME: home,
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stderr, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+  const read = (name: string) => readFileSync(join(out, name), "utf8");
+  const outcomes: Outcome[] = lines.map((_, n) => ({
+    exit: Number(read(`${n}.exit`).trim()),
+    stdout: read(`${n}.out`),
+    stderr: read(`${n}.err`),
+  }));
+  return { exitCode, stderr, home, work, outcomes };
+}
+
+function errorOf(stderr: string): { code?: string; details?: { rule?: string } } {
+  try {
+    return (JSON.parse(stderr) as { error: { code?: string; details?: { rule?: string } } }).error;
+  } catch {
+    return {};
+  }
+}
+
+describe.skipIf(bash === null || jq === null)("the skill's examples", () => {
+  test("each line exits as the file states, and the working directory stays empty", async () => {
+    const run = await runLines(LINES);
+    expect({ exitCode: run.exitCode, stderr: run.stderr }).toEqual({ exitCode: 0, stderr: "" });
+
+    const realData = join(realpathSync(homedir()), ".hacopa");
+    expect(run.home.startsWith(`${realpathSync(tmpdir())}/`)).toBe(true);
+    expect(relative(realData, run.home).startsWith("..")).toBe(true);
+    expect(readdirSync(run.home).length).toBeGreaterThan(0);
+
+    const results = LINES.map((line, n) => {
+      const outcome = run.outcomes[n] ?? { exit: -1, stdout: "", stderr: "" };
+      const error = errorOf(outcome.stderr);
+      return {
+        line: line.shell,
+        exit: outcome.exit,
+        ...(line.code === undefined ? {} : { code: error.code }),
+        ...(line.rule === undefined ? {} : { rule: error.details?.rule }),
+      };
+    });
+    expect(results).toEqual(
+      LINES.map((line) => ({
+        line: line.shell,
+        exit: line.exit,
+        ...(line.code === undefined ? {} : { code: line.code }),
+        ...(line.rule === undefined ? {} : { rule: line.rule }),
+      })),
+    );
+
+    LINES.forEach((line, n) => {
+      const outcome = run.outcomes[n];
+      if (outcome === undefined || finalHacopaCall(line.shell) === undefined) return;
+      if (line.exit === 0) {
+        expect({ line: line.shell, stderr: outcome.stderr }).toEqual({
+          line: line.shell,
+          stderr: "",
+        });
+        expect(() => JSON.parse(outcome.stdout)).not.toThrow();
+      } else {
+        expect({ line: line.shell, stdout: outcome.stdout }).toEqual({
+          line: line.shell,
+          stdout: "",
+        });
+        expect(Object.keys(JSON.parse(outcome.stderr).error)).toEqual([
+          "code",
+          "message",
+          "details",
+        ]);
+      }
+    });
+
+    expect(readdirSync(run.work)).toEqual([]);
+  });
+});
