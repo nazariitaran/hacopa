@@ -114,6 +114,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   the handler returns or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()`
   and calls service functions with it; only service touches the store. No project fails the call
   with `no-project`, which names `hacopa init` and lists the projects (`details.projects`).
+- A spec's optional `check` gets the call's arguments and flags after the generic argument and flag
+  checks and before `needsProject`, project lookup and stdin, so a malformed argument is `usage` even
+  where no project opens. A body flag still holds `-` there. It loads its module with `import()`.
 - Lookup, in `resolveProject` in `src/service/projects.ts`: `--project <name>` (ignoring case), then
   the working directory with symlinks resolved, matched exactly against the registered folders, then
   the main checkout when the working directory is the root of a linked git worktree. A subfolder
@@ -137,8 +140,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
   commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
   working directory. `ALL_COMMANDS` adds the shipped commands; the test-only `where` needs a project.
-  `tests/cli/entry.ts` is the process entry with all of them. `tests/workspace.ts` makes data
-  folders, work folders and git repositories with a linked worktree.
+  A test-only command never takes a shipped command's name. `tests/cli/entry.ts` is the process
+  entry with all of them. `tests/workspace.ts` makes data folders, work folders and git repositories
+  with a linked worktree.
+- The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
+  (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
+  update that names no field is `usage` too; both are the commands' `check`. `""` for
+  `--description` or `--assignee` on update clears it.
+- Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
+  with times and etags replaced by placeholders, and every error path of the ticket commands is a
+  row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
+  under `bash` with `jq`, and is skipped when either is missing.
 
 ## Other folders
 
@@ -184,6 +196,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Ticket ids come from `AUTOINCREMENT`, so a deleted ticket's id is never given again.
 - A new ticket's rank is `rankAfter()` of the largest rank (`src/core/rank.ts`), read in its write
   transaction. Every ticket list is ordered by rank, and no record holds the rank.
+- `moveTicket` places a ticket before or after another, or at the top or the bottom. It reads the
+  neighbours' ranks in its write transaction and writes only the moved ticket's rank,
+  `rankBetween()` of the two (a midpoint; null is the open end). The etag and `updated` stay, so a
+  reorder never conflicts with an edit. A ticket already in its place writes nothing. A rank longer
+  than `MAX_RANK_LENGTH` rewrites every rank with `evenRanks()` in the same transaction, each row
+  first set to a value no rank can be, since the rank is unique row by row.
 - The store keeps times as milliseconds; a `TicketRecord` holds them as ISO 8601 in UTC. A service
   passes the write's time to the store.
 - Names (projects, statuses, tags), ticket titles and assignees are not blank and hold no control

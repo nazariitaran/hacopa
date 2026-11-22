@@ -219,9 +219,11 @@ export async function runCli(
       const spec = checkComplete(line);
       command = spec.name;
       if (configured.error !== undefined) throw configured.error;
+      const early = makeCall(spec, line, line.flags, io, logger, undefined);
+      await spec.check?.(early);
       const needsProject =
         typeof spec.needsProject === "function"
-          ? await spec.needsProject(makeCall(spec, line, line.flags, io, logger, undefined))
+          ? await spec.needsProject(early)
           : spec.needsProject === true;
       const project = needsProject ? await openCallProject(line, io, logger) : undefined;
       try {

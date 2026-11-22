@@ -15,23 +15,23 @@ test("the shipped commands make a valid registry", () => {
 
 test("lookup by path, groups and the commands under a path", () => {
   const registry = createRegistry(TEST_COMMANDS);
-  expect(registry.find(["ticket", "show"])?.name).toBe("ticket show");
-  expect(registry.find(["ticket"])).toBeUndefined();
-  expect(registry.isGroup(["ticket"])).toBe(true);
-  expect(registry.isGroup(["ticket", "show"])).toBe(false);
+  expect(registry.find(["sample", "show"])?.name).toBe("sample show");
+  expect(registry.find(["sample"])).toBeUndefined();
+  expect(registry.isGroup(["sample"])).toBe(true);
+  expect(registry.isGroup(["sample", "show"])).toBe(false);
   expect(registry.isGroup([])).toBe(false);
-  expect(registry.under(["ticket"]).map((c) => c.name)).toEqual(["ticket create", "ticket show"]);
+  expect(registry.under(["sample"]).map((c) => c.name)).toEqual(["sample create", "sample show"]);
 });
 
 test.each([
   ["a name registered twice", [command("init"), command("init")], "is registered twice"],
   [
     "a command that starts another",
-    [command("ticket"), command("ticket show")],
+    [command("sample"), command("sample show")],
     "is also the start",
   ],
   ["a malformed word", [command("Ticket show")], "must match"],
-  ["a double space", [command("ticket  show")], "must match"],
+  ["a double space", [command("sample  show")], "must match"],
   [
     "a global flag name",
     [command("logs", [{ name: "project", kind: "string", summary: "" }])],

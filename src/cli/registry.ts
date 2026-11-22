@@ -49,7 +49,7 @@ export interface Call {
   resolvedProject(): ProjectHandle;
 }
 
-/** What a spec's `needsProject` can read: the call's arguments and flags. */
+/** What a spec's `check` and `needsProject` can read: the call's arguments and flags. */
 export type CallLine = Pick<Call, "arg" | "string" | "strings" | "boolean">;
 
 export interface CommandSpec {
@@ -59,6 +59,11 @@ export interface CommandSpec {
   /** Every argument is required, in this order. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
+  /**
+   * Checks the arguments and flags before the project is looked up or stdin is read, so a malformed
+   * argument is a usage error wherever the call runs. A body flag still holds `-` here.
+   */
+  readonly check?: (line: CallLine) => void | Promise<void>;
   /**
    * The runner finds and opens the call's project before `run`, and fails with `no-project`. A
    * function decides from the call's arguments and flags; it is called before anything else runs,
