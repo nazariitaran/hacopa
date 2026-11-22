@@ -9,13 +9,28 @@
 // `dump` finds the project as a command does: `--project`, else the working directory. `load`
 // creates the project in the data folder that HACOPA_HOME names and registers no folder; run
 // `hacopa init --link <name>` in the project's folder to open it from there.
-import type { Database } from "bun:sqlite";
-import { existsSync, rmSync } from "node:fs";
+import { type Database, SQLiteError } from "bun:sqlite";
+import { randomBytes } from "node:crypto";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { checkDependencies } from "../src/core/dependencies.ts";
 import { HacopaError } from "../src/core/errors.ts";
 import { isProjectId } from "../src/core/ids.ts";
 import { checkProjectName } from "../src/core/project.ts";
+import { rankParts } from "../src/core/rank.ts";
+import { sanitize } from "../src/core/sanitize.ts";
+import { isStatusCategory } from "../src/core/status.ts";
+import { isEtag } from "../src/core/ticket.ts";
 import { resolveProject } from "../src/service/projects.ts";
 import { projectDatabasePath, projectFolder } from "../src/store/paths.ts";
 import { lockRegistry, projectById, projectByName, withProject } from "../src/store/registry.ts";
@@ -68,14 +83,22 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 function readDump(db: Database): Omit<Dump, "version"> {
   const settings: Record<string, string> = {};
-  let id = "";
-  let name = "";
+  let id: string | undefined;
+  let name: string | undefined;
   for (const row of db
     .query<{ key: string; value: string }, []>("SELECT key, value FROM setting ORDER BY key")
     .all()) {
     if (row.key === SETTING.projectId) id = row.value;
     else if (row.key === SETTING.projectName) name = row.value;
     else settings[row.key] = row.value;
+  }
+  if (id === undefined || name === undefined) {
+    const missing = id === undefined ? SETTING.projectId : SETTING.projectName;
+    throw new HacopaError(
+      "validation",
+      `the project database has no ${missing} setting, so its dump could not be loaded`,
+      { rule: "dump-source", key: missing },
+    );
   }
 
   const sequences = { status: 0, ticket: 0, tag: 0 };
@@ -150,18 +173,68 @@ function readDump(db: Database): Omit<Dump, "version"> {
   return { project: { id, name }, settings, sequences, statuses, tags, tickets };
 }
 
+/** The dump holds the project's content, so only its owner may read it. */
+function writePrivateFile(path: string, text: string): void {
+  const temp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    const fd = openSync(temp, "wx", 0o600);
+    try {
+      writeFileSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, path);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
 /** Writes the project's rows to `file` and returns what it wrote. */
 export async function dump(file: string, place: { cwd: string; env: Env; project?: string }) {
   const project = resolveProject(place);
-  const db = await openDatabaseFile(projectDatabasePath(project.id, place.env));
+  const path = projectDatabasePath(project.id, place.env);
+  if (!existsSync(path)) {
+    throw new HacopaError("not-found", `project "${project.name}" has no database at ${path}`, {
+      id: project.id,
+    });
+  }
+  const db = await openDatabaseFile(path);
   let data: Dump;
   try {
     data = { version: DUMP_VERSION, ...db.transaction(() => readDump(db)).deferred() };
   } finally {
     db.close();
   }
-  await Bun.write(file, `${JSON.stringify(data, null, 2)}\n`);
+  if (data.project.id !== project.id) {
+    throw new HacopaError(
+      "validation",
+      `the database of project ${project.id} holds the project id ${data.project.id}`,
+      { rule: "dump-source", key: SETTING.projectId },
+    );
+  }
+  writePrivateFile(file, `${JSON.stringify(data, null, 2)}\n`);
   return data;
+}
+
+/** Reads the file first, so a file that cannot be read is not reported as invalid JSON. */
+export function readDumpFile(path: string): Dump {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "an unknown error";
+    if (code === "ENOENT") throw new HacopaError("not-found", `${path} does not exist`);
+    throw new HacopaError("unexpected", `${path} could not be read: ${code}`, { file: path });
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw invalid("it is not valid JSON");
+  }
+  return parseDump(value);
 }
 
 function invalid(reason: string): HacopaError {
@@ -175,10 +248,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 const isInt = (v: unknown) => Number.isSafeInteger(v);
+const isId = (v: unknown) => isInt(v) && (v as number) > 0;
 const isText = (v: unknown) => typeof v === "string";
 const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
 const isFlag = (v: unknown) => typeof v === "boolean";
-const isIds = (v: unknown) => Array.isArray(v) && v.every(isInt);
+const isIds = (v: unknown) => Array.isArray(v) && v.every(isId);
 
 function checkList(value: unknown, what: string, fields: Record<string, (v: unknown) => boolean>) {
   if (!Array.isArray(value)) throw invalid(`${what} is not a list`);
@@ -207,23 +281,26 @@ export function parseDump(value: unknown): Dump {
   if (!isObject(settings) || !Object.values(settings).every(isText)) {
     throw invalid("settings is not an object of strings");
   }
-  if (!isObject(sequences) || !SEQUENCES.every((name) => isInt(sequences[name]))) {
+  if (
+    !isObject(sequences) ||
+    !SEQUENCES.every((name) => isInt(sequences[name]) && (sequences[name] as number) >= 0)
+  ) {
     throw invalid(`sequences does not hold a number for each of ${SEQUENCES.join(", ")}`);
   }
   checkList(value.statuses, "statuses", {
-    id: isInt,
+    id: isId,
     name: isText,
     category: isText,
     position: isInt,
     isFixed: isFlag,
     isStarting: isFlag,
   });
-  checkList(value.tags, "tags", { id: isInt, name: isText });
+  checkList(value.tags, "tags", { id: isId, name: isText });
   checkList(value.tickets, "tickets", {
-    id: isInt,
+    id: isId,
     title: isText,
     description: isTextOrNull,
-    statusId: isInt,
+    statusId: isId,
     assignee: isTextOrNull,
     rank: isText,
     created: isInt,
@@ -232,7 +309,54 @@ export function parseDump(value: unknown): Dump {
     tagIds: isIds,
     dependsOn: isIds,
   });
-  return value as unknown as Dump;
+  const data = value as unknown as Dump;
+  checkRows(data);
+  return data;
+}
+
+/**
+ * The rules a hand-edited or truncated dump could break and the schema does not enforce. Names are
+ * not checked: a dump comes from hacopa itself.
+ */
+function checkRows(data: Dump): void {
+  const fixed = data.statuses.filter((s) => s.isFixed);
+  if (fixed.length !== 1 || fixed[0]?.category !== "backlog") {
+    throw invalid("it needs exactly one fixed status, in the backlog category");
+  }
+  if (data.statuses.filter((s) => s.isStarting).length !== 1) {
+    throw invalid("it needs exactly one starting status");
+  }
+  const positions = data.statuses.map((s) => s.position).sort((a, b) => a - b);
+  if (positions.some((position, n) => position !== n)) {
+    throw invalid("the status positions are not 0 to n - 1");
+  }
+  for (const status of data.statuses) {
+    if (!isStatusCategory(status.category)) throw invalid(`status ${status.id} has no category`);
+  }
+  const statusIds = new Set(data.statuses.map((s) => s.id));
+  const tagIds = new Set(data.tags.map((t) => t.id));
+  const graph = new Map(data.tickets.map((t) => [t.id, t.dependsOn]));
+  for (const ticket of data.tickets) {
+    if (!statusIds.has(ticket.statusId)) {
+      throw invalid(`ticket ${ticket.id} is in status ${ticket.statusId}, which the dump lacks`);
+    }
+    const unknownTag = ticket.tagIds.find((id) => !tagIds.has(id));
+    if (unknownTag !== undefined) {
+      throw invalid(`ticket ${ticket.id} has tag ${unknownTag}, which the dump lacks`);
+    }
+    try {
+      rankParts(ticket.rank);
+    } catch {
+      throw invalid(`ticket ${ticket.id} has a rank that is not a valid key`);
+    }
+    if (!isEtag(ticket.etag)) throw invalid(`ticket ${ticket.id} has a malformed etag`);
+    try {
+      checkDependencies(graph, ticket.dependsOn, ticket.id);
+    } catch (error) {
+      if (!(error instanceof HacopaError)) throw error;
+      throw invalid(error.message);
+    }
+  }
 }
 
 function writeRows(db: Database, data: Dump): void {
@@ -284,8 +408,6 @@ function writeRows(db: Database, data: Dump): void {
     db.run("DELETE FROM sqlite_sequence WHERE name = ?", [name]);
     sequence.run(name, Math.max(data.sequences[name], top?.top ?? 0));
   }
-  // Reading the statuses back checks their categories.
-  readStatuses(db);
 }
 
 /**
@@ -318,6 +440,9 @@ export async function load(data: Dump, options: { env: Env; name?: string }) {
     const db = await openDatabaseFile(projectDatabasePath(id, options.env));
     try {
       writeTransaction(db, () => writeRows(db, data));
+    } catch (error) {
+      if (!(error instanceof SQLiteError)) throw error;
+      throw invalid(`its rows do not fit the database: ${error.message}`);
     } finally {
       db.close();
     }
@@ -333,8 +458,17 @@ const USAGE = `usage:
   bun scripts/dev-reload.ts dump <file> [--project <name>]
   bun scripts/dev-reload.ts load <file> [--name <name>]`;
 
+/** Names, paths and messages can hold anything a stored value holds. */
+function say(line: string): void {
+  console.log(sanitize(`dev-reload: ${line}`));
+}
+
+function complain(line: string): void {
+  console.error(sanitize(`dev-reload: ${line}`));
+}
+
 function usage(message: string): never {
-  console.error(`dev-reload: ${message}\n${USAGE}`);
+  complain(`${message}\n${USAGE}`);
   process.exit(2);
 }
 
@@ -364,22 +498,13 @@ async function main(argv: readonly string[]): Promise<void> {
       env,
       ...(project === undefined ? {} : { project }),
     });
-    console.log(
-      `dev-reload: wrote ${data.tickets.length} tickets of "${data.project.name}" to ${path}`,
-    );
+    say(`wrote ${data.tickets.length} tickets of "${data.project.name}" to ${path}`);
   } else if (step === "load") {
     if (project !== undefined) usage("load takes --name, not --project");
-    if (!existsSync(path)) throw new HacopaError("not-found", `${path} does not exist`);
-    let value: unknown;
-    try {
-      value = JSON.parse(await Bun.file(path).text());
-    } catch {
-      throw invalid("it is not valid JSON");
-    }
-    const data = parseDump(value);
+    const data = readDumpFile(path);
     const loaded = await load(data, { env, ...(name === undefined ? {} : { name }) });
-    console.log(
-      `dev-reload: loaded ${data.tickets.length} tickets into project "${loaded.name}"; ` +
+    say(
+      `loaded ${data.tickets.length} tickets into project "${loaded.name}"; ` +
         `run "hacopa init --link ${loaded.name}" in its folder to open it there`,
     );
   } else {
@@ -392,7 +517,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     if (!(error instanceof HacopaError)) throw error;
-    console.error(`dev-reload: ${error.message}`);
+    complain(error.message);
     process.exit(1);
   }
 }
