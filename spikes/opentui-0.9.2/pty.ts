@@ -98,7 +98,7 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
   for (const t of timers) clearTimeout(t);
   await Bun.sleep(50);
   terminal.close();
-  return { chunks, output, exitCode: proc.exitCode, signalCode: proc.signalCode, spawnedAt };
+  return { chunks, output, exitCode: proc.exitCode, signalCode: proc.signalCode === null ? null : String(proc.signalCode), spawnedAt };
 }
 
 // Opening a pty fails now and then on macOS ("Failed to open PTY"); a retry gets one.

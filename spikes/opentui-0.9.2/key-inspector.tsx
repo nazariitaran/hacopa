@@ -118,7 +118,7 @@ function Inspector() {
     `OpenTUI key inspector. Press q twice to quit. Log: ${logFile ?? "(created on the first event)"}`,
     `TERM_PROGRAM=${process.env.TERM_PROGRAM ?? "-"} ${process.env.TERM_PROGRAM_VERSION ?? ""}  TERM=${process.env.TERM ?? "-"}  TMUX=${process.env.TMUX ? "yes" : "no"}`,
     `detected terminal: ${terminal ? `${terminal.name} ${terminal.version} (xtversion: ${terminal.from_xtversion})` : "-"}  multiplexer: ${caps?.multiplexer ?? "-"}`,
-    `kitty keyboard: requested=${!noKitty} enabled=${renderer.useKittyKeyboard} reported by terminal=${caps?.kitty_keyboard ?? "-"} flags=${caps?.kittyKeyboardFlags ?? "-"}`,
+    `kitty keyboard: requested=${!noKitty} enabled=${renderer.useKittyKeyboard} reported by terminal=${caps?.kitty_keyboard ?? "-"} flags=${(caps as { kittyKeyboardFlags?: number } | null)?.kittyKeyboardFlags ?? "-"}`,
     "",
   ];
   const rows = Math.max(1, renderer.height - header.length);
@@ -140,7 +140,8 @@ const renderer = await createCliRenderer({
   ...(noKitty ? { useKittyKeyboard: null } : {}),
 });
 renderer.on(CliRenderEvents.DESTROY, () => {
-  if (logFile !== undefined) console.log(`key log: ${logFile}`);
+  // The renderer's console capture would swallow console.log here.
+  if (logFile !== undefined) process.stderr.write(`key log: ${logFile}\n`);
   process.exit(0);
 });
 const startup: Entry = {

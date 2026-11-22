@@ -1,0 +1,5 @@
+first frame and set-up, bytes: 2950
+after requestRender(), bytes: 0
+after resize() to the current size, bytes: 0
+after suspend() and resume(), bytes: 2904
+after resize() one row smaller and back, bytes: 2681

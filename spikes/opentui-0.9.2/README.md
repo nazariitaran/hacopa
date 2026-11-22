@@ -15,10 +15,16 @@ tmux and Terminal.app. They use the root install; run them from this folder.
 - `pty-exit-bytes.ts [results folder]`: what `exit-check.tsx` leaves the terminal in after a quit, an
   error in a component, a timer or a promise, and SIGTERM, SIGINT and SIGHUP; with and without the
   app's own error handling.
+- `pty-startup-bytes.ts [kitty] [apple] [alt-first]`: the control sequences `one-line.tsx` writes
+  before it enters the alternate screen and after it leaves it. `apple` runs with Terminal.app's
+  `TERM_PROGRAM`; `alt-first` makes the app enter the alternate screen before the renderer starts.
+- `pty-repaint.ts`: the bytes written after each way of asking `one-line.tsx` for a repaint.
 
 ## Apps
 
-- `one-line.tsx`: one line of text, mouse on, `exitOnCtrlC` off. `KEY_LOG=<file>` logs each key.
+- `one-line.tsx`: one line of text, mouse on, `exitOnCtrlC` off. `KEY_LOG=<file>` logs each key;
+  `ALT_FIRST=1` enters the alternate screen before the renderer starts. `x`, `f`, `s` and `g` ask for a
+  repaint in the ways `pty-repaint.ts` compares.
 - `exit-check.tsx [quit|component|timer|promise|wait] [guard]`: `q` quits, `e` fails in the chosen way.
   `guard` adds an error boundary and process handlers that restore the terminal, print one line and
   exit 1.
