@@ -55,6 +55,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   re-exports `src/store/store.ts` or the SQLite provider.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
+- `src/tui/state/` imports no `@opentui/*` and no `react`, type-only imports included, and starts no
+  timer or file watcher (`setTimeout`, `setInterval`, `setImmediate`, `Bun.sleep`, `node:timers`,
+  `watch`, `watchFile`). The architecture test checks both.
 
 ## Logging
 
@@ -192,6 +195,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
   `schema-version`, and its data is recreated.
+- `checkProjectSchema()` in `src/service/schema.ts` (the store's `checkSchemaVersion()`) reads the
+  open connection's `PRAGMA user_version` and fails with `schema-version` when another hacopa has
+  changed it. It reads nothing else.
 - Opening checks the version before anything writes, so a refused database is left unchanged. Then it
   turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
   switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
@@ -321,7 +327,8 @@ bump, run `bun test tests/opentui` and update the notes.
     start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
     app; see <log file>`, exit 1.
 - Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode` and `signal` when there was one;
-  `tui.crash`; `console.output` for `console.*` and the keymap's `warning` and `error` events
+  `tui.crash`; `tui.error` for a failed app state action, with `code` for a `HacopaError`;
+  `console.output` for `console.*` and the keymap's `warning` and `error` events
   (`logKeymapDiagnostics()`). An error passed to the console keeps its name and frames, never its
   message (`redactedStack()` in `src/core/errors.ts`, which `logError()` uses too), objects are written
   one level deep, and a value that throws when shown drops its line. `prune()` runs after the first frame.
@@ -329,6 +336,33 @@ bump, run `bun test tests/opentui` and update the notes.
   `hacopa: <message>` line and exit 1.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: then `x` makes the app throw in a
   component, throw in a timer or reject a promise (`src/tui/test-crash.tsx`).
+
+### App state
+
+- `createAppStore({ log })` in `src/tui/state/app-state.ts` is the one state object, outside React:
+  `getState()`, `subscribe()` and `actions`. A change replaces the state object, so a component reads
+  it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
+  `app.getState()` at the moment it runs, never a value from its render.
+- It holds the open project (`project`: the handle, the name, the project settings, the statuses and
+  the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`), the notice
+  line (`notice`, one string or `null`; the next one replaces it) and `readOnly`. A later slice is a
+  new field with its own actions.
+- The state holds no copy of the data beside the service's: a write action calls the service and puts
+  the record the service returns into the state. Service calls run one at a time, so a read cannot
+  land after a later write.
+- `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
+  no polling, no timer, no file watcher.
+- Every read and write starts with `checkProjectSchema()`. A database with another stamp turns the
+  state read-only for good: a newer one shows `RESTART_NOTICE`, an older one the error's message,
+  and every later write is refused before it reaches the service, with the same notice.
+- A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
+  shows its message and logs its `code`; any other error shows a notice that points to the log file
+  and logs only its name and frames. A write that fails or is refused returns `undefined`.
+- `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
+  project service, loads the working directory's project when one resolves and shows an open error as
+  the notice. No project leaves the state empty.
+- Tests: `tests/tui/state/` runs the state with no renderer, against fixture projects in a data
+  folder of the test's own (`helpers.ts`), and in headless renders.
 
 ### TUI tests
 

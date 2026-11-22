@@ -1,0 +1,221 @@
+import { HacopaError } from "../../core/errors.ts";
+import type { SettingEntry } from "../../core/settings.ts";
+import type { StatusRecord } from "../../core/status.ts";
+import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
+import type { Logger } from "../../log/logger.ts";
+import type { ProjectHandle } from "../../service/projects.ts";
+import { checkProjectSchema } from "../../service/schema.ts";
+import { listProjectSettings } from "../../service/settings.ts";
+import { listStatuses } from "../../service/statuses.ts";
+import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
+
+export type ScreenKind = "tickets" | "docs";
+
+export interface Screen {
+  readonly id: number;
+  readonly kind: ScreenKind;
+}
+
+/** The open project as the last load or write left it. */
+export interface ProjectState {
+  readonly handle: ProjectHandle;
+  /** The name the database holds, which a rename elsewhere changes on the next refresh. */
+  readonly name: string;
+  readonly settings: readonly SettingEntry[];
+  readonly statuses: readonly StatusRecord[];
+  /** In rank order. */
+  readonly tickets: readonly TicketRecord[];
+}
+
+export interface AppState {
+  readonly project: ProjectState | null;
+  /** The last entry is the screen on top. */
+  readonly screens: readonly Screen[];
+  readonly notice: string | null;
+  /** Set once the database's version stamp is not this hacopa's; no write runs after it. */
+  readonly readOnly: boolean;
+}
+
+export interface AppActions {
+  /** Reads the project into the state and makes it the open one. False when the read failed. */
+  load(project: ProjectHandle): Promise<boolean>;
+  /** Reads everything the state holds again. False when the read failed. */
+  refresh(): Promise<boolean>;
+  /** Undefined when the write was refused or failed; the notice says why. */
+  createTicket(ticket: NewTicket): Promise<TicketRecord | undefined>;
+  updateTicket(
+    id: number,
+    change: TicketChange,
+    ifEtag?: string,
+  ): Promise<TicketRecord | undefined>;
+  pushScreen(kind: ScreenKind): Screen;
+  /** Replaces the top screen, or pushes one onto an empty stack. */
+  replaceScreen(kind: ScreenKind): Screen;
+  popScreen(): void;
+  showNotice(text: string): void;
+  clearNotice(): void;
+  /** Shows the error as the notice and logs it. */
+  showError(error: unknown): void;
+}
+
+export interface AppStore {
+  getState(): AppState;
+  /** Returns the function that unsubscribes. */
+  subscribe(listener: () => void): () => void;
+  readonly actions: AppActions;
+}
+
+export const RESTART_NOTICE =
+  "the project database is from a newer hacopa; restart hacopa to keep editing";
+export const NO_PROJECT_NOTICE = "no project is open";
+
+const INITIAL: AppState = { project: null, screens: [], notice: null, readOnly: false };
+
+function isNewerSchema(error: HacopaError): boolean {
+  const { found, expected } = error.details;
+  return typeof found === "number" && typeof expected === "number" && found > expected;
+}
+
+function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): string {
+  const name = settings.find((entry) => entry.key === "name")?.value;
+  return typeof name === "string" ? name : handle.name;
+}
+
+export function createAppStore(options: { readonly log: Logger }): AppStore {
+  const { log } = options;
+  let state = INITIAL;
+  let readOnlyNotice: string | null = null;
+  let nextScreenId = 1;
+  const listeners = new Set<() => void>();
+  // Service calls run one at a time, so a slow read cannot land after a later write and undo it.
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function set(patch: Partial<AppState>): void {
+    state = { ...state, ...patch };
+    for (const listener of [...listeners]) listener();
+  }
+
+  function queued<T>(task: () => Promise<T>): Promise<T> {
+    const next = queue.then(task);
+    queue = next.catch(() => {});
+    return next;
+  }
+
+  function fail(error: unknown): void {
+    log.logError("tui.error", error);
+    if (error instanceof HacopaError && error.code === "schema-version") {
+      readOnlyNotice = isNewerSchema(error) ? RESTART_NOTICE : error.message;
+      set({ readOnly: true, notice: readOnlyNotice });
+      return;
+    }
+    set({
+      notice:
+        error instanceof HacopaError
+          ? error.message
+          : `an unexpected error stopped the action; see ${log.file()}`,
+    });
+  }
+
+  async function read(handle: ProjectHandle): Promise<boolean> {
+    try {
+      await checkProjectSchema(handle);
+      const [settings, statuses, tickets] = await Promise.all([
+        listProjectSettings(handle),
+        listStatuses(handle),
+        listTickets(handle),
+      ]);
+      const name = projectName(handle, settings);
+      set({ project: { handle, name, settings, statuses, tickets } });
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    }
+  }
+
+  /** Checks the stamp, runs the service call and puts its result in the state with `apply`. */
+  function write<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    apply: (project: ProjectState, result: T) => ProjectState,
+  ): Promise<T | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) {
+        set({ notice: NO_PROJECT_NOTICE });
+        return undefined;
+      }
+      if (readOnlyNotice !== null) {
+        set({ notice: readOnlyNotice });
+        return undefined;
+      }
+      try {
+        await checkProjectSchema(project.handle);
+        const result = await work(project.handle);
+        const current = state.project;
+        if (current?.handle === project.handle) set({ project: apply(current, result) });
+        return result;
+      } catch (error) {
+        fail(error);
+        return undefined;
+      }
+    });
+  }
+
+  function screen(kind: ScreenKind): Screen {
+    return { id: nextScreenId++, kind };
+  }
+
+  const actions: AppActions = {
+    load(handle) {
+      log.setProject(handle.id);
+      return queued(() => read(handle));
+    },
+    refresh() {
+      return queued(async () => (state.project === null ? false : read(state.project.handle)));
+    },
+    createTicket(ticket) {
+      return write(
+        (handle) => createTicket(handle, ticket),
+        (project, created) => ({ ...project, tickets: [...project.tickets, created] }),
+      );
+    },
+    updateTicket(id, change, ifEtag) {
+      return write(
+        (handle) => updateTicket(handle, id, change, ifEtag),
+        (project, updated) => ({
+          ...project,
+          tickets: project.tickets.map((ticket) => (ticket.id === updated.id ? updated : ticket)),
+        }),
+      );
+    },
+    pushScreen(kind) {
+      const top = screen(kind);
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    replaceScreen(kind) {
+      const top = screen(kind);
+      set({ screens: [...state.screens.slice(0, -1), top] });
+      return top;
+    },
+    popScreen() {
+      if (state.screens.length > 0) set({ screens: state.screens.slice(0, -1) });
+    },
+    showNotice(text) {
+      set({ notice: text });
+    },
+    clearNotice() {
+      if (state.notice !== null) set({ notice: null });
+    },
+    showError: fail,
+  };
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    actions,
+  };
+}

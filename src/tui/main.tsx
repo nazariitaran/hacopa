@@ -9,6 +9,7 @@ import { logFolder } from "../service/logs.ts";
 import { captureConsole, logKeymapDiagnostics } from "./console.ts";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
+import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -50,6 +51,30 @@ function tuiLogger(env: Env): Logger {
     write(2, `hacopa: ${message}\n`);
     process.exit(1);
   }
+}
+
+/**
+ * The app state, with the working directory's project loaded when one resolves. It imports the state
+ * and the project service itself, so they stay out of the start-up when it runs after the first frame.
+ */
+export async function openAppState(
+  place: { readonly cwd: string; readonly env: Env },
+  log: Logger,
+): Promise<AppStore> {
+  const [{ createAppStore }, { openProject, resolveProject }] = await Promise.all([
+    import("./state/app-state.ts"),
+    import("../service/projects.ts"),
+  ]);
+  const app = createAppStore({ log });
+  try {
+    const project = resolveProject(place);
+    await app.actions.load(await openProject(project, place.env));
+  } catch (error) {
+    if (!(error instanceof HacopaError && error.code === "no-project")) {
+      app.actions.showError(error);
+    }
+  }
+  return app;
 }
 
 /** Runs the TUI until it quits, is signalled or crashes; each way ends the process. */
@@ -152,7 +177,10 @@ export async function runTui(env: Env = process.env): Promise<void> {
     });
     const keymap = createDefaultOpenTuiKeymap(active);
     logKeymapDiagnostics(keymap, log);
-    active.once("frame", () => log.prune());
+    active.once("frame", () => {
+      log.prune();
+      openAppState({ cwd: process.cwd(), env }, log).catch(crash);
+    });
     const crashMode = testCrashMode(env);
     createRoot(active).render(
       <ErrorBoundary onError={crash}>
