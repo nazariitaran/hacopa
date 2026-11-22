@@ -41,6 +41,7 @@ import {
 } from "../../core/ticket.ts";
 import { deleteUnusedTags, writeTransaction } from "./database.ts";
 import { readStatuses } from "./status-rows.ts";
+import { readTags } from "./tags.ts";
 
 interface TicketRow {
   id: number;
@@ -86,15 +87,6 @@ function tagsOf(db: Database, id?: number): Map<number, string[]> {
   const groups = grouped(rows);
   for (const tags of groups.values()) tags.sort(compareNames);
   return groups;
-}
-
-interface TagRow {
-  id: number;
-  name: string;
-}
-
-function readTags(db: Database): TagRow[] {
-  return db.query<TagRow, []>("SELECT id, name FROM tag").all();
 }
 
 function dependenciesOf(db: Database, id?: number): Map<number, number[]> {

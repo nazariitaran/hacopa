@@ -2,6 +2,7 @@ import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
 import type { StoredProjectSettings } from "../core/settings.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../core/tag.ts";
 import type {
   NewTicket,
   TicketChange,
@@ -81,6 +82,20 @@ export interface Store {
    * is. Placing a ticket next to itself, or next to a ticket that does not exist, is refused.
    */
   moveTicket(id: number, place: TicketPlace): Promise<TicketRecord>;
+
+  /** Every tag with the number of tickets that have it, sorted by name ignoring case. */
+  listTags(): Promise<TagRecord[]>;
+  /**
+   * Renames the tag `name` addresses, ignoring case, looked up in the write's transaction. A name
+   * another tag has, ignoring case, is refused with `name-taken`. Every ticket that has the tag gets
+   * a new etag and is updated at `now`. A new name equal to the current one changes nothing.
+   */
+  renameTag(name: string, newName: string, now: number): Promise<TagRename>;
+  /**
+   * Takes the tag off every ticket that has it and deletes it. Each such ticket gets a new etag and
+   * is updated at `now`.
+   */
+  deleteTag(name: string, now: number): Promise<TagDeletion>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
   // default applies. A write changes its own row and reads no other.
