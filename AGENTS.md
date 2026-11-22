@@ -61,5 +61,58 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Tests and development never touch the real `~/.hacopa`. `tests/preload.ts` runs before every test
   run: it sets `HACOPA_HOME` to a new temporary folder and fails the run if the data folder is the
   real one.
+
+## OpenTUI
+
+`docs/opentui-notes.md` holds what OpenTUI 0.9.2 does and the probe behind each rule. After an OpenTUI
+bump, run `bun test tests/opentui` and update the notes.
+
+- The renderer runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`, `openConsoleOnError: false`
+  and `autoFocus: false`. The mouse is on.
+- OpenTUI does not end the app on an uncaught error. hacopa's root error boundary and its
+  `uncaughtException` and `unhandledRejection` handlers call `renderer.destroy()`, await
+  `renderer.closed`, log the stack and exit 1. On a signal OpenTUI restores the terminal itself.
+- `console.*` and the keymap's `warning` and `error` events go to the log.
+- Keys:
+  - The keymap is the one key dispatcher. It runs before `useKeyboard` listeners, and every listener
+    sees keys typed into a focused field.
+  - A layer stays active while a field has focus. The global and page layers carry an `enabled` check
+    that is false while `renderer.currentFocusedEditor` is set.
+  - `mod+` needs `registerModBindings`. A command bound to `mod+<letter>` is also bound to
+    `ctrl+<letter>`, because without the Kitty keyboard protocol `cmd+r` arrives as a plain `r`.
+  - Key handlers read app state from the external store, never from a React closure.
+  - `keyBindings` on an input are merged over its defaults but drop "enter submits": a single-line
+    field's list includes `{ name: "return", action: "submit" }`.
+- Clipboard: OpenTUI copies nothing on a mouse selection. The app copies on selection release, pastes
+  through the field's `handlePaste()`, and skips the host read on a remote session.
+- React:
+  - An element never switches between the `content` prop and children, and never drops `content`. A
+    block that changes type gets a new key.
+  - Focus is the `focused` prop. A click moves focus by changing state.
+  - A Core renderable registered with `extend()` keeps the callbacks it was created with: pass a stable
+    function that calls the latest handler through a ref.
+  - A `FrameBuffer` subclass repaints from `onResize` and is painted in `useLayoutEffect`.
+- Layout:
+  - A growing scrollbox gets `flexBasis: 0`. Headers and footers get `flexShrink: 0`.
+  - Growing columns get `flexGrow: 1, flexBasis: 0`.
+  - `truncate` cuts the middle, and a box title that does not fit is dropped: the widget kit cuts at
+    the end with `…` itself.
+- Selection offsets and `lineInfo` are in display columns, not string indices.
+- The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`.
+- The Tree-sitter client gets a `dataPath` inside the data folder; its default writes to
+  `~/.local/share/opentui`. Every wait on its worker has a timeout.
+
+### Headless tests
+
 - A headless TUI test renders with `testRender()` from `@opentui/react/test-utils` and reads the frame
   with `captureCharFrame()`. It disposes the renderer inside `act()`.
+- `tests/opentui/harness.ts`: `renderersPerTest()` mounts and disposes renderers, `step()` runs a
+  change in `act()` and draws a frame, `extendForFile()` registers components for one file.
+- `testRender()` defaults to `exitOnCtrlC: true`; a test that presses `ctrl+c` turns it off.
+- `pressKey("tab")` types the letters `t`, `a`, `b`. Use `pressTab()`, `pressArrow()`, `pressEnter()`
+  or a key code name such as `pressKey("TAB")`. Enter is named `return`.
+- A click hits the last drawn layout: draw a frame after a change, then click.
+- A lone `esc` arrives 20 ms after it is sent: pass a `ManualClock` and advance it. Never send `esc`
+  and a letter back to back; they arrive as `meta+` the letter.
+- A test never touches the system clipboard: it uses `createClipboard()` over a fake host and terminal.
+- Pty and by-hand checks live in `spikes/opentui-0.9.2/`.
