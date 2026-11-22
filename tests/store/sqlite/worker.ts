@@ -7,15 +7,27 @@
 //   rename <path> <from> <to> <ms>
 //                                rename a status in a write transaction, reply "held", commit
 //                                <ms> later, reply "ok"
+//   create-tickets <project id> <name> <count>
+//                                after "go": create <count> tickets through the service, reply "ok"
+//   list-tickets <project id>    after "go": list tickets in a loop until "stop", checking that the
+//                                list never shrinks and is in id order, reply "ok <reads>"
+//   update-ticket <project id>   for each "<id> <etag> <title>" read from stdin: set the title if the
+//                                etag still matches, reply "ok <new etag>"
 //
 // A failure replies "error <code> <message>".
 
 import type { Database } from "bun:sqlite";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
+import { isProjectId } from "../../../src/core/ids.ts";
+import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
+import { createTicket, listTickets, updateTicket } from "../../../src/service/tickets.ts";
 import { dataFolder } from "../../../src/store/paths.ts";
 import { openDatabaseFile, writeTransaction } from "../../../src/store/sqlite/database.ts";
-import { createProjectDatabase } from "../../../src/store/sqlite/sqlite-store.ts";
+import {
+  createProjectDatabase,
+  openProjectDatabase,
+} from "../../../src/store/sqlite/sqlite-store.ts";
 
 const inRealDataFolder = !relative(join(homedir(), ".hacopa"), dataFolder()).startsWith("..");
 if (!process.env.HACOPA_HOME || inRealDataFolder) {
@@ -104,9 +116,64 @@ async function rename(path: string, from: string, to: string, holdMs: number): P
   reply("ok");
 }
 
+async function openHandle(id: string): Promise<ProjectHandle> {
+  if (!isProjectId(id)) throw new Error("not a project id");
+  return handleFor(id, "race", await openProjectDatabase(id));
+}
+
+async function createTickets(id: string, name: string, count: number): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  for (let n = 0; n < count; n++) await createTicket(project, { title: `${name} ${n}` });
+  await project.close();
+  reply("ok");
+}
+
+async function listInLoop(id: string): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  let stopped = false;
+  void nextLine().then(() => {
+    stopped = true;
+  });
+  let reads = 0;
+  let last = 0;
+  while (!stopped) {
+    const ids = (await listTickets(project)).map((t) => t.id);
+    if (ids.length < last) throw new Error(`the ticket count fell from ${last} to ${ids.length}`);
+    if (ids.some((ticket, n) => ticket !== n + 1)) throw new Error("the list is not ids 1 to n");
+    last = ids.length;
+    reads++;
+    await Bun.sleep(1);
+  }
+  await project.close();
+  reply(`ok ${reads}`);
+}
+
+async function updateEach(id: string): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  for (let line = await nextLine(); line !== undefined; line = await nextLine()) {
+    if (line === "") continue;
+    const [ticket = "", etag = "", title = ""] = line.split(" ");
+    try {
+      reply(`ok ${(await updateTicket(project, Number(ticket), { title }, etag)).etag}`);
+    } catch (error) {
+      reply(describe(error));
+    }
+  }
+  await project.close();
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
+  else if (role === "create-tickets") {
+    await createTickets(path, args[0] ?? "", Number(args[1] ?? 0));
+  } else if (role === "list-tickets") await listInLoop(path);
+  else if (role === "update-ticket") await updateEach(path);
   else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));
