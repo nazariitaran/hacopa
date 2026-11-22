@@ -6,11 +6,11 @@ import type { ProjectId } from "../core/ids.ts";
 export const LEVELS = ["error", "warn", "info", "debug"] as const;
 export type Level = (typeof LEVELS)[number];
 export type FrontEnd = "cli" | "tui";
+export type SignalName = "SIGINT" | "SIGTERM" | "SIGHUP";
 
 declare const commandNameBrand: unique symbol;
 /** A command's words, such as `ticket list`; never an argument value. */
 export type CommandName = string & { readonly [commandNameBrand]: true };
-
 const COMMAND_NAME = /^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$/;
 
 export function commandName(name: string): CommandName {
@@ -21,7 +21,7 @@ export function commandName(name: string): CommandName {
 }
 
 /** Plain strings are refused, so content cannot reach the log through a field. */
-export type FieldValue = number | boolean | null | ErrorCode | CommandName | ProjectId;
+export type FieldValue = number | boolean | null | ErrorCode | CommandName | ProjectId | SignalName;
 type Reserved = "time" | "level" | "pid" | "front" | "project" | "event" | "stack" | "text";
 export type Fields = { readonly [key: string]: FieldValue } & { readonly [K in Reserved]?: never };
 export type EventName = `${string}.${string}`;
