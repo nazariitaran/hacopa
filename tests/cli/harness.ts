@@ -13,8 +13,8 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     run: (call) => ({ value: { text: call.arg("text") }, text: call.arg("text") }),
   },
   {
-    name: "ticket create",
-    summary: "create a ticket",
+    name: "sample create",
+    summary: "create a sample",
     flags: [
       { name: "title", kind: "string", summary: "the title", required: true },
       { name: "description", kind: "string", summary: "the description", body: true },
@@ -35,9 +35,9 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     }),
   },
   {
-    name: "ticket show",
-    summary: "show a ticket",
-    args: [{ name: "id", summary: "the ticket's id" }],
+    name: "sample show",
+    summary: "show a sample",
+    args: [{ name: "id", summary: "the sample's id" }],
     run: (call) => ({ value: { id: call.arg("id") }, text: `ticket ${call.arg("id")}` }),
   },
   {

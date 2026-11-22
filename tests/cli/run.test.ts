@@ -41,19 +41,19 @@ describe("version and help", () => {
   });
 
   test("a group's help lists only its commands", async () => {
-    const result = await run(["ticket", "--help"]);
+    const result = await run(["sample", "--help"]);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Usage: hacopa ticket <command> [flags]");
-    expect(result.stdout).toContain("ticket create");
-    expect(result.stdout).toContain("ticket show");
+    expect(result.stdout).toContain("Usage: hacopa sample <command> [flags]");
+    expect(result.stdout).toContain("sample create");
+    expect(result.stdout).toContain("sample show");
     expect(result.stdout).not.toContain("status rename");
   });
 
   test("a command's help shows its arguments and flags, and skips its checks", async () => {
-    const result = await run(["ticket", "create", "--help"]);
+    const result = await run(["sample", "create", "--help"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toStartWith(
-      "Usage: hacopa ticket create --title <title> [--description -] [--note -] [--status <s>] [--tag <tag>]... [--top]\n",
+      "Usage: hacopa sample create --title <title> [--description -] [--note -] [--status <s>] [--tag <tag>]... [--top]\n",
     );
     expect(result.stdout).toContain("  --title <title>  the title (required)\n");
     expect(result.stdout).toContain(`  --description -  the description ("-" reads stdin)\n`);
@@ -67,8 +67,8 @@ describe("version and help", () => {
     expect(root.commands.map((c: { name: string }) => c.name)).toEqual(
       TEST_COMMANDS.map((c) => c.name),
     );
-    const show = JSON.parse((await run(["ticket", "show", "--help", "--json"])).stdout);
-    expect(show).toMatchObject({ command: "ticket show", args: [{ name: "id" }] });
+    const show = JSON.parse((await run(["sample", "show", "--help", "--json"])).stdout);
+    expect(show).toMatchObject({ command: "sample show", args: [{ name: "id" }] });
   });
 });
 
@@ -89,11 +89,11 @@ describe("usage errors", () => {
   });
 
   test("an unknown flag exits 2 and names the flag", async () => {
-    const result = await run(["--json", "ticket", "show", "1", "--bogus"]);
+    const result = await run(["--json", "sample", "show", "1", "--bogus"]);
     expect(result).toMatchObject({ exitCode: 2, stdout: "" });
     expect(errorOf(result.stderr)).toMatchObject({
       code: "usage",
-      message: 'unknown flag "--bogus"; see "hacopa ticket show --help"',
+      message: 'unknown flag "--bogus"; see "hacopa sample show --help"',
     });
   });
 
@@ -103,11 +103,11 @@ describe("usage errors", () => {
   });
 
   test("a group with no command exits 2", async () => {
-    expect((await run(["ticket"])).exitCode).toBe(2);
+    expect((await run(["sample"])).exitCode).toBe(2);
   });
 
   test("a missing argument exits 2", async () => {
-    const result = await run(["ticket", "show", "--json"]);
+    const result = await run(["sample", "show", "--json"]);
     expect(result.exitCode).toBe(2);
     expect(errorOf(result.stderr).details).toEqual({ argument: "id" });
   });
@@ -116,7 +116,7 @@ describe("usage errors", () => {
 describe("output", () => {
   test("a command gets its arguments, flags and context", async () => {
     const create = await run([
-      "ticket",
+      "sample",
       "create",
       "--title",
       "First",
@@ -128,7 +128,7 @@ describe("output", () => {
       "--json",
     ]);
     expect(create.exitCode).toBe(0);
-    expect(create.command).toBe("ticket create");
+    expect(create.command).toBe("sample create");
     expect(JSON.parse(create.stdout)).toEqual({
       title: "First",
       description: null,
@@ -151,12 +151,12 @@ describe("output", () => {
   });
 
   test("--json writes exactly one document and a newline", async () => {
-    const result = await run(["ticket", "show", "7", "--json"]);
+    const result = await run(["sample", "show", "7", "--json"]);
     expect(result.stdout).toBe('{"id":"7"}\n');
   });
 
   test("human output prints the text form", async () => {
-    expect((await run(["ticket", "show", "7"])).stdout).toBe("ticket 7\n");
+    expect((await run(["sample", "show", "7"])).stdout).toBe("ticket 7\n");
   });
 
   test("without a text form, human output is indented JSON", async () => {
@@ -242,27 +242,27 @@ describe("command errors", () => {
 describe("body from stdin", () => {
   test("a body flag given - reads stdin exactly", async () => {
     const body = "\uFEFFBody\r\nline 2\n\n";
-    const result = await run(["ticket", "create", "--title", "t", "--description", "-", "--json"], {
+    const result = await run(["sample", "create", "--title", "t", "--description", "-", "--json"], {
       stdin: body,
     });
     expect(JSON.parse(result.stdout).description).toBe(body);
   });
 
   test("a body flag given text keeps the text, and stdin is not read", async () => {
-    const result = await run(["ticket", "create", "--title", "t", "--description=-x", "--json"], {
+    const result = await run(["sample", "create", "--title", "t", "--description=-x", "--json"], {
       stdin: "unused",
     });
     expect(JSON.parse(result.stdout).description).toBe("-x");
   });
 
   test("a flag that is not a body flag keeps -", async () => {
-    const result = await run(["ticket", "create", "--title", "-", "--json"], { stdin: "unused" });
+    const result = await run(["sample", "create", "--title", "-", "--json"], { stdin: "unused" });
     expect(JSON.parse(result.stdout).title).toBe("-");
   });
 
   test("two body flags given - are a usage error", async () => {
     const result = await run(
-      ["ticket", "create", "--title", "t", "--description", "-", "--note", "-", "--json"],
+      ["sample", "create", "--title", "t", "--description", "-", "--note", "-", "--json"],
       { stdin: "x" },
     );
     expect(result).toMatchObject({ exitCode: 2, stdout: "" });
@@ -273,7 +273,7 @@ describe("body from stdin", () => {
   });
 
   test("a body that is not UTF-8 is a validation error", async () => {
-    const result = await run(["ticket", "create", "--title", "t", "--description", "-", "--json"], {
+    const result = await run(["sample", "create", "--title", "t", "--description", "-", "--json"], {
       stdin: new Uint8Array([0x61, 0xff, 0x62]),
     });
     expect(result.exitCode).toBe(1);
@@ -285,8 +285,8 @@ describe("body from stdin", () => {
 });
 
 test("the outcome carries the command, the exit code and the duration", async () => {
-  const result = await run(["ticket", "show", "1"]);
-  expect(result.command).toBe("ticket show");
+  const result = await run(["sample", "show", "1"]);
+  expect(result.command).toBe("sample show");
   expect(result.exitCode).toBe(0);
   expect(result.durationMs).toBeGreaterThanOrEqual(0);
 });
