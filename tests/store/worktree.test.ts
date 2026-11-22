@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { mainCheckoutOf } from "../../src/store/worktree.ts";
 import { git, repoWithWorktree, workFolder } from "../workspace.ts";
@@ -17,6 +17,15 @@ describe("mainCheckoutOf", () => {
       .trim();
     writeFileSync(join(wt, ".git"), `gitdir: ${relative(wt, gitdir)}\n`);
     expect(readFileSync(join(gitdir, "commondir"), "utf8").trim()).toBe("../..");
+    expect(mainCheckoutOf(wt)).toBe(main);
+  });
+
+  test("follows a worktree added with --relative-paths, reached through a symlink", () => {
+    const { main, wt } = repoWithWorktree("--relative-paths");
+    expect(readFileSync(join(wt, ".git"), "utf8")).toStartWith("gitdir: ../main/.git/worktrees/");
+    const alias = join(workFolder(), "alias");
+    symlinkSync(wt, alias);
+    expect(mainCheckoutOf(alias)).toBe(main);
     expect(mainCheckoutOf(wt)).toBe(main);
   });
 

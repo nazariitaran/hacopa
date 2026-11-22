@@ -24,10 +24,14 @@ function realFolder(path: string): string | undefined {
  * that folder's `commondir` names the main `.git`. No `git` process is started.
  */
 export function mainCheckoutOf(folder: string): string | undefined {
-  const pointer = readText(resolve(folder, ".git"));
+  // Relative entries are relative to the real folders: `..` after a symlink leaves its target.
+  const root = realFolder(folder);
+  if (root === undefined) return undefined;
+  const pointer = readText(resolve(root, ".git"));
   const gitdirLine = pointer?.match(/^gitdir: (.+?)\r?\n?$/)?.[1];
   if (gitdirLine === undefined) return undefined;
-  const gitdir = resolve(folder, gitdirLine);
+  const gitdir = realFolder(resolve(root, gitdirLine));
+  if (gitdir === undefined) return undefined;
   const commondir = readText(resolve(gitdir, "commondir"))?.trim();
   if (commondir === undefined || commondir === "") return undefined;
   const common = realFolder(resolve(gitdir, commondir));

@@ -70,11 +70,11 @@ export function git(cwd: string, ...args: string[]): string {
   return result.stdout.toString();
 }
 
-/** A git repository at `<case>/main` with one commit, and its linked worktree at `<case>/wt`. */
-export function repoWithWorktree(): { main: string; wt: string } {
+/** A git repository at `<case>/main` with one commit, and its linked worktree at `<case>/wt`, added with `addFlags`. */
+export function repoWithWorktree(...addFlags: string[]): { main: string; wt: string } {
   const main = workFolder("main");
   git(main, "init", "--quiet", "--initial-branch=main");
   git(main, "commit", "--quiet", "--allow-empty", "--message", "first");
-  git(main, "worktree", "add", "--quiet", "../wt");
+  git(main, "worktree", "add", "--quiet", ...addFlags, "../wt");
   return { main: realpathSync(main), wt: realpathSync(join(main, "../wt")) };
 }
