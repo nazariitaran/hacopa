@@ -163,11 +163,23 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   transaction, never from an earlier read, so a rename by another process cannot redirect it.
   Statuses are named ignoring case.
 - A write that changes a ticket's fields gives it a new etag (`newEtag` in `src/core/ticket.ts`) and
-  sets `updated`, including a status change made by removing the status.
-- Names (projects, statuses) are not blank and hold no control character: `checkName` in
-  `src/core/names.ts`.
-- A tag is a row of `tag`, created on first use. A write that takes a tag off a ticket or deletes a
-  ticket calls `deleteUnusedTags` in the same transaction, so no tag outlives its last ticket.
+  sets `updated` to the write's time, or a millisecond after its last value when that is later, so it
+  changes on every edit. That includes a status change made by removing the status.
+- A ticket update checks the etag in the `UPDATE` itself (`WHERE id = ? AND etag = ?`): the etag the
+  caller loaded when it passes one, else the one read in the transaction. No changed row is
+  `conflict`.
+- Ticket ids come from `AUTOINCREMENT`, so a deleted ticket's id is never given again.
+- A new ticket's rank is `rankAfter()` of the largest rank (`src/core/rank.ts`), read in its write
+  transaction. Every ticket list is ordered by rank, and no record holds the rank.
+- The store keeps times as milliseconds; a `TicketRecord` holds them as ISO 8601 in UTC. A service
+  passes the write's time to the store.
+- Names (projects, statuses, tags), ticket titles and assignees are not blank and hold no control
+  character: `checkName` in `src/core/names.ts`. An empty description or assignee is stored as NULL.
+- A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
+  write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
+  transaction, so no tag outlives its last ticket.
+- `tests/fixtures/tickets.ts` builds a registered project with 4,000 tickets in a given data folder,
+  for tests and benchmarks that need a large list.
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
