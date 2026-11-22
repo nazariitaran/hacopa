@@ -189,7 +189,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 - `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
 - `scripts/` holds development scripts.
-- `skill/` holds the hand-written hacopa skill.
+- `skill/hacopa/SKILL.md` is the hand-written hacopa skill, at most 150 lines. `.claude/skills/hacopa`
+  links to its folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the
+  lines of its `sh` blocks in order under one `bash`, against one fresh project in an empty working
+  folder: a line exits 0 unless a trailing `# exits <n>, code: <code>[, rule: <rule>]` states
+  otherwise. It also checks that every shipped command runs in an example and every error code is a
+  row of its table with its exit code, so a new command or code changes the skill.
 - `spikes/` holds experiments with their own `package.json`. They are outside `bun run check`, the
   type check, lint and the tests.
 
