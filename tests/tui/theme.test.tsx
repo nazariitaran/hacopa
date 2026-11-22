@@ -29,7 +29,7 @@ function Frame({ store }: { store: LookStore }) {
   return (
     <LookProvider store={store}>
       <WithCommands>
-        <box height={4} flexShrink={0}>
+        <box height={5} flexShrink={0}>
           <RootFrame />
         </box>
       </WithCommands>

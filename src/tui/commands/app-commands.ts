@@ -32,4 +32,28 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
       void context.app()?.actions.refresh();
     },
   },
+  {
+    id: "screen.back",
+    title: "Back",
+    layer: "stack",
+    keys: ["escape"],
+    run(context) {
+      const app = context.app();
+      if (app !== undefined && app.getState().screens.length > 1) app.actions.popScreen();
+    },
+  },
+  {
+    id: "page.tickets",
+    title: "Tickets",
+    layer: "global",
+    keys: [],
+    run: (context) => context.app()?.actions.showPage("tickets"),
+  },
+  {
+    id: "page.docs",
+    title: "Docs",
+    layer: "global",
+    keys: [],
+    run: (context) => context.app()?.actions.showPage("docs"),
+  },
 ];

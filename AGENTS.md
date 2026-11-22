@@ -28,6 +28,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order and dependencies to a JSON file of mode `0600`; run it with the build that made the database |
 | `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag or dependency rules |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
+| `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 
 ## Dependencies
 
@@ -433,7 +434,8 @@ bump, run `bun test tests/opentui` and update the notes.
   theme and icons, and the renderer is created with that theme's background. Everything after the
   renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
   (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `LookProvider` (`src/tui/theme.tsx`),
-  then `CommandsProvider`, then the root frame.
+  then `AppSlotProvider` (`src/tui/shell/app-slot.tsx`), then `CommandsProvider`, then the root
+  frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
   - Quit: the `app.quit` command, exit 0.
@@ -463,13 +465,14 @@ bump, run `bun test tests/opentui` and update the notes.
 - `createCommandRegistry()` in `src/tui/commands/registry.ts` refuses a command with no title, an id
   that is not dotted, no layer, an id given twice, a default that is not one key, and two commands of
   one layer sharing a default key.
-- A layer is `global`, `page:<name>`, `overlay:<name>` or `field:<name>`. `useCommandLayer(layer)` in
-  `src/tui/commands/layers.tsx` registers the layer's commands with their keys; `CommandsProvider`
-  registers the global one. Priority, highest first: field, overlay, page, global. Every layer but a
-  field layer is off while a field has focus (`renderer.currentFocusedEditor`), so typed letters
-  reach the field; a key that must work in a field goes in that field's layer. A field layer must be
-  given the field's ref, and is active only while it has focus. A page or
-  overlay that is not on top passes `active`, a reactive matcher that is false then.
+- A layer is `global`, `stack`, `page:<name>`, `overlay:<name>` or `field:<name>`.
+  `useCommandLayer(layer)` in `src/tui/commands/layers.tsx` registers the layer's commands with
+  their keys; `CommandsProvider` registers the global one. Priority, highest first: field, overlay,
+  page, stack, global. Every layer but a field layer is off while a field has focus
+  (`renderer.currentFocusedEditor`), so typed letters reach the field; a key that must work in a
+  field goes in that field's layer. A field layer must be given the field's ref, and is active only
+  while it has focus. A page or overlay that is not on top passes `active`, a reactive matcher that
+  is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
   builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
   command-key support a test can set. A default or user key `mod+<letter>` is also bound to
@@ -488,6 +491,11 @@ bump, run `bun test tests/opentui` and update the notes.
 - `app.quit`: `q`, `ctrl+c`. `app.refresh`: `mod+r`, `ctrl+r`; it runs the state's `refresh()` and
   `repaintAll()`, which resizes the renderer one row smaller and back, so every cell is written
   again (one row taller and back at a height of 1, nothing at a zero size).
+- `screen.back`: `escape`, the one command of the layer `stack`, which the screen stack registers
+  and turns on only while it holds more than one screen. It pops the top screen, and does nothing
+  on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
+  first; `stack` outranks only `global`.
+- `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
 - The footer (`src/tui/commands/footer.tsx`), in the theme's muted text colour, shows one key per command of the active layers, top layer
   first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
@@ -499,8 +507,10 @@ bump, run `bun test tests/opentui` and update the notes.
   it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
   `app.getState()` at the moment it runs, never a value from its render.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
-  the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`), the notice
-  line (`notice`, one string or `null`; the next one replaces it), `readOnly`, and the look: `theme`
+  the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`, the top
+  last), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
+  `error` for a failed or refused action and a settings or theme problem, else `info`), `readOnly`,
+  and the look: `theme`
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
@@ -515,6 +525,8 @@ bump, run `bun test tests/opentui` and update the notes.
   never a colour of their own. `LookProvider` reads a `LookStore`: from the first frame it holds
   `startLook()`, and once the app state opens it follows the state's look (`follow(app)`). A theme
   change re-renders every component that reads it and hands the renderer the new background.
+- The stack's actions: `pushScreen`, `replaceScreen` (the top one), `popScreen`, and `showPage`,
+  which leaves one page: the bottom one, with its state, when it is of that kind, else a new one.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -536,6 +548,39 @@ bump, run `bun test tests/opentui` and update the notes.
 - Tests: `tests/tui/state/` runs the state with no renderer, against fixture projects in a data
   folder of the test's own (`helpers.ts`), and in headless renders.
 
+### The shell and the screen stack
+
+- The root frame (`src/tui/root-frame.tsx`) is a column: the header, the page area, the notice line,
+  the footer. The page area grows (`flexGrow: 1, flexBasis: 0`); the other three are one row each
+  with `flexShrink: 0`.
+- Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty for
+  the first frame and filled once the state opens. `useAppState()` gives the state, re-read on each
+  change, or undefined until then; `useAppStore()` gives the store for its actions. The commands'
+  `app()` reads the same slot.
+- The header (`src/tui/shell/header.tsx`) shows the project's name and a tab per page that has
+  `tab: true`; the tab of the page on show is drawn on the selection colour, and a click on a tab
+  runs `showPage()`. The name and the notice are drawn through `sanitize`.
+- `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to its definition: a title, its
+  command layer and its component. A `page:` layer makes it a page, drawn over the whole page area;
+  an `overlay:` layer makes it an overlay, drawn over the screen below, which shows around it. The
+  overlay's component places its own box. `APP_SCREENS` is the app's set; a new kind is an entry
+  there and in `ScreenKind`.
+- The screen stack (`src/tui/shell/screen-stack.tsx`) keeps every screen of the stack mounted, so a
+  covered screen keeps its React state: its cursor, its scroll position, its unsaved input. The top
+  page and the overlays over it are drawn; the pages below it are hidden with `visible={false}`.
+  The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
+  the terminal leaves the notice line, the footer and the border alone.
+  Nothing about a screen is written to the app state or to disk. `showPage()` drops the screens over
+  the page, and a page of another kind starts fresh.
+- Each screen's layer is registered by the stack and is active only while the screen is on top.
+  `useScreen()` gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
+  `enabled` to bindings of its own. A screen gives a field focus only while `isTop`, so a covered
+  screen holds no focus. A `useKeyboard` listener is no layer: in a covered screen it still sees
+  every key, so it acts only while its screen is on top.
+- The notice line clears on the next key press, through a keymap `key` intercept that runs before
+  the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
+  typed into a field clears it too.
+
 ### TUI tests
 
 - A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
@@ -546,7 +591,10 @@ bump, run `bun test tests/opentui` and update the notes.
   disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
 - `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry and
   the providers as `runTui()` wires them, with a `settings.json` of the test's own, host overrides
-  (platform, command-key support), extra commands and children; `ran` records quit and refresh.
+  (platform, command-key support), extra commands, a screen set, an app state of the test's own and
+  children; `ran` records quit and refresh.
+- `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
+  that fills the area, a dialog) and screen sets that draw the two kinds with them.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and

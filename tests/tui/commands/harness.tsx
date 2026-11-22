@@ -26,6 +26,8 @@ import {
   createCommandRegistry,
 } from "../../../src/tui/commands/registry.ts";
 import { RootFrame } from "../../../src/tui/root-frame.tsx";
+import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/shell/app-slot.tsx";
+import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome } from "../../workspace.ts";
 import { type Mounted, withLook } from "../render.ts";
@@ -46,6 +48,10 @@ export interface HarnessOptions {
   /** Written to `settings.json` in a data folder of the test's own. */
   settings?: Record<string, unknown>;
   commands?: readonly CommandSpec[];
+  /** What the screen stack draws for each kind; the app's own screens by default. */
+  screens?: ScreenSet;
+  /** The app state to draw, such as one with a project loaded; a new empty one by default. */
+  app?: AppStore;
   renderer?: TestRendererOptions;
   children?: ReactNode;
 }
@@ -63,19 +69,25 @@ interface Built {
 
 function Root({
   build,
+  slot,
+  screens,
   children,
 }: {
   build: (renderer: CliRenderer) => Built;
+  slot: AppSlot;
+  screens?: ScreenSet;
   children?: ReactNode;
 }) {
   const renderer = useRenderer();
   const { keymap, registry, context } = useMemo(() => build(renderer), [build, renderer]);
   return (
     <KeymapProvider keymap={keymap}>
-      <CommandsProvider registry={registry} context={context}>
-        <RootFrame />
-        {children}
-      </CommandsProvider>
+      <AppSlotProvider slot={slot}>
+        <CommandsProvider registry={registry} context={context}>
+          <RootFrame {...(screens === undefined ? {} : { screens })} />
+          {children}
+        </CommandsProvider>
+      </AppSlotProvider>
     </KeymapProvider>
   );
 }
@@ -87,13 +99,15 @@ export function WithCommands({ children }: { children?: ReactNode }) {
     const keymap = createKeymap(renderer);
     const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings: {}, keymap });
     const context: CommandContext = { renderer, app: () => undefined, quit: () => {} };
-    return { keymap, registry, context };
+    return { keymap, registry, context, slot: createAppSlot() };
   }, [renderer]);
   return (
     <KeymapProvider keymap={built.keymap}>
-      <CommandsProvider registry={built.registry} context={built.context}>
-        {children}
-      </CommandsProvider>
+      <AppSlotProvider slot={built.slot}>
+        <CommandsProvider registry={built.registry} context={built.context}>
+          {children}
+        </CommandsProvider>
+      </AppSlotProvider>
     </KeymapProvider>
   );
 }
@@ -109,7 +123,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   const env = { ...process.env, HACOPA_HOME: home };
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const ran: string[] = [];
-  const store = createAppStore({ log, env });
+  const store = options.app ?? createAppStore({ log, env });
   const app: AppStore = {
     ...store,
     actions: {
@@ -140,8 +154,17 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
     return { keymap, registry, context };
   };
 
+  const slot = createAppSlot(app);
   const setup = await mount(
-    withLook(<Root build={build}>{options.children}</Root>),
+    withLook(
+      <Root
+        build={build}
+        slot={slot}
+        {...(options.screens === undefined ? {} : { screens: options.screens })}
+      >
+        {options.children}
+      </Root>,
+    ),
     options.renderer,
   );
   // useBindings registers its layer in an effect; this frame shows the hints.
