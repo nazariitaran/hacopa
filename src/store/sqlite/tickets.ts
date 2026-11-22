@@ -1,7 +1,15 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
 import { compareNames, sameName } from "../../core/names.ts";
-import { rankAfter } from "../../core/rank.ts";
+import {
+  evenRanks,
+  MAX_RANK_LENGTH,
+  placeAnchor,
+  rankAfter,
+  rankBetween,
+  type TicketPlace,
+  unknownTicket,
+} from "../../core/rank.ts";
 import { isStatusCategory, namedStatus } from "../../core/status.ts";
 import {
   changedTags,
@@ -312,5 +320,79 @@ export function deleteTicket(
     for (const ticket of dependents) edit.run(newEtag(ticket.etag, random), now, ticket.id);
     deleteUnusedTags(db);
     return { deleted, changedTicketIds: dependents.map((t) => t.id) };
+  });
+}
+
+interface RankRow {
+  id: number;
+  rank: string;
+}
+
+function rankRow(db: Database, id: number): RankRow | null {
+  return db.query<RankRow, [number]>("SELECT id, rank FROM ticket WHERE id = ?").get(id);
+}
+
+/** The tickets on either side of the place the moved ticket goes, leaving the moved one out. */
+function gapAt(
+  db: Database,
+  moved: number,
+  place: TicketPlace,
+  anchor: number | undefined,
+): [RankRow | null, RankRow | null] {
+  const first = (where: string, ...params: SQLQueryBindings[]) =>
+    db
+      .query<RankRow, SQLQueryBindings[]>(
+        `SELECT id, rank FROM ticket WHERE id <> ? ${where} ORDER BY rank LIMIT 1`,
+      )
+      .get(moved, ...params);
+  const last = (where: string, ...params: SQLQueryBindings[]) =>
+    db
+      .query<RankRow, SQLQueryBindings[]>(
+        `SELECT id, rank FROM ticket WHERE id <> ? ${where} ORDER BY rank DESC LIMIT 1`,
+      )
+      .get(moved, ...params);
+  if (place === "top") return [null, first("")];
+  if (place === "bottom") return [last(""), null];
+  const other = anchor === undefined || !isTicketId(anchor) ? null : rankRow(db, anchor);
+  if (other === null) throw unknownTicket(anchor ?? 0);
+  return "before" in place
+    ? [last("AND rank < ?", other.rank), other]
+    : [other, first("AND rank > ?", other.rank)];
+}
+
+/** Gives every ticket a short rank, in the current order with `moved` placed after `lower`. */
+function rebalance(db: Database, moved: number, lower: RankRow | null): void {
+  const order = db
+    .query<{ id: number }, [number]>("SELECT id FROM ticket WHERE id <> ? ORDER BY rank")
+    .all(moved)
+    .map((row) => row.id);
+  order.splice(lower === null ? 0 : order.indexOf(lower.id) + 1, 0, moved);
+  // The rank is unique row by row, so every row first takes a value no rank can be.
+  db.run("UPDATE ticket SET rank = '-' || id");
+  const set = db.query("UPDATE ticket SET rank = ? WHERE id = ?");
+  evenRanks(order.length).forEach((rank, n) => {
+    set.run(rank, order[n] ?? 0);
+  });
+}
+
+/**
+ * Places the ticket and writes only its rank, so its etag and `updated` stay. A ticket already in
+ * that place is left as it is.
+ */
+export function moveTicket(db: Database, id: number, place: TicketPlace): TicketRecord {
+  checkedId(id);
+  const anchor = placeAnchor(id, place);
+  return writeTransaction(db, () => {
+    const moved = rankRow(db, id);
+    if (moved === null) throw ticketNotFound(id);
+    const [lower, upper] = gapAt(db, id, place, anchor);
+    const inPlace =
+      (lower === null || lower.rank < moved.rank) && (upper === null || moved.rank < upper.rank);
+    if (!inPlace) {
+      const rank = rankBetween(lower?.rank ?? null, upper?.rank ?? null);
+      if (rank.length > MAX_RANK_LENGTH) rebalance(db, id, lower);
+      else db.run("UPDATE ticket SET rank = ? WHERE id = ?", [rank, id]);
+    }
+    return readTicket(db, id);
   });
 }

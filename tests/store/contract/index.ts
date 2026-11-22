@@ -1,6 +1,7 @@
 import { describe } from "bun:test";
 import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import { projectContract } from "./project.ts";
+import { rankContract } from "./rank.ts";
 import { statusContract } from "./statuses.ts";
 import { ticketContract } from "./tickets.ts";
 
@@ -18,5 +19,6 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     projectContract(factory);
     statusContract(factory);
     ticketContract(factory);
+    rankContract(factory);
   });
 }

@@ -1,3 +1,4 @@
+import type { TicketPlace } from "../core/rank.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 import type {
   NewTicket,
@@ -66,6 +67,13 @@ export interface Store {
    * named it gets a new etag and is updated at `now`, as an update sets the time.
    */
   deleteTicket(id: number, now: number): Promise<TicketDeletion>;
+
+  /**
+   * Places the ticket before or after another one, or at the top or the bottom, and returns it. Only
+   * its rank changes, so its etag and `updated` stay. A ticket already in that place is left as it
+   * is. Placing a ticket next to itself, or next to a ticket that does not exist, is refused.
+   */
+  moveTicket(id: number, place: TicketPlace): Promise<TicketRecord>;
 
   close(): Promise<void>;
 }
