@@ -81,6 +81,10 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
   const name = options.name ?? "bench";
   const count = options.tickets ?? 4000;
   const random = generator(options.seed ?? 1);
+  const wanted = options.dependencies ?? 0;
+  if (wanted > (count * (count - 1)) / 2) {
+    throw new Error(`${count} tickets cannot hold ${wanted} dependencies, each to a lower id`);
+  }
   const id = Bun.randomUUIDv7();
   if (!isProjectId(id)) throw new Error("a new project id is malformed");
 
@@ -135,7 +139,7 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
       const depend = db.query(
         "INSERT INTO ticket_dependency (ticket_id, depends_on_id) VALUES (?, ?)",
       );
-      while (count > 1 && edges.size < (options.dependencies ?? 0)) {
+      while (edges.size < wanted) {
         const ticket = 2 + Math.floor(random() * (count - 1));
         const dependsOn = 1 + Math.floor(random() * (ticket - 1));
         const key = `${ticket} ${dependsOn}`;
