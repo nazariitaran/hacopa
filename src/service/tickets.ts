@@ -1,3 +1,4 @@
+import type { TicketPlace } from "../core/rank.ts";
 import type {
   NewTicket,
   TicketChange,
@@ -45,4 +46,16 @@ export function updateTicket(
 /** Deletes the ticket. Every ticket that depended on it loses that dependency and is listed. */
 export function deleteTicket(project: ProjectHandle, id: number): Promise<TicketDeletion> {
   return storeOf(project).deleteTicket(id, Date.now());
+}
+
+/**
+ * Places the ticket before or after another ticket, or at the top or the bottom, and returns it.
+ * A reorder is not an edit: the etag and `updated` stay, so it never conflicts with one.
+ */
+export function moveTicket(
+  project: ProjectHandle,
+  id: number,
+  place: TicketPlace,
+): Promise<TicketRecord> {
+  return storeOf(project).moveTicket(id, place);
 }

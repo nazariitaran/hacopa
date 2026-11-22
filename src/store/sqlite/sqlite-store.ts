@@ -7,6 +7,7 @@ import {
   isStartupPage,
   type StartupPage,
 } from "../../core/project.ts";
+import type { TicketPlace } from "../../core/rank.ts";
 import type { StoredProjectSettings } from "../../core/settings.ts";
 import {
   addressedStatus,
@@ -37,7 +38,14 @@ import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
 import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
 import { readStatuses } from "./status-rows.ts";
-import { createTicket, deleteTicket, getTicket, listTickets, updateTicket } from "./tickets.ts";
+import {
+  createTicket,
+  deleteTicket,
+  getTicket,
+  listTickets,
+  moveTicket,
+  updateTicket,
+} from "./tickets.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -220,6 +228,10 @@ export class SqliteStore implements Store {
 
   async deleteTicket(id: number, now: number): Promise<TicketDeletion> {
     return deleteTicket(this.#db, id, now, this.#random);
+  }
+
+  async moveTicket(id: number, place: TicketPlace): Promise<TicketRecord> {
+    return moveTicket(this.#db, id, place);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {
