@@ -66,6 +66,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "show a ticket",
     needsProject: true,
     args: [{ name: "id", summary: "the ticket's id" }],
+    check: async (line) => (await import("./tickets.ts")).checkTicketId(line, "ticket show"),
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
   },
   {
@@ -113,6 +114,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         summary: "fail with conflict unless the ticket still has this etag",
       },
     ],
+    check: async (line) => (await import("./tickets.ts")).checkTicketUpdate(line),
     run: async (call) => (await import("./tickets.ts")).ticketUpdate(call),
   },
   {
@@ -120,6 +122,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "delete a ticket; the tickets that depend on it lose that dependency",
     needsProject: true,
     args: [{ name: "id", summary: "the ticket's id" }],
+    check: async (line) => (await import("./tickets.ts")).checkTicketId(line, "ticket delete"),
     run: async (call) => (await import("./tickets.ts")).ticketDelete(call),
   },
   {

@@ -7,13 +7,13 @@ import {
   updateTicket,
 } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
-import type { Call, CommandOutput } from "./registry.ts";
+import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 const TICKET_ID = /^[1-9][0-9]*$/;
 
 /** The id argument is a usage error when it is not a positive whole number; its value is not echoed. */
-function ticketId(call: Call, command: string): number {
-  const text = call.arg("id");
+function ticketId(line: CallLine, command: string): number {
+  const text = line.arg("id");
   const id = Number(text);
   if (!TICKET_ID.test(text) || !Number.isSafeInteger(id)) {
     throw usageError("<id> is a ticket id, a positive whole number", command.split(" "), {
@@ -45,8 +45,12 @@ export function ticketText(ticket: TicketRecord): string {
 /** One line per ticket: id, status, title, then tags and assignee when it has them. */
 export function ticketListText(tickets: readonly TicketRecord[]): string {
   if (tickets.length === 0) return "no tickets";
-  const idWidth = Math.max(...tickets.map((t) => String(t.id).length));
-  const statusWidth = Math.max(...tickets.map((t) => t.status.length));
+  let idWidth = 0;
+  let statusWidth = 0;
+  for (const t of tickets) {
+    idWidth = Math.max(idWidth, String(t.id).length);
+    statusWidth = Math.max(statusWidth, t.status.length);
+  }
   return tickets
     .map((t) => {
       const parts = [String(t.id).padStart(idWidth), t.status.padEnd(statusWidth), t.title];
@@ -94,26 +98,39 @@ export async function ticketList(call: Call): Promise<CommandOutput> {
   return { value: tickets, text: ticketListText(tickets) };
 }
 
+/** The `check` of the commands whose only argument is a ticket id. */
+export function checkTicketId(line: CallLine, command: string): void {
+  ticketId(line, command);
+}
+
 const UPDATE_FIELDS = ["--title", "--description", "--add-tag", "--remove-tag", "--assignee"];
 
-export async function ticketUpdate(call: Call): Promise<CommandOutput> {
-  const id = ticketId(call, "ticket update");
-  const addTags = call.strings("add-tag");
-  const removeTags = call.strings("remove-tag");
-  const change: TicketChange = given({
-    title: call.string("title"),
-    description: call.string("description"),
-    assignee: call.string("assignee"),
+function updateChange(line: CallLine): TicketChange {
+  const addTags = line.strings("add-tag");
+  const removeTags = line.strings("remove-tag");
+  return given({
+    title: line.string("title"),
+    description: line.string("description"),
+    assignee: line.string("assignee"),
     addTags: addTags.length === 0 ? undefined : addTags,
     removeTags: removeTags.length === 0 ? undefined : removeTags,
   });
-  if (Object.keys(change).length === 0) {
+}
+
+export function checkTicketUpdate(line: CallLine): void {
+  ticketId(line, "ticket update");
+  if (Object.keys(updateChange(line)).length === 0) {
     throw usageError(
       `the update names no field to change: give at least one of ${UPDATE_FIELDS.join(", ")}`,
       ["ticket", "update"],
       { flags: UPDATE_FIELDS },
     );
   }
+}
+
+export async function ticketUpdate(call: Call): Promise<CommandOutput> {
+  const id = ticketId(call, "ticket update");
+  const change = updateChange(call);
   return shown(await updateTicket(call.resolvedProject(), id, change, call.string("if-etag")));
 }
 
