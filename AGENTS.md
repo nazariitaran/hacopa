@@ -161,10 +161,14 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   renumbers them.
 - A write that names a thing (a status, a move target) looks the name up inside its own write
   transaction, never from an earlier read, so a rename by another process cannot redirect it.
-  Statuses are named ignoring case.
+- Names (projects, statuses, tags) and the assignee filter ignore case. Every such match is made in
+  code with `sameName` and `foldName` in `src/core/names.ts`, and tags sort with `compareNames`.
+  SQLite's `NOCASE` folds only ASCII letters, so the `NOCASE` unique indexes are a backstop, never
+  the match.
 - A write that changes a ticket's fields gives it a new etag (`newEtag` in `src/core/ticket.ts`) and
   sets `updated` to the write's time, or a millisecond after its last value when that is later, so it
-  changes on every edit. That includes a status change made by removing the status.
+  changes on every edit. That includes a status change made by removing the status, and the loss of
+  a dependency when the ticket it named is deleted.
 - A ticket update checks the etag in the `UPDATE` itself (`WHERE id = ? AND etag = ?`): the etag the
   caller loaded when it passes one, else the one read in the transaction. No changed row is
   `conflict`.
