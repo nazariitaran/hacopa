@@ -127,6 +127,36 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   run: it sets `HACOPA_HOME` to a new temporary folder and fails the run if the data folder is the
   real one.
 
+## Storage
+
+- Each project has one SQLite database, `projects/<id>/project.db` in the data folder. Its schema is
+  `src/store/sqlite/schema.sql`, applied in one transaction when the project is created. The database
+  holds no path and nothing else specific to one machine.
+- No table holds exactly one row; value rules live in code, not in CHECK constraints. The schema keeps
+  structure only: types, NOT NULL, keys, foreign keys and unique indexes. The rules (a status's
+  category, an etag's format, a non-empty name) are in `src/core`.
+- The project's own id and name and its settings are rows of the `setting` table, under the keys in
+  `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
+- A tag is a row of `tag`, created on first use. A write that takes a tag off a ticket or deletes a
+  ticket calls `deleteUnusedTags` in the same transaction, so no tag outlives its last ticket.
+- The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
+  `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
+  go-live there are no migrations: a database with another version is refused with
+  `schema-version`, and its data is recreated.
+- Opening checks the version before anything writes, so a refused database is left unchanged. Then it
+  turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
+  switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
+- Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
+  `BEGIN IMMEDIATE`. A transaction that reads and then writes without it fails with `SQLITE_BUSY`
+  when other processes write at the same time.
+- Services reach a project through the `Store` interface in `src/store/store.ts`. `src/store/sqlite/`
+  is the provider behind it. Every method returns a promise; `tests/store/store-types.test.ts` fails
+  the type check otherwise.
+- To add a `Store` method: add it to the interface, implement it in `SqliteStore`, and add its cases to
+  the contract suite in `tests/store/contract/`. Each group of methods has its own file there, called
+  from `runStoreContract` in `index.ts`, so a later provider runs the same cases. Tests of the SQLite
+  provider alone (schema constraints, files, several processes) go in `tests/store/sqlite/`.
+
 ## OpenTUI
 
 `docs/opentui-notes.md` holds what OpenTUI 0.9.2 does and the probe behind each rule. After an OpenTUI
