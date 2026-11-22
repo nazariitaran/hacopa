@@ -1,0 +1,209 @@
+import pkg from "../../package.json" with { type: "json" };
+import { type ErrorCode, exitCodeOf, HacopaError } from "../core/errors.ts";
+import {
+  type CommandName,
+  commandName,
+  createLogger,
+  type Level,
+  type Logger,
+} from "../log/logger.ts";
+import { logFolder } from "../service/logs.ts";
+import { checkComplete, type FlagValue, type ParsedLine, parseLine, usageError } from "./args.ts";
+import { helpFor } from "./help.ts";
+import { type CliIo, decodeBody, processIo } from "./io.ts";
+import { asHacopaError, renderError, renderOutput } from "./output.ts";
+import {
+  type Call,
+  type CommandOutput,
+  type CommandSpec,
+  createRegistry,
+  type FlagKind,
+  type Registry,
+} from "./registry.ts";
+
+export interface CallOutcome {
+  /** The command path, `--help` or `--version`; undefined when the line named no command. */
+  readonly command: string | undefined;
+  readonly exitCode: 0 | 1 | 2;
+  readonly durationMs: number;
+}
+
+function makeCall(
+  command: CommandSpec,
+  line: ParsedLine,
+  flags: ReadonlyMap<string, FlagValue>,
+  io: CliIo,
+  log: Logger,
+): Call {
+  const flag = (name: string, kind: FlagKind): FlagValue | undefined => {
+    const spec = command.flags?.find((f) => f.name === name);
+    if (spec?.kind !== kind) throw new Error(`"${command.name}" has no ${kind} flag "${name}"`);
+    return flags.get(name);
+  };
+  return {
+    cwd: io.cwd,
+    env: io.env,
+    project: line.globals.project,
+    debug: line.globals.debug,
+    log,
+    arg(name) {
+      const index = command.args?.findIndex((arg) => arg.name === name) ?? -1;
+      const value = line.args[index];
+      if (value === undefined) throw new Error(`"${command.name}" has no argument "${name}"`);
+      return value;
+    },
+    string: (name) => {
+      const value = flag(name, "string");
+      return typeof value === "string" ? value : undefined;
+    },
+    strings: (name) => {
+      const value = flag(name, "strings");
+      return Array.isArray(value) ? value : [];
+    },
+    boolean: (name) => flag(name, "boolean") === true,
+  };
+}
+
+/** One body per call: at most one body flag may be given `-`. */
+async function readBodies(
+  command: CommandSpec,
+  line: ParsedLine,
+  io: CliIo,
+): Promise<ReadonlyMap<string, FlagValue>> {
+  const fromStdin = (command.flags ?? []).filter(
+    (flag) => flag.body && line.flags.get(flag.name) === "-",
+  );
+  const [first, second] = fromStdin;
+  if (first === undefined) return line.flags;
+  if (second !== undefined) {
+    const names = fromStdin.map((flag) => `--${flag.name}`);
+    const message = `only one flag can read stdin, and ${names.join(" and ")} both ask`;
+    throw usageError(message, line.path, { flags: names });
+  }
+  const flags = new Map(line.flags);
+  flags.set(first.name, decodeBody(await io.stdin()));
+  return flags;
+}
+
+/** The one place a call's log level is chosen. */
+function logLevel(debug: boolean): Level {
+  return debug ? "debug" : "info";
+}
+
+const SILENT: Logger = {
+  error() {},
+  warn() {},
+  info() {},
+  debug() {},
+  logError() {},
+  logConsole() {},
+  setProject() {},
+  file: () => "",
+  prune() {},
+};
+
+/** A data folder that cannot be resolved leaves the call without a log rather than failing it. */
+function callLogger(io: CliIo, debug: boolean): Logger {
+  let folder: string;
+  try {
+    folder = logFolder(io.env);
+  } catch {
+    return SILENT;
+  }
+  const mirror = debug ? { mirror: io.stderr } : {};
+  return createLogger({ folder, front: "cli", level: logLevel(debug), ...mirror });
+}
+
+/** The words a call logs as its command; a word the user typed is never logged. */
+function loggedCommand(command: string | undefined): CommandName | null {
+  if (command === undefined) return null;
+  if (command === "--version") return commandName("version");
+  if (command === "--help") return commandName("help");
+  return commandName(command);
+}
+
+/** An `unexpected` failure leaves its stack in the log and points the user there. */
+function reported(error: unknown, command: string | undefined, logger: Logger): HacopaError {
+  const failure = asHacopaError(error);
+  if (failure.code !== "unexpected") return failure;
+  logger.logError("cli.unexpected", error, { command: loggedCommand(command) });
+  const logFile = logger.file();
+  if (logFile === "") return failure;
+  return new HacopaError("unexpected", `${failure.message}; see ${logFile}`, {
+    ...failure.details,
+    logFile,
+  });
+}
+
+type Parsed = { registry: Registry; line: ParsedLine } | { error: unknown };
+
+function parse(argv: readonly string[], commands: readonly CommandSpec[]): Parsed {
+  try {
+    const registry = createRegistry(commands);
+    return { registry, line: parseLine(argv, registry) };
+  } catch (error) {
+    return { error };
+  }
+}
+
+/**
+ * Runs one CLI call. Every call starts and ends here, so this is where a call is measured, where
+ * its outcome is known and where its log line is written.
+ */
+export async function runCli(
+  argv: readonly string[],
+  io: CliIo,
+  commands: readonly CommandSpec[],
+): Promise<CallOutcome> {
+  const started = performance.now();
+  const end = argv.indexOf("--");
+  const beforeEnd = end === -1 ? argv : argv.slice(0, end);
+  const parsed = parse(argv, commands);
+  // A line that fails to parse still gets its error and its log in the form it asked for.
+  const json = "line" in parsed ? parsed.line.globals.json : beforeEnd.includes("--json");
+  const debug = "line" in parsed ? parsed.line.globals.debug : beforeEnd.includes("--debug");
+  const logger = callLogger(io, debug);
+  let command: string | undefined;
+  let exitCode: 0 | 1 | 2;
+  let code: ErrorCode | undefined;
+  try {
+    if (!("line" in parsed)) throw parsed.error;
+    const { registry, line } = parsed;
+    let output: CommandOutput;
+    if (line.globals.version) {
+      command = "--version";
+      output = { value: { version: pkg.version }, text: pkg.version };
+    } else if (line.globals.help || line.path.length === 0) {
+      command = "--help";
+      output = helpFor(registry, line.path, pkg.version);
+    } else {
+      const spec = checkComplete(line);
+      command = spec.name;
+      const flags = await readBodies(spec, line, io);
+      output = await spec.run(makeCall(spec, line, flags, io, logger));
+    }
+    io.stdout(renderOutput(output, json));
+    exitCode = 0;
+  } catch (error) {
+    const failure = reported(error, command, logger);
+    io.stderr(renderError(failure, json));
+    exitCode = exitCodeOf(failure.code);
+    code = failure.code;
+  }
+  const durationMs = performance.now() - started;
+  logger.info("cli.call", {
+    command: loggedCommand(command),
+    durationMs: Math.round(durationMs * 100) / 100,
+    exitCode,
+    ...(code === undefined ? {} : { code }),
+  });
+  await io.flush();
+  logger.prune();
+  return { command, exitCode, durationMs };
+}
+
+/** The process entry: real stdin, stdout, stderr, working directory and environment. */
+export async function runProcess(commands: readonly CommandSpec[]): Promise<void> {
+  const outcome = await runCli(process.argv.slice(2), processIo(), commands);
+  process.exitCode = outcome.exitCode;
+}

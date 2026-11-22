@@ -1,0 +1,297 @@
+import { describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { HacopaError } from "../../src/core/errors.ts";
+import { isProjectId } from "../../src/core/ids.ts";
+import { commandName, createLogger, logFileName } from "../../src/log/logger.ts";
+
+const NOW = new Date("2026-11-22T12:00:00.000Z");
+const DAY_MS = 86_400_000;
+const MiB = 1024 * 1024;
+const clock = () => NOW;
+
+function tempFolder(): string {
+  const home = process.env.HACOPA_HOME;
+  if (home === undefined) throw new Error("tests/preload.ts sets HACOPA_HOME");
+  return mkdtempSync(join(home, "log-"));
+}
+
+function daysAgo(days: number): string {
+  return logFileName(new Date(NOW.getTime() - days * DAY_MS));
+}
+
+function lines(path: string): Record<string, unknown>[] {
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
+}
+
+function sparseFile(path: string, size: number): void {
+  writeFileSync(path, "", { flag: "a" });
+  truncateSync(path, size);
+}
+
+function logFiles(folder: string): string[] {
+  return readdirSync(folder).sort();
+}
+
+describe("a log line", () => {
+  test("carries the time, level, process id, front end, project and event", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    const id = Bun.randomUUIDv7();
+    if (!isProjectId(id)) throw new Error("not a project id");
+    logger.info("cli.call", { command: commandName("ticket list"), durationMs: 12, exitCode: 0 });
+    logger.setProject(id);
+    logger.warn("cli.call", { code: "not-found" });
+    expect(lines(logger.file())).toEqual([
+      {
+        time: NOW.toISOString(),
+        level: "info",
+        pid: process.pid,
+        front: "cli",
+        project: null,
+        event: "cli.call",
+        command: "ticket list",
+        durationMs: 12,
+        exitCode: 0,
+      },
+      {
+        time: NOW.toISOString(),
+        level: "warn",
+        pid: process.pid,
+        front: "cli",
+        project: id,
+        event: "cli.call",
+        code: "not-found",
+      },
+    ]);
+  });
+
+  test("goes to a file named by the UTC date", () => {
+    const folder = tempFolder();
+    const late = new Date("2026-11-22T23:30:00.000-05:00");
+    const logger = createLogger({ folder, front: "tui", clock: () => late });
+    logger.info("tui.start");
+    expect(logFiles(folder)).toEqual(["2026-11-23.jsonl"]);
+  });
+
+  test("an error carries its stack and its code", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.logError("cli.failed", new HacopaError("conflict", "the ticket changed"));
+    const [line] = lines(logger.file());
+    expect(line?.level).toBe("error");
+    expect(line?.code).toBe("conflict");
+    expect(String(line?.stack)).toContain("the ticket changed");
+  });
+
+  test("any other error keeps its name and frames, never its message", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    const message = "ZZMARKER one\n    at fake (ZZMARKER.ts:1:1)\nZZMARKER three";
+    logger.logError("cli.failed", new TypeError(message));
+    logger.logError("cli.failed", new Error("ZZMARKER"));
+    const [multiline, single] = lines(logger.file());
+    expect(readFileSync(logger.file(), "utf8")).not.toContain("ZZMARKER");
+    expect(multiline?.code).toBeUndefined();
+    const rows = String(multiline?.stack).split("\n");
+    expect(rows[0]).toBe("TypeError");
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows.slice(1)) expect(row).toMatch(/^\s+at /);
+    expect(String(single?.stack)).toStartWith("Error\n    at ");
+  });
+
+  test("captured console output is written as text", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "tui", clock });
+    logger.logConsole("warn", "a renderer warning");
+    expect(lines(logger.file())).toMatchObject([
+      { level: "warn", event: "console.output", text: "a renderer warning" },
+    ]);
+  });
+
+  test("a command name is lower-case words", () => {
+    expect(commandName("ticket list")).toBe(commandName("ticket list"));
+    expect(() => commandName("Fix the login bug!")).toThrow("not a command name");
+  });
+});
+
+describe("appends", () => {
+  test("8 processes append 5,000 lines each to one file", async () => {
+    const folder = tempFolder();
+    const worker = join(import.meta.dir, "append-worker.ts");
+    const started = performance.now();
+    const processes = Array.from({ length: 8 }, () =>
+      Bun.spawn([process.execPath, worker, folder, "5000", NOW.toISOString()], {
+        stderr: "inherit",
+      }),
+    );
+    expect(await Promise.all(processes.map((child) => child.exited))).toEqual(Array(8).fill(0));
+    const elapsed = Math.round(performance.now() - started);
+
+    const text = readFileSync(join(folder, logFileName(NOW)), "utf8");
+    const rows = text.split("\n");
+    expect(rows.pop()).toBe("");
+    const parsed = rows.map((row) => JSON.parse(row));
+    const perProcess = new Map<number, number>();
+    for (const row of parsed) perProcess.set(row.pid, (perProcess.get(row.pid) ?? 0) + 1);
+    console.error(`8 processes wrote ${parsed.length} lines in ${elapsed} ms`);
+    expect(parsed.length).toBe(40_000);
+    expect([...perProcess.values()]).toEqual(Array(8).fill(5000));
+  }, 30_000);
+
+  test("the mirror writes each line to stderr as well", async () => {
+    const folder = tempFolder();
+    const worker = join(import.meta.dir, "append-worker.ts");
+    const child = Bun.spawn([process.execPath, worker, folder, "2", NOW.toISOString(), "mirror"], {
+      stderr: "pipe",
+    });
+    expect(await child.exited).toBe(0);
+    const stderr = await new Response(child.stderr).text();
+    expect(stderr).toBe(readFileSync(join(folder, logFileName(NOW)), "utf8"));
+  });
+});
+
+describe("files", () => {
+  test("a new log file has mode 0600 and a new log folder 0700", () => {
+    const folder = join(tempFolder(), "new");
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    expect((statSync(logger.file()).mode & 0o777).toString(8)).toBe("600");
+    expect((statSync(folder).mode & 0o777).toString(8)).toBe("700");
+  });
+
+  test("with a read-only log folder, a log call returns normally", () => {
+    const folder = tempFolder();
+    chmodSync(folder, 0o500);
+    try {
+      const logger = createLogger({ folder, front: "cli", clock });
+      expect(() => logger.info("cli.call", { exitCode: 0 })).not.toThrow();
+      expect(() => logger.logError("cli.failed", new Error("boom"))).not.toThrow();
+      expect(() => logger.prune()).not.toThrow();
+      expect(existsSync(logger.file())).toBe(false);
+    } finally {
+      chmodSync(folder, 0o700);
+    }
+  });
+});
+
+describe("levels", () => {
+  test("at level info, a debug call writes nothing", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.debug("cli.parse", { words: 2 });
+    expect(existsSync(logger.file())).toBe(false);
+    logger.info("cli.call");
+    expect(lines(logger.file()).map((line) => line.level)).toEqual(["info"]);
+  });
+
+  test("at level debug, every level writes", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", level: "debug", clock });
+    logger.debug("cli.parse");
+    logger.info("cli.call");
+    logger.warn("cli.slow");
+    logger.error("cli.failed");
+    expect(lines(logger.file()).map((line) => line.level)).toEqual([
+      "debug",
+      "info",
+      "warn",
+      "error",
+    ]);
+  });
+
+  test("at level warn, info and debug write nothing", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", level: "warn", clock });
+    logger.debug("cli.parse");
+    logger.info("cli.call");
+    logger.warn("cli.slow");
+    expect(lines(logger.file()).map((line) => line.level)).toEqual(["warn"]);
+  });
+});
+
+describe("pruning", () => {
+  test("20 daily files become 14, the newest 14, only when the caller prunes", () => {
+    const folder = tempFolder();
+    for (let days = 1; days < 20; days++) writeFileSync(join(folder, daysAgo(days)), "{}\n");
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    expect(logFiles(folder)).toHaveLength(20);
+
+    logger.prune();
+    const newest = Array.from({ length: 14 }, (_, days) => daysAgo(days)).sort();
+    expect(logFiles(folder)).toEqual(newest);
+  });
+
+  test("a folder of 60 MB is pruned oldest-first to 50 MB or less, and today's file stays", () => {
+    const folder = tempFolder();
+    for (let days = 1; days <= 10; days++) sparseFile(join(folder, daysAgo(days)), 5 * MiB);
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    sparseFile(logger.file(), 10 * MiB);
+    const total = () =>
+      logFiles(folder).reduce((sum, name) => sum + statSync(join(folder, name)).size, 0);
+    expect(total()).toBe(60 * MiB);
+
+    logger.prune();
+    expect(total()).toBeLessThanOrEqual(50 * MiB);
+    expect(logFiles(folder)).not.toContain(daysAgo(10));
+    expect(logFiles(folder)).not.toContain(daysAgo(9));
+    expect(logFiles(folder)).toContain(daysAgo(8));
+    expect(logFiles(folder)).toContain(logFileName(NOW));
+  });
+
+  test("today's file stays even when it alone is over the cap", () => {
+    const folder = tempFolder();
+    writeFileSync(join(folder, daysAgo(1)), "{}\n");
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    sparseFile(logger.file(), 55 * MiB);
+    logger.prune();
+    expect(logFiles(folder)).toEqual([logFileName(NOW)]);
+  });
+
+  test("no pruning happens when today's file already exists", () => {
+    const folder = tempFolder();
+    for (let days = 0; days <= 20; days++) writeFileSync(join(folder, daysAgo(days)), "{}\n");
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    logger.prune();
+    expect(logFiles(folder)).toHaveLength(21);
+  });
+
+  test("files that are not daily log files are left alone", () => {
+    const folder = tempFolder();
+    writeFileSync(join(folder, "notes.txt"), "");
+    writeFileSync(join(folder, "2020-01-01.jsonl"), "");
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    logger.prune();
+    expect(logFiles(folder)).toEqual([logFileName(NOW), "notes.txt"]);
+  });
+});
+
+describe("src/log/", () => {
+  test("is at most 150 lines", async () => {
+    const source = join(import.meta.dir, "../../src/log");
+    let count = 0;
+    for (const path of new Bun.Glob("**/*").scanSync({ cwd: source })) {
+      count += (await Bun.file(join(source, path)).text()).split("\n").length - 1;
+    }
+    console.error(`src/log/ has ${count} lines`);
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(150);
+  });
+});
