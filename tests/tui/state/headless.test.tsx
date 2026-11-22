@@ -31,17 +31,16 @@ function TicketCount({ app }: { app: AppStore }) {
   return <text content={`tickets=${state.project?.tickets.length ?? 0}`} />;
 }
 
-/** Creates a ticket from a process of its own in the project's data folder, through the service. */
+const MAIN = join(import.meta.dir, "../../../src/main.ts");
+
+/** Runs `hacopa ticket create` in a process of its own, in the project's data folder. */
 async function createTicketInOtherProcess(loaded: LoadedApp, title: string): Promise<void> {
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      join(import.meta.dir, "create-ticket-process.ts"),
-      loaded.fixture.name,
-      title,
-    ],
-    { env: { ...process.env, ...loaded.fixture.env }, stdout: "pipe", stderr: "pipe" },
-  );
+  const args = ["ticket", "create", "--title", title, "--project", loaded.fixture.name];
+  const child = Bun.spawn([process.execPath, MAIN, ...args], {
+    env: { ...process.env, ...loaded.fixture.env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   if ((await child.exited) !== 0) {
     throw new Error(`the other process failed: ${await new Response(child.stderr).text()}`);
   }
