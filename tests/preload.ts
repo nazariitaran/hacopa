@@ -1,3 +1,4 @@
+import { afterAll } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -16,7 +17,7 @@ function isInside(path: string, folder: string): boolean {
 }
 
 const home = mkdtempSync(join(realpathSync(tmpdir()), "hacopa-test-"));
-process.on("exit", () => rmSync(home, { recursive: true, force: true }));
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 process.env.HACOPA_HOME = home;
 
 const dataFolder = canonical(process.env.HACOPA_HOME ?? join(homedir(), ".hacopa"));
