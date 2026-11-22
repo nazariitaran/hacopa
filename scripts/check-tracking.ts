@@ -6,6 +6,7 @@
 // Usage: bun scripts/check-tracking.ts [--project <name>]
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { sanitize } from "../src/core/sanitize.ts";
 
 const PLAN = join(import.meta.dir, "../docs/v0.1-plan.md");
 const MAIN = join(import.meta.dir, "../src/main.ts");
@@ -107,7 +108,7 @@ async function readTickets(project: string | undefined): Promise<TrackedTicket[]
     child.exited,
   ]);
   if (exitCode !== 0) {
-    console.error(`check-tracking: hacopa ticket list failed: ${stderr.trim()}`);
+    console.error(sanitize(`check-tracking: hacopa ticket list failed: ${stderr.trim()}`));
     process.exit(1);
   }
   return JSON.parse(stdout) as TrackedTicket[];
@@ -121,14 +122,15 @@ if (import.meta.main) {
       options: { project: { type: "string" } },
     }).values);
   } catch (error) {
-    console.error(`check-tracking: ${(error as Error).message}`);
+    console.error(sanitize(`check-tracking: ${(error as Error).message}`));
     console.error("usage: bun scripts/check-tracking.ts [--project <name>]");
     process.exit(2);
   }
   const tasks = parseTaskTable(await Bun.file(PLAN).text());
   const problems = findTrackingProblems(tasks, await readTickets(project));
   if (problems.length > 0) {
-    for (const problem of problems) console.error(`check-tracking: ${problem}`);
+    // Titles and tags are stored text, which can hold anything a terminal would act on.
+    for (const problem of problems) console.error(sanitize(`check-tracking: ${problem}`));
     process.exit(1);
   }
   console.log(`check-tracking: ok, one ticket for each of the ${tasks.length} tasks`);

@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { milestoneTag, parseTaskTable } from "../../scripts/check-tracking.ts";
 import { newProject, ok, type Place, run } from "../cli/project-calls.ts";
-import { workFolder } from "../workspace.ts";
+import { freshHome, repoWithWorktree, workFolder } from "../workspace.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/check-tracking.ts");
 const PLAN = join(import.meta.dir, "../../docs/v0.1-plan.md");
 
-function checkTracking(home: string) {
-  const result = Bun.spawnSync([process.execPath, SCRIPT, "--project", "demo"], {
-    cwd: workFolder(),
+function checkTracking(home: string, cwd = workFolder(), args = ["--project", "demo"]) {
+  const result = Bun.spawnSync([process.execPath, SCRIPT, ...args], {
+    cwd,
     env: { ...process.env, HACOPA_HOME: home },
     stdout: "pipe",
     stderr: "pipe",
@@ -90,5 +90,15 @@ describe("check-tracking", () => {
         "check-tracking: M3-8: no ticket",
       ].sort(),
     );
+  });
+
+  test("finds the project from a registered checkout and from its linked worktree", async () => {
+    const { main, wt } = repoWithWorktree();
+    const place = { home: freshHome(), cwd: main };
+    ok(await run(["init", "--name", "demo", "--json"], place));
+    await trackPlan(place);
+    for (const cwd of [main, wt]) {
+      expect(checkTracking(place.home, cwd, [])).toMatchObject({ exitCode: 0, stderr: "" });
+    }
   });
 });
