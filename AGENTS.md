@@ -25,6 +25,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
+| `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
 
 ## Dependencies
 
@@ -294,8 +295,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   project store, so reading the user settings loads no SQLite code: the TUI reads them before its
   first frame.
 - User settings are `settings.json` in the data folder: `theme` (dark), `icons` (`unicode` or
-  `nerd-font`, unicode), `keyBindings` (command id to a list of keys, none), `name` (your name, unset),
-  `logLevel` (`error`, `warn`, `info` or `debug`, info) and `agentIntegration` (false).
+  `nerd-font`, unicode), `keyBindings` (command id to a list of keys, none), `editingKeys` (the text
+  fields' key family: `platform`, `mac` or `pc`, platform), `name` (your name, unset), `logLevel`
+  (`error`, `warn`, `info` or `debug`, info) and `agentIntegration` (false).
 - The file holds only the keys that are set, in that order. A missing file is all defaults, and
   reading creates nothing. A file that does not parse, an unknown key or a bad value is a
   `validation` error with the rule `settings-file`, `details.file` and, for one key, `details.key`.
@@ -371,8 +373,11 @@ bump, run `bun test tests/opentui` and update the notes.
   - Key handlers read app state from the external store, never from a React closure.
   - `keyBindings` on an input are merged over its defaults but drop "enter submits": a single-line
     field's list includes `{ name: "return", action: "submit" }`.
+  - A command that returns `false` lets the key go on to the next binding that matches it, in its
+    layer or a lower one, and the key reaches the field when none takes it.
 - Clipboard: OpenTUI copies nothing on a mouse selection. The app copies on selection release, pastes
-  through the field's `handlePaste()`, and skips the host read on a remote session.
+  through the field's `handlePaste()`, and skips the host read on a remote session. Over SSH
+  OpenTUI's `best-available` copy goes to the terminal as OSC 52, never the host.
 - React:
   - An element never switches between the `content` prop and children, and never drops `content`. A
     block that changes type gets a new key.
@@ -406,6 +411,10 @@ bump, run `bun test tests/opentui` and update the notes.
 - A lone `esc` arrives 20 ms after it is sent: pass a `ManualClock` and advance it. Never send `esc`
   and a letter back to back; they arrive as `meta+` the letter.
 - A test never touches the system clipboard: it uses `createClipboard()` over a fake host and terminal.
+  `tests/system-clipboard.ts` refuses OpenTUI's host clipboard (its native calls, guarded once
+  `tests/tui/render.ts` or `tests/opentui/harness.ts` loads) and `pbcopy`, `pbpaste`, `xclip`,
+  `xsel`, `wl-copy`, `wl-paste` and `clip.exe` (guarded by `tests/preload.ts`): the call throws, and
+  the preload's `afterEach` fails the test even when it caught the error.
 - The OpenTUI probes' pty and by-hand checks live in `spikes/opentui-0.9.2/`.
 
 ## TUI
@@ -422,9 +431,9 @@ bump, run `bun test tests/opentui` and update the notes.
   theme and icons, and the renderer is created with that theme's background. Everything after the
   renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
   (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `LookProvider` (`src/tui/theme.tsx`),
-  then `CommandsProvider`, then the root frame.
-- Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
-  and exits.
+  then `CommandsProvider`, then `EditingKeysProvider`, then `SelectionClipboard` and the root frame.
+- Every way out ends in one place, after `renderer.closed`: it closes the project and the
+  clipboard, restores the title, writes `tui.exit` and exits.
   - Quit: the `app.quit` command, exit 0.
   - SIGINT, SIGTERM, SIGHUP: exit `128 + n`; `tui.exit` has `signal`.
   - A crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
@@ -446,8 +455,9 @@ bump, run `bun test tests/opentui` and update the notes.
 
 - Every action is a command in `APP_COMMANDS` in `src/tui/commands/app-commands.ts`: an id, a title, a
   layer, its default keys and a `run` handler that gets the `CommandContext` (the renderer, `app()`,
-  which is undefined until the state opens, and `quit()`). Add your own entries and change no one
-  else's. An id is dotted lower-case words (`app.refresh`); it is what `keyBindings` names, so it
+  which is undefined until the state opens, `quit()` and the `clipboard`). A handler returns `false`
+  when it had nothing to do, so the key goes on to the next binding. Add your own entries and change
+  no one else's. An id is dotted lower-case words (`app.refresh`); it is what `keyBindings` names, so it
   never changes.
 - `createCommandRegistry()` in `src/tui/commands/registry.ts` refuses a command with no title, an id
   that is not dotted, no layer, an id given twice, a default that is not one key, and two commands of
@@ -477,9 +487,48 @@ bump, run `bun test tests/opentui` and update the notes.
 - `app.quit`: `q`, `ctrl+c`. `app.refresh`: `mod+r`, `ctrl+r`; it runs the state's `refresh()` and
   `repaintAll()`, which resizes the renderer one row smaller and back, so every cell is written
   again (one row taller and back at a height of 1, nothing at a zero size).
+- `selection.copy` (layer `page:selection`, `mod+c`): copies the screen's selection, and is active
+  only while there is one, so `ctrl+c` copies then and quits otherwise. Its run returns `false` when
+  the selection is empty, and the key goes on to `app.quit`.
+- `field.copy`, `field.cut`, `field.paste` (layer `field:text`, `mod+c`, `mod+x`, `mod+v`, so `ctrl+`
+  too): see "Editing keys and clipboard". In a focused field `ctrl+c` never quits: the global layer is
+  off there.
 - The footer (`src/tui/commands/footer.tsx`), in the theme's muted text colour, shows one key per command of the active layers, top layer
   first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
+
+### Editing keys and clipboard
+
+- `src/tui/editing/` holds them. A text field is OpenTUI's `<input>` or `<textarea>` with
+  `useTextField("input" | "textarea")` from `field.tsx`: put its `ref` and `keyBindings` on the
+  element. The hook registers the `field:text` layer on that field, so copy, cut and paste run while
+  it has focus.
+- The family is `editingFamily()` in `keys.ts`: the user setting `editingKeys`, where `platform` is
+  mac on macOS and pc elsewhere. `runTui()` reads it once at start (`userEditingFamily()`, the
+  platform's when `settings.json` does not read) and gives it to the tree with
+  `EditingKeysProvider`; without one a field takes the platform's.
+- `fieldKeyBindings(family, kind)` is a field's `keyBindings`, merged over OpenTUI's defaults, so it
+  holds only what differs: `{ name: "return", action: "submit" }` for an input, then the family's
+  overrides. The mac family is OpenTUI's defaults (row K5), with no override. The pc family:
+  `ctrl+a` select all, `ctrl+z` undo, `ctrl+y` and `ctrl+shift+z` redo, `home` and `end` line start
+  and end (with `shift` they select), `ctrl+home` and `ctrl+end` document start and end (with `shift`
+  they select), `ctrl+shift+left` and `ctrl+shift+right` select a word. `ctrl+left`, `ctrl+right`,
+  `ctrl+u` and `super+backspace` are defaults in both.
+- The clipboard is an `AppClipboard` (`clipboard.ts`) in the `CommandContext`: `systemClipboard()`
+  in the app, over OpenTUI's clipboard service with the host clipboard and the renderer's terminal
+  adapter. The host service starts at the first copy or paste and is disposed after
+  `renderer.closed`. A copy is `best-available` and counts as done when the host was written or the
+  terminal write was attempted. A read is never made when the adapter reports `remote`.
+- `field.copy` copies the field's selection, else the screen's; `field.cut` copies the field's
+  selection and deletes it; each returns `false` with nothing selected. `field.paste` reads the
+  clipboard and hands the text to the field's `handlePaste()`, so an input drops the newlines. On a
+  remote session, or when the read fails, the notice says to use the terminal's paste key; a failed
+  copy is a notice too (`clipboard-keys.ts`).
+- `SelectionClipboard` (`selection.tsx`), beside the root frame, copies a mouse selection on release
+  (`useSelectionHandler`) and registers the `page:selection` layer.
+- By hand: `bun scripts/try-fields.tsx [mac|pc]` shows an input, a text area and a line to select,
+  wired as the app wires them, with what each copy and paste did. It reads no settings and uses the
+  real system clipboard.
 
 ### App state
 
@@ -531,11 +580,16 @@ bump, run `bun test tests/opentui` and update the notes.
   `tests/tui/theme.test.tsx` walks a frame's cells: each background and each glyph's colour is a token
   of the theme.
 - `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
-  in-memory clipboard (`memoryClipboard()`: `createClipboard()` over a fake host and terminal), and
-  disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
+  in-memory clipboard (`memoryClipboard(remote)`: `createClipboard()` over a fake host and terminal,
+  with the `AppClipboard` over them, what the host holds, how often it was read, and what the
+  terminal was sent), and disposes every renderer after its test; `step()` runs a change in `act()`
+  and draws a frame.
 - `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry and
   the providers as `runTui()` wires them, with a `settings.json` of the test's own, host overrides
-  (platform, command-key support), extra commands and children; `ran` records quit and refresh.
+  (platform, command-key support), extra commands, a memory clipboard, the editing key family (mac
+  unless given) and children; `ran` records quit and refresh, and `clipboard` is the clipboard the
+  commands use. `tests/tui/editing/fields.tsx` mounts one focused field with a family; `settle()`
+  lets a copy or paste finish.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
