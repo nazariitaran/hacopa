@@ -8,7 +8,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { type PtyOptions, type PtyRun, runPty, stripSequences, timeOf } from "./pty.ts";
+import {
+  cellsWritten,
+  type PtyOptions,
+  type PtyRun,
+  runPty,
+  stripSequences,
+  timeOf,
+} from "./pty.ts";
 
 const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
@@ -152,6 +159,53 @@ describe("start and quit", () => {
     },
     TIMEOUT,
   );
+});
+
+describe("refresh", () => {
+  for (const kitty of [true, false]) {
+    const terminal = kitty ? "a Kitty-protocol terminal" : "a terminal that answers no query";
+
+    test(
+      `in ${terminal}, ctrl+r writes every cell of the frame and stays on the alternate screen`,
+      async () => {
+        let from = 0;
+        let to = 0;
+        const run = await runTui({
+          kitty,
+          actions: [
+            {
+              after: ready(kitty),
+              delay: 300,
+              run: (session) => {
+                from = session.outputLength();
+                session.write("\x12");
+              },
+            },
+            {
+              after: ready(kitty),
+              delay: 800,
+              run: (session) => {
+                to = session.outputLength();
+                session.write(CTRL_C);
+              },
+            },
+          ],
+        });
+        expect(run.exitCode).toBe(0);
+        const repaint = run.output.slice(from, to);
+        const cells = cellsWritten(repaint, 80);
+        expect(cells.size).toBe(80 * 24);
+        const rows = Array.from({ length: 24 }, (_, row) =>
+          Array.from({ length: 80 }, (_, col) => cells.get(`${row + 1},${col + 1}`)).join(""),
+        );
+        expect(rows[0]).toStartWith("┌─hacopa─");
+        expect(rows[22]).toContain("q Quit  ctrl+r Refresh");
+        expect(repaint).not.toContain("\x1b[?1049l");
+        expect(repaint).not.toContain("\x1b[?1049h");
+      },
+      TIMEOUT,
+    );
+  }
 });
 
 describe("signals", () => {

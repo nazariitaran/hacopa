@@ -10,6 +10,8 @@ export interface PtySession {
   pid: number;
   write(data: string): void;
   kill(signal: NodeJS.Signals): void;
+  /** How much output has arrived so far, to cut the output at the moment of an action. */
+  outputLength(): number;
 }
 
 export interface PtyRun {
@@ -107,6 +109,7 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
       pid: proc.pid,
       write: (data) => terminal.write(data),
       kill: (signal) => proc.kill(signal),
+      outputLength: () => output.length,
     };
     timers.push(setTimeout(() => proc.kill("SIGKILL"), options.timeoutMs ?? 10_000));
     await proc.exited;
@@ -141,6 +144,40 @@ const SEQUENCE =
 
 export function sequences(text: string): string[] {
   return [...text.matchAll(SEQUENCE)].map((match) => match[0]);
+}
+
+/**
+ * The cells a stretch of output writes, as `row,column` from 1, on a terminal `cols` wide: it follows
+ * cursor positioning and printed characters, each one cell wide, and ignores every other sequence.
+ */
+export function cellsWritten(text: string, cols: number): Map<string, string> {
+  const cells = new Map<string, string>();
+  let row = 1;
+  let col = 1;
+  const print = (plain: string) => {
+    for (const char of plain) {
+      if (char === "\r") col = 1;
+      else if (char === "\n") row++;
+      else if (char >= " ") {
+        cells.set(`${row},${col}`, char);
+        col = Math.min(col + 1, cols);
+      }
+    }
+  };
+  let last = 0;
+  for (const match of text.matchAll(SEQUENCE)) {
+    print(text.slice(last, match.index));
+    last = match.index + match[0].length;
+    const position = /^\[(\d*)(?:;(\d*))?([HG])$/.exec(match[0].slice(1));
+    if (position?.[3] === "H") {
+      row = Number(position[1] || 1);
+      col = Number(position[2] || 1);
+    } else if (position?.[3] === "G") {
+      col = Number(position[1] || 1);
+    }
+  }
+  print(text.slice(last));
+  return cells;
 }
 
 export function stripSequences(text: string): string {
