@@ -53,7 +53,6 @@ function ClickRows(props: { onClick: (row: string) => void; onAdd: (add: () => v
   return (
     <box flexDirection="column">
       {rows.map((row) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: an OpenTUI element, not a DOM one.
         <text key={row} content={row} onMouseDown={() => props.onClick(row)} />
       ))}
     </box>

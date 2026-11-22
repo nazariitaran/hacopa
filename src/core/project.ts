@@ -1,4 +1,4 @@
-import { HacopaError } from "./errors.ts";
+import { checkName } from "./names.ts";
 
 export const STARTUP_PAGES = ["board", "docs"] as const;
 export type StartupPage = (typeof STARTUP_PAGES)[number];
@@ -9,9 +9,7 @@ export function isStartupPage(value: string): value is StartupPage {
 }
 
 export function checkProjectName(name: string): void {
-  if (name === "") {
-    throw new HacopaError("validation", "a project name cannot be empty", { rule: "project-name" });
-  }
+  checkName(name, "project name", "project-name");
 }
 
 /** The folder's path, absolute with symlinks resolved, with every other character made a `-`. */
