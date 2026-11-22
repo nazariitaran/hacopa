@@ -121,9 +121,11 @@ describe("a log line", () => {
     ]);
   });
 
-  test("a command name is lower-case words", () => {
+  test("a command name is lower-case words, or dotted ones", () => {
     expect(commandName("ticket list")).toBe(commandName("ticket list"));
     expect(() => commandName("Fix the login bug!")).toThrow("not a command name");
+    expect(commandName("app.refresh")).toBe(commandName("app.refresh"));
+    expect(() => commandName("app.Refresh")).toThrow("not a command name");
   });
 });
 
