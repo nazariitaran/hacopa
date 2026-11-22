@@ -1,0 +1,310 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { join, posix } from "node:path";
+
+interface SourceFile {
+  path: string;
+  source: string;
+  imports: { kind: Bun.ImportKind; specifier: string }[];
+}
+
+type FileMap = Map<string, SourceFile>;
+
+interface Violation {
+  rule: string;
+  file: string;
+  message: string;
+}
+
+interface Rule {
+  name: string;
+  check(files: FileMap): Violation[];
+}
+
+type Layer = "main" | "core" | "log" | "store" | "service" | "cli" | "tui";
+
+type Target =
+  | { kind: "file"; path: string; layer: Layer | undefined }
+  | { kind: "builtin"; name: string }
+  | { kind: "package"; name: string }
+  | { kind: "manifest" }
+  | { kind: "unresolved" };
+
+const LAYER_FOLDERS: readonly Layer[] = ["core", "log", "store", "service", "cli", "tui"];
+
+const NETWORK_MODULES = [
+  "node:net",
+  "node:http",
+  "node:https",
+  "node:http2",
+  "node:tls",
+  "node:dgram",
+];
+
+const UI_PACKAGES = ["@opentui/*", "react"];
+
+interface LayerPolicy {
+  layers: readonly Layer[];
+  dynamicLayers?: readonly Layer[];
+  packages?: readonly string[];
+  bannedBuiltins?: readonly string[];
+  manifest: boolean;
+}
+
+const POLICIES: Record<Layer, LayerPolicy> = {
+  main: {
+    layers: ["core", "cli", "log", "service", "store"],
+    dynamicLayers: ["tui"],
+    manifest: true,
+  },
+  core: {
+    layers: [],
+    bannedBuiltins: ["node:fs", "node:fs/promises", "bun:sqlite", ...NETWORK_MODULES],
+    manifest: false,
+  },
+  log: { layers: ["core"], manifest: true },
+  store: { layers: ["core"], manifest: true },
+  service: { layers: ["core", "store", "log"], manifest: true },
+  cli: { layers: ["core", "service", "log"], manifest: true },
+  tui: { layers: ["core", "service", "log"], packages: UI_PACKAGES, manifest: true },
+};
+
+const SOURCE_GLOB = new Bun.Glob("src/**/*.{ts,tsx,js,jsx,mjs,cjs}");
+
+function scanTree(base: string): FileMap {
+  const files: FileMap = new Map();
+  for (const path of SOURCE_GLOB.scanSync({ cwd: base })) {
+    const source = readFileSync(join(base, path), "utf8");
+    const loader = /\.[jt]sx$/.test(path) ? "tsx" : "ts";
+    // The scanner rejects a shebang line, which src/main.ts needs for bun link.
+    const code = source.replace(/^#!.*/, "");
+    const imports = new Bun.Transpiler({ loader })
+      .scanImports(code)
+      .map((record) => ({ kind: record.kind, specifier: record.path }));
+    files.set(path, { path, source, imports });
+  }
+  return files;
+}
+
+function layerOf(path: string): Layer | undefined {
+  if (path === "src/main.ts") return "main";
+  const folder = path.split("/")[1];
+  return LAYER_FOLDERS.find((layer) => layer === folder);
+}
+
+function packageName(specifier: string): string {
+  const parts = specifier.split("/");
+  return (specifier.startsWith("@") ? parts.slice(0, 2) : parts.slice(0, 1)).join("/");
+}
+
+function matchesPackage(name: string, patterns: readonly string[]): boolean {
+  return patterns.some((pattern) =>
+    pattern.endsWith("/*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
+  );
+}
+
+function resolve(files: FileMap, from: string, specifier: string): Target {
+  if (specifier.startsWith(".")) {
+    const base = posix.normalize(posix.join(posix.dirname(from), specifier));
+    for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`]) {
+      if (files.has(candidate)) return { kind: "file", path: candidate, layer: layerOf(candidate) };
+    }
+    return base === "package.json" ? { kind: "manifest" } : { kind: "unresolved" };
+  }
+  if (specifier === "bun" || specifier.startsWith("bun:")) {
+    return { kind: "builtin", name: specifier };
+  }
+  if (isBuiltin(specifier)) {
+    return { kind: "builtin", name: `node:${specifier.replace(/^node:/, "")}` };
+  }
+  if (specifier.startsWith("/")) return { kind: "unresolved" };
+  return { kind: "package", name: packageName(specifier) };
+}
+
+function isStatic(kind: Bun.ImportKind): boolean {
+  return kind !== "dynamic-import";
+}
+
+function layerProblem(layer: Layer, target: Target, kind: Bun.ImportKind): string | undefined {
+  const policy = POLICIES[layer];
+  switch (target.kind) {
+    case "file": {
+      if (target.layer === undefined) return `reaches ${target.path}, which is in no layer`;
+      if (target.layer === layer) return undefined;
+      if (policy.layers.includes(target.layer)) return undefined;
+      if (policy.dynamicLayers?.includes(target.layer)) {
+        return isStatic(kind)
+          ? `reaches ${target.layer} statically; ${layer} reaches ${target.layer} only through import()`
+          : undefined;
+      }
+      const allowed =
+        policy.layers.length > 0 ? policy.layers.join(", ") : `nothing outside ${layer}`;
+      return `reaches ${target.layer}; ${layer} may import ${allowed}`;
+    }
+    case "package":
+      return matchesPackage(target.name, policy.packages ?? [])
+        ? undefined
+        : `${layer} may not import the package ${target.name}`;
+    case "builtin":
+      return policy.bannedBuiltins?.includes(target.name)
+        ? `${layer} may not import a file, database, network or OpenTUI module`
+        : undefined;
+    case "manifest":
+      return policy.manifest ? undefined : `${layer} may import nothing outside ${layer}`;
+    case "unresolved":
+      return "resolves to no file in src/";
+  }
+}
+
+const layerTable: Rule = {
+  name: "layer table",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      const layer = layerOf(file.path);
+      if (layer === undefined) {
+        violations.push({
+          rule: this.name,
+          file: file.path,
+          message: "is in no layer; code lives in src/main.ts or a layer folder",
+        });
+        continue;
+      }
+      for (const { kind, specifier } of file.imports) {
+        const problem = layerProblem(layer, resolve(files, file.path, specifier), kind);
+        if (problem !== undefined) {
+          violations.push({
+            rule: this.name,
+            file: file.path,
+            message: `imports "${specifier}": ${problem}`,
+          });
+        }
+      }
+    }
+    return violations;
+  },
+};
+
+const cliLoadsNoTui: Rule = {
+  name: "CLI loads no TUI",
+  check(files) {
+    const chains = new Map<string, string[]>();
+    const queue: string[] = [];
+    for (const path of files.keys()) {
+      if (path === "src/main.ts" || path.startsWith("src/cli/")) {
+        chains.set(path, [path]);
+        queue.push(path);
+      }
+    }
+    const violations: Violation[] = [];
+    for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+      const file = files.get(path);
+      const chain = chains.get(path) ?? [path];
+      if (file === undefined) continue;
+      for (const { kind, specifier } of file.imports) {
+        if (!isStatic(kind)) continue;
+        const target = resolve(files, path, specifier);
+        const loadsUi =
+          (target.kind === "package" && matchesPackage(target.name, UI_PACKAGES)) ||
+          (target.kind === "file" && target.layer === "tui");
+        if (loadsUi) {
+          violations.push({
+            rule: this.name,
+            file: path,
+            message: `imports "${specifier}", loaded on the CLI path ${chain.join(" -> ")}`,
+          });
+        } else if (target.kind === "file" && !chains.has(target.path)) {
+          chains.set(target.path, [...chain, target.path]);
+          queue.push(target.path);
+        }
+      }
+    }
+    return violations;
+  },
+};
+
+const noNetworkModule: Rule = {
+  name: "no network module",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      for (const { specifier } of file.imports) {
+        const target = resolve(files, file.path, specifier);
+        if (target.kind === "builtin" && NETWORK_MODULES.includes(target.name)) {
+          violations.push({
+            rule: this.name,
+            file: file.path,
+            message: `imports "${specifier}"; hacopa opens no network connection`,
+          });
+        }
+      }
+    }
+    return violations;
+  },
+};
+
+const RULES: Rule[] = [layerTable, cliLoadsNoTui, noNetworkModule];
+
+function report(violations: Violation[]): string[] {
+  return violations.map(({ rule, file, message }) => `${file} ${message} [${rule}]`);
+}
+
+function checkAll(files: FileMap): string[] {
+  return RULES.flatMap((rule) => report(rule.check(files)));
+}
+
+const REPO = join(import.meta.dir, "..");
+const FIXTURES = join(import.meta.dir, "fixtures/architecture");
+
+describe("src/", () => {
+  test("the scan finds src/main.ts", () => {
+    expect(scanTree(REPO).has("src/main.ts")).toBe(true);
+  });
+
+  for (const rule of RULES) {
+    test(rule.name, () => {
+      expect(report(rule.check(scanTree(REPO)))).toEqual([]);
+    });
+  }
+});
+
+describe("fixtures", () => {
+  test("a tree that follows every rule passes", () => {
+    const files = scanTree(join(FIXTURES, "valid"));
+    expect(files.size).toBeGreaterThan(0);
+    expect(checkAll(files)).toEqual([]);
+  });
+
+  test("an OpenTUI import in core", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "opentui-in-core")))).toEqual([
+      'src/core/theme.ts imports "@opentui/core": core may not import the package @opentui/core [layer table]',
+    ]);
+  });
+
+  test("a store import in cli", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "store-in-cli")))).toEqual([
+      'src/cli/list.ts imports "../store/database.ts": reaches store; cli may import core, service, log [layer table]',
+    ]);
+  });
+
+  test("a static tui import in main.ts", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "static-tui-in-main")))).toEqual([
+      'src/main.ts imports "./tui/main.tsx": reaches tui statically; main reaches tui only through import() [layer table]',
+      'src/main.ts imports "./tui/main.tsx", loaded on the CLI path src/main.ts [CLI loads no TUI]',
+    ]);
+  });
+
+  test("a react import reached from the CLI through another layer", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "react-on-cli-path")))).toEqual([
+      'src/service/tickets.ts imports "react": service may not import the package react [layer table]',
+      'src/service/tickets.ts imports "react", loaded on the CLI path src/cli/list.ts -> src/service/tickets.ts [CLI loads no TUI]',
+    ]);
+  });
+
+  test("a node:http import", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "network-import")))).toEqual([
+      'src/store/sync.ts imports "node:http"; hacopa opens no network connection [no network module]',
+    ]);
+  });
+});
