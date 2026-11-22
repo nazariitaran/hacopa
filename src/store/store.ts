@@ -1,4 +1,11 @@
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
+import type {
+  NewTicket,
+  TicketChange,
+  TicketDeletion,
+  TicketFilter,
+  TicketRecord,
+} from "../core/ticket.ts";
 
 /** The project's own record, as its database holds it. */
 export interface ProjectRecord {
@@ -32,6 +39,29 @@ export interface Store {
   removeStatus(name: string, moveTo?: string): Promise<StatusRemoval>;
   /** Makes the status the one new tickets start in, and takes the flag off the one that had it. */
   setStartingStatus(name: string): Promise<StatusRecord>;
+
+  /**
+   * Adds a ticket at the end of the order, with the next id, created and updated at `now`. Without a
+   * status it gets the starting status. A tag is created the first time a ticket uses it.
+   */
+  createTicket(ticket: NewTicket, now: number): Promise<TicketRecord>;
+  getTicket(id: number): Promise<TicketRecord>;
+  /** The tickets that match every filter given, in rank order. */
+  listTickets(filter?: TicketFilter): Promise<TicketRecord[]>;
+  /**
+   * Changes the fields `change` names and gives the ticket a new etag, in one statement that checks
+   * the etag the change was based on: `ifEtag` when given, so a ticket with another etag fails with
+   * `conflict`. `updated` becomes `now`, or a millisecond after its last value when that is later. A
+   * tag that no ticket uses any more is deleted.
+   */
+  updateTicket(
+    id: number,
+    change: TicketChange,
+    now: number,
+    ifEtag?: string,
+  ): Promise<TicketRecord>;
+  /** Deletes the ticket, and every tag that no ticket uses any more. */
+  deleteTicket(id: number): Promise<TicketDeletion>;
 
   close(): Promise<void>;
 }
