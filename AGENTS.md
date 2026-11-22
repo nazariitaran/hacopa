@@ -24,6 +24,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
+| `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
+| `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order and dependencies to a JSON file of mode `0600`; run it with the build that made the database |
+| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag or dependency rules |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
 
 ## Dependencies
@@ -270,6 +273,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
   `schema-version`, and its data is recreated.
+- hacopa tracks its own build in the project `hacopa`. To recreate it after a schema change: `dump`
+  with the old build, move `~/.hacopa` aside, `load` with the new build, run
+  `hacopa init --link hacopa` in the repository and copy `settings.json` back.
 - `checkProjectSchema()` in `src/service/schema.ts` (the store's `checkSchemaVersion()`) reads the
   open connection's `PRAGMA user_version` and fails with `schema-version` when another hacopa has
   changed it. It reads nothing else.
