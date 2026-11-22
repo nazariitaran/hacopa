@@ -1,0 +1,8 @@
+[install]
+exact = true
+# @opentui/react lists ws and react-devtools-core as peers for React DevTools, which opens a WebSocket.
+peer = false
+
+[test]
+root = "tests"
+preload = ["./tests/preload.ts"]
