@@ -10,9 +10,9 @@ export type FrontEnd = "cli" | "tui";
 export type SignalName = "SIGINT" | "SIGTERM" | "SIGHUP";
 
 declare const commandNameBrand: unique symbol;
-/** A command's words, such as `ticket list`; never an argument value. */
+/** A CLI command's words, such as `ticket list`, or a TUI command's id, such as `app.quit`. */
 export type CommandName = string & { readonly [commandNameBrand]: true };
-const COMMAND_NAME = /^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$/;
+const COMMAND_NAME = /^([a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*|[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+)$/;
 
 export function commandName(name: string): CommandName {
   if (!COMMAND_NAME.test(name)) {

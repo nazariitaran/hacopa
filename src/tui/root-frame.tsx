@@ -1,3 +1,4 @@
+import { Footer } from "./commands/footer.tsx";
 import { useColours } from "./theme.tsx";
 
 export function RootFrame() {
@@ -11,8 +12,10 @@ export function RootFrame() {
       backgroundColor={colours.background}
       flexGrow={1}
       paddingLeft={1}
+      flexDirection="column"
     >
-      <text fg={colours.text} content="press ctrl+c to quit" />
+      <box flexGrow={1} flexBasis={0} />
+      <Footer />
     </box>
   );
 }

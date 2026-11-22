@@ -19,6 +19,7 @@ import {
   startLook,
 } from "../../src/tui/theme.tsx";
 import { freshHome } from "../workspace.ts";
+import { WithCommands } from "./commands/harness.tsx";
 import { DARK_LOOK, type Mounted, mountPerTest, step } from "./render.ts";
 
 const mount = mountPerTest();
@@ -27,9 +28,11 @@ const mount = mountPerTest();
 function Frame({ store }: { store: LookStore }) {
   return (
     <LookProvider store={store}>
-      <box height={4} flexShrink={0}>
-        <RootFrame />
-      </box>
+      <WithCommands>
+        <box height={4} flexShrink={0}>
+          <RootFrame />
+        </box>
+      </WithCommands>
     </LookProvider>
   );
 }
@@ -96,7 +99,7 @@ describe("the first frame", () => {
       new Set([LIGHT.colours.background]),
     );
     expect(textColours(frame)).toEqual(
-      new Set([LIGHT.colours.text, LIGHT.colours.accent, LIGHT.colours.border]),
+      new Set([LIGHT.colours.mutedText, LIGHT.colours.accent, LIGHT.colours.border]),
     );
   });
 
@@ -110,7 +113,7 @@ describe("the first frame", () => {
   for (const theme of THEMES) {
     test(`in the ${theme.name} theme, every text cell is drawn in a colour of the theme`, async () => {
       const { setup } = await mountFrame(startLook(homeWith(theme.name)));
-      expect(setup.captureCharFrame()).toContain("press ctrl+c to quit");
+      expect(setup.captureCharFrame()).toContain("q Quit  ctrl+r Refresh");
       expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
     });
   }
@@ -138,7 +141,7 @@ describe("a theme switch", () => {
       new Set([LIGHT.colours.background]),
     );
     expect(textColours(frame)).toEqual(
-      new Set([LIGHT.colours.text, LIGHT.colours.accent, LIGHT.colours.border]),
+      new Set([LIGHT.colours.mutedText, LIGHT.colours.accent, LIGHT.colours.border]),
     );
   });
 

@@ -1,12 +1,21 @@
 import { writeSync } from "node:fs";
-import { type CliRenderer, createCliRenderer, type KeyEvent } from "@opentui/core";
-import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui";
+import { type CliRenderer, createCliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
 import { createRoot } from "@opentui/react";
 import { HacopaError } from "../core/errors.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
 import type { Project, ProjectHandle } from "../service/projects.ts";
+import { APP_COMMANDS } from "./commands/app-commands.ts";
+import { createKeymap } from "./commands/keymap.ts";
+import { CommandsProvider } from "./commands/layers.tsx";
+import {
+  keyBindingNotice,
+  logKeyBindingProblems,
+  showKeyBindingNotice,
+  userKeyBindings,
+} from "./commands/problems.ts";
+import { createCommandRegistry } from "./commands/registry.ts";
 import { captureConsole, logKeymapDiagnostics } from "./console.ts";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
@@ -39,10 +48,6 @@ function write(fd: 1 | 2, text: string): void {
 function exitCodeOf(ending: Ending): number {
   if (ending.kind === "signal") return 128 + SIGNAL_NUMBERS[ending.signal];
   return ending.kind === "crash" ? 1 : 0;
-}
-
-function isQuit(key: KeyEvent): boolean {
-  return key.name === "c" && key.ctrl && !key.shift && !key.meta && !key.option && !key.super;
 }
 
 function tuiLogger(env: Env): Logger {
@@ -196,20 +201,19 @@ export async function runTui(env: Env = process.env): Promise<void> {
   try {
     const active = renderer;
     const looks = createLookStore(look, active);
-    active.keyInput.on("keypress", (key) => {
-      if (isQuit(key)) end(QUIT);
-    });
-    const keymap = createDefaultOpenTuiKeymap(active);
+    const keymap = createKeymap(active);
     logKeymapDiagnostics(keymap, log);
+    const keyBindings = userKeyBindings(env);
+    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings, keymap });
+    logKeyBindingProblems(log, registry.problems);
+    const commandContext = { renderer: active, app: () => app, quit: () => end(QUIT) };
     active.once("frame", () => {
       log.prune();
       openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
-        if (ending === undefined) {
-          app = opened;
-          looks.follow(opened);
-        } else {
-          await closeProject(opened);
-        }
+        if (ending !== undefined) return closeProject(opened);
+        app = opened;
+        looks.follow(opened);
+        showKeyBindingNotice(opened, keyBindingNotice(registry.problems));
       }, crash);
     });
     const crashMode = testCrashMode(env);
@@ -217,8 +221,10 @@ export async function runTui(env: Env = process.env): Promise<void> {
       <ErrorBoundary onError={crash}>
         <KeymapProvider keymap={keymap}>
           <LookProvider store={looks}>
-            <RootFrame />
-            {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+            <CommandsProvider registry={registry} context={commandContext}>
+              <RootFrame />
+              {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+            </CommandsProvider>
           </LookProvider>
         </KeymapProvider>
       </ErrorBoundary>,
