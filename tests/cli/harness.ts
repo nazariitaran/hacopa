@@ -82,7 +82,12 @@ export interface Result extends CallOutcome {
 
 export async function run(
   argv: readonly string[],
-  options: { stdin?: string | Uint8Array; commands?: readonly CommandSpec[] } = {},
+  options: {
+    stdin?: string | Uint8Array;
+    commands?: readonly CommandSpec[];
+    /** The data folder; the preload's by default. */
+    home?: string;
+  } = {},
 ): Promise<Result> {
   let stdout = "";
   let stderr = "";
@@ -101,7 +106,8 @@ export async function run(
       return typeof stdin === "string" ? new TextEncoder().encode(stdin) : stdin;
     },
     cwd: "/work/here",
-    env: { HACOPA_HOME: process.env.HACOPA_HOME },
+    env: { HACOPA_HOME: options.home ?? process.env.HACOPA_HOME },
+    flush: async () => {},
   };
   const outcome = await runCli(argv, io, options.commands ?? TEST_COMMANDS);
   return { ...outcome, stdout, stderr };
