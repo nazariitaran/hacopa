@@ -201,6 +201,24 @@ describe("opening a project database", () => {
     }
   });
 
+  test("a write after another connection raises the stamp fails with schema-version and leaves the file unchanged", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    const path = projectDatabasePath(project.id);
+    try {
+      const other = new Database(path);
+      other.run(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+      other.close();
+      const files = [path, `${path}-wal`].map(hashOf);
+      const error = await rejectionOf(store.createTicket({ title: "Refused" }, Date.now()));
+      expect(error.code).toBe("schema-version");
+      expect((await rejectionOf(store.renameProject("refused"))).code).toBe("schema-version");
+      expect([path, `${path}-wal`].map(hashOf)).toEqual(files);
+    } finally {
+      await store.close();
+    }
+  });
+
   test("the version check accepts only the current version", () => {
     expect(() => checkSchemaVersion(SCHEMA_VERSION)).not.toThrow();
     for (const found of [0, SCHEMA_VERSION + 1]) {

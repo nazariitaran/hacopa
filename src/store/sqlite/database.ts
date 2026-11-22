@@ -62,9 +62,18 @@ async function connect(path: string, create: boolean): Promise<Database> {
   }
 }
 
-/** Runs `work` in a transaction that takes the write lock at its start. Every write goes through it. */
+/**
+ * Runs `work` in a transaction that takes the write lock at its start. Every write goes through it.
+ * The version stamp is checked under the lock, so a newer hacopa that changed the file after it was
+ * opened makes the write fail with `schema-version` before it writes anything.
+ */
 export function writeTransaction<T>(db: Database, work: () => T): T {
-  return db.transaction(work).immediate();
+  return db
+    .transaction(() => {
+      checkSchemaVersion(userVersion(db));
+      return work();
+    })
+    .immediate();
 }
 
 /**
@@ -95,7 +104,8 @@ export function openDatabaseFile(path: string): Promise<Database> {
 export async function createDatabaseFile(path: string, project: ProjectRecord): Promise<Database> {
   const db = await connect(path, true);
   try {
-    writeTransaction(db, () => {
+    // A new file has the stamp 0 until this transaction writes it, so it skips writeTransaction's check.
+    db.transaction(() => {
       const found = userVersion(db);
       if (found !== 0) {
         checkSchemaVersion(found);
@@ -121,7 +131,7 @@ export async function createDatabaseFile(path: string, project: ProjectRecord): 
           status.isStarting ? 1 : 0,
         );
       });
-    });
+    }).immediate();
   } catch (error) {
     db.close();
     throw error;
