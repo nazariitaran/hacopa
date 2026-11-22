@@ -1,0 +1,313 @@
+import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { useTerminalDimensions } from "@opentui/react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useCommandLayer } from "../commands/layers.tsx";
+import { useColours, useIcons } from "../theme.tsx";
+import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
+import { given } from "./given.ts";
+import type { KitBoxRenderable } from "./renderables.ts";
+import { Line } from "./text.tsx";
+
+export type RowKey = string | number;
+
+/** What the props of every row widget share. */
+export interface RowsProps {
+  /** The widget's keys work only while it has focus; the caller moves focus. */
+  readonly focused?: boolean;
+  /** A click anywhere in the widget asks the caller for focus. */
+  readonly onFocusRequest?: () => void;
+  /** Drawn in the border, shortened to fit; with no title the widget has no border. */
+  readonly title?: string;
+  /** Shown when there are no rows. */
+  readonly empty?: string;
+  /** False while the widget's screen is not on top. */
+  readonly active?: ReactiveMatcher;
+}
+
+export const DEFAULT_EMPTY = "Nothing to show";
+
+/** The cursor's index for a key; a key that is gone keeps the place the cursor had. */
+export function useCursorIndex(
+  keys: (index: number) => RowKey,
+  count: number,
+  cursor: RowKey | undefined,
+): number {
+  const last = useRef(0);
+  let index = -1;
+  if (cursor !== undefined) {
+    for (let i = 0; i < count; i++) {
+      if (keys(i) === cursor) {
+        index = i;
+        break;
+      }
+    }
+  }
+  if (index < 0) index = Math.min(last.current, count - 1);
+  useLayoutEffect(() => {
+    last.current = Math.max(0, index);
+  });
+  return index;
+}
+
+export function nextIndex(current: number, to: RowMove, count: number, page: number): number {
+  const last = count - 1;
+  switch (to) {
+    case "up":
+      return Math.max(0, current - 1);
+    case "down":
+      return Math.min(last, current + 1);
+    case "page-up":
+      return Math.max(0, current - page);
+    case "page-down":
+      return Math.min(last, current + page);
+    case "first":
+      return 0;
+    case "last":
+      return last;
+  }
+}
+
+/** The first row shown, moved as little as it takes to show the cursor. */
+function reveal(top: number, cursor: number, height: number | undefined): number {
+  if (cursor < 0) return top;
+  if (cursor < top) return cursor;
+  if (height === undefined) return top;
+  if (cursor >= top + height) return cursor - height + 1;
+  return top;
+}
+
+function clampTop(top: number, count: number, height: number | undefined): number {
+  const most = height === undefined ? count - 1 : count - height;
+  return Math.max(0, Math.min(top, most));
+}
+
+function wheelRows(event: MouseEvent): number {
+  const scroll = event.scroll;
+  if (scroll === undefined) return 0;
+  const rows = Math.max(1, Math.round(scroll.delta));
+  if (scroll.direction === "up") return -rows;
+  if (scroll.direction === "down") return rows;
+  return 0;
+}
+
+/** A vertical scrollbar on OpenTUI's, which keeps the `onChange` it was created with. */
+export function ScrollBar(props: {
+  readonly bar: RefObject<ScrollBarRenderable | null>;
+  readonly size: number;
+  readonly position: number;
+  readonly onScroll: (position: number) => void;
+}) {
+  const { bar, size, position, onScroll } = props;
+  const colours = useColours();
+  const latest = useRef(onScroll);
+  useLayoutEffect(() => {
+    latest.current = onScroll;
+  });
+  const onChange = useCallback((value: number) => latest.current(value), []);
+  useLayoutEffect(() => {
+    if (bar.current === null) return;
+    bar.current.scrollSize = size;
+    bar.current.scrollPosition = position;
+  });
+  const track = useMemo(
+    () => ({ backgroundColor: colours.surface, foregroundColor: colours.mutedText }),
+    [colours],
+  );
+  return (
+    <kit-scroll-bar
+      ref={bar}
+      orientation="vertical"
+      width={1}
+      flexShrink={0}
+      showArrows={false}
+      trackOptions={track}
+      onChange={onChange}
+    />
+  );
+}
+
+export interface RowsViewProps extends RowsProps {
+  readonly count: number;
+  readonly cursor: number;
+  readonly onCursor: (index: number) => void;
+  readonly onOpen?: (index: number) => void;
+  readonly onClose?: (index: number) => void;
+  /** A row above the rows, such as a table's header. */
+  readonly header?: ReactNode;
+  /** One row, a single line, drawn only while it is on screen. */
+  readonly renderRow: (index: number, selected: boolean) => ReactNode;
+  readonly rowKey: (index: number) => RowKey;
+  /** The focus target, for a widget that adds a layer of its own. */
+  readonly target?: RefObject<KitBoxRenderable | null>;
+  readonly children?: ReactNode;
+}
+
+/**
+ * The frame of a list, a tree or a table: focus, the border and title, the header, the rows on
+ * screen, the scrollbar, the keys and the mouse.
+ */
+export function RowsView(props: RowsViewProps) {
+  const { count, cursor, header, renderRow, rowKey, focused = false, title, active } = props;
+  const colours = useColours();
+  const icons = useIcons();
+  const ownTarget = useRef<KitBoxRenderable | null>(null);
+  const target = props.target ?? ownTarget;
+  const viewport = useRef<BoxRenderable | null>(null);
+  const bar = useRef<ScrollBarRenderable | null>(null);
+  // Rows past the viewport are clipped, so a screen's height of rows is enough before it is measured.
+  const { height: screenHeight } = useTerminalDimensions();
+
+  const measured = useCallback((): number | undefined => {
+    const height = viewport.current?.height ?? 0;
+    return height > 0 ? height : undefined;
+  }, []);
+
+  // The stored first row is kept clamped, so rows that come back after a filter do not scroll it.
+  const [view, setView] = useState({ top: 0, cursor });
+  const moved = view.cursor !== cursor;
+  const top = clampTop(moved ? reveal(view.top, cursor, measured()) : view.top, count, measured());
+  if (moved || top !== view.top) setView({ top, cursor });
+
+  const latest = useRef(props);
+  const shownTop = useRef(top);
+  useLayoutEffect(() => {
+    latest.current = props;
+    shownTop.current = top;
+  });
+
+  const control = useMemo<RowsControl>(() => {
+    const at = () => latest.current;
+    return {
+      move(to) {
+        const { count: rows, cursor: from, onCursor } = at();
+        if (rows === 0) return;
+        // The cursor is the caller's: a move starts from the one it last drew.
+        const next = nextIndex(Math.max(0, from), to, rows, Math.max(1, measured() ?? 1));
+        if (next !== from) onCursor(next);
+      },
+      open() {
+        const { cursor: index, onOpen } = at();
+        if (index >= 0) onOpen?.(index);
+      },
+      close() {
+        const { cursor: index, onClose } = at();
+        if (index >= 0) onClose?.(index);
+      },
+    };
+  }, [measured]);
+
+  useLayoutEffect(() => {
+    const box = target.current;
+    return box === null ? undefined : registerRows(box, control);
+  }, [target, control]);
+
+  useCommandLayer(ROWS_LAYER, { target, ...(active === undefined ? {} : { active }) });
+
+  const scrollTo = useCallback(
+    (next: number) => {
+      const { count: rows } = latest.current;
+      setView((current) => {
+        const clamped = clampTop(Math.round(next), rows, measured());
+        return clamped === current.top ? current : { ...current, top: clamped };
+      });
+    },
+    [measured],
+  );
+
+  const onWheel = useCallback(
+    (event: MouseEvent) => {
+      const rows = wheelRows(event);
+      if (rows !== 0) scrollTo(shownTop.current + rows);
+    },
+    [scrollTo],
+  );
+
+  const onRowDown = useCallback((index: number) => latest.current.onCursor(index), []);
+
+  // A new height can hide a cursor that was in view, as on the first layout of a widget opened on a
+  // far row, or leave blank rows below the last one once the viewport grows.
+  const laidOut = useRef<number | undefined>(undefined);
+  const onSize = useCallback(function (this: BoxRenderable) {
+    const height = this.height;
+    if (bar.current !== null) bar.current.viewportSize = height;
+    if (height <= 0) return;
+    const before = laidOut.current;
+    laidOut.current = height;
+    const { cursor: at, count: rows } = latest.current;
+    const shown = shownTop.current;
+    const wasShown = before === undefined || (at >= shown && at < shown + before);
+    const next = clampTop(wasShown ? reveal(shown, at, height) : shown, rows, height);
+    if (next !== shown) setView({ top: next, cursor: at });
+  }, []);
+
+  const rows: ReactNode[] = [];
+  const end = Math.min(count, top + screenHeight);
+  for (let index = top; index < end; index++) {
+    const selected = index === cursor;
+    rows.push(
+      <box
+        key={rowKey(index)}
+        flexDirection="row"
+        height={1}
+        flexShrink={0}
+        {...given({
+          backgroundColor: selected ? (focused ? colours.selection : colours.surface) : undefined,
+        })}
+        onMouseDown={() => onRowDown(index)}
+      >
+        <Line width={2} fg={focused ? colours.focus : colours.mutedText}>
+          {selected ? icons.cursor : ""}
+        </Line>
+        {renderRow(index, selected)}
+      </box>,
+    );
+  }
+
+  return (
+    <kit-box
+      ref={target}
+      focusable
+      focused={focused}
+      // OpenTUI draws a border once any border colour is given, so they come with a title only.
+      {...(title === undefined
+        ? { border: false }
+        : {
+            border: true,
+            fittedTitle: title,
+            borderColor: focused ? colours.focus : colours.border,
+            focusedBorderColor: colours.focus,
+            titleColor: focused ? colours.focus : colours.accent,
+          })}
+      flexDirection="row"
+      flexGrow={1}
+      flexBasis={0}
+      onMouseDown={() => latest.current.onFocusRequest?.()}
+      onMouseScroll={onWheel}
+    >
+      <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+        {header}
+        <box
+          ref={viewport}
+          flexDirection="column"
+          flexGrow={1}
+          flexBasis={0}
+          overflow="hidden"
+          onSizeChange={onSize}
+        >
+          {count === 0 ? <Line fg={colours.mutedText}>{props.empty ?? DEFAULT_EMPTY}</Line> : rows}
+        </box>
+      </box>
+      <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} />
+      {props.children}
+    </kit-box>
+  );
+}

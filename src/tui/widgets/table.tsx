@@ -1,0 +1,132 @@
+import type { ColourToken } from "../../core/themes/tokens.ts";
+import { useColours, useIcons } from "../theme.tsx";
+import type { Align } from "./cut.ts";
+import { given } from "./given.ts";
+import { type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
+import { Line } from "./text.tsx";
+
+export interface Column<T> {
+  readonly id: string;
+  readonly title: string;
+  readonly value: (row: T) => string;
+  /** A fixed width. A column without one is flexible: it shares the free width with the others. */
+  readonly width?: number;
+  /** A flexible column's least width. */
+  readonly minWidth?: number;
+  readonly align?: Align | undefined;
+  /** A click on the header asks for a sort unless this is false. */
+  readonly sortable?: boolean;
+  /** The theme colour of a cell, when not the text colour. */
+  readonly tone?: (row: T) => ColourToken | undefined;
+}
+
+export type SortDirection = "ascending" | "descending";
+
+export interface TableSort {
+  readonly column: string;
+  readonly direction: SortDirection;
+}
+
+export interface TableProps<T> extends RowsProps {
+  /** In the order to draw them: the caller sorts. */
+  readonly rows: readonly T[];
+  readonly rowKey: (row: T) => RowKey;
+  readonly columns: readonly Column<T>[];
+  /** Marks the sorted column. */
+  readonly sort?: TableSort;
+  /** A click on a sortable column's header asks the caller to sort by it. */
+  readonly onSortRequest?: (column: string) => void;
+  readonly cursor: RowKey | undefined;
+  readonly onCursorChange: (key: RowKey) => void;
+}
+
+const GAP = 1;
+const GUTTER = 2;
+const MARK = 2;
+
+/** Growing columns take `flexBasis: 0`, or they would take their content's width. */
+function columnLayout(column: Column<unknown>) {
+  return column.width !== undefined
+    ? { width: column.width, flexShrink: 0 }
+    : { flexGrow: 1, flexBasis: 0, minWidth: column.minWidth ?? 1 };
+}
+
+export function Table<T>(props: TableProps<T>) {
+  const { rows, rowKey, columns, sort, onSortRequest } = props;
+  const colours = useColours();
+  const icons = useIcons();
+  const keyAt = (index: number) => rowKey(rows[index] as T);
+  const cursor = useCursorIndex(keyAt, rows.length, props.cursor);
+
+  // Fixed and least widths can add up to more than a narrow pane; the header is clipped as the rows
+  // are, and a cell clips a sort mark wider than itself.
+  const header = (
+    <box flexDirection="row" height={1} flexShrink={0} overflow="hidden">
+      <box width={GUTTER} flexShrink={0} />
+      <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP} overflow="hidden">
+        {columns.map((column) => {
+          const sorted = sort?.column === column.id;
+          const tone = sorted ? colours.accent : colours.mutedText;
+          const sortable = column.sortable !== false && onSortRequest !== undefined;
+          const mark = sorted
+            ? sort.direction === "ascending"
+              ? icons.sortAscending
+              : icons.sortDescending
+            : "";
+          return (
+            <box
+              key={column.id}
+              flexDirection="row"
+              height={1}
+              overflow="hidden"
+              {...columnLayout(column as Column<unknown>)}
+              {...given({ onMouseDown: sortable ? () => onSortRequest(column.id) : undefined })}
+            >
+              <Line grow bold fg={tone} align={column.align}>
+                {column.title}
+              </Line>
+              {sorted && (
+                <Line width={MARK} shrink fg={tone} align="right">
+                  {mark}
+                </Line>
+              )}
+            </box>
+          );
+        })}
+      </box>
+    </box>
+  );
+
+  return (
+    <RowsView
+      {...props}
+      header={header}
+      count={rows.length}
+      cursor={cursor}
+      onCursor={(index) => props.onCursorChange(keyAt(index))}
+      rowKey={keyAt}
+      renderRow={(index) => {
+        const row = rows[index] as T;
+        return (
+          <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP}>
+            {columns.map((column) => {
+              const tone = column.tone?.(row);
+              return (
+                <Line
+                  key={column.id}
+                  align={column.align}
+                  fg={tone === undefined ? colours.text : colours[tone]}
+                  {...(column.width !== undefined
+                    ? { width: column.width }
+                    : { grow: true, minWidth: column.minWidth ?? 1 })}
+                >
+                  {column.value(row)}
+                </Line>
+              );
+            })}
+          </box>
+        );
+      }}
+    />
+  );
+}

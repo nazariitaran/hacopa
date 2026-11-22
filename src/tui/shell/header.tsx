@@ -1,6 +1,7 @@
-import { sanitize } from "../../core/sanitize.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
+import { oneLine } from "../widgets/cut.ts";
+import { Line } from "../widgets/text.tsx";
 import { useAppState, useAppStore } from "./app-slot.tsx";
 import { isOverlay, type ScreenSet } from "./screens.tsx";
 
@@ -15,7 +16,10 @@ export function Header({ screens }: { screens: ScreenSet }) {
   return (
     <box flexDirection="row" flexShrink={0} height={1} gap={1} overflow="hidden">
       {name === undefined ? null : (
-        <text fg={colours.accent} wrapMode="none" content={sanitize(name)} />
+        // A name too long for the row gives up its cells to the tabs and ends in an ellipsis.
+        <Line fg={colours.accent} width={Bun.stringWidth(oneLine(name))} shrink>
+          {name}
+        </Line>
       )}
       {tabs.map((kind) => {
         const selected = kind === showing;
@@ -26,11 +30,12 @@ export function Header({ screens }: { screens: ScreenSet }) {
             backgroundColor={selected ? colours.selection : colours.background}
             onMouseDown={() => app?.actions.showPage(kind)}
           >
-            <text
+            <Line
               fg={selected ? colours.text : colours.mutedText}
-              wrapMode="none"
-              content={` ${screens[kind].title} `}
-            />
+              width={Bun.stringWidth(screens[kind].title) + 2}
+            >
+              {` ${screens[kind].title} `}
+            </Line>
           </box>
         );
       })}

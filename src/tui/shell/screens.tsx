@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { layerKind } from "../commands/registry.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
+import { Text } from "../widgets/text.tsx";
 
 export interface ScreenDefinition {
   readonly title: string;
@@ -24,7 +25,7 @@ export function isOverlay(definition: ScreenDefinition): boolean {
 
 function Placeholder({ title }: { title: string }) {
   const colours = useColours();
-  return <text fg={colours.mutedText} content={title} />;
+  return <Text fg={colours.mutedText}>{title}</Text>;
 }
 
 export const APP_SCREENS: ScreenSet = {

@@ -4,6 +4,7 @@ import { useKeymap } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { useLayoutEffect, useMemo, useReducer } from "react";
 import { useColours } from "../theme.tsx";
+import { Line } from "../widgets/text.tsx";
 import type { AppKeymap } from "./keymap.ts";
 import { LAYER_PRIORITY } from "./layers.tsx";
 import { type LayerId, layerKind } from "./registry.ts";
@@ -92,7 +93,7 @@ export function Footer() {
   );
   return (
     <box flexShrink={0} height={1}>
-      <text fg={colours.mutedText} content={text} />
+      <Line fg={colours.mutedText}>{text}</Line>
     </box>
   );
 }

@@ -3,7 +3,9 @@ import * as core from "@opentui/core";
 import { getComponentCatalogue } from "@opentui/react";
 
 test("the React binding has these JSX elements", () => {
-  expect(Object.keys(getComponentCatalogue()).sort()).toEqual([
+  // The widget kit registers its own elements, named kit-, once a test file imports it.
+  const elements = Object.keys(getComponentCatalogue()).filter((name) => !name.startsWith("kit-"));
+  expect(elements.sort()).toEqual([
     "a",
     "ascii-font",
     "b",

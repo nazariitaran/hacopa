@@ -6,5 +6,5 @@ export const token = { colour: "accent", titleColor: "mutedText" };
 
 export function Plain({ text }: { text: string }) {
   const fromTheme = RGBA.fromHex(text);
-  return <text fg={fromTheme} content="#hashtag" />;
+  return <box backgroundColor={fromTheme} title="#hashtag" />;
 }

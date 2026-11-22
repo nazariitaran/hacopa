@@ -30,6 +30,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
+| `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `q` or `ctrl+c` quits; it reads and writes no file |
 
 ## Dependencies
 
@@ -54,8 +55,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `import()`, so the CLI never loads OpenTUI.
 - `tests/architecture.test.ts` checks the imports in `src/` against these rules, type-only imports
   included, with fixture trees in `tests/fixtures/architecture/` that break each rule. A new import
-  rule goes there. It also checks that only `src/tui` reads a `HACOPA_TEST_` variable, and that
-  `useKeyboard` appears only in `src/tui/commands/` and `src/tui/widgets/`.
+  rule goes there. It also checks that only `src/tui` reads a `HACOPA_TEST_` variable, that
+  `useKeyboard` appears only in `src/tui/commands/` and `src/tui/widgets/`, and that text is drawn
+  only inside `src/tui/widgets/`: no `<text>`, `<span>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<a>`
+  or `<kit-line>` element and no `content` prop anywhere else, through JSX or `createElement`.
 - Only `src/service/` touches a project's `Store`. Other layers hold a `ProjectHandle` (id, name,
   `close()`) and pass it to service functions, which get the store with `storeOf()` from
   `src/service/handle.ts`. No file outside `src/service/` imports that module, and no service file
@@ -514,9 +517,68 @@ bump, run `bun test tests/opentui` and update the notes.
 - `field.copy`, `field.cut`, `field.paste` (layer `field:text`, `mod+c`, `mod+x`, `mod+v`, so `ctrl+`
   too): see "Editing keys and clipboard". In a focused field `ctrl+c` never quits: the global layer is
   off there.
-- The footer (`src/tui/commands/footer.tsx`), in the theme's muted text colour, shows one key per command of the active layers, top layer
+- The footer (`src/tui/commands/footer.tsx`), one `Line` in the theme's muted text colour, shows one key per command of the active layers, top layer
   first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
+
+### Widget kit
+
+- `src/tui/widgets/` is the widget kit, and stored content reaches the screen only through it. `Text`
+  takes children only: strings, numbers, `Span`s, and fragments and arrays of them at any depth; any
+  other element throws, since OpenTUI types every JSX element as `ReactNode` and the type cannot
+  refuse it. It may wrap. `Line` is one line, cut at the end with `…` to the width its layout gives
+  it, its line breaks and tabs made spaces. In a row a `Line` needs `width` (with `shrink` it may
+  give up cells) or `grow`; in a column it takes the column's width. Both strip escape sequences from
+  every string with `core/sanitize`.
+- `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle` and `oneLine`. Widths
+  are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a box
+  title wider than the box less 4 cells; `fitTitle` shortens it to fit.
+- The kit's own Core renderables, in `renderables.ts`, registered with `extend()` when it is
+  imported: `kit-line` and `kit-box` (a box with `fittedTitle`) cut their text again on every
+  layout, in `onResize`, so a resize needs no React state; `kit-scroll-bar` is OpenTUI's scrollbar.
+  `ScrollBar` gives it a stable `onChange` that calls the latest `onScroll` through a ref.
+- `List`, `Tree` and `Table` draw one-line rows. The caller owns the rows, the cursor (a row key:
+  `cursor` and `onCursorChange`), focus (`focused`, and `onFocusRequest` on a click), a tree's open
+  nodes (`open`, `onOpenChange`) and a table's order (`sort`, `onSortRequest`). A cursor key that is
+  gone keeps the cursor's place. A key or a click asks for a new cursor through `onCursorChange` and
+  the next one starts from the cursor the caller last drew, so a change the caller ignores is not
+  remembered. With a `title` the widget has a border and the title, shortened; `empty` is the text
+  for no rows.
+- Only the rows on screen are drawn: from the first row shown, at most a screen's height of rows,
+  the rest clipped. The viewport's height is read from its renderable when a key or the wheel needs
+  it. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls and leaves it.
+  The first row shown is kept within the rows and the viewport's height as they change, so rows that
+  come back after a filter do not scroll it, and a viewport that grows has no blank rows below the
+  last row. A new height scrolls to a cursor that was in view before it.
+- Colours: the cursor row `selection` while the widget has focus and `surface` when not, the cursor
+  mark `focus` (`mutedText` without focus), the border and title `focus` with focus, else `border`
+  and `accent`, the header `mutedText` and the sorted column `accent`, a tree's marks `mutedText`, the
+  scrollbar `mutedText` on `surface`.
+- Keys are the commands in `WIDGET_COMMANDS` (`src/tui/widgets/commands.ts`, part of
+  `APP_COMMANDS`): `rows.up`, `rows.down`, `rows.page-up`, `rows.page-down`, `rows.first` and
+  `rows.last` (`up`, `down`, `pageup`, `pagedown`, `home`, `end`) in `field:rows`, and `tree.open` and
+  `tree.close` (`right`, `left`) in `field:tree`. Each widget registers those layers with its own box,
+  which takes focus, as the target, so they are active only while that widget has focus; `active`
+  turns them off while its screen is not on top. The global and page layers stay on, since a widget
+  is not an editor. A command reaches the focused widget through `renderer.currentFocusedRenderable`;
+  a rebound row key changes in every widget.
+- Tree: `nodes` in order, each followed by its children one deeper. `treeRows()` gives the rows on
+  show. `right` opens a closed node, or moves to the first child of an open one; `left` closes an
+  open node, or moves to the parent.
+- Table columns: `width` is fixed; a column without it is flexible, with `flexGrow: 1, flexBasis: 0`
+  and `minWidth` (1 unless given), and gets its least width plus an equal share of what is left, as
+  Yoga gives it. Columns are 1 cell apart, after the 2-cell cursor gutter. `align` is per column,
+  `tone` gives a cell a theme token, and `sortable: false` keeps a header click from asking for a
+  sort. The sorted column shows `sortAscending` or `sortDescending` from the icons. The header is
+  clipped to the table, and each header cell to its column, when the widths add up to more than a
+  narrow pane.
+- Mouse: a click on a row moves the cursor there, a click anywhere asks for focus, the wheel scrolls,
+  a click on a tree's mark opens or closes it, and a click on a sortable header asks for a sort.
+- Tests are in `tests/tui/widgets/`. `inKit()` mounts with the look and the app's commands. The
+  gallery's widgets, each focused in turn, pass the colour walk in every theme. `table-speed.test.tsx`
+  times a 4,000-row table: the first frame within 50 ms and a cursor move, key to frame, within
+  16 ms, medians of 100 runs. `gallery-pty.test.ts` checks under a pty that the bytes written for a
+  title holding OSC 52 and colour sequences hold neither.
 
 ### Editing keys and clipboard
 
@@ -614,7 +676,8 @@ bump, run `bun test tests/opentui` and update the notes.
   `app()` reads the same slot.
 - The header (`src/tui/shell/header.tsx`) shows the project's name and a tab per page that has
   `tab: true`; the tab of the page on show is drawn on the selection colour, and a click on a tab
-  runs `showPage()`. The name and the notice are drawn through `sanitize`.
+  runs `showPage()`. The name, the tabs and the notice are the kit's `Line`s: a name too long for the
+  row gives up cells to the tabs and ends in `…`, and so does a long notice.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to its definition: a title, its
   command layer and its component. A `page:` layer makes it a page, drawn over the whole page area;
   an `overlay:` layer makes it an overlay, drawn over the screen below, which shows around it. The
