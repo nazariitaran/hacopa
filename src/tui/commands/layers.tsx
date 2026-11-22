@@ -14,6 +14,7 @@ import {
 /** A higher layer takes a key first. */
 export const LAYER_PRIORITY: Record<LayerKind, number> = {
   global: 0,
+  stack: 5,
   page: 10,
   overlay: 20,
   field: 30,

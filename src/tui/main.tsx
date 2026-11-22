@@ -23,6 +23,7 @@ import { userEditingFamily } from "./editing/keys.ts";
 import { SelectionClipboard } from "./editing/selection.tsx";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
+import { AppSlotProvider, createAppSlot } from "./shell/app-slot.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
 import { createLookStore, LookProvider, rendererColours, startLook } from "./theme.tsx";
@@ -123,8 +124,8 @@ export async function runTui(env: Env = process.env): Promise<void> {
   let renderer: CliRenderer | undefined;
   let ending: Ending | undefined;
   let exiting = false;
-  let app: AppStore | undefined;
   let clipboard: AppClipboard | undefined;
+  const slot = createAppSlot();
 
   function exit(final: Ending): never {
     const exitCode = exitCodeOf(final);
@@ -199,7 +200,9 @@ export async function runTui(env: Env = process.env): Promise<void> {
 
   renderer.closed.then(
     () =>
-      Promise.all([closeProject(app), closeClipboard(clipboard)]).then(() => exit(ending ?? QUIT)),
+      Promise.all([closeProject(slot.get()), closeClipboard(clipboard)]).then(() =>
+        exit(ending ?? QUIT),
+      ),
     (error: unknown) => {
       log.logError("tui.crash", error);
       exitWithoutRenderer(CRASH);
@@ -222,7 +225,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
     clipboard = systemClipboard(active);
     const commandContext = {
       renderer: active,
-      app: () => app,
+      app: () => slot.get(),
       quit: () => end(QUIT),
       clipboard,
     };
@@ -231,7 +234,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
       log.prune();
       openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
         if (ending !== undefined) return closeProject(opened);
-        app = opened;
+        slot.fill(opened);
         looks.follow(opened);
         showKeyBindingNotice(opened, keyBindingNotice(registry.problems));
       }, crash);
@@ -241,13 +244,15 @@ export async function runTui(env: Env = process.env): Promise<void> {
       <ErrorBoundary onError={crash}>
         <KeymapProvider keymap={keymap}>
           <LookProvider store={looks}>
-            <CommandsProvider registry={registry} context={commandContext}>
-              <EditingKeysProvider family={family}>
-                <SelectionClipboard />
-                <RootFrame />
-              </EditingKeysProvider>
-              {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
-            </CommandsProvider>
+            <AppSlotProvider slot={slot}>
+              <CommandsProvider registry={registry} context={commandContext}>
+                <EditingKeysProvider family={family}>
+                  <SelectionClipboard />
+                  <RootFrame />
+                </EditingKeysProvider>
+                {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+              </CommandsProvider>
+            </AppSlotProvider>
           </LookProvider>
         </KeymapProvider>
       </ErrorBoundary>,

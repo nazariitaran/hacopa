@@ -24,6 +24,9 @@ export interface Screen {
   readonly kind: ScreenKind;
 }
 
+/** An error notice is drawn in the theme's error colour. */
+export type NoticeKind = "info" | "error";
+
 /** The open project as the last load or write left it. */
 export interface ProjectState {
   readonly handle: ProjectHandle;
@@ -40,6 +43,8 @@ export interface AppState {
   /** The last entry is the screen on top. */
   readonly screens: readonly Screen[];
   readonly notice: string | null;
+  /** What the notice is; `info` while there is none. */
+  readonly noticeKind: NoticeKind;
   /**
    * Set once the open project's version stamp is not this hacopa's. No write runs while it is set,
    * and only loading another project clears it.
@@ -74,7 +79,12 @@ export interface AppActions {
   /** Replaces the top screen, or pushes one onto an empty stack. */
   replaceScreen(kind: ScreenKind): Screen;
   popScreen(): void;
-  showNotice(text: string): void;
+  /**
+   * Makes the page the only screen. A page of that kind at the bottom of the stack stays, with its
+   * state, and the screens over it close; any other stack gives way to a new page.
+   */
+  showPage(kind: ScreenKind): void;
+  showNotice(text: string, kind?: NoticeKind): void;
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
@@ -145,7 +155,7 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
   function appearance(
     project: ProjectState | null,
     notice: string | null,
-  ): { look: Appearance & { notice: string | null }; read: boolean } {
+  ): { look: Appearance & { notice: string | null; noticeKind?: NoticeKind }; read: boolean } {
     let user: UserSettings = USER_SETTING_DEFAULTS;
     let failure: unknown;
     let problem: string | null = null;
@@ -162,13 +172,21 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     }
     const previous = appearanceProblem;
     appearanceProblem = problem;
+    let noticeKind: NoticeKind | undefined;
     if (problem !== null && problem !== previous) {
       if (failure !== undefined) log.logError("tui.error", failure);
       notice = problem;
+      noticeKind = "error";
     } else if (problem === null && previous !== null && notice === previous) {
       notice = null;
+      noticeKind = "info";
     }
-    const look = { theme: applied.theme, icons: ICONS[user.icons], notice };
+    const look = {
+      theme: applied.theme,
+      icons: ICONS[user.icons],
+      notice,
+      ...(noticeKind === undefined ? {} : { noticeKind }),
+    };
     return { look, read: failure === undefined };
   }
 
@@ -176,6 +194,7 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     project: null,
     screens: [],
     readOnly: false,
+    noticeKind: "info",
     ...appearance(null, null).look,
   };
 
@@ -188,10 +207,10 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     const ofOpenProject = handle !== undefined && state.project?.handle === handle;
     if (ofOpenProject && error instanceof HacopaError && error.code === "schema-version") {
       readOnlyNotice = isNewerSchema(error) ? RESTART_NOTICE : error.message;
-      set({ readOnly: true, notice: readOnlyNotice });
+      set({ readOnly: true, notice: readOnlyNotice, noticeKind: "error" });
       return;
     }
-    set({ notice: noticeOf(error) });
+    set({ notice: noticeOf(error), noticeKind: "error" });
   }
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
@@ -212,11 +231,11 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     return queued(async () => {
       const project = state.project;
       if (project === null) {
-        set({ notice: NO_PROJECT_NOTICE });
+        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
         return undefined;
       }
       if (readOnlyNotice !== null) {
-        set({ notice: readOnlyNotice });
+        set({ notice: readOnlyNotice, noticeKind: "error" });
         return undefined;
       }
       try {
@@ -303,11 +322,16 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     popScreen() {
       if (state.screens.length > 0) set({ screens: state.screens.slice(0, -1) });
     },
-    showNotice(text) {
-      set({ notice: text });
+    showPage(kind) {
+      const [bottom] = state.screens;
+      if (bottom?.kind !== kind) set({ screens: [screen(kind)] });
+      else if (state.screens.length > 1) set({ screens: [bottom] });
+    },
+    showNotice(text, kind = "info") {
+      set({ notice: text, noticeKind: kind });
     },
     clearNotice() {
-      if (state.notice !== null) set({ notice: null });
+      if (state.notice !== null) set({ notice: null, noticeKind: "info" });
     },
     showError: fail,
   };

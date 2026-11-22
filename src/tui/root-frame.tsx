@@ -1,7 +1,12 @@
 import { Footer } from "./commands/footer.tsx";
+import { Header } from "./shell/header.tsx";
+import { NoticeLine } from "./shell/notice-line.tsx";
+import { ScreenStack } from "./shell/screen-stack.tsx";
+import { APP_SCREENS, type ScreenSet } from "./shell/screens.tsx";
 import { useColours } from "./theme.tsx";
 
-export function RootFrame() {
+/** The shell: the header, the page area with the screen stack, the notice line and the footer. */
+export function RootFrame({ screens = APP_SCREENS }: { screens?: ScreenSet }) {
   const colours = useColours();
   return (
     <box
@@ -14,7 +19,9 @@ export function RootFrame() {
       paddingLeft={1}
       flexDirection="column"
     >
-      <box flexGrow={1} flexBasis={0} />
+      <Header screens={screens} />
+      <ScreenStack screens={screens} />
+      <NoticeLine />
       <Footer />
     </box>
   );

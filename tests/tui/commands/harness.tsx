@@ -29,6 +29,8 @@ import { EditingKeysProvider } from "../../../src/tui/editing/field.tsx";
 import type { EditingFamily } from "../../../src/tui/editing/keys.ts";
 import { SelectionClipboard } from "../../../src/tui/editing/selection.tsx";
 import { RootFrame } from "../../../src/tui/root-frame.tsx";
+import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/shell/app-slot.tsx";
+import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome } from "../../workspace.ts";
 import { type MemoryClipboard, type Mounted, memoryClipboard, withLook } from "../render.ts";
@@ -51,6 +53,10 @@ export interface HarnessOptions {
   /** Written to `settings.json` in a data folder of the test's own. */
   settings?: Record<string, unknown>;
   commands?: readonly CommandSpec[];
+  /** What the screen stack draws for each kind; the app's own screens by default. */
+  screens?: ScreenSet;
+  /** The app state to draw, such as one with a project loaded; a new empty one by default. */
+  app?: AppStore;
   renderer?: TestRendererOptions;
   /** An in-memory clipboard, local unless given. */
   clipboard?: MemoryClipboard;
@@ -73,23 +79,29 @@ interface Built {
 function Root({
   build,
   family,
+  slot,
+  screens,
   children,
 }: {
   build: (renderer: CliRenderer) => Built;
   family: EditingFamily;
+  slot: AppSlot;
+  screens?: ScreenSet;
   children?: ReactNode;
 }) {
   const renderer = useRenderer();
   const { keymap, registry, context } = useMemo(() => build(renderer), [build, renderer]);
   return (
     <KeymapProvider keymap={keymap}>
-      <CommandsProvider registry={registry} context={context}>
-        <EditingKeysProvider family={family}>
-          <SelectionClipboard />
-          <RootFrame />
-          {children}
-        </EditingKeysProvider>
-      </CommandsProvider>
+      <AppSlotProvider slot={slot}>
+        <CommandsProvider registry={registry} context={context}>
+          <EditingKeysProvider family={family}>
+            <SelectionClipboard />
+            <RootFrame {...(screens === undefined ? {} : { screens })} />
+            {children}
+          </EditingKeysProvider>
+        </CommandsProvider>
+      </AppSlotProvider>
     </KeymapProvider>
   );
 }
@@ -106,13 +118,15 @@ export function WithCommands({ children }: { children?: ReactNode }) {
       quit: () => {},
       clipboard: memoryClipboard().appClipboard,
     };
-    return { keymap, registry, context };
+    return { keymap, registry, context, slot: createAppSlot() };
   }, [renderer]);
   return (
     <KeymapProvider keymap={built.keymap}>
-      <CommandsProvider registry={built.registry} context={built.context}>
-        {children}
-      </CommandsProvider>
+      <AppSlotProvider slot={built.slot}>
+        <CommandsProvider registry={built.registry} context={built.context}>
+          {children}
+        </CommandsProvider>
+      </AppSlotProvider>
     </KeymapProvider>
   );
 }
@@ -129,7 +143,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const ran: string[] = [];
   const clipboard = options.clipboard ?? memoryClipboard();
-  const store = createAppStore({ log, env });
+  const store = options.app ?? createAppStore({ log, env });
   const app: AppStore = {
     ...store,
     actions: {
@@ -161,9 +175,15 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
     return { keymap, registry, context };
   };
 
+  const slot = createAppSlot(app);
   const setup = await mount(
     withLook(
-      <Root build={build} family={options.editingKeys ?? "mac"}>
+      <Root
+        build={build}
+        family={options.editingKeys ?? "mac"}
+        slot={slot}
+        {...(options.screens === undefined ? {} : { screens: options.screens })}
+      >
         {options.children}
       </Root>,
     ),
