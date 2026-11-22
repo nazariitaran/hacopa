@@ -63,5 +63,30 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Tests and development never touch the real `~/.hacopa`. `tests/preload.ts` runs before every test
   run: it sets `HACOPA_HOME` to a new temporary folder and fails the run if the data folder is the
   real one.
+- A test that spawns a process passes `env: { ...process.env }` to `Bun.spawn`. Without it the child
+  gets the environment the run started with, which lacks the temporary `HACOPA_HOME`.
 - A headless TUI test renders with `testRender()` from `@opentui/react/test-utils` and reads the frame
   with `captureCharFrame()`. It disposes the renderer inside `act()`.
+
+## Storage
+
+- Each project has one SQLite database, `projects/<id>/project.db` in the data folder. Its schema is
+  `src/store/sqlite/schema.sql`, applied in one transaction when the project is created. The database
+  holds no path and nothing else specific to one machine.
+- The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
+  `src/store/sqlite/database.ts`. Every change to `schema.sql` raises it. Until go-live there are no
+  migrations: a database with another version is refused with `schema-version`, and its data is
+  recreated.
+- Opening checks the version before anything writes, so a refused database is left unchanged. Then it
+  turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
+  switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
+- Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
+  `BEGIN IMMEDIATE`. A transaction that reads and then writes without it fails with `SQLITE_BUSY`
+  when other processes write at the same time.
+- Services reach a project through the `Store` interface in `src/store/store.ts`. `src/store/sqlite/`
+  is the provider behind it. Every method returns a promise; `tests/store/store-types.test.ts` fails
+  the type check otherwise.
+- To add a `Store` method: add it to the interface, implement it in `SqliteStore`, and add its cases to
+  the contract suite in `tests/store/contract/`. Each group of methods has its own file there, called
+  from `runStoreContract` in `index.ts`, so a later provider runs the same cases. Tests of the SQLite
+  provider alone (schema constraints, files, several processes) go in `tests/store/sqlite/`.
