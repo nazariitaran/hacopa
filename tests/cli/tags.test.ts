@@ -67,6 +67,7 @@ describe("the JSON contract", () => {
           1,
           3,
         ],
+        "previousName": "cli",
         "tag": {
           "name": "tools",
           "tickets": 2,
@@ -111,14 +112,18 @@ describe("human-readable output", () => {
       tui   1 ticket
       "
     `);
-    expect((await run(["tag", "rename", "cli", "tools"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["tag", "rename", "CLI", "tools"], place)).stdout).toMatchInlineSnapshot(`
       "renamed tag cli to tools
       2 tickets changed: 1, 3
       "
     `);
-    expect((await run(["tag", "rename", "tools", "tools"], place)).stdout).toMatchInlineSnapshot(`
-      "renamed tag tools to tools
-      no ticket changed
+    expect((await run(["tag", "rename", "TOOLS", "tools"], place)).stdout).toMatchInlineSnapshot(`
+      "tag tools already has that name: no change
+      "
+    `);
+    expect((await run(["tag", "rename", "tools", "Tools"], place)).stdout).toMatchInlineSnapshot(`
+      "renamed tag tools to Tools
+      2 tickets changed: 1, 3
       "
     `);
     expect((await run(["tag", "delete", "TUI"], place)).stdout).toMatchInlineSnapshot(`

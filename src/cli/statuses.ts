@@ -44,7 +44,7 @@ export async function statusAdd(call: Call): Promise<CommandOutput> {
 
 export async function statusRename(call: Call): Promise<CommandOutput> {
   const status = await renameStatus(call.resolvedProject(), call.arg("name"), call.arg("new name"));
-  return { value: status, text: `renamed status ${call.arg("name")} to ${status.name}` };
+  return { value: status, text: `renamed the status to ${status.name} (${status.category})` };
 }
 
 const MOVE_FLAGS = ["--before", "--after"];

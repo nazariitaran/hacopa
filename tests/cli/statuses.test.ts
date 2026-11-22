@@ -214,8 +214,8 @@ describe("human-readable output", () => {
     expect((await run(["status", "add", "Review", "--category", "started"], place)).stdout).toBe(
       "added status Review (started)\n",
     );
-    expect((await run(["status", "rename", "Review", "QA"], place)).stdout).toBe(
-      "renamed status Review to QA\n",
+    expect((await run(["status", "rename", "REVIEW", "QA"], place)).stdout).toBe(
+      "renamed the status to QA (started)\n",
     );
     expect(
       (await run(["status", "move", "QA", "--before", "Done"], place)).stdout,

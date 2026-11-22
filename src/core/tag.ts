@@ -10,6 +10,8 @@ export interface TagRecord {
 /** What renaming a tag did: every ticket that has it, by id, now shows the new name. */
 export interface TagRename {
   readonly tag: TagRecord;
+  /** The name the tag had, as stored. */
+  readonly previousName: string;
   readonly changedTicketIds: readonly number[];
 }
 

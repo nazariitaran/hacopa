@@ -26,10 +26,11 @@ export async function tagList(call: Call): Promise<CommandOutput> {
 
 export async function tagRename(call: Call): Promise<CommandOutput> {
   const rename = await renameTag(call.resolvedProject(), call.arg("name"), call.arg("new name"));
-  return {
-    value: rename,
-    text: `renamed tag ${call.arg("name")} to ${rename.tag.name}\n${changed(rename.changedTicketIds)}`,
-  };
+  const text =
+    rename.previousName === rename.tag.name
+      ? `tag ${rename.tag.name} already has that name: no change`
+      : `renamed tag ${rename.previousName} to ${rename.tag.name}\n${changed(rename.changedTicketIds)}`;
+  return { value: rename, text };
 }
 
 export async function tagDelete(call: Call): Promise<CommandOutput> {

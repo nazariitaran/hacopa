@@ -87,12 +87,18 @@ export function renameTag(
   try {
     return writeTransaction(db, () => {
       const tag = addressedTag(db, name);
-      if (tag.name === newName) return { tag: tagRecord(db, tag), changedTicketIds: [] };
+      if (tag.name === newName) {
+        return { tag: tagRecord(db, tag), previousName: tag.name, changedTicketIds: [] };
+      }
       const holder = readTags(db).find((t) => t.id !== tag.id && sameName(t.name, newName));
       if (holder !== undefined) throw tagNameTaken(holder.name);
       db.run("UPDATE tag SET name = ? WHERE id = ?", [newName, tag.id]);
       const changedTicketIds = editTaggedTickets(db, tag.id, now, random);
-      return { tag: tagRecord(db, { id: tag.id, name: newName }), changedTicketIds };
+      return {
+        tag: tagRecord(db, { id: tag.id, name: newName }),
+        previousName: tag.name,
+        changedTicketIds,
+      };
     });
   } catch (error) {
     if (isUniqueTagViolation(error)) throw tagNameTaken(newName);

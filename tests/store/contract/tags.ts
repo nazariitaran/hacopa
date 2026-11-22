@@ -55,7 +55,11 @@ export function tagContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await tagged(store);
           const rename = await store.renameTag("cli", "tools", LATER);
-          expect(rename).toEqual({ tag: { name: "tools", tickets: 2 }, changedTicketIds: [1, 3] });
+          expect(rename).toEqual({
+            tag: { name: "tools", tickets: 2 },
+            previousName: "cli",
+            changedTicketIds: [1, 3],
+          });
           expect(await tagsById(store)).toEqual({
             1: ["tools"],
             2: ["tui"],
@@ -80,6 +84,18 @@ export function tagContract(factory: StoreFactory): void {
         });
       });
 
+      test("in the same millisecond as the tickets' last edit still moves updated forward", async () => {
+        await withNewStore(factory, async (store) => {
+          const before = await tagged(store);
+          await store.renameTag("cli", "tools", NOW);
+          for (const id of [1, 3]) {
+            const after = await store.getTicket(id);
+            expect(after.updated).toBe(new Date(NOW + 1).toISOString());
+            expect(after.etag).not.toBe(before[id - 1]?.etag);
+          }
+        });
+      });
+
       test("finds the tag ignoring case, letters outside ASCII included", async () => {
         await withNewStore(factory, async (store) => {
           await create(store, { tags: ["Über"] });
@@ -87,11 +103,25 @@ export function tagContract(factory: StoreFactory): void {
         });
       });
 
+      test("to a name another tag has in another case outside ASCII is refused with name-taken", async () => {
+        await withNewStore(factory, async (store) => {
+          await create(store, { tags: ["über", "cli"] });
+          const before = await store.listTickets();
+          const error = await rejectionOf(store.renameTag("cli", "ÜBER", LATER));
+          expect([error.code, error.details]).toEqual(["name-taken", { name: "über" }]);
+          expect(await store.listTickets()).toEqual(before);
+        });
+      });
+
       test("may change only the case of the tag's own name", async () => {
         await withNewStore(factory, async (store) => {
           await tagged(store);
           const rename = await store.renameTag("cli", "CLI", LATER);
-          expect(rename).toEqual({ tag: { name: "CLI", tickets: 2 }, changedTicketIds: [1, 3] });
+          expect(rename).toEqual({
+            tag: { name: "CLI", tickets: 2 },
+            previousName: "cli",
+            changedTicketIds: [1, 3],
+          });
           expect((await store.getTicket(1)).tags).toEqual(["CLI"]);
         });
       });
@@ -100,7 +130,11 @@ export function tagContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           const [first] = await tagged(store);
           const rename = await store.renameTag("CLI", "cli", LATER);
-          expect(rename).toEqual({ tag: { name: "cli", tickets: 2 }, changedTicketIds: [] });
+          expect(rename).toEqual({
+            tag: { name: "cli", tickets: 2 },
+            previousName: "cli",
+            changedTicketIds: [],
+          });
           expect(await store.getTicket(1)).toEqual(first as TicketRecord);
         });
       });
@@ -162,6 +196,18 @@ export function tagContract(factory: StoreFactory): void {
           });
           expect(await tagsById(store)).toEqual({ 1: [], 2: ["tui"], 3: ["docs"], 4: [] });
           expect((await store.listTags()).map((t) => t.name)).toEqual(["docs", "tui"]);
+        });
+      });
+
+      test("in the same millisecond as the tickets' last edit still moves updated forward", async () => {
+        await withNewStore(factory, async (store) => {
+          const before = await tagged(store);
+          await store.deleteTag("cli", NOW);
+          for (const id of [1, 3]) {
+            const after = await store.getTicket(id);
+            expect(after.updated).toBe(new Date(NOW + 1).toISOString());
+            expect(after.etag).not.toBe(before[id - 1]?.etag);
+          }
         });
       });
 

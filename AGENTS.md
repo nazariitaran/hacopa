@@ -241,7 +241,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   is `name-taken`, and a change of case only is allowed. `deleteTag` takes the tag off every ticket
   and deletes the row. Both are an edit of every ticket that has the tag, since its `tags` change: a
   new etag and `updated`, so a stale edit cannot write the old name back. Both return the changed
-  ticket ids. A rename to the exact current name writes nothing.
+  ticket ids, and a rename the name the tag had as stored (`previousName`). A rename to the exact
+  current name writes nothing.
 - Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
   `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
   `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that

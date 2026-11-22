@@ -15,7 +15,11 @@ describe("the tag service", () => {
       ]);
       const before = Date.now();
       const rename = await renameTag(project, "CLI", "tools");
-      expect(rename).toEqual({ tag: { name: "tools", tickets: 2 }, changedTicketIds: [1, 2] });
+      expect(rename).toEqual({
+        tag: { name: "tools", tickets: 2 },
+        previousName: "cli",
+        changedTicketIds: [1, 2],
+      });
       const renamed = await getTicket(project, 1);
       expect(renamed.tags).toEqual(["docs", "tools"]);
       expect(Date.parse(renamed.updated)).toBeGreaterThanOrEqual(before);
@@ -49,6 +53,7 @@ describe("the tag service", () => {
       expect(Object.keys(tags[0] ?? {})).toEqual(["name", "tickets"]);
       expect(Object.keys(await renameTag(project, "cli", "tools"))).toEqual([
         "tag",
+        "previousName",
         "changedTicketIds",
       ]);
       expect(Object.keys(await deleteTag(project, "tui"))).toEqual(["deleted", "changedTicketIds"]);
