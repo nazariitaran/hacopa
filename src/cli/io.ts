@@ -9,6 +9,12 @@ export interface CliIo {
   readonly stdin: () => Promise<Uint8Array>;
   readonly cwd: string;
   readonly env: Env;
+  /** Resolves once everything written to stdout and stderr has left the process. */
+  readonly flush: () => Promise<void>;
+}
+
+function drained(stream: NodeJS.WriteStream): Promise<void> {
+  return new Promise((resolve) => stream.write("", () => resolve()));
 }
 
 export function processIo(): CliIo {
@@ -22,6 +28,9 @@ export function processIo(): CliIo {
     stdin: () => Bun.stdin.bytes(),
     cwd: process.cwd(),
     env: process.env,
+    flush: async () => {
+      await Promise.all([drained(process.stdout), drained(process.stderr)]);
+    },
   };
 }
 

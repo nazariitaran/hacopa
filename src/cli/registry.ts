@@ -1,3 +1,4 @@
+import type { Logger } from "../log/logger.ts";
 import type { Env } from "./io.ts";
 
 /** `strings` is a repeatable string flag, as in `--tag a --tag b`. */
@@ -33,6 +34,8 @@ export interface Call {
   readonly env: Env;
   readonly project: string | undefined;
   readonly debug: boolean;
+  /** The call's logger. Project lookup calls `setProject` on it once the call's project is known. */
+  readonly log: Logger;
   arg(name: string): string;
   string(name: string): string | undefined;
   strings(name: string): readonly string[];
@@ -52,7 +55,7 @@ export interface CommandSpec {
 export const GLOBAL_FLAGS = [
   { name: "project", kind: "string", value: "name", summary: "the project to use" },
   { name: "json", kind: "boolean", summary: "print one JSON document" },
-  { name: "debug", kind: "boolean", summary: "log at the debug level" },
+  { name: "debug", kind: "boolean", summary: "log at the debug level, mirrored to stderr" },
   { name: "help", kind: "boolean", summary: "show help" },
   { name: "version", kind: "boolean", summary: "print the version" },
 ] as const satisfies readonly FlagSpec[];
