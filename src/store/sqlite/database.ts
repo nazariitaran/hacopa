@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
+import { DEFAULT_STATUSES } from "../../core/status.ts";
 import type { ProjectRecord } from "../store.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -87,8 +88,8 @@ export function openDatabaseFile(path: string): Promise<Database> {
 }
 
 /**
- * Creates the database with its schema, its version stamp and the project's id and name in one
- * transaction. A process that finds the database already made by another one opens it instead.
+ * Creates the database with its schema, its version stamp, the project's id and name and the
+ * default statuses in one transaction. A process that finds the database already made by another one opens it instead.
  */
 export async function createDatabaseFile(path: string, project: ProjectRecord): Promise<Database> {
   const db = await connect(path, true);
@@ -107,6 +108,18 @@ export async function createDatabaseFile(path: string, project: ProjectRecord): 
         SETTING.projectName,
         project.name,
       ]);
+      const insert = db.query(
+        "INSERT INTO status (name, category, position, is_fixed, is_starting) VALUES (?, ?, ?, ?, ?)",
+      );
+      DEFAULT_STATUSES.forEach((status, position) => {
+        insert.run(
+          status.name,
+          status.category,
+          position,
+          status.isFixed ? 1 : 0,
+          status.isStarting ? 1 : 0,
+        );
+      });
     });
   } catch (error) {
     db.close();

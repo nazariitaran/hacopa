@@ -2,11 +2,60 @@ import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
 import { checkProjectName } from "../../core/project.ts";
+import {
+  addressedStatus,
+  checkNotFixed,
+  checkNotStarting,
+  checkOtherStatus,
+  checkStatusCategory,
+  checkStatusName,
+  checkStatusNameFree,
+  isStatusCategory,
+  namedStatus,
+  reorderedIds,
+  type StatusPlace,
+  type StatusRecord,
+  type StatusRemoval,
+  statusNameTaken,
+} from "../../core/status.ts";
+import { newEtag } from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
 import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+interface StatusRow {
+  id: number;
+  name: string;
+  category: string;
+  position: number;
+  is_starting: number;
+  is_fixed: number;
+}
+
+function toStatus(row: StatusRow): StatusRecord {
+  if (!isStatusCategory(row.category)) {
+    throw new HacopaError("unexpected", `status ${row.id} has an unknown category`, { id: row.id });
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    position: row.position,
+    isStarting: row.is_starting === 1,
+    isFixed: row.is_fixed === 1,
+  };
+}
+
+function isUniqueNameViolation(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "SQLITE_CONSTRAINT_UNIQUE" &&
+    error.message.includes("status.name")
+  );
+}
 
 export class SqliteStore implements Store {
   readonly #db: Database;
@@ -44,6 +93,126 @@ export class SqliteStore implements Store {
     return this.#write(() => {
       this.#db.run("UPDATE setting SET value = ? WHERE key = ?", [name, SETTING.projectName]);
       return this.#project();
+    });
+  }
+
+  #statuses(): StatusRecord[] {
+    return this.#db
+      .query<StatusRow, []>(
+        "SELECT id, name, category, position, is_starting, is_fixed FROM status ORDER BY position, id",
+      )
+      .all()
+      .map(toStatus);
+  }
+
+  #status(id: number): StatusRecord {
+    const status = this.#statuses().find((s) => s.id === id);
+    if (status === undefined) throw new HacopaError("unexpected", `status ${id} is gone`, { id });
+    return status;
+  }
+
+  /** Gives the statuses the positions 0 to n - 1 in the order of `ids`. */
+  #renumber(ids: readonly number[]): void {
+    const update = this.#db.query("UPDATE status SET position = ? WHERE id = ? AND position <> ?");
+    ids.forEach((id, position) => {
+      update.run(position, id, position);
+    });
+  }
+
+  /** Runs a write that sets a status name. The unique index backs up the check in code. */
+  #writeName<T>(name: string, work: () => T): T {
+    try {
+      return this.#write(work);
+    } catch (error) {
+      if (isUniqueNameViolation(error)) throw statusNameTaken(name);
+      throw error;
+    }
+  }
+
+  async listStatuses(): Promise<StatusRecord[]> {
+    return this.#statuses();
+  }
+
+  async addStatus(name: string, category: string): Promise<StatusRecord> {
+    checkStatusName(name);
+    const checked = checkStatusCategory(category);
+    return this.#writeName(name, () => {
+      const statuses = this.#statuses();
+      checkStatusNameFree(name, statuses);
+      const position = Math.max(-1, ...statuses.map((s) => s.position)) + 1;
+      const row = this.#db
+        .query<{ id: number }, [string, string, number]>(
+          "INSERT INTO status (name, category, position) VALUES (?, ?, ?) RETURNING id",
+        )
+        .get(name, checked, position);
+      if (row === null) throw new HacopaError("unexpected", "a new status got no id");
+      return this.#status(row.id);
+    });
+  }
+
+  async renameStatus(name: string, newName: string): Promise<StatusRecord> {
+    checkStatusName(newName);
+    return this.#writeName(newName, () => {
+      const statuses = this.#statuses();
+      const status = addressedStatus(statuses, name);
+      checkNotFixed(status, "rename");
+      checkStatusNameFree(newName, statuses, status.id);
+      this.#db.run("UPDATE status SET name = ? WHERE id = ?", [newName, status.id]);
+      return this.#status(status.id);
+    });
+  }
+
+  async moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]> {
+    return this.#write(() => {
+      const statuses = this.#statuses();
+      const moving = addressedStatus(statuses, name);
+      const other = namedStatus(statuses, anchor);
+      checkOtherStatus(moving, other, "place");
+      this.#renumber(reorderedIds(statuses, moving.id, place, other.id));
+      return this.#statuses();
+    });
+  }
+
+  async removeStatus(name: string, moveTo?: string): Promise<StatusRemoval> {
+    return this.#write(() => {
+      const statuses = this.#statuses();
+      const removed = addressedStatus(statuses, name);
+      checkNotFixed(removed, "remove");
+      checkNotStarting(removed);
+      const target =
+        moveTo === undefined ? statuses.find((s) => s.isFixed) : namedStatus(statuses, moveTo);
+      if (target === undefined) throw new HacopaError("unexpected", "the project has no Backlog");
+      checkOtherStatus(removed, target, "move-to");
+      const movedTicketIds = this.#moveTickets(removed.id, target.id);
+      this.#db.run("DELETE FROM status WHERE id = ?", [removed.id]);
+      this.#renumber(this.#statuses().map((s) => s.id));
+      return { removed, movedTo: this.#status(target.id), movedTicketIds };
+    });
+  }
+
+  /** A status change is an edit of the ticket, so each moved ticket gets a new etag. */
+  #moveTickets(from: number, to: number): number[] {
+    const tickets = this.#db
+      .query<{ id: number; etag: string }, [number]>(
+        "SELECT id, etag FROM ticket WHERE status_id = ? ORDER BY id",
+      )
+      .all(from);
+    const update = this.#db.query(
+      "UPDATE ticket SET status_id = ?, etag = ?, updated = ? WHERE id = ?",
+    );
+    const now = Date.now();
+    for (const ticket of tickets) update.run(to, newEtag(ticket.etag), now, ticket.id);
+    return tickets.map((t) => t.id);
+  }
+
+  async setStartingStatus(name: string): Promise<StatusRecord> {
+    return this.#write(() => {
+      const status = addressedStatus(this.#statuses(), name);
+      this.#db.run("UPDATE status SET is_starting = 0 WHERE is_starting = 1 AND id <> ?", [
+        status.id,
+      ]);
+      this.#db.run("UPDATE status SET is_starting = 1 WHERE id = ?", [status.id]);
+      return this.#status(status.id);
     });
   }
 
