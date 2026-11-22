@@ -1,3 +1,7 @@
+import { HacopaError } from "./errors.ts";
+import { checkName } from "./names.ts";
+import { STATUS_CATEGORIES, type StatusCategory } from "./status.ts";
+
 export const ETAG_PATTERN = /^[A-Za-z0-9]{6}$/;
 
 export function isEtag(value: string): boolean {
@@ -28,4 +32,161 @@ export function newEtag(previous?: string, random: RandomBytes = cryptoBytes): s
     }
     if (etag !== previous) return etag;
   }
+}
+
+/** A ticket as services and front ends see it. Times are ISO 8601 in UTC. The rank is not shown. */
+export interface TicketRecord {
+  readonly id: number;
+  readonly title: string;
+  readonly description: string | null;
+  /** The status's name. */
+  readonly status: string;
+  readonly category: StatusCategory;
+  /** Sorted by name, ignoring case. */
+  readonly tags: readonly string[];
+  readonly assignee: string | null;
+  readonly dependsOn: readonly number[];
+  readonly created: string;
+  readonly updated: string;
+  readonly etag: string;
+}
+
+/** A new ticket. Without a status it starts in the starting status. */
+export interface NewTicket {
+  readonly title: string;
+  /** Empty or null is none. */
+  readonly description?: string | null;
+  /** A status name, compared ignoring case. */
+  readonly status?: string;
+  readonly tags?: readonly string[];
+  /** Empty or null is none. */
+  readonly assignee?: string | null;
+}
+
+/**
+ * The fields an update changes; a field left out keeps its value. `tags` replaces the set, then
+ * `addTags` and `removeTags` apply. An empty or null description or assignee clears it.
+ */
+export interface TicketChange {
+  readonly title?: string;
+  readonly description?: string | null;
+  readonly status?: string;
+  readonly tags?: readonly string[];
+  readonly addTags?: readonly string[];
+  readonly removeTags?: readonly string[];
+  readonly assignee?: string | null;
+}
+
+/** A ticket matches when it matches every filter given. */
+export interface TicketFilter {
+  /** A status name, compared ignoring case. */
+  readonly status?: string;
+  /** One of the status categories. */
+  readonly category?: string;
+  /** Compared ignoring case. A tag that no ticket has matches nothing. */
+  readonly tag?: string;
+  /** Compared ignoring case. */
+  readonly assignee?: string;
+}
+
+/** What deleting a ticket did. `changedTicketIds` are the tickets whose `dependsOn` named it. */
+export interface TicketDeletion {
+  readonly deleted: TicketRecord;
+  readonly changedTicketIds: readonly number[];
+}
+
+/** Titles are one line in every view, so they follow the name rule. */
+export function checkTitle(title: string): void {
+  checkName(title, "ticket title", "ticket-title");
+}
+
+export function storedDescription(description: string | null | undefined): string | null {
+  return description === undefined || description === "" ? null : description;
+}
+
+export function storedAssignee(assignee: string | null | undefined): string | null {
+  if (assignee === undefined || assignee === null || assignee === "") return null;
+  checkName(assignee, "assignee", "assignee");
+  return assignee;
+}
+
+/** Tags are compared ignoring case, as the tag table compares them. */
+export function sameTag(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** The tags as a set: the first spelling of each is kept. */
+export function tagSet(tags: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (const tag of tags) {
+    checkName(tag, "tag name", "tag-name");
+    if (!kept.some((k) => sameTag(k, tag))) kept.push(tag);
+  }
+  return kept;
+}
+
+/** The ticket's tags after `change`, or undefined when the change leaves them as they are. */
+export function changedTags(
+  current: readonly string[],
+  change: TicketChange,
+): string[] | undefined {
+  if (
+    change.tags === undefined &&
+    change.addTags === undefined &&
+    change.removeTags === undefined
+  ) {
+    return undefined;
+  }
+  const removed = tagSet(change.removeTags ?? []);
+  const kept = tagSet([...(change.tags ?? current), ...(change.addTags ?? [])]);
+  return kept.filter((tag) => !removed.some((r) => sameTag(r, tag)));
+}
+
+export function checkNewTicket(ticket: NewTicket): void {
+  checkTitle(ticket.title);
+  storedAssignee(ticket.assignee);
+  tagSet(ticket.tags ?? []);
+}
+
+/** Checks every value of a change, so a refused change is refused before anything is read. */
+export function checkTicketChange(change: TicketChange): void {
+  if (Object.values(change).every((value) => value === undefined)) {
+    throw new HacopaError("validation", "the update names no field to change", {
+      rule: "empty-update",
+    });
+  }
+  if (change.title !== undefined) checkTitle(change.title);
+  storedAssignee(change.assignee);
+  changedTags([], change);
+}
+
+export function isTicketId(id: number): boolean {
+  return Number.isSafeInteger(id) && id > 0;
+}
+
+export function ticketNotFound(id: number): HacopaError {
+  return new HacopaError("not-found", `ticket ${id} does not exist`, { id });
+}
+
+export function ticketConflict(id: number, ifEtag: string, etag: string): HacopaError {
+  return new HacopaError(
+    "conflict",
+    `ticket ${id} changed since it was loaded: its etag is ${etag}, not ${ifEtag}`,
+    { id, ifEtag, etag },
+  );
+}
+
+export function checkCategoryFilter(category: string): StatusCategory {
+  const found = STATUS_CATEGORIES.find((c) => c === category);
+  if (found !== undefined) return found;
+  throw new HacopaError("validation", `a category is one of: ${STATUS_CATEGORIES.join(", ")}`, {
+    rule: "unknown-category",
+    category,
+    categories: [...STATUS_CATEGORIES],
+  });
+}
+
+/** Milliseconds since the epoch, as ISO 8601 in UTC. */
+export function isoTime(ms: number): string {
+  return new Date(ms).toISOString();
 }
