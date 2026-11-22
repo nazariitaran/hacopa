@@ -2,13 +2,20 @@
 // interleaved rounds of fresh processes, on a 4,000-ticket project in a temporary data folder.
 // Usage: bun scripts/bench-cli.ts [rounds]
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTicketFixture } from "../tests/fixtures/tickets.ts";
 import { median } from "../tests/tui/pty.ts";
 
 const REPO = join(import.meta.dir, "..");
-const ROUNDS = Number(process.argv[2] ?? 30);
+const roundsArgument = process.argv[2] ?? "30";
+if (!/^[1-9][0-9]*$/.test(roundsArgument)) {
+  console.error(
+    "usage: bun scripts/bench-cli.ts [rounds], where rounds is a positive whole number",
+  );
+  process.exit(2);
+}
+const ROUNDS = Number(roundsArgument);
 const TICKETS = 4000;
 
 interface Program {
@@ -30,10 +37,27 @@ interface Stats {
 
 const home = mkdtempSync(join(tmpdir(), "hacopa-bench-cli-"));
 const cleanUp = () => rmSync(home, { recursive: true, force: true });
-process.once("SIGINT", () => {
+
+let running: Bun.Subprocess | undefined;
+let stopping: Promise<never> | undefined;
+
+// A hacopa child that is still running writes its log into the data folder, so it is stopped
+// before the folder is removed.
+async function stop(exitCode: number): Promise<never> {
+  const child = running;
+  if (child !== undefined) {
+    child.kill("SIGKILL");
+    await child.exited;
+  }
   cleanUp();
-  process.exit(130);
-});
+  process.exit(exitCode);
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+  process.once(signal, () => {
+    stopping ??= stop(128 + constants.signals[signal]);
+  });
+}
 
 const env: Record<string, string> = {};
 for (const [key, value] of Object.entries(process.env)) {
@@ -42,6 +66,7 @@ for (const [key, value] of Object.entries(process.env)) {
 env.HACOPA_HOME = home;
 
 async function run(program: Program): Promise<{ ms: number; stdout: Uint8Array }> {
+  if (stopping !== undefined) await stopping;
   const start = performance.now();
   const child = Bun.spawn([...program.argv], {
     cwd: REPO,
@@ -50,11 +75,14 @@ async function run(program: Program): Promise<{ ms: number; stdout: Uint8Array }
     stdout: "pipe",
     stderr: "pipe",
   });
+  running = child;
   const [stdout, stderr, exitCode] = await Promise.all([
     child.stdout.bytes(),
     child.stderr.text(),
     child.exited,
   ]);
+  running = undefined;
+  if (stopping !== undefined) await stopping;
   const ms = performance.now() - start;
   if (exitCode !== 0) throw new Error(`${program.name} exited ${exitCode}: ${stderr}`);
   return { ms, stdout };
