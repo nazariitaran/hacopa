@@ -154,6 +154,31 @@ describe("start and quit", () => {
   );
 });
 
+describe("the theme", () => {
+  test(
+    "with the light theme in settings.json, the first frame is painted on its background, with no white text",
+    async () => {
+      const light = (home: string) => {
+        writeFileSync(join(home, "settings.json"), '{ "theme": "light" }\n');
+      };
+      const run = await runTui({ kitty: false, actions: send(false, CTRL_C), before: light });
+      expect(run.exitCode).toBe(0);
+      const first = run.output.slice(0, run.output.indexOf(FIRST_FRAME));
+      // The light theme's background is #fbfaf7.
+      expect(first).toContain("48;2;251;250;247");
+      // OpenTUI fills a box's blank cells with its default white foreground, which a space never shows.
+      const esc = "\x1b";
+      const white = new RegExp(
+        `${esc}\\[38;2;255;255;255m(?:${esc}\\[48;2;[\\d;]+m)?([^${esc}]*)`,
+        "g",
+      );
+      const drawn = [...run.output.matchAll(white)].map((match) => match[1] ?? "");
+      expect(drawn.filter((text) => text.trim() !== "")).toEqual([]);
+    },
+    TIMEOUT,
+  );
+});
+
 describe("signals", () => {
   const cases = [
     { signal: "SIGINT", exitCode: 130 },

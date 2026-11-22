@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
+import { ICONS } from "../../../src/core/icons.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
@@ -21,18 +23,20 @@ import {
 
 afterEach(closeHandles);
 
-function emptyApp() {
-  const log = createLogger({ folder: mkdtempSync(join(freshHome(), "log-")), front: "tui" });
-  return createAppStore({ log });
+function emptyApp(home = freshHome()) {
+  const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
+  return createAppStore({ log, env: { HACOPA_HOME: home } });
 }
 
 describe("the app state", () => {
-  test("starts with no project, no screen, no notice, and writable", () => {
+  test("starts with no project, no screen, no notice, writable, the dark theme and Unicode icons", () => {
     expect(emptyApp().getState()).toEqual({
       project: null,
       screens: [],
       notice: null,
       readOnly: false,
+      theme: DARK,
+      icons: ICONS.unicode,
     });
   });
 
@@ -272,10 +276,11 @@ describe("a failing service call", () => {
 });
 
 describe("refresh", () => {
-  test("with no project open does nothing", async () => {
+  test("with no project open reads only the user's theme and icons", async () => {
     const app = emptyApp();
-    expect(await app.actions.refresh()).toBe(false);
-    expect(app.getState().notice).toBeNull();
+    const before = app.getState();
+    expect(await app.actions.refresh()).toBe(true);
+    expect(app.getState()).toEqual(before);
   });
 
   test("a read started before a write cannot land after it", async () => {

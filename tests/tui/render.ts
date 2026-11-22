@@ -8,7 +8,18 @@ import {
 } from "@opentui/core";
 import type { TestRendererOptions, TestRendererSetup } from "@opentui/core/testing";
 import { testRender } from "@opentui/react/test-utils";
-import { act, type ReactNode } from "react";
+import { act, createElement, type ReactNode } from "react";
+import { ICONS } from "../../src/core/icons.ts";
+import { DARK } from "../../src/core/themes/dark.ts";
+import { createLookStore, type Look, LookProvider } from "../../src/tui/theme.tsx";
+
+export const DARK_LOOK: Look = { theme: DARK, icons: ICONS.unicode };
+
+/** The node inside a fixed look, as a themed component needs. */
+export function withLook(node: ReactNode, look: Look = DARK_LOOK): ReactNode {
+  const store = createLookStore(look, { setBackgroundColor() {} });
+  return createElement(LookProvider, { store }, node);
+}
 
 export interface MemoryClipboard {
   clipboard: ClipboardService;

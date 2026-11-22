@@ -12,6 +12,7 @@ import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
+import { createLookStore, LookProvider, rendererColours, startLook } from "./theme.tsx";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -66,7 +67,7 @@ export async function openAppState(
     import("./state/app-state.ts"),
     import("../service/projects.ts"),
   ]);
-  const app = createAppStore({ log });
+  const app = createAppStore({ log, env: place.env });
   let project: Project;
   try {
     project = resolveProject(place);
@@ -163,6 +164,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
   process.on("uncaughtException", crash);
   process.on("unhandledRejection", crash);
 
+  const look = startLook(env);
   write(1, SAVE_TITLE + ENTER_ALTERNATE);
   try {
     renderer = await createCliRenderer({
@@ -171,6 +173,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
       openConsoleOnError: false,
       autoFocus: false,
       useMouse: true,
+      ...rendererColours(look),
     });
   } catch (error) {
     log.logError("tui.crash", error);
@@ -192,6 +195,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
 
   try {
     const active = renderer;
+    const looks = createLookStore(look, active);
     active.keyInput.on("keypress", (key) => {
       if (isQuit(key)) end(QUIT);
     });
@@ -200,16 +204,22 @@ export async function runTui(env: Env = process.env): Promise<void> {
     active.once("frame", () => {
       log.prune();
       openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
-        if (ending === undefined) app = opened;
-        else await closeProject(opened);
+        if (ending === undefined) {
+          app = opened;
+          looks.follow(opened);
+        } else {
+          await closeProject(opened);
+        }
       }, crash);
     });
     const crashMode = testCrashMode(env);
     createRoot(active).render(
       <ErrorBoundary onError={crash}>
         <KeymapProvider keymap={keymap}>
-          <RootFrame />
-          {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+          <LookProvider store={looks}>
+            <RootFrame />
+            {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+          </LookProvider>
         </KeymapProvider>
       </ErrorBoundary>,
     );

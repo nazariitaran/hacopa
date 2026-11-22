@@ -1,11 +1,18 @@
 import { HacopaError } from "../../core/errors.ts";
-import type { SettingEntry } from "../../core/settings.ts";
+import { ICONS, type Icons } from "../../core/icons.ts";
+import {
+  type SettingEntry,
+  USER_SETTING_DEFAULTS,
+  type UserSettings,
+} from "../../core/settings.ts";
 import type { StatusRecord } from "../../core/status.ts";
+import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
+import type { Theme } from "../../core/themes/tokens.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
 import type { ProjectHandle } from "../../service/projects.ts";
 import { checkProjectSchema } from "../../service/schema.ts";
-import { listProjectSettings } from "../../service/settings.ts";
+import { listProjectSettings, userSettings } from "../../service/settings.ts";
 import { listStatuses } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 
@@ -37,6 +44,10 @@ export interface AppState {
    * and only loading another project clears it.
    */
   readonly readOnly: boolean;
+  /** The project's theme, else the user's, else the default; the default for a name no theme has. */
+  readonly theme: Theme;
+  /** The icon set the user setting names. */
+  readonly icons: Icons;
 }
 
 export interface AppActions {
@@ -45,7 +56,10 @@ export interface AppActions {
    * leaves the open project as it was.
    */
   load(project: ProjectHandle): Promise<boolean>;
-  /** Reads everything the state holds again. False when the read failed. */
+  /**
+   * Reads everything the state holds again, the user settings included. With no project open it
+   * reads only the theme and the icons. False when the read failed.
+   */
   refresh(): Promise<boolean>;
   /** Undefined when the write was refused or failed; the notice says why. */
   createTicket(ticket: NewTicket): Promise<TicketRecord | undefined>;
@@ -75,11 +89,18 @@ export const RESTART_NOTICE =
   "the project database is from a newer hacopa; restart hacopa to keep editing";
 export const NO_PROJECT_NOTICE = "no project is open";
 
-const INITIAL: AppState = { project: null, screens: [], notice: null, readOnly: false };
+type Env = Readonly<Record<string, string | undefined>>;
+
+type Appearance = Pick<AppState, "theme" | "icons">;
 
 function isNewerSchema(error: HacopaError): boolean {
   const { found, expected } = error.details;
   return typeof found === "number" && typeof expected === "number" && found > expected;
+}
+
+function projectTheme(settings: readonly SettingEntry[]): string | undefined {
+  const theme = settings.find((entry) => entry.key === "theme")?.value;
+  return typeof theme === "string" ? theme : undefined;
 }
 
 function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): string {
@@ -87,9 +108,10 @@ function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): 
   return typeof name === "string" ? name : handle.name;
 }
 
-export function createAppStore(options: { readonly log: Logger }): AppStore {
-  const { log } = options;
-  let state = INITIAL;
+export function createAppStore(options: { readonly log: Logger; readonly env: Env }): AppStore {
+  const { log, env } = options;
+  // The last theme or settings problem shown, so a refresh does not show it again.
+  let appearanceProblem: string | null = null;
   let readOnlyNotice: string | null = null;
   let nextScreenId = 1;
   const listeners = new Set<() => void>();
@@ -107,6 +129,52 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
     return next;
   }
 
+  function noticeOf(error: unknown): string {
+    return error instanceof HacopaError
+      ? error.message
+      : `an unexpected error stopped the action; see ${log.file()}`;
+  }
+
+  /**
+   * The theme and icons the settings give, and the notice for a problem with them: a settings file
+   * that does not read gives the defaults, a theme name no theme has gives the default theme.
+   */
+  function appearance(project: ProjectState | null): Appearance & { problem: string | null } {
+    let user: UserSettings = USER_SETTING_DEFAULTS;
+    let problem: string | null = null;
+    try {
+      user = userSettings(env);
+    } catch (error) {
+      log.logError("tui.error", error);
+      problem = noticeOf(error);
+    }
+    const themeName = project === null ? undefined : projectTheme(project.settings);
+    const applied = appliedTheme(themeName, user.theme);
+    if (problem === null && applied.unknownName !== undefined) {
+      problem = unknownThemeNotice(applied.unknownName);
+    }
+    return { theme: applied.theme, icons: ICONS[user.icons], problem };
+  }
+
+  /** The new appearance, with its problem as the notice unless that one was shown last time. */
+  function withAppearance(project: ProjectState | null): Partial<AppState> {
+    const { problem, ...look } = appearance(project);
+    const repeated = problem === appearanceProblem;
+    appearanceProblem = problem;
+    return problem === null || repeated ? look : { ...look, notice: problem };
+  }
+
+  const first = appearance(null);
+  appearanceProblem = first.problem;
+  let state: AppState = {
+    project: null,
+    screens: [],
+    notice: first.problem,
+    readOnly: false,
+    theme: first.theme,
+    icons: first.icons,
+  };
+
   /**
    * Shows the error and logs it. A stamp mismatch of the open project, named by `handle`, turns the
    * state read-only; one of a project that is not open yet only shows its message.
@@ -119,12 +187,7 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
       set({ readOnly: true, notice: readOnlyNotice });
       return;
     }
-    set({
-      notice:
-        error instanceof HacopaError
-          ? error.message
-          : `an unexpected error stopped the action; see ${log.file()}`,
-    });
+    set({ notice: noticeOf(error) });
   }
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
@@ -177,10 +240,10 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
         try {
           const project = await read(handle);
           if (previous === handle) {
-            set({ project });
+            set({ project, ...withAppearance(project) });
           } else {
             readOnlyNotice = null;
-            set({ project, readOnly: false });
+            set({ project, readOnly: false, ...withAppearance(project) });
           }
           return true;
         } catch (error) {
@@ -193,9 +256,13 @@ export function createAppStore(options: { readonly log: Logger }): AppStore {
     refresh() {
       return queued(async () => {
         const handle = state.project?.handle;
-        if (handle === undefined) return false;
+        if (handle === undefined) {
+          set(withAppearance(null));
+          return true;
+        }
         try {
-          set({ project: await read(handle) });
+          const project = await read(handle);
+          set({ project, ...withAppearance(project) });
           return true;
         } catch (error) {
           fail(error, handle);

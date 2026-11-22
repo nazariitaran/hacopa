@@ -7,7 +7,7 @@ import { createLogger, type Logger } from "../../src/log/logger.ts";
 import { captureConsole, logKeymapDiagnostics } from "../../src/tui/console.ts";
 import { ErrorBoundary } from "../../src/tui/error-boundary.tsx";
 import { RootFrame } from "../../src/tui/root-frame.tsx";
-import { mountPerTest, step } from "./render.ts";
+import { mountPerTest, step, withLook } from "./render.ts";
 
 const mount = mountPerTest();
 
@@ -32,7 +32,7 @@ function LogsOnL() {
   useKeyboard((key) => {
     if (key.name === "l") console.log("x");
   });
-  return <RootFrame />;
+  return withLook(<RootFrame />);
 }
 
 function Throws(): never {
@@ -41,7 +41,7 @@ function Throws(): never {
 
 describe("the root frame", () => {
   test("is the first frame", async () => {
-    const setup = await mount(<RootFrame />);
+    const setup = await mount(withLook(<RootFrame />));
     const frame = setup.captureCharFrame();
     expect(frame).toContain("hacopa");
     expect(frame).toContain("press ctrl+c to quit");
@@ -104,7 +104,7 @@ describe("console output", () => {
 describe("keymap diagnostics", () => {
   test("a warning goes to the log", async () => {
     const { log, lines } = testLog();
-    const setup = await mount(<RootFrame />);
+    const setup = await mount(withLook(<RootFrame />));
     const keymap = createDefaultOpenTuiKeymap(setup.renderer);
     logKeymapDiagnostics(keymap, log);
     keymap.registerLayer({ bindings: [{ key: "x", cmd: "noop", bogus: true }] });
@@ -115,7 +115,7 @@ describe("keymap diagnostics", () => {
 
   test("an error goes to the log", async () => {
     const { log, lines } = testLog();
-    const setup = await mount(<RootFrame />);
+    const setup = await mount(withLook(<RootFrame />));
     // A keymap with no binding parser cannot parse any binding.
     const keymap = createOpenTuiKeymap(setup.renderer);
     logKeymapDiagnostics(keymap, log);
@@ -145,13 +145,13 @@ describe("the error boundary", () => {
 
 describe("the test renderer", () => {
   test("keeps running after ctrl+c", async () => {
-    const setup = await mount(<RootFrame />);
+    const setup = await mount(withLook(<RootFrame />));
     await step(setup, () => setup.mockInput.pressCtrlC());
     expect(setup.renderer.isDestroyed).toBe(false);
   });
 
   test("has a clipboard that never reaches the system one", async () => {
-    const setup = await mount(<RootFrame />);
+    const setup = await mount(withLook(<RootFrame />));
     await setup.clipboard.writeText("copied", { destination: "best-available" });
     expect(setup.hostText()).toBe("copied");
     expect(setup.terminalWrites).toEqual([]);
