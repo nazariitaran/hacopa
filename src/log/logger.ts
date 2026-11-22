@@ -2,9 +2,10 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 import { type ErrorCode, HacopaError, redactedStack } from "../core/errors.ts";
 import type { ProjectId } from "../core/ids.ts";
+import { LOG_LEVELS, type LogLevel } from "../core/log-levels.ts";
 
-export const LEVELS = ["error", "warn", "info", "debug"] as const;
-export type Level = (typeof LEVELS)[number];
+export const LEVELS = LOG_LEVELS;
+export type Level = LogLevel;
 export type FrontEnd = "cli" | "tui";
 export type SignalName = "SIGINT" | "SIGTERM" | "SIGHUP";
 
