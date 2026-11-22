@@ -14,12 +14,23 @@ const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
 // The title is drawn in one piece even when the first frame comes as a change to a blank one.
 const FIRST_FRAME = "hacopa";
+const KITTY_PUSH = "\x1b[>5u";
 const CTRL_C = "\x03";
 const TIMEOUT = 20_000;
 
 interface TuiRun extends PtyRun {
   home: string;
+  logFiles: string[];
   log: Record<string, unknown>[];
+}
+
+/** Up and drawn, with the Kitty protocol pushed when the terminal speaks it. */
+function ready(kitty: boolean): string[] {
+  return kitty ? [FIRST_FRAME, KITTY_PUSH] : [FIRST_FRAME];
+}
+
+function send(kitty: boolean, data: string): NonNullable<PtyOptions["actions"]> {
+  return [{ after: ready(kitty), delay: 50, run: (session) => session.write(data) }];
 }
 
 async function runTui(options: {
@@ -36,24 +47,26 @@ async function runTui(options: {
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "DEV") env[key] = value;
   }
+  env.HACOPA_HOME = home;
   const run = await runPty({
     argv: [process.execPath, MAIN],
-    env: { ...env, HACOPA_HOME: home, ...options.env },
+    env: { ...env, ...options.env },
     cwd: REPO,
     kittyReplies: options.kitty,
     ...(options.actions === undefined ? {} : { actions: options.actions }),
   });
   const logs = join(home, "logs");
-  const log = readdirSync(logs)
-    .filter((name) => name.endsWith(".jsonl"))
-    .flatMap((name) => readFileSync(join(logs, name), "utf8").trim().split("\n"))
+  const logFiles = existsSync(logs)
+    ? readdirSync(logs)
+        .filter((name) => name.endsWith(".jsonl"))
+        .map((name) => join(logs, name))
+    : [];
+  const log = logFiles
+    .flatMap((file) => readFileSync(file, "utf8").trim().split("\n"))
+    .filter((line) => line !== "")
     .map((line) => JSON.parse(line));
-  return { ...run, home, log };
+  return { ...run, home, logFiles, log };
 }
-
-const quit = [
-  { after: FIRST_FRAME, delay: 50, run: (s: { write(d: string): void }) => s.write(CTRL_C) },
-];
 
 // A mode turned on at start, and the sequence that turns it off.
 const MODES = [
@@ -82,7 +95,7 @@ function expectRestored(run: TuiRun, kitty: boolean): void {
   for (const off of ["\x1b[?1049l", "\x1b[?1000l", "\x1b[?1002l", "\x1b[?1003l", "\x1b[?25h"]) {
     expect(output).toContain(off);
   }
-  if (kitty) expect(output).toContain("\x1b[>5u");
+  if (kitty) expect(output).toContain(KITTY_PUSH);
   // OpenTUI empties the title on exit; the saved one comes back after it.
   expect(output.lastIndexOf("\x1b[23;0t")).toBeGreaterThan(output.lastIndexOf("\x1b]0;"));
 }
@@ -103,7 +116,7 @@ describe("start and quit", () => {
     test(
       `in ${terminal}, ctrl+c restores the terminal and exits 0`,
       async () => {
-        const run = await runTui({ kitty, actions: quit });
+        const run = await runTui({ kitty, actions: send(kitty, CTRL_C) });
         expect(run.exitCode).toBe(0);
         expectRestored(run, kitty);
         expect(printedAfterExit(run.output)).toEqual([]);
@@ -119,7 +132,7 @@ describe("start and quit", () => {
     test(
       `in ${terminal}, only the saved title comes before the alternate screen`,
       async () => {
-        const run = await runTui({ kitty, actions: quit });
+        const run = await runTui({ kitty, actions: send(kitty, CTRL_C) });
         expect(run.output.slice(0, run.output.indexOf("\x1b[?1049h"))).toBe("\x1b[22;0t");
       },
       TIMEOUT,
@@ -133,7 +146,7 @@ describe("start and quit", () => {
         mkdirSync(join(home, "logs"), { recursive: true, mode: 0o700 });
         writeFileSync(join(home, "logs", "2000-01-01.jsonl"), "{}\n");
       };
-      const run = await runTui({ kitty: true, actions: quit, before: old });
+      const run = await runTui({ kitty: true, actions: send(true, CTRL_C), before: old });
       expect(run.exitCode).toBe(0);
       expect(existsSync(join(run.home, "logs", "2000-01-01.jsonl"))).toBe(false);
     },
@@ -154,7 +167,7 @@ describe("signals", () => {
       async () => {
         const run = await runTui({
           kitty: true,
-          actions: [{ after: FIRST_FRAME, delay: 50, run: (s) => s.kill(signal) }],
+          actions: [{ after: ready(true), delay: 50, run: (s) => s.kill(signal) }],
         });
         expect(run.exitCode).toBe(exitCode);
         expectRestored(run, true);
@@ -170,13 +183,17 @@ describe("a crash", () => {
     test(
       `in a ${mode} restores the terminal, prints one line with the log path and exits 1`,
       async () => {
-        const run = await runTui({ kitty: true, env: { HACOPA_TEST_CRASH: mode } });
+        const run = await runTui({
+          kitty: true,
+          env: { HACOPA_TEST_CRASH: mode },
+          actions: send(true, "x"),
+        });
         expect(run.exitCode).toBe(1);
         expectRestored(run, true);
         const printed = printedAfterExit(run.output);
         expect(printed).toHaveLength(1);
-        const logFile = join(run.home, "logs", `${new Date().toISOString().slice(0, 10)}.jsonl`);
-        expect(printed[0]).toContain(logFile);
+        expect(run.logFiles).toHaveLength(1);
+        expect(printed[0]).toContain(run.logFiles[0] ?? "no log file");
         const [crash] = events(run, "tui.crash");
         expect(String(crash?.stack)).toContain("src/tui/test-crash.tsx");
         expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 1 }]);
@@ -196,7 +213,7 @@ describe("React DevTools", () => {
         env: { DEV: "true" },
         actions: [
           {
-            after: FIRST_FRAME,
+            after: ready(true),
             delay: 50,
             run: (session) => {
               const lsof = Bun.spawnSync(["lsof", "-a", "-p", String(session.pid), "-i"]);
@@ -207,10 +224,12 @@ describe("React DevTools", () => {
         ],
       });
       expect(run.exitCode).toBe(0);
-      expect(timeOf(run, FIRST_FRAME)).toBeNumber();
+      expect(Number.isFinite(timeOf(run, FIRST_FRAME))).toBe(true);
       expect(sockets).toBe("");
-      // The binding prints this name when DEV is set and the import fails.
+      // The binding warns with this name when DEV is set and the import fails.
       expect(run.output).not.toContain("react-devtools-core");
+      const consoleText = events(run, "console.output").map((line) => String(line.text));
+      expect(consoleText.filter((text) => text.includes("react-devtools-core"))).toEqual([]);
       expect(existsSync(join(REPO, "node_modules/react-devtools-core"))).toBe(false);
     },
     TIMEOUT,
@@ -218,6 +237,22 @@ describe("React DevTools", () => {
 });
 
 describe("the entry point", () => {
+  test(
+    "with an unusable data folder, prints one line and exits 1 before touching the terminal",
+    async () => {
+      const run = await runTui({ kitty: true, env: { HACOPA_HOME: "relative/home" } });
+      expect(run.exitCode).toBe(1);
+      expect(run.output).not.toContain("\x1b[22;0t");
+      expect(run.output).not.toContain("\x1b[?1049h");
+      const printed = stripSequences(run.output)
+        .split(/\r?\n/)
+        .filter((line) => line.trim() !== "");
+      expect(printed).toEqual(["hacopa: HACOPA_HOME must be an absolute path"]);
+      expect(existsSync(join(REPO, "relative"))).toBe(false);
+    },
+    TIMEOUT,
+  );
+
   test("with no command and a stdout that is not a terminal, prints help", () => {
     const result = Bun.spawnSync([process.execPath, MAIN], {
       env: { ...process.env },

@@ -1,12 +1,12 @@
 import { writeSync } from "node:fs";
-import { type CliRenderer, createCliRenderer } from "@opentui/core";
+import { type CliRenderer, createCliRenderer, type KeyEvent } from "@opentui/core";
 import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui";
 import { KeymapProvider } from "@opentui/keymap/react";
 import { createRoot } from "@opentui/react";
 import { HacopaError } from "../core/errors.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
-import { captureConsole } from "./console.ts";
+import { captureConsole, logKeymapDiagnostics } from "./console.ts";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
@@ -24,6 +24,8 @@ const ENTER_ALTERNATE = "\x1b[?1049h";
 const LEAVE_ALTERNATE = "\x1b[?1049l";
 
 type Ending = { kind: "quit" } | { kind: "signal"; signal: SignalName } | { kind: "crash" };
+const QUIT: Ending = { kind: "quit" };
+const CRASH: Ending = { kind: "crash" };
 
 function write(fd: 1 | 2, text: string): void {
   try {
@@ -34,6 +36,10 @@ function write(fd: 1 | 2, text: string): void {
 function exitCodeOf(ending: Ending): number {
   if (ending.kind === "signal") return 128 + SIGNAL_NUMBERS[ending.signal];
   return ending.kind === "crash" ? 1 : 0;
+}
+
+function isQuit(key: KeyEvent): boolean {
+  return key.name === "c" && key.ctrl && !key.shift && !key.meta && !key.option && !key.super;
 }
 
 function tuiLogger(env: Env): Logger {
@@ -53,22 +59,66 @@ export async function runTui(env: Env = process.env): Promise<void> {
   log.info("tui.start");
   captureConsole(log);
 
-  function exit(ending: Ending): never {
-    const exitCode = exitCodeOf(ending);
-    write(1, RESTORE_TITLE);
-    log.info("tui.exit", {
-      durationMs: Math.round((performance.now() - started) * 100) / 100,
-      exitCode,
-      ...(ending.kind === "signal" ? { signal: ending.signal } : {}),
-    });
-    if (ending.kind === "crash") {
-      write(2, `hacopa: an unexpected error stopped the app; see ${log.file()}\n`);
+  let renderer: CliRenderer | undefined;
+  let ending: Ending | undefined;
+  let exiting = false;
+
+  function exit(final: Ending): never {
+    const exitCode = exitCodeOf(final);
+    if (!exiting) {
+      exiting = true;
+      write(1, RESTORE_TITLE);
+      log.info("tui.exit", {
+        durationMs: Math.round((performance.now() - started) * 100) / 100,
+        exitCode,
+        ...(final.kind === "signal" ? { signal: final.signal } : {}),
+      });
+      if (final.kind === "crash") {
+        write(2, `hacopa: an unexpected error stopped the app; see ${log.file()}\n`);
+      }
     }
     process.exit(exitCode);
   }
 
+  // With no renderer to restore the terminal, hacopa undoes what it wrote itself.
+  function exitWithoutRenderer(final: Ending): never {
+    write(1, LEAVE_ALTERNATE);
+    exit(final);
+  }
+
+  function stop(active: CliRenderer): void {
+    try {
+      active.destroy();
+    } catch (error) {
+      log.logError("tui.crash", error);
+      exitWithoutRenderer(CRASH);
+    }
+  }
+
+  // An ending while the renderer starts waits for it, so OpenTUI restores what it set up; a second
+  // one does not wait.
+  function end(next: Ending): void {
+    if (ending === undefined) {
+      ending = next;
+      if (renderer !== undefined) stop(renderer);
+    } else if (renderer === undefined) {
+      exitWithoutRenderer(ending);
+    }
+  }
+
+  function crash(error: unknown): void {
+    log.logError("tui.crash", error);
+    end(CRASH);
+  }
+
+  // OpenTUI also listens for these signals and restores the terminal; hacopa sets the exit code.
+  for (const signal of Object.keys(SIGNAL_NUMBERS) as SignalName[]) {
+    process.on(signal, () => end({ kind: "signal", signal }));
+  }
+  process.on("uncaughtException", crash);
+  process.on("unhandledRejection", crash);
+
   write(1, SAVE_TITLE + ENTER_ALTERNATE);
-  let renderer: CliRenderer;
   try {
     renderer = await createCliRenderer({
       exitOnCtrlC: false,
@@ -79,43 +129,40 @@ export async function runTui(env: Env = process.env): Promise<void> {
     });
   } catch (error) {
     log.logError("tui.crash", error);
-    write(1, LEAVE_ALTERNATE);
-    exit({ kind: "crash" });
+    exitWithoutRenderer(ending ?? CRASH);
   }
 
-  let ending: Ending | undefined;
-  const end = (next: Ending) => {
-    ending ??= next;
-    renderer.destroy();
-  };
-  const crash = (error: unknown) => {
-    log.logError("tui.crash", error);
-    end({ kind: "crash" });
-  };
-  void renderer.closed.then(() => exit(ending ?? { kind: "quit" }));
-
-  // OpenTUI also listens for these signals and restores the terminal; hacopa sets the exit code.
-  for (const signal of Object.keys(SIGNAL_NUMBERS) as SignalName[]) {
-    process.on(signal, () => end({ kind: "signal", signal }));
-  }
-  process.on("uncaughtException", crash);
-  process.on("unhandledRejection", crash);
-
-  renderer.keyInput.on("keypress", (key) => {
-    if (key.ctrl && key.name === "c") end({ kind: "quit" });
-  });
-  const keymap = createDefaultOpenTuiKeymap(renderer);
-  keymap.on("warning", ({ code, message }) => log.logConsole("warn", `[${code}] ${message}`));
-  keymap.on("error", ({ code, message }) => log.logConsole("error", `[${code}] ${message}`));
-  renderer.once("frame", () => log.prune());
-
-  const crashMode = testCrashMode(env);
-  createRoot(renderer).render(
-    <ErrorBoundary onError={crash}>
-      <KeymapProvider keymap={keymap}>
-        <RootFrame />
-        {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
-      </KeymapProvider>
-    </ErrorBoundary>,
+  renderer.closed.then(
+    () => exit(ending ?? QUIT),
+    (error: unknown) => {
+      log.logError("tui.crash", error);
+      exitWithoutRenderer(CRASH);
+    },
   );
+
+  if (ending !== undefined) {
+    stop(renderer);
+    return;
+  }
+
+  try {
+    const active = renderer;
+    active.keyInput.on("keypress", (key) => {
+      if (isQuit(key)) end(QUIT);
+    });
+    const keymap = createDefaultOpenTuiKeymap(active);
+    logKeymapDiagnostics(keymap, log);
+    active.once("frame", () => log.prune());
+    const crashMode = testCrashMode(env);
+    createRoot(active).render(
+      <ErrorBoundary onError={crash}>
+        <KeymapProvider keymap={keymap}>
+          <RootFrame />
+          {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+        </KeymapProvider>
+      </ErrorBoundary>,
+    );
+  } catch (error) {
+    crash(error);
+  }
 }

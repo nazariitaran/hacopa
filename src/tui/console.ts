@@ -1,4 +1,6 @@
 import { formatWithOptions } from "node:util";
+import type { createOpenTuiKeymap } from "@opentui/keymap/opentui";
+import { redactedStack } from "../core/errors.ts";
 import type { Level, Logger } from "../log/logger.ts";
 
 const METHODS = {
@@ -11,12 +13,11 @@ const METHODS = {
 
 type Method = keyof typeof METHODS;
 
-// An error keeps its name and frames, never its message, as in the logger. Objects are shown one level
-// deep: React reports a caught error with the boundary's props and fibers, which can hold content.
-function described(value: unknown): unknown {
-  if (!(value instanceof Error)) return value;
-  const frames = (value.stack ?? "").split("\n").filter((row) => /^\s+at /.test(row));
-  return [value.name, ...frames].join("\n");
+// Objects are shown one level deep: React reports a caught error with the boundary's props and
+// fibers, which can hold content.
+function formatted(args: unknown[]): string {
+  const described = args.map((arg) => (arg instanceof Error ? redactedStack(arg) : arg));
+  return formatWithOptions({ depth: 0 }, ...described);
 }
 
 /** Sends `console.*` to the log, so nothing a dependency prints reaches the screen. */
@@ -24,10 +25,22 @@ export function captureConsole(log: Logger): () => void {
   const original = new Map<Method, (...args: unknown[]) => void>();
   for (const [method, level] of Object.entries(METHODS) as [Method, Level][]) {
     original.set(method, console[method]);
-    console[method] = (...args: unknown[]) =>
-      log.logConsole(level, formatWithOptions({ depth: 0 }, ...args.map(described)));
+    console[method] = (...args: unknown[]) => {
+      // A value whose inspection throws loses its line rather than throwing out of console.*.
+      try {
+        log.logConsole(level, formatted(args));
+      } catch {}
+    };
   }
   return () => {
     for (const [method, write] of original) console[method] = write;
   };
+}
+
+type Keymap = Pick<ReturnType<typeof createOpenTuiKeymap>, "on">;
+
+/** The keymap's warnings and errors, as it would print them to the console. */
+export function logKeymapDiagnostics(keymap: Keymap, log: Logger): void {
+  keymap.on("warning", ({ code, message }) => log.logConsole("warn", `[${code}] ${message}`));
+  keymap.on("error", ({ code, message }) => log.logConsole("error", `[${code}] ${message}`));
 }

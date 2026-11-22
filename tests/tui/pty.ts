@@ -32,8 +32,12 @@ export interface PtyOptions {
    * unanswered: a fixed reply would mislead the width probe.
    */
   kittyReplies?: boolean;
-  /** Each runs once, `delay` ms after the output first contains `after`. */
-  actions?: { after: string; delay?: number; run: (session: PtySession) => unknown }[];
+  /** Each runs once, `delay` ms after the output first contains every text in `after`. */
+  actions?: {
+    after: string | readonly string[];
+    delay?: number;
+    run: (session: PtySession) => unknown;
+  }[];
   timeoutMs?: number;
 }
 
@@ -84,7 +88,8 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
       }
       for (let i = waiting.length - 1; i >= 0; i--) {
         const action = waiting[i];
-        if (action === undefined || !output.includes(action.after)) continue;
+        const after = typeof action?.after === "string" ? [action.after] : (action?.after ?? []);
+        if (action === undefined || !after.every((text) => output.includes(text))) continue;
         waiting.splice(i, 1);
         timers.push(
           setTimeout(() => {
@@ -95,27 +100,28 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
     },
   });
 
-  spawnedAt = performance.now();
-  const proc = Bun.spawn(options.argv, { terminal, env: options.env, cwd: options.cwd });
-  session = {
-    pid: proc.pid,
-    write: (data) => terminal.write(data),
-    kill: (signal) => proc.kill(signal),
-  };
-  const killer = setTimeout(() => proc.kill("SIGKILL"), options.timeoutMs ?? 10_000);
-
-  await proc.exited;
-  clearTimeout(killer);
-  for (const timer of timers) clearTimeout(timer);
-  // The last bytes can still be on their way from the pty.
-  await Bun.sleep(50);
-  terminal.close();
-  return {
-    chunks,
-    output,
-    exitCode: proc.exitCode,
-    signalCode: proc.signalCode === null ? null : String(proc.signalCode),
-  };
+  try {
+    spawnedAt = performance.now();
+    const proc = Bun.spawn(options.argv, { terminal, env: options.env, cwd: options.cwd });
+    session = {
+      pid: proc.pid,
+      write: (data) => terminal.write(data),
+      kill: (signal) => proc.kill(signal),
+    };
+    timers.push(setTimeout(() => proc.kill("SIGKILL"), options.timeoutMs ?? 10_000));
+    await proc.exited;
+    // The last bytes can still be on their way from the pty.
+    await Bun.sleep(50);
+    return {
+      chunks,
+      output,
+      exitCode: proc.exitCode,
+      signalCode: proc.signalCode === null ? null : String(proc.signalCode),
+    };
+  } finally {
+    for (const timer of timers) clearTimeout(timer);
+    terminal.close();
+  }
 }
 
 /** When the output first held `text`, in ms since spawn; NaN if it never did. */

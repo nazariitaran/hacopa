@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createDefaultOpenTuiKeymap, createOpenTuiKeymap } from "@opentui/keymap/opentui";
 import { useKeyboard } from "@opentui/react";
 import { createLogger, type Logger } from "../../src/log/logger.ts";
-import { captureConsole } from "../../src/tui/console.ts";
+import { captureConsole, logKeymapDiagnostics } from "../../src/tui/console.ts";
 import { ErrorBoundary } from "../../src/tui/error-boundary.tsx";
 import { RootFrame } from "../../src/tui/root-frame.tsx";
 import { mountPerTest, step } from "./render.ts";
@@ -71,11 +72,57 @@ describe("console output", () => {
     expect(String(line?.text)).not.toContain("ticket title");
   });
 
+  test("an error message with a line that looks like a frame stays out of the log", () => {
+    const { log, lines } = testLog();
+    restoreConsole = captureConsole(log);
+    console.error(new Error("ticket title\n    at a line of the description"));
+    const text = String(lines()[0]?.text);
+    expect(text).toStartWith("Error\n    at ");
+    expect(text).not.toContain("description");
+  });
+
+  test("a value that throws when shown drops the line instead of throwing", () => {
+    const { log, lines } = testLog();
+    restoreConsole = captureConsole(log);
+    const hostile = {
+      [Symbol.for("nodejs.util.inspect.custom")]: () => {
+        throw new Error("no");
+      },
+    };
+    expect(() => console.log(hostile)).not.toThrow();
+    expect(lines()).toEqual([]);
+  });
+
   test("the methods are put back", () => {
     const original = console.log;
     const { log } = testLog();
     captureConsole(log)();
     expect(console.log).toBe(original);
+  });
+});
+
+describe("keymap diagnostics", () => {
+  test("a warning goes to the log", async () => {
+    const { log, lines } = testLog();
+    const setup = await mount(<RootFrame />);
+    const keymap = createDefaultOpenTuiKeymap(setup.renderer);
+    logKeymapDiagnostics(keymap, log);
+    keymap.registerLayer({ bindings: [{ key: "x", cmd: "noop", bogus: true }] });
+    const [line] = lines();
+    expect(line).toMatchObject({ level: "warn", event: "console.output" });
+    expect(String(line?.text)).toStartWith("[unknown-binding-field] ");
+  });
+
+  test("an error goes to the log", async () => {
+    const { log, lines } = testLog();
+    const setup = await mount(<RootFrame />);
+    // A keymap with no binding parser cannot parse any binding.
+    const keymap = createOpenTuiKeymap(setup.renderer);
+    logKeymapDiagnostics(keymap, log);
+    keymap.registerLayer({ bindings: [{ key: "x", cmd: "noop" }] });
+    const [line] = lines();
+    expect(line).toMatchObject({ level: "error", event: "console.output" });
+    expect(String(line?.text)).toStartWith("[binding-parse-error] ");
   });
 });
 
