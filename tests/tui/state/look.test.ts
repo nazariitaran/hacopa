@@ -54,6 +54,7 @@ describe("the theme and icons in the app state", () => {
     expect(app.getState().notice).toBe(
       'there is no theme "nope"; the themes: dark, light; showing dark',
     );
+    expect(app.getState().noticeKind).toBe("error");
     app.actions.clearNotice();
     await app.actions.refresh();
     expect(app.getState().notice).toBeNull();
