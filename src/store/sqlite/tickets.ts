@@ -322,7 +322,6 @@ export function updateTicket(
       sets.push("status_id = ?");
       params.push(namedStatus(readStatuses(db), change.status).id);
     }
-    const dependsOn = changedCheckedDependencies(db, id, change);
     const expected = ifEtag ?? current.etag;
     const updated = db.run(
       `UPDATE ticket SET ${sets.map((set) => `${set}, `).join("")}etag = ?,
@@ -330,6 +329,9 @@ export function updateTicket(
       [...params, newEtag(current.etag, random), now, id, expected],
     );
     if (updated.changes === 0) throw ticketConflict(id, expected, current.etag);
+    // After the etag check, so a stale edit is a conflict rather than judged against a newer graph.
+    // A refusal still rolls the update back.
+    const dependsOn = changedCheckedDependencies(db, id, change);
     const tags = changedTags(tagsOf(db, id).get(id) ?? [], change);
     if (tags !== undefined) {
       setTags(db, id, tags);

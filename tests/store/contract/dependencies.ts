@@ -20,6 +20,10 @@ async function graph(store: Store): Promise<Map<number, readonly number[]>> {
   return new Map((await store.listTickets()).map((t) => [t.id, t.dependsOn]));
 }
 
+async function graphRecords(store: Store): Promise<Map<number, TicketRecord>> {
+  return new Map((await store.listTickets()).map((t) => [t.id, t]));
+}
+
 export function dependencyContract(factory: StoreFactory): void {
   describe("dependencies", () => {
     test("a new ticket can depend on tickets that exist, kept as a sorted set", async () => {
@@ -157,6 +161,47 @@ export function dependencyContract(factory: StoreFactory): void {
           [3, []],
           [4, []],
         ]);
+      });
+    });
+
+    test("deleting a ticket gives its dependents alone a new etag and update time, and keeps their other dependencies", async () => {
+      await withNewStore(factory, async (store) => {
+        await createTickets(store, 5);
+        await store.updateTicket(3, { dependsOn: [1] }, NOW);
+        await store.updateTicket(4, { dependsOn: [1, 2] }, NOW);
+        await store.updateTicket(5, { dependsOn: [2] }, NOW);
+        const before = await graphRecords(store);
+        const later = NOW + 60_000;
+        expect((await store.deleteTicket(1, later)).changedTicketIds).toEqual([3, 4]);
+        const after = await graphRecords(store);
+        expect([...after.values()].map((t) => [t.id, t.dependsOn])).toEqual([
+          [2, []],
+          [3, []],
+          [4, [2]],
+          [5, [2]],
+        ]);
+        for (const id of [3, 4]) {
+          expect(after.get(id)?.etag).not.toBe(before.get(id)?.etag);
+          expect(after.get(id)?.updated).toBe(new Date(later).toISOString());
+        }
+        for (const id of [2, 5]) expect(after.get(id)).toEqual(before.get(id) as TicketRecord);
+      });
+    });
+
+    test("a stale update of dependencies is a conflict, even when they name a ticket deleted since", async () => {
+      await withNewStore(factory, async (store) => {
+        await createTickets(store, 2);
+        const loaded = await store.updateTicket(2, { dependsOn: [1] }, NOW);
+        await store.deleteTicket(1, NOW);
+        const current = await store.getTicket(2);
+        const error = await rejectionOf(
+          store.updateTicket(2, { dependsOn: [1] }, NOW, loaded.etag),
+        );
+        expect([error.code, error.details]).toEqual([
+          "conflict",
+          { id: 2, ifEtag: loaded.etag, etag: current.etag },
+        ]);
+        expect(await store.getTicket(2)).toEqual(current);
       });
     });
 
