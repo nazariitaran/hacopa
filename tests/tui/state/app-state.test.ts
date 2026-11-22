@@ -1,0 +1,288 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { createLogger } from "../../../src/log/logger.ts";
+import { listTickets } from "../../../src/service/tickets.ts";
+import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
+import {
+  createAppStore,
+  NO_PROJECT_NOTICE,
+  RESTART_NOTICE,
+} from "../../../src/tui/state/app-state.ts";
+import { freshHome } from "../../workspace.ts";
+import {
+  closeHandles,
+  databaseHash,
+  loadedApp,
+  logLines,
+  stampDatabase,
+  ticketRows,
+} from "./helpers.ts";
+
+afterEach(closeHandles);
+
+function emptyApp() {
+  const log = createLogger({ folder: mkdtempSync(join(freshHome(), "log-")), front: "tui" });
+  return createAppStore({ log });
+}
+
+describe("the app state", () => {
+  test("starts with no project, no screen, no notice, and writable", () => {
+    expect(emptyApp().getState()).toEqual({
+      project: null,
+      screens: [],
+      notice: null,
+      readOnly: false,
+    });
+  });
+
+  test("a load holds the project's name, settings, statuses and tickets in rank order", async () => {
+    const { app, handle, fixture } = await loadedApp(5);
+    const project = app.getState().project;
+    expect(project?.handle).toBe(handle);
+    expect(project?.name).toBe("demo");
+    expect(project?.settings.map((entry) => entry.key)).toEqual(["name", "startupPage", "theme"]);
+    expect(project?.statuses.map((status) => status.name)).toContain("Backlog");
+    expect(project?.tickets.map((ticket) => ticket.id)).toEqual([...fixture.rankOrder]);
+  });
+
+  test("a subscriber hears each change until it unsubscribes", () => {
+    const app = emptyApp();
+    let calls = 0;
+    const unsubscribe = app.subscribe(() => calls++);
+    app.actions.showNotice("one");
+    unsubscribe();
+    app.actions.showNotice("two");
+    expect(calls).toBe(1);
+    expect(app.getState().notice).toBe("two");
+  });
+
+  test("a change makes a new state object and leaves the old one as it was", () => {
+    const app = emptyApp();
+    const before = app.getState();
+    app.actions.pushScreen("tickets");
+    expect(app.getState()).not.toBe(before);
+    expect(before.screens).toEqual([]);
+  });
+});
+
+describe("the screen stack", () => {
+  test("push, replace and pop work on the top, and each screen gets a new id", () => {
+    const app = emptyApp();
+    const tickets = app.actions.pushScreen("tickets");
+    const docs = app.actions.pushScreen("docs");
+    expect(app.getState().screens).toEqual([tickets, docs]);
+    const replaced = app.actions.replaceScreen("tickets");
+    expect(replaced.id).not.toBe(docs.id);
+    expect(app.getState().screens).toEqual([tickets, replaced]);
+    app.actions.popScreen();
+    app.actions.popScreen();
+    app.actions.popScreen();
+    expect(app.getState().screens).toEqual([]);
+  });
+
+  test("replace on an empty stack pushes", () => {
+    const app = emptyApp();
+    const top = app.actions.replaceScreen("docs");
+    expect(app.getState().screens).toEqual([top]);
+  });
+});
+
+describe("the notice line", () => {
+  test("holds one notice, the next replaces it, and clear empties it", () => {
+    const app = emptyApp();
+    app.actions.showNotice("first");
+    app.actions.showNotice("second");
+    expect(app.getState().notice).toBe("second");
+    app.actions.clearNotice();
+    expect(app.getState().notice).toBeNull();
+  });
+});
+
+describe("writes", () => {
+  test("a created ticket is put at the end of the loaded list, as the database holds it", async () => {
+    const { app, handle } = await loadedApp();
+    const created = await app.actions.createTicket({ title: "New one" });
+    expect(created?.title).toBe("New one");
+    expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
+  });
+
+  test("an updated ticket replaces its old record", async () => {
+    const { app, handle } = await loadedApp();
+    const [first] = app.getState().project?.tickets ?? [];
+    if (first === undefined) throw new Error("the fixture has tickets");
+    const updated = await app.actions.updateTicket(first.id, { title: "Renamed" }, first.etag);
+    expect(updated?.etag).not.toBe(first.etag);
+    expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
+  });
+
+  test("with no project open a write is refused with a notice", async () => {
+    const app = emptyApp();
+    expect(await app.actions.createTicket({ title: "x" })).toBeUndefined();
+    expect(app.getState().notice).toBe(NO_PROJECT_NOTICE);
+  });
+});
+
+describe("a newer database", () => {
+  test("the next refresh turns the state read-only with the restart notice, and a write leaves the file unchanged", async () => {
+    const { app, fixture } = await loadedApp();
+    const before = app.getState().project;
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    const hash = databaseHash(fixture.databasePath);
+
+    expect(await app.actions.refresh()).toBe(false);
+    expect(app.getState().readOnly).toBe(true);
+    expect(app.getState().notice).toBe(RESTART_NOTICE);
+    expect(app.getState().project).toBe(before);
+
+    app.actions.clearNotice();
+    expect(await app.actions.createTicket({ title: "Refused" })).toBeUndefined();
+    expect(app.getState().notice).toBe(RESTART_NOTICE);
+    expect(app.getState().project).toBe(before);
+    expect(databaseHash(fixture.databasePath)).toBe(hash);
+    expect(ticketRows(fixture.databasePath)).toBe(3);
+  });
+
+  test("a write checks the stamp first and refuses without a refresh", async () => {
+    const { app, fixture } = await loadedApp();
+    const [first] = app.getState().project?.tickets ?? [];
+    if (first === undefined) throw new Error("the fixture has tickets");
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    const hash = databaseHash(fixture.databasePath);
+
+    expect(await app.actions.updateTicket(first.id, { title: "Refused" })).toBeUndefined();
+    expect(app.getState().readOnly).toBe(true);
+    expect(app.getState().notice).toBe(RESTART_NOTICE);
+    expect(databaseHash(fixture.databasePath)).toBe(hash);
+  });
+
+  test("the state stays read-only after the stamp comes back", async () => {
+    const { app, fixture } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.refresh();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION);
+    expect(await app.actions.refresh()).toBe(true);
+    expect(await app.actions.createTicket({ title: "Refused" })).toBeUndefined();
+    expect(app.getState().readOnly).toBe(true);
+    expect(ticketRows(fixture.databasePath)).toBe(3);
+  });
+
+  test("the log line has the code schema-version", async () => {
+    const { app, fixture, logText } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.refresh();
+    expect(logLines(logText())).toMatchObject([
+      {
+        level: "error",
+        front: "tui",
+        project: fixture.id,
+        event: "tui.error",
+        code: "schema-version",
+      },
+    ]);
+  });
+});
+
+describe("loading another project", () => {
+  test("after a read-only one, makes the state writable again", async () => {
+    const { app, fixture } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.refresh();
+    const other = await loadedApp();
+    expect(await app.actions.load(other.handle)).toBe(true);
+    expect(app.getState().readOnly).toBe(false);
+    expect(await app.actions.createTicket({ title: "Allowed" })).toBeDefined();
+    expect(ticketRows(other.fixture.databasePath)).toBe(4);
+  });
+
+  test("whose database is newer shows its message and leaves the open project writable", async () => {
+    const { app, handle } = await loadedApp();
+    const other = await loadedApp();
+    stampDatabase(other.fixture.databasePath, SCHEMA_VERSION + 1);
+    expect(await app.actions.load(other.handle)).toBe(false);
+    expect(app.getState().notice).toContain("upgrade hacopa");
+    expect(app.getState().readOnly).toBe(false);
+    expect(app.getState().project?.handle).toBe(handle);
+  });
+
+  test("that fails logs with its id, then gives the log back the open project's", async () => {
+    const { app, handle, log, logText } = await loadedApp();
+    const other = await loadedApp();
+    stampDatabase(other.fixture.databasePath, SCHEMA_VERSION + 1);
+    await app.actions.load(other.handle);
+    log.info("test.after");
+    expect(logLines(logText())).toMatchObject([
+      { event: "tui.error", project: other.handle.id },
+      { event: "test.after", project: handle.id },
+    ]);
+  });
+});
+
+describe("an older database", () => {
+  test("turns the state read-only with the error's own message", async () => {
+    const { app, fixture } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION - 1);
+    await app.actions.refresh();
+    expect(app.getState().readOnly).toBe(true);
+    expect(app.getState().notice).toContain("recreate the project");
+    expect(await app.actions.createTicket({ title: "Refused" })).toBeUndefined();
+    expect(ticketRows(fixture.databasePath)).toBe(3);
+  });
+});
+
+describe("a failing service call", () => {
+  test("shows the error's message as the notice and logs its code, with none of the ticket's text", async () => {
+    const { app, logText } = await loadedApp();
+    const result = await app.actions.createTicket({
+      title: "ZZMARKER title\twith a tab",
+      description: "ZZMARKER description",
+      assignee: "ZZMARKER",
+    });
+    expect(result).toBeUndefined();
+    expect(app.getState().notice).toBe("a ticket title cannot contain a control character");
+    expect(app.getState().readOnly).toBe(false);
+    expect(logLines(logText())).toMatchObject([
+      { level: "error", event: "tui.error", code: "validation" },
+    ]);
+    expect(logText()).not.toContain("ZZMARKER");
+  });
+
+  test("a conflict leaves the loaded ticket as it was", async () => {
+    const { app, logText } = await loadedApp();
+    const [first] = app.getState().project?.tickets ?? [];
+    if (first === undefined) throw new Error("the fixture has tickets");
+    const stale = first.etag === "000000" ? "111111" : "000000";
+    const result = await app.actions.updateTicket(first.id, { title: "ZZMARKER" }, stale);
+    expect(result).toBeUndefined();
+    expect(app.getState().project?.tickets[0]).toBe(first);
+    expect(logLines(logText())).toMatchObject([{ event: "tui.error", code: "conflict" }]);
+    expect(logText()).not.toContain("ZZMARKER");
+  });
+
+  test("an error that is not hacopa's shows a notice that points to the log, which has its frames only", async () => {
+    const { app, handle, log, logText } = await loadedApp();
+    await handle.close();
+    expect(await app.actions.refresh()).toBe(false);
+    expect(app.getState().notice).toBe(`an unexpected error stopped the action; see ${log.file()}`);
+    const [line] = logLines(logText());
+    expect(line).toMatchObject({ level: "error", event: "tui.error" });
+    expect(line).not.toHaveProperty("code");
+    expect(String(line?.stack)).toMatch(/^\w*Error\n {4}at /);
+  });
+});
+
+describe("refresh", () => {
+  test("with no project open does nothing", async () => {
+    const app = emptyApp();
+    expect(await app.actions.refresh()).toBe(false);
+    expect(app.getState().notice).toBeNull();
+  });
+
+  test("a read started before a write cannot land after it", async () => {
+    const { app, handle } = await loadedApp();
+    const refreshed = app.actions.refresh();
+    const created = app.actions.createTicket({ title: "During a refresh" });
+    await Promise.all([refreshed, created]);
+    expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
+  });
+});
