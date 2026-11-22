@@ -104,6 +104,16 @@ export function statusContract(factory: StoreFactory): void {
         });
       });
 
+      test("names are compared ignoring the case of letters outside ASCII", async () => {
+        await withNewStore(factory, async (store) => {
+          await store.addStatus("Überprüfung", "started");
+          const taken = await rejectionOf(store.addStatus("ÜBERPRÜFUNG", "started"));
+          expect(taken.code).toBe("name-taken");
+          expect((await store.renameStatus("überprüfung", "Prüfung")).name).toBe("Prüfung");
+          expect((await store.setStartingStatus("PRÜFUNG")).name).toBe("Prüfung");
+        });
+      });
+
       test("an unknown category fails with validation and lists the categories a new status may have", async () => {
         await withNewStore(factory, async (store) => {
           for (const category of ["someday", "Started", ""]) {

@@ -172,6 +172,19 @@ export function ticketContract(factory: StoreFactory): void {
           expect((await create(store, { tags: ["CLI"] })).tags).toEqual(["CLI"]);
         });
       });
+
+      test("letters outside ASCII are compared ignoring case too", async () => {
+        await withNewStore(factory, async (store) => {
+          await create(store, { tags: ["Über"] });
+          expect((await create(store, { tags: ["über", "ÜBER"] })).tags).toEqual(["Über"]);
+          expect((await store.updateTicket(1, { addTags: ["über"] }, NOW)).tags).toEqual(["Über"]);
+          expect((await store.updateTicket(1, { removeTags: ["über"] }, NOW)).tags).toEqual([]);
+          expect(await ids(store, { tag: "ÜBER" })).toEqual([2]);
+          expect(
+            (await create(store, { tags: ["zebra", "über", "Éclair", "apple"] })).tags,
+          ).toEqual(["apple", "zebra", "Éclair", "Über"]);
+        });
+      });
     });
 
     describe("getting", () => {
@@ -263,6 +276,18 @@ export function ticketContract(factory: StoreFactory): void {
           expect(await ids(store, { assignee: "ada" })).toEqual([1, 4]);
           expect(await ids(store, { assignee: "grace" })).toEqual([2]);
           expect(await ids(store, { assignee: "ad" })).toEqual([]);
+          expect(await ids(store, { assignee: "" })).toEqual([]);
+        });
+      });
+
+      test("by assignee or tag, ignoring the case of letters outside ASCII", async () => {
+        await withNewStore(factory, async (store) => {
+          await create(store, { assignee: "Élodie", tags: ["Über"] });
+          await create(store, { assignee: "elodie", tags: ["uber"] });
+          expect(await ids(store, { assignee: "élodie" })).toEqual([1]);
+          expect(await ids(store, { assignee: "ÉLODIE" })).toEqual([1]);
+          expect(await ids(store, { tag: "über" })).toEqual([1]);
+          expect(await ids(store, { tag: "UBER" })).toEqual([2]);
         });
       });
 

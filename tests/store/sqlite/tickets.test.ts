@@ -49,6 +49,18 @@ describe("the tag table", () => {
     });
   });
 
+  test("Über and über are one row, matched in code since SQLite folds only ASCII", async () => {
+    await withProject(async (store, db) => {
+      await store.createTicket({ title: "a", tags: ["Über"] }, NOW);
+      await store.createTicket({ title: "b", tags: ["über"] }, NOW);
+      await store.updateTicket(1, { addTags: ["ÜBER"] }, NOW);
+      expect(tagRows(db)).toEqual([{ name: "Über" }]);
+      await store.updateTicket(1, { removeTags: ["über"] }, NOW);
+      await store.deleteTicket(2, NOW);
+      expect(tagRows(db)).toEqual([]);
+    });
+  });
+
   test("the row is deleted when the second ticket that has it is deleted", async () => {
     await withProject(async (store, db) => {
       await store.createTicket({ title: "a", tags: ["cli"] }, NOW);

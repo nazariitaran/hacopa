@@ -1,5 +1,6 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
+import { compareNames, sameName } from "../../core/names.ts";
 import { rankAfter } from "../../core/rank.ts";
 import { isStatusCategory, namedStatus } from "../../core/status.ts";
 import {
@@ -53,25 +54,32 @@ function grouped<T>(rows: readonly { ticket_id: number; value: T }[]): Map<numbe
   return groups;
 }
 
-// The tag column compares ignoring case, so ordering by it sorts the tags ignoring case.
 const SELECT_TAGS = `SELECT tt.ticket_id, g.name AS value
   FROM ticket_tag tt JOIN tag g ON g.id = tt.tag_id`;
 const SELECT_DEPENDENCIES = "SELECT ticket_id, depends_on_id AS value FROM ticket_dependency";
 
+/** Each ticket's tags, sorted by name ignoring case. */
 function tagsOf(db: Database, id?: number): Map<number, string[]> {
   const rows =
     id === undefined
-      ? db
-          .query<{ ticket_id: number; value: string }, []>(
-            `${SELECT_TAGS} ORDER BY tt.ticket_id, g.name`,
-          )
-          .all()
+      ? db.query<{ ticket_id: number; value: string }, []>(SELECT_TAGS).all()
       : db
           .query<{ ticket_id: number; value: string }, [number]>(
-            `${SELECT_TAGS} WHERE tt.ticket_id = ? ORDER BY g.name`,
+            `${SELECT_TAGS} WHERE tt.ticket_id = ?`,
           )
           .all(id);
-  return grouped(rows);
+  const groups = grouped(rows);
+  for (const tags of groups.values()) tags.sort(compareNames);
+  return groups;
+}
+
+interface TagRow {
+  id: number;
+  name: string;
+}
+
+function readTags(db: Database): TagRow[] {
+  return db.query<TagRow, []>("SELECT id, name FROM tag").all();
 }
 
 function dependenciesOf(db: Database, id?: number): Map<number, number[]> {
@@ -124,16 +132,20 @@ function readTicket(db: Database, id: number): TicketRecord {
 /** Gives the ticket exactly these tags, creating each tag the first time it is used. */
 function setTags(db: Database, id: number, tags: readonly string[]): void {
   db.run("DELETE FROM ticket_tag WHERE ticket_id = ?", [id]);
-  // An upsert that does nothing still uses up an id, so the tag is inserted only when missing.
-  const insertTag = db.query(
-    "INSERT INTO tag (name) SELECT ?1 WHERE NOT EXISTS (SELECT 1 FROM tag WHERE name = ?1)",
+  const insertTag = db.query<{ id: number }, [string]>(
+    "INSERT INTO tag (name) VALUES (?) RETURNING id",
   );
-  const link = db.query(
-    "INSERT OR IGNORE INTO ticket_tag (ticket_id, tag_id) SELECT ?, id FROM tag WHERE name = ?",
-  );
-  for (const tag of tags) {
-    insertTag.run(tag);
-    link.run(id, tag);
+  const link = db.query("INSERT OR IGNORE INTO ticket_tag (ticket_id, tag_id) VALUES (?, ?)");
+  const known = readTags(db);
+  for (const name of tags) {
+    let tag = known.find((k) => sameName(k.name, name));
+    if (tag === undefined) {
+      const row = insertTag.get(name);
+      if (row === null) throw new HacopaError("unexpected", "a new tag got no id");
+      tag = { id: row.id, name };
+      known.push(tag);
+    }
+    link.run(id, tag.id);
   }
 }
 
@@ -201,18 +213,23 @@ export function listTickets(db: Database, filter: TicketFilter = {}): TicketReco
       params.push(category);
     }
     if (filter.tag !== undefined) {
-      where.push(`EXISTS (SELECT 1 FROM ticket_tag tt JOIN tag g ON g.id = tt.tag_id
-        WHERE tt.ticket_id = t.id AND g.name = ?)`);
-      params.push(filter.tag);
-    }
-    if (filter.assignee !== undefined) {
-      where.push("t.assignee = ? COLLATE NOCASE");
-      params.push(filter.assignee);
+      const name = filter.tag;
+      const tag = readTags(db).find((t) => sameName(t.name, name));
+      if (tag === undefined) return [];
+      where.push(
+        "EXISTS (SELECT 1 FROM ticket_tag tt WHERE tt.ticket_id = t.id AND tt.tag_id = ?)",
+      );
+      params.push(tag.id);
     }
     const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
+    const assignee = filter.assignee;
     const rows = db
       .query<TicketRow, SQLQueryBindings[]>(`${SELECT_TICKETS} ${clause} ORDER BY t.rank`)
-      .all(...params);
+      .all(...params)
+      .filter(
+        (row) =>
+          assignee === undefined || (row.assignee !== null && sameName(row.assignee, assignee)),
+      );
     const tags = tagsOf(db);
     const dependencies = dependenciesOf(db);
     return rows.map((row) => toTicket(row, tags, dependencies));

@@ -1,5 +1,5 @@
 import { HacopaError } from "./errors.ts";
-import { checkName } from "./names.ts";
+import { checkName, sameName } from "./names.ts";
 import { STATUS_CATEGORIES, type StatusCategory } from "./status.ts";
 
 export const ETAG_PATTERN = /^[A-Za-z0-9]{6}$/;
@@ -110,17 +110,12 @@ export function storedAssignee(assignee: string | null | undefined): string | nu
   return assignee;
 }
 
-/** Tags are compared ignoring case, as the tag table compares them. */
-export function sameTag(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
-}
-
-/** The tags as a set: the first spelling of each is kept. */
+/** The tags as a set, compared ignoring case: the first spelling of each is kept. */
 export function tagSet(tags: readonly string[]): string[] {
   const kept: string[] = [];
   for (const tag of tags) {
     checkName(tag, "tag name", "tag-name");
-    if (!kept.some((k) => sameTag(k, tag))) kept.push(tag);
+    if (!kept.some((k) => sameName(k, tag))) kept.push(tag);
   }
   return kept;
 }
@@ -139,7 +134,7 @@ export function changedTags(
   }
   const removed = tagSet(change.removeTags ?? []);
   const kept = tagSet([...(change.tags ?? current), ...(change.addTags ?? [])]);
-  return kept.filter((tag) => !removed.some((r) => sameTag(r, tag)));
+  return kept.filter((tag) => !removed.some((r) => sameName(r, tag)));
 }
 
 export function checkNewTicket(ticket: NewTicket): void {
