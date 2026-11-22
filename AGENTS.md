@@ -189,8 +189,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
   write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
   transaction, so no tag outlives its last ticket.
+- Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
+  `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
+  `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that
+  ticket only. `checkDependencies` in `src/core/dependencies.ts` checks the new set against the
+  whole graph, read with one query inside the write transaction, and refuses the ticket itself, an
+  id that is no ticket and a cycle (`details.rule` `self-dependency`, `unknown-dependency`, `cycle`).
+  A cycle's `details.path` is the shortest one, from the ticket along what each ticket depends on
+  and back: `[2, 1, 2]` when 2 would depend on 1 and 1 depends on 2.
 - `tests/fixtures/tickets.ts` builds a registered project with 4,000 tickets in a given data folder,
-  for tests and benchmarks that need a large list.
+  for tests and benchmarks that need a large list, and with `dependencies` that many random edges,
+  each to a lower id. `tests/fixtures/dependencies.ts` is the reference cycle check for tests.
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with

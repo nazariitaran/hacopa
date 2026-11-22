@@ -1,4 +1,11 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
+import {
+  changedDependencies,
+  changesDependencies,
+  checkDependencies,
+  type DependencyGraph,
+  dependencySet,
+} from "../../core/dependencies.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { compareNames, sameName } from "../../core/names.ts";
 import { rankAfter } from "../../core/rank.ts";
@@ -149,6 +156,46 @@ function setTags(db: Database, id: number, tags: readonly string[]): void {
   }
 }
 
+/** Every ticket with what it depends on, in one query, so the check sees one moment of the graph. */
+function readDependencyGraph(db: Database): DependencyGraph {
+  const rows = db
+    .query<{ id: number; dependsOn: number | null }, []>(
+      `SELECT t.id, d.depends_on_id AS dependsOn
+       FROM ticket t LEFT JOIN ticket_dependency d ON d.ticket_id = t.id`,
+    )
+    .all();
+  const graph = new Map<number, number[]>();
+  for (const row of rows) {
+    let dependsOn = graph.get(row.id);
+    if (dependsOn === undefined) {
+      dependsOn = [];
+      graph.set(row.id, dependsOn);
+    }
+    if (row.dependsOn !== null) dependsOn.push(row.dependsOn);
+  }
+  return graph;
+}
+
+/** Gives the ticket exactly these dependencies. */
+function setDependencies(db: Database, id: number, dependsOn: readonly number[]): void {
+  db.run("DELETE FROM ticket_dependency WHERE ticket_id = ?", [id]);
+  const link = db.query("INSERT INTO ticket_dependency (ticket_id, depends_on_id) VALUES (?, ?)");
+  for (const next of dependsOn) link.run(id, next);
+}
+
+/** The ticket's dependencies after `change`, checked against the graph read in this transaction. */
+function changedCheckedDependencies(
+  db: Database,
+  id: number,
+  change: TicketChange,
+): number[] | undefined {
+  if (!changesDependencies(change)) return undefined;
+  const graph = readDependencyGraph(db);
+  const dependsOn = changedDependencies(graph.get(id) ?? [], change) ?? [];
+  checkDependencies(graph, dependsOn, id);
+  return dependsOn;
+}
+
 function checkedId(id: number): number {
   if (!isTicketId(id)) throw ticketNotFound(id);
   return id;
@@ -162,7 +209,9 @@ export function createTicket(
 ): TicketRecord {
   checkNewTicket(ticket);
   const tags = tagSet(ticket.tags ?? []);
+  const dependsOn = dependencySet(ticket.dependsOn ?? []);
   return writeTransaction(db, () => {
+    if (dependsOn.length > 0) checkDependencies(readDependencyGraph(db), dependsOn);
     const statuses = readStatuses(db);
     const status =
       ticket.status === undefined
@@ -189,6 +238,7 @@ export function createTicket(
       );
     if (row === null) throw new HacopaError("unexpected", "a new ticket got no id");
     setTags(db, row.id, tags);
+    setDependencies(db, row.id, dependsOn);
     return readTicket(db, row.id);
   });
 }
@@ -279,11 +329,15 @@ export function updateTicket(
       [...params, newEtag(current.etag, random), now, id, expected],
     );
     if (updated.changes === 0) throw ticketConflict(id, expected, current.etag);
+    // After the etag check, so a stale edit is a conflict rather than judged against a newer graph.
+    // A refusal still rolls the update back.
+    const dependsOn = changedCheckedDependencies(db, id, change);
     const tags = changedTags(tagsOf(db, id).get(id) ?? [], change);
     if (tags !== undefined) {
       setTags(db, id, tags);
       deleteUnusedTags(db);
     }
+    if (dependsOn !== undefined) setDependencies(db, id, dependsOn);
     return readTicket(db, id);
   });
 }
