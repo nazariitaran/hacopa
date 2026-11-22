@@ -1,7 +1,13 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
-import { checkProjectName } from "../../core/project.ts";
+import {
+  checkProjectName,
+  checkStartupPage,
+  isStartupPage,
+  type StartupPage,
+} from "../../core/project.ts";
+import type { StoredProjectSettings } from "../../core/settings.ts";
 import {
   addressedStatus,
   checkNotFixed,
@@ -18,6 +24,7 @@ import {
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
+import { checkThemeName } from "../../core/themes/names.ts";
 import { newEtag } from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
@@ -216,9 +223,67 @@ export class SqliteStore implements Store {
     });
   }
 
+  /** A value that breaks its rule, from an edit outside hacopa, is refused rather than used. */
+  #projectSettings(): StoredProjectSettings {
+    const { name } = this.#project();
+    const startupPage = this.#setting(SETTING.startupPage);
+    const theme = this.#setting(SETTING.theme);
+    if (startupPage !== undefined && !isStartupPage(startupPage)) {
+      throw invalidSetting("startupPage");
+    }
+    if (theme !== undefined) {
+      try {
+        checkThemeName(theme);
+      } catch {
+        throw invalidSetting("theme");
+      }
+    }
+    return {
+      name,
+      ...(startupPage === undefined ? {} : { startupPage }),
+      ...(theme === undefined ? {} : { theme }),
+    };
+  }
+
+  /** Reads the settings after the write commits, so a write can replace an invalid value. */
+  #putSetting(key: string, value: string | undefined): StoredProjectSettings {
+    this.#write(() => {
+      if (value === undefined) {
+        this.#db.run("DELETE FROM setting WHERE key = ?", [key]);
+      } else {
+        this.#db.run(
+          "INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          [key, value],
+        );
+      }
+    });
+    return this.#projectSettings();
+  }
+
+  async getProjectSettings(): Promise<StoredProjectSettings> {
+    return this.#projectSettings();
+  }
+
+  async setStartupPage(page: StartupPage | undefined): Promise<StoredProjectSettings> {
+    if (page !== undefined) checkStartupPage(page);
+    return this.#putSetting(SETTING.startupPage, page);
+  }
+
+  async setProjectTheme(theme: string | undefined): Promise<StoredProjectSettings> {
+    if (theme !== undefined) checkThemeName(theme);
+    return this.#putSetting(SETTING.theme, theme);
+  }
+
   async close(): Promise<void> {
     this.#db.close();
   }
+}
+
+function invalidSetting(key: string): HacopaError {
+  return new HacopaError("validation", `the project setting ${key} holds an invalid value`, {
+    rule: "project-setting",
+    key,
+  });
 }
 
 /**

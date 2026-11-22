@@ -1,6 +1,7 @@
 import { describe } from "bun:test";
 import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import { projectContract } from "./project.ts";
+import { settingsContract } from "./settings.ts";
 import { statusContract } from "./statuses.ts";
 
 /** How the contract suite gets stores from a provider. */
@@ -16,5 +17,6 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
   describe(`${provider} store contract`, () => {
     projectContract(factory);
     statusContract(factory);
+    settingsContract(factory);
   });
 }

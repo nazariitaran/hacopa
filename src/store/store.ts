@@ -1,3 +1,5 @@
+import type { StartupPage } from "../core/project.ts";
+import type { StoredProjectSettings } from "../core/settings.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 
 /** The project's own record, as its database holds it. */
@@ -32,6 +34,12 @@ export interface Store {
   removeStatus(name: string, moveTo?: string): Promise<StatusRemoval>;
   /** Makes the status the one new tickets start in, and takes the flag off the one that had it. */
   setStartingStatus(name: string): Promise<StatusRecord>;
+
+  // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
+  // default applies.
+  getProjectSettings(): Promise<StoredProjectSettings>;
+  setStartupPage(page: StartupPage | undefined): Promise<StoredProjectSettings>;
+  setProjectTheme(theme: string | undefined): Promise<StoredProjectSettings>;
 
   close(): Promise<void>;
 }
