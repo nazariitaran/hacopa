@@ -465,13 +465,14 @@ bump, run `bun test tests/opentui` and update the notes.
 - `createCommandRegistry()` in `src/tui/commands/registry.ts` refuses a command with no title, an id
   that is not dotted, no layer, an id given twice, a default that is not one key, and two commands of
   one layer sharing a default key.
-- A layer is `global`, `page:<name>`, `overlay:<name>` or `field:<name>`. `useCommandLayer(layer)` in
-  `src/tui/commands/layers.tsx` registers the layer's commands with their keys; `CommandsProvider`
-  registers the global one. Priority, highest first: field, overlay, page, global. Every layer but a
-  field layer is off while a field has focus (`renderer.currentFocusedEditor`), so typed letters
-  reach the field; a key that must work in a field goes in that field's layer. A field layer must be
-  given the field's ref, and is active only while it has focus. A page or
-  overlay that is not on top passes `active`, a reactive matcher that is false then.
+- A layer is `global`, `stack`, `page:<name>`, `overlay:<name>` or `field:<name>`.
+  `useCommandLayer(layer)` in `src/tui/commands/layers.tsx` registers the layer's commands with
+  their keys; `CommandsProvider` registers the global one. Priority, highest first: field, overlay,
+  page, stack, global. Every layer but a field layer is off while a field has focus
+  (`renderer.currentFocusedEditor`), so typed letters reach the field; a key that must work in a
+  field goes in that field's layer. A field layer must be given the field's ref, and is active only
+  while it has focus. A page or overlay that is not on top passes `active`, a reactive matcher that
+  is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
   builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
   command-key support a test can set. A default or user key `mod+<letter>` is also bound to
@@ -490,9 +491,10 @@ bump, run `bun test tests/opentui` and update the notes.
 - `app.quit`: `q`, `ctrl+c`. `app.refresh`: `mod+r`, `ctrl+r`; it runs the state's `refresh()` and
   `repaintAll()`, which resizes the renderer one row smaller and back, so every cell is written
   again (one row taller and back at a height of 1, nothing at a zero size).
-- `screen.back`: `escape`, the one command of the layer `page:stack`, which the screen stack
-  registers and turns on only while it holds more than one screen. It pops the top screen; on the
-  last screen `escape` is no key. A field, or an overlay, that binds `escape` itself takes it first.
+- `screen.back`: `escape`, the one command of the layer `stack`, which the screen stack registers
+  and turns on only while it holds more than one screen. It pops the top screen, and does nothing
+  on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
+  first; `stack` outranks only `global`.
 - `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
 - The footer (`src/tui/commands/footer.tsx`), in the theme's muted text colour, shows one key per command of the active layers, top layer
   first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
@@ -566,6 +568,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - The screen stack (`src/tui/shell/screen-stack.tsx`) keeps every screen of the stack mounted, so a
   covered screen keeps its React state: its cursor, its scroll position, its unsaved input. The top
   page and the overlays over it are drawn; the pages below it are hidden with `visible={false}`.
+  The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
+  the terminal leaves the notice line, the footer and the border alone.
   Nothing about a screen is written to the app state or to disk. `showPage()` drops the screens over
   the page, and a page of another kind starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
