@@ -67,7 +67,14 @@ function start(args: string[]): Worker {
   return worker;
 }
 
-function schemaOf(path: string): { names: string[]; version: unknown; settings: unknown } {
+interface Created {
+  names: string[];
+  version: unknown;
+  settings: unknown;
+  statuses: unknown;
+}
+
+function schemaOf(path: string): Created {
   const db = new Database(path, { readonly: true });
   const result = {
     names: db
@@ -76,6 +83,7 @@ function schemaOf(path: string): { names: string[]; version: unknown; settings: 
       .map((row) => row.name),
     version: db.query("PRAGMA user_version").get(),
     settings: db.query("SELECT count(*) AS n FROM setting").get(),
+    statuses: db.query("SELECT count(*) AS n FROM status").get(),
   };
   db.close();
   return result;
@@ -87,6 +95,7 @@ describe("several processes at once", () => {
     await (await createProjectDatabase(reference)).close();
     const expected = schemaOf(projectDatabasePath(reference.id));
     expect(expected.version).toEqual({ user_version: SCHEMA_VERSION });
+    expect(expected.statuses).toEqual({ n: 5 });
 
     const creators = Array.from({ length: PROCESSES }, () => start(["create"]));
     for (let round = 0; round < 50; round++) {
@@ -105,9 +114,6 @@ describe("several processes at once", () => {
     const project = newProject();
     await (await createProjectDatabase(project)).close();
     const path = projectDatabasePath(project.id);
-    const setup = new Database(path);
-    setup.run("INSERT INTO status (name, category, position) VALUES ('Todo', 'unstarted', 0)");
-    setup.close();
 
     const count = 200;
     const writers = Array.from({ length: PROCESSES }, (_, n) =>

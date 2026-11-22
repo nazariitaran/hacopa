@@ -134,6 +134,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   category, an etag's format, a non-empty name) are in `src/core`.
 - The project's own id and name and its settings are rows of the `setting` table, under the keys in
   `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
+- A new project's statuses are `DEFAULT_STATUSES` in `src/core/status.ts`, inserted in the
+  transaction that creates the database. Status positions are always 0 to n - 1: a move or a removal
+  renumbers them. The `Store` addresses a status by id; `src/service/statuses.ts` addresses it by
+  name, ignoring case.
 - A tag is a row of `tag`, created on first use. A write that takes a tag off a ticket or deletes a
   ticket calls `deleteUnusedTags` in the same transaction, so no tag outlives its last ticket.
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
