@@ -1,35 +1,47 @@
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
-import type { Store } from "../store/store.ts";
+import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // Statuses are addressed by name, compared ignoring case. The store looks a name up in the same
 // transaction as the write.
 
-export function listStatuses(store: Store): Promise<StatusRecord[]> {
-  return store.listStatuses();
+export function listStatuses(project: ProjectHandle): Promise<StatusRecord[]> {
+  return storeOf(project).listStatuses();
 }
 
-export function addStatus(store: Store, name: string, category: string): Promise<StatusRecord> {
-  return store.addStatus(name, category);
+export function addStatus(
+  project: ProjectHandle,
+  name: string,
+  category: string,
+): Promise<StatusRecord> {
+  return storeOf(project).addStatus(name, category);
 }
 
-export function renameStatus(store: Store, name: string, newName: string): Promise<StatusRecord> {
-  return store.renameStatus(name, newName);
+export function renameStatus(
+  project: ProjectHandle,
+  name: string,
+  newName: string,
+): Promise<StatusRecord> {
+  return storeOf(project).renameStatus(name, newName);
 }
 
 export function moveStatus(
-  store: Store,
+  project: ProjectHandle,
   name: string,
   place: StatusPlace,
   anchor: string,
 ): Promise<StatusRecord[]> {
-  return store.moveStatus(name, place, anchor);
+  return storeOf(project).moveStatus(name, place, anchor);
 }
 
 /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
-export function removeStatus(store: Store, name: string, moveTo?: string): Promise<StatusRemoval> {
-  return store.removeStatus(name, moveTo);
+export function removeStatus(
+  project: ProjectHandle,
+  name: string,
+  moveTo?: string,
+): Promise<StatusRemoval> {
+  return storeOf(project).removeStatus(name, moveTo);
 }
 
-export function setStartingStatus(store: Store, name: string): Promise<StatusRecord> {
-  return store.setStartingStatus(name);
+export function setStartingStatus(project: ProjectHandle, name: string): Promise<StatusRecord> {
+  return storeOf(project).setStartingStatus(name);
 }
