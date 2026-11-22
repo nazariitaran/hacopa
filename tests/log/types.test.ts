@@ -39,4 +39,7 @@ test("the logger takes a project id, never a project name or free text", () => {
   logger.info(projectName);
   // @ts-expect-error a field holds no object
   logger.info("cli.call", { ticket: { title: "content" } });
+  logger.info("tui.exit", { signal: "SIGINT" });
+  // @ts-expect-error a signal field holds one of the signals the TUI exits on, not free text
+  logger.info("tui.exit", { signal: "SIGUSR1" });
 });

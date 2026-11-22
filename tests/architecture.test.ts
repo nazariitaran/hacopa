@@ -249,7 +249,23 @@ const noNetworkModule: Rule = {
   },
 };
 
-const RULES: Rule[] = [layerTable, cliLoadsNoTui, noNetworkModule];
+const testFlagsInTui: Rule = {
+  name: "test flags in tui",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (layerOf(file.path) === "tui" || !file.source.includes("HACOPA_TEST_")) continue;
+      violations.push({
+        rule: this.name,
+        file: file.path,
+        message: "reads a HACOPA_TEST_ flag; only tui reads them, so the CLI never acts on one",
+      });
+    }
+    return violations;
+  },
+};
+
+const RULES: Rule[] = [layerTable, cliLoadsNoTui, noNetworkModule, testFlagsInTui];
 
 function report(violations: Violation[]): string[] {
   return violations.map(({ rule, file, message }) => `${file} ${message} [${rule}]`);
@@ -304,6 +320,18 @@ describe("fixtures", () => {
     expect(checkAll(scanTree(join(FIXTURES, "react-on-cli-path")))).toEqual([
       'src/service/tickets.ts imports "react": service may not import the package react [layer table]',
       'src/service/tickets.ts imports "react", loaded on the CLI path src/cli/list.ts -> src/service/tickets.ts [CLI loads no TUI]',
+    ]);
+  });
+
+  test("a tui import in cli, even through import()", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "tui-from-cli")))).toEqual([
+      'src/cli/run.ts imports "../tui/main.tsx": reaches tui; cli may import core, service, log [layer table]',
+    ]);
+  });
+
+  test("a test flag read outside tui", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "test-flag-outside-tui")))).toEqual([
+      "src/cli/run.ts reads a HACOPA_TEST_ flag; only tui reads them, so the CLI never acts on one [test flags in tui]",
     ]);
   });
 

@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { ERROR_CODES, exitCodeOf, HacopaError } from "../../src/core/errors.ts";
+import { describe, expect, test } from "bun:test";
+import { ERROR_CODES, exitCodeOf, HacopaError, redactedStack } from "../../src/core/errors.ts";
 
 test("the code strings are pinned", () => {
   expect(ERROR_CODES).toEqual([
@@ -42,4 +42,25 @@ test("an error carries its code, message and details", () => {
 
 test("details default to an empty object", () => {
   expect(new HacopaError("conflict", "the ticket changed").details).toEqual({});
+});
+
+describe("redactedStack", () => {
+  test("keeps the name and the frames, and no line of the message", () => {
+    const stack = redactedStack(new TypeError("ticket title\n    at a line of the description"));
+    expect(stack).toStartWith("TypeError\n    at ");
+    expect(stack).toContain("errors.test.ts");
+    expect(stack).not.toContain("ticket title");
+    expect(stack).not.toContain("description");
+  });
+
+  test("an empty message keeps the frames", () => {
+    expect(redactedStack(new Error(""))).toStartWith("Error\n    at ");
+  });
+
+  test("a stack that does not start with the name and message gives only the name", () => {
+    const error = new Error("first");
+    void error.stack;
+    error.message = "second\n    at a line of content";
+    expect(redactedStack(error)).toBe("Error");
+  });
 });

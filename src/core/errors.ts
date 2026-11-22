@@ -38,3 +38,14 @@ export class HacopaError extends Error {
 export function exitCodeOf(code: ErrorCode): 1 | 2 {
   return code === "usage" ? 2 : 1;
 }
+
+/**
+ * An error's name and stack frames, never its message, which may hold content. A stack whose first
+ * lines are not the name and message gives no frames, since a line of the message could look like one.
+ */
+export function redactedStack(error: Error): string {
+  const stack = error.stack ?? "";
+  const header = error.message === "" ? error.name : `${error.name}: ${error.message}`;
+  const rows = stack.startsWith(header) ? stack.slice(header.length).split("\n") : [];
+  return [error.name, ...rows.filter((row) => /^\s+at /.test(row))].join("\n");
+}
