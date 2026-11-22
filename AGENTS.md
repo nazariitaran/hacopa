@@ -109,6 +109,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   the handler returns or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()`
   and calls service functions with it; only service touches the store. No project fails the call
   with `no-project`, which names `hacopa init` and lists the projects (`details.projects`).
+- A spec's optional `check` gets the call's arguments and flags after the generic argument and flag
+  checks and before `needsProject`, project lookup and stdin, so a malformed argument is `usage` even
+  where no project opens. A body flag still holds `-` there. It loads its module with `import()`.
 - Lookup, in `resolveProject` in `src/service/projects.ts`: `--project <name>` (ignoring case), then
   the working directory with symlinks resolved, matched exactly against the registered folders, then
   the main checkout when the working directory is the root of a linked git worktree. A subfolder
@@ -137,8 +140,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   with a linked worktree.
 - The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
   (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
-  update that names no field is `usage` too. `""` for `--description` or `--assignee` on update
-  clears it.
+  update that names no field is `usage` too; both are the commands' `check`. `""` for
+  `--description` or `--assignee` on update clears it.
 - Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
   with times and etags replaced by placeholders, and every error path of the ticket commands is a
   row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
