@@ -13,12 +13,15 @@
 //                                list never shrinks and is in id order, reply "ok <reads>"
 //   update-ticket <project id>   for each "<id> <etag> <title>" read from stdin: set the title if the
 //                                etag still matches, reply "ok <new etag>"
+//   add-dependency <project id>  for each "<id> <depends on>" read from stdin: add the dependency,
+//                                reply "ok", or "refused <code> <rule>" when it is refused
 //
 // A failure replies "error <code> <message>".
 
 import type { Database } from "bun:sqlite";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
+import { HacopaError } from "../../../src/core/errors.ts";
 import { isProjectId } from "../../../src/core/ids.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
 import { createTicket, listTickets, updateTicket } from "../../../src/service/tickets.ts";
@@ -167,6 +170,23 @@ async function updateEach(id: string): Promise<void> {
   await project.close();
 }
 
+async function addEach(id: string): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  for (let line = await nextLine(); line !== undefined; line = await nextLine()) {
+    if (line === "") continue;
+    const [ticket = "", dependsOn = ""] = line.split(" ");
+    try {
+      await updateTicket(project, Number(ticket), { addDeps: [Number(dependsOn)] });
+      reply("ok");
+    } catch (error) {
+      if (!(error instanceof HacopaError)) throw error;
+      reply(`refused ${error.code} ${String(error.details.rule)}`);
+    }
+  }
+  await project.close();
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -174,6 +194,7 @@ try {
     await createTickets(path, args[0] ?? "", Number(args[1] ?? 0));
   } else if (role === "list-tickets") await listInLoop(path);
   else if (role === "update-ticket") await updateEach(path);
+  else if (role === "add-dependency") await addEach(path);
   else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));

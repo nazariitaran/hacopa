@@ -1,0 +1,112 @@
+import { HacopaError } from "./errors.ts";
+import type { TicketChange } from "./ticket.ts";
+
+/**
+ * A project's dependencies: every ticket's id, each mapped to the ids it depends on. An edge points
+ * from a ticket to a ticket it depends on.
+ */
+export type DependencyGraph = ReadonlyMap<number, readonly number[]>;
+
+/** The ids as a set, sorted. */
+export function dependencySet(ids: readonly number[]): number[] {
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
+
+export function changesDependencies(change: TicketChange): boolean {
+  return (
+    change.dependsOn !== undefined ||
+    change.addDeps !== undefined ||
+    change.removeDeps !== undefined
+  );
+}
+
+/**
+ * The ticket's dependencies after `change`, sorted, or undefined when the change leaves them as they
+ * are. `dependsOn` replaces the set, then `addDeps` and `removeDeps` apply; removing an id that is
+ * not there does nothing.
+ */
+export function changedDependencies(
+  current: readonly number[],
+  change: TicketChange,
+): number[] | undefined {
+  if (!changesDependencies(change)) return undefined;
+  const removed = new Set(change.removeDeps ?? []);
+  return dependencySet([...(change.dependsOn ?? current), ...(change.addDeps ?? [])]).filter(
+    (id) => !removed.has(id),
+  );
+}
+
+function listed(ids: readonly number[]): string {
+  return ids.join(", ");
+}
+
+/**
+ * The shortest cycle that ticket `id` depending on `dependsOn` would close, or undefined. The path
+ * starts at `id`, follows what each ticket depends on and ends at `id`: `[2, 1, 2]` when 2 would
+ * depend on 1 and 1 depends on 2.
+ */
+export function dependencyCycle(
+  graph: DependencyGraph,
+  id: number,
+  dependsOn: readonly number[],
+): number[] | undefined {
+  const cameFrom = new Map<number, number>();
+  const queue: number[] = [];
+  for (const next of dependencySet(dependsOn)) {
+    if (next === id) return [id, id];
+    cameFrom.set(next, id);
+    queue.push(next);
+  }
+  for (let head = 0; head < queue.length; head++) {
+    const ticket = queue[head] ?? id;
+    for (const next of graph.get(ticket) ?? []) {
+      if (next === id) {
+        const back = [ticket];
+        for (let at = cameFrom.get(ticket); at !== undefined && at !== id; at = cameFrom.get(at)) {
+          back.push(at);
+        }
+        return [id, ...back.reverse(), id];
+      }
+      if (!cameFrom.has(next)) {
+        cameFrom.set(next, ticket);
+        queue.push(next);
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Checks `dependsOn` as the whole new set of ticket `id`'s dependencies, or of a ticket not created
+ * yet when `id` is undefined. Refuses the ticket itself, an id that is no ticket of `graph`, and a
+ * set that would close a cycle, with the cycle's path in `details.path`.
+ */
+export function checkDependencies(
+  graph: DependencyGraph,
+  dependsOn: readonly number[],
+  id?: number,
+): void {
+  if (id !== undefined && dependsOn.includes(id)) {
+    throw new HacopaError("validation", `ticket ${id} cannot depend on itself`, {
+      rule: "self-dependency",
+      id,
+    });
+  }
+  const unknown = dependencySet(dependsOn.filter((next) => !graph.has(next)));
+  if (unknown.length > 0) {
+    const message =
+      unknown.length === 1
+        ? `cannot depend on ticket ${unknown[0]}: it does not exist`
+        : `cannot depend on tickets ${listed(unknown)}: they do not exist`;
+    throw new HacopaError("validation", message, { rule: "unknown-dependency", ids: unknown });
+  }
+  if (id === undefined) return;
+  const path = dependencyCycle(graph, id, dependsOn);
+  if (path !== undefined) {
+    throw new HacopaError(
+      "validation",
+      `ticket ${id} cannot depend on ticket ${path[1]}: it would make the cycle ${path.join(" -> ")}`,
+      { rule: "cycle", id, path },
+    );
+  }
+}

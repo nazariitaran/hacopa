@@ -45,6 +45,7 @@ export interface TicketRecord {
   /** Sorted by name, ignoring case. */
   readonly tags: readonly string[];
   readonly assignee: string | null;
+  /** The ids of the tickets this one depends on, sorted. */
   readonly dependsOn: readonly number[];
   readonly created: string;
   readonly updated: string;
@@ -61,11 +62,14 @@ export interface NewTicket {
   readonly tags?: readonly string[];
   /** Empty or null is none. */
   readonly assignee?: string | null;
+  /** Ticket ids. */
+  readonly dependsOn?: readonly number[];
 }
 
 /**
  * The fields an update changes; a field left out keeps its value. `tags` replaces the set, then
- * `addTags` and `removeTags` apply. An empty or null description or assignee clears it.
+ * `addTags` and `removeTags` apply, and the same for `dependsOn` with `addDeps` and `removeDeps`. An
+ * empty or null description or assignee clears it.
  */
 export interface TicketChange {
   readonly title?: string;
@@ -75,6 +79,9 @@ export interface TicketChange {
   readonly addTags?: readonly string[];
   readonly removeTags?: readonly string[];
   readonly assignee?: string | null;
+  readonly dependsOn?: readonly number[];
+  readonly addDeps?: readonly number[];
+  readonly removeDeps?: readonly number[];
 }
 
 /** A ticket matches when it matches every filter given. */

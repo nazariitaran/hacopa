@@ -209,6 +209,31 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test("two processes add 1 -> 2 and 2 -> 1 at once, for 200 rounds: never both", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const adders = [start(["add-dependency", project.id]), start(["add-dependency", project.id])];
+      expect(await Promise.all(adders.map((a) => a.receive()))).toEqual(["ready", "ready"]);
+      for (let round = 0; round < 200; round++) {
+        const one = (await store.createTicket({ title: "one" }, Date.now())).id;
+        const two = (await store.createTicket({ title: "two" }, Date.now())).id;
+        adders[0]?.send(`${one} ${two}`);
+        adders[1]?.send(`${two} ${one}`);
+        const replies = (await Promise.all(adders.map((a) => a.receive()))).sort();
+        expect({ round, replies }).toEqual({ round, replies: ["ok", "refused validation cycle"] });
+        const edges = [
+          (await store.getTicket(one)).dependsOn,
+          (await store.getTicket(two)).dependsOn,
+        ];
+        expect({ round, edges: edges.flat().length }).toEqual({ round, edges: 1 });
+      }
+      expect(await Promise.all(adders.map((a) => a.exited()))).toEqual([0, 0]);
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("a status write looks its name up after another process's rename commits", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
