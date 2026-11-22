@@ -21,6 +21,7 @@ import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
+import { createLookStore, LookProvider, rendererColours, startLook } from "./theme.tsx";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -71,7 +72,7 @@ export async function openAppState(
     import("./state/app-state.ts"),
     import("../service/projects.ts"),
   ]);
-  const app = createAppStore({ log });
+  const app = createAppStore({ log, env: place.env });
   let project: Project;
   try {
     project = resolveProject(place);
@@ -168,6 +169,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
   process.on("uncaughtException", crash);
   process.on("unhandledRejection", crash);
 
+  const look = startLook(env);
   write(1, SAVE_TITLE + ENTER_ALTERNATE);
   try {
     renderer = await createCliRenderer({
@@ -176,6 +178,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
       openConsoleOnError: false,
       autoFocus: false,
       useMouse: true,
+      ...rendererColours(look),
     });
   } catch (error) {
     log.logError("tui.crash", error);
@@ -197,28 +200,32 @@ export async function runTui(env: Env = process.env): Promise<void> {
 
   try {
     const active = renderer;
+    const looks = createLookStore(look, active);
     const keymap = createKeymap(active);
     logKeymapDiagnostics(keymap, log);
-    const bindings = userKeyBindings(env);
-    const registry = createCommandRegistry({ commands: APP_COMMANDS, ...bindings, keymap });
-    logKeyBindingProblems(log, bindings, registry.problems);
+    const keyBindings = userKeyBindings(env);
+    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings, keymap });
+    logKeyBindingProblems(log, registry.problems);
     const commandContext = { renderer: active, app: () => app, quit: () => end(QUIT) };
     active.once("frame", () => {
       log.prune();
       openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
         if (ending !== undefined) return closeProject(opened);
         app = opened;
-        showKeyBindingNotice(opened, keyBindingNotice(bindings, registry.problems));
+        looks.follow(opened);
+        showKeyBindingNotice(opened, keyBindingNotice(registry.problems));
       }, crash);
     });
     const crashMode = testCrashMode(env);
     createRoot(active).render(
       <ErrorBoundary onError={crash}>
         <KeymapProvider keymap={keymap}>
-          <CommandsProvider registry={registry} context={commandContext}>
-            <RootFrame />
-            {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
-          </CommandsProvider>
+          <LookProvider store={looks}>
+            <CommandsProvider registry={registry} context={commandContext}>
+              <RootFrame />
+              {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+            </CommandsProvider>
+          </LookProvider>
         </KeymapProvider>
       </ErrorBoundary>,
     );

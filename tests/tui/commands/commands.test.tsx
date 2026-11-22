@@ -233,10 +233,10 @@ describe("rebinding in settings.json", () => {
     expect(JSON.stringify(lines)).not.toContain("secret");
   });
 
-  test("a settings file that does not read shows its error, and the defaults apply", async () => {
-    const { setup, ran, app, logLines } = await mountApp(mount, { settings: { colour: "red" } });
-    expect(app.getState().notice).toContain("colour");
-    expect(logLines()).toMatchObject([{ level: "error", event: "tui.error", code: "validation" }]);
+  test("a settings file that does not read leaves the default keys and adds no line of its own", async () => {
+    const { setup, ran, logLines } = await mountApp(mount, { settings: { colour: "red" } });
+    const events = logLines().map((line) => String(line.event));
+    expect(events.filter((event) => event.startsWith("tui.key-binding"))).toEqual([]);
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(ran).toEqual(["quit"]);
   });

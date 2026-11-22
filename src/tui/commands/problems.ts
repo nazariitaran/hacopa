@@ -1,23 +1,17 @@
-import { HacopaError } from "../../core/errors.ts";
 import type { KeyBindings } from "../../core/settings.ts";
 import { commandName, type Logger } from "../../log/logger.ts";
-import { userSettings } from "../../service/settings.ts";
+import { userSettings } from "../../service/user-settings.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { isCommandId, type KeyBindingProblem } from "./registry.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export interface UserKeyBindings {
-  readonly keyBindings: KeyBindings;
-  /** Why `settings.json` did not read; the defaults apply. */
-  readonly error?: unknown;
-}
-
-export function userKeyBindings(env: Env): UserKeyBindings {
+/** The user's key bindings; none when `settings.json` does not read, which the app state shows. */
+export function userKeyBindings(env: Env): KeyBindings {
   try {
-    return { keyBindings: userSettings(env).keyBindings };
-  } catch (error) {
-    return { keyBindings: {}, error };
+    return userSettings(env).keyBindings;
+  } catch {
+    return {};
   }
 }
 
@@ -32,32 +26,16 @@ function describe(problem: KeyBindingProblem): string {
   }
 }
 
-/** The notice for the settings error or the first problem, with how many more the log holds. */
-export function keyBindingNotice(
-  bindings: UserKeyBindings,
-  problems: readonly KeyBindingProblem[],
-): string | null {
-  if (bindings.error !== undefined) {
-    return bindings.error instanceof HacopaError
-      ? bindings.error.message
-      : "settings.json did not read; the default keys apply";
-  }
+/** The first problem, with how many more the log holds. */
+export function keyBindingNotice(problems: readonly KeyBindingProblem[]): string | null {
   const [first] = problems;
   if (first === undefined) return null;
   const more = problems.length - 1;
   return more === 0 ? describe(first) : `${describe(first)} (${more} more in the log)`;
 }
 
-/**
- * One warn line per problem, naming the command ids, with the rule in the event; never a key. A
- * settings file that did not read is a `tui.error` line.
- */
-export function logKeyBindingProblems(
-  log: Logger,
-  bindings: UserKeyBindings,
-  problems: readonly KeyBindingProblem[],
-): void {
-  if (bindings.error !== undefined) log.logError("tui.error", bindings.error);
+/** One warn line per problem, naming the command ids, with the rule in the event; never a key. */
+export function logKeyBindingProblems(log: Logger, problems: readonly KeyBindingProblem[]): void {
   for (const problem of problems) {
     switch (problem.rule) {
       case "unknown-command":

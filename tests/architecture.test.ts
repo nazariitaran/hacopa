@@ -407,6 +407,45 @@ const keyListenersStayInCommands: Rule = {
   },
 };
 
+const THEMES = "src/core/themes/";
+
+/** OpenTUI's colour names, which `fg`, `bg` and the `*Color` props take as well as hex. */
+const COLOUR_NAMES =
+  "transparent|black|white|red|green|blue|yellow|cyan|magenta|silver|gr[ae]y|maroon|olive|lime|aqua|teal|navy|fuchsia|purple|orange|bright(?:black|red|green|blue|yellow|cyan|magenta|white)";
+/** A whole string that is a hex colour, so `#tag` or `# Heading` is not one. */
+const HEX_STRING = /(["'`])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\1/gi;
+const CSS_FUNCTION = /\b(?:rgba?|hsla?)\s*\(/gi;
+const COLOUR_CALL = /\b(?:fromHex|fromInts|fromValues|parseColor)\s*\(\s*["'`\d.-]/g;
+const NAMED_COLOUR = new RegExp(
+  `\\b(?:fg|bg|\\w*Colou?r)\\s*:\\s*(["'\`])(?:${COLOUR_NAMES})\\1`,
+  "gi",
+);
+
+const colourLiteralsInThemes: Rule = {
+  name: "colours only in themes",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (file.path.startsWith(THEMES) || file.path.endsWith(".sql")) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      // Transpiling drops comments and turns JSX props into object keys.
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));
+      const found = new Set<string>();
+      for (const pattern of [HEX_STRING, CSS_FUNCTION, COLOUR_CALL, NAMED_COLOUR]) {
+        for (const [match] of code.matchAll(pattern)) found.add(match.replace(/\s+/g, " "));
+      }
+      for (const what of found) {
+        violations.push({
+          rule: this.name,
+          file: file.path,
+          message: `has the colour literal ${what}; colours come from a theme in ${THEMES}`,
+        });
+      }
+    }
+    return violations;
+  },
+};
+
 const RULES: Rule[] = [
   layerTable,
   cliLoadsNoTui,
@@ -416,6 +455,7 @@ const RULES: Rule[] = [
   appStateHasNoUi,
   appStateWaitsForNothing,
   keyListenersStayInCommands,
+  colourLiteralsInThemes,
 ];
 
 function report(violations: Violation[]): string[] {
@@ -531,6 +571,19 @@ describe("fixtures", () => {
     expect(checkAll(scanTree(join(FIXTURES, "use-keyboard-outside-commands"))).sort()).toEqual([
       `src/tui/root-frame.tsx ${rule}`,
       `src/tui/screens/board.tsx ${rule}`,
+    ]);
+  });
+
+  test("colour literals outside src/core/themes/, and #-strings that are no colour", () => {
+    const rule = "colours come from a theme in src/core/themes/ [colours only in themes]";
+    expect(checkAll(scanTree(join(FIXTURES, "colour-literal"))).sort()).toEqual([
+      `src/tui/frame.tsx has the colour literal "#0000ff"; ${rule}`,
+      `src/tui/frame.tsx has the colour literal "#FFFFFF"; ${rule}`,
+      `src/tui/frame.tsx has the colour literal "#fff"; ${rule}`,
+      `src/tui/frame.tsx has the colour literal borderColor: "white"; ${rule}`,
+      `src/tui/frame.tsx has the colour literal fromHex("; ${rule}`,
+      `src/tui/frame.tsx has the colour literal fromInts(2; ${rule}`,
+      `src/tui/frame.tsx has the colour literal rgb(; ${rule}`,
     ]);
   });
 

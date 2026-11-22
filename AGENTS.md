@@ -16,11 +16,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | Command | What it does |
 | --- | --- |
 | `bun install --frozen-lockfile` | install exactly what `bun.lock` lists |
-| `bun run check` | the pin check, lint, the type check and the tests; must pass before every merge |
+| `bun run check` | the pin check, lint, the type check, the tests, then the CLI startup bench; must pass before every merge |
 | `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | `bun test` over `tests/` |
+| `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
@@ -61,6 +62,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `watchFile` (named at all, so an alias is caught), `watch(`, `Bun.sleep`, `node:timers`, and no
   `node:fs` or `node:fs/promises`, since it reaches files only through service. The architecture
   test checks both.
+- No colour literal in `src/` outside `src/core/themes/`: no `#rgb`, `#rrggbb` (or with alpha) string,
+  no `rgb(`/`hsl(`, no `fromHex`, `fromInts`, `fromValues` or `parseColor` call with a literal, and
+  no OpenTUI colour name (`white`, `red`, `transparent`, ...) on `fg`, `bg` or a `*Color` prop. A
+  string that only starts with `#` (`#tag`, `# Heading`) is not a colour. The architecture test
+  checks it.
 
 ## Logging
 
@@ -71,7 +77,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
   or `null`), `event`, then the event's fields.
 - A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`:
-  a CLI command's words or a TUI command's dotted id), a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
+  a CLI command's words separated by single spaces, or a TUI command's dotted id, never both), a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
   `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
   is built from ids; any other error is written as its name and stack frames, never its message.
@@ -102,7 +108,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   the log. It returns the command name, the exit code and the duration.
 - `cli` reaches the data folder and the registry only through `service`: `service/logs.ts` gives the
   log folder and reads the log, `service/projects.ts` creates, links, lists, resolves and renames
-  projects, `service/settings.ts` reads and changes the settings.
+  projects, `service/user-settings.ts` reads and changes the user settings and
+  `service/settings.ts` the project settings.
 - A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
   summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
   own entries and change no one else's.
@@ -144,14 +151,40 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   A test-only command never takes a shipped command's name. `tests/cli/entry.ts` is the process
   entry with all of them. `tests/workspace.ts` makes data folders, work folders and git repositories
   with a linked worktree.
-- The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
-  (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
-  update that names no field is `usage` too; both are the commands' `check`. `""` for
-  `--description` or `--assignee` on update clears it.
+- The ticket commands are in `src/cli/tickets.ts`, the status commands in `src/cli/statuses.ts` and
+  the tag commands in `src/cli/tags.ts`. An `<id>` that is not a positive whole number (`abc`, `0`,
+  `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. The same holds
+  for a ticket id given as a flag: `--before`, `--after`, each `--add-dep` and `--remove-dep` (one id
+  each, repeatable) and each item of `--depends-on`, which takes ids separated by commas with no
+  spaces. An update that names no field, and a `ticket move` or `status move` without exactly one
+  place flag, is `usage` too; these are the commands' `check`. `""` for `--description`,
+  `--assignee` or `--depends-on` on update clears it, and `--depends-on ""` on create is none. All
+  the flags of one update are one write and one etag change.
+- A status or tag that a command addresses and that does not exist is `not-found`; a status named
+  by `--status`, `--move-to` or a `status move` place is `validation` (`unknown-status`), and so is
+  an unknown dependency or move target.
 - Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
-  with times and etags replaced by placeholders, and every error path of the ticket commands is a
-  row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
-  under `bash` with `jq`, and is skipped when either is missing.
+  `tests/cli/statuses.test.ts` or `tests/cli/tags.test.ts`, with times and etags replaced by
+  placeholders, and every error path of each command is a row of its file's error table.
+  `tests/cli/project-calls.ts` holds what they share: a project per test, the placeholders and
+  `expectErrorRow()`. `tests/cli/tickets-session.test.ts` runs the agent sessions from the plan under
+  `bash` with `jq`, and is skipped when either is missing.
+
+### CLI startup budget
+
+- `scripts/bench-cli.ts` builds the 4,000-ticket fixture, with 2,000 dependencies, in a temporary
+  data folder and times fresh `bun` processes, stdout read to the end: an empty script
+  (`scripts/bench-cli/empty.ts`), a bare script that prints the tickets from plain SQL
+  (`scripts/bench-cli/list-tickets.ts`), `hacopa --version` and
+  `hacopa ticket list --json --project bench`. It runs one warm-up round, then 30 rounds, each
+  running the four in a new random order, and prints each one's median, min and max.
+- Budgets: `--version` within 10 ms of the empty script's median, `ticket list --json` within 20 ms
+  of the bare script's. Before timing, the bench checks that the bare script prints the same bytes
+  as hacopa, so the gap is hacopa's own cost.
+- A missed budget is measured again, with 30 more rounds of its pair alone. The bench fails only when
+  both runs miss: load from other processes can push one run over.
+- When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
+  where it is used. The budgets are the user's to change.
 
 ## Other folders
 
@@ -210,6 +243,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
   write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
   transaction, so no tag outlives its last ticket.
+- `listTags` gives each tag with the number of tickets that have it (`{ name, tickets }`), sorted
+  with `compareNames`. `renameTag` changes the one `tag` row; a name another tag has, ignoring case,
+  is `name-taken`, and a change of case only is allowed. `deleteTag` takes the tag off every ticket
+  and deletes the row. Both are an edit of every ticket that has the tag, since its `tags` change: a
+  new etag and `updated`, so a stale edit cannot write the old name back. Both return the changed
+  ticket ids, and a rename the name the tag had as stored (`previousName`). A rename to the exact
+  current name writes nothing.
 - Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
   `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
   `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that
@@ -249,7 +289,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 ## Settings
 
 - The keys, their types, defaults and rules are in `src/core/settings.ts`; the files and rows are
-  read and written in `src/store`, and changed only through `src/service/settings.ts`.
+  read and written in `src/store`, and changed only through `src/service/user-settings.ts` (the user
+  settings) and `src/service/settings.ts` (the project settings). `user-settings.ts` reaches no
+  project store, so reading the user settings loads no SQLite code: the TUI reads them before its
+  first frame.
 - User settings are `settings.json` in the data folder: `theme` (dark), `icons` (`unicode` or
   `nerd-font`, unicode), `keyBindings` (command id to a list of keys, none), `name` (your name, unset),
   `logLevel` (`error`, `warn`, `info` or `debug`, info) and `agentIntegration` (false).
@@ -260,8 +303,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Writes take no lock: of two writes at once, the last rename wins.
 - Project settings are rows of `setting`: `name` (`project-name`), `startupPage` (`startup-page`,
   `board` or `docs`, board) and `theme` (`theme`, unset). An unset one has no row.
-- A theme name is checked by `checkThemeName` in `src/core/themes/names.ts`, the one check for both
-  scopes. `effectiveTheme` there gives the project's theme, else the user's, else dark.
+- A theme name being set, in either scope, is checked by `checkThemeName` in
+  `src/core/themes/names.ts`: it is a name in the registry, or `validation` with the rule `theme-name`
+  and the names in `details.values`; the store checks it too when it writes a project's theme. A
+  stored name (in `settings.json` or the `setting` row) is only
+  checked as a name (`checkStoredThemeName`), so a hand edit does not stop every command; the TUI
+  draws the default theme for it and shows a notice. `effectiveTheme` there gives the project's
+  theme, else the user's, else dark; `appliedTheme` gives that theme, or dark with the unknown name.
 - Renaming a project takes the registry lock, checks the name against the registry, writes the
   database, then the registry. A stop between the two leaves the old name in the registry, which
   still opens the project, and the next rename writes both. The project's folder never moves.
@@ -273,6 +321,24 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Each entry printed is `{ scope, key, value, isDefault }`; an unset setting with no default has the
   value `null`. `list` prints an array, `get` and `set` one entry.
 - Nothing about the interface is stored: no other key, no remembered view.
+
+## Themes and icons
+
+- `src/core/themes/` holds the themes as data. `tokens.ts` lists the semantic colour tokens
+  (`COLOUR_TOKENS`) and `STATUS_TOKENS`, the token of each status category. A theme file calls
+  `defineTheme(name, kind, colours)`, which refuses a missing token, a key that is no token and a
+  colour that is not `#rrggbb`, naming the token (rule `theme-tokens`). Colours are `#rrggbb`.
+- `registry.ts` lists every theme (`THEMES`), each marked `dark` or `light`. A new theme is a file
+  here and an entry in `THEMES`; the registry tests then check it.
+- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`: text on
+  the background, the surface and the selection at least 4.5; muted text, accent, focus, error,
+  warning, success and each status colour on the background at least 3. A refusal names the pair
+  (rule `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four
+  different status colours.
+- `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
+  setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
+  `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a
+  status category to its icon.
 
 ## OpenTUI
 
@@ -321,7 +387,9 @@ bump, run `bun test tests/opentui` and update the notes.
     the end with `…` itself.
 - Selection offsets and `lineInfo` are in display columns, not string indices.
 - The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`. A
-  theme sets the text colour too: OpenTUI's default text is white on any background.
+  theme sets the text colour too: OpenTUI's default text is white on any background. Every `<text>`
+  gets `fg`, and every box that draws a border gets `borderColor` and, with a title, `titleColor`.
+  OpenTUI fills a box's blank cells with a white foreground, which a space never shows.
 - The default Tree-sitter client writes to `~/.local/share/opentui`. Tests give the client a temporary
   data path; hacopa's own path is decided in milestone 4. Every wait on its worker has a timeout.
 
@@ -350,8 +418,11 @@ bump, run `bun test tests/opentui` and update the notes.
   `\e[?1049h`, then creates the renderer. If the renderer fails to start, or `destroy()` or
   `renderer.closed` fails, hacopa leaves the alternate screen and pops the title itself. An ending
   that comes while the renderer starts waits for it and destroys it at once; a second one does not
-  wait. Everything after the renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
-  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `CommandsProvider`, then the root frame.
+  wait. Before it writes to the terminal, `startLook(env)` (`src/tui/theme.tsx`) reads the user's
+  theme and icons, and the renderer is created with that theme's background. Everything after the
+  renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
+  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `LookProvider` (`src/tui/theme.tsx`),
+  then `CommandsProvider`, then the root frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
   - Quit: the `app.quit` command, exit 0.
@@ -383,14 +454,15 @@ bump, run `bun test tests/opentui` and update the notes.
   one layer sharing a default key.
 - A layer is `global`, `page:<name>`, `overlay:<name>` or `field:<name>`. `useCommandLayer(layer)` in
   `src/tui/commands/layers.tsx` registers the layer's commands with their keys; `CommandsProvider`
-  registers the global one. Priority, highest first: field, overlay, page, global. Global and page
-  layers are off while a field has focus (`renderer.currentFocusedEditor`), so typed letters reach
-  the field. A field layer takes the field's ref and is active only while it has focus. A page or
+  registers the global one. Priority, highest first: field, overlay, page, global. Every layer but a
+  field layer is off while a field has focus (`renderer.currentFocusedEditor`), so typed letters
+  reach the field; a key that must work in a field goes in that field's layer. A field layer must be
+  given the field's ref, and is active only while it has focus. A page or
   overlay that is not on top passes `active`, a reactive matcher that is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
   builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
   command-key support a test can set. A default or user key `mod+<letter>` is also bound to
-  `ctrl+<letter>`.
+  `ctrl+<letter>` (`shift+mod+k` with `shift+ctrl+k`); a key that already has `ctrl` gets none.
 - The keymap is the registry: `keymap.getCommandEntries()` lists the registered commands with their
   bindings, and help, the footer and the palette read it.
 - Rebinding: `keyBindings` in `settings.json` replaces a command's default keys. A key string must be
@@ -398,29 +470,40 @@ bump, run `bun test tests/opentui` and update the notes.
   unknown id, a string that is not one key, or a key that another command of the same layer has
   drops that command's whole entry, and its defaults stay. Two entries can swap keys. Each dropped
   entry is a warn line, `tui.key-binding-unknown-command`, `tui.key-binding-not-a-key` or
-  `tui.key-binding-clash`, with `command` (and `other` for a clash): ids only, no key string. The
+  `tui.key-binding-clash`, with `command` (and `other` for a clash): ids only, no key string. An
+  unknown entry whose name is not a dotted id is logged with no `command`, since it is free text. The
   first one is the notice once the state opens, unless the open left a notice. A `settings.json` that
-  does not read leaves the default keys, logs `tui.error` and shows its message.
+  does not read leaves the default keys; the app state shows and logs its error.
 - `app.quit`: `q`, `ctrl+c`. `app.refresh`: `mod+r`, `ctrl+r`; it runs the state's `refresh()` and
   `repaintAll()`, which resizes the renderer one row smaller and back, so every cell is written
-  again.
-- The footer (`src/tui/commands/footer.tsx`) shows one key per command of the active layers, top layer
+  again (one row taller and back at a height of 1, nothing at a zero size).
+- The footer (`src/tui/commands/footer.tsx`), in the theme's muted text colour, shows one key per command of the active layers, top layer
   first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
 
 ### App state
 
-- `createAppStore({ log })` in `src/tui/state/app-state.ts` is the one state object, outside React:
+- `createAppStore({ log, env })` in `src/tui/state/app-state.ts` is the one state object, outside React:
   `getState()`, `subscribe()` and `actions`. A change replaces the state object, so a component reads
   it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
   `app.getState()` at the moment it runs, never a value from its render.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
   the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`), the notice
-  line (`notice`, one string or `null`; the next one replaces it) and `readOnly`. A later slice is a
+  line (`notice`, one string or `null`; the next one replaces it), `readOnly`, and the look: `theme`
+  (the project's theme, else the user's, else dark) and `icons` (the user's icon set). A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
   land after a later write.
+- The look is read at creation, on `load()` and on `refresh()`, which with no project open reads only
+  the look. A theme name no theme has gives dark and a notice; a settings file that does not read
+  gives the defaults, its message as the notice and a `tui.error` line. A problem is shown and logged
+  once, not again on a refresh while it lasts; when it is gone, its notice clears unless another
+  notice replaced it. With no project open, a refresh is false when the settings file does not read.
+- Components draw with the look through `useColours()` and `useIcons()` from `src/tui/theme.tsx`,
+  never a colour of their own. `LookProvider` reads a `LookStore`: from the first frame it holds
+  `startLook()`, and once the app state opens it follows the state's look (`follow(app)`). A theme
+  change re-renders every component that reads it and hands the renderer the new background.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -444,6 +527,9 @@ bump, run `bun test tests/opentui` and update the notes.
 
 ### TUI tests
 
+- A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
+  `tests/tui/theme.test.tsx` walks a frame's cells: each background and each glyph's colour is a token
+  of the theme.
 - `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
   in-memory clipboard (`memoryClipboard()`: `createClipboard()` over a fake host and terminal), and
   disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
@@ -455,7 +541,7 @@ bump, run `bun test tests/opentui` and update the notes.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
   can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI never
   pushes the Kitty protocol. It passes exactly the `env` it is given. An action runs once the output
-  holds every text in its `after`; `session.outputLength()` marks where it ran. `cellsWritten()`
+  holds every text in its `after`; `session.outputLength()` marks where it ran, and `untilQuiet()` waits for the output to settle. `cellsWritten()`
   follows cursor moves and printed characters to tell which cells a stretch of output writes.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty in `bun test`, each run with its own
   `HACOPA_HOME` inside the test run's. It waits for the word `hacopa` as the first frame: the first

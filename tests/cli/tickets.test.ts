@@ -1,70 +1,20 @@
-import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { COMMANDS } from "../../src/cli/commands.ts";
-import { projectDatabasePath } from "../../src/store/paths.ts";
-import { freshHome, registryOf, workFolder } from "../workspace.ts";
-import { type Result, run as runWith } from "./harness.ts";
-
-interface Place {
-  readonly home: string;
-  readonly cwd: string;
-}
-
-function run(argv: readonly string[], place: Place, stdin?: string | Uint8Array) {
-  return runWith(argv, { ...place, commands: COMMANDS, ...(stdin === undefined ? {} : { stdin }) });
-}
-
-async function newProject(): Promise<Place> {
-  const place = { home: freshHome(), cwd: workFolder() };
-  const result = await run(["init", "--name", "demo"], place);
-  if (result.exitCode !== 0) throw new Error(result.stderr);
-  return place;
-}
-
-function databaseOf(home: string): Database {
-  const [project] = registryOf(home).projects;
-  if (project === undefined) throw new Error("no project");
-  return new Database(projectDatabasePath(project.id, { HACOPA_HOME: home }));
-}
-
-/** One JSON document: a single line that parses. */
-function oneDocument(text: string): unknown {
-  expect(text).toEndWith("\n");
-  expect(text.indexOf("\n")).toBe(text.length - 1);
-  return JSON.parse(text);
-}
-
-function ok(result: Result): unknown {
-  expect({ exitCode: result.exitCode, stderr: result.stderr }).toEqual({ exitCode: 0, stderr: "" });
-  return oneDocument(result.stdout);
-}
-
-const ISO = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
-
-/** Times and etags change on every run, so snapshots hold placeholders. */
-function stable(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stable);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, field]) => {
-      if ((key === "created" || key === "updated") && typeof field === "string") {
-        expect(field).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
-        return [key, "<time>"];
-      }
-      if (key === "etag" && typeof field === "string") {
-        expect(field).toMatch(/^[A-Za-z0-9]{6}$/);
-        return [key, "<etag>"];
-      }
-      return [key, stable(field)];
-    }),
-  );
-}
-
-function stableText(text: string): string {
-  return text.replace(ISO, "<time>").replace(/^etag {6}[A-Za-z0-9]{6}$/gm, "etag      <etag>");
-}
+import {
+  databaseOf,
+  type ErrorRow,
+  expectErrorRow,
+  ISO,
+  loggedText,
+  newerSchemaProject,
+  newProject,
+  noProject,
+  ok,
+  oneDocument,
+  type Place,
+  run,
+  stable,
+  stableText,
+} from "./project-calls.ts";
 
 describe("the JSON contract", () => {
   test("create, show, list, update and delete", async () => {
@@ -266,6 +216,216 @@ describe("the JSON contract", () => {
   });
 });
 
+async function threeTickets(): Promise<Place> {
+  const place = await newProject();
+  for (const title of ["First", "Second", "Third"]) {
+    ok(await run(["ticket", "create", "--title", title, "--json"], place));
+  }
+  return place;
+}
+
+async function listedIds(place: Place): Promise<number[]> {
+  return (ok(await run(["ticket", "list", "--json"], place)) as { id: number }[]).map((t) => t.id);
+}
+
+describe("status, dependencies and moves", () => {
+  test("create with --status and --depends-on", async () => {
+    const place = await threeTickets();
+    const created = await run(
+      [
+        "ticket",
+        "create",
+        "--title",
+        "Fourth",
+        "--status",
+        "in PROGRESS",
+        "--depends-on",
+        "3,1,3",
+        "--json",
+      ],
+      place,
+    );
+    expect(stable(ok(created))).toMatchInlineSnapshot(`
+      {
+        "assignee": null,
+        "category": "started",
+        "created": "<time>",
+        "dependsOn": [
+          1,
+          3,
+        ],
+        "description": null,
+        "etag": "<etag>",
+        "id": 4,
+        "status": "In progress",
+        "tags": [],
+        "title": "Fourth",
+        "updated": "<time>",
+      }
+    `);
+    const none = ok(
+      await run(["ticket", "create", "--title", "F", "--depends-on", "", "--json"], place),
+    );
+    expect(none).toMatchObject({ status: "Todo", dependsOn: [] });
+  });
+
+  test("update --depends-on 2,3, then 2 --depends-on 1 is a cycle with its path", async () => {
+    const place = await threeTickets();
+    const updated = ok(
+      await run(["ticket", "update", "1", "--depends-on", "2,3", "--json"], place),
+    );
+    expect(updated).toMatchObject({ id: 1, dependsOn: [2, 3] });
+    const cycle = await run(["ticket", "update", "2", "--depends-on", "1", "--json"], place);
+    expect([cycle.exitCode, cycle.stdout]).toEqual([1, ""]);
+    expect(oneDocument(cycle.stderr)).toMatchInlineSnapshot(`
+      {
+        "error": {
+          "code": "validation",
+          "details": {
+            "id": 2,
+            "path": [
+              2,
+              1,
+              2,
+            ],
+            "rule": "cycle",
+          },
+          "message": "ticket 2 cannot depend on ticket 1: it would make the cycle 2 -> 1 -> 2",
+        },
+      }
+    `);
+    expect(ok(await run(["ticket", "show", "2", "--json"], place))).toMatchObject({
+      dependsOn: [],
+    });
+  });
+
+  test("--add-dep and --remove-dep repeat, and every flag of one update is one edit", async () => {
+    const place = await threeTickets();
+    const before = ok(await run(["ticket", "show", "1", "--json"], place)) as { etag: string };
+    const updated = ok(
+      await run(
+        [
+          "ticket",
+          "update",
+          "1",
+          "--depends-on",
+          "2",
+          "--add-dep",
+          "3",
+          "--add-dep",
+          "2",
+          "--status",
+          "done",
+          "--title",
+          "First, done",
+          "--if-etag",
+          before.etag,
+          "--json",
+        ],
+        place,
+      ),
+    ) as { etag: string };
+    expect(stable(updated)).toMatchInlineSnapshot(`
+      {
+        "assignee": null,
+        "category": "complete",
+        "created": "<time>",
+        "dependsOn": [
+          2,
+          3,
+        ],
+        "description": null,
+        "etag": "<etag>",
+        "id": 1,
+        "status": "Done",
+        "tags": [],
+        "title": "First, done",
+        "updated": "<time>",
+      }
+    `);
+    expect(updated.etag).not.toBe(before.etag);
+    expect(ok(await run(["ticket", "show", "1", "--json"], place))).toEqual(updated);
+    const removed = ok(
+      await run(
+        ["ticket", "update", "1", "--remove-dep", "2", "--remove-dep", "9", "--json"],
+        place,
+      ),
+    );
+    expect(removed).toMatchObject({ dependsOn: [3] });
+    const cleared = ok(await run(["ticket", "update", "1", "--depends-on", "", "--json"], place));
+    expect(cleared).toMatchObject({ dependsOn: [] });
+  });
+
+  test("update --status works for every listed status, by name ignoring case", async () => {
+    const place = await threeTickets();
+    const statuses = ok(await run(["status", "list", "--json"], place)) as {
+      name: string;
+      category: string;
+    }[];
+    for (const status of statuses) {
+      for (const name of [status.name, status.name.toUpperCase()]) {
+        const ticket = ok(await run(["ticket", "update", "1", "--status", name, "--json"], place));
+        expect(ticket).toMatchObject({ status: status.name, category: status.category });
+      }
+    }
+    const unknown = await run(["ticket", "update", "1", "--status", "Someday", "--json"], place);
+    expect(unknown.exitCode).toBe(1);
+    expect(oneDocument(unknown.stderr)).toMatchObject({
+      error: {
+        code: "validation",
+        details: { rule: "unknown-status", statuses: statuses.map((s) => s.name) },
+      },
+    });
+  });
+
+  test("move 3 --before 1, --after, --top and --bottom", async () => {
+    const place = await threeTickets();
+    const before = ok(await run(["ticket", "show", "3", "--json"], place));
+    const moved = ok(await run(["ticket", "move", "3", "--before", "1", "--json"], place));
+    expect(moved).toEqual(before);
+    expect(stable(moved)).toMatchInlineSnapshot(`
+      {
+        "assignee": null,
+        "category": "unstarted",
+        "created": "<time>",
+        "dependsOn": [],
+        "description": null,
+        "etag": "<etag>",
+        "id": 3,
+        "status": "Todo",
+        "tags": [],
+        "title": "Third",
+        "updated": "<time>",
+      }
+    `);
+    expect(await listedIds(place)).toEqual([3, 1, 2]);
+    ok(await run(["ticket", "move", "3", "--after", "2", "--json"], place));
+    expect(await listedIds(place)).toEqual([1, 2, 3]);
+    ok(await run(["ticket", "move", "2", "--top", "--json"], place));
+    expect(await listedIds(place)).toEqual([2, 1, 3]);
+    ok(await run(["ticket", "move", "2", "--bottom", "--json"], place));
+    expect(await listedIds(place)).toEqual([1, 3, 2]);
+    ok(await run(["ticket", "move", "2", "--bottom", "--json"], place));
+    expect(await listedIds(place)).toEqual([1, 3, 2]);
+  });
+
+  test("human-readable move", async () => {
+    const place = await threeTickets();
+    const moved = await run(["ticket", "move", "3", "--top"], place);
+    expect(stableText(moved.stdout)).toMatchInlineSnapshot(`
+      "ticket 3: Third
+      status    Todo (unstarted)
+      tags      -
+      assignee  -
+      depends   -
+      created   <time>
+      updated   <time>
+      etag      <etag>
+      "
+    `);
+  });
+});
+
 describe("human-readable output", () => {
   test("show, list, update and delete", async () => {
     const place = await newProject();
@@ -367,17 +527,7 @@ describe("human-readable output", () => {
   });
 });
 
-interface Row {
-  readonly name: string;
-  readonly argv: (etag: string) => string[];
-  readonly code: string;
-  readonly rule?: string;
-  /** The argument `details.argument` names. */
-  readonly argument?: string;
-  readonly stdin?: string | Uint8Array;
-  /** Which project the row runs against. */
-  readonly place?: "none" | "newer-schema";
-}
+type Row = ErrorRow<"none" | "newer-schema">;
 
 const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 const each = (name: string, code: string, place: NonNullable<Row["place"]>): Row[] =>
@@ -386,6 +536,7 @@ const each = (name: string, code: string, place: NonNullable<Row["place"]>): Row
     ["ticket", "show", "1"],
     ["ticket", "list"],
     ["ticket", "update", "1", "--title", "T"],
+    ["ticket", "move", "1", "--top"],
     ["ticket", "delete", "1"],
   ].map((line) => ({
     name: `${line.slice(0, 2).join(" ")}: ${name}`,
@@ -616,6 +767,237 @@ const ERROR_ROWS: readonly Row[] = [
   },
 
   ...each("database stamped by a newer hacopa", "schema-version", "newer-schema"),
+
+  ...[",", "a", "0", "01", "1.5", "2,,1", "1,", ",1", "1, 2", "1;2"].map(
+    (ids): Row => ({
+      name: `create: --depends-on ${JSON.stringify(ids)}`,
+      argv: () => ["ticket", "create", "--title", "T", "--depends-on", ids],
+      code: "usage",
+      flag: "--depends-on",
+    }),
+  ),
+  {
+    name: "create: bad --depends-on with no project",
+    argv: () => ["ticket", "create", "--title", "T", "--depends-on", "x"],
+    code: "usage",
+    flag: "--depends-on",
+    place: "none",
+  },
+  {
+    name: "create: --depends-on given twice",
+    argv: () => ["ticket", "create", "--title", "T", "--depends-on", "1", "--depends-on", "1"],
+    code: "usage",
+    flag: "--depends-on",
+  },
+  {
+    name: "create: --status with no value",
+    argv: () => ["ticket", "create", "--title", "T", "--status"],
+    code: "usage",
+    flag: "--status",
+  },
+  {
+    name: "update: --depends-on of a bad id",
+    argv: () => ["ticket", "update", "1", "--depends-on", "2,abc"],
+    code: "usage",
+    flag: "--depends-on",
+  },
+  {
+    name: "update: --add-dep of two ids",
+    argv: () => ["ticket", "update", "1", "--add-dep", "2,3"],
+    code: "usage",
+    flag: "--add-dep",
+  },
+  {
+    name: "update: --add-dep of a bad id after a good one",
+    argv: () => ["ticket", "update", "1", "--add-dep", "2", "--add-dep", "-2"],
+    code: "usage",
+    flag: "--add-dep",
+  },
+  {
+    name: "update: --remove-dep 0",
+    argv: () => ["ticket", "update", "1", "--remove-dep", "0"],
+    code: "usage",
+    flag: "--remove-dep",
+  },
+  {
+    name: "update: --remove-dep empty",
+    argv: () => ["ticket", "update", "1", "--remove-dep", ""],
+    code: "usage",
+    flag: "--remove-dep",
+  },
+  {
+    name: "update: bad --add-dep with no project",
+    argv: () => ["ticket", "update", "1", "--add-dep", "x"],
+    code: "usage",
+    flag: "--add-dep",
+    place: "none",
+  },
+  {
+    name: "update: --status given twice",
+    argv: () => ["ticket", "update", "1", "--status", "Done", "--status", "Todo"],
+    code: "usage",
+    flag: "--status",
+  },
+  { name: "move: missing id", argv: () => ["ticket", "move", "--top"], code: "usage" },
+  {
+    name: "move: extra argument",
+    argv: () => ["ticket", "move", "1", "2", "--top"],
+    code: "usage",
+    argument: "2",
+  },
+  {
+    name: "move: bad id",
+    argv: () => ["ticket", "move", "abc", "--top"],
+    code: "usage",
+    argument: "id",
+  },
+  {
+    name: "move: bad id with no project",
+    argv: () => ["ticket", "move", "0", "--top"],
+    code: "usage",
+    argument: "id",
+    place: "none",
+  },
+  { name: "move: no place", argv: () => ["ticket", "move", "1"], code: "usage" },
+  {
+    name: "move: no place with no project",
+    argv: () => ["ticket", "move", "1"],
+    code: "usage",
+    place: "none",
+  },
+  {
+    name: "move: --top and --bottom",
+    argv: () => ["ticket", "move", "1", "--top", "--bottom"],
+    code: "usage",
+  },
+  {
+    name: "move: --before and --after",
+    argv: () => ["ticket", "move", "1", "--before", "2", "--after", "2"],
+    code: "usage",
+  },
+  {
+    name: "move: --before and --top",
+    argv: () => ["ticket", "move", "1", "--before", "2", "--top"],
+    code: "usage",
+  },
+  {
+    name: "move: --before a bad id",
+    argv: () => ["ticket", "move", "1", "--before", "abc"],
+    code: "usage",
+    flag: "--before",
+  },
+  {
+    name: "move: --after 0",
+    argv: () => ["ticket", "move", "1", "--after", "0"],
+    code: "usage",
+    flag: "--after",
+  },
+  {
+    name: "move: --before given twice",
+    argv: () => ["ticket", "move", "1", "--before", "2", "--before", "2"],
+    code: "usage",
+    flag: "--before",
+  },
+  {
+    name: "move: --top with a value",
+    argv: () => ["ticket", "move", "1", "--top=yes"],
+    code: "usage",
+    flag: "--top",
+  },
+  {
+    name: "move: unknown flag",
+    argv: () => ["ticket", "move", "1", "--first"],
+    code: "usage",
+    flag: "--first",
+  },
+
+  {
+    name: "move: no such ticket",
+    argv: () => ["ticket", "move", "99", "--top"],
+    code: "not-found",
+  },
+  {
+    name: "update: no such ticket, with --status",
+    argv: () => ["ticket", "update", "99", "--status", "Done"],
+    code: "not-found",
+  },
+
+  {
+    name: "create: unknown status",
+    argv: () => ["ticket", "create", "--title", "T", "--status", "Someday"],
+    code: "validation",
+    rule: "unknown-status",
+  },
+  {
+    name: "create: a dependency that is no ticket",
+    argv: () => ["ticket", "create", "--title", "T", "--depends-on", "1,99"],
+    code: "validation",
+    rule: "unknown-dependency",
+  },
+  {
+    name: "update: unknown status",
+    argv: () => ["ticket", "update", "1", "--status", "Someday"],
+    code: "validation",
+    rule: "unknown-status",
+  },
+  {
+    name: "update: --depends-on a ticket that is no ticket",
+    argv: () => ["ticket", "update", "1", "--depends-on", "99"],
+    code: "validation",
+    rule: "unknown-dependency",
+  },
+  {
+    name: "update: --add-dep a ticket that is no ticket",
+    argv: () => ["ticket", "update", "1", "--add-dep", "99"],
+    code: "validation",
+    rule: "unknown-dependency",
+  },
+  {
+    name: "update: depend on itself",
+    argv: () => ["ticket", "update", "1", "--add-dep", "1"],
+    code: "validation",
+    rule: "self-dependency",
+  },
+  {
+    name: "update: a cycle",
+    argv: () => ["ticket", "update", "1", "--depends-on", "2"],
+    code: "validation",
+    rule: "cycle",
+  },
+  {
+    name: "update: a cycle, with a status change in the same call",
+    argv: () => ["ticket", "update", "1", "--status", "Done", "--add-dep", "2"],
+    code: "validation",
+    rule: "cycle",
+  },
+  {
+    name: "move: --before a ticket that is no ticket",
+    argv: () => ["ticket", "move", "1", "--before", "99"],
+    code: "validation",
+    rule: "unknown-ticket",
+  },
+  {
+    name: "move: --after itself",
+    argv: () => ["ticket", "move", "1", "--after", "1"],
+    code: "validation",
+    rule: "same-ticket",
+  },
+
+  {
+    name: "update: another etag, with --status",
+    argv: (etag) => ["ticket", "update", "1", "--status", "Done", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "update: another etag, with --depends-on",
+    argv: (etag) => ["ticket", "update", "1", "--depends-on", "", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "update: another etag, before the cycle it would make",
+    argv: (etag) => ["ticket", "update", "1", "--add-dep", "2", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
 ];
 
 describe("every error path", () => {
@@ -626,38 +1008,25 @@ describe("every error path", () => {
   beforeAll(async () => {
     project = await newProject();
     ok(await run(["ticket", "create", "--title", "Kept", "--json"], project));
+    ok(
+      await run(["ticket", "create", "--title", "Second", "--depends-on", "1", "--json"], project),
+    );
     etag = (ok(await run(["ticket", "show", "1", "--json"], project)) as { etag: string }).etag;
-    const newer = await newProject();
-    ok(await run(["ticket", "create", "--title", "Kept", "--json"], newer));
-    const db = databaseOf(newer.home);
-    db.run("PRAGMA user_version = 99");
-    db.close();
-    places = { none: { home: project.home, cwd: workFolder() }, "newer-schema": newer };
+    const newer = await newerSchemaProject();
+    places = { none: noProject(project), "newer-schema": newer };
   });
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
     const place = row.place === undefined ? project : places[row.place];
-    const exit = row.code === "usage" ? 2 : 1;
-    const result = await run(["--json", ...row.argv(etag)], place, row.stdin);
-    expect({ exitCode: result.exitCode, stdout: result.stdout }).toEqual({
-      exitCode: exit,
-      stdout: "",
-    });
-    const { error } = oneDocument(result.stderr) as {
-      error: { code: string; message: string; details: { rule?: string; argument?: string } };
-    };
-    expect(error.code).toBe(row.code);
-    if (row.rule !== undefined) expect(error.details.rule).toBe(row.rule);
-    if (row.argument !== undefined) expect(error.details.argument).toBe(row.argument);
-    const human = await run(row.argv(etag), place, row.stdin);
-    expect(human.exitCode).toBe(exit);
-    expect(human.stdout).toBe("");
-    expect(human.stderr).toMatch(/^hacopa: [^\n]+\n$/);
+    await expectErrorRow(row, place, etag);
   });
 
-  test("leave the ticket as it was", async () => {
-    const ticket = ok(await run(["ticket", "show", "1", "--json"], project));
-    expect(ticket).toMatchObject({ title: "Kept", etag });
+  test("leave the tickets as they were", async () => {
+    const tickets = ok(await run(["ticket", "list", "--json"], project));
+    expect(tickets).toMatchObject([
+      { id: 1, title: "Kept", status: "Todo", dependsOn: [], etag },
+      { id: 2, title: "Second", dependsOn: [1] },
+    ]);
   });
 });
 
@@ -712,15 +1081,21 @@ describe("ticket content", () => {
         ["ticket", "show", "ZZMARKER"],
         ["ticket", "update", id, "--title", "ZZMARKER\x07"],
         ["ticket", "update", id, "--if-etag", "ZZMARKER", "--title", "T"],
+        ["ticket", "create", "--title", "T", "--status", "ZZMARKER"],
+        ["ticket", "create", "--title", "T", "--depends-on", "ZZMARKER"],
+        ["ticket", "update", id, "--status", "ZZMARKER"],
+        ["ticket", "update", id, "--depends-on", "ZZMARKER"],
+        ["ticket", "update", id, "--add-dep", "ZZMARKER", "--remove-dep", "ZZMARKER"],
+        ["ticket", "move", "ZZMARKER", "--before", "ZZMARKER"],
+        ["ticket", "move", id, "--after", "ZZMARKER"],
         ["ticket", "delete", id],
       ]) {
         await run([...argv, ...extra], place);
       }
     }
-    const folder = join(place.home, "logs");
-    const files = readdirSync(folder);
-    const logged = files.map((name) => readFileSync(join(folder, name), "utf8")).join("");
+    const logged = loggedText(place.home);
     expect(logged).toContain('"command":"ticket update"');
+    expect(logged).toContain('"command":"ticket move"');
     expect(logged).not.toContain("ZZMARKER");
   });
 
@@ -737,6 +1112,12 @@ describe("ticket content", () => {
       ["ticket", "update", "1", "--title", "T", "--if-etag", "ZZMARKER"],
       ["ticket", "show", "ZZMARKER"],
       ["ticket", "delete", "ZZMARKER"],
+      ["ticket", "create", "--title", "T", "--depends-on", "1,ZZMARKER"],
+      ["ticket", "update", "1", "--depends-on", "ZZMARKER"],
+      ["ticket", "update", "1", "--add-dep", "ZZMARKER"],
+      ["ticket", "update", "1", "--remove-dep", "ZZMARKER"],
+      ["ticket", "move", "ZZMARKER", "--top"],
+      ["ticket", "move", "1", "--before", "ZZMARKER"],
     ]) {
       for (const json of [[], ["--json"]]) {
         const result = await run([...argv, ...json], place);

@@ -47,7 +47,7 @@ export function settingsContract(factory: StoreFactory): void {
       await withNewStore(factory, async (store, project) => {
         const page = await rejectionOf(store.setStartupPage("tickets" as StartupPage));
         expect([page.code, page.details.rule]).toEqual(["validation", "startup-page"]);
-        for (const theme of ["", " ", "a\nb"]) {
+        for (const theme of ["", " ", "a\nb", "nope"]) {
           const refused = await rejectionOf(store.setProjectTheme(theme));
           expect([refused.code, refused.details.rule]).toEqual(["validation", "theme-name"]);
         }

@@ -24,7 +24,8 @@ import {
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
-import { checkThemeName } from "../../core/themes/names.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../../core/tag.ts";
+import { checkStoredThemeName, checkThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
   newEtag,
@@ -45,6 +46,7 @@ import {
   writeTransaction,
 } from "./database.ts";
 import { readStatuses } from "./status-rows.ts";
+import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
   createTicket,
   deleteTicket,
@@ -245,6 +247,18 @@ export class SqliteStore implements Store {
     return moveTicket(this.#db, id, place);
   }
 
+  async listTags(): Promise<TagRecord[]> {
+    return listTags(this.#db);
+  }
+
+  async renameTag(name: string, newName: string, now: number): Promise<TagRename> {
+    return renameTag(this.#db, name, newName, now, this.#random);
+  }
+
+  async deleteTag(name: string, now: number): Promise<TagDeletion> {
+    return deleteTag(this.#db, name, now, this.#random);
+  }
+
   async setStartingStatus(name: string): Promise<StatusRecord> {
     return this.#write(() => {
       const status = addressedStatus(this.#statuses(), name);
@@ -275,7 +289,8 @@ export class SqliteStore implements Store {
     if (startupPage !== undefined && !isStartupPage(startupPage)) {
       throw invalidSetting("startupPage");
     }
-    if (theme !== undefined && !passes(() => checkThemeName(theme))) throw invalidSetting("theme");
+    if (theme !== undefined && !passes(() => checkStoredThemeName(theme)))
+      throw invalidSetting("theme");
     return {
       name,
       ...(startupPage === undefined ? {} : { startupPage }),

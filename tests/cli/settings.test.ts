@@ -629,6 +629,34 @@ describe("settings set --json", () => {
     expect(settingRows(place)).toEqual({ "project-id": place.id, "project-name": "demo" });
   });
 
+  test("a theme that is not in the registry exits 1 with validation and leaves settings.json", async () => {
+    const place = await withProject();
+    await run(["settings", "set", "theme", "light", "--scope", "user"], place);
+    const file = join(place.home, "settings.json");
+    const before = readFileSync(file, "utf8");
+    const argv = ["settings", "set", "theme", "nope", "--scope", "user", "--json"];
+    const refused = await run(argv, place);
+    expect(refused.exitCode).toBe(1);
+    expect(errorOf(refused)).toEqual({
+      code: "validation",
+      message: "theme is one of dark, light",
+      details: { rule: "theme-name", values: ["dark", "light"] },
+    });
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  test("a theme name from a hand edit is shown as it is, and other keys can still be set", async () => {
+    const place = await withProject();
+    writeFileSync(join(place.home, "settings.json"), '{ "theme": "nope" }\n');
+    expect((await snap(place, "settings", "get", "theme", "--scope", "user")).stdout).toEqual({
+      scope: "user",
+      key: "theme",
+      value: "nope",
+      isDefault: false,
+    });
+    expect((await run(["settings", "set", "logLevel", "debug"], place)).exitCode).toBe(0);
+  });
+
   test("refused values fail with validation and name the rule", async () => {
     const place = await withProject();
     const results = [];
@@ -639,6 +667,7 @@ describe("settings set --json", () => {
       ["keyBindings", "{"],
       ["keyBindings", '{"app.quit":"ctrl+q"}'],
       ["theme", " ", "--scope", "user"],
+      ["theme", "nope", "--scope", "user"],
       ["name", "two\nlines", "--scope", "user"],
       ["startupPage", "tickets"],
       ["theme", "a\tb", "--scope", "project"],
@@ -725,8 +754,28 @@ describe("settings set --json", () => {
               "code": "validation",
               "details": {
                 "rule": "theme-name",
+                "values": [
+                  "dark",
+                  "light",
+                ],
               },
-              "message": "a theme name cannot be blank",
+              "message": "theme is one of dark, light",
+            },
+          },
+        },
+        {
+          "exitCode": 1,
+          "stderr": {
+            "error": {
+              "code": "validation",
+              "details": {
+                "rule": "theme-name",
+                "values": [
+                  "dark",
+                  "light",
+                ],
+              },
+              "message": "theme is one of dark, light",
             },
           },
         },
@@ -765,8 +814,12 @@ describe("settings set --json", () => {
               "code": "validation",
               "details": {
                 "rule": "theme-name",
+                "values": [
+                  "dark",
+                  "light",
+                ],
               },
-              "message": "a theme name cannot contain a control character",
+              "message": "theme is one of dark, light",
             },
           },
         },

@@ -3,6 +3,7 @@ import type { ActiveBinding, CommandEntry } from "@opentui/keymap";
 import { useKeymap } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { useLayoutEffect, useMemo, useReducer } from "react";
+import { useColours } from "../theme.tsx";
 import type { AppKeymap } from "./keymap.ts";
 import { LAYER_PRIORITY } from "./layers.tsx";
 import { type LayerId, layerKind } from "./registry.ts";
@@ -79,6 +80,7 @@ function useKeymapVersion(keymap: AppKeymap): number {
 
 export function Footer() {
   const keymap = useKeymap();
+  const colours = useColours();
   const version = useKeymapVersion(keymap);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version stands for the keymap's state.
   const text = useMemo(
@@ -90,7 +92,7 @@ export function Footer() {
   );
   return (
     <box flexShrink={0} height={1}>
-      <text content={text} />
+      <text fg={colours.mutedText} content={text} />
     </box>
   );
 }

@@ -28,7 +28,7 @@ import {
 import { RootFrame } from "../../../src/tui/root-frame.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome } from "../../workspace.ts";
-import type { Mounted } from "../render.ts";
+import { type Mounted, withLook } from "../render.ts";
 
 export interface Harness {
   setup: Mounted;
@@ -80,6 +80,24 @@ function Root({
   );
 }
 
+/** The keymap and the app's commands with their default keys, for a test that draws the root frame. */
+export function WithCommands({ children }: { children?: ReactNode }) {
+  const renderer = useRenderer();
+  const built = useMemo(() => {
+    const keymap = createKeymap(renderer);
+    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings: {}, keymap });
+    const context: CommandContext = { renderer, app: () => undefined, quit: () => {} };
+    return { keymap, registry, context };
+  }, [renderer]);
+  return (
+    <KeymapProvider keymap={built.keymap}>
+      <CommandsProvider registry={built.registry} context={built.context}>
+        {children}
+      </CommandsProvider>
+    </KeymapProvider>
+  );
+}
+
 type Mount = (node: ReactNode, options?: TestRendererOptions) => Promise<Mounted>;
 
 /** The app's keymap, registry and root frame as `runTui` wires them, with spies for quit and refresh. */
@@ -91,7 +109,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   const env = { ...process.env, HACOPA_HOME: home };
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const ran: string[] = [];
-  const store = createAppStore({ log });
+  const store = createAppStore({ log, env });
   const app: AppStore = {
     ...store,
     actions: {
@@ -102,16 +120,16 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       },
     },
   };
-  const bindings = userKeyBindings(env);
+  const keyBindings = userKeyBindings(env);
   const made: Made = {};
   const build = (renderer: CliRenderer) => {
     const keymap = createKeymap(renderer, options.host);
     const registry = createCommandRegistry({
       commands: options.commands ?? APP_COMMANDS,
-      ...bindings,
+      keyBindings,
       keymap,
     });
-    logKeyBindingProblems(log, bindings, registry.problems);
+    logKeyBindingProblems(log, registry.problems);
     const context: CommandContext = {
       renderer,
       app: () => app,
@@ -122,12 +140,15 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
     return { keymap, registry, context };
   };
 
-  const setup = await mount(<Root build={build}>{options.children}</Root>, options.renderer);
+  const setup = await mount(
+    withLook(<Root build={build}>{options.children}</Root>),
+    options.renderer,
+  );
   // useBindings registers its layer in an effect; this frame shows the hints.
   await setup.renderOnce();
   const { keymap, registry } = made;
   if (keymap === undefined || registry === undefined) throw new Error("the root did not render");
-  showKeyBindingNotice(app, keyBindingNotice(bindings, registry.problems));
+  showKeyBindingNotice(app, keyBindingNotice(registry.problems));
   const logLines = () =>
     existsSync(log.file())
       ? readFileSync(log.file(), "utf8")
