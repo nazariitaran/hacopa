@@ -17,7 +17,8 @@ function isBusy(error: unknown): boolean {
   return error.code.startsWith("SQLITE_BUSY") || error.code.startsWith("SQLITE_LOCKED");
 }
 
-function userVersion(db: Database): number {
+/** The database's version stamp. */
+export function userVersion(db: Database): number {
   const row = db.query<{ user_version: number }, []>("PRAGMA user_version").get();
   return row?.user_version ?? 0;
 }

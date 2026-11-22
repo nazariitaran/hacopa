@@ -180,6 +180,27 @@ describe("opening a project database", () => {
     db.close();
   });
 
+  test("an open store sees a stamp another connection writes, and the check reads only that", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    const path = projectDatabasePath(project.id);
+    try {
+      await store.checkSchemaVersion();
+      for (const found of [SCHEMA_VERSION + 1, SCHEMA_VERSION - 1]) {
+        const other = new Database(path);
+        other.run(`PRAGMA user_version = ${found}`);
+        other.close();
+        const files = [path, `${path}-wal`].map(hashOf);
+        const error = await rejectionOf(store.checkSchemaVersion());
+        expect(error.code).toBe("schema-version");
+        expect(error.details).toEqual({ found, expected: SCHEMA_VERSION });
+        expect([path, `${path}-wal`].map(hashOf)).toEqual(files);
+      }
+    } finally {
+      await store.close();
+    }
+  });
+
   test("the version check accepts only the current version", () => {
     expect(() => checkSchemaVersion(SCHEMA_VERSION)).not.toThrow();
     for (const found of [0, SCHEMA_VERSION + 1]) {

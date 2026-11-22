@@ -51,6 +51,14 @@ export function projectContract(factory: StoreFactory): void {
       }
     });
 
+    test("the schema check passes on a project this code created, and again after an open", async () => {
+      const project = await withNewStore(factory, async (store, project) => {
+        await store.checkSchemaVersion();
+        return project;
+      });
+      await withOpenedStore(factory, project.id, (store) => store.checkSchemaVersion());
+    });
+
     test("a rename that changes only the case keeps the new spelling", async () => {
       await withNewStore(factory, async (store) => {
         await store.renameProject("Demo");
