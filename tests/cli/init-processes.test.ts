@@ -66,15 +66,19 @@ describe("the working directory", () => {
     const { main, wt } = repoWithWorktree();
     const env = { ...process.env, HACOPA_HOME: home } as Record<string, string>;
     const before = { main: listTree(main), wt: listTree(wt) };
-    const calls: [string[], string][] = [
-      [["init"], main],
-      [["where"], main],
-      [["where", "--json"], wt],
-      [["project", "list"], main],
-      [["init", "--json"], main],
-      [["logs"], wt],
+    const calls: [argv: string[], cwd: string, exitCode: number, code?: string][] = [
+      [["init"], main, 0],
+      [["where"], main, 0],
+      [["where"], wt, 0],
+      [["project", "list"], main, 0],
+      [["init"], main, 1, "project-exists"],
+      [["logs"], wt, 0],
     ];
-    for (const [argv, cwd] of calls) await hacopa(argv, cwd, env);
+    for (const [argv, cwd, exitCode, code] of calls) {
+      const result = await hacopa([...argv, "--json"], cwd, env);
+      expect([argv, result.exitCode]).toEqual([argv, exitCode]);
+      if (code !== undefined) expect(JSON.parse(result.stderr).error.code).toBe(code);
+    }
     expect(listTree(main)).toEqual(before.main);
     expect(listTree(wt)).toEqual(before.wt);
     expect(git(main, "status", "--porcelain", "--ignored")).toBe("");
