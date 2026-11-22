@@ -1,0 +1,130 @@
+import type { Env } from "./io.ts";
+
+/** `strings` is a repeatable string flag, as in `--tag a --tag b`. */
+export type FlagKind = "boolean" | "string" | "strings";
+
+export interface FlagSpec {
+  /** Without the dashes, as in `depends-on`. */
+  readonly name: string;
+  readonly kind: FlagKind;
+  readonly summary: string;
+  /** The placeholder in help, as in `--title <title>`. */
+  readonly value?: string;
+  readonly required?: boolean;
+  /** Given `-`, the flag's value is all of stdin. */
+  readonly body?: boolean;
+}
+
+export interface ArgSpec {
+  readonly name: string;
+  readonly summary: string;
+}
+
+export interface CommandOutput {
+  /** Printed with `--json`: an object, or an array for a list. */
+  readonly value: object;
+  /** Printed without `--json`. When absent, the value prints as indented JSON. */
+  readonly text?: string;
+}
+
+/** What a handler gets. Flag and argument names are the ones in the command's spec. */
+export interface Call {
+  readonly cwd: string;
+  readonly env: Env;
+  readonly project: string | undefined;
+  readonly debug: boolean;
+  arg(name: string): string;
+  string(name: string): string | undefined;
+  strings(name: string): readonly string[];
+  boolean(name: string): boolean;
+}
+
+export interface CommandSpec {
+  /** The command path, words separated by a space, as in `ticket create`. */
+  readonly name: string;
+  readonly summary: string;
+  /** Every argument is required, in this order. */
+  readonly args?: readonly ArgSpec[];
+  readonly flags?: readonly FlagSpec[];
+  readonly run: (call: Call) => CommandOutput | Promise<CommandOutput>;
+}
+
+export const GLOBAL_FLAGS = [
+  { name: "project", kind: "string", value: "name", summary: "the project to use" },
+  { name: "json", kind: "boolean", summary: "print one JSON document" },
+  { name: "debug", kind: "boolean", summary: "log at the debug level" },
+  { name: "help", kind: "boolean", summary: "show help" },
+  { name: "version", kind: "boolean", summary: "print the version" },
+] as const satisfies readonly FlagSpec[];
+
+export interface Registry {
+  readonly commands: readonly CommandSpec[];
+  find(path: readonly string[]): CommandSpec | undefined;
+  /** True when the path is the start of at least one longer command, as `ticket` is. */
+  isGroup(path: readonly string[]): boolean;
+  under(path: readonly string[]): readonly CommandSpec[];
+}
+
+const WORD = /^[a-z][a-z0-9-]*$/;
+
+function words(name: string): string[] {
+  return name.split(" ");
+}
+
+function startsWith(path: readonly string[], prefix: readonly string[]): boolean {
+  return prefix.every((word, i) => path[i] === word);
+}
+
+function check(commands: readonly CommandSpec[]): void {
+  const globals = new Set<string>(GLOBAL_FLAGS.map((flag) => flag.name));
+  const names = new Set<string>();
+  for (const command of commands) {
+    const where = `command "${command.name}"`;
+    if (!words(command.name).every((word) => WORD.test(word))) {
+      throw new Error(`${where}: each word must match ${WORD}`);
+    }
+    if (names.has(command.name)) throw new Error(`${where} is registered twice`);
+    names.add(command.name);
+    const flags = new Set<string>();
+    for (const flag of command.flags ?? []) {
+      if (!WORD.test(flag.name)) throw new Error(`${where}: the flag "${flag.name}" is malformed`);
+      if (globals.has(flag.name)) throw new Error(`${where}: "--${flag.name}" is a global flag`);
+      if (flags.has(flag.name)) throw new Error(`${where}: "--${flag.name}" is listed twice`);
+      if (flag.body && flag.kind !== "string") {
+        throw new Error(`${where}: the body flag "--${flag.name}" must be a string flag`);
+      }
+      if (flag.required && flag.kind === "boolean") {
+        throw new Error(`${where}: the boolean flag "--${flag.name}" cannot be required`);
+      }
+      flags.add(flag.name);
+    }
+    const args = new Set<string>();
+    for (const arg of command.args ?? []) {
+      if (args.has(arg.name))
+        throw new Error(`${where}: the argument "${arg.name}" is listed twice`);
+      args.add(arg.name);
+    }
+  }
+  for (const command of commands) {
+    for (const other of commands) {
+      if (other !== command && startsWith(words(other.name), words(command.name))) {
+        throw new Error(`command "${command.name}" is also the start of "${other.name}"`);
+      }
+    }
+  }
+}
+
+/** Throws a plain Error on a malformed spec: that is a bug in hacopa, not a usage error. */
+export function createRegistry(commands: readonly CommandSpec[]): Registry {
+  check(commands);
+  const byName = new Map(commands.map((command) => [command.name, command]));
+  const under = (path: readonly string[]) =>
+    commands.filter((command) => startsWith(words(command.name), path));
+  return {
+    commands,
+    find: (path) => byName.get(path.join(" ")),
+    isGroup: (path) =>
+      path.length > 0 && under(path).some((command) => words(command.name).length > path.length),
+    under,
+  };
+}

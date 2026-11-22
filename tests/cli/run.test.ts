@@ -1,0 +1,292 @@
+import { describe, expect, test } from "bun:test";
+import pkg from "../../package.json" with { type: "json" };
+import { encodeJson } from "../../src/cli/output.ts";
+import { run, TEST_COMMANDS } from "./harness.ts";
+
+const ESC = "\x1b";
+const OSC52 = `${ESC}]52;c;aGk=\x07`;
+
+function errorOf(stderr: string): { code: string; message: string; details: object } {
+  const lines = stderr.split("\n").filter((line) => line !== "");
+  expect(lines).toHaveLength(1);
+  return JSON.parse(lines[0] ?? "").error;
+}
+
+describe("version and help", () => {
+  test("--version prints the version and exits 0", async () => {
+    const result = await run(["--version"]);
+    expect(result).toMatchObject({ exitCode: 0, stdout: `${pkg.version}\n`, stderr: "" });
+    expect(result.command).toBe("--version");
+  });
+
+  test("--version --json prints one object", async () => {
+    const result = await run(["--version", "--json"]);
+    expect(JSON.parse(result.stdout)).toEqual({ version: pkg.version });
+  });
+
+  test("--help lists every registered command with its summary", async () => {
+    const result = await run(["--help"]);
+    expect(result.exitCode).toBe(0);
+    for (const command of TEST_COMMANDS) {
+      expect(result.stdout).toMatch(new RegExp(`\\n  ${command.name} +${command.summary}\\n`));
+    }
+    for (const flag of ["--project <name>", "--json", "--debug", "--help", "--version"]) {
+      expect(result.stdout).toContain(`  ${flag}`);
+    }
+  });
+
+  test("no command prints the same help and exits 0", async () => {
+    const [none, help] = await Promise.all([run([]), run(["--help"])]);
+    expect(none).toMatchObject({ exitCode: 0, stdout: help.stdout, stderr: "" });
+  });
+
+  test("a group's help lists only its commands", async () => {
+    const result = await run(["ticket", "--help"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("Usage: hacopa ticket <command> [flags]");
+    expect(result.stdout).toContain("ticket create");
+    expect(result.stdout).toContain("ticket show");
+    expect(result.stdout).not.toContain("status rename");
+  });
+
+  test("a command's help shows its arguments and flags, and skips its checks", async () => {
+    const result = await run(["ticket", "create", "--help"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toStartWith(
+      "Usage: hacopa ticket create --title <title> [--description -] [--note -] [--status <s>] [--tag <tag>]... [--top]\n",
+    );
+    expect(result.stdout).toContain("  --title <title>  the title (required)\n");
+    expect(result.stdout).toContain(`  --description -  the description ("-" reads stdin)\n`);
+    expect(result.stdout).toContain("  --tag <tag>      a tag (repeatable)\n");
+    const rename = await run(["status", "rename", "--help"]);
+    expect(rename.stdout).toStartWith("Usage: hacopa status rename <name> <new name>\n");
+  });
+
+  test("help with --json is one document", async () => {
+    const root = JSON.parse((await run(["--help", "--json"])).stdout);
+    expect(root.commands.map((c: { name: string }) => c.name)).toEqual(
+      TEST_COMMANDS.map((c) => c.name),
+    );
+    const show = JSON.parse((await run(["ticket", "show", "--help", "--json"])).stdout);
+    expect(show).toMatchObject({ command: "ticket show", args: [{ name: "id" }] });
+  });
+});
+
+describe("usage errors", () => {
+  test("an unknown command exits 2 and names the command", async () => {
+    const human = await run(["nope"]);
+    expect(human).toMatchObject({ exitCode: 2, stdout: "" });
+    expect(human.stderr).toBe('hacopa: unknown command "nope"; see "hacopa --help"\n');
+    expect(human.command).toBeUndefined();
+
+    const json = await run(["nope", "--json"]);
+    expect(json).toMatchObject({ exitCode: 2, stdout: "" });
+    expect(errorOf(json.stderr)).toEqual({
+      code: "usage",
+      message: 'unknown command "nope"; see "hacopa --help"',
+      details: { command: "nope" },
+    });
+  });
+
+  test("an unknown flag exits 2 and names the flag", async () => {
+    const result = await run(["--json", "ticket", "show", "1", "--bogus"]);
+    expect(result).toMatchObject({ exitCode: 2, stdout: "" });
+    expect(errorOf(result.stderr)).toMatchObject({
+      code: "usage",
+      message: 'unknown flag "--bogus"; see "hacopa ticket show --help"',
+    });
+  });
+
+  test("a parse error before --json is still reported as JSON", async () => {
+    const result = await run(["--bogus", "--json"]);
+    expect(errorOf(result.stderr).code).toBe("usage");
+  });
+
+  test("a group with no command exits 2", async () => {
+    expect((await run(["ticket"])).exitCode).toBe(2);
+  });
+
+  test("a missing argument exits 2", async () => {
+    const result = await run(["ticket", "show", "--json"]);
+    expect(result.exitCode).toBe(2);
+    expect(errorOf(result.stderr).details).toEqual({ argument: "id" });
+  });
+});
+
+describe("output", () => {
+  test("a command gets its arguments, flags and context", async () => {
+    const create = await run([
+      "ticket",
+      "create",
+      "--title",
+      "First",
+      "--tag",
+      "a",
+      "--tag",
+      "b",
+      "--top",
+      "--json",
+    ]);
+    expect(create.exitCode).toBe(0);
+    expect(create.command).toBe("ticket create");
+    expect(JSON.parse(create.stdout)).toEqual({
+      title: "First",
+      description: null,
+      note: null,
+      status: null,
+      tags: ["a", "b"],
+      top: true,
+    });
+
+    const context = await run(["context", "--project", "demo", "--debug", "--json"]);
+    expect(JSON.parse(context.stdout)).toEqual({
+      cwd: "/work/here",
+      home: process.env.HACOPA_HOME ?? null,
+      project: "demo",
+      debug: true,
+    });
+
+    const rename = await run(["status", "rename", "In progress", "Doing", "--json"]);
+    expect(JSON.parse(rename.stdout)).toEqual({ from: "In progress", to: "Doing" });
+  });
+
+  test("--json writes exactly one document and a newline", async () => {
+    const result = await run(["ticket", "show", "7", "--json"]);
+    expect(result.stdout).toBe('{"id":"7"}\n');
+  });
+
+  test("human output prints the text form", async () => {
+    expect((await run(["ticket", "show", "7"])).stdout).toBe("ticket 7\n");
+  });
+
+  test("without a text form, human output is indented JSON", async () => {
+    const result = await run(["status", "rename", "a", "b"]);
+    expect(result.stdout).toBe('{\n  "from": "a",\n  "to": "b"\n}\n');
+  });
+
+  test("human output holds no escape sequence", async () => {
+    const result = await run(["echo", `before${OSC52}${ESC}[31mred${ESC}[0m\x9b2Jafter`]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("beforeredafter\n");
+    expect(result.stdout).not.toContain(ESC);
+  });
+
+  test("JSON output escapes every control character", async () => {
+    const text = `${OSC52}\x9b2J\x7f\u0085`;
+    const result = await run(["echo", text, "--json"]);
+    expect(result.stdout).toBe('{"text":"\\u001b]52;c;aGk=\\u0007\\u009b2J\\u007f\\u0085"}\n');
+    expect(JSON.parse(result.stdout)).toEqual({ text });
+  });
+
+  test("encodeJson escapes DEL and C1 only inside strings", () => {
+    expect(encodeJson({ "\x9b": ["\x7f", 1, null] })).toBe('{"\\u009b":["\\u007f",1,null]}\n');
+  });
+});
+
+describe("command errors", () => {
+  test("a HacopaError with --json: one object on stderr, nothing on stdout, exit 1", async () => {
+    const result = await run(["fail", "--json"]);
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(errorOf(result.stderr)).toEqual({
+      code: "not-found",
+      message: "no ticket 7",
+      details: { id: 7 },
+    });
+  });
+
+  test("a HacopaError without --json is one readable line", async () => {
+    const result = await run(["fail"]);
+    expect(result).toMatchObject({ exitCode: 1, stdout: "", stderr: "hacopa: no ticket 7\n" });
+  });
+
+  test("any other error is unexpected, exits 1, and leaves its message out", async () => {
+    for (const argv of [["crash"], ["crash", "--json"]]) {
+      const result = await run(argv);
+      expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+      expect(result.stderr).not.toContain("ZZMARKER");
+    }
+    const json = await run(["crash", "--json"]);
+    expect(errorOf(json.stderr).code).toBe("unexpected");
+  });
+
+  test("an error message prints with no escape sequence and on one line", async () => {
+    const result = await run([`no${ESC}[2J\npe`]);
+    expect(result.stderr).toBe('hacopa: unknown command "no pe"; see "hacopa --help"\n');
+  });
+
+  test("a value that cannot become JSON is unexpected and writes nothing to stdout", async () => {
+    const result = await run(["loop", "--json"], {
+      commands: [
+        {
+          name: "loop",
+          summary: "return a value with a cycle",
+          run: () => {
+            const value: { self?: object } = {};
+            value.self = value;
+            return { value };
+          },
+        },
+      ],
+    });
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(errorOf(result.stderr).code).toBe("unexpected");
+  });
+
+  test("a malformed registry is unexpected", async () => {
+    const twice = { name: "init", summary: "", run: () => ({ value: {} }) };
+    const result = await run(["init"], { commands: [twice, twice] });
+    expect(result.exitCode).toBe(1);
+  });
+});
+
+describe("body from stdin", () => {
+  test("a body flag given - reads stdin exactly", async () => {
+    const body = "\uFEFFBody\r\nline 2\n\n";
+    const result = await run(["ticket", "create", "--title", "t", "--description", "-", "--json"], {
+      stdin: body,
+    });
+    expect(JSON.parse(result.stdout).description).toBe(body);
+  });
+
+  test("a body flag given text keeps the text, and stdin is not read", async () => {
+    const result = await run(["ticket", "create", "--title", "t", "--description=-x", "--json"], {
+      stdin: "unused",
+    });
+    expect(JSON.parse(result.stdout).description).toBe("-x");
+  });
+
+  test("a flag that is not a body flag keeps -", async () => {
+    const result = await run(["ticket", "create", "--title", "-", "--json"], { stdin: "unused" });
+    expect(JSON.parse(result.stdout).title).toBe("-");
+  });
+
+  test("two body flags given - are a usage error", async () => {
+    const result = await run(
+      ["ticket", "create", "--title", "t", "--description", "-", "--note", "-", "--json"],
+      { stdin: "x" },
+    );
+    expect(result).toMatchObject({ exitCode: 2, stdout: "" });
+    expect(errorOf(result.stderr)).toMatchObject({
+      code: "usage",
+      details: { flags: ["--description", "--note"] },
+    });
+  });
+
+  test("a body that is not UTF-8 is a validation error", async () => {
+    const result = await run(["ticket", "create", "--title", "t", "--description", "-", "--json"], {
+      stdin: new Uint8Array([0x61, 0xff, 0x62]),
+    });
+    expect(result.exitCode).toBe(1);
+    expect(errorOf(result.stderr)).toMatchObject({
+      code: "validation",
+      details: { rule: "body-utf8" },
+    });
+  });
+});
+
+test("the outcome carries the command, the exit code and the duration", async () => {
+  const result = await run(["ticket", "show", "1"]);
+  expect(result.command).toBe("ticket show");
+  expect(result.exitCode).toBe(0);
+  expect(result.durationMs).toBeGreaterThanOrEqual(0);
+});
