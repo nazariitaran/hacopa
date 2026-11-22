@@ -189,9 +189,20 @@ describe("an uncaught error", () => {
 });
 
 describe("argument values", () => {
+  const crashLines: CommandSpec = {
+    name: "crash-lines",
+    summary: "throw an error whose message spans several lines",
+    run: () => {
+      throw new Error("ZZMARKER one\n    at fake (ZZMARKER.ts:1:1)\nZZMARKER three");
+    },
+  };
+
   test("never reach the log folder, at info and at debug", async () => {
     const home = freshHome();
+    const commands = [...TEST_COMMANDS, crashLines];
     const lines: string[][] = [
+      ["crash"],
+      ["crash-lines"],
       ["echo", "ZZMARKER"],
       ["context", "--project", "ZZMARKER"],
       ["ticket", "create", "--title", "ZZMARKER", "--tag", "ZZMARKER", "--description", "-"],
@@ -201,13 +212,16 @@ describe("argument values", () => {
     ];
     for (const extra of [[], ["--debug"], ["--json"], ["--debug", "--json"]]) {
       for (const line of lines) {
-        await run([...line, ...extra], { home, stdin: "ZZMARKER body" });
+        await run([...line, ...extra], { home, commands, stdin: "ZZMARKER body" });
       }
     }
     await spawn(ENTRY_WITH_TEST_COMMANDS, ["echo", "ZZMARKER", "--debug"], home);
     await spawn(ENTRY_WITH_TEST_COMMANDS, ["context", "--project", "ZZMARKER"], home);
+    await spawn(ENTRY_WITH_TEST_COMMANDS, ["crash", "--project", "ZZMARKER", "--debug"], home);
     const folder = join(home, "logs");
-    expect(logLines(home).filter((line) => line.event === "cli.call")).toHaveLength(26);
+    const logged = logLines(home);
+    expect(logged.filter((line) => line.event === "cli.call")).toHaveLength(35);
+    expect(logged.filter((line) => line.event === "cli.unexpected")).toHaveLength(9);
     for (const name of readdirSync(folder)) {
       expect(readFileSync(join(folder, name)).includes("ZZMARKER")).toBe(false);
     }

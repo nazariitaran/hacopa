@@ -96,6 +96,22 @@ describe("a log line", () => {
     expect(String(line?.stack)).toContain("the ticket changed");
   });
 
+  test("any other error keeps its name and frames, never its message", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    const message = "ZZMARKER one\n    at fake (ZZMARKER.ts:1:1)\nZZMARKER three";
+    logger.logError("cli.failed", new TypeError(message));
+    logger.logError("cli.failed", new Error("ZZMARKER"));
+    const [multiline, single] = lines(logger.file());
+    expect(readFileSync(logger.file(), "utf8")).not.toContain("ZZMARKER");
+    expect(multiline?.code).toBeUndefined();
+    const rows = String(multiline?.stack).split("\n");
+    expect(rows[0]).toBe("TypeError");
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows.slice(1)) expect(row).toMatch(/^\s+at /);
+    expect(String(single?.stack)).toStartWith("Error\n    at ");
+  });
+
   test("captured console output is written as text", () => {
     const folder = tempFolder();
     const logger = createLogger({ folder, front: "tui", clock });

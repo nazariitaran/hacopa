@@ -60,7 +60,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`)
   or a `ProjectId`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
-  `logConsole()` (captured `console.*` output).
+  `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
+  is built from ids; any other error is written as its name and stack frames, never its message.
 - A line that cannot be written is dropped; no log call throws.
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
   never today's file. It does work only if this process created a day's file. The caller runs it

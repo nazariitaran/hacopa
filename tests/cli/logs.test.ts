@@ -65,7 +65,7 @@ describe("hacopa logs", () => {
       new RegExp(
         `^\\S+Z info  tui ${pid} - cli\\.call command=ticket list durationMs=12 exitCode=0\n` +
           `\\S+Z error tui ${pid} - cli\\.unexpected\n` +
-          "  Error: boom\n      at here \\(a\\.ts:1:1\\)\n$",
+          "  Error\n      at here \\(a\\.ts:1:1\\)\n$",
       ),
     );
   });
