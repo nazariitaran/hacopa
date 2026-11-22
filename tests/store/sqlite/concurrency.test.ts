@@ -3,7 +3,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
-import { createProjectDatabase } from "../../../src/store/sqlite/sqlite-store.ts";
+import {
+  createProjectDatabase,
+  openProjectDatabase,
+} from "../../../src/store/sqlite/sqlite-store.ts";
 import { newProject } from "../contract/helpers.ts";
 
 const WORKER = join(import.meta.dir, "worker.ts");
@@ -18,6 +21,7 @@ class Worker {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
+      env: { ...process.env },
     });
     this.#lines = Worker.#split(this.#process.stdout);
   }
@@ -142,6 +146,67 @@ describe("several processes at once", () => {
     const titles = writers.flatMap((_, w) => Array.from({ length: count }, (_, n) => `w${w} ${n}`));
     expect(rows.map((row) => row.title).sort()).toEqual(titles.sort());
     expect(rows.map((row) => row.rank)).toEqual(rows.map((_, n) => String(n).padStart(8, "0")));
+  }, 60_000);
+
+  test(`${PROCESSES} processes create 100 tickets each while a reader lists: ids 1 to 800`, async () => {
+    const project = newProject();
+    await (await createProjectDatabase(project)).close();
+    const count = 100;
+    const creators = Array.from({ length: PROCESSES }, (_, n) =>
+      start(["create-tickets", project.id, `w${n}`, String(count)]),
+    );
+    const reader = start(["list-tickets", project.id]);
+    const everyone = [...creators, reader];
+    expect(await Promise.all(everyone.map((worker) => worker.receive()))).toEqual(
+      Array(PROCESSES + 1).fill("ready"),
+    );
+    for (const worker of everyone) worker.send("go");
+    expect(await Promise.all(creators.map((creator) => creator.receive()))).toEqual(
+      Array(PROCESSES).fill("ok"),
+    );
+    reader.send("stop");
+    expect(await reader.receive()).toMatch(/^ok [1-9]\d*$/);
+    expect(await Promise.all(everyone.map((worker) => worker.exited()))).toEqual(
+      Array(PROCESSES + 1).fill(0),
+    );
+
+    const store = await openProjectDatabase(project.id);
+    try {
+      const tickets = await store.listTickets();
+      const total = PROCESSES * count;
+      expect(tickets.map((t) => t.id)).toEqual(Array.from({ length: total }, (_, n) => n + 1));
+      const titles = creators.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `w${w} ${n}`),
+      );
+      expect(tickets.map((t) => t.title).sort()).toEqual(titles.sort());
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
+  test("two processes update one ticket with the same etag at once: one succeeds, one conflicts", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const updaters = [start(["update-ticket", project.id]), start(["update-ticket", project.id])];
+      expect(await Promise.all(updaters.map((u) => u.receive()))).toEqual(["ready", "ready"]);
+      for (let round = 0; round < 50; round++) {
+        const ticket = await store.createTicket({ title: "race" }, Date.now());
+        for (const [n, updater] of updaters.entries()) {
+          updater.send(`${ticket.id} ${ticket.etag} by-${n}`);
+        }
+        const replies = await Promise.all(updaters.map((u) => u.receive()));
+        const won = replies.filter((reply) => reply.startsWith("ok "));
+        const lost = replies.filter((reply) => reply.startsWith("error conflict "));
+        expect({ round, won: won.length, lost: lost.length }).toEqual({ round, won: 1, lost: 1 });
+        const stored = await store.getTicket(ticket.id);
+        expect(`ok ${stored.etag}`).toBe(won[0] ?? "");
+        expect(stored.title).toBe(`by-${replies.indexOf(won[0] ?? "")}`);
+      }
+      expect(await Promise.all(updaters.map((u) => u.exited()))).toEqual([0, 0]);
+    } finally {
+      await store.close();
+    }
   }, 60_000);
 
   test("a status write looks its name up after another process's rename commits", async () => {

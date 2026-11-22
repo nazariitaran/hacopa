@@ -1,5 +1,5 @@
 import { HacopaError } from "./errors.ts";
-import { checkName } from "./names.ts";
+import { checkName, sameName } from "./names.ts";
 
 export const STATUS_CATEGORIES = ["backlog", "unstarted", "started", "complete"] as const;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -50,7 +50,7 @@ export const DEFAULT_STATUSES: readonly NewStatus[] = [
 
 /** Names are compared ignoring case. */
 export function sameStatusName(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
+  return sameName(a, b);
 }
 
 export function checkStatusName(name: string): void {

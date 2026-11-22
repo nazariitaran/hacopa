@@ -3,6 +3,7 @@ import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import { projectContract } from "./project.ts";
 import { settingsContract } from "./settings.ts";
 import { statusContract } from "./statuses.ts";
+import { ticketContract } from "./tickets.ts";
 
 /** How the contract suite gets stores from a provider. */
 export interface StoreFactory {
@@ -18,5 +19,6 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     projectContract(factory);
     statusContract(factory);
     settingsContract(factory);
+    ticketContract(factory);
   });
 }

@@ -1,0 +1,316 @@
+import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { HacopaError } from "../../core/errors.ts";
+import { compareNames, sameName } from "../../core/names.ts";
+import { rankAfter } from "../../core/rank.ts";
+import { isStatusCategory, namedStatus } from "../../core/status.ts";
+import {
+  changedTags,
+  checkCategoryFilter,
+  checkNewTicket,
+  checkTicketChange,
+  isEtag,
+  isoTime,
+  isTicketId,
+  type NewTicket,
+  newEtag,
+  type RandomBytes,
+  storedAssignee,
+  storedDescription,
+  type TicketChange,
+  type TicketDeletion,
+  type TicketFilter,
+  type TicketRecord,
+  tagSet,
+  ticketConflict,
+  ticketNotFound,
+} from "../../core/ticket.ts";
+import { deleteUnusedTags, writeTransaction } from "./database.ts";
+import { readStatuses } from "./status-rows.ts";
+
+interface TicketRow {
+  id: number;
+  title: string;
+  description: string | null;
+  status: string;
+  category: string;
+  assignee: string | null;
+  created: number;
+  updated: number;
+  etag: string;
+}
+
+const SELECT_TICKETS = `SELECT t.id, t.title, t.description, s.name AS status, s.category,
+  t.assignee, t.created, t.updated, t.etag
+  FROM ticket t JOIN status s ON s.id = t.status_id`;
+
+/** Groups `[ticket id, value]` rows by ticket. */
+function grouped<T>(rows: readonly { ticket_id: number; value: T }[]): Map<number, T[]> {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.ticket_id);
+    if (group === undefined) groups.set(row.ticket_id, [row.value]);
+    else group.push(row.value);
+  }
+  return groups;
+}
+
+const SELECT_TAGS = `SELECT tt.ticket_id, g.name AS value
+  FROM ticket_tag tt JOIN tag g ON g.id = tt.tag_id`;
+const SELECT_DEPENDENCIES = "SELECT ticket_id, depends_on_id AS value FROM ticket_dependency";
+
+/** Each ticket's tags, sorted by name ignoring case. */
+function tagsOf(db: Database, id?: number): Map<number, string[]> {
+  const rows =
+    id === undefined
+      ? db.query<{ ticket_id: number; value: string }, []>(SELECT_TAGS).all()
+      : db
+          .query<{ ticket_id: number; value: string }, [number]>(
+            `${SELECT_TAGS} WHERE tt.ticket_id = ?`,
+          )
+          .all(id);
+  const groups = grouped(rows);
+  for (const tags of groups.values()) tags.sort(compareNames);
+  return groups;
+}
+
+interface TagRow {
+  id: number;
+  name: string;
+}
+
+function readTags(db: Database): TagRow[] {
+  return db.query<TagRow, []>("SELECT id, name FROM tag").all();
+}
+
+function dependenciesOf(db: Database, id?: number): Map<number, number[]> {
+  const rows =
+    id === undefined
+      ? db
+          .query<{ ticket_id: number; value: number }, []>(
+            `${SELECT_DEPENDENCIES} ORDER BY ticket_id, depends_on_id`,
+          )
+          .all()
+      : db
+          .query<{ ticket_id: number; value: number }, [number]>(
+            `${SELECT_DEPENDENCIES} WHERE ticket_id = ? ORDER BY depends_on_id`,
+          )
+          .all(id);
+  return grouped(rows);
+}
+
+function toTicket(
+  row: TicketRow,
+  tags: Map<number, string[]>,
+  dependencies: Map<number, number[]>,
+): TicketRecord {
+  if (!isStatusCategory(row.category)) {
+    throw new HacopaError("unexpected", `ticket ${row.id} has a status of unknown category`, {
+      id: row.id,
+    });
+  }
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    category: row.category,
+    tags: tags.get(row.id) ?? [],
+    assignee: row.assignee,
+    dependsOn: dependencies.get(row.id) ?? [],
+    created: isoTime(row.created),
+    updated: isoTime(row.updated),
+    etag: row.etag,
+  };
+}
+
+function readTicket(db: Database, id: number): TicketRecord {
+  const row = db.query<TicketRow, [number]>(`${SELECT_TICKETS} WHERE t.id = ?`).get(id);
+  if (row === null) throw ticketNotFound(id);
+  return toTicket(row, tagsOf(db, id), dependenciesOf(db, id));
+}
+
+/** Gives the ticket exactly these tags, creating each tag the first time it is used. */
+function setTags(db: Database, id: number, tags: readonly string[]): void {
+  db.run("DELETE FROM ticket_tag WHERE ticket_id = ?", [id]);
+  const insertTag = db.query<{ id: number }, [string]>(
+    "INSERT INTO tag (name) VALUES (?) RETURNING id",
+  );
+  const link = db.query("INSERT OR IGNORE INTO ticket_tag (ticket_id, tag_id) VALUES (?, ?)");
+  const known = readTags(db);
+  for (const name of tags) {
+    let tag = known.find((k) => sameName(k.name, name));
+    if (tag === undefined) {
+      const row = insertTag.get(name);
+      if (row === null) throw new HacopaError("unexpected", "a new tag got no id");
+      tag = { id: row.id, name };
+      known.push(tag);
+    }
+    link.run(id, tag.id);
+  }
+}
+
+function checkedId(id: number): number {
+  if (!isTicketId(id)) throw ticketNotFound(id);
+  return id;
+}
+
+export function createTicket(
+  db: Database,
+  ticket: NewTicket,
+  now: number,
+  random?: RandomBytes,
+): TicketRecord {
+  checkNewTicket(ticket);
+  const tags = tagSet(ticket.tags ?? []);
+  return writeTransaction(db, () => {
+    const statuses = readStatuses(db);
+    const status =
+      ticket.status === undefined
+        ? statuses.find((s) => s.isStarting)
+        : namedStatus(statuses, ticket.status);
+    if (status === undefined) throw new HacopaError("unexpected", "no status is the starting one");
+    const last = db
+      .query<{ rank: string | null }, []>("SELECT max(rank) AS rank FROM ticket")
+      .get();
+    const row = db
+      .query<{ id: number }, SQLQueryBindings[]>(
+        `INSERT INTO ticket (title, description, status_id, assignee, rank, created, updated, etag)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      )
+      .get(
+        ticket.title,
+        storedDescription(ticket.description),
+        status.id,
+        storedAssignee(ticket.assignee),
+        rankAfter(last?.rank ?? null),
+        now,
+        now,
+        newEtag(undefined, random),
+      );
+    if (row === null) throw new HacopaError("unexpected", "a new ticket got no id");
+    setTags(db, row.id, tags);
+    return readTicket(db, row.id);
+  });
+}
+
+export function getTicket(db: Database, id: number): TicketRecord {
+  checkedId(id);
+  return db.transaction(() => readTicket(db, id))();
+}
+
+export function listTickets(db: Database, filter: TicketFilter = {}): TicketRecord[] {
+  const category = filter.category === undefined ? undefined : checkCategoryFilter(filter.category);
+  // One read transaction, so the tickets and their tags come from the same moment.
+  return db.transaction(() => {
+    const where: string[] = [];
+    const params: SQLQueryBindings[] = [];
+    if (filter.status !== undefined) {
+      where.push("t.status_id = ?");
+      params.push(namedStatus(readStatuses(db), filter.status).id);
+    }
+    if (category !== undefined) {
+      where.push("s.category = ?");
+      params.push(category);
+    }
+    if (filter.tag !== undefined) {
+      const name = filter.tag;
+      const tag = readTags(db).find((t) => sameName(t.name, name));
+      if (tag === undefined) return [];
+      where.push(
+        "EXISTS (SELECT 1 FROM ticket_tag tt WHERE tt.ticket_id = t.id AND tt.tag_id = ?)",
+      );
+      params.push(tag.id);
+    }
+    const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
+    const assignee = filter.assignee;
+    const rows = db
+      .query<TicketRow, SQLQueryBindings[]>(`${SELECT_TICKETS} ${clause} ORDER BY t.rank`)
+      .all(...params)
+      .filter(
+        (row) =>
+          assignee === undefined || (row.assignee !== null && sameName(row.assignee, assignee)),
+      );
+    const tags = tagsOf(db);
+    const dependencies = dependenciesOf(db);
+    return rows.map((row) => toTicket(row, tags, dependencies));
+  })();
+}
+
+export function updateTicket(
+  db: Database,
+  id: number,
+  change: TicketChange,
+  now: number,
+  ifEtag?: string,
+  random?: RandomBytes,
+): TicketRecord {
+  checkTicketChange(change);
+  if (ifEtag !== undefined && !isEtag(ifEtag)) {
+    throw new HacopaError("validation", "an etag is 6 letters or digits", { rule: "etag" });
+  }
+  checkedId(id);
+  return writeTransaction(db, () => {
+    const current = db
+      .query<{ etag: string }, [number]>("SELECT etag FROM ticket WHERE id = ?")
+      .get(id);
+    if (current === null) throw ticketNotFound(id);
+    const sets: string[] = [];
+    const params: SQLQueryBindings[] = [];
+    if (change.title !== undefined) {
+      sets.push("title = ?");
+      params.push(change.title);
+    }
+    if (change.description !== undefined) {
+      sets.push("description = ?");
+      params.push(storedDescription(change.description));
+    }
+    if (change.assignee !== undefined) {
+      sets.push("assignee = ?");
+      params.push(storedAssignee(change.assignee));
+    }
+    if (change.status !== undefined) {
+      sets.push("status_id = ?");
+      params.push(namedStatus(readStatuses(db), change.status).id);
+    }
+    const expected = ifEtag ?? current.etag;
+    const updated = db.run(
+      `UPDATE ticket SET ${sets.map((set) => `${set}, `).join("")}etag = ?,
+       updated = max(?, updated + 1) WHERE id = ? AND etag = ?`,
+      [...params, newEtag(current.etag, random), now, id, expected],
+    );
+    if (updated.changes === 0) throw ticketConflict(id, expected, current.etag);
+    const tags = changedTags(tagsOf(db, id).get(id) ?? [], change);
+    if (tags !== undefined) {
+      setTags(db, id, tags);
+      deleteUnusedTags(db);
+    }
+    return readTicket(db, id);
+  });
+}
+
+/**
+ * Deletes the ticket. Each ticket whose `dependsOn` named it loses that dependency, which is an edit,
+ * so it gets a new etag and update time.
+ */
+export function deleteTicket(
+  db: Database,
+  id: number,
+  now: number,
+  random?: RandomBytes,
+): TicketDeletion {
+  checkedId(id);
+  return writeTransaction(db, () => {
+    const deleted = readTicket(db, id);
+    const dependents = db
+      .query<{ id: number; etag: string }, [number, number]>(
+        `SELECT t.id, t.etag FROM ticket_dependency d JOIN ticket t ON t.id = d.ticket_id
+         WHERE d.depends_on_id = ? AND d.ticket_id <> ? ORDER BY t.id`,
+      )
+      .all(id, id);
+    db.run("DELETE FROM ticket WHERE id = ?", [id]);
+    const edit = db.query("UPDATE ticket SET etag = ?, updated = max(?, updated + 1) WHERE id = ?");
+    for (const ticket of dependents) edit.run(newEtag(ticket.etag, random), now, ticket.id);
+    deleteUnusedTags(db);
+    return { deleted, changedTicketIds: dependents.map((t) => t.id) };
+  });
+}

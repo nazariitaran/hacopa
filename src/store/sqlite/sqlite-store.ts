@@ -16,7 +16,6 @@ import {
   checkStatusCategory,
   checkStatusName,
   checkStatusNameFree,
-  isStatusCategory,
   namedStatus,
   reorderedIds,
   type StatusPlace,
@@ -25,35 +24,22 @@ import {
   statusNameTaken,
 } from "../../core/status.ts";
 import { checkThemeName } from "../../core/themes/names.ts";
-import { newEtag } from "../../core/ticket.ts";
+import {
+  type NewTicket,
+  newEtag,
+  type RandomBytes,
+  type TicketChange,
+  type TicketDeletion,
+  type TicketFilter,
+  type TicketRecord,
+} from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
 import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
+import { readStatuses } from "./status-rows.ts";
+import { createTicket, deleteTicket, getTicket, listTickets, updateTicket } from "./tickets.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
-
-interface StatusRow {
-  id: number;
-  name: string;
-  category: string;
-  position: number;
-  is_starting: number;
-  is_fixed: number;
-}
-
-function toStatus(row: StatusRow): StatusRecord {
-  if (!isStatusCategory(row.category)) {
-    throw new HacopaError("unexpected", `status ${row.id} has an unknown category`, { id: row.id });
-  }
-  return {
-    id: row.id,
-    name: row.name,
-    category: row.category,
-    position: row.position,
-    isStarting: row.is_starting === 1,
-    isFixed: row.is_fixed === 1,
-  };
-}
 
 function isUniqueNameViolation(error: unknown): boolean {
   return (
@@ -66,9 +52,12 @@ function isUniqueNameViolation(error: unknown): boolean {
 
 export class SqliteStore implements Store {
   readonly #db: Database;
+  readonly #random: RandomBytes | undefined;
 
-  constructor(db: Database) {
+  /** `random` replaces the etag generator's random bytes, for tests. */
+  constructor(db: Database, random?: RandomBytes) {
     this.#db = db;
+    this.#random = random;
   }
 
   #write<T>(work: () => T): T {
@@ -104,12 +93,7 @@ export class SqliteStore implements Store {
   }
 
   #statuses(): StatusRecord[] {
-    return this.#db
-      .query<StatusRow, []>(
-        "SELECT id, name, category, position, is_starting, is_fixed FROM status ORDER BY position, id",
-      )
-      .all()
-      .map(toStatus);
+    return readStatuses(this.#db);
   }
 
   #status(id: number): StatusRecord {
@@ -180,7 +164,7 @@ export class SqliteStore implements Store {
     });
   }
 
-  async removeStatus(name: string, moveTo?: string): Promise<StatusRemoval> {
+  async removeStatus(name: string, now: number, moveTo?: string): Promise<StatusRemoval> {
     return this.#write(() => {
       const statuses = this.#statuses();
       const removed = addressedStatus(statuses, name);
@@ -190,7 +174,7 @@ export class SqliteStore implements Store {
         moveTo === undefined ? statuses.find((s) => s.isFixed) : namedStatus(statuses, moveTo);
       if (target === undefined) throw new HacopaError("unexpected", "the project has no Backlog");
       checkOtherStatus(removed, target, "move-to");
-      const movedTicketIds = this.#moveTickets(removed.id, target.id);
+      const movedTicketIds = this.#moveTickets(removed.id, target.id, now);
       this.#db.run("DELETE FROM status WHERE id = ?", [removed.id]);
       this.#renumber(this.#statuses().map((s) => s.id));
       return { removed, movedTo: this.#status(target.id), movedTicketIds };
@@ -198,18 +182,44 @@ export class SqliteStore implements Store {
   }
 
   /** A status change is an edit of the ticket, so each moved ticket gets a new etag. */
-  #moveTickets(from: number, to: number): number[] {
+  #moveTickets(from: number, to: number, now: number): number[] {
     const tickets = this.#db
       .query<{ id: number; etag: string }, [number]>(
         "SELECT id, etag FROM ticket WHERE status_id = ? ORDER BY id",
       )
       .all(from);
     const update = this.#db.query(
-      "UPDATE ticket SET status_id = ?, etag = ?, updated = ? WHERE id = ?",
+      "UPDATE ticket SET status_id = ?, etag = ?, updated = max(?, updated + 1) WHERE id = ?",
     );
-    const now = Date.now();
-    for (const ticket of tickets) update.run(to, newEtag(ticket.etag), now, ticket.id);
+    for (const ticket of tickets) {
+      update.run(to, newEtag(ticket.etag, this.#random), now, ticket.id);
+    }
     return tickets.map((t) => t.id);
+  }
+
+  async createTicket(ticket: NewTicket, now: number): Promise<TicketRecord> {
+    return createTicket(this.#db, ticket, now, this.#random);
+  }
+
+  async getTicket(id: number): Promise<TicketRecord> {
+    return getTicket(this.#db, id);
+  }
+
+  async listTickets(filter?: TicketFilter): Promise<TicketRecord[]> {
+    return listTickets(this.#db, filter);
+  }
+
+  async updateTicket(
+    id: number,
+    change: TicketChange,
+    now: number,
+    ifEtag?: string,
+  ): Promise<TicketRecord> {
+    return updateTicket(this.#db, id, change, now, ifEtag, this.#random);
+  }
+
+  async deleteTicket(id: number, now: number): Promise<TicketDeletion> {
+    return deleteTicket(this.#db, id, now, this.#random);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

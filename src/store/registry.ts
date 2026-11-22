@@ -2,6 +2,7 @@ import { Database, SQLiteError } from "bun:sqlite";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { HacopaError } from "../core/errors.ts";
+import { foldName } from "../core/names.ts";
 import { checkProjectName } from "../core/project.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
 import { isProjectId, registryPath } from "./paths.ts";
@@ -38,7 +39,7 @@ const EMPTY: Registry = { projects: [] };
 const TEMP_FILE = /^registry\.json\.\d+\.[0-9a-f]+\.tmp$/;
 
 function nameKey(name: string): string {
-  return name.toLowerCase();
+  return foldName(name);
 }
 
 export function projectById(registry: Registry, id: string): RegistryProject | undefined {
