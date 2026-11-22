@@ -1,0 +1,156 @@
+// Runs a program under a pseudo-terminal (Bun.Terminal) and records every byte it writes, with times.
+
+export interface Chunk {
+  /** Milliseconds since spawn. */
+  t: number;
+  text: string;
+}
+
+export interface PtySession {
+  pid: number;
+  write(data: string): void;
+  kill(signal: NodeJS.Signals): void;
+}
+
+export interface PtyRun {
+  chunks: Chunk[];
+  output: string;
+  exitCode: number | null;
+  signalCode: string | null;
+}
+
+export interface PtyOptions {
+  argv: string[];
+  /** The whole environment of the child; nothing is inherited. */
+  env: Record<string, string>;
+  cwd: string;
+  cols?: number;
+  rows?: number;
+  /**
+   * Answer the Kitty keyboard and device-attribute queries the way a Kitty-protocol terminal does;
+   * without the replies OpenTUI never pushes the Kitty protocol. Cursor-position queries stay
+   * unanswered: a fixed reply would mislead the width probe.
+   */
+  kittyReplies?: boolean;
+  /** Each runs once, `delay` ms after the output first contains `after`. */
+  actions?: { after: string; delay?: number; run: (session: PtySession) => unknown }[];
+  timeoutMs?: number;
+}
+
+const KITTY_REPLIES: [query: string, reply: string][] = [
+  ["\x1b[?u", "\x1b[?0u"],
+  ["\x1b[c", "\x1b[?62;22;52c"],
+  ["\x1b[14t", "\x1b[4;480;800t"],
+];
+
+// Opening a pty fails now and then on macOS ("Failed to open PTY"); a retry gets one.
+async function openTerminal(options: Bun.TerminalOptions): Promise<Bun.Terminal> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return new Bun.Terminal(options);
+    } catch (error) {
+      if (attempt >= 20) throw error;
+      await Bun.sleep(250);
+    }
+  }
+}
+
+export async function runPty(options: PtyOptions): Promise<PtyRun> {
+  const chunks: Chunk[] = [];
+  const decoder = new TextDecoder();
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const waiting = [...(options.actions ?? [])];
+  const answered = KITTY_REPLIES.map(() => 0);
+  let output = "";
+  let spawnedAt = 0;
+  let session: PtySession | undefined;
+
+  const terminal = await openTerminal({
+    cols: options.cols ?? 80,
+    rows: options.rows ?? 24,
+    data(term, data) {
+      const text = decoder.decode(data, { stream: true });
+      chunks.push({ t: performance.now() - spawnedAt, text });
+      output += text;
+      if (options.kittyReplies) {
+        KITTY_REPLIES.forEach(([query, reply], q) => {
+          for (;;) {
+            const at = output.indexOf(query, answered[q]);
+            if (at < 0) break;
+            term.write(reply);
+            answered[q] = at + query.length;
+          }
+        });
+      }
+      for (let i = waiting.length - 1; i >= 0; i--) {
+        const action = waiting[i];
+        if (action === undefined || !output.includes(action.after)) continue;
+        waiting.splice(i, 1);
+        timers.push(
+          setTimeout(() => {
+            if (session !== undefined) void action.run(session);
+          }, action.delay ?? 0),
+        );
+      }
+    },
+  });
+
+  spawnedAt = performance.now();
+  const proc = Bun.spawn(options.argv, { terminal, env: options.env, cwd: options.cwd });
+  session = {
+    pid: proc.pid,
+    write: (data) => terminal.write(data),
+    kill: (signal) => proc.kill(signal),
+  };
+  const killer = setTimeout(() => proc.kill("SIGKILL"), options.timeoutMs ?? 10_000);
+
+  await proc.exited;
+  clearTimeout(killer);
+  for (const timer of timers) clearTimeout(timer);
+  // The last bytes can still be on their way from the pty.
+  await Bun.sleep(50);
+  terminal.close();
+  return {
+    chunks,
+    output,
+    exitCode: proc.exitCode,
+    signalCode: proc.signalCode === null ? null : String(proc.signalCode),
+  };
+}
+
+/** When the output first held `text`, in ms since spawn; NaN if it never did. */
+export function timeOf(run: PtyRun, text: string): number {
+  let output = "";
+  for (const chunk of run.chunks) {
+    output += chunk.text;
+    if (output.includes(text)) return chunk.t;
+  }
+  return Number.NaN;
+}
+
+// CSI, OSC, DCS and APC sequences, then any other escape.
+const SEQUENCE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: it matches terminal control sequences.
+  /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\|\x1b_[^\x1b]*\x1b\\|\x1b[@-_]/g;
+
+export function sequences(text: string): string[] {
+  return [...text.matchAll(SEQUENCE)].map((match) => match[0]);
+}
+
+export function stripSequences(text: string): string {
+  return text.replace(SEQUENCE, "");
+}
+
+export function visible(text: string): string {
+  return JSON.stringify(text)
+    .slice(1, -1)
+    .replace(/\\u001b/g, "\\e")
+    .replace(/\\u0007/g, "\\a");
+}
+
+export function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const upper = sorted[middle] ?? Number.NaN;
+  return sorted.length % 2 === 1 ? upper : ((sorted[middle - 1] ?? Number.NaN) + upper) / 2;
+}
