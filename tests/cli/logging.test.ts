@@ -76,8 +76,8 @@ describe("the call line", () => {
   test("help logs as help, and a command by its path", async () => {
     const home = freshHome();
     await run(["--help"], { home });
-    await run(["ticket", "show", "7"], { home });
-    expect(logLines(home).map((line) => line.command)).toEqual(["help", "ticket show"]);
+    await run(["sample", "show", "7"], { home });
+    expect(logLines(home).map((line) => line.command)).toEqual(["help", "sample show"]);
   });
 
   test("a failed call logs its exit code and error code", async () => {
@@ -206,8 +206,8 @@ describe("argument values", () => {
       ["crash-lines"],
       ["echo", "ZZMARKER"],
       ["context", "--project", "ZZMARKER"],
-      ["ticket", "create", "--title", "ZZMARKER", "--tag", "ZZMARKER", "--description", "-"],
-      ["ticket", "show", "ZZMARKER", "--project=ZZMARKER"],
+      ["sample", "create", "--title", "ZZMARKER", "--tag", "ZZMARKER", "--description", "-"],
+      ["sample", "show", "ZZMARKER", "--project=ZZMARKER"],
       ["ZZMARKER"],
       ["echo", "--ZZMARKER"],
     ];

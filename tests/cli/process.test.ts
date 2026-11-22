@@ -30,7 +30,7 @@ test("a body piped to stdin reaches the command byte for byte", async () => {
   const body = "Body\nline 2\n";
   const result = await spawn(
     ENTRY_WITH_TEST_COMMANDS,
-    ["ticket", "create", "--title", "First", "--description", "-", "--json"],
+    ["sample", "create", "--title", "First", "--description", "-", "--json"],
     body,
   );
   expect(result.exitCode).toBe(0);
