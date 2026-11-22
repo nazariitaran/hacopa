@@ -1,0 +1,116 @@
+import { Database } from "bun:sqlite";
+import { HacopaError } from "../../core/errors.ts";
+import type { ProjectRecord } from "../store.ts";
+import SCHEMA from "./schema.sql" with { type: "text" };
+
+/** Raised by every change to `schema.sql`. */
+export const SCHEMA_VERSION = 1;
+
+const BUSY_TIMEOUT_MS = 5000;
+const OPEN_DEADLINE_MS = 10_000;
+
+function isBusy(error: unknown): boolean {
+  if (!(error instanceof Error) || !("code" in error) || typeof error.code !== "string") {
+    return false;
+  }
+  return error.code.startsWith("SQLITE_BUSY") || error.code.startsWith("SQLITE_LOCKED");
+}
+
+function userVersion(db: Database): number {
+  const row = db.query<{ user_version: number }, []>("PRAGMA user_version").get();
+  return row?.user_version ?? 0;
+}
+
+export function checkSchemaVersion(found: number): void {
+  if (found === SCHEMA_VERSION) return;
+  const versions = `the project database has schema version ${found} and this hacopa reads version ${SCHEMA_VERSION}`;
+  const message =
+    found > SCHEMA_VERSION
+      ? `${versions}; upgrade hacopa to open it`
+      : `${versions}; recreate the project to open it with this hacopa`;
+  throw new HacopaError("schema-version", message, { found, expected: SCHEMA_VERSION });
+}
+
+/**
+ * Opens the file and turns on WAL and foreign keys. The version is checked before anything is
+ * written, so a refused database is left as it was.
+ */
+async function connect(path: string, create: boolean): Promise<Database> {
+  const deadline = Date.now() + OPEN_DEADLINE_MS;
+  for (;;) {
+    let db: Database | undefined;
+    try {
+      db = new Database(path, { create, readwrite: true, strict: true });
+      db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+      const found = userVersion(db);
+      if (!(create && found === 0)) checkSchemaVersion(found);
+      // Several processes switching a brand-new file to WAL at once get SQLITE_BUSY, and the busy
+      // timeout does not cover it, so the whole open is retried.
+      const mode = db.query<{ journal_mode: string }, []>("PRAGMA journal_mode = WAL").get();
+      if (mode?.journal_mode !== "wal") {
+        throw new HacopaError("unexpected", "the project database could not switch to WAL mode");
+      }
+      db.run("PRAGMA foreign_keys = ON");
+      return db;
+    } catch (error) {
+      db?.close();
+      if (!isBusy(error) || Date.now() >= deadline) throw error;
+      await Bun.sleep(5 + Math.random() * 20);
+    }
+  }
+}
+
+/** Runs `work` in a transaction that takes the write lock at its start. Every write goes through it. */
+export function writeTransaction<T>(db: Database, work: () => T): T {
+  return db.transaction(work).immediate();
+}
+
+/**
+ * Deletes every tag that no ticket uses. A write that takes a tag off a ticket, or deletes a ticket,
+ * calls it in the same transaction.
+ */
+export function deleteUnusedTags(db: Database): void {
+  db.run("DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM ticket_tag WHERE tag_id = tag.id)");
+}
+
+/** The keys of the `setting` table. A key with no row has its default. */
+export const SETTING = {
+  projectId: "project-id",
+  projectName: "project-name",
+  startupPage: "startup-page",
+  theme: "theme",
+} as const;
+
+/** Opens an existing project database. */
+export function openDatabaseFile(path: string): Promise<Database> {
+  return connect(path, false);
+}
+
+/**
+ * Creates the database with its schema, its version stamp and the project's id and name in one
+ * transaction. A process that finds the database already made by another one opens it instead.
+ */
+export async function createDatabaseFile(path: string, project: ProjectRecord): Promise<Database> {
+  const db = await connect(path, true);
+  try {
+    writeTransaction(db, () => {
+      const found = userVersion(db);
+      if (found !== 0) {
+        checkSchemaVersion(found);
+        return;
+      }
+      db.run(SCHEMA);
+      db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      db.run("INSERT INTO setting (key, value) VALUES (?, ?), (?, ?)", [
+        SETTING.projectId,
+        project.id,
+        SETTING.projectName,
+        project.name,
+      ]);
+    });
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return db;
+}

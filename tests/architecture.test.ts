@@ -71,6 +71,8 @@ const POLICIES: Record<Layer, LayerPolicy> = {
 };
 
 const SOURCE_GLOB = new Bun.Glob("src/**/*.{ts,tsx,js,jsx,mjs,cjs}");
+/** Files imported as text, such as SQL; they import nothing themselves. */
+const TEXT_GLOB = new Bun.Glob("src/**/*.sql");
 
 function scanTree(base: string): FileMap {
   const files: FileMap = new Map();
@@ -83,6 +85,9 @@ function scanTree(base: string): FileMap {
       .scanImports(code)
       .map((record) => ({ kind: record.kind, specifier: record.path }));
     files.set(path, { path, source, imports });
+  }
+  for (const path of TEXT_GLOB.scanSync({ cwd: base })) {
+    files.set(path, { path, source: readFileSync(join(base, path), "utf8"), imports: [] });
   }
   return files;
 }

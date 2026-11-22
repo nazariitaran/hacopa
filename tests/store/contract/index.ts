@@ -1,0 +1,18 @@
+import { describe } from "bun:test";
+import type { ProjectRecord, Store } from "../../../src/store/store.ts";
+import { projectContract } from "./project.ts";
+
+/** How the contract suite gets stores from a provider. */
+export interface StoreFactory {
+  /** Creates a new project and returns its store. */
+  create(project: ProjectRecord): Promise<Store>;
+  /** Opens an existing project's store again, as another process would. */
+  open(id: string): Promise<Store>;
+}
+
+/** The cases every `Store` provider passes. Each group of methods adds its file here. */
+export function runStoreContract(provider: string, factory: StoreFactory): void {
+  describe(`${provider} store contract`, () => {
+    projectContract(factory);
+  });
+}
