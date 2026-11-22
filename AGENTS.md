@@ -35,7 +35,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `src/core` | pure domain: statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data | nothing outside `core`; no file, database, network or OpenTUI module |
+| `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data | nothing outside `core`; no file, database, network or OpenTUI module |
 | `src/log` | the diagnostic logger | `core` |
 | `src/store` | the async provider interface, the SQLite provider, the registry, settings files, paths | `core` |
 | `src/service` | every mutation; the only caller of `store` | `core`, `store`, `log` |
@@ -48,6 +48,22 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   in `tests/fixtures/architecture/` that break each rule. A new import rule goes there.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
+
+## Logging
+
+- `src/log/logger.ts` is the diagnostic logger, at most 150 lines with no library. The entry point
+  creates it with the log folder (`logFolder()`), the front end and the level.
+- One file per UTC day, `YYYY-MM-DD.jsonl`, mode `0600`, in a folder of mode `0700`. Each line is one
+  JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
+  or `null`), `event`, then the event's fields.
+- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`)
+  or a `ProjectId`. A plain string does not type-check, so content and argument values cannot reach
+  the log through a field. Free text enters only through `logError()` (an error's stack) and
+  `logConsole()` (captured `console.*` output).
+- A line that cannot be written is dropped; no log call throws.
+- `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
+  never today's file. It does work only if this process created a day's file. The caller runs it
+  after its output is written.
 
 ## Other folders
 
