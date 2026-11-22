@@ -1,20 +1,27 @@
-import { afterEach } from "bun:test";
+import { afterAll, afterEach, beforeAll } from "bun:test";
 import type { TestRendererOptions, TestRendererSetup } from "@opentui/core/testing";
+import { extend, getComponentCatalogue, type RenderableConstructor } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { act, type ReactNode } from "react";
 
 export type Setup = TestRendererSetup;
 
 // Call at the top of a test file: every renderer mounted in a test is disposed after it.
-export function useRenderers(): (node: ReactNode, options?: TestRendererOptions) => Promise<Setup> {
+export function renderersPerTest(): (
+  node: ReactNode,
+  options?: TestRendererOptions,
+) => Promise<Setup> {
   const open: Setup[] = [];
 
   afterEach(async () => {
-    const setups = open.splice(0);
-    // The React root unmounts on the renderer's destroy event, which React reports unless it runs in act().
-    await act(async () => {
-      for (const setup of setups) await setup.dispose();
-    });
+    for (const setup of open.splice(0)) {
+      // testRender clears React's act flag when a renderer is destroyed, so a second dispose would warn.
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      // The React root unmounts on the renderer's destroy event, which React reports unless it runs in act().
+      await act(async () => {
+        await setup.dispose();
+      });
+    }
   });
 
   return async (node, options = {}) => {
@@ -23,6 +30,15 @@ export function useRenderers(): (node: ReactNode, options?: TestRendererOptions)
     await setup.renderOnce();
     return setup;
   };
+}
+
+// The component catalogue is shared by every test file in a run, so a file removes what it registers.
+export function extendForFile(components: Record<string, RenderableConstructor>): void {
+  beforeAll(() => extend(components));
+  afterAll(() => {
+    const catalogue = getComponentCatalogue();
+    for (const name of Object.keys(components)) Reflect.deleteProperty(catalogue, name);
+  });
 }
 
 // Runs a state change or an input event inside act(), then draws a frame.
