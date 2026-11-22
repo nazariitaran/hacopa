@@ -1,16 +1,11 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { HacopaError } from "../core/errors.ts";
+import { isProjectId } from "../core/ids.ts";
+
+export { isProjectId, PROJECT_ID_PATTERN } from "../core/ids.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
-
-/** A lower-case UUID version 7, as `Bun.randomUUIDv7()` makes. */
-export const PROJECT_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-export function isProjectId(id: string): boolean {
-  return PROJECT_ID_PATTERN.test(id);
-}
 
 /** An empty `HACOPA_HOME` counts as unset, as an empty XDG variable does. */
 export function dataFolder(env: Env = process.env): string {
