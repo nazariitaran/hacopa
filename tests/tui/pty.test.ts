@@ -9,12 +9,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  cellsWritten,
   type PtyOptions,
   type PtyRun,
   runPty,
   stripSequences,
   textByForeground,
   timeOf,
+  untilQuiet,
 } from "./pty.ts";
 
 const REPO = join(import.meta.dir, "../..");
@@ -161,6 +163,48 @@ describe("start and quit", () => {
   );
 });
 
+describe("refresh", () => {
+  for (const kitty of [true, false]) {
+    const terminal = kitty ? "a Kitty-protocol terminal" : "a terminal that answers no query";
+
+    test(
+      `in ${terminal}, ctrl+r writes every cell of the frame and stays on the alternate screen`,
+      async () => {
+        let from = 0;
+        let to = 0;
+        const run = await runTui({
+          kitty,
+          actions: [
+            {
+              after: [...ready(kitty), "Refresh"],
+              run: async (session) => {
+                await untilQuiet(session);
+                from = session.outputLength();
+                session.write("\x12");
+                await untilQuiet(session, { from });
+                to = session.outputLength();
+                session.write(CTRL_C);
+              },
+            },
+          ],
+        });
+        expect(run.exitCode).toBe(0);
+        const repaint = run.output.slice(from, to);
+        const cells = cellsWritten(repaint, 80);
+        expect(cells.size).toBe(80 * 24);
+        const rows = Array.from({ length: 24 }, (_, row) =>
+          Array.from({ length: 80 }, (_, col) => cells.get(`${row + 1},${col + 1}`)).join(""),
+        );
+        expect(rows[0]).toStartWith("┌─hacopa─");
+        expect(rows[22]).toContain("q Quit  ctrl+r Refresh");
+        expect(repaint).not.toContain("\x1b[?1049l");
+        expect(repaint).not.toContain("\x1b[?1049h");
+      },
+      TIMEOUT,
+    );
+  }
+});
+
 describe("the theme", () => {
   test(
     "with the light theme in settings.json, the first frame is painted on its background, with no white text",
@@ -175,7 +219,7 @@ describe("the theme", () => {
       expect(first).toContain("48;2;251;250;247");
       // OpenTUI fills a box's blank cells with its default white foreground, which a space never shows.
       const runs = textByForeground(run.output);
-      expect(runs.map((piece) => piece.text).join("")).toContain("press ctrl+c to quit");
+      expect(runs.map((piece) => piece.text).join("")).toContain("Refresh");
       const white = runs.filter((piece) => piece.fg === "255;255;255" && piece.text.trim() !== "");
       expect(white).toEqual([]);
     },

@@ -383,6 +383,30 @@ const appStateWaitsForNothing: Rule = {
   },
 };
 
+/** The keymap is the one key dispatcher; a raw key listener belongs to commands or a widget. */
+const KEY_LISTENER_FOLDERS = ["src/tui/commands/", "src/tui/widgets/"];
+
+const keyListenersStayInCommands: Rule = {
+  name: "useKeyboard only in commands and widgets",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (!/\.[jt]sx?$/.test(file.path)) continue;
+      if (KEY_LISTENER_FOLDERS.some((folder) => file.path.startsWith(folder))) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      // Transpiling drops comments, so a comment that names it passes.
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source);
+      if (!/\buseKeyboard\b/.test(code)) continue;
+      violations.push({
+        rule: this.name,
+        file: file.path,
+        message: "uses useKeyboard; keys reach the app through the keymap's command layers",
+      });
+    }
+    return violations;
+  },
+};
+
 const THEMES = "src/core/themes/";
 
 /** OpenTUI's colour names, which `fg`, `bg` and the `*Color` props take as well as hex. */
@@ -430,6 +454,7 @@ const RULES: Rule[] = [
   storeStaysInService,
   appStateHasNoUi,
   appStateWaitsForNothing,
+  keyListenersStayInCommands,
   colourLiteralsInThemes,
 ];
 
@@ -537,6 +562,15 @@ describe("fixtures", () => {
       `src/tui/state/later.ts uses "node:timers/promises"; ${rule}`,
       `src/tui/state/poll.ts uses setInterval; ${rule}`,
       `src/tui/state/sleep.ts uses Bun.sleep; ${rule}`,
+    ]);
+  });
+
+  test("useKeyboard outside commands and widgets, an aliased one included", () => {
+    const rule =
+      "uses useKeyboard; keys reach the app through the keymap's command layers [useKeyboard only in commands and widgets]";
+    expect(checkAll(scanTree(join(FIXTURES, "use-keyboard-outside-commands"))).sort()).toEqual([
+      `src/tui/root-frame.tsx ${rule}`,
+      `src/tui/screens/board.tsx ${rule}`,
     ]);
   });
 

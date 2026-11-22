@@ -1,0 +1,61 @@
+import type { KeyBindings } from "../../core/settings.ts";
+import { commandName, type Logger } from "../../log/logger.ts";
+import { userSettings } from "../../service/user-settings.ts";
+import type { AppStore } from "../state/app-state.ts";
+import { isCommandId, type KeyBindingProblem } from "./registry.ts";
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** The user's key bindings; none when `settings.json` does not read, which the app state shows. */
+export function userKeyBindings(env: Env): KeyBindings {
+  try {
+    return userSettings(env).keyBindings;
+  } catch {
+    return {};
+  }
+}
+
+function describe(problem: KeyBindingProblem): string {
+  switch (problem.rule) {
+    case "unknown-command":
+      return `keyBindings: there is no command ${problem.command}`;
+    case "not-a-key":
+      return `keyBindings: "${problem.key}" for ${problem.command} is not a key; ${problem.command} keeps its keys`;
+    case "clash":
+      return `keyBindings: ${problem.key} for ${problem.command} is ${problem.other}'s key too; ${problem.command} keeps its keys`;
+  }
+}
+
+/** The first problem, with how many more the log holds. */
+export function keyBindingNotice(problems: readonly KeyBindingProblem[]): string | null {
+  const [first] = problems;
+  if (first === undefined) return null;
+  const more = problems.length - 1;
+  return more === 0 ? describe(first) : `${describe(first)} (${more} more in the log)`;
+}
+
+/** One warn line per problem, naming the command ids, with the rule in the event; never a key. */
+export function logKeyBindingProblems(log: Logger, problems: readonly KeyBindingProblem[]): void {
+  for (const problem of problems) {
+    switch (problem.rule) {
+      case "unknown-command":
+        // The key is free text from the file; only an id's form goes in the log.
+        log.warn(
+          "tui.key-binding-unknown-command",
+          isCommandId(problem.command) ? { command: commandName(problem.command) } : {},
+        );
+        break;
+      case "not-a-key":
+        log.warn("tui.key-binding-not-a-key", { command: problem.command });
+        break;
+      case "clash":
+        log.warn("tui.key-binding-clash", { command: problem.command, other: problem.other });
+        break;
+    }
+  }
+}
+
+/** Shows the key bindings' notice, unless opening the project left one of its own. */
+export function showKeyBindingNotice(app: AppStore, notice: string | null): void {
+  if (notice !== null && app.getState().notice === null) app.actions.showNotice(notice);
+}
