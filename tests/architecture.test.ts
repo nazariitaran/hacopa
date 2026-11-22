@@ -329,7 +329,11 @@ const appStateHasNoUi: Rule = {
       if (!file.path.startsWith(APP_STATE)) continue;
       for (const { specifier } of file.imports) {
         const target = resolve(files, file.path, specifier);
-        if (target.kind === "package" && matchesPackage(target.name, UI_PACKAGES)) {
+        const ui = target.kind === "package" && matchesPackage(target.name, UI_PACKAGES);
+        // Another tui module may load OpenTUI or React itself.
+        const tui =
+          target.kind === "file" && target.layer === "tui" && !target.path.startsWith(APP_STATE);
+        if (ui || tui) {
           violations.push({
             rule: this.name,
             file: file.path,
@@ -342,10 +346,11 @@ const appStateHasNoUi: Rule = {
   },
 };
 
-const TIMER_MODULES = ["node:timers", "node:timers/promises"];
-/** Calls that start a timer or a file watcher. */
+/** The state reaches files only through service, so no file module can start a watcher. */
+const STATE_BANNED_MODULES = ["node:timers", "node:timers/promises", "node:fs", "node:fs/promises"];
+/** Names that start a timer, called or passed on; `watch` only as a call, since it is a common word. */
 const TIMER_OR_WATCHER =
-  /\b(setTimeout|setInterval|setImmediate|watch|watchFile)\s*\(|\bBun\s*\.\s*sleep(Sync)?\b/;
+  /\b(setTimeout|setInterval|setImmediate|watchFile)\b|\bwatch\s*\(|\bBun\s*\.\s*sleep(Sync)?\b/g;
 
 const appStateWaitsForNothing: Rule = {
   name: "app state has no timer or watcher",
@@ -353,20 +358,24 @@ const appStateWaitsForNothing: Rule = {
     const violations: Violation[] = [];
     for (const file of files.values()) {
       if (!file.path.startsWith(APP_STATE)) continue;
+      const found = new Set<string>();
+      for (const { specifier } of file.imports) {
+        const target = resolve(files, file.path, specifier);
+        if (target.kind === "builtin" && STATE_BANNED_MODULES.includes(target.name)) {
+          found.add(`"${specifier}"`);
+        }
+      }
       const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
       // Transpiling drops comments, so a comment that names a timer passes.
       const code = new Bun.Transpiler({ loader }).transformSync(file.source);
-      const found = code.match(TIMER_OR_WATCHER)?.[0];
-      const imported = file.imports.find(({ specifier }) => {
-        const target = resolve(files, file.path, specifier);
-        return target.kind === "builtin" && TIMER_MODULES.includes(target.name);
-      });
-      const what = found ?? (imported === undefined ? undefined : `"${imported.specifier}"`);
-      if (what !== undefined) {
+      for (const [match] of code.matchAll(TIMER_OR_WATCHER)) {
+        found.add(match.replace(/\s*\($/, "").replace(/\s/g, ""));
+      }
+      for (const what of found) {
         violations.push({
           rule: this.name,
           file: file.path,
-          message: `uses ${what.replace(/\s*\($/, "")}; the state changes only through its actions`,
+          message: `uses ${what}; the state changes only through its actions`,
         });
       }
     }
@@ -470,19 +479,24 @@ describe("fixtures", () => {
     ]);
   });
 
-  test("OpenTUI and React imports in the app state, a type-only one included", () => {
-    expect(checkAll(scanTree(join(FIXTURES, "ui-in-app-state")))).toEqual([
+  test("OpenTUI, React and other tui imports in the app state, a type-only one included", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "ui-in-app-state"))).sort()).toEqual([
       'src/tui/state/app-state.ts imports "@opentui/core"; the app state runs without a renderer [app state has no UI]',
       'src/tui/state/app-state.ts imports "react"; the app state runs without a renderer [app state has no UI]',
+      'src/tui/state/frame.ts imports "../root-frame.tsx"; the app state runs without a renderer [app state has no UI]',
     ]);
   });
 
-  test("a timer, a file watcher, a sleep and the timers module in the app state", () => {
+  test("timers, an alias of one, a file watcher, a sleep, and the timers and file modules in the app state", () => {
+    const rule = "the state changes only through its actions [app state has no timer or watcher]";
     expect(checkAll(scanTree(join(FIXTURES, "timer-in-app-state"))).sort()).toEqual([
-      "src/tui/state/follow.ts uses watch; the state changes only through its actions [app state has no timer or watcher]",
-      'src/tui/state/later.ts uses "node:timers/promises"; the state changes only through its actions [app state has no timer or watcher]',
-      "src/tui/state/poll.ts uses setInterval; the state changes only through its actions [app state has no timer or watcher]",
-      "src/tui/state/sleep.ts uses Bun.sleep; the state changes only through its actions [app state has no timer or watcher]",
+      `src/tui/state/alias.ts uses setTimeout; ${rule}`,
+      `src/tui/state/files.ts uses "node:fs/promises"; ${rule}`,
+      `src/tui/state/follow.ts uses "node:fs"; ${rule}`,
+      `src/tui/state/follow.ts uses watch; ${rule}`,
+      `src/tui/state/later.ts uses "node:timers/promises"; ${rule}`,
+      `src/tui/state/poll.ts uses setInterval; ${rule}`,
+      `src/tui/state/sleep.ts uses Bun.sleep; ${rule}`,
     ]);
   });
 
