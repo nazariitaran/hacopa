@@ -14,14 +14,8 @@ import {
   type UserSettingKey,
   userSettingFromText,
 } from "../core/settings.ts";
-import {
-  getProjectSetting,
-  getUserSetting,
-  listProjectSettings,
-  listUserSettings,
-  setProjectSetting,
-  setUserSetting,
-} from "../service/settings.ts";
+import { getProjectSetting, listProjectSettings, setProjectSetting } from "../service/settings.ts";
+import { getUserSetting, listUserSettings, setUserSetting } from "../service/user-settings.ts";
 import { usageError } from "./args.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 

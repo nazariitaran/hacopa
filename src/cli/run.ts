@@ -122,7 +122,7 @@ async function configuredLevel(parsed: Parsed, io: CliIo): Promise<Configured> {
     return { level: "info" };
   }
   try {
-    return { level: (await import("../service/settings.ts")).userLogLevel(io.env) };
+    return { level: (await import("../service/user-settings.ts")).userLogLevel(io.env) };
   } catch (error) {
     return { level: "info", error };
   }

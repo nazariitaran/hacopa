@@ -143,6 +143,45 @@ export function sequences(text: string): string[] {
   return [...text.matchAll(SEQUENCE)].map((match) => match[0]);
 }
 
+/** A foreground after an SGR parameter list, from the one before it; `null` is the default. */
+function foregroundAfter(params: string, current: string | null): string | null {
+  const parts = params === "" ? ["0"] : params.split(";");
+  let fg = current;
+  for (let i = 0; i < parts.length; i++) {
+    const code = Number(parts[i]);
+    if (code === 0 || code === 39) fg = null;
+    else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = `ansi ${code}`;
+    else if (code === 38 && parts[i + 1] === "2") {
+      fg = parts.slice(i + 2, i + 5).join(";");
+      i += 4;
+    } else if (code === 38 && parts[i + 1] === "5") {
+      fg = `palette ${parts[i + 2]}`;
+      i += 2;
+    } else if (code === 48) {
+      i += parts[i + 1] === "2" ? 4 : 2;
+    }
+  }
+  return fg;
+}
+
+/** The text the output prints, each run with the foreground that SGR sequences left active. */
+export function textByForeground(output: string): { fg: string | null; text: string }[] {
+  const runs: { fg: string | null; text: string }[] = [];
+  let fg: string | null = null;
+  let at = 0;
+  for (const match of output.matchAll(SEQUENCE)) {
+    const text = output.slice(at, match.index);
+    if (text !== "") runs.push({ fg, text });
+    const params = match[0].slice(2, -1);
+    if (match[0].startsWith("\x1b[") && match[0].endsWith("m") && /^[\d;]*$/.test(params)) {
+      fg = foregroundAfter(params, fg);
+    }
+    at = match.index + match[0].length;
+  }
+  if (at < output.length) runs.push({ fg, text: output.slice(at) });
+  return runs;
+}
+
 export function stripSequences(text: string): string {
   return text.replace(SEQUENCE, "");
 }

@@ -23,8 +23,14 @@ export async function closeHandles(): Promise<void> {
   for (const handle of open.splice(0)) await handle.close();
 }
 
-/** A registered project with `tickets` tickets in a data folder of its own, loaded into a new state. */
-export async function loadedApp(tickets = 3): Promise<LoadedApp> {
+/**
+ * A registered project with `tickets` tickets in a data folder of its own, loaded into a new state.
+ * `prepare` runs before the state is created, with the project open.
+ */
+export async function loadedApp(
+  tickets = 3,
+  prepare: (handle: ProjectHandle, env: TicketFixture["env"]) => unknown = () => {},
+): Promise<LoadedApp> {
   const home = freshHome();
   const fixture = await buildTicketFixture({ home, tickets, name: "demo" });
   const handle = await openProject(
@@ -32,8 +38,9 @@ export async function loadedApp(tickets = 3): Promise<LoadedApp> {
     fixture.env,
   );
   open.push(handle);
+  await prepare(handle, fixture.env);
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
-  const app = createAppStore({ log });
+  const app = createAppStore({ log, env: fixture.env });
   if (!(await app.actions.load(handle))) throw new Error("the fixture project did not load");
   const logText = () => (existsSync(log.file()) ? readFileSync(log.file(), "utf8") : "");
   return { app, handle, fixture, log, logText };

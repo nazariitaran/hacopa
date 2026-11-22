@@ -25,7 +25,7 @@ import {
   statusNameTaken,
 } from "../../core/status.ts";
 import type { TagDeletion, TagRecord, TagRename } from "../../core/tag.ts";
-import { checkThemeName } from "../../core/themes/names.ts";
+import { checkStoredThemeName, checkThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
   newEtag,
@@ -289,7 +289,8 @@ export class SqliteStore implements Store {
     if (startupPage !== undefined && !isStartupPage(startupPage)) {
       throw invalidSetting("startupPage");
     }
-    if (theme !== undefined && !passes(() => checkThemeName(theme))) throw invalidSetting("theme");
+    if (theme !== undefined && !passes(() => checkStoredThemeName(theme)))
+      throw invalidSetting("theme");
     return {
       name,
       ...(startupPage === undefined ? {} : { startupPage }),
