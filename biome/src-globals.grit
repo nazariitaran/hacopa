@@ -1,0 +1,11 @@
+language js
+
+or {
+  `Bun.serve`,
+  `Bun.connect`,
+  `globalThis.fetch`,
+  `globalThis.WebSocket`,
+  `globalThis.Function`
+} as $use where {
+  register_diagnostic(span=$use, message="Not allowed in src/: hacopa runs no code from strings and opens no network connection.")
+}
