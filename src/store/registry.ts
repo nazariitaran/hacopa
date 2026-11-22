@@ -1,22 +1,10 @@
 import { Database, SQLiteError } from "bun:sqlite";
-import { randomBytes } from "node:crypto";
-import {
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { HacopaError } from "../core/errors.ts";
 import { foldName } from "../core/names.ts";
 import { checkProjectName } from "../core/project.ts";
+import { writeFileAtomically } from "./atomic-file.ts";
 import { isProjectId, registryPath } from "./paths.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -265,20 +253,7 @@ function writeFile(path: string, registry: Registry): void {
   const text = `${JSON.stringify(file, null, 2)}\n`;
   // Only a lock holder writes, so any temporary file present was left by a writer that died.
   removeLeftoverTemps(path);
-  const temp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
-  try {
-    const fd = openSync(temp, "wx");
-    try {
-      writeFileSync(fd, text);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(temp, path);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    throw error;
-  }
+  writeFileAtomically(path, text);
 }
 
 const held = new Set<string>();

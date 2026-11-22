@@ -1,13 +1,14 @@
-// The process entry with the test commands, killed by SIGKILL where it would replace registry.json:
-// a crash after the project's database exists and before the registry names it.
+// The process entry with the test commands, killed by SIGKILL where it would rename a file into
+// place. A call that writes the registry last dies after its other writes and before the registry
+// changes.
 import { readFileSync } from "node:fs";
 
 const WRITE = "renameSync(temp, path);";
 
 Bun.plugin({
-  name: "crash-before-registry-write",
+  name: "crash-before-atomic-rename",
   setup(build) {
-    build.onLoad({ filter: /src\/store\/registry\.ts$/ }, ({ path }) => {
+    build.onLoad({ filter: /src\/store\/atomic-file\.ts$/ }, ({ path }) => {
       const source = readFileSync(path, "utf8");
       if (!source.includes(WRITE)) throw new Error(`${path} no longer has ${WRITE}`);
       return {

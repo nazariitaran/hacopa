@@ -1,3 +1,5 @@
+import type { StartupPage } from "../core/project.ts";
+import type { StoredProjectSettings } from "../core/settings.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 import type {
   NewTicket,
@@ -71,6 +73,12 @@ export interface Store {
    * named it gets a new etag and is updated at `now`, as an update sets the time.
    */
   deleteTicket(id: number, now: number): Promise<TicketDeletion>;
+
+  // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
+  // default applies. A write changes its own row and reads no other.
+  getProjectSettings(): Promise<StoredProjectSettings>;
+  setStartupPage(page: StartupPage | undefined): Promise<void>;
+  setProjectTheme(theme: string | undefined): Promise<void>;
 
   close(): Promise<void>;
 }
