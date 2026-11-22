@@ -1,0 +1,177 @@
+import { describe, expect, test } from "bun:test";
+import { HacopaError } from "../../src/core/errors.ts";
+import { ICON_NAMES, ICON_SETS, ICONS } from "../../src/core/icons.ts";
+import { STATUS_CATEGORIES } from "../../src/core/status.ts";
+import { checkContrast, contrastRatio, measureContrast } from "../../src/core/themes/contrast.ts";
+import { DARK } from "../../src/core/themes/dark.ts";
+import { LIGHT } from "../../src/core/themes/light.ts";
+import {
+  appliedTheme,
+  checkStoredThemeName,
+  checkThemeName,
+  DEFAULT_THEME,
+} from "../../src/core/themes/names.ts";
+import { findTheme, THEME_NAMES, THEMES } from "../../src/core/themes/registry.ts";
+import { COLOUR_TOKENS, defineTheme, STATUS_TOKENS } from "../../src/core/themes/tokens.ts";
+
+function refusal(work: () => unknown): HacopaError {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof HacopaError) return error;
+    throw error;
+  }
+  throw new Error("expected a HacopaError");
+}
+
+describe("the theme registry", () => {
+  test("holds dark and light, marked dark and light; dark is the default", () => {
+    expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
+      ["dark", "dark"],
+      ["light", "light"],
+    ]);
+    expect(findTheme("light")).toBe(LIGHT);
+    expect(findTheme("nope")).toBeUndefined();
+    expect(DEFAULT_THEME).toBe("dark");
+  });
+
+  test("a theme name being set is one of the registry's", () => {
+    expect(() => checkThemeName("light")).not.toThrow();
+    for (const name of ["nope", "Dark", "", " "]) {
+      const refused = refusal(() => checkThemeName(name));
+      expect(refused.code).toBe("validation");
+      expect(refused.message).toBe("theme is one of dark, light");
+      expect(refused.details).toEqual({ rule: "theme-name", values: [...THEME_NAMES] });
+    }
+  });
+
+  test("a stored theme name only has to be a name", () => {
+    expect(() => checkStoredThemeName("from-a-newer-hacopa")).not.toThrow();
+    for (const name of ["", " ", "a\nb"]) {
+      expect(refusal(() => checkStoredThemeName(name)).details).toEqual({ rule: "theme-name" });
+    }
+  });
+
+  test("a project theme wins over the user's, and an unset one falls back to it", () => {
+    expect(appliedTheme("light", "dark")).toEqual({ theme: LIGHT });
+    expect(appliedTheme(undefined, "light")).toEqual({ theme: LIGHT });
+    expect(appliedTheme(undefined, undefined)).toEqual({ theme: DARK });
+  });
+
+  test("a name no theme has gives the default theme and the name", () => {
+    expect(appliedTheme("nope", "light")).toEqual({ theme: DARK, unknownName: "nope" });
+  });
+});
+
+describe("each theme", () => {
+  for (const theme of THEMES) {
+    test(`${theme.name} defines every token and nothing else`, () => {
+      expect(Object.keys(theme.colours).sort()).toEqual([...COLOUR_TOKENS].sort());
+      for (const colour of Object.values(theme.colours)) expect(colour).toMatch(/^#[0-9a-f]{6}$/);
+    });
+
+    test(`${theme.name} passes the contrast check`, () => {
+      expect(() => checkContrast(theme)).not.toThrow();
+    });
+
+    test(`${theme.name} has four different status category colours`, () => {
+      const colours = STATUS_CATEGORIES.map((category) => theme.colours[STATUS_TOKENS[category]]);
+      expect(new Set(colours).size).toBe(4);
+    });
+  }
+});
+
+describe("loading a theme", () => {
+  const { focus: _, ...withoutFocus } = DARK.colours;
+
+  test("a theme with a token missing fails, and the error names the token", () => {
+    const refused = refusal(() => defineTheme("broken", "dark", withoutFocus));
+    expect(refused.message).toBe('the theme "broken" has no colour for "focus"');
+    expect(refused.details).toEqual({ rule: "theme-tokens", token: "focus" });
+  });
+
+  test("a key that is no token fails, and the error names it", () => {
+    const refused = refusal(() =>
+      defineTheme("broken", "dark", { ...DARK.colours, link: "#000000" }),
+    );
+    expect(refused.details).toEqual({ rule: "theme-tokens", token: "link" });
+  });
+
+  test("a colour that is not #rrggbb fails, and the error names the token", () => {
+    for (const value of ["#fff", "red", "rgb(0, 0, 0)", 0]) {
+      const refused = refusal(() =>
+        defineTheme("broken", "dark", { ...DARK.colours, text: value }),
+      );
+      expect(refused.details).toEqual({ rule: "theme-tokens", token: "text" });
+    }
+  });
+
+  test("colours are kept lowercase", () => {
+    expect(defineTheme("upper", "dark", { ...DARK.colours, text: "#ABCDEF" }).colours.text).toBe(
+      "#abcdef",
+    );
+  });
+});
+
+describe("the contrast check", () => {
+  test("uses the WCAG contrast ratio", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#ffffff", "#ffffff")).toBe(1);
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+  });
+
+  test("measures text on background, surface and selection at 4.5, the others on background at 3", () => {
+    expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
+      "text/background>=4.5",
+      "text/surface>=4.5",
+      "text/selection>=4.5",
+      "mutedText/background>=3",
+      "accent/background>=3",
+      "focus/background>=3",
+      "error/background>=3",
+      "warning/background>=3",
+      "success/background>=3",
+      "statusBacklog/background>=3",
+      "statusUnstarted/background>=3",
+      "statusStarted/background>=3",
+      "statusComplete/background>=3",
+    ]);
+  });
+
+  test("a muted text too close to the background fails, and the error names the pair", () => {
+    const faint = defineTheme("faint", "dark", { ...DARK.colours, mutedText: "#2a2d34" });
+    const refused = refusal(() => checkContrast(faint));
+    expect(refused.code).toBe("validation");
+    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "background" });
+    expect(refused.message).toStartWith(
+      'the theme "faint": mutedText on background has a contrast of ',
+    );
+  });
+});
+
+describe("icon sets", () => {
+  test("Unicode and Nerd Font, each with every icon", () => {
+    expect(Object.keys(ICONS)).toEqual([...ICON_SETS]);
+    for (const set of ICON_SETS) expect(Object.keys(ICONS[set])).toEqual([...ICON_NAMES]);
+  });
+
+  test("every icon in both sets is one UTF-16 unit and one cell wide", () => {
+    for (const set of ICON_SETS) {
+      for (const name of ICON_NAMES) {
+        const icon = ICONS[set][name];
+        expect({ set, name, length: icon.length, width: Bun.stringWidth(icon) }).toEqual({
+          set,
+          name,
+          length: 1,
+          width: 1,
+        });
+      }
+    }
+  });
+
+  test("the icons of a set are different from each other", () => {
+    for (const set of ICON_SETS) {
+      expect(new Set(Object.values(ICONS[set])).size).toBe(ICON_NAMES.length);
+    }
+  });
+});

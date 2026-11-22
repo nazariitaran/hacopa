@@ -13,7 +13,7 @@ import {
   userSettingsOf,
   withUserSetting,
 } from "../../src/core/settings.ts";
-import { checkThemeName, DEFAULT_THEME, effectiveTheme } from "../../src/core/themes/names.ts";
+import { DEFAULT_THEME, effectiveTheme } from "../../src/core/themes/names.ts";
 
 function refusal(work: () => unknown): HacopaError {
   try {
@@ -31,13 +31,6 @@ describe("the effective theme", () => {
     expect(effectiveTheme(undefined, "monokai")).toBe("monokai");
     expect(effectiveTheme(undefined, undefined)).toBe("dark");
     expect(DEFAULT_THEME).toBe("dark");
-  });
-
-  test("a theme name is not blank and holds no control character", () => {
-    expect(() => checkThemeName("catppuccin-mocha")).not.toThrow();
-    for (const name of ["", " ", "a\nb", "\u001b[31m"]) {
-      expect(refusal(() => checkThemeName(name)).details).toEqual({ rule: "theme-name" });
-    }
   });
 });
 
@@ -81,6 +74,7 @@ describe("user settings", () => {
     expect(withUserSetting(stored, "theme", undefined)).toEqual({ logLevel: "debug" });
     const refusals: [Parameters<typeof withUserSetting>[1], unknown, string][] = [
       ["theme", "", "theme-name"],
+      ["theme", "nope", "theme-name"],
       ["icons", "emoji", "icon-set"],
       ["keyBindings", ["ctrl+q"], "key-bindings"],
       ["keyBindings", { "app.quit": "ctrl+q" }, "key-bindings"],
@@ -95,6 +89,15 @@ describe("user settings", () => {
       const error = refusal(() => withUserSetting(stored, key, value));
       expect([key, error.code, error.details.rule]).toEqual([key, "validation", rule]);
     }
+  });
+
+  test("a set checks the new theme against the registry, a kept one only as a name", () => {
+    const kept = withUserSetting({ theme: "from-a-newer-hacopa" }, "logLevel", "debug");
+    expect(kept).toEqual({ theme: "from-a-newer-hacopa", logLevel: "debug" });
+    expect(refusal(() => withUserSetting(kept, "theme", "nope")).details).toEqual({
+      rule: "theme-name",
+      values: ["dark", "light"],
+    });
   });
 
   test("a key binding named __proto__ is kept as an own key", () => {
@@ -115,6 +118,9 @@ describe("user settings", () => {
     const invalid = refusal(() => checkStoredUserSettings({ logLevel: "loud" }));
     expect(invalid.details).toEqual({ rule: "settings-file", key: "logLevel" });
     expect(invalid.message).toBe('the key "logLevel": logLevel is one of error, warn, info, debug');
+    expect(checkStoredUserSettings({ theme: "nope" })).toEqual({ theme: "nope" });
+    const blankTheme = refusal(() => checkStoredUserSettings({ theme: " " }));
+    expect(blankTheme.details).toEqual({ rule: "settings-file", key: "theme" });
     const unset = refusal(() => checkStoredUserSettings({ name: null }));
     expect(unset.details).toEqual({ rule: "settings-file", key: "name" });
   });
@@ -151,6 +157,7 @@ describe("project settings", () => {
     const refusals: [Parameters<typeof projectSettingFromText>[0], string, string][] = [
       ["startupPage", "tickets", "startup-page"],
       ["theme", "a\tb", "theme-name"],
+      ["theme", "nope", "theme-name"],
       ["name", RESET, "project-name"],
     ];
     for (const [key, text, rule] of refusals) {

@@ -1,4 +1,5 @@
 import { HacopaError, type JsonValue } from "./errors.ts";
+import { ICON_SETS, type IconSet } from "./icons.ts";
 import { LOG_LEVELS, type LogLevel } from "./log-levels.ts";
 import { checkName } from "./names.ts";
 import {
@@ -7,13 +8,10 @@ import {
   DEFAULT_STARTUP_PAGE,
   type StartupPage,
 } from "./project.ts";
-import { checkThemeName, DEFAULT_THEME } from "./themes/names.ts";
+import { checkStoredThemeName, checkThemeName, DEFAULT_THEME } from "./themes/names.ts";
 
 export const SETTING_SCOPES = ["user", "project"] as const;
 export type SettingScope = (typeof SETTING_SCOPES)[number];
-
-export const ICON_SETS = ["unicode", "nerd-font"] as const;
-export type IconSet = (typeof ICON_SETS)[number];
 
 /** A command id and the keys bound to it. */
 export type KeyBindings = { readonly [command: string]: readonly string[] };
@@ -72,7 +70,10 @@ export const RESET = "";
 interface Rule<T> {
   /** The command line's text as the JSON value `check` takes. */
   readonly fromText: (text: string) => unknown;
+  /** The check of a stored value. */
   readonly check: (value: unknown) => T;
+  /** The check of a value being set, when it is stricter than the stored one. */
+  readonly checkNew?: (value: unknown) => T;
 }
 
 const asText = (text: string): unknown => text;
@@ -143,7 +144,11 @@ function checkBoolean(value: unknown): boolean {
 }
 
 const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSettings[K]>> } = {
-  theme: { fromText: asText, check: text("theme", "theme-name", checkThemeName) },
+  theme: {
+    fromText: asText,
+    check: text("theme", "theme-name", checkStoredThemeName),
+    checkNew: text("theme", "theme-name", checkThemeName),
+  },
   icons: { fromText: asText, check: oneOf(ICON_SETS, "icons", "icon-set") },
   keyBindings: { fromText: bindingsFromText, check: checkKeyBindings },
   name: {
@@ -189,8 +194,12 @@ export function withUserSetting(
 ): StoredUserSettings {
   const next: Record<string, unknown> = {};
   for (const known of USER_SETTING_KEYS) {
-    const item = known === key ? value : stored[known];
-    if (item !== undefined) next[known] = USER_RULES[known].check(item);
+    const rule = USER_RULES[known];
+    if (known === key) {
+      if (value !== undefined) next[known] = (rule.checkNew ?? rule.check)(value);
+    } else if (stored[known] !== undefined) {
+      next[known] = rule.check(stored[known]);
+    }
   }
   return next as StoredUserSettings;
 }

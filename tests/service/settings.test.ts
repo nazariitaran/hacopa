@@ -30,12 +30,23 @@ describe("the effective theme", () => {
   test("is the project's theme when it is set, and the user's otherwise", async () => {
     await withHandle(async (handle, env) => {
       expect(await effectiveTheme(handle, env)).toBe("dark");
-      setUserSetting(env, "theme", "monokai");
-      expect(await effectiveTheme(handle, env)).toBe("monokai");
-      await setProjectSetting(handle, { key: "theme", value: "catppuccin-latte" }, env);
-      expect(await effectiveTheme(handle, env)).toBe("catppuccin-latte");
+      setUserSetting(env, "theme", "light");
+      expect(await effectiveTheme(handle, env)).toBe("light");
+      await setProjectSetting(handle, { key: "theme", value: "dark" }, env);
+      expect(await effectiveTheme(handle, env)).toBe("dark");
       await setProjectSetting(handle, { key: "theme", value: undefined }, env);
-      expect(await effectiveTheme(handle, env)).toBe("monokai");
+      expect(await effectiveTheme(handle, env)).toBe("light");
+    });
+  });
+
+  test("a theme that is not in the registry is refused in both scopes", async () => {
+    await withHandle(async (handle, env) => {
+      expect(() => setUserSetting(env, "theme", "nope")).toThrow("theme is one of dark, light");
+      const change = { key: "theme", value: "nope" } as const;
+      await expect(setProjectSetting(handle, change, env)).rejects.toThrow(
+        "theme is one of dark, light",
+      );
+      expect(await effectiveTheme(handle, env)).toBe("dark");
     });
   });
 });

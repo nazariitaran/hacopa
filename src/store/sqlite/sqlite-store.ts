@@ -24,7 +24,7 @@ import {
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
-import { checkThemeName } from "../../core/themes/names.ts";
+import { checkStoredThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
   newEtag,
@@ -275,7 +275,8 @@ export class SqliteStore implements Store {
     if (startupPage !== undefined && !isStartupPage(startupPage)) {
       throw invalidSetting("startupPage");
     }
-    if (theme !== undefined && !passes(() => checkThemeName(theme))) throw invalidSetting("theme");
+    if (theme !== undefined && !passes(() => checkStoredThemeName(theme)))
+      throw invalidSetting("theme");
     return {
       name,
       ...(startupPage === undefined ? {} : { startupPage }),
@@ -307,7 +308,7 @@ export class SqliteStore implements Store {
   }
 
   async setProjectTheme(theme: string | undefined): Promise<void> {
-    if (theme !== undefined) checkThemeName(theme);
+    if (theme !== undefined) checkStoredThemeName(theme);
     this.#putSetting(SETTING.theme, theme);
   }
 

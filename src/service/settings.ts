@@ -15,7 +15,7 @@ import {
   userSettingsOf,
   withUserSetting,
 } from "../core/settings.ts";
-import { effectiveTheme as themeOf } from "../core/themes/names.ts";
+import { checkThemeName, effectiveTheme as themeOf } from "../core/themes/names.ts";
 import { readUserSettings, writeUserSettings } from "../store/settings-file.ts";
 import { storeOf } from "./handle.ts";
 import { type ProjectHandle, renameProject } from "./projects.ts";
@@ -85,6 +85,7 @@ export async function setProjectSetting(
       await store.setStartupPage(change.value);
       return changedProjectSettingEntry(change);
     case "theme":
+      if (change.value !== undefined) checkThemeName(change.value);
       await store.setProjectTheme(change.value);
       return changedProjectSettingEntry(change);
   }
