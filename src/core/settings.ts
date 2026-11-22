@@ -16,11 +16,16 @@ export type SettingScope = (typeof SETTING_SCOPES)[number];
 /** A command id and the keys bound to it. */
 export type KeyBindings = { readonly [command: string]: readonly string[] };
 
+/** Which editing keys the text fields take: the platform's family, or one named. */
+export const EDITING_KEYS = ["platform", "mac", "pc"] as const;
+export type EditingKeys = (typeof EDITING_KEYS)[number];
+
 /** The user settings with the defaults filled in. Your name has no default. */
 export interface UserSettings {
   readonly theme: string;
   readonly icons: IconSet;
   readonly keyBindings: KeyBindings;
+  readonly editingKeys: EditingKeys;
   readonly name: string | undefined;
   readonly logLevel: LogLevel;
   readonly agentIntegration: boolean;
@@ -35,6 +40,7 @@ export const USER_SETTING_DEFAULTS: UserSettings = {
   theme: DEFAULT_THEME,
   icons: "unicode",
   keyBindings: {},
+  editingKeys: "platform",
   name: undefined,
   logLevel: "info",
   agentIntegration: false,
@@ -151,6 +157,7 @@ const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSetting
   },
   icons: { fromText: asText, check: oneOf(ICON_SETS, "icons", "icon-set") },
   keyBindings: { fromText: bindingsFromText, check: checkKeyBindings },
+  editingKeys: { fromText: asText, check: oneOf(EDITING_KEYS, "editingKeys", "editing-keys") },
   name: {
     fromText: asText,
     check: text("name", "user-name", (name) => checkName(name, "user name", "user-name")),
@@ -232,6 +239,7 @@ export function userSettingsOf(stored: StoredUserSettings): UserSettings {
     theme: stored.theme ?? d.theme,
     icons: stored.icons ?? d.icons,
     keyBindings: stored.keyBindings ?? d.keyBindings,
+    editingKeys: stored.editingKeys ?? d.editingKeys,
     name: stored.name ?? d.name,
     logLevel: stored.logLevel ?? d.logLevel,
     agentIntegration: stored.agentIntegration ?? d.agentIntegration,
