@@ -1,0 +1,237 @@
+import { describe, expect, test } from "bun:test";
+import type { ScrollBarRenderable } from "@opentui/core";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { useRef, useState } from "react";
+import {
+  createGalleryFocus,
+  Gallery,
+  type GalleryWidget,
+  HOSTILE_TITLE,
+  WIDGETS,
+} from "../../../scripts/widget-gallery.tsx";
+import { ICONS } from "../../../src/core/icons.ts";
+import { THEMES } from "../../../src/core/themes/registry.ts";
+import { rendererColours } from "../../../src/tui/theme.tsx";
+import { List } from "../../../src/tui/widgets/list.tsx";
+import { type RowKey, ScrollBar } from "../../../src/tui/widgets/rows.tsx";
+import { Line, Span, Text } from "../../../src/tui/widgets/text.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
+import { mountPerTest, step } from "../render.ts";
+import { inKit, lineWith, strayColours } from "./helpers.tsx";
+
+const mount = mountPerTest();
+
+const OSC_52 = "\x1b]52;c;aGFja2Vk\x07";
+const RED = "\x1b[31m";
+const RESET = "\x1b[0m";
+
+async function mountGallery(themeIndex: number, focused: GalleryWidget) {
+  const theme = THEMES[themeIndex];
+  if (theme === undefined) throw new Error("no such theme");
+  const look = { theme, icons: ICONS.unicode };
+  const focus = createGalleryFocus(focused);
+  const setup = await mount(inKit(<Gallery focus={focus} />, look), {
+    width: 100,
+    height: 40,
+    ...rendererColours(look),
+  });
+  await step(setup);
+  return { setup, theme, focus };
+}
+
+describe("every widget in every theme", () => {
+  for (const [index, theme] of THEMES.entries()) {
+    for (const widget of WIDGETS) {
+      test(`in the ${theme.name} theme with the ${widget} focused, every cell is a theme colour`, async () => {
+        const { setup } = await mountGallery(index, widget);
+        await step(setup, () => setup.mockInput.pressArrow("down"));
+        expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
+      });
+    }
+  }
+});
+
+describe("escape sequences in stored content", () => {
+  test("a title with an OSC 52 sequence and a colour sequence draws as plain characters", async () => {
+    const { setup } = await mountGallery(0, "list");
+    const frame = setup.captureCharFrame();
+    expect(HOSTILE_TITLE).toContain(OSC_52);
+    expect(lineWith(frame, "ClipboardRed list")).toContain("┌─ClipboardRed list─");
+    expect(lineWith(frame, "Clipboard write")).toContain("Clipboard write in red, stripped");
+    expect(frame).not.toContain("\x1b");
+    expect(frame).not.toContain("52;c");
+  });
+
+  test("Text and Span strip them from every string child", async () => {
+    const setup = await mount(
+      inKit(
+        <box flexDirection="column">
+          <Text>
+            {`a${OSC_52}b`}
+            <Span>{[`c${RED}d`, RESET]}</Span>
+            {7}
+          </Text>
+          <Line>{["e", OSC_52, "f\nnext"]}</Line>
+        </box>,
+      ),
+    );
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("abcd7");
+    expect(frame).toContain("ef next");
+    expect(frame).not.toContain("\x1b");
+  });
+});
+
+describe("cutting", () => {
+  test("a title too long for its box is cut at the end, not dropped", async () => {
+    const setup = await mount(
+      inKit(
+        <box width={16} height={4}>
+          <List
+            title="A title that is far too long"
+            items={["a"]}
+            itemKey={(item) => item}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+    );
+    expect(setup.captureCharFrame().split("\n")[0]).toBe(`┌─A title tha…─┐${" ".repeat(24)}`);
+  });
+  test("a line is cut again to its new width when the terminal is resized", async () => {
+    const setup = await mount(
+      inKit(
+        <box flexDirection="row">
+          <Line grow>{"0123456789".repeat(4)}</Line>
+          <Line width={4} align="right">
+            end
+          </Line>
+        </box>,
+      ),
+    );
+    expect(setup.captureCharFrame().split("\n")[0]).toBe(`${"0123456789".repeat(3)}01234… end`);
+    setup.resize(20, 10);
+    expect((await step(setup)).split("\n")[0]).toBe("012345678901234… end");
+  });
+});
+
+function TwoLists({ seen }: { seen: RowKey[] }) {
+  const [focused, setFocused] = useState(0);
+  return (
+    <box flexDirection="row" height={6}>
+      {[0, 1].map((n) => (
+        <List
+          key={n}
+          items={["a", "b", "c"].map((item) => `${n}${item}`)}
+          itemKey={(item) => item}
+          cursor={undefined}
+          onCursorChange={(key) => seen.push(key)}
+          focused={focused === n}
+          onFocusRequest={() => setFocused(n)}
+        />
+      ))}
+    </box>
+  );
+}
+
+describe("keys", () => {
+  test("go to the focused widget only, and a click moves focus", async () => {
+    const seen: RowKey[] = [];
+    const setup = await mount(inKit(<TwoLists seen={seen} />));
+    await step(setup);
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(seen).toEqual(["0b"]);
+    await step(setup, () => setup.mockMouse.click(25, 0));
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(seen).toEqual(["0b", "1a", "1b"]);
+  });
+
+  test("the footer lists the focused widget's keys over the global ones", async () => {
+    const { setup } = await mountApp(mount, {
+      renderer: { width: 140, height: 12 },
+      children: (
+        <box height={4}>
+          <List
+            items={["a"]}
+            itemKey={(item) => item}
+            cursor={undefined}
+            onCursorChange={() => {}}
+            focused
+          />
+        </box>
+      ),
+    });
+    expect(footerOf(await step(setup))).toBe(
+      "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh",
+    );
+  });
+
+  test("a widget whose screen is not on top takes no keys", async () => {
+    const seen: RowKey[] = [];
+    const covered: ReactiveMatcher = { get: () => false, subscribe: () => () => {} };
+    const setup = await mount(
+      inKit(
+        <box height={4}>
+          <List
+            items={["a", "b"]}
+            itemKey={(item) => item}
+            cursor={undefined}
+            onCursorChange={(key) => seen.push(key)}
+            focused
+            active={covered}
+          />
+        </box>,
+      ),
+    );
+    await step(setup);
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(seen).toEqual([]);
+  });
+
+  test("a rebound row key moves the cursor, and its default no longer does", async () => {
+    const seen: RowKey[] = [];
+    const { setup } = await mountApp(mount, {
+      settings: { keyBindings: { "rows.down": ["j"] } },
+      children: (
+        <box height={4}>
+          <List
+            items={["a", "b", "c"]}
+            itemKey={(item) => item}
+            cursor={undefined}
+            onCursorChange={(key) => seen.push(key)}
+            focused
+          />
+        </box>
+      ),
+    });
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.pressKey("j"));
+    expect(seen).toEqual(["b"]);
+  });
+});
+
+function Scrolled({ calls }: { calls: string[] }) {
+  const [label, setLabel] = useState("first");
+  const bar = useRef<ScrollBarRenderable | null>(null);
+  return (
+    <box flexDirection="row" height={10}>
+      <box width={10} onMouseDown={() => setLabel("second")} />
+      <ScrollBar
+        bar={bar}
+        size={100}
+        position={0}
+        onScroll={(position) => calls.push(`${label}:${Math.round(position)}`)}
+      />
+    </box>
+  );
+}
+
+test("the scrollbar calls the latest handler, though OpenTUI keeps the first it was given", async () => {
+  const calls: string[] = [];
+  const setup = await mount(inKit(<Scrolled calls={calls} />));
+  await step(setup, () => setup.mockMouse.click(2, 2));
+  await step(setup, () => setup.mockMouse.click(10, 8));
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every((call) => call.startsWith("second:"))).toBe(true);
+});
