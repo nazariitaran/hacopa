@@ -15,6 +15,7 @@ import {
   runPty,
   stripSequences,
   timeOf,
+  untilQuiet,
 } from "./pty.ts";
 
 const REPO = join(import.meta.dir, "../..");
@@ -174,17 +175,12 @@ describe("refresh", () => {
           kitty,
           actions: [
             {
-              after: ready(kitty),
-              delay: 300,
-              run: (session) => {
+              after: [...ready(kitty), "Refresh"],
+              run: async (session) => {
+                await untilQuiet(session);
                 from = session.outputLength();
                 session.write("\x12");
-              },
-            },
-            {
-              after: ready(kitty),
-              delay: 800,
-              run: (session) => {
+                await untilQuiet(session, { from });
                 to = session.outputLength();
                 session.write(CTRL_C);
               },

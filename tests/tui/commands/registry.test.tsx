@@ -1,17 +1,31 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { InputRenderable } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { createDefaultOpenTuiKeymap } from "@opentui/keymap/opentui";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { createLogger } from "../../../src/log/logger.ts";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import { type AppKeymap, createKeymap } from "../../../src/tui/commands/keymap.ts";
 import { useCommandLayer } from "../../../src/tui/commands/layers.tsx";
-import { type CommandSpec, createCommandRegistry } from "../../../src/tui/commands/registry.ts";
+import {
+  type CommandSpec,
+  createCommandRegistry,
+  type LayerId,
+} from "../../../src/tui/commands/registry.ts";
+import { captureConsole } from "../../../src/tui/console.ts";
+import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
+import { freshHome } from "../../workspace.ts";
 import { mountPerTest, step } from "../render.ts";
 import { footerOf, mountApp } from "./harness.tsx";
 
 const mount = mountPerTest();
+
+let restoreConsole = () => {};
+afterEach(() => {
+  restoreConsole();
+  restoreConsole = () => {};
+});
 
 function listed(keymap: AppKeymap) {
   return keymap.getCommandEntries({ visibility: "registered" }).map((entry) => ({
@@ -91,6 +105,26 @@ describe("the registry", () => {
     }
   });
 
+  test("gives a mod+ letter its ctrl+ partner wherever mod stands, and only then", async () => {
+    const setup = await mount(<box />);
+    const keymap = createKeymap(setup.renderer, { platform: "macos" });
+    const cases: [string, string[]][] = [
+      ["mod+r", ["mod+r", "ctrl+r"]],
+      ["shift+mod+r", ["shift+mod+r", "shift+ctrl+r"]],
+      ["mod+ctrl+r", ["mod+ctrl+r"]],
+      ["mod+left", ["mod+left"]],
+      ["ctrl+r", ["ctrl+r"]],
+    ];
+    for (const [key, expected] of cases) {
+      const registry = createCommandRegistry({
+        commands: APP_COMMANDS,
+        keyBindings: { "app.refresh": [key] },
+        keymap,
+      });
+      expect({ key, keys: registry.keysOf("app.refresh") }).toEqual({ key, keys: expected });
+    }
+  });
+
   test("lets two layers share a key", async () => {
     const setup = await mount(<box />);
     const keymap = createKeymap(setup.renderer);
@@ -132,17 +166,22 @@ describe("the keymap", () => {
   });
 });
 
-const PAGE: CommandSpec[] = [
+/** The test commands that ran, in order; quit and refresh go to the harness's `ran`. */
+let handled: string[] = [];
+beforeEach(() => {
+  handled = [];
+});
+
+function testCommand(id: string, title: string, layer: LayerId, key: string): CommandSpec {
+  return { id, title, layer, keys: [key], run: () => void handled.push(id) };
+}
+
+const LAYERED: CommandSpec[] = [
   ...APP_COMMANDS,
-  { id: "test.page", title: "Page", layer: "page:test", keys: ["q"], run: (c) => c.quit() },
-  { id: "test.save", title: "Save", layer: "field:test", keys: ["ctrl+s"], run: (c) => c.quit() },
-  {
-    id: "test.cancel",
-    title: "Cancel",
-    layer: "field:test",
-    keys: ["escape"],
-    run: (c) => c.quit(),
-  },
+  testCommand("test.page", "Page", "page:test", "q"),
+  testCommand("test.overlay", "Overlay", "overlay:test", "q"),
+  testCommand("test.save", "Save", "field:test", "ctrl+s"),
+  testCommand("test.cancel", "Cancel", "field:test", "escape"),
 ];
 
 function switchable(initial: boolean): ReactiveMatcher & { set(value: boolean): void } {
@@ -166,53 +205,138 @@ function Page({ active }: { active?: ReactiveMatcher }) {
   return null;
 }
 
+function Overlay() {
+  useCommandLayer("overlay:test");
+  return null;
+}
+
 function SaveField({ focused }: { focused: boolean }) {
   const target = useRef<InputRenderable | null>(null);
   useCommandLayer("field:test", { target });
   return <input ref={target} focused={focused} />;
 }
 
+function NoTarget() {
+  useCommandLayer("field:test", {} as never);
+  return null;
+}
+
+function TypedField() {
+  const [value, setValue] = useState("");
+  return (
+    <box>
+      <input focused value={value} onInput={setValue} />
+      <text content={`value=${value}`} />
+    </box>
+  );
+}
+
 describe("layers", () => {
   test("a page layer takes a key from the global one, in the footer too", async () => {
-    const { setup, registry, ran } = await mountApp(mount, { commands: PAGE, children: <Page /> });
+    const { setup, registry, ran } = await mountApp(mount, {
+      commands: LAYERED,
+      children: <Page />,
+    });
     expect(registry.problems).toEqual([]);
     await step(setup, () => setup.mockInput.pressKey("q"));
-    expect(ran).toEqual(["quit"]);
+    expect(handled).toEqual(["test.page"]);
+    expect(ran).toEqual([]);
     expect(footerOf(setup.captureCharFrame())).toBe("q Page  ctrl+c Quit  ctrl+r Refresh");
   });
 
   test("a layer that is not on top gives its keys back and leaves the footer", async () => {
     const active = switchable(true);
-    const { setup } = await mountApp(mount, { commands: PAGE, children: <Page active={active} /> });
-    expect(footerOf(await step(setup))).toBe("q Page  ctrl+c Quit  ctrl+r Refresh");
+    const { setup, ran } = await mountApp(mount, {
+      commands: LAYERED,
+      children: <Page active={active} />,
+    });
     await step(setup, () => active.set(false));
     expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh");
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(handled).toEqual([]);
+    expect(ran).toEqual(["quit"]);
+
+    await step(setup, () => active.set(true));
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(handled).toEqual(["test.page"]);
+    expect(ran).toEqual(["quit"]);
+  });
+
+  test("an overlay layer takes a key from the page below", async () => {
+    const { setup, ran } = await mountApp(mount, {
+      commands: LAYERED,
+      renderer: { width: 60 },
+      children: (
+        <>
+          <Page />
+          <Overlay />
+        </>
+      ),
+    });
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(handled).toEqual(["test.overlay"]);
+    expect(ran).toEqual([]);
+    expect(footerOf(setup.captureCharFrame())).toBe("q Overlay  ctrl+c Quit  ctrl+r Refresh");
+  });
+
+  test("an overlay layer is off while a field has focus, so the field gets the letter", async () => {
+    const { setup, ran } = await mountApp(mount, {
+      commands: LAYERED,
+      children: (
+        <>
+          <Overlay />
+          <TypedField />
+        </>
+      ),
+    });
+    const frame = await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(frame).toContain("value=q");
+    expect(handled).toEqual([]);
+    expect(ran).toEqual([]);
   });
 
   test("a field layer runs only while its field has focus", async () => {
-    const focusedRun = await mountApp(mount, { commands: PAGE, children: <SaveField focused /> });
-    await step(focusedRun.setup, () => focusedRun.setup.mockInput.pressKey("s", { ctrl: true }));
-    expect(focusedRun.ran).toEqual(["quit"]);
-    expect(footerOf(focusedRun.setup.captureCharFrame())).toBe("ctrl+s Save  escape Cancel");
+    const focused = await mountApp(mount, {
+      commands: LAYERED,
+      children: <SaveField focused />,
+    });
+    await step(focused.setup, () => focused.setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(handled).toEqual(["test.save"]);
+    expect(footerOf(focused.setup.captureCharFrame())).toBe("ctrl+s Save  escape Cancel");
 
+    handled = [];
     const blurred = await mountApp(mount, {
-      commands: PAGE,
+      commands: LAYERED,
       children: <SaveField focused={false} />,
     });
     await step(blurred.setup, () => blurred.setup.mockInput.pressKey("s", { ctrl: true }));
-    expect(blurred.ran).toEqual([]);
+    expect(handled).toEqual([]);
+  });
+
+  test("a field layer with no field is refused", async () => {
+    restoreConsole = captureConsole(createLogger({ folder: freshHome(), front: "tui" }));
+    const errors: unknown[] = [];
+    await mountApp(mount, {
+      commands: LAYERED,
+      children: (
+        <ErrorBoundary onError={(error) => errors.push(error)}>
+          <NoTarget />
+        </ErrorBoundary>
+      ),
+    });
+    expect(String(errors[0])).toContain("the command layer field:test has no target field");
   });
 
   test("escape reaches a field layer once the clock passes 20 ms", async () => {
     const clock = new ManualClock();
-    const { setup, ran } = await mountApp(mount, {
-      commands: PAGE,
+    const { setup } = await mountApp(mount, {
+      commands: LAYERED,
       renderer: { clock },
       children: <SaveField focused />,
     });
     await step(setup, () => setup.mockInput.pressEscape());
-    expect(ran).toEqual([]);
+    expect(handled).toEqual([]);
     await step(setup, () => clock.advance(20));
-    expect(ran).toEqual(["quit"]);
+    expect(handled).toEqual(["test.cancel"]);
   });
 });

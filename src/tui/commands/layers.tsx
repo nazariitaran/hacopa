@@ -47,8 +47,11 @@ function noFieldFocused(renderer: CliRenderer): ReactiveMatcher {
 export interface LayerOptions {
   /** False while the layer is not on top: a page under an overlay, a covered screen. */
   readonly active?: ReactiveMatcher;
-  /** A field layer's field; its keys run only while it has focus. */
-  readonly target?: { current: Renderable | null };
+}
+
+export interface FieldLayerOptions extends LayerOptions {
+  /** The field; the layer's keys run only while it has focus. */
+  readonly target: { current: Renderable | null };
 }
 
 function both(a: ReactiveMatcher, b: ReactiveMatcher | undefined): ReactiveMatcher {
@@ -67,15 +70,26 @@ function both(a: ReactiveMatcher, b: ReactiveMatcher | undefined): ReactiveMatch
 }
 
 /** Registers the layer's commands from the registry, with the keys the registry gives them. */
-export function useCommandLayer(layer: LayerId, options: LayerOptions = {}): void {
+export function useCommandLayer(layer: `field:${string}`, options: FieldLayerOptions): void;
+export function useCommandLayer(
+  layer: Exclude<LayerId, `field:${string}`>,
+  options?: LayerOptions,
+): void;
+export function useCommandLayer(
+  layer: LayerId,
+  options: LayerOptions & { readonly target?: FieldLayerOptions["target"] } = {},
+): void {
   const { registry, context } = useCommands();
   const renderer = useRenderer();
   const { active, target } = options;
+  if (layerKind(layer) === "field" && target === undefined) {
+    throw new Error(`the command layer ${layer} has no target field`);
+  }
   useBindings(() => {
     const kind = layerKind(layer);
     const specs = registry.inLayer(layer);
-    const gated = kind === "global" || kind === "page";
-    const enabled = gated ? both(noFieldFocused(renderer), active) : active;
+    // A field's own keys live in its field layer; every other layer leaves typed keys to the field.
+    const enabled = kind === "field" ? active : both(noFieldFocused(renderer), active);
     return {
       priority: LAYER_PRIORITY[kind],
       ...(enabled === undefined ? {} : { enabled }),

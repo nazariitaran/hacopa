@@ -1,9 +1,9 @@
 import { HacopaError } from "../../core/errors.ts";
 import type { KeyBindings } from "../../core/settings.ts";
-import { type CommandName, commandName, type Logger } from "../../log/logger.ts";
+import { commandName, type Logger } from "../../log/logger.ts";
 import { userSettings } from "../../service/settings.ts";
 import type { AppStore } from "../state/app-state.ts";
-import type { KeyBindingProblem } from "./registry.ts";
+import { isCommandId, type KeyBindingProblem } from "./registry.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -48,15 +48,6 @@ export function keyBindingNotice(
   return more === 0 ? describe(first) : `${describe(first)} (${more} more in the log)`;
 }
 
-/** A command id from the settings file, when it has a command name's form. */
-function loggedName(id: string): CommandName | null {
-  try {
-    return commandName(id);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * One warn line per problem, naming the command ids, with the rule in the event; never a key. A
  * settings file that did not read is a `tui.error` line.
@@ -70,9 +61,11 @@ export function logKeyBindingProblems(
   for (const problem of problems) {
     switch (problem.rule) {
       case "unknown-command":
-        log.warn("tui.key-binding-unknown-command", {
-          command: loggedName(problem.command),
-        });
+        // The key is free text from the file; only an id's form goes in the log.
+        log.warn(
+          "tui.key-binding-unknown-command",
+          isCommandId(problem.command) ? { command: commandName(problem.command) } : {},
+        );
         break;
       case "not-a-key":
         log.warn("tui.key-binding-not-a-key", { command: problem.command });

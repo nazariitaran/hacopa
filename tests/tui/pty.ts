@@ -127,6 +127,32 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
   }
 }
 
+/**
+ * Resolves once the output has grown past `from` (when given) and then stayed the same for
+ * `quietMs`; rejects after `timeoutMs`.
+ */
+export async function untilQuiet(
+  session: PtySession,
+  options: { from?: number; quietMs?: number; timeoutMs?: number } = {},
+): Promise<void> {
+  const { from = -1, quietMs = 100, timeoutMs = 5_000 } = options;
+  const started = performance.now();
+  let length = session.outputLength();
+  let since = performance.now();
+  for (;;) {
+    await Bun.sleep(10);
+    const now = performance.now();
+    if (now - started > timeoutMs) throw new Error("the output did not settle");
+    const next = session.outputLength();
+    if (next !== length) {
+      length = next;
+      since = now;
+    } else if (length > from && now - since >= quietMs) {
+      return;
+    }
+  }
+}
+
 /** When the output first held `text`, in ms since spawn; NaN if it never did. */
 export function timeOf(run: PtyRun, text: string): number {
   let output = "";

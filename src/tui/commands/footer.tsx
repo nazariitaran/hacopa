@@ -44,7 +44,9 @@ export function hintKey(
 export function footerHints(keymap: AppKeymap): { key: string; title: string }[] {
   const priority = (entry: AppEntry) => {
     const { layer } = entry.command;
-    return typeof layer === "string" ? LAYER_PRIORITY[layerKind(layer as LayerId)] : 0;
+    if (typeof layer !== "string") return 0;
+    const kind = layerKind(layer as LayerId);
+    return Object.hasOwn(LAYER_PRIORITY, kind) ? LAYER_PRIORITY[kind] : 0;
   };
   const entries = [...keymap.getCommandEntries({ visibility: "active" })].sort(
     (a, b) => priority(b) - priority(a),

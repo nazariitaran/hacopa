@@ -51,6 +51,10 @@ export function layerKind(layer: LayerId): LayerKind {
 
 /** Dotted lower-case words: what `keyBindings` in `settings.json` names. */
 const COMMAND_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+
+export function isCommandId(id: string): boolean {
+  return COMMAND_ID.test(id);
+}
 const LAYER_ID = /^(global|(page|overlay|field):[a-z][a-z0-9-]*)$/;
 
 function definitionError(message: string): Error {
@@ -58,20 +62,27 @@ function definitionError(message: string): Error {
 }
 
 function checkSpec(spec: CommandSpec): void {
-  if (!COMMAND_ID.test(spec.id))
-    throw definitionError(`"${spec.id}" is not a dotted lower-case id`);
+  if (!isCommandId(spec.id)) throw definitionError(`"${spec.id}" is not a dotted lower-case id`);
   if (typeof spec.title !== "string" || spec.title.trim() === "") {
     throw definitionError(`${spec.id} has no title`);
   }
   if (!LAYER_ID.test(spec.layer)) throw definitionError(`${spec.id} has no layer`);
 }
 
-/** A `mod+` key on a letter, with its `ctrl+` partner after it. */
+/** A key with `mod` among its modifiers and a letter, with its `ctrl+` partner after it. */
 function withCtrlPartners(keys: readonly string[]): string[] {
   return keys.flatMap((key) => {
-    const mod = /^mod\+(.+)$/i.exec(key);
-    const letter = mod?.[1]?.split("+").at(-1);
-    return mod && letter !== undefined && /^[a-z]$/i.test(letter) ? [key, `ctrl+${mod[1]}`] : [key];
+    const parts = key.split("+");
+    const base = parts.pop();
+    const modifiers = parts.map((part) => part.toLowerCase());
+    const partnered =
+      base !== undefined &&
+      /^[a-z]$/i.test(base) &&
+      modifiers.includes("mod") &&
+      !modifiers.includes("ctrl");
+    if (!partnered) return [key];
+    const partner = modifiers.map((modifier) => (modifier === "mod" ? "ctrl" : modifier));
+    return [key, [...partner, base].join("+")];
   });
 }
 

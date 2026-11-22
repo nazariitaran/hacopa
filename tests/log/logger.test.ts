@@ -125,7 +125,15 @@ describe("a log line", () => {
     expect(commandName("ticket list")).toBe(commandName("ticket list"));
     expect(() => commandName("Fix the login bug!")).toThrow("not a command name");
     expect(commandName("app.refresh")).toBe(commandName("app.refresh"));
-    expect(() => commandName("app.Refresh")).toThrow("not a command name");
+    for (const name of [
+      "app.Refresh",
+      "my secret.note",
+      "app.quit now",
+      "app..quit",
+      "ticket  list",
+    ]) {
+      expect(() => commandName(name)).toThrow("not a command name");
+    }
   });
 });
 

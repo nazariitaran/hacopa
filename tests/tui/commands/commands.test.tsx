@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { CliRenderer } from "@opentui/core";
 import { useState } from "react";
+import { repaintAll } from "../../../src/tui/commands/app-commands.ts";
 import { mountPerTest, step } from "../render.ts";
 import { footerOf, mountApp } from "./harness.tsx";
 
@@ -90,6 +92,37 @@ describe("quit and refresh", () => {
     const after = await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
     expect(sizes).toEqual(["40x9", "40x10"]);
     expect(after).toBe(before);
+  });
+});
+
+describe("repaintAll", () => {
+  function fakeRenderer(width: number, height: number) {
+    const sizes: string[] = [];
+    const renderer = { width, height, resize: (w: number, h: number) => sizes.push(`${w}x${h}`) };
+    return { renderer: renderer as unknown as CliRenderer, sizes };
+  }
+
+  test("goes one row smaller and back", () => {
+    const { renderer, sizes } = fakeRenderer(80, 24);
+    repaintAll(renderer);
+    expect(sizes).toEqual(["80x23", "80x24"]);
+  });
+
+  test("goes one row taller and back at one row", () => {
+    const { renderer, sizes } = fakeRenderer(80, 1);
+    repaintAll(renderer);
+    expect(sizes).toEqual(["80x2", "80x1"]);
+  });
+
+  test("does nothing at a zero size", () => {
+    for (const [width, height] of [
+      [0, 24],
+      [80, 0],
+    ] as const) {
+      const { renderer, sizes } = fakeRenderer(width, height);
+      repaintAll(renderer);
+      expect(sizes).toEqual([]);
+    }
   });
 });
 
@@ -185,6 +218,19 @@ describe("rebinding in settings.json", () => {
     ]);
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(ran).toEqual(["quit"]);
+  });
+
+  test("an unknown command that is not an id's form is logged with no command", async () => {
+    const { logLines } = await mountApp(mount, {
+      settings: { keyBindings: { "my secret note": ["x"], "app.secret note": ["y"] } },
+    });
+    const lines = logLines();
+    expect(lines).toMatchObject([
+      { level: "warn", event: "tui.key-binding-unknown-command" },
+      { level: "warn", event: "tui.key-binding-unknown-command" },
+    ]);
+    for (const line of lines) expect(line).not.toHaveProperty("command");
+    expect(JSON.stringify(lines)).not.toContain("secret");
   });
 
   test("a settings file that does not read shows its error, and the defaults apply", async () => {

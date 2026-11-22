@@ -8,7 +8,8 @@ import type { CommandSpec } from "./registry.ts";
  */
 export function repaintAll(renderer: CliRenderer): void {
   const { width, height } = renderer;
-  renderer.resize(width, height - 1);
+  if (width === 0 || height === 0) return;
+  renderer.resize(width, height === 1 ? height + 1 : height - 1);
   renderer.resize(width, height);
 }
 
