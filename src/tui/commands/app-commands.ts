@@ -35,9 +35,12 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   {
     id: "screen.back",
     title: "Back",
-    layer: "page:stack",
+    layer: "stack",
     keys: ["escape"],
-    run: (context) => context.app()?.actions.popScreen(),
+    run(context) {
+      const app = context.app();
+      if (app !== undefined && app.getState().screens.length > 1) app.actions.popScreen();
+    },
   },
   {
     id: "page.tickets",

@@ -30,7 +30,7 @@ function whileState(app: AppStore, test: (state: AppState) => boolean): Reactive
 /** `screen.back` is bound while there is a screen to go back to. */
 function BackLayer({ app }: { app: AppStore }) {
   const active = useMemo(() => whileState(app, (state) => state.screens.length > 1), [app]);
-  useCommandLayer("page:stack", { active });
+  useCommandLayer("stack", { active });
   return null;
 }
 
@@ -59,6 +59,7 @@ function Entry(props: {
       height="100%"
       zIndex={depth}
       visible={shown}
+      overflow="hidden"
     >
       <ScreenContext value={place}>
         <Component />
@@ -79,7 +80,7 @@ export function ScreenStack({ screens }: { screens: ScreenSet }) {
     stack.findLastIndex((screen) => !isOverlay(screens[screen.kind])),
   );
   return (
-    <box flexGrow={1} flexBasis={0} position="relative">
+    <box flexGrow={1} flexBasis={0} position="relative" overflow="hidden">
       {app === undefined ? null : <BackLayer app={app} />}
       {app === undefined
         ? null

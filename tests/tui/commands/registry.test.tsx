@@ -78,7 +78,7 @@ describe("the registry", () => {
           "keys": [
             "escape",
           ],
-          "layer": "page:stack",
+          "layer": "stack",
           "title": "Back",
         },
       ]

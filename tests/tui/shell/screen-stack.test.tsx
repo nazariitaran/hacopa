@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
+import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { AppKeymap } from "../../../src/tui/commands/keymap.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
-import { mountApp } from "../commands/harness.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import {
   DRAFT_THEN_PAGE,
   LIST_THEN_DIALOG,
+  LIST_THEN_OWN_ESCAPE,
   LIST_THEN_PAGE,
   ran,
   SCREEN_COMMANDS,
+  TALL_THEN_DIALOG,
 } from "./screens.tsx";
 
 const mount = mountPerTest();
@@ -44,6 +47,19 @@ function activeLayers(keymap: AppKeymap): string[] {
     .getCommandEntries({ visibility: "active" })
     .map((entry) => String(entry.command.layer));
   return [...new Set(layers)].sort();
+}
+
+/** Every binding of every active key, counted without folding repeats, `useBindings` keys included. */
+function activeBindings(keymap: AppKeymap): number {
+  return keymap
+    .getActiveKeys({ includeBindings: true })
+    .reduce((sum, key) => sum + (key.bindings?.length ?? 1), 0);
+}
+
+function registeredBindings(keymap: AppKeymap): number {
+  return keymap
+    .getCommandEntries({ visibility: "registered" })
+    .reduce((sum, entry) => sum + Math.max(entry.bindings.length, 1), 0);
 }
 
 describe("a covered screen", () => {
@@ -149,23 +165,86 @@ describe("the key layers", () => {
     await step(setup, () => app.actions.pushScreen("tickets"));
     expect(activeLayers(keymap)).toEqual(["global", "page:list"]);
     await step(setup, () => app.actions.pushScreen("docs"));
-    expect(activeLayers(keymap)).toEqual(["global", "overlay:dialog", "page:stack"]);
+    expect(activeLayers(keymap)).toEqual(["global", "overlay:dialog", "stack"]);
   });
 
-  test("after 20 pushes and pops, the active layers and the registered commands are as at the start", async () => {
+  test("Back ranks below the top page and above global: the footer lists it between them", async () => {
+    const harness = await mountStack(LIST_THEN_PAGE);
+    const { setup, app } = harness;
+    const frame = await step(setup, () => {
+      app.actions.pushScreen("docs");
+      app.actions.pushScreen("tickets");
+    });
+    expect(footerOf(frame)).toStartWith("m Mark  escape Back  q Quit");
+  });
+
+  test("a page that binds escape itself takes it from Back", async () => {
+    const harness = await mountStack(LIST_THEN_OWN_ESCAPE);
+    const { setup, app } = harness;
+    await step(setup, () => {
+      app.actions.pushScreen("tickets");
+      app.actions.pushScreen("docs");
+    });
+    await harness.pressEscape();
+    expect(ran).toEqual(["own-escape"]);
+    expect(app.getState().screens).toHaveLength(2);
+  });
+
+  test("Back run on the last screen, as the palette would run it, leaves the screen", async () => {
+    const harness = await mountStack(LIST_THEN_PAGE);
+    const { setup, app } = harness;
+    await step(setup, () => app.actions.pushScreen("tickets"));
+    const back = APP_COMMANDS.find((spec) => spec.id === "screen.back");
+    await step(setup, () =>
+      back?.run({ renderer: setup.renderer, app: () => app, quit: () => {} }),
+    );
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
+  test("after 20 pushes and pops, every active and registered binding is as at the start, and each key runs once", async () => {
     const harness = await mountStack(LIST_THEN_DIALOG);
     const { setup, app, keymap } = harness;
     await step(setup, () => app.actions.pushScreen("tickets"));
-    const layers = activeLayers(keymap);
-    const registered = keymap.getCommandEntries({ visibility: "registered" }).length;
+    const before = { active: activeBindings(keymap), registered: registeredBindings(keymap) };
     for (let i = 0; i < 20; i++) {
       await step(setup, () => app.actions.pushScreen(i % 2 === 0 ? "docs" : "tickets"));
       if (i % 3 === 0) await harness.pressEscape();
       else await step(setup, () => app.actions.popScreen());
     }
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
-    expect(activeLayers(keymap)).toEqual(layers);
-    expect(activeLayers(keymap)).toHaveLength(2);
-    expect(keymap.getCommandEntries({ visibility: "registered" })).toHaveLength(registered);
+    expect(activeBindings(keymap)).toBe(before.active);
+    expect(registeredBindings(keymap)).toBe(before.registered);
+    expect(activeLayers(keymap)).toEqual(["global", "page:list"]);
+
+    await harness.press("m");
+    expect(ran).toEqual(["mark"]);
+    const frame = await harness.press("j");
+    expect(frame).toContain("> row 2");
+    expect(frame).toContain("  row 3");
+  });
+});
+
+describe("the page area", () => {
+  test("clips a page and an overlay too big for it, so the notice line, the footer and the border stay", async () => {
+    const harness = await mountApp(mount, {
+      commands: SCREEN_COMMANDS,
+      screens: TALL_THEN_DIALOG,
+      renderer: { width: 40, height: 10 },
+    });
+    const { setup, app } = harness;
+    await step(setup, () => {
+      app.actions.pushScreen("tickets");
+      app.actions.pushScreen("docs");
+      app.actions.pushScreen("docs");
+      app.actions.showNotice("a notice");
+    });
+    const lines = (await step(setup)).split("\n");
+    expect(lines[0]).toStartWith("┌─hacopa─");
+    expect(lines[2]).toContain("tall row 1");
+    expect(lines.join("\n")).not.toContain("tall row 6");
+    expect(lines[7]).toMatch(/^│ a notice +│$/);
+    expect(lines[8]).toMatch(/^│ o Ok {2}escape Back .*│$/);
+    expect(lines[9]).toMatch(/^└─+┘$/);
+    expect(lines.slice(1, 9).every((line) => /^│.*│$/.test(line))).toBe(true);
   });
 });

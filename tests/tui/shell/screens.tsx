@@ -12,11 +12,18 @@ export const LIST_ROWS = 40;
 /** What the screens' commands ran, in order. */
 export const ran: string[] = [];
 
-/** `m` in the list's layer and `o` in the dialog's, each recording its id. */
+/** `m` in the list's layer, `o` in the dialog's and `escape` in a page's own, each recording what ran. */
 export const SCREEN_COMMANDS: readonly CommandSpec[] = [
   ...APP_COMMANDS,
   { id: "test.mark", title: "Mark", layer: "page:list", keys: ["m"], run: () => ran.push("mark") },
   { id: "test.ok", title: "Ok", layer: "overlay:dialog", keys: ["o"], run: () => ran.push("ok") },
+  {
+    id: "test.own-escape",
+    title: "Own escape",
+    layer: "page:own-escape",
+    keys: ["escape"],
+    run: () => ran.push("own-escape"),
+  },
 ];
 
 /** Rows in a scrollbox, with a cursor that `j` moves down while the screen is on top. */
@@ -70,6 +77,23 @@ export function FillPage() {
   return <box border borderColor={colours.border} width="100%" height="100%" />;
 }
 
+/** Plain rows, more than a small terminal has, with no scrollbox to clip them. */
+export function TallPage() {
+  const colours = useColours();
+  return (
+    <box flexDirection="column" flexShrink={0}>
+      {Array.from({ length: 30 }, (_, row) => (
+        <text
+          // biome-ignore lint/suspicious/noArrayIndexKey: the rows are fixed.
+          key={row}
+          fg={colours.text}
+          content={`tall row ${row + 1}`}
+        />
+      ))}
+    </box>
+  );
+}
+
 /** A small box over the screen below, placed by its id so two of them both show. */
 export function Dialog() {
   const colours = useColours();
@@ -107,3 +131,8 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
   docs: { ...page(OtherPage, "page:other"), title: "B" },
 };
 export const FILL_THEN_DIALOG: ScreenSet = { tickets: page(FillPage, "page:fill"), docs: DIALOG };
+export const TALL_THEN_DIALOG: ScreenSet = { tickets: page(TallPage, "page:tall"), docs: DIALOG };
+export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
+  tickets: page(ListScreen, "page:list"),
+  docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
+};
