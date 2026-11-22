@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
+import { checkProjectName } from "../../core/project.ts";
 import type { ProjectRecord } from "../store.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -65,16 +66,33 @@ export function writeTransaction<T>(db: Database, work: () => T): T {
   return db.transaction(work).immediate();
 }
 
+/**
+ * Deletes every tag that no ticket uses. A write that takes a tag off a ticket, or deletes a ticket,
+ * calls it in the same transaction.
+ */
+export function deleteUnusedTags(db: Database): void {
+  db.run("DELETE FROM tag WHERE NOT EXISTS (SELECT 1 FROM ticket_tag WHERE tag_id = tag.id)");
+}
+
+/** The keys of the `setting` table. A key with no row has its default. */
+export const SETTING = {
+  projectId: "project-id",
+  projectName: "project-name",
+  startupPage: "startup-page",
+  theme: "theme",
+} as const;
+
 /** Opens an existing project database. */
 export function openDatabaseFile(path: string): Promise<Database> {
   return connect(path, false);
 }
 
 /**
- * Creates the database with its schema, its version stamp and the project's record in one
+ * Creates the database with its schema, its version stamp and the project's id and name in one
  * transaction. A process that finds the database already made by another one opens it instead.
  */
 export async function createDatabaseFile(path: string, project: ProjectRecord): Promise<Database> {
+  checkProjectName(project.name);
   const db = await connect(path, true);
   try {
     writeTransaction(db, () => {
@@ -85,7 +103,12 @@ export async function createDatabaseFile(path: string, project: ProjectRecord): 
       }
       db.run(SCHEMA);
       db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-      db.run("INSERT INTO project (id, name) VALUES (?, ?)", [project.id, project.name]);
+      db.run("INSERT INTO setting (key, value) VALUES (?, ?), (?, ?)", [
+        SETTING.projectId,
+        project.id,
+        SETTING.projectName,
+        project.name,
+      ]);
     });
   } catch (error) {
     db.close();

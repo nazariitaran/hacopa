@@ -1,8 +1,19 @@
+import { HacopaError } from "../../../src/core/errors.ts";
 import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import type { StoreFactory } from "./index.ts";
 
 export function newProject(name = "demo"): ProjectRecord {
   return { id: Bun.randomUUIDv7(), name };
+}
+
+export async function rejectionOf(promise: Promise<unknown>): Promise<HacopaError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof HacopaError) return error;
+    throw error;
+  }
+  throw new Error("expected a HacopaError");
 }
 
 /** Runs `use` on a store for a new project and closes the store after. */

@@ -1,9 +1,10 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
+import { checkProjectName } from "../../core/project.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
-import { createDatabaseFile, openDatabaseFile, writeTransaction } from "./database.ts";
+import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -18,10 +19,20 @@ export class SqliteStore implements Store {
     return writeTransaction(this.#db, work);
   }
 
+  #setting(key: string): string | undefined {
+    const row = this.#db
+      .query<{ value: string }, [string]>("SELECT value FROM setting WHERE key = ?")
+      .get(key);
+    return row?.value;
+  }
+
   #project(): ProjectRecord {
-    const row = this.#db.query<ProjectRecord, []>("SELECT id, name FROM project").get();
-    if (row === null) throw new HacopaError("unexpected", "the project database has no project");
-    return row;
+    const id = this.#setting(SETTING.projectId);
+    const name = this.#setting(SETTING.projectName);
+    if (id === undefined || name === undefined) {
+      throw new HacopaError("unexpected", "the project database has no project id or name");
+    }
+    return { id, name };
   }
 
   async getProject(): Promise<ProjectRecord> {
@@ -29,8 +40,9 @@ export class SqliteStore implements Store {
   }
 
   async renameProject(name: string): Promise<ProjectRecord> {
+    checkProjectName(name);
     return this.#write(() => {
-      this.#db.run("UPDATE project SET name = ?", [name]);
+      this.#db.run("UPDATE setting SET value = ? WHERE key = ?", [name, SETTING.projectName]);
       return this.#project();
     });
   }

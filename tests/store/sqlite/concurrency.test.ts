@@ -15,9 +15,6 @@ class Worker {
 
   constructor(args: string[]) {
     this.#process = Bun.spawn([process.execPath, WORKER, ...args], {
-      // Without it the child gets the environment the test run started with, which lacks the
-      // temporary HACOPA_HOME that the preload sets.
-      env: { ...process.env },
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
@@ -70,7 +67,7 @@ function start(args: string[]): Worker {
   return worker;
 }
 
-function schemaOf(path: string): { names: string[]; version: unknown; projects: unknown } {
+function schemaOf(path: string): { names: string[]; version: unknown; settings: unknown } {
   const db = new Database(path, { readonly: true });
   const result = {
     names: db
@@ -78,7 +75,7 @@ function schemaOf(path: string): { names: string[]; version: unknown; projects: 
       .all()
       .map((row) => row.name),
     version: db.query("PRAGMA user_version").get(),
-    projects: db.query("SELECT count(*) AS n FROM project").get(),
+    settings: db.query("SELECT count(*) AS n FROM setting").get(),
   };
   db.close();
   return result;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { newProject, withNewStore, withOpenedStore } from "./helpers.ts";
+import { newProject, rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";
 
 export function projectContract(factory: StoreFactory): void {
@@ -35,6 +35,16 @@ export function projectContract(factory: StoreFactory): void {
       });
       await withOpenedStore(factory, project.id, async (store) => {
         expect(await store.getProject()).toEqual({ id: project.id, name: "renamed" });
+      });
+    });
+
+    test("an empty name is refused, on create and on rename", async () => {
+      const created = await rejectionOf(factory.create(newProject("")));
+      expect([created.code, created.details]).toEqual(["validation", { rule: "project-name" }]);
+      await withNewStore(factory, async (store, project) => {
+        const renamed = await rejectionOf(store.renameProject(""));
+        expect([renamed.code, renamed.details]).toEqual(["validation", { rule: "project-name" }]);
+        expect(await store.getProject()).toEqual(project);
       });
     });
 

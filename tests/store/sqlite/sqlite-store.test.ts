@@ -6,6 +6,7 @@ import { HacopaError } from "../../../src/core/errors.ts";
 import { projectDatabasePath, projectFolder } from "../../../src/store/paths.ts";
 import {
   checkSchemaVersion,
+  deleteUnusedTags,
   openDatabaseFile,
   SCHEMA_VERSION,
   writeTransaction,
@@ -14,7 +15,7 @@ import {
   createProjectDatabase,
   openProjectDatabase,
 } from "../../../src/store/sqlite/sqlite-store.ts";
-import { newProject } from "../contract/helpers.ts";
+import { newProject, rejectionOf } from "../contract/helpers.ts";
 import { runStoreContract } from "../contract/index.ts";
 
 runStoreContract("SQLite", {
@@ -37,16 +38,6 @@ function stamp(path: string, version: number): void {
 
 function hashOf(path: string): string {
   return new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
-}
-
-async function rejection(promise: Promise<unknown>): Promise<HacopaError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
 }
 
 function schemaNames(db: Database): string[] {
@@ -108,7 +99,7 @@ describe("creating a project database", () => {
     for (const machinePath of [home, homedir()]) expect(bytes).not.toContain(machinePath);
     if (sqlite3 !== null) {
       const dump = sqlite3Output(path, ".dump");
-      expect(dump).toContain("CREATE TABLE project");
+      expect(dump).toContain("CREATE TABLE setting");
       for (const machinePath of [home, homedir()]) expect(dump).not.toContain(machinePath);
     }
   });
@@ -123,7 +114,7 @@ describe("opening a project database", () => {
   });
 
   test("a project with no database is not found", async () => {
-    const error = await rejection(openProjectDatabase(Bun.randomUUIDv7()));
+    const error = await rejectionOf(openProjectDatabase(Bun.randomUUIDv7()));
     expect(error.code).toBe("not-found");
   });
 
@@ -133,7 +124,7 @@ describe("opening a project database", () => {
     stamp(path, newer);
     const hash = hashOf(path);
 
-    const error = await rejection(openProjectDatabase(id));
+    const error = await rejectionOf(openProjectDatabase(id));
     expect(error.code).toBe("schema-version");
     expect(error.message).toContain(`version ${newer}`);
     expect(error.message).toContain(`version ${SCHEMA_VERSION}`);
@@ -148,7 +139,7 @@ describe("opening a project database", () => {
     stamp(path, older);
     const hash = hashOf(path);
 
-    const error = await rejection(openProjectDatabase(id));
+    const error = await rejectionOf(openProjectDatabase(id));
     expect(error.code).toBe("schema-version");
     expect(error.message).toContain(`version ${older}`);
     expect(error.message).toContain("recreate the project");
@@ -159,7 +150,7 @@ describe("opening a project database", () => {
     const project = newProject();
     await (await createProjectDatabase(project)).close();
     stamp(projectDatabasePath(project.id), SCHEMA_VERSION + 1);
-    expect((await rejection(createProjectDatabase(project))).code).toBe("schema-version");
+    expect((await rejectionOf(createProjectDatabase(project))).code).toBe("schema-version");
   });
 
   test("the version check accepts only the current version", () => {
@@ -192,13 +183,14 @@ describe("a write transaction", () => {
   test("rolls back everything when the work throws", async () => {
     const { path } = await createdDatabase("kept");
     const db = await openDatabaseFile(path);
+    const name = "SELECT value FROM setting WHERE key = 'project-name'";
     expect(() =>
       writeTransaction(db, () => {
-        db.run("UPDATE project SET name = 'lost'");
+        db.run("UPDATE setting SET value = 'lost' WHERE key = 'project-name'");
         throw new Error("stop");
       }),
     ).toThrow("stop");
-    expect(db.query("SELECT name FROM project").get()).toEqual({ name: "kept" });
+    expect(db.query(name).get()).toEqual({ value: "kept" });
     db.close();
   });
 });
@@ -214,12 +206,13 @@ describe("the schema", () => {
     }
   }
 
-  function addStatus(db: Database, name: string, category: string, fixed = 0): number {
+  function addStatus(db: Database, name: string, flags: { fixed?: 1; starting?: 1 } = {}): number {
     const row = db
-      .query<{ id: number }, [string, string, number]>(
-        "INSERT INTO status (name, category, position, fixed) VALUES (?, ?, 0, ?) RETURNING id",
+      .query<{ id: number }, [string, number, number]>(
+        `INSERT INTO status (name, category, position, is_fixed, is_starting)
+         VALUES (?, 'unstarted', 0, ?, ?) RETURNING id`,
       )
-      .get(name, category, fixed);
+      .get(name, flags.fixed ?? 0, flags.starting ?? 0);
     if (row === null) throw new Error("no status id");
     return row.id;
   }
@@ -235,110 +228,170 @@ describe("the schema", () => {
     return row.id;
   }
 
-  test("holds one project record, with the default settings", async () => {
+  function addTag(db: Database, ticketId: number, name: string): void {
+    db.run("INSERT INTO tag (name) VALUES (?) ON CONFLICT (name) DO NOTHING", [name]);
+    db.run("INSERT INTO ticket_tag (ticket_id, tag_id) SELECT ?, id FROM tag WHERE name = ?", [
+      ticketId,
+      name,
+    ]);
+  }
+
+  const count = (db: Database, table: string): unknown =>
+    db.query(`SELECT count(*) AS n FROM ${table}`).get();
+
+  test("a new project holds its id and name as settings, and nothing else", async () => {
+    const project = newProject("demo");
+    await (await createProjectDatabase(project)).close();
+    const db = await openDatabaseFile(projectDatabasePath(project.id));
+    expect(db.query("SELECT key, value FROM setting ORDER BY key").all()).toEqual([
+      { key: "project-id", value: project.id },
+      { key: "project-name", value: "demo" },
+    ]);
+    for (const table of ["status", "ticket", "tag", "ticket_tag", "ticket_dependency"]) {
+      expect(count(db, table)).toEqual({ n: 0 });
+    }
+    db.close();
+  });
+
+  test("a setting key holds one value", async () => {
     await withDatabase((db) => {
-      expect(db.query("SELECT startup_page, theme, starting_status_id FROM project").all()).toEqual(
-        [{ startup_page: "board", theme: null, starting_status_id: null }],
-      );
-      expect(() => db.run("INSERT INTO project (id, name) VALUES ('x', 'y')")).toThrow();
-      expect(() => db.run("UPDATE project SET startup_page = 'tickets'")).toThrow();
+      expect(() =>
+        db.run("INSERT INTO setting (key, value) VALUES ('project-name', 'other')"),
+      ).toThrow("UNIQUE");
     });
   });
 
-  test("status names are unique ignoring case, and categories are the four", async () => {
+  test("status names are unique ignoring case", async () => {
     await withDatabase((db) => {
-      addStatus(db, "Todo", "unstarted");
-      expect(() => addStatus(db, "TODO", "unstarted")).toThrow("UNIQUE");
-      expect(() => addStatus(db, "Later", "someday")).toThrow("CHECK");
+      addStatus(db, "Todo");
+      expect(() => addStatus(db, "TODO")).toThrow("UNIQUE");
     });
   });
 
-  test("one status is fixed, and it is in the backlog category", async () => {
+  test("at most one status is fixed and at most one is the starting status", async () => {
     await withDatabase((db) => {
-      expect(() => addStatus(db, "Todo", "unstarted", 1)).toThrow("CHECK");
-      addStatus(db, "Backlog", "backlog", 1);
-      expect(() => addStatus(db, "Icebox", "backlog", 1)).toThrow("UNIQUE");
+      addStatus(db, "Backlog", { fixed: 1 });
+      expect(() => addStatus(db, "Icebox", { fixed: 1 })).toThrow("UNIQUE");
+      addStatus(db, "Todo", { starting: 1 });
+      expect(() => addStatus(db, "Next", { starting: 1 })).toThrow("UNIQUE");
+      addStatus(db, "Doing");
+      addStatus(db, "Done");
     });
   });
 
-  test("a status in use, or the starting status, cannot be deleted", async () => {
+  test("a status that tickets use cannot be deleted", async () => {
     await withDatabase((db) => {
-      const used = addStatus(db, "Doing", "started");
+      const used = addStatus(db, "Doing");
       addTicket(db, used, "a");
       expect(() => db.run("DELETE FROM status WHERE id = ?", [used])).toThrow("FOREIGN KEY");
-      const starting = addStatus(db, "Todo", "unstarted");
-      db.run("UPDATE project SET starting_status_id = ?", [starting]);
-      expect(() => db.run("DELETE FROM status WHERE id = ?", [starting])).toThrow("FOREIGN KEY");
     });
   });
 
   test("ticket ids are never reused after a delete", async () => {
     await withDatabase((db) => {
-      const status = addStatus(db, "Todo", "unstarted");
-      const ids = [
-        addTicket(db, status, "a"),
-        addTicket(db, status, "b"),
-        addTicket(db, status, "c"),
-      ];
+      const status = addStatus(db, "Todo");
+      const ids = ["a", "b", "c"].map((rank) => addTicket(db, status, rank));
       expect(ids).toEqual([1, 2, 3]);
       db.run("DELETE FROM ticket WHERE id = 3");
       expect(addTicket(db, status, "d")).toBe(4);
     });
   });
 
-  test("ranks are unique, and an etag is 6 letters or digits", async () => {
+  test("ranks are unique, and a description may be empty", async () => {
     await withDatabase((db) => {
-      const status = addStatus(db, "Todo", "unstarted");
+      const status = addStatus(db, "Todo");
       const id = addTicket(db, status, "a");
       expect(() => addTicket(db, status, "a")).toThrow("UNIQUE");
-      for (const bad of ["abc", "abcdefg", "ab-cd!", "abcdé1"]) {
-        expect(() => db.run("UPDATE ticket SET etag = ? WHERE id = ?", [bad, id])).toThrow("CHECK");
-      }
+      expect(db.query("SELECT description FROM ticket WHERE id = ?").get(id)).toEqual({
+        description: null,
+      });
     });
   });
 
-  test("a ticket holds a tag once, whatever its case", async () => {
+  test("a tag name is unique ignoring case, and a ticket holds a tag once", async () => {
     await withDatabase((db) => {
-      const ticket = addTicket(db, addStatus(db, "Todo", "unstarted"), "a");
-      db.run("INSERT INTO ticket_tag (ticket_id, tag) VALUES (?, 'cli')", [ticket]);
+      const ticket = addTicket(db, addStatus(db, "Todo"), "a");
+      addTag(db, ticket, "cli");
+      expect(() => db.run("INSERT INTO tag (name) VALUES ('CLI')")).toThrow("UNIQUE");
       expect(() =>
-        db.run("INSERT INTO ticket_tag (ticket_id, tag) VALUES (?, 'CLI')", [ticket]),
+        db.run("INSERT INTO ticket_tag (ticket_id, tag_id) SELECT ?, id FROM tag", [ticket]),
       ).toThrow("UNIQUE");
+    });
+  });
+
+  test("renaming a tag changes one row and every ticket shows the new name", async () => {
+    await withDatabase((db) => {
+      const status = addStatus(db, "Todo");
+      const tickets = ["a", "b", "c"].map((rank) => addTicket(db, status, rank));
+      for (const ticket of tickets) addTag(db, ticket, "cli");
+      expect(db.run("UPDATE tag SET name = 'command-line' WHERE name = 'cli'").changes).toBe(1);
+      const names = db
+        .query<{ name: string }, []>(
+          "SELECT tag.name FROM ticket_tag JOIN tag ON tag.id = ticket_tag.tag_id",
+        )
+        .all();
+      expect(names).toEqual(tickets.map(() => ({ name: "command-line" })));
+    });
+  });
+
+  test("a tag that tickets use cannot be deleted", async () => {
+    await withDatabase((db) => {
+      addTag(db, addTicket(db, addStatus(db, "Todo"), "a"), "cli");
+      expect(() => db.run("DELETE FROM tag")).toThrow("FOREIGN KEY");
     });
   });
 
   test("deleting a ticket removes its tags and every dependency on it", async () => {
     await withDatabase((db) => {
-      const status = addStatus(db, "Todo", "unstarted");
-      const [one, three, four] = [
-        addTicket(db, status, "a"),
-        addTicket(db, status, "b"),
-        addTicket(db, status, "c"),
-      ];
-      db.run("INSERT INTO ticket_tag (ticket_id, tag) VALUES (?, 'cli')", [one]);
+      const status = addStatus(db, "Todo");
+      const one = addTicket(db, status, "a");
+      const two = addTicket(db, status, "b");
+      const three = addTicket(db, status, "c");
+      addTag(db, one, "cli");
       db.run("INSERT INTO ticket_dependency VALUES (?, ?), (?, ?), (?, ?)", [
+        two,
+        one,
         three,
         one,
-        four,
         one,
-        one,
-        four,
+        three,
       ]);
       db.run("DELETE FROM ticket WHERE id = ?", [one]);
-      expect(db.query("SELECT count(*) AS n FROM ticket_tag").get()).toEqual({ n: 0 });
-      expect(db.query("SELECT count(*) AS n FROM ticket_dependency").get()).toEqual({ n: 0 });
+      expect(count(db, "ticket_tag")).toEqual({ n: 0 });
+      expect(count(db, "ticket_dependency")).toEqual({ n: 0 });
     });
   });
 
-  test("a ticket cannot depend on itself or on a missing ticket", async () => {
+  test("a dependency names an existing ticket", async () => {
     await withDatabase((db) => {
-      const ticket = addTicket(db, addStatus(db, "Todo", "unstarted"), "a");
-      expect(() => db.run("INSERT INTO ticket_dependency VALUES (?, ?)", [ticket, ticket])).toThrow(
-        "CHECK",
-      );
+      const ticket = addTicket(db, addStatus(db, "Todo"), "a");
       expect(() => db.run("INSERT INTO ticket_dependency VALUES (?, 99)", [ticket])).toThrow(
         "FOREIGN KEY",
       );
     });
+  });
+});
+
+describe("unused tags", () => {
+  test("are deleted, and tags still in use are kept", async () => {
+    const { path } = await createdDatabase();
+    const db = await openDatabaseFile(path);
+    db.run("INSERT INTO status (name, category, position) VALUES ('Todo', 'unstarted', 0)");
+    for (const rank of ["a", "b"]) {
+      db.run(
+        `INSERT INTO ticket (title, status_id, rank, created, updated, etag)
+         VALUES ('t', 1, ?, 0, 0, 'aB3dE9')`,
+        [rank],
+      );
+    }
+    db.run("INSERT INTO tag (name) VALUES ('cli'), ('tui')");
+    db.run("INSERT INTO ticket_tag VALUES (1, 1), (2, 1), (2, 2)");
+
+    writeTransaction(db, () => {
+      db.run("DELETE FROM ticket WHERE id = 2");
+      deleteUnusedTags(db);
+    });
+    expect(db.query("SELECT name FROM tag").all()).toEqual([{ name: "cli" }]);
+    db.close();
   });
 });
