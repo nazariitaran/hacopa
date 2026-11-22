@@ -11,51 +11,42 @@ relative to its `src/`, test paths to its `tests/`.
 - **Drop:** in neither v0.1 nor section 6 of the approach doc.
 - **Keep for later:** serves an item in section 6 of the approach doc.
 
-## Differences from section 4 of the approach doc
+## Section 4 of the approach doc
 
-Every verdict section 4 gives stands. The review adds verdicts for the modules section 4 does not name,
-for the user to accept into section 4:
-
-1. **Port:** the docs tree; the search ranking, as the match order of the palette and the dependency
-   picker; the clipboard service; the editor key bindings; the plan test fixture
-   `spikes/plan-cells/plan-big.ts`.
-2. **Rewrite:** the page block model, the clipboard keys, the theme and the icons.
-3. **Drop:** the prototype's scripts and its other spikes.
-
-The cell painter ports across two layers: its geometry and routing go to `core`, its painting and its
-canvas to `tui`. The verdicts on the cell painter and the reader caret are provisional, finished after
-the OpenTUI re-check (rows D1, D2).
+Section 4 of the approach doc gives the verdict of every row below, the cell painter's split across
+`core` and `tui` included. The cell painter and the reader caret rest on rows D1 and D2 of
+`docs/opentui-notes.md`.
 
 ## Verdicts
 
-| Module group | Files | Lines | Section 4 | Verdict | Layer | Target | Reason |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Storage | `storage.ts`, `types.ts` | 793 | Rewrite | Rewrite | `store`, `service`, `core` | M1-6, M1-8 to M1-11; steps 4.1, 5.1 | JSONL files in the working directory, random string ids, one tag, three fixed statuses. |
-| CLI | `cli/` | 1,163 | Rewrite | Rewrite | `cli` | M1-2, M1-12, M1-13; steps 4.9, 5.4, 7.3 | No `--json` errors, no error codes, unknown flags ignored, `-` cannot be a flag value. |
-| App shell | `index.tsx`, `app.tsx` | 1,355 | Rewrite | Rewrite | `tui` | M2-1 to M2-5, M2-13 | One component holds every screen's state and key handling; no command registry or screen stack. |
-| Views | `components/` without the three below | 2,441 | Rewrite | Rewrite | `tui` | M2-8 to M2-10, M3-2 to M3-8; steps 4.2, 4.4, 4.6 | Built without a widget kit, on the prototype's item model. |
-| Page block views | `rich/` | 1,364 | Rewrite | Rewrite | `tui` | step 4.7; plan block 7.6 | Built on the prototype's block model and parser. |
-| Markdown parser | `lib/markdown.ts` | 486 | Rewrite | Rewrite | `core` | step 4.3 | The rewrite is `spikes/markdown-parser/` in this repository. |
-| Plan layout | `lib/plan.ts` | 237 | Port after review | Port | `core` | steps 7.4, 7.5 | Pure, no OpenTUI, file or store import; small domain edits. |
-| Cell painter | `spike-cells/plan-cells.ts`, `canvas.ts` | 509 | Port after review | Port, provisional, finished after the OpenTUI re-check (rows D1, D2) | `core` (geometry, routing), `tui` (painting, canvas) | step 7.4 | Geometry and routing are pure; only the painter and canvas touch OpenTUI. |
-| Plan view | `spike-cells/PlanCellsView.tsx` | 195 | Rewrite | Rewrite | `tui` | steps 7.4, 7.5 | A spike screen wired into the prototype's app. |
-| Comment anchoring | `lib/comments.ts` | 486 | Port after review | Port | `core` | step 5.1 | Pure; only its segment builders depend on the old parser. |
-| Reader caret | `lib/caret.ts` | 259 | Port after review | Port, provisional, finished after the OpenTUI re-check (rows D1, D2) | `core` | step 5.2 | Pure; takes the wrapped lines as input. |
-| Reader comment state and panel | `useReaderComments.ts`, `components/CommentsPanel.tsx` | 817 | Rewrite | Rewrite | `tui` | steps 5.2, 5.3 | Key handling in a hook ahead of the app's handler; no commands or layers. |
-| Page block model | `lib/rich.ts` | 646 | not named | Rewrite | `core` | steps 4.7, 4.9 | Its own `kind: rich` page type and line parser; the new parser reads `:::` blocks in the same pass. |
-| Docs tree | `lib/doc-tree.ts` | 97 | not named | Port | `core` | step 4.2 | Pure; gives the flat rows with depth that the tree widget (M2-8) takes. |
-| Search ranking | `lib/search.ts` | 109 | not named | Port | `core` | M2-10, M3-7 | Its title score is the palette's order: prefix, word start, substring, subsequence. |
-| Clipboard service | `clipboard.ts` | 52 | not named | Port | `tui` | M2-4; the in-memory clipboard in M2-1 | A thin wrapper over OpenTUI's clipboard service, with an in-memory twin. |
-| Clipboard keys | `useClipboard.ts` | 92 | not named | Rewrite | `tui` | M2-4 | A hook in front of the key handler; the keys become commands on keymap layers. |
-| Editor key bindings | `keymap.ts` | 78 | not named | Port | `tui` | M2-4 | Data for the mac and pc key families, with tests on a bare textarea. |
-| Theme and icons | `theme.ts`, `icons.ts` | 207 | not named | Rewrite | `core` (data), `tui` | M2-6 | Colours named by hue and mutated in place; M2-6 wants semantic tokens checked on load. |
-| Showcase | `showcase/` | 10,234 | Drop | Drop | none | not carried | OpenTUI demos; in neither v0.1 nor section 6. |
-| Swimlane chart | `lib/chart.ts`, `components/ChartView.tsx` | 452 | Drop | Drop | none | not carried | In neither v0.1 nor section 6. |
-| Hand-drawn chart fences | `lib/diagram.ts`, `lib/diagrams/`, `components/DiagramView.tsx` | 754 | Drop | Drop | none | not carried | Fixed demo drawings; section 6's diagrams come from the diagram router. |
-| Image-safe renderer | `lib/terminal-output.ts`, `lib/png.ts` | 161 | Drop | Drop | none | not carried | Serves pictures, which are out of v0.1. |
-| Diagram router and layouts | `spike-diagrams/` | 2,658 | Keep for later | Keep for later | `core`, `tui` | after v0.1 | Serves "Diagrams in pages" in section 6. |
-| Plan test fixture | `spikes/plan-cells/plan-big.ts`, beside `src/` | not counted | not named | Port | `tests/` | step 7.4 | The large plan the cell painter's tests run on. |
-| Scripts and spikes | the rest of `scripts/` and `spikes/`, beside `src/` | not counted | not named | Drop | none | not carried | Seed scripts and one-off probes for the prototype's file store. |
+| Module group | Files | Lines | Verdict | Layer | Target | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| Storage | `storage.ts`, `types.ts` | 793 | Rewrite | `store`, `service`, `core` | M1-6, M1-8 to M1-11; steps 4.1, 5.1 | JSONL files in the working directory, random string ids, one tag, three fixed statuses. |
+| CLI | `cli/` | 1,163 | Rewrite | `cli` | M1-2, M1-12, M1-13; steps 4.9, 5.4, 7.3 | No `--json` errors, no error codes, unknown flags ignored, `-` cannot be a flag value. |
+| App shell | `index.tsx`, `app.tsx` | 1,355 | Rewrite | `tui` | M2-1 to M2-5, M2-13 | One component holds every screen's state and key handling; no command registry or screen stack. |
+| Views | `components/` without the three below | 2,441 | Rewrite | `tui` | M2-8 to M2-10, M3-2 to M3-8; steps 4.2, 4.4, 4.6 | Built without a widget kit, on the prototype's item model. |
+| Page block views | `rich/` | 1,364 | Rewrite | `tui` | step 4.7; plan block 7.6 | Built on the prototype's block model and parser. |
+| Markdown parser | `lib/markdown.ts` | 486 | Rewrite | `core` | step 4.3 | The rewrite is `spikes/markdown-parser/` in this repository. |
+| Plan layout | `lib/plan.ts` | 237 | Port | `core` | steps 7.4, 7.5 | Pure, no OpenTUI, file or store import; small domain edits. |
+| Cell painter | `spike-cells/plan-cells.ts`, `canvas.ts` | 509 | Port | `core` (geometry, routing), `tui` (painting, canvas) | step 7.4 | Geometry and routing are pure; only the painter and canvas touch OpenTUI, and 0.9.2 gives the canvas what it needs (D1). |
+| Plan view | `spike-cells/PlanCellsView.tsx` | 195 | Rewrite | `tui` | steps 7.4, 7.5 | A spike screen wired into the prototype's app. |
+| Comment anchoring | `lib/comments.ts` | 486 | Port | `core` | step 5.1 | Pure; only its segment builders depend on the old parser. |
+| Reader caret | `lib/caret.ts` | 259 | Port | `core` | step 5.2 | Pure; takes the wrapped lines as input, which `lineInfo` gives (D2). |
+| Reader comment state and panel | `useReaderComments.ts`, `components/CommentsPanel.tsx` | 817 | Rewrite | `tui` | steps 5.2, 5.3 | Key handling in a hook ahead of the app's handler; no commands or layers. |
+| Page block model | `lib/rich.ts` | 646 | Rewrite | `core` | steps 4.7, 4.9 | Its own `kind: rich` page type and line parser; the new parser reads `:::` blocks in the same pass. |
+| Docs tree | `lib/doc-tree.ts` | 97 | Port | `core` | step 4.2 | Pure; gives the flat rows with depth that the tree widget (M2-8) takes. |
+| Search ranking | `lib/search.ts` | 109 | Port | `core` | M2-10, M3-7 | Its title score is the palette's order: prefix, word start, substring, subsequence. |
+| Clipboard service | `clipboard.ts` | 52 | Port | `tui` | M2-4 | A thin wrapper over OpenTUI's clipboard service. |
+| Clipboard keys | `useClipboard.ts` | 92 | Rewrite | `tui` | M2-4 | A hook in front of the key handler; the keys become commands on keymap layers. |
+| Editor key bindings | `keymap.ts` | 78 | Port | `tui` | M2-4 | Data for the mac and pc key families, with tests on a bare textarea. |
+| Theme and icons | `theme.ts`, `icons.ts` | 207 | Rewrite | `core` (data), `tui` | M2-6 | Colours named by hue and mutated in place; M2-6 wants semantic tokens checked on load. |
+| Showcase | `showcase/` | 10,234 | Drop | none | not carried | OpenTUI demos; in neither v0.1 nor section 6. |
+| Swimlane chart | `lib/chart.ts`, `components/ChartView.tsx` | 452 | Drop | none | not carried | In neither v0.1 nor section 6. |
+| Hand-drawn chart fences | `lib/diagram.ts`, `lib/diagrams/`, `components/DiagramView.tsx` | 754 | Drop | none | not carried | Fixed demo drawings; section 6's diagrams come from the diagram router. |
+| Image-safe renderer | `lib/terminal-output.ts`, `lib/png.ts` | 161 | Drop | none | not carried | Serves pictures, which are out of v0.1. |
+| Diagram router and layouts | `spike-diagrams/` | 2,658 | Keep for later | `core`, `tui` | after v0.1 | Serves "Diagrams in pages" in section 6. |
+| Plan test fixture | `spikes/plan-cells/plan-big.ts`, beside `src/` | not counted | Port | `tests/` | step 7.4 | The large plan the cell painter's tests run on. |
+| Scripts and spikes | the rest of `scripts/` and `spikes/`, beside `src/` | not counted | Drop | none | not carried | Seed scripts and one-off probes for the prototype's file store. |
 
 The clipboard and the scripts and spikes are two rows each, since their halves get different verdicts.
 
@@ -129,11 +120,14 @@ above cover them for M1-11. Two more uses:
 ### Clipboard service (Port)
 
 - Imports `createClipboard`, `createHostClipboard`, `createRendererClipboardAdapter` and `CliRenderer`
-  from `@opentui/core`. No file system, no store, no prototype type. C1 checks the names on 0.9.2.
-- Edits: none from the domain.
+  from `@opentui/core`. No file system, no store, no prototype type. C1 confirms the three functions on
+  0.9.2.
+- Edits: none from the domain. The host clipboard and the terminal adapter are passed in, so the test
+  helper of M2-1 can pass fakes.
 - Keeps: a copy counts as done when the host clipboard was written or the terminal write was attempted;
   a paste over SSH reads nothing, since the host clipboard belongs to the server.
-  `createMemoryClipboard` is the in-memory clipboard for the test helper of M2-1.
+- Not carried: `createMemoryClipboard`. The in-memory clipboard of the M2-1 test helper is
+  `createClipboard()` over a fake host and a fake terminal (C1).
 - Tests: the seven cases of `clipboard.test.tsx` mount the whole app. They become headless tests in M2-4
   on the new test helper.
 
@@ -231,8 +225,8 @@ Behaviours worth a test:
   `painting` block (2), on the fixture `spikes/plan-cells/plan-big.ts`. The `in the app` block stays
   behind.
 - `spike-diagrams/` draws through `canvas.ts` too.
-- D1: if 0.9.2 offers no `FrameBuffer` renderable through `extend()` that repaints on resize, the row
-  splits: `canvas.ts` becomes Rewrite, and the geometry, routing and painter stay Port.
+- D1: on 0.9.2 a `FrameBufferRenderable` subclass registered with `extend()` is a JSX element and keeps
+  its drawing across a resize when it repaints from `onResize`, so `canvas.ts` ports with the rest.
 
 ### Comment anchoring
 
@@ -253,8 +247,9 @@ Behaviours worth a test:
 
 - Edits: `Segment` comes from the new parser, through the ported `lib/comments.ts`.
 - Tests: all of `caret.test.ts` (22), with the page segments built by the new parser.
-- D2: if 0.9.2 moves a text selection by keyboard itself, the caret becomes Drop; if `lineInfo` reports
-  no start and width per wrapped line, the caret stays Port and only the reader's adapter to it changes.
+- D2: 0.9.2 does not move a text selection by keyboard, so the reader needs the caret. `lineInfo` reports
+  a start and a width per wrapped line (`lineStartCols`, `lineWidthCols`), so the reader's adapter to the
+  caret ports unchanged.
 
 ### Docs tree
 

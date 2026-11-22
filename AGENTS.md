@@ -171,8 +171,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - Selection offsets and `lineInfo` are in display columns, not string indices.
 - The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`. A
   theme sets the text colour too: OpenTUI's default text is white on any background.
-- The Tree-sitter client is never the default one, which writes to `~/.local/share/opentui`; tests give
-  it a temporary data path. Every wait on its worker has a timeout.
+- The default Tree-sitter client writes to `~/.local/share/opentui`. Tests give the client a temporary
+  data path; hacopa's own path is decided in milestone 4. Every wait on its worker has a timeout.
 
 ### Headless tests
 
