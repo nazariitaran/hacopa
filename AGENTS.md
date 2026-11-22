@@ -22,6 +22,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | `bun test` over `tests/` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
+| `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
+| `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
 
 ## Dependencies
 
@@ -45,7 +47,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Only `src/tui` imports `@opentui/*` or `react`. `src/main.ts` reaches `src/tui` only through
   `import()`, so the CLI never loads OpenTUI.
 - `tests/architecture.test.ts` checks the imports in `src/` against these rules, with fixture trees
-  in `tests/fixtures/architecture/` that break each rule. A new import rule goes there.
+  in `tests/fixtures/architecture/` that break each rule. A new import rule goes there. It also checks
+  that only `src/tui` reads a `HACOPA_TEST_` variable.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
 
@@ -57,8 +60,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - One file per UTC day, `YYYY-MM-DD.jsonl`, mode `0600`, in a folder of mode `0700`. Each line is one
   JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
   or `null`), `event`, then the event's fields.
-- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`)
-  or a `ProjectId`. A plain string does not type-check, so content and argument values cannot reach
+- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`),
+  a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
   `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
   is built from ids; any other error is written as its name and stack frames, never its message.
@@ -187,4 +190,41 @@ bump, run `bun test tests/opentui` and update the notes.
 - A lone `esc` arrives 20 ms after it is sent: pass a `ManualClock` and advance it. Never send `esc`
   and a letter back to back; they arrive as `meta+` the letter.
 - A test never touches the system clipboard: it uses `createClipboard()` over a fake host and terminal.
-- Pty and by-hand checks live in `spikes/opentui-0.9.2/`.
+- The OpenTUI probes' pty and by-hand checks live in `spikes/opentui-0.9.2/`.
+
+## TUI
+
+- `src/main.ts` opens the TUI when there is no argument and `process.stdout.isTTY`; otherwise the
+  CLI runs, and with no command it prints help. It deletes `DEV` from the environment, then loads
+  `src/tui/main.tsx` with `import()` and calls `runTui()`.
+- `runTui()` creates the logger with the front end `tui`, sends `console.*` to the log
+  (`src/tui/console.ts`), writes the title save and `\e[?1049h`, then creates the renderer. If the
+  renderer fails to start, it leaves the alternate screen itself. The root is the error boundary
+  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then the root frame.
+- Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
+  and exits.
+  - Quit: `ctrl+c`, exit 0.
+  - SIGINT, SIGTERM, SIGHUP: exit `128 + n`; `tui.exit` has `signal`.
+  - A crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
+    start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
+    app; see <log file>`, exit 1.
+- Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode` and `signal` when there was one;
+  `tui.crash`; `console.output` for `console.*` and the keymap's `warning` and `error` events. An
+  error passed to the console keeps its name and frames, never its message, and objects are written
+  one level deep. `prune()` runs after the first frame.
+- A data folder that cannot be resolved stops the TUI before it touches the terminal, with one
+  `hacopa: <message>` line and exit 1.
+- `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: shortly after start the app throws
+  in a component, throws in a timer or rejects a promise (`src/tui/test-crash.tsx`).
+
+### TUI tests
+
+- `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
+  in-memory clipboard (`memoryClipboard()`: `createClipboard()` over a fake host and terminal), and
+  disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
+- `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
+  can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI never
+  pushes the Kitty protocol. It passes exactly the `env` it is given.
+- `tests/tui/pty.test.ts` runs `src/main.ts` under a pty in `bun test`, each run with its own
+  `HACOPA_HOME` inside the test run's. It waits for the word `hacopa` as the first frame: the first
+  frame can arrive as changes to a blank one, so text with spaces is not one run of bytes.
