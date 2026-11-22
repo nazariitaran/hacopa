@@ -128,8 +128,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
   commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
   working directory. `ALL_COMMANDS` adds the shipped commands; the test-only `where` needs a project.
-  `tests/cli/entry.ts` is the process entry with all of them. `tests/workspace.ts` makes data
-  folders, work folders and git repositories with a linked worktree.
+  A test-only command never takes a shipped command's name. `tests/cli/entry.ts` is the process
+  entry with all of them. `tests/workspace.ts` makes data folders, work folders and git repositories
+  with a linked worktree.
+- The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
+  (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
+  update that names no field is `usage` too. `""` for `--description` or `--assignee` on update
+  clears it.
+- Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
+  with times and etags replaced by placeholders, and every error path of the ticket commands is a
+  row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
+  under `bash` with `jq`, and is skipped when either is missing.
 
 ## Other folders
 
