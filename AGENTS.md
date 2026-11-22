@@ -44,8 +44,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 - Only `src/tui` imports `@opentui/*` or `react`. `src/main.ts` reaches `src/tui` only through
   `import()`, so the CLI never loads OpenTUI.
-- `tests/architecture.test.ts` checks the imports in `src/` against these rules, with fixture trees
-  in `tests/fixtures/architecture/` that break each rule. A new import rule goes there.
+- `tests/architecture.test.ts` checks the imports in `src/` against these rules, type-only imports
+  included, with fixture trees in `tests/fixtures/architecture/` that break each rule. A new import
+  rule goes there.
+- Only `src/service/` touches a project's `Store`. Other layers hold a `ProjectHandle` (id, name,
+  `close()`) and pass it to service functions, which get the store with `storeOf()` from
+  `src/service/handle.ts`. No file outside `src/service/` imports that module, and no service file
+  re-exports `src/store/store.ts` or the SQLite provider.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
 
@@ -94,10 +99,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - `run` loads its module with `import()`, so a call loads only the command it runs and
   `hacopa --version` stays cheap.
 - A command that works on a project sets `needsProject: true` in its spec. The runner then resolves
-  the project before stdin is read, calls `call.log.setProject(id)`, opens the project's `Store`, and
-  closes it after the handler returns or throws. The handler gets `{ id, name, store }` from
-  `call.resolvedProject()`. No project fails the call with `no-project`, which names `hacopa init`
-  and lists the projects (`details.projects`).
+  the project before stdin is read, calls `call.log.setProject(id)`, opens it, and closes it after
+  the handler returns or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()`
+  and calls service functions with it; only service touches the store. No project fails the call
+  with `no-project`, which names `hacopa init` and lists the projects (`details.projects`).
 - Lookup, in `resolveProject` in `src/service/projects.ts`: `--project <name>` (ignoring case), then
   the working directory with symlinks resolved, matched exactly against the registered folders, then
   the main checkout when the working directory is the root of a linked git worktree. A subfolder

@@ -14,10 +14,10 @@ import {
   withProject,
 } from "../store/registry.ts";
 import { createProjectDatabase, openProjectDatabase } from "../store/sqlite/sqlite-store.ts";
-import type { Store } from "../store/store.ts";
 import { mainCheckoutOf } from "../store/worktree.ts";
+import { handleFor, type ProjectHandle, storeOf } from "./handle.ts";
 
-export type { Store } from "../store/store.ts";
+export type { ProjectHandle } from "./handle.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -185,6 +185,14 @@ export function resolveProject(
   );
 }
 
-export function openProjectStore(id: ProjectId, env: Env): Promise<Store> {
-  return openProjectDatabase(id, env);
+export async function openProject(project: Project, env: Env): Promise<ProjectHandle> {
+  return handleFor(project.id, project.name, await openProjectDatabase(project.id, env));
+}
+
+/** The project's id and name as its database holds them. */
+export async function projectRecord(
+  handle: ProjectHandle,
+): Promise<{ readonly id: string; readonly name: string }> {
+  const { id, name } = await storeOf(handle).getProject();
+  return { id, name };
 }

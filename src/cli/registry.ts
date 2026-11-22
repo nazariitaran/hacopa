@@ -1,6 +1,5 @@
-import type { ProjectId } from "../core/ids.ts";
 import type { Logger } from "../log/logger.ts";
-import type { Store } from "../service/projects.ts";
+import type { ProjectHandle } from "../service/projects.ts";
 import type { Env } from "./io.ts";
 
 /** `strings` is a repeatable string flag, as in `--tag a --tag b`. */
@@ -30,14 +29,6 @@ export interface CommandOutput {
   readonly text?: string;
 }
 
-/** The project a call runs against, found and opened by the runner. */
-export interface CallProject {
-  readonly id: ProjectId;
-  readonly name: string;
-  /** Closed by the runner once the handler returns. */
-  readonly store: Store;
-}
-
 /** What a handler gets. Flag and argument names are the ones in the command's spec. */
 export interface Call {
   readonly cwd: string;
@@ -51,8 +42,11 @@ export interface Call {
   string(name: string): string | undefined;
   strings(name: string): readonly string[];
   boolean(name: string): boolean;
-  /** The call's project; only for a command whose spec sets `needsProject`. */
-  resolvedProject(): CallProject;
+  /**
+   * The call's project, for a command whose spec sets `needsProject`. The handler passes it to
+   * service functions; the runner closes it once the handler returns or throws.
+   */
+  resolvedProject(): ProjectHandle;
 }
 
 export interface CommandSpec {

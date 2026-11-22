@@ -8,13 +8,13 @@ import {
   type Logger,
 } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
+import type { ProjectHandle } from "../service/projects.ts";
 import { checkComplete, type FlagValue, type ParsedLine, parseLine, usageError } from "./args.ts";
 import { helpFor } from "./help.ts";
 import { type CliIo, decodeBody, processIo } from "./io.ts";
 import { asHacopaError, renderError, renderOutput } from "./output.ts";
 import {
   type Call,
-  type CallProject,
   type CommandOutput,
   type CommandSpec,
   createRegistry,
@@ -35,7 +35,7 @@ function makeCall(
   flags: ReadonlyMap<string, FlagValue>,
   io: CliIo,
   log: Logger,
-  project: CallProject | undefined,
+  project: ProjectHandle | undefined,
 ): Call {
   const flag = (name: string, kind: FlagKind): FlagValue | undefined => {
     const spec = command.flags?.find((f) => f.name === name);
@@ -71,12 +71,12 @@ function makeCall(
 }
 
 /** Loaded only for a command that needs a project, so other calls stay cheap. */
-async function openCallProject(line: ParsedLine, io: CliIo, log: Logger): Promise<CallProject> {
+async function openCallProject(line: ParsedLine, io: CliIo, log: Logger): Promise<ProjectHandle> {
   const projects = await import("../service/projects.ts");
   const place = { cwd: io.cwd, env: io.env, project: line.globals.project };
-  const { id, name } = projects.resolveProject(place);
-  log.setProject(id);
-  return { id, name, store: await projects.openProjectStore(id, io.env) };
+  const project = projects.resolveProject(place);
+  log.setProject(project.id);
+  return projects.openProject(project, io.env);
 }
 
 /** One body per call: at most one body flag may be given `-`. */
@@ -199,7 +199,7 @@ export async function runCli(
         const flags = await readBodies(spec, line, io);
         output = await spec.run(makeCall(spec, line, flags, io, logger, project));
       } finally {
-        await project?.store.close();
+        await project?.close();
       }
     }
     io.stdout(renderOutput(output, json));
