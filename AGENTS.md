@@ -24,6 +24,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
+| `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
+| `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order and dependencies to a JSON file of mode `0600`; run it with the build that made the database |
+| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag or dependency rules |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 
@@ -191,7 +194,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 - `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
 - `scripts/` holds development scripts.
-- `skill/` holds the hand-written hacopa skill.
+- `skill/hacopa/SKILL.md` is the hand-written hacopa skill, at most 150 lines. `.claude/skills/hacopa`
+  links to its folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the
+  lines of its `sh` blocks in order under one `bash`, against one fresh project in an empty working
+  folder: a line exits 0 unless a trailing `# exits <n>, code: <code>[, rule: <rule>]` states
+  otherwise. It also checks that every shipped command runs in an example and every error code is a
+  row of its table with its exit code, so a new command or code changes the skill.
 - `spikes/` holds experiments with their own `package.json`. They are outside `bun run check`, the
   type check, lint and the tests.
 
@@ -266,6 +274,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
   `schema-version`, and its data is recreated.
+- hacopa tracks its own build in the project `hacopa`. To recreate it after a schema change: `dump`
+  with the old build, move `~/.hacopa` aside, `load` with the new build, run
+  `hacopa init --link hacopa` in the repository and copy `settings.json` back.
 - `checkProjectSchema()` in `src/service/schema.ts` (the store's `checkSchemaVersion()`) reads the
   open connection's `PRAGMA user_version` and fails with `schema-version` when another hacopa has
   changed it. It reads nothing else.
