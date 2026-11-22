@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
-import { type ErrorCode, HacopaError } from "../core/errors.ts";
+import { type ErrorCode, HacopaError, redactedStack } from "../core/errors.ts";
 import type { ProjectId } from "../core/ids.ts";
 
 export const LEVELS = ["error", "warn", "info", "debug"] as const;
@@ -131,10 +131,8 @@ export function createLogger(options: LoggerOptions): Logger {
     debug: (event, fields = {}) => write("debug", event, fields),
     logError(event, error, fields = {}) {
       if (!(error instanceof Error)) return write("error", event, { ...fields, stack: null });
-      const rows = (error.stack ?? "").replace(`${error.name}: ${error.message}`, "").split("\n");
-      const stack = [error.name, ...rows.filter((row) => /^\s+at /.test(row))].join("\n");
       const own = error instanceof HacopaError ? { code: error.code, stack: error.stack } : {};
-      write("error", event, { ...fields, stack, ...own });
+      write("error", event, { ...fields, stack: redactedStack(error), ...own });
     },
     logConsole: (level, text) => write(level, "console.output", { text }),
     setProject(id) {
