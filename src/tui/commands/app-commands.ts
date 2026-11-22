@@ -1,4 +1,5 @@
 import type { CliRenderer } from "@opentui/core";
+import { WIDGET_COMMANDS } from "../widgets/commands.ts";
 import type { CommandSpec } from "./registry.ts";
 
 /**
@@ -32,4 +33,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
       void context.app()?.actions.refresh();
     },
   },
+  ...WIDGET_COMMANDS,
 ];

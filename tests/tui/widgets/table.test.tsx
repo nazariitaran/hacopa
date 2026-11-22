@@ -1,0 +1,182 @@
+import { describe, expect, test } from "bun:test";
+import { useState } from "react";
+import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
+import { type Column, Table, type TableSort } from "../../../src/tui/widgets/table.tsx";
+import { mountPerTest, step } from "../render.ts";
+import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+
+const mount = mountPerTest();
+
+const PAGE_UP = "\x1b[5~";
+const PAGE_DOWN = "\x1b[6~";
+
+interface Ticket {
+  id: number;
+  title: string;
+  owner: string;
+  status: string;
+}
+
+const COLUMNS: readonly Column<Ticket>[] = [
+  { id: "id", title: "Id", value: (t) => String(t.id), width: 4, align: "right" },
+  { id: "title", title: "Title", value: (t) => t.title, minWidth: 6 },
+  { id: "owner", title: "Owner", value: (t) => t.owner },
+  { id: "status", title: "Status", value: (t) => t.status, width: 8, sortable: false },
+];
+
+const TICKETS: Ticket[] = Array.from({ length: 40 }, (_, i) => ({
+  id: i + 1,
+  title: `ticket ${i + 1}`,
+  owner: "ann",
+  status: "open",
+}));
+
+interface Seen {
+  cursor: RowKey | undefined;
+  sorts: string[];
+  focusRequests: number;
+}
+
+function TableUnderTest(props: {
+  rows?: readonly Ticket[];
+  seen: Seen;
+  focused?: boolean;
+  sort?: TableSort;
+  width?: number;
+}) {
+  const { seen } = props;
+  const [cursor, setCursor] = useState<RowKey | undefined>(seen.cursor);
+  return (
+    <box height={10} width={props.width ?? 60} flexDirection="column">
+      <Table
+        rows={props.rows ?? TICKETS}
+        rowKey={(t) => t.id}
+        columns={COLUMNS}
+        cursor={cursor}
+        onCursorChange={(key) => {
+          seen.cursor = key;
+          setCursor(key);
+        }}
+        onSortRequest={(column) => seen.sorts.push(column)}
+        focused={props.focused ?? true}
+        onFocusRequest={() => {
+          seen.focusRequests++;
+        }}
+        {...(props.sort === undefined ? {} : { sort: props.sort })}
+      />
+    </box>
+  );
+}
+
+async function mountTable(props: Omit<Parameters<typeof TableUnderTest>[0], "seen"> = {}) {
+  const seen: Seen = { cursor: undefined, sorts: [], focusRequests: 0 };
+  const setup = await mount(inKit(<TableUnderTest seen={seen} {...props} />), {
+    width: 70,
+    height: 14,
+  });
+  await step(setup);
+  return { setup, seen };
+}
+
+describe("a table", () => {
+  test("draws a header and the rows on screen, each column under its title", async () => {
+    const { setup } = await mountTable();
+    const frame = setup.captureCharFrame();
+    const header = lines(frame)[0] ?? "";
+    expect(header).toMatch(/^ {4}Id Title +Owner +Status/);
+    const row = lineWith(frame, "ticket 1 ");
+    expect(row).toStartWith("›    1 ticket 1");
+    expect(columnOf(row, "ann")).toBe(columnOf(header, "Owner"));
+    expect(columnOf(row, "open")).toBe(columnOf(header, "Status"));
+    expect(frame).toContain("ticket 9");
+    expect(frame).not.toContain("ticket 10");
+  });
+
+  test("flexible columns share the free width over their least widths; fixed ones keep theirs", async () => {
+    const { setup } = await mountTable({ width: 40 });
+    const header = lines(setup.captureCharFrame())[0] ?? "";
+    // 40 cells less the scrollbar, the gutter, three gaps and the fixed columns leave 22: the title
+    // gets its 6 and the owner its 1, and each half of the 15 left, with the edges rounded.
+    expect(columnOf(header, "Id")).toBe(4);
+    expect(columnOf(header, "Title")).toBe(7);
+    expect(columnOf(header, "Owner")).toBe(7 + 14 + 1);
+    expect(columnOf(header, "Status")).toBe(22 + 8 + 1);
+  });
+
+  test("a row of CJK text and emoji leaves the next column where it belongs", async () => {
+    const rows: Ticket[] = [
+      { id: 1, title: "日本語のタイトルはとても長い", owner: "👩‍💻".repeat(9), status: "café" },
+      { id: 2, title: "日本語", owner: "café 👩‍💻", status: "café" },
+      { id: 3, title: "plain", owner: "ann", status: "open" },
+    ];
+    const { setup } = await mountTable({ rows, width: 50 });
+    const frame = setup.captureCharFrame();
+    const header = lines(frame)[0] ?? "";
+    const owner = columnOf(header, "Owner");
+    const status = columnOf(header, "Status");
+    const first = lineWith(frame, "日本語の");
+    expect(columnOf(first, "…")).toBeLessThan(owner);
+    expect(columnOf(first, "👩‍💻")).toBe(owner);
+    expect(columnOf(first, "…", owner)).toBeLessThan(status);
+    expect(columnOf(first, "café")).toBe(status);
+    const second = lineWith(frame, "日本語 ");
+    expect(columnOf(second, "café 👩‍💻")).toBe(owner);
+    expect(columnOf(second, "café", owner + 1)).toBe(status);
+    expect(columnOf(lineWith(frame, "plain"), "open")).toBe(status);
+  });
+
+  test("keys move the cursor and scroll it into view", async () => {
+    const { setup, seen } = await mountTable();
+    const press = (key: string) => step(setup, () => setup.mockInput.pressKey(key));
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(seen.cursor).toBe(2);
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(seen.cursor).toBe(1);
+    await press(PAGE_DOWN);
+    expect(seen.cursor).toBe(10);
+    expect(rowOf(setup.captureCharFrame(), "ticket 10")).toBe(9);
+    await press(PAGE_UP);
+    expect(seen.cursor).toBe(1);
+    await press("END");
+    expect(seen.cursor).toBe(40);
+    expect(rowOf(setup.captureCharFrame(), "ticket 40")).toBe(9);
+    await press("HOME");
+    expect(seen.cursor).toBe(1);
+    expect(rowOf(setup.captureCharFrame(), "ticket 1 ")).toBe(1);
+  });
+
+  test("a click on a row moves the cursor; a click on a header asks for a sort", async () => {
+    const { setup, seen } = await mountTable({ focused: false });
+    await step(setup, () => setup.mockMouse.click(10, 3));
+    expect(seen.cursor).toBe(3);
+    expect(seen.focusRequests).toBe(1);
+    const header = lines(setup.captureCharFrame())[0] ?? "";
+    await step(setup, () => setup.mockMouse.click(columnOf(header, "Owner") + 1, 0));
+    await step(setup, () => setup.mockMouse.click(columnOf(header, "Id"), 0));
+    await step(setup, () => setup.mockMouse.click(columnOf(header, "Status") + 1, 0));
+    expect(seen.sorts).toEqual(["owner", "id"]);
+  });
+
+  test("the sorted column carries the mark of its direction", async () => {
+    const up = await mountTable({ sort: { column: "title", direction: "ascending" } });
+    expect(lines(up.setup.captureCharFrame())[0]).toMatch(/Title +↑ Owner/);
+    const down = await mountTable({ sort: { column: "owner", direction: "descending" } });
+    expect(lines(down.setup.captureCharFrame())[0]).toMatch(/Owner +↓ Status/);
+  });
+
+  test("the wheel scrolls the rows and leaves the cursor", async () => {
+    const { setup, seen } = await mountTable();
+    let frame = await step(setup, () => setup.mockMouse.scroll(10, 4, "down"));
+    expect(rowOf(frame, "ticket 2")).toBe(1);
+    expect(seen.cursor).toBeUndefined();
+    frame = await step(setup, () => setup.mockMouse.scroll(10, 4, "up"));
+    expect(rowOf(frame, "ticket 1 ")).toBe(1);
+  });
+
+  test("with no rows, it shows the header and the empty text", async () => {
+    const { setup } = await mountTable({ rows: [] });
+    const frame = lines(setup.captureCharFrame());
+    expect(frame[0]).toContain("Title");
+    expect(frame[1]).toBe("Nothing to show");
+  });
+});
