@@ -87,12 +87,25 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   every call starts and ends there. It writes the call's log line, flushes the output, then prunes
   the log. It returns the command name, the exit code and the duration.
 - `cli` reaches the data folder and the registry only through `service`: `service/logs.ts` gives the
-  log folder and reads the log, `service/projects.ts` finds a project's id by name.
+  log folder and reads the log, `service/projects.ts` creates, links, lists and resolves projects.
 - A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
   summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
   own entries and change no one else's.
 - `run` loads its module with `import()`, so a call loads only the command it runs and
   `hacopa --version` stays cheap.
+- A command that works on a project sets `needsProject: true` in its spec. The runner then resolves
+  the project before stdin is read, calls `call.log.setProject(id)`, opens the project's `Store`, and
+  closes it after the handler returns or throws. The handler gets `{ id, name, store }` from
+  `call.resolvedProject()`. No project fails the call with `no-project`, which names `hacopa init`
+  and lists the projects (`details.projects`).
+- Lookup, in `resolveProject` in `src/service/projects.ts`: `--project <name>` (ignoring case), then
+  the working directory with symlinks resolved, matched exactly against the registered folders, then
+  the main checkout when the working directory is the root of a linked git worktree. A subfolder
+  finds nothing. `src/store/worktree.ts` reads the worktree's `.git` file and `commondir` and starts
+  no `git` process.
+- `hacopa init` holds the registry lock from its first check to the registry write, and writes the
+  registry entry last: a project folder that the registry does not name is a leftover of a crash,
+  and nothing opens it.
 - Flags are `boolean`, `string` or `strings` (repeatable). `--flag value` and `--flag=value` both
   work, a string flag takes the next token whatever it starts with, and `--` ends the flags. Every
   argument is required. A flag marked `body` reads all of stdin when given `-`; one body per call.
@@ -106,8 +119,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
   comes from `exitCodeOf`.
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
-  commands, and takes `home` to run against a data folder of the test's own.
-  `tests/cli/entry.ts` is the process entry with those commands added.
+  commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
+  working directory. `ALL_COMMANDS` adds the shipped commands; the test-only `where` needs a project.
+  `tests/cli/entry.ts` is the process entry with all of them. `tests/workspace.ts` makes data
+  folders, work folders and git repositories with a linked worktree.
 
 ## Other folders
 
