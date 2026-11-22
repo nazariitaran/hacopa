@@ -107,7 +107,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   the log. It returns the command name, the exit code and the duration.
 - `cli` reaches the data folder and the registry only through `service`: `service/logs.ts` gives the
   log folder and reads the log, `service/projects.ts` creates, links, lists, resolves and renames
-  projects, `service/settings.ts` reads and changes the settings.
+  projects, `service/user-settings.ts` reads and changes the user settings and
+  `service/settings.ts` the project settings.
 - A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
   summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
   own entries and change no one else's.
@@ -287,7 +288,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 ## Settings
 
 - The keys, their types, defaults and rules are in `src/core/settings.ts`; the files and rows are
-  read and written in `src/store`, and changed only through `src/service/settings.ts`.
+  read and written in `src/store`, and changed only through `src/service/user-settings.ts` (the user
+  settings) and `src/service/settings.ts` (the project settings). `user-settings.ts` reaches no
+  project store, so reading the user settings loads no SQLite code: the TUI reads them before its
+  first frame.
 - User settings are `settings.json` in the data folder: `theme` (dark), `icons` (`unicode` or
   `nerd-font`, unicode), `keyBindings` (command id to a list of keys, none), `name` (your name, unset),
   `logLevel` (`error`, `warn`, `info` or `debug`, info) and `agentIntegration` (false).
@@ -300,7 +304,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `board` or `docs`, board) and `theme` (`theme`, unset). An unset one has no row.
 - A theme name being set, in either scope, is checked by `checkThemeName` in
   `src/core/themes/names.ts`: it is a name in the registry, or `validation` with the rule `theme-name`
-  and the names in `details.values`. A stored name (in `settings.json` or the `setting` row) is only
+  and the names in `details.values`; the store checks it too when it writes a project's theme. A
+  stored name (in `settings.json` or the `setting` row) is only
   checked as a name (`checkStoredThemeName`), so a hand edit does not stop every command; the TUI
   draws the default theme for it and shows a notice. `effectiveTheme` there gives the project's
   theme, else the user's, else dark; `appliedTheme` gives that theme, or dark with the unknown name.
@@ -414,7 +419,8 @@ bump, run `bun test tests/opentui` and update the notes.
   wait. Before it writes to the terminal, `startLook(env)` (`src/tui/theme.tsx`) reads the user's
   theme and icons, and the renderer is created with that theme's background. Everything after the
   renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
-  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then the root frame.
+  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `LookProvider` (`src/tui/theme.tsx`),
+  then the root frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
   - Quit: `ctrl+c` with no other modifier, exit 0.
@@ -435,7 +441,7 @@ bump, run `bun test tests/opentui` and update the notes.
 
 ### App state
 
-- `createAppStore({ log })` in `src/tui/state/app-state.ts` is the one state object, outside React:
+- `createAppStore({ log, env })` in `src/tui/state/app-state.ts` is the one state object, outside React:
   `getState()`, `subscribe()` and `actions`. A change replaces the state object, so a component reads
   it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
   `app.getState()` at the moment it runs, never a value from its render.
@@ -449,8 +455,9 @@ bump, run `bun test tests/opentui` and update the notes.
   land after a later write.
 - The look is read at creation, on `load()` and on `refresh()`, which with no project open reads only
   the look. A theme name no theme has gives dark and a notice; a settings file that does not read
-  gives the defaults, its message as the notice and a `tui.error` line. A refresh does not show the
-  same notice again.
+  gives the defaults, its message as the notice and a `tui.error` line. A problem is shown and logged
+  once, not again on a refresh while it lasts; when it is gone, its notice clears unless another
+  notice replaced it. With no project open, a refresh is false when the settings file does not read.
 - Components draw with the look through `useColours()` and `useIcons()` from `src/tui/theme.tsx`,
   never a colour of their own. `LookProvider` reads a `LookStore`: from the first frame it holds
   `startLook()`, and once the app state opens it follows the state's look (`follow(app)`). A theme
