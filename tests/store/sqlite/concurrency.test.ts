@@ -1,0 +1,143 @@
+import { Database } from "bun:sqlite";
+import { afterEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { projectDatabasePath } from "../../../src/store/paths.ts";
+import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
+import { createProjectDatabase } from "../../../src/store/sqlite/sqlite-store.ts";
+import { newProject } from "../contract/helpers.ts";
+
+const WORKER = join(import.meta.dir, "worker.ts");
+const PROCESSES = 8;
+
+class Worker {
+  readonly #process: Bun.Subprocess<"pipe", "pipe", "inherit">;
+  readonly #lines: AsyncGenerator<string>;
+
+  constructor(args: string[]) {
+    this.#process = Bun.spawn([process.execPath, WORKER, ...args], {
+      // Without it the child gets the environment the test run started with, which lacks the
+      // temporary HACOPA_HOME that the preload sets.
+      env: { ...process.env },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    this.#lines = Worker.#split(this.#process.stdout);
+  }
+
+  static async *#split(stream: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for await (const chunk of stream) {
+      buffer += decoder.decode(chunk, { stream: true });
+      for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
+        yield buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+      }
+    }
+  }
+
+  send(line: string): void {
+    this.#process.stdin.write(`${line}\n`);
+    this.#process.stdin.flush();
+  }
+
+  async receive(): Promise<string> {
+    const next = await this.#lines.next();
+    return next.done ? "error none the worker exited" : next.value;
+  }
+
+  async exited(): Promise<number> {
+    this.#process.stdin.end();
+    return this.#process.exited;
+  }
+
+  kill(): void {
+    this.#process.kill();
+  }
+}
+
+let workers: Worker[] = [];
+
+afterEach(() => {
+  for (const worker of workers) worker.kill();
+  workers = [];
+});
+
+function start(args: string[]): Worker {
+  const worker = new Worker(args);
+  workers.push(worker);
+  return worker;
+}
+
+function schemaOf(path: string): { names: string[]; version: unknown; projects: unknown } {
+  const db = new Database(path, { readonly: true });
+  const result = {
+    names: db
+      .query<{ name: string }, []>("SELECT name FROM sqlite_schema ORDER BY name")
+      .all()
+      .map((row) => row.name),
+    version: db.query("PRAGMA user_version").get(),
+    projects: db.query("SELECT count(*) AS n FROM project").get(),
+  };
+  db.close();
+  return result;
+}
+
+describe("several processes at once", () => {
+  test(`${PROCESSES} processes create the same brand-new database, for 50 rounds`, async () => {
+    const reference = newProject();
+    await (await createProjectDatabase(reference)).close();
+    const expected = schemaOf(projectDatabasePath(reference.id));
+    expect(expected.version).toEqual({ user_version: SCHEMA_VERSION });
+
+    const creators = Array.from({ length: PROCESSES }, () => start(["create"]));
+    for (let round = 0; round < 50; round++) {
+      const id = Bun.randomUUIDv7();
+      for (const creator of creators) creator.send(id);
+      const replies = await Promise.all(creators.map((creator) => creator.receive()));
+      expect({ round, replies }).toEqual({ round, replies: Array(PROCESSES).fill("ok") });
+      expect(schemaOf(projectDatabasePath(id))).toEqual(expected);
+    }
+    expect(await Promise.all(creators.map((creator) => creator.exited()))).toEqual(
+      Array(PROCESSES).fill(0),
+    );
+  }, 60_000);
+
+  test(`${PROCESSES} writers and a reader on one database lose no write`, async () => {
+    const project = newProject();
+    await (await createProjectDatabase(project)).close();
+    const path = projectDatabasePath(project.id);
+    const setup = new Database(path);
+    setup.run("INSERT INTO status (name, category, position) VALUES ('Todo', 'unstarted', 0)");
+    setup.close();
+
+    const count = 200;
+    const writers = Array.from({ length: PROCESSES }, (_, n) =>
+      start(["write", path, `w${n}`, String(count)]),
+    );
+    const reader = start(["read", path]);
+    const everyone = [...writers, reader];
+    expect(await Promise.all(everyone.map((worker) => worker.receive()))).toEqual(
+      Array(PROCESSES + 1).fill("ready"),
+    );
+    for (const worker of everyone) worker.send("go");
+    expect(await Promise.all(writers.map((writer) => writer.receive()))).toEqual(
+      Array(PROCESSES).fill("ok"),
+    );
+    reader.send("stop");
+    expect(await reader.receive()).toMatch(/^ok [1-9]\d*$/);
+    expect(await Promise.all(everyone.map((worker) => worker.exited()))).toEqual(
+      Array(PROCESSES + 1).fill(0),
+    );
+
+    const db = new Database(path, { readonly: true });
+    const rows = db
+      .query<{ title: string; rank: string }, []>("SELECT title, rank FROM ticket ORDER BY rank")
+      .all();
+    db.close();
+    const titles = writers.flatMap((_, w) => Array.from({ length: count }, (_, n) => `w${w} ${n}`));
+    expect(rows.map((row) => row.title).sort()).toEqual(titles.sort());
+    expect(rows.map((row) => row.rank)).toEqual(rows.map((_, n) => String(n).padStart(8, "0")));
+  }, 60_000);
+});
