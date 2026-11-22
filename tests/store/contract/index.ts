@@ -5,6 +5,7 @@ import { projectContract } from "./project.ts";
 import { rankContract } from "./rank.ts";
 import { settingsContract } from "./settings.ts";
 import { statusContract } from "./statuses.ts";
+import { tagContract } from "./tags.ts";
 import { ticketContract } from "./tickets.ts";
 
 /** How the contract suite gets stores from a provider. */
@@ -22,6 +23,7 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     statusContract(factory);
     settingsContract(factory);
     ticketContract(factory);
+    tagContract(factory);
     dependencyContract(factory);
     rankContract(factory);
   });

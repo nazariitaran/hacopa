@@ -16,11 +16,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | Command | What it does |
 | --- | --- |
 | `bun install --frozen-lockfile` | install exactly what `bun.lock` lists |
-| `bun run check` | the pin check, lint, the type check and the tests; must pass before every merge |
+| `bun run check` | the pin check, lint, the type check, the tests, then the CLI startup bench; must pass before every merge |
 | `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | `bun test` over `tests/` |
+| `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
@@ -148,14 +149,40 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   A test-only command never takes a shipped command's name. `tests/cli/entry.ts` is the process
   entry with all of them. `tests/workspace.ts` makes data folders, work folders and git repositories
   with a linked worktree.
-- The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
-  (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
-  update that names no field is `usage` too; both are the commands' `check`. `""` for
-  `--description` or `--assignee` on update clears it.
+- The ticket commands are in `src/cli/tickets.ts`, the status commands in `src/cli/statuses.ts` and
+  the tag commands in `src/cli/tags.ts`. An `<id>` that is not a positive whole number (`abc`, `0`,
+  `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. The same holds
+  for a ticket id given as a flag: `--before`, `--after`, each `--add-dep` and `--remove-dep` (one id
+  each, repeatable) and each item of `--depends-on`, which takes ids separated by commas with no
+  spaces. An update that names no field, and a `ticket move` or `status move` without exactly one
+  place flag, is `usage` too; these are the commands' `check`. `""` for `--description`,
+  `--assignee` or `--depends-on` on update clears it, and `--depends-on ""` on create is none. All
+  the flags of one update are one write and one etag change.
+- A status or tag that a command addresses and that does not exist is `not-found`; a status named
+  by `--status`, `--move-to` or a `status move` place is `validation` (`unknown-status`), and so is
+  an unknown dependency or move target.
 - Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
-  with times and etags replaced by placeholders, and every error path of the ticket commands is a
-  row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
-  under `bash` with `jq`, and is skipped when either is missing.
+  `tests/cli/statuses.test.ts` or `tests/cli/tags.test.ts`, with times and etags replaced by
+  placeholders, and every error path of each command is a row of its file's error table.
+  `tests/cli/project-calls.ts` holds what they share: a project per test, the placeholders and
+  `expectErrorRow()`. `tests/cli/tickets-session.test.ts` runs the agent sessions from the plan under
+  `bash` with `jq`, and is skipped when either is missing.
+
+### CLI startup budget
+
+- `scripts/bench-cli.ts` builds the 4,000-ticket fixture, with 2,000 dependencies, in a temporary
+  data folder and times fresh `bun` processes, stdout read to the end: an empty script
+  (`scripts/bench-cli/empty.ts`), a bare script that prints the tickets from plain SQL
+  (`scripts/bench-cli/list-tickets.ts`), `hacopa --version` and
+  `hacopa ticket list --json --project bench`. It runs one warm-up round, then 30 rounds, each
+  running the four in a new random order, and prints each one's median, min and max.
+- Budgets: `--version` within 10 ms of the empty script's median, `ticket list --json` within 20 ms
+  of the bare script's. Before timing, the bench checks that the bare script prints the same bytes
+  as hacopa, so the gap is hacopa's own cost.
+- A missed budget is measured again, with 30 more rounds of its pair alone. The bench fails only when
+  both runs miss: load from other processes can push one run over.
+- When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
+  where it is used. The budgets are the user's to change.
 
 ## Other folders
 
@@ -214,6 +241,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
   write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
   transaction, so no tag outlives its last ticket.
+- `listTags` gives each tag with the number of tickets that have it (`{ name, tickets }`), sorted
+  with `compareNames`. `renameTag` changes the one `tag` row; a name another tag has, ignoring case,
+  is `name-taken`, and a change of case only is allowed. `deleteTag` takes the tag off every ticket
+  and deletes the row. Both are an edit of every ticket that has the tag, since its `tags` change: a
+  new etag and `updated`, so a stale edit cannot write the old name back. Both return the changed
+  ticket ids, and a rename the name the tag had as stored (`previousName`). A rename to the exact
+  current name writes nothing.
 - Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
   `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
   `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that

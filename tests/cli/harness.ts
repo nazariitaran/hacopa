@@ -41,10 +41,10 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     run: (call) => ({ value: { id: call.arg("id") }, text: `ticket ${call.arg("id")}` }),
   },
   {
-    name: "status rename",
-    summary: "rename a status",
+    name: "sample rename",
+    summary: "rename a sample",
     args: [
-      { name: "name", summary: "the status" },
+      { name: "name", summary: "the sample" },
       { name: "new name", summary: "its new name" },
     ],
     run: (call) => ({ value: { from: call.arg("name"), to: call.arg("new name") } }),

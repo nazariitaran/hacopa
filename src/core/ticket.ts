@@ -1,6 +1,7 @@
 import { HacopaError } from "./errors.ts";
 import { checkName, sameName } from "./names.ts";
 import { STATUS_CATEGORIES, type StatusCategory } from "./status.ts";
+import { checkTagName } from "./tag.ts";
 
 export const ETAG_PATTERN = /^[A-Za-z0-9]{6}$/;
 
@@ -121,7 +122,7 @@ export function storedAssignee(assignee: string | null | undefined): string | nu
 export function tagSet(tags: readonly string[]): string[] {
   const kept: string[] = [];
   for (const tag of tags) {
-    checkName(tag, "tag name", "tag-name");
+    checkTagName(tag);
     if (!kept.some((k) => sameName(k, tag))) kept.push(tag);
   }
   return kept;
