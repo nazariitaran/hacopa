@@ -38,14 +38,17 @@ export function projectContract(factory: StoreFactory): void {
       });
     });
 
-    test("an empty name is refused, on create and on rename", async () => {
-      const created = await rejectionOf(factory.create(newProject("")));
-      expect([created.code, created.details]).toEqual(["validation", { rule: "project-name" }]);
-      await withNewStore(factory, async (store, project) => {
-        const renamed = await rejectionOf(store.renameProject(""));
-        expect([renamed.code, renamed.details]).toEqual(["validation", { rule: "project-name" }]);
-        expect(await store.getProject()).toEqual(project);
-      });
+    test("a blank name, or one with a control character, is refused on create and on rename", async () => {
+      const refused = ["validation", { rule: "project-name" }];
+      for (const name of ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m"]) {
+        const created = await rejectionOf(factory.create(newProject(name)));
+        expect([name, created.code, created.details]).toEqual([name, ...refused]);
+        await withNewStore(factory, async (store, project) => {
+          const renamed = await rejectionOf(store.renameProject(name));
+          expect([name, renamed.code, renamed.details]).toEqual([name, ...refused]);
+          expect(await store.getProject()).toEqual(project);
+        });
+      }
     });
 
     test("a rename that changes only the case keeps the new spelling", async () => {
