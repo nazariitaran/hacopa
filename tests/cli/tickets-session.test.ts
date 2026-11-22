@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { workFolder } from "../workspace.ts";
 
 const MAIN = join(import.meta.dir, "../../src/main.ts");
@@ -36,11 +36,20 @@ function isInside(path: string, folder: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !rel.startsWith("/");
 }
 
-const TEMP = realpathSync(tmpdir());
+function canonical(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+const TEMP = canonical(tmpdir());
+const REAL_HOME = canonical(homedir());
 
 /**
- * Runs the session under bash with `hacopa` first on PATH. Returns the data folder the session
- * used, resolved, and deletes the folders it made with `mktemp`.
+ * Runs the session under bash with `hacopa` first on PATH and a temporary HOME. Returns the data
+ * folder the session used, resolved, and deletes the folders it made with `mktemp`.
  */
 async function runSession(session: string) {
   const bin = workFolder("bin");
@@ -53,13 +62,19 @@ async function runSession(session: string) {
     "set -o pipefail",
     'fail() { echo "session line $1 failed" >&2; exit 1; }',
     first,
-    // The session must never reach the real data folder.
-    `case "$HACOPA_HOME" in "$HOME"/.hacopa | "$HOME"/.hacopa/*) echo "HACOPA_HOME is the real data folder" >&2; exit 1;; esac`,
+    // An empty HACOPA_HOME counts as unset, which is the real data folder: nothing runs without one.
+    `[ -n "$HACOPA_HOME" ] && [ -d "$HACOPA_HOME" ] || { echo "HACOPA_HOME is not a folder" >&2; exit 1; }`,
+    `case "$HACOPA_HOME" in "" | "$REAL_HOME"/.hacopa | "$REAL_HOME"/.hacopa/* | "$HOME"/.hacopa | "$HOME"/.hacopa/*) echo "HACOPA_HOME is a real data folder" >&2; exit 1;; esac`,
     `printf '%s\\n%s' "$(cd "$HACOPA_HOME" && pwd -P)" "$(pwd -P)" > "${out}"`,
     ...rest,
   ].join("\n");
   const child = Bun.spawn([bash ?? "bash", "-c", script], {
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: homedir() },
+    env: {
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      HOME: workFolder("home"),
+      TMPDIR: TEMP,
+      REAL_HOME,
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -77,7 +92,7 @@ async function runSession(session: string) {
 
 function expectTemporaryHome(home: string): void {
   expect(isInside(home, TEMP)).toBe(true);
-  expect(isInside(home, realpathSync(homedir()))).toBe(false);
+  expect(isInside(home, REAL_HOME)).toBe(false);
 }
 
 describe.skipIf(jq === null || bash === null)("the ticket session, as a shell script", () => {

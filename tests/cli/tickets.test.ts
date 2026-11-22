@@ -102,8 +102,9 @@ describe("the JSON contract", () => {
         place,
       ),
     );
-    const shown = (await run(["ticket", "show", "1", "--json"], place)).stdout;
-    expect(stable(oneDocument(shown))).toEqual(stable(created));
+    const shownResult = await run(["ticket", "show", "1", "--json"], place);
+    expect(stable(ok(shownResult))).toEqual(stable(created));
+    const shown = shownResult.stdout;
     // The exact line, so field order and encoding are part of the contract too.
     expect(
       shown.replace(ISO, "<time>").replace(/"etag":"[A-Za-z0-9]{6}"/, '"etag":"<etag>"'),
@@ -371,6 +372,8 @@ interface Row {
   readonly argv: (etag: string) => string[];
   readonly code: string;
   readonly rule?: string;
+  /** The argument `details.argument` names. */
+  readonly argument?: string;
   readonly stdin?: string | Uint8Array;
   /** Which project the row runs against. */
   readonly place?: "none" | "newer-schema";
@@ -418,10 +421,19 @@ const ERROR_ROWS: readonly Row[] = [
   ...["abc", "0", "1.5", "-1", "1e3", "01", " 1", "99999999999999999999"].map(
     (id): Row => ({
       name: `show: id ${JSON.stringify(id)}`,
-      argv: () => ["ticket", "show", id],
+      argv: () => ["ticket", "show", "--", id],
       code: "usage",
+      argument: "id",
     }),
   ),
+  { name: "show: -1 without -- is a flag", argv: () => ["ticket", "show", "-1"], code: "usage" },
+  {
+    name: "show: bad id with no project",
+    argv: () => ["ticket", "show", "abc"],
+    code: "usage",
+    argument: "id",
+    place: "none",
+  },
   {
     name: "show: unknown flag",
     argv: () => ["ticket", "show", "1", "--title", "T"],
@@ -434,8 +446,22 @@ const ERROR_ROWS: readonly Row[] = [
     name: "update: bad id",
     argv: () => ["ticket", "update", "abc", "--title", "T"],
     code: "usage",
+    argument: "id",
+  },
+  {
+    name: "update: bad id with no project",
+    argv: () => ["ticket", "update", "0", "--title", "T"],
+    code: "usage",
+    argument: "id",
+    place: "none",
   },
   { name: "update: no field", argv: () => ["ticket", "update", "1"], code: "usage" },
+  {
+    name: "update: no field with no project",
+    argv: () => ["ticket", "update", "1"],
+    code: "usage",
+    place: "none",
+  },
   {
     name: "update: only --if-etag",
     argv: (etag) => ["ticket", "update", "1", "--if-etag", etag],
@@ -452,7 +478,14 @@ const ERROR_ROWS: readonly Row[] = [
     code: "usage",
   },
   { name: "delete: missing id", argv: () => ["ticket", "delete"], code: "usage" },
-  { name: "delete: bad id", argv: () => ["ticket", "delete", "0"], code: "usage" },
+  { name: "delete: bad id", argv: () => ["ticket", "delete", "0"], code: "usage", argument: "id" },
+  {
+    name: "delete: bad id with no project",
+    argv: () => ["ticket", "delete", "1.5"],
+    code: "usage",
+    argument: "id",
+    place: "none",
+  },
   { name: "delete: unknown flag", argv: () => ["ticket", "delete", "1", "--force"], code: "usage" },
 
   ...each("no project", "no-project", "none"),
@@ -611,10 +644,11 @@ describe("every error path", () => {
       stdout: "",
     });
     const { error } = oneDocument(result.stderr) as {
-      error: { code: string; message: string; details: { rule?: string } };
+      error: { code: string; message: string; details: { rule?: string; argument?: string } };
     };
     expect(error.code).toBe(row.code);
     if (row.rule !== undefined) expect(error.details.rule).toBe(row.rule);
+    if (row.argument !== undefined) expect(error.details.argument).toBe(row.argument);
     const human = await run(row.argv(etag), place, row.stdin);
     expect(human.exitCode).toBe(exit);
     expect(human.stdout).toBe("");
