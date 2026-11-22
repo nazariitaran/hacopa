@@ -24,6 +24,7 @@ import {
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../../core/tag.ts";
 import { checkThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
@@ -45,6 +46,7 @@ import {
   writeTransaction,
 } from "./database.ts";
 import { readStatuses } from "./status-rows.ts";
+import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
   createTicket,
   deleteTicket,
@@ -243,6 +245,18 @@ export class SqliteStore implements Store {
 
   async moveTicket(id: number, place: TicketPlace): Promise<TicketRecord> {
     return moveTicket(this.#db, id, place);
+  }
+
+  async listTags(): Promise<TagRecord[]> {
+    return listTags(this.#db);
+  }
+
+  async renameTag(name: string, newName: string, now: number): Promise<TagRename> {
+    return renameTag(this.#db, name, newName, now, this.#random);
+  }
+
+  async deleteTag(name: string, now: number): Promise<TagDeletion> {
+    return deleteTag(this.#db, name, now, this.#random);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

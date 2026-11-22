@@ -149,8 +149,8 @@ describe("global flags", () => {
 
 describe("completeness", () => {
   test("a missing argument names it", () => {
-    const error = usageOf(() => checkComplete(parse("status", "rename", "Todo")));
-    expect(error.message).toBe('missing argument <new name>; see "hacopa status rename --help"');
+    const error = usageOf(() => checkComplete(parse("sample", "rename", "Todo")));
+    expect(error.message).toBe('missing argument <new name>; see "hacopa sample rename --help"');
     expect(error.details).toEqual({ argument: "new name" });
   });
 
@@ -165,6 +165,6 @@ describe("completeness", () => {
   });
 
   test("a complete line returns its command", () => {
-    expect(checkComplete(parse("status", "rename", "Todo", "Next")).name).toBe("status rename");
+    expect(checkComplete(parse("sample", "rename", "Todo", "Next")).name).toBe("sample rename");
   });
 });

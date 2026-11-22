@@ -25,6 +25,37 @@ const NO_BODY = `export HACOPA_HOME=$(mktemp -d); cd $(mktemp -d)
 hacopa init --name demo
 hacopa ticket create --title "No body" --json | jq -e '.description == null'`;
 
+const ORDER_AND_LISTS = String.raw`export HACOPA_HOME=$(mktemp -d); cd $(mktemp -d)
+hacopa init --name demo
+for t in One Two Three; do hacopa ticket create --title "$t" --tag cli --json >/dev/null; done
+hacopa ticket move 3 --before 1 --json >/dev/null
+test "$(hacopa ticket list --json | jq '.[0].id')" = 3
+hacopa ticket update 1 --depends-on 2,3 --json | jq -e '.dependsOn == [2,3]'
+hacopa ticket update 2 --depends-on 1 --json 2>err.json; test $? -eq 1
+jq -e '.error.code == "validation" and .error.details.rule == "cycle" and .error.details.path == [2,1,2]' err.json
+hacopa status list --json | jq -e 'map(.name) == ["Backlog","Todo","In progress","Done","Won'"'"'t do"] and map(.category) == ["backlog","unstarted","started","complete","complete"] and map(.isStarting) == [false,true,false,false,false]'
+hacopa status list --json | jq -r '.[].name' > names.txt
+while read -r s; do hacopa ticket update 1 --status "$s" --json | jq -e --arg s "$s" '.status == $s' >/dev/null || exit 1; done < names.txt
+hacopa ticket update 1 --status Someday --json 2>err.json; test $? -eq 1
+jq -e '.error.code == "validation" and .error.details.statuses == ["Backlog","Todo","In progress","Done","Won'"'"'t do"]' err.json
+hacopa ticket update 1 --status "In progress" --json >/dev/null
+hacopa ticket update 2 --status "In progress" --json >/dev/null
+hacopa status remove "In progress" --json | jq -e '.movedTo.name == "Backlog" and .movedTicketIds == [1,2]'
+hacopa ticket list --status Backlog --json | jq -e 'map(.id) == [1,2]'
+hacopa status add Review --category started --json >/dev/null
+hacopa ticket update 3 --status Review --json >/dev/null
+hacopa status remove Review --move-to Todo --json | jq -e '.movedTo.name == "Todo" and .movedTicketIds == [3]'
+hacopa status remove Backlog --json 2>err.json; test $? -eq 1
+jq -e '.error.code == "validation"' err.json
+hacopa ticket update 2 --add-tag tui --json >/dev/null
+hacopa tag list --json | jq -e '. == [{"name":"cli","tickets":3},{"name":"tui","tickets":1}]'
+hacopa tag rename cli tools --json | jq -e '.changedTicketIds == [1,2,3]'
+hacopa ticket list --json | jq -e 'map(.tags) == [["tools"],["tools"],["tools","tui"]]'
+hacopa tag rename tools TUI --json 2>err.json; test $? -eq 1
+jq -e '.error.code == "name-taken"' err.json
+hacopa tag delete tools --json | jq -e '.changedTicketIds == [1,2,3]'
+hacopa ticket list --json | jq -e 'map(.tags) == [[],[],["tui"]]'`;
+
 const jq = Bun.which("jq");
 const bash = Bun.which("bash");
 if (jq === null || bash === null) {
@@ -105,6 +136,15 @@ describe.skipIf(jq === null || bash === null)("the ticket session, as a shell sc
     expectTemporaryHome(result.home);
     const deleted = JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "");
     expect(deleted).toMatchObject({ deleted: { id: 1, title: "Second" }, changedTicketIds: [] });
+  });
+
+  test("move, dependencies, statuses and tags", async () => {
+    const result = await runSession(ORDER_AND_LISTS);
+    expect({ exitCode: result.exitCode, stderr: result.stderr }).toEqual({
+      exitCode: 0,
+      stderr: "",
+    });
+    expectTemporaryHome(result.home);
   });
 
   test("a ticket created without a description shows null", async () => {

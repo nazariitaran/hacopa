@@ -1,9 +1,11 @@
-import type { TicketChange, TicketRecord } from "../core/ticket.ts";
+import type { TicketPlace } from "../core/rank.ts";
+import type { NewTicket, TicketChange, TicketRecord } from "../core/ticket.ts";
 import {
   createTicket,
   deleteTicket,
   getTicket,
   listTickets,
+  moveTicket,
   updateTicket,
 } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
@@ -11,16 +13,49 @@ import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 const TICKET_ID = /^[1-9][0-9]*$/;
 
+function parsedId(text: string): number | undefined {
+  const id = Number(text);
+  return TICKET_ID.test(text) && Number.isSafeInteger(id) ? id : undefined;
+}
+
 /** The id argument is a usage error when it is not a positive whole number; its value is not echoed. */
 function ticketId(line: CallLine, command: string): number {
-  const text = line.arg("id");
-  const id = Number(text);
-  if (!TICKET_ID.test(text) || !Number.isSafeInteger(id)) {
+  const id = parsedId(line.arg("id"));
+  if (id === undefined) {
     throw usageError("<id> is a ticket id, a positive whole number", command.split(" "), {
       argument: "id",
     });
   }
   return id;
+}
+
+function badIdFlag(flag: string, command: string, what: string): never {
+  throw usageError(`--${flag} takes ${what}`, command.split(" "), { flag: `--${flag}` });
+}
+
+/** A ticket id given as a flag's value, checked as the id argument is. */
+function idFlag(flag: string, value: string, command: string): number {
+  return parsedId(value) ?? badIdFlag(flag, command, "a ticket id, a positive whole number");
+}
+
+/** `--depends-on`: ticket ids separated by commas; `""` is none. */
+function dependsOnFlag(line: CallLine, command: string): number[] | undefined {
+  const value = line.string("depends-on");
+  if (value === undefined) return undefined;
+  if (value === "") return [];
+  return value
+    .split(",")
+    .map(
+      (item) =>
+        parsedId(item) ??
+        badIdFlag("depends-on", command, "ticket ids separated by commas, as in 2,3"),
+    );
+}
+
+/** A repeatable flag that takes one ticket id each time. */
+function idsFlag(line: CallLine, flag: string, command: string): number[] | undefined {
+  const values = line.strings(flag);
+  return values.length === 0 ? undefined : values.map((value) => idFlag(flag, value, command));
 }
 
 function listed(values: readonly (string | number)[]): string {
@@ -74,13 +109,25 @@ function shown(ticket: TicketRecord): CommandOutput {
   return { value: ticket, text: ticketText(ticket) };
 }
 
+function newTicket(line: CallLine): NewTicket {
+  return {
+    title: line.string("title") ?? "",
+    tags: line.strings("tag"),
+    ...given({
+      description: line.string("description"),
+      status: line.string("status"),
+      assignee: line.string("assignee"),
+      dependsOn: dependsOnFlag(line, "ticket create"),
+    }),
+  };
+}
+
+export function checkTicketCreate(line: CallLine): void {
+  newTicket(line);
+}
+
 export async function ticketCreate(call: Call): Promise<CommandOutput> {
-  const ticket = await createTicket(call.resolvedProject(), {
-    title: call.string("title") ?? "",
-    tags: call.strings("tag"),
-    ...given({ description: call.string("description"), assignee: call.string("assignee") }),
-  });
-  return shown(ticket);
+  return shown(await createTicket(call.resolvedProject(), newTicket(call)));
 }
 
 export async function ticketShow(call: Call): Promise<CommandOutput> {
@@ -103,17 +150,32 @@ export function checkTicketId(line: CallLine, command: string): void {
   ticketId(line, command);
 }
 
-const UPDATE_FIELDS = ["--title", "--description", "--add-tag", "--remove-tag", "--assignee"];
+const UPDATE_FIELDS = [
+  "--title",
+  "--description",
+  "--status",
+  "--add-tag",
+  "--remove-tag",
+  "--assignee",
+  "--depends-on",
+  "--add-dep",
+  "--remove-dep",
+];
 
 function updateChange(line: CallLine): TicketChange {
+  const command = "ticket update";
   const addTags = line.strings("add-tag");
   const removeTags = line.strings("remove-tag");
   return given({
     title: line.string("title"),
     description: line.string("description"),
+    status: line.string("status"),
     assignee: line.string("assignee"),
     addTags: addTags.length === 0 ? undefined : addTags,
     removeTags: removeTags.length === 0 ? undefined : removeTags,
+    dependsOn: dependsOnFlag(line, command),
+    addDeps: idsFlag(line, "add-dep", command),
+    removeDeps: idsFlag(line, "remove-dep", command),
   });
 }
 
@@ -145,4 +207,35 @@ export async function ticketDelete(call: Call): Promise<CommandOutput> {
     value: result,
     text: `deleted ticket ${result.deleted.id}: ${result.deleted.title}\n${lost}`,
   };
+}
+
+const PLACE_FLAGS = ["--before", "--after", "--top", "--bottom"];
+
+/** Exactly one of `--before <id>`, `--after <id>`, `--top` and `--bottom`. */
+function ticketPlace(line: CallLine): TicketPlace {
+  const command = "ticket move";
+  const before = line.string("before");
+  const after = line.string("after");
+  const places: TicketPlace[] = [];
+  if (before !== undefined) places.push({ before: idFlag("before", before, command) });
+  if (after !== undefined) places.push({ after: idFlag("after", after, command) });
+  if (line.boolean("top")) places.push("top");
+  if (line.boolean("bottom")) places.push("bottom");
+  const [place, other] = places;
+  if (place === undefined || other !== undefined) {
+    throw usageError(`give exactly one of ${PLACE_FLAGS.join(", ")}`, ["ticket", "move"], {
+      flags: PLACE_FLAGS,
+    });
+  }
+  return place;
+}
+
+export function checkTicketMove(line: CallLine): void {
+  ticketId(line, "ticket move");
+  ticketPlace(line);
+}
+
+export async function ticketMove(call: Call): Promise<CommandOutput> {
+  const id = ticketId(call, "ticket move");
+  return shown(await moveTicket(call.resolvedProject(), id, ticketPlace(call)));
 }

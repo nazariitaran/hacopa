@@ -144,14 +144,24 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   A test-only command never takes a shipped command's name. `tests/cli/entry.ts` is the process
   entry with all of them. `tests/workspace.ts` makes data folders, work folders and git repositories
   with a linked worktree.
-- The ticket commands are in `src/cli/tickets.ts`. An `<id>` that is not a positive whole number
-  (`abc`, `0`, `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. An
-  update that names no field is `usage` too; both are the commands' `check`. `""` for
-  `--description` or `--assignee` on update clears it.
+- The ticket commands are in `src/cli/tickets.ts`, the status commands in `src/cli/statuses.ts` and
+  the tag commands in `src/cli/tags.ts`. An `<id>` that is not a positive whole number (`abc`, `0`,
+  `1.5`, `01`) is a malformed argument, so `usage`, and the message does not echo it. The same holds
+  for a ticket id given as a flag: `--before`, `--after`, each `--add-dep` and `--remove-dep` (one id
+  each, repeatable) and each item of `--depends-on`, which takes ids separated by commas with no
+  spaces. An update that names no field, and a `ticket move` or `status move` without exactly one
+  place flag, is `usage` too; these are the commands' `check`. `""` for `--description`,
+  `--assignee` or `--depends-on` on update clears it, and `--depends-on ""` on create is none. All
+  the flags of one update are one write and one etag change.
+- A status or tag that a command addresses and that does not exist is `not-found`; a status named
+  by `--status`, `--move-to` or a `status move` place is `validation` (`unknown-status`), and so is
+  an unknown dependency or move target.
 - Each command's JSON and human-readable output has an inline snapshot in `tests/cli/tickets.test.ts`,
-  with times and etags replaced by placeholders, and every error path of the ticket commands is a
-  row of its error table. `tests/cli/tickets-session.test.ts` runs the agent session from the plan
-  under `bash` with `jq`, and is skipped when either is missing.
+  `tests/cli/statuses.test.ts` or `tests/cli/tags.test.ts`, with times and etags replaced by
+  placeholders, and every error path of each command is a row of its file's error table.
+  `tests/cli/project-calls.ts` holds what they share: a project per test, the placeholders and
+  `expectErrorRow()`. `tests/cli/tickets-session.test.ts` runs the agent sessions from the plan under
+  `bash` with `jq`, and is skipped when either is missing.
 
 ### CLI startup budget
 
@@ -226,6 +236,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
   write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
   transaction, so no tag outlives its last ticket.
+- `listTags` gives each tag with the number of tickets that have it (`{ name, tickets }`), sorted
+  with `compareNames`. `renameTag` changes the one `tag` row; a name another tag has, ignoring case,
+  is `name-taken`, and a change of case only is allowed. `deleteTag` takes the tag off every ticket
+  and deletes the row. Both are an edit of every ticket that has the tag, since its `tags` change: a
+  new etag and `updated`, so a stale edit cannot write the old name back. Both return the changed
+  ticket ids, and a rename the name the tag had as stored (`previousName`). A rename to the exact
+  current name writes nothing.
 - Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
   `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
   `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that
