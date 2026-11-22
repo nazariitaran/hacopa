@@ -69,9 +69,14 @@ bump, run `bun test tests/opentui` and update the notes.
 
 - The renderer runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`, `openConsoleOnError: false`
   and `autoFocus: false`. The mouse is on.
+- hacopa enters the alternate screen itself before it creates the renderer: OpenTUI writes its
+  terminal queries before it switches, and Terminal.app shows them as text on the main screen.
 - OpenTUI does not end the app on an uncaught error. hacopa's root error boundary and its
   `uncaughtException` and `unhandledRejection` handlers call `renderer.destroy()`, await
-  `renderer.closed`, log the stack and exit 1. On a signal OpenTUI restores the terminal itself.
+  `renderer.closed`, log the stack and exit 1. On SIGINT, SIGTERM and SIGHUP OpenTUI restores the
+  terminal itself; hacopa exits with `128 + n`.
+- OpenTUI empties the terminal title on exit: hacopa saves the title on the terminal's title stack
+  before the renderer starts and restores it after exit.
 - `console.*` and the keymap's `warning` and `error` events go to the log.
 - Keys:
   - The keymap is the one key dispatcher. It runs before `useKeyboard` listeners, and every listener
@@ -79,7 +84,11 @@ bump, run `bun test tests/opentui` and update the notes.
   - A layer stays active while a field has focus. The global and page layers carry an `enabled` check
     that is false while `renderer.currentFocusedEditor` is set.
   - `mod+` needs `registerModBindings`. A command bound to `mod+<letter>` is also bound to
-    `ctrl+<letter>`, because without the Kitty keyboard protocol `cmd+r` arrives as a plain `r`.
+    `ctrl+<letter>`: without the Kitty keyboard protocol `cmd+r` arrives as a plain `r`, and Rex, tmux
+    and Terminal.app keep `cmd+r` and `cmd+k` for themselves. Hints show the `ctrl+` binding where the
+    terminal does not report `super`.
+  - Refresh repaints every cell, since a terminal can clear the screen behind the app:
+    `renderer.resize()` one row smaller and then back. `requestRender()` repaints only what changed.
   - Key handlers read app state from the external store, never from a React closure.
   - `keyBindings` on an input are merged over its defaults but drop "enter submits": a single-line
     field's list includes `{ name: "return", action: "submit" }`.
@@ -98,9 +107,10 @@ bump, run `bun test tests/opentui` and update the notes.
   - `truncate` cuts the middle, and a box title that does not fit is dropped: the widget kit cuts at
     the end with `…` itself.
 - Selection offsets and `lineInfo` are in display columns, not string indices.
-- The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`.
-- The Tree-sitter client gets a `dataPath` inside the data folder; its default writes to
-  `~/.local/share/opentui`. Every wait on its worker has a timeout.
+- The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`. A
+  theme sets the text colour too: OpenTUI's default text is white on any background.
+- The Tree-sitter client is never the default one, which writes to `~/.local/share/opentui`; tests give
+  it a temporary data path. Every wait on its worker has a timeout.
 
 ### Headless tests
 
