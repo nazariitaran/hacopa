@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
   createGalleryFocus,
   Gallery,
@@ -11,10 +11,14 @@ import {
 } from "../../../scripts/widget-gallery.tsx";
 import { ICONS } from "../../../src/core/icons.ts";
 import { THEMES } from "../../../src/core/themes/registry.ts";
+import { createLogger } from "../../../src/log/logger.ts";
+import { captureConsole } from "../../../src/tui/console.ts";
+import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
 import { rendererColours } from "../../../src/tui/theme.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import { type RowKey, ScrollBar } from "../../../src/tui/widgets/rows.tsx";
 import { Line, Span, Text } from "../../../src/tui/widgets/text.tsx";
+import { freshHome } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { inKit, lineWith, strayColours } from "./helpers.tsx";
@@ -79,6 +83,44 @@ describe("escape sequences in stored content", () => {
     expect(frame).toContain("abcd7");
     expect(frame).toContain("ef next");
     expect(frame).not.toContain("\x1b");
+  });
+
+  test("Text strips them inside fragments and nested arrays too", async () => {
+    const tags = [`t${OSC_52}1`, `t${RED}2`];
+    const setup = await mount(
+      inKit(
+        <Text>
+          {tags.length > 0 && <>{`[${OSC_52}frag]`}</>}
+          {tags.map((tag) => (
+            <Fragment key={tag}> {tag}</Fragment>
+          ))}
+          {[[`, deep${OSC_52}`, [` deeper${RED}`]], <Span key="s">{` span${RESET}`}</Span>]}
+        </Text>,
+      ),
+    );
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("[frag] t1 t2, deep deeper span");
+    expect(frame).not.toContain("\x1b");
+    expect(frame).not.toContain("52;c");
+  });
+
+  test("Text refuses an element that is not a Span or a fragment", async () => {
+    const restore = captureConsole(createLogger({ folder: freshHome(), front: "tui" }));
+    const errors: unknown[] = [];
+    try {
+      await mount(
+        inKit(
+          <ErrorBoundary onError={(error) => errors.push(error)}>
+            <Text>
+              <box />
+            </Text>
+          </ErrorBoundary>,
+        ),
+      );
+    } finally {
+      restore();
+    }
+    expect(String(errors[0])).toContain("a Text takes only strings, numbers, Spans and fragments");
   });
 });
 

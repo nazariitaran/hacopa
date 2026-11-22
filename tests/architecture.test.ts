@@ -414,35 +414,62 @@ const TEXT_ELEMENTS = new Set(["text", "span", "b", "strong", "i", "em", "u", "a
 /** An element made from a tag name, as JSX transpiles to or as `createElement` makes it. */
 const ELEMENT_CALL = /\b(?:jsx\w*|createElement)\s*\(\s*(["'`])([a-z][\w-]*)\1\s*,\s*/g;
 
-/** The keys of the object literal that starts at `start`, at its top level only. */
+const QUOTES = new Set(['"', "'", "`"]);
+const OPENERS = new Set(["{", "(", "["]);
+const CLOSERS = new Set(["}", ")", "]"]);
+
+/** The index after the string or template literal that starts at `start`, `${...}` included. */
+function skipQuoted(code: string, start: number): number {
+  const quote = code[start];
+  for (let i = start + 1; i < code.length; i++) {
+    const c = code[i];
+    if (c === "\\") i++;
+    else if (c === quote) return i + 1;
+    else if (quote === "`" && c === "$" && code[i + 1] === "{") i = skipBracketed(code, i + 1) - 1;
+  }
+  return code.length;
+}
+
+/** The index after the bracketed code that starts at `start`, with its strings skipped whole. */
+function skipBracketed(code: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    const c = code[i] ?? "";
+    if (QUOTES.has(c)) i = skipQuoted(code, i) - 1;
+    else if (OPENERS.has(c)) depth++;
+    else if (CLOSERS.has(c) && --depth === 0) return i + 1;
+  }
+  return code.length;
+}
+
+/** The keys of the object literal that starts at `start`, at its top level only; a spread is none. */
 function topLevelKeys(code: string, start: number): string[] {
   const keys: string[] = [];
-  let depth = 0;
   let expectKey = true;
-  for (let i = start; i < code.length; i++) {
-    const c = code[i];
-    if (c === '"' || c === "'" || c === "`") {
-      const close = code.indexOf(c, i + 1);
-      i = close < 0 ? code.length : close;
-      continue;
-    }
-    if (c === "{" || c === "(" || c === "[") {
-      depth++;
-      if (depth === 1) expectKey = true;
-      continue;
-    }
-    if (c === "}" || c === ")" || c === "]") {
-      depth--;
-      if (depth === 0) return keys;
-      continue;
-    }
-    if (depth !== 1) continue;
-    if (c === ",") expectKey = true;
-    else if (expectKey && /[A-Za-z_$]/.test(c ?? "")) {
-      const key = /^[\w$]+/.exec(code.slice(i))?.[0] ?? "";
-      keys.push(key);
-      i += key.length - 1;
+  for (let i = start + 1; i < code.length; ) {
+    const c = code[i] ?? "";
+    if (c === "}") return keys;
+    if (QUOTES.has(c)) {
+      const end = skipQuoted(code, i);
+      if (expectKey) keys.push(code.slice(i + 1, end - 1));
       expectKey = false;
+      i = end;
+    } else if (OPENERS.has(c)) {
+      expectKey = false;
+      i = skipBracketed(code, i);
+    } else if (c === ",") {
+      expectKey = true;
+      i++;
+    } else if (expectKey && code.startsWith("...", i)) {
+      expectKey = false;
+      i += 3;
+    } else if (expectKey && /[A-Za-z_$]/.test(c)) {
+      const key = /^[\w$]+/.exec(code.slice(i))?.[0] ?? c;
+      keys.push(key);
+      expectKey = false;
+      i += key.length;
+    } else {
+      i++;
     }
   }
   return keys;
@@ -659,7 +686,7 @@ describe("fixtures", () => {
     ]);
   });
 
-  test("text drawn outside the widget kit, through JSX, createElement or a content prop", () => {
+  test("text drawn outside the widget kit, through JSX, createElement or a content prop, past quotes and templates but not a spread", () => {
     const rule =
       "text reaches the screen through the widget kit in src/tui/widgets/, which strips escape sequences [text only in the widget kit]";
     expect(checkAll(scanTree(join(FIXTURES, "text-outside-kit"))).sort()).toEqual([
@@ -669,6 +696,8 @@ describe("fixtures", () => {
       `src/tui/screens/board.tsx draws a raw <b>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-line>; ${rule}`,
       `src/tui/screens/board.tsx passes content to <code>; ${rule}`,
+      `src/tui/screens/quotes.tsx passes content to <code>; ${rule}`,
+      `src/tui/screens/quotes.tsx passes content to <markdown>; ${rule}`,
     ]);
   });
 

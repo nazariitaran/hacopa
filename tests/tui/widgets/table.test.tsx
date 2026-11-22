@@ -173,6 +173,53 @@ describe("a table", () => {
     expect(rowOf(frame, "ticket 1 ")).toBe(1);
   });
 
+  test("in a narrow pane the header is clipped to the table, short of the scrollbar and border", async () => {
+    const setup = await mount(
+      inKit(
+        <box width={16} height={6}>
+          <Table
+            title="Narrow"
+            rows={TICKETS}
+            rowKey={(t) => t.id}
+            columns={COLUMNS}
+            sort={{ column: "status", direction: "ascending" }}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+      { width: 30 },
+    );
+    const frame = setup.captureCharFrame().split("\n");
+    expect(frame[1]?.slice(0, 16)).toMatch(/^│ {4}Id Title [▀█▄]│$/);
+    expect(frame[2]?.slice(0, 16)).toMatch(/^│› {4}1 ticke…[▀█▄ ]│$/);
+    expect(frame[1]?.slice(16).trim()).toBe("");
+  });
+
+  test("a sort mark wider than its column gives up its space and stays inside it", async () => {
+    const columns: Column<Ticket>[] = [
+      { id: "flag", title: "F", value: () => "x", width: 1 },
+      { id: "title", title: "Title", value: (t) => t.title, width: 10 },
+    ];
+    const setup = await mount(
+      inKit(
+        <box width={30} height={6}>
+          <Table
+            rows={TICKETS}
+            rowKey={(t) => t.id}
+            columns={columns}
+            sort={{ column: "flag", direction: "descending" }}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+    );
+    const frame = lines(setup.captureCharFrame());
+    expect(frame[0]).toStartWith("  ↓ Title");
+    expect(columnOf(frame[1] ?? "", "ticket 1")).toBe(4);
+  });
+
   test("with no rows, it shows the header and the empty text", async () => {
     const { setup } = await mountTable({ rows: [] });
     const frame = lines(setup.captureCharFrame());

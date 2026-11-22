@@ -58,10 +58,12 @@ export function Table<T>(props: TableProps<T>) {
   const keyAt = (index: number) => rowKey(rows[index] as T);
   const cursor = useCursorIndex(keyAt, rows.length, props.cursor);
 
+  // Fixed and least widths can add up to more than a narrow pane; the header is clipped as the rows
+  // are, and a cell clips a sort mark wider than itself.
   const header = (
-    <box flexDirection="row" height={1} flexShrink={0}>
+    <box flexDirection="row" height={1} flexShrink={0} overflow="hidden">
       <box width={GUTTER} flexShrink={0} />
-      <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP}>
+      <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP} overflow="hidden">
         {columns.map((column) => {
           const sorted = sort?.column === column.id;
           const tone = sorted ? colours.accent : colours.mutedText;
@@ -76,6 +78,7 @@ export function Table<T>(props: TableProps<T>) {
               key={column.id}
               flexDirection="row"
               height={1}
+              overflow="hidden"
               {...columnLayout(column as Column<unknown>)}
               {...given({ onMouseDown: sortable ? () => onSortRequest(column.id) : undefined })}
             >
@@ -83,7 +86,7 @@ export function Table<T>(props: TableProps<T>) {
                 {column.title}
               </Line>
               {sorted && (
-                <Line width={MARK} fg={tone} align="right">
+                <Line width={MARK} shrink fg={tone} align="right">
                   {mark}
                 </Line>
               )}

@@ -173,12 +173,14 @@ export function Gallery({ focus }: { focus: GalleryFocus }) {
           title="Tree: right opens, left closes, a click on a mark toggles"
           nodes={TREE_NODES}
           open={open}
-          onOpenChange={(key, isOpen) => {
-            const next = new Set(open);
-            if (isOpen) next.add(key);
-            else next.delete(key);
-            setOpen(next);
-          }}
+          onOpenChange={(key, isOpen) =>
+            setOpen((current) => {
+              const next = new Set(current);
+              if (isOpen) next.add(key);
+              else next.delete(key);
+              return next;
+            })
+          }
           cursor={treeCursor}
           onCursorChange={setTreeCursor}
           focused={focused === "tree"}

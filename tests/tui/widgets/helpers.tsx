@@ -36,6 +36,19 @@ export function columnOf(line: string, text: string, from = 0): number {
   throw new Error(`${JSON.stringify(line)} does not hold ${JSON.stringify(text)}`);
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The character drawn at a display column of a frame line, or "" inside a wide one. */
+export function charAt(line: string, column: number): string {
+  let at = 0;
+  for (const { segment } of graphemes.segment(line)) {
+    if (at === column) return segment;
+    at += Bun.stringWidth(segment);
+    if (at > column) return "";
+  }
+  return "";
+}
+
 /** The background of each cell of a frame line, and the colour of each one holding a glyph. */
 export function cellColours(
   frame: CapturedFrame,

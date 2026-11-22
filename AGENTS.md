@@ -487,10 +487,12 @@ bump, run `bun test tests/opentui` and update the notes.
 ### Widget kit
 
 - `src/tui/widgets/` is the widget kit, and stored content reaches the screen only through it. `Text`
-  takes children only, strings and `Span`s, and may wrap; `Line` is one line, cut at the end with `…`
-  to the width its layout gives it, its line breaks and tabs made spaces. In a row a `Line` needs
-  `width` or `grow`; in a column it takes the column's width. Both strip escape sequences from every
-  string with `core/sanitize`.
+  takes children only: strings, numbers, `Span`s, and fragments and arrays of them at any depth; any
+  other element throws, since OpenTUI types every JSX element as `ReactNode` and the type cannot
+  refuse it. It may wrap. `Line` is one line, cut at the end with `…` to the width its layout gives
+  it, its line breaks and tabs made spaces. In a row a `Line` needs `width` (with `shrink` it may
+  give up cells) or `grow`; in a column it takes the column's width. Both strip escape sequences from
+  every string with `core/sanitize`.
 - `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle` and `oneLine`. Widths
   are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a box
   title wider than the box less 4 cells; `fitTitle` shortens it to fit.
@@ -501,11 +503,16 @@ bump, run `bun test tests/opentui` and update the notes.
 - `List`, `Tree` and `Table` draw one-line rows. The caller owns the rows, the cursor (a row key:
   `cursor` and `onCursorChange`), focus (`focused`, and `onFocusRequest` on a click), a tree's open
   nodes (`open`, `onOpenChange`) and a table's order (`sort`, `onSortRequest`). A cursor key that is
-  gone keeps the cursor's place. With a `title` the widget has a border and the title, shortened;
-  `empty` is the text for no rows.
+  gone keeps the cursor's place. A key or a click asks for a new cursor through `onCursorChange` and
+  the next one starts from the cursor the caller last drew, so a change the caller ignores is not
+  remembered. With a `title` the widget has a border and the title, shortened; `empty` is the text
+  for no rows.
 - Only the rows on screen are drawn: from the first row shown, at most a screen's height of rows,
   the rest clipped. The viewport's height is read from its renderable when a key or the wheel needs
   it. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls and leaves it.
+  The first row shown is kept within the rows and the viewport's height as they change, so rows that
+  come back after a filter do not scroll it, and a viewport that grows has no blank rows below the
+  last row. A new height scrolls to a cursor that was in view before it.
 - Colours: the cursor row `selection` while the widget has focus and `surface` when not, the cursor
   mark `focus` (`mutedText` without focus), the border and title `focus` with focus, else `border`
   and `accent`, the header `mutedText` and the sorted column `accent`, a tree's marks `mutedText`, the
@@ -525,7 +532,9 @@ bump, run `bun test tests/opentui` and update the notes.
   and `minWidth` (1 unless given), and gets its least width plus an equal share of what is left, as
   Yoga gives it. Columns are 1 cell apart, after the 2-cell cursor gutter. `align` is per column,
   `tone` gives a cell a theme token, and `sortable: false` keeps a header click from asking for a
-  sort. The sorted column shows `sortAscending` or `sortDescending` from the icons.
+  sort. The sorted column shows `sortAscending` or `sortDescending` from the icons. The header is
+  clipped to the table, and each header cell to its column, when the widths add up to more than a
+  narrow pane.
 - Mouse: a click on a row moves the cursor there, a click anywhere asks for focus, the wheel scrolls,
   a click on a tree's mark opens or closes it, and a click on a sortable header asks for a sort.
 - Tests are in `tests/tui/widgets/`. `inKit()` mounts with the look and the app's commands. The

@@ -1,5 +1,5 @@
 import { TextAttributes } from "@opentui/core";
-import { Children, type ReactNode } from "react";
+import { cloneElement, Fragment, isValidElement, type ReactNode } from "react";
 import { sanitize } from "../../core/sanitize.ts";
 import { useColours } from "../theme.tsx";
 import type { Align } from "./cut.ts";
@@ -8,15 +8,31 @@ import "./renderables.ts";
 
 type Plain = string | number | boolean | null | undefined;
 
-/** Stored content reaches the terminal only through here, with every escape sequence stripped. */
-function clean(children: ReactNode): ReactNode[] {
-  return (
-    Children.map(children, (child) => {
-      if (typeof child === "string") return sanitize(child);
-      if (typeof child === "number") return String(child);
-      return child;
-    }) ?? []
-  );
+function cleanInto(child: unknown, out: ReactNode[], path: string): void {
+  if (child === null || child === undefined || typeof child === "boolean") return;
+  if (typeof child === "string") {
+    out.push(sanitize(child));
+  } else if (typeof child === "number") {
+    out.push(String(child));
+  } else if (Array.isArray(child)) {
+    for (const [i, each] of child.entries()) cleanInto(each, out, `${path}.${i}`);
+  } else if (isValidElement<{ children?: unknown }>(child) && child.type === Fragment) {
+    cleanInto(child.props.children, out, `${path}.${String(child.key ?? "")}`);
+  } else if (isValidElement(child) && child.type === Span) {
+    out.push(cloneElement(child, { key: `${path}.${String(child.key ?? "")}` }));
+  } else {
+    throw new Error("a Text takes only strings, numbers, Spans and fragments of them");
+  }
+}
+
+/**
+ * Stored content reaches the terminal only through here: every string, at any depth of fragments
+ * and arrays, has its escape sequences stripped.
+ */
+function clean(children: unknown): ReactNode[] {
+  const out: ReactNode[] = [];
+  cleanInto(children, out, "");
+  return out;
 }
 
 function attributes(bold: boolean | undefined): number {
@@ -34,13 +50,16 @@ export interface SpanProps {
 export function Span({ children, fg, bg, bold }: SpanProps) {
   return (
     <span {...given({ fg, bg })} attributes={attributes(bold)}>
-      {clean(children as ReactNode)}
+      {clean(children)}
     </span>
   );
 }
 
 export interface TextProps {
-  /** Strings, numbers and `Span`s. */
+  /**
+   * Strings, numbers, `Span`s, and fragments and arrays of them; any other element throws. The type
+   * cannot say so: OpenTUI's binding types every JSX element as `ReactNode`.
+   */
   readonly children?: ReactNode;
   /** The theme's text colour unless given. */
   readonly fg?: string;
@@ -73,6 +92,8 @@ export interface LineProps {
   readonly align?: Align | undefined;
   /** A fixed width. In a row, a line needs `width` or `grow`; in a column it takes the column's width. */
   readonly width?: number;
+  /** With `width`, gives up cells when the row has too few. */
+  readonly shrink?: boolean;
   /** Shares the row's free width with the other growing children. */
   readonly grow?: boolean;
   /** With `grow`, the least width. */
@@ -87,11 +108,12 @@ function joined(children: LineProps["children"]): string {
 }
 
 /** One line, cut at the end with `…` to the width it gets. Line breaks and tabs become spaces. */
-export function Line({ children, fg, bg, bold, align, width, grow, minWidth }: LineProps) {
+export function Line(props: LineProps) {
+  const { children, fg, bg, bold, align, width, shrink, grow, minWidth } = props;
   const colours = useColours();
   const layout =
     width !== undefined
-      ? { width, flexShrink: 0 }
+      ? { width, flexShrink: shrink === true ? 1 : 0 }
       : grow === true
         ? { flexGrow: 1, flexBasis: 0, minWidth: minWidth ?? 0 }
         : {};

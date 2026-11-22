@@ -171,13 +171,11 @@ export function RowsView(props: RowsViewProps) {
     return height > 0 ? height : undefined;
   }, []);
 
+  // The stored first row is kept clamped, so rows that come back after a filter do not scroll it.
   const [view, setView] = useState({ top: 0, cursor });
-  let top = view.top;
-  if (view.cursor !== cursor) {
-    top = reveal(view.top, cursor, measured());
-    setView({ top, cursor });
-  }
-  top = clampTop(top, count, measured());
+  const moved = view.cursor !== cursor;
+  const top = clampTop(moved ? reveal(view.top, cursor, measured()) : view.top, count, measured());
+  if (moved || top !== view.top) setView({ top, cursor });
 
   const latest = useRef(props);
   const shownTop = useRef(top);
@@ -192,11 +190,9 @@ export function RowsView(props: RowsViewProps) {
       move(to) {
         const { count: rows, cursor: from, onCursor } = at();
         if (rows === 0) return;
+        // The cursor is the caller's: a move starts from the one it last drew.
         const next = nextIndex(Math.max(0, from), to, rows, Math.max(1, measured() ?? 1));
-        if (next !== from) {
-          latest.current = { ...latest.current, cursor: next };
-          onCursor(next);
-        }
+        if (next !== from) onCursor(next);
       },
       open() {
         const { cursor: index, onOpen } = at();
@@ -235,21 +231,22 @@ export function RowsView(props: RowsViewProps) {
     [scrollTo],
   );
 
-  const onRowDown = useCallback((index: number) => {
-    const { onCursor } = latest.current;
-    latest.current = { ...latest.current, cursor: index };
-    onCursor(index);
-  }, []);
+  const onRowDown = useCallback((index: number) => latest.current.onCursor(index), []);
 
-  // A new height can hide the cursor: the first layout of a widget opened on a far row, a resize.
+  // A new height can hide a cursor that was in view, as on the first layout of a widget opened on a
+  // far row, or leave blank rows below the last one once the viewport grows.
+  const laidOut = useRef<number | undefined>(undefined);
   const onSize = useCallback(function (this: BoxRenderable) {
     const height = this.height;
     if (bar.current !== null) bar.current.viewportSize = height;
-    const { cursor: at } = latest.current;
+    if (height <= 0) return;
+    const before = laidOut.current;
+    laidOut.current = height;
+    const { cursor: at, count: rows } = latest.current;
     const shown = shownTop.current;
-    if (height > 0 && at >= 0 && (at < shown || at >= shown + height)) {
-      setView({ top: reveal(shown, at, height), cursor: at });
-    }
+    const wasShown = before === undefined || (at >= shown && at < shown + before);
+    const next = clampTop(wasShown ? reveal(shown, at, height) : shown, rows, height);
+    if (next !== shown) setView({ top: next, cursor: at });
   }, []);
 
   const rows: ReactNode[] = [];
