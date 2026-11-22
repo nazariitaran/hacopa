@@ -28,6 +28,12 @@ export interface Store {
   getProject(): Promise<ProjectRecord>;
   renameProject(name: string): Promise<ProjectRecord>;
 
+  /**
+   * Fails with `schema-version` when the open database's version stamp is not the one this code
+   * reads, as after another hacopa changed the file. It reads nothing else and writes nothing.
+   */
+  checkSchemaVersion(): Promise<void>;
+
   /** Every status, in order. */
   listStatuses(): Promise<StatusRecord[]>;
   /** Adds a status at the end of the order. */
