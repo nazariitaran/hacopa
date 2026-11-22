@@ -13,3 +13,8 @@ export function checkProjectName(name: string): void {
     throw new HacopaError("validation", "a project name cannot be empty", { rule: "project-name" });
   }
 }
+
+/** The folder's path, absolute with symlinks resolved, with every other character made a `-`. */
+export function defaultProjectName(folder: string): string {
+  return folder.replace(/[^A-Za-z0-9-]/gu, "-");
+}
