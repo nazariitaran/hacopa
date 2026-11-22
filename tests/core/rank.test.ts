@@ -112,21 +112,41 @@ function digitsOf(random: () => number, length: number, edges: string): string {
   return Array.from({ length }, () => pick(random() < 0.3 ? edges : RANK_DIGITS)).join("");
 }
 
+const SMALLEST_INTEGER = `A${"0".repeat(26)}`;
+
+/** Integer parts where an increment or a decrement carries into another digit count or head. */
+const EDGES = ["a0", "az", "b00", "bzz", "c000", "Zz", "Z0", "Yzz", "Y00", `A${"0".repeat(25)}1`];
+
 /** A valid rank whose first `keep` characters are `prefix`'s, with digits near the edges. */
 function rankFrom(random: () => number, prefix: string, keep: number): string {
-  const head = prefix.charAt(0);
-  const code = head.charCodeAt(0);
-  const integerLength = head >= "a" ? code - 95 : 92 - code;
-  let rank = prefix.slice(0, keep);
-  if (rank.length < integerLength) rank += digitsOf(random, integerLength - rank.length, "0z");
-  rank += digitsOf(random, Math.floor(random() * 7), "01yz");
-  rank = rank.replace(/0+$/, "");
-  while (!isValid(rank)) rank += "V";
+  const code = prefix.charCodeAt(0);
+  const integerLength = prefix.charAt(0) >= "a" ? code - 95 : 92 - code;
+  const kept = prefix.slice(0, keep);
+  let integer = kept.slice(0, integerLength);
+  integer += digitsOf(random, integerLength - integer.length, "0z");
+  let fraction = kept.slice(integerLength) + digitsOf(random, Math.floor(random() * 7), "01yz");
+  fraction = fraction.replace(/0+$/, "");
+  if (integer === SMALLEST_INTEGER && fraction === "") fraction = "V";
+  const rank = integer + fraction;
+  if (!isValid(rank)) throw new Error(`generated an invalid rank ${rank}`);
   return rank;
 }
 
-/** Two random ranks: unrelated, or sharing a prefix so they differ late or only in the fraction. */
+function pickFrom(random: () => number, choices: readonly string[]): string {
+  return choices[Math.floor(random() * choices.length)] ?? "a0";
+}
+
+/**
+ * Two random ranks: unrelated, sharing a prefix so they differ late or only in the fraction, or
+ * built on integer parts at a carry.
+ */
 function randomPair(random: () => number): [string, string] {
+  const edges = [...EDGES, SMALLEST_INTEGER];
+  if (random() < 0.3) {
+    const first = rankFrom(random, pickFrom(random, edges), 1 + Math.floor(random() * 27));
+    const second = pickFrom(random, edges);
+    return [first, rankFrom(random, second, random() < 0.5 ? second.length : 1)];
+  }
   const heads = random() < 0.5 ? "ABYZabyz" : LETTERS;
   const first = rankFrom(random, heads.charAt(Math.floor(random() * heads.length)), 1);
   if (random() < 0.3) return [first, rankFrom(random, LETTERS.charAt(random() * 52), 1)];
@@ -194,22 +214,39 @@ describe("a rank between two others", () => {
     expect(() => rankBetween("a1", "a1")).toThrow(HacopaError);
   });
 
-  test("fits strictly between 100,000 random pairs of valid ranks", () => {
+  test("fits strictly between 100,000 random pairs of valid ranks, carries included", () => {
     const random = generator(7);
-    const kinds = { sameInteger: 0, adjacentIntegers: 0, other: 0 };
+    const kinds = new Map<string, number>();
+    const count = (kind: string) => kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
     for (let n = 0; n < 100_000; n++) {
       const [lower, upper] = randomPair(random).sort(byteOrder);
       if (lower === undefined || upper === undefined || lower === upper) continue;
       expectBetween(lower, rankBetween(lower, upper), upper);
       const low = rankParts(lower).integer;
       const high = rankParts(upper).integer;
-      if (low === high) kinds.sameInteger++;
-      else if (rankAfter(low) === high) kinds.adjacentIntegers++;
-      else kinds.other++;
+      if (low === high) count("same integer");
+      else if (rankAfter(lower) === high) count("adjacent integers");
+      else count("other");
+      if (low === SMALLEST_INTEGER) count("smallest integer");
+      for (const [below, above] of [
+        ["az", "b00"],
+        ["Zz", "a0"],
+        ["Yzz", "Z0"],
+      ]) {
+        if (low === below && high === above) count(`${below} and ${above}`);
+      }
     }
-    expect(kinds.sameInteger).toBeGreaterThan(10_000);
-    expect(kinds.adjacentIntegers).toBeGreaterThan(100);
-    expect(kinds.other).toBeGreaterThan(10_000);
+    const minimums: [string, number][] = [
+      ["same integer", 10_000],
+      ["adjacent integers", 1000],
+      ["other", 10_000],
+      ["smallest integer", 100],
+      ["az and b00", 50],
+      ["Zz and a0", 50],
+      ["Yzz and Z0", 50],
+    ];
+    const short = minimums.filter(([kind, minimum]) => (kinds.get(kind) ?? 0) < minimum);
+    expect({ kinds: Object.fromEntries(kinds), short }).toMatchObject({ short: [] });
   });
 
   test("1,000 in a row into the same gap grow about one digit per 6", () => {
