@@ -259,4 +259,36 @@ describe("argument values", () => {
       expect(readFileSync(join(logs, name)).includes("ZZMARKER")).toBe(false);
     }
   });
+
+  test("from the settings commands, values never reach the log folder", async () => {
+    const home = freshHome();
+    const commands = ALL_COMMANDS;
+    const folder = workFolder();
+    await run(["init", "--name", "demo"], { home, commands, cwd: folder });
+    await run(["settings", "set", "logLevel", "debug"], { home, commands, cwd: folder });
+    const lines: string[][] = [
+      ["settings", "set", "name", "ZZMARKER", "--scope", "user"],
+      ["settings", "set", "theme", "ZZMARKER", "--scope", "user"],
+      ["settings", "set", "keyBindings", '{"ZZMARKER":["ZZMARKER"]}'],
+      ["settings", "set", "logLevel", "ZZMARKER"],
+      ["settings", "set", "theme", "ZZMARKER", "--scope", "project"],
+      ["settings", "set", "name", "ZZMARKER", "--scope", "project"],
+      ["settings", "set", "name", "ZZMARKER-again", "--scope", "project", "--project", "ZZMARKER"],
+      ["settings", "set", "name", "ZZMARKER", "--scope", "project"],
+      ["settings", "get", "ZZMARKER"],
+      ["settings", "get", "name", "--scope", "ZZMARKER"],
+      ["settings", "list"],
+    ];
+    for (const extra of [[], ["--debug"], ["--json"]]) {
+      for (const line of lines) await run([...line, ...extra], { home, commands, cwd: folder });
+    }
+    await spawn(ENTRY_WITH_TEST_COMMANDS, ["settings", "list", "--project", "ZZMARKER"], home);
+    const logged = logLines(home);
+    expect(registryOf(home).projects.map((p) => p.name)).toEqual(["ZZMARKER"]);
+    expect(logged.filter((line) => line.event === "cli.call")).toHaveLength(36);
+    const logs = join(home, "logs");
+    for (const name of readdirSync(logs)) {
+      expect(readFileSync(join(logs, name)).includes("ZZMARKER")).toBe(false);
+    }
+  });
 });

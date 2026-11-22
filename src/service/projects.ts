@@ -11,6 +11,7 @@ import {
   type RegistryProject,
   readRegistry,
   withFolder,
+  withName,
   withProject,
 } from "../store/registry.ts";
 import { createProjectDatabase, openProjectDatabase } from "../store/sqlite/sqlite-store.ts";
@@ -187,6 +188,26 @@ export function resolveProject(
 
 export async function openProject(project: Project, env: Env): Promise<ProjectHandle> {
   return handleFor(project.id, project.name, await openProjectDatabase(project.id, env));
+}
+
+/**
+ * Renames the project in its database, then in the registry, under the registry lock. A stop between
+ * the two writes leaves the registry's old name, which still opens the project, and the next rename
+ * writes both. The project's folder keeps its id and does not move.
+ */
+export async function renameProject(
+  handle: ProjectHandle,
+  name: string,
+  env: Env,
+): Promise<Project> {
+  checkProjectName(name);
+  using lock = lockRegistry({ env });
+  const next = withName(lock.read(), handle.id, name);
+  await storeOf(handle).renameProject(name);
+  lock.write(next);
+  const renamed = projectById(next, handle.id);
+  if (renamed === undefined) throw new HacopaError("unexpected", "the renamed project vanished");
+  return toProject(renamed);
 }
 
 /** The project's id and name as its database holds them. */

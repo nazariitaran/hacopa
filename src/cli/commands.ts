@@ -1,4 +1,11 @@
-import type { CommandSpec } from "./registry.ts";
+import type { CommandSpec, FlagSpec } from "./registry.ts";
+
+const SCOPE_FLAG: FlagSpec = {
+  name: "scope",
+  kind: "string",
+  value: "scope",
+  summary: "user or project; needed for a key that both scopes have",
+};
 
 /**
  * The shipped commands. Each handler module is loaded with `import()` inside `run`, so a call loads
@@ -114,5 +121,31 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [{ name: "id", summary: "the ticket's id" }],
     run: async (call) => (await import("./tickets.ts")).ticketDelete(call),
+  },
+  {
+    name: "settings list",
+    summary: "list the user settings and the project's, or those of one scope",
+    flags: [SCOPE_FLAG],
+    needsProject: async (call) => (await import("./settings.ts")).listNeedsProject(call),
+    run: async (call) => (await import("./settings.ts")).settingsList(call),
+  },
+  {
+    name: "settings get",
+    summary: "print one setting",
+    args: [{ name: "key", summary: "the setting, as settings list names it" }],
+    flags: [SCOPE_FLAG],
+    needsProject: async (call) => (await import("./settings.ts")).getNeedsProject(call),
+    run: async (call) => (await import("./settings.ts")).settingsGet(call),
+  },
+  {
+    name: "settings set",
+    summary: "change one setting; an empty value puts it back to its default",
+    args: [
+      { name: "key", summary: "the setting, as settings list names it" },
+      { name: "value", summary: "the new value; keyBindings takes a JSON object" },
+    ],
+    flags: [SCOPE_FLAG],
+    needsProject: async (call) => (await import("./settings.ts")).setNeedsProject(call),
+    run: async (call) => (await import("./settings.ts")).settingsSet(call),
   },
 ];
