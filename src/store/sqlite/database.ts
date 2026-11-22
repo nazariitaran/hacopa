@@ -1,6 +1,5 @@
 import { Database } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
-import { checkProjectName } from "../../core/project.ts";
 import type { ProjectRecord } from "../store.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -92,7 +91,6 @@ export function openDatabaseFile(path: string): Promise<Database> {
  * transaction. A process that finds the database already made by another one opens it instead.
  */
 export async function createDatabaseFile(path: string, project: ProjectRecord): Promise<Database> {
-  checkProjectName(project.name);
   const db = await connect(path, true);
   try {
     writeTransaction(db, () => {

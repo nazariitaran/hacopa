@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { HacopaError } from "../../../src/core/errors.ts";
 import { projectDatabasePath, projectFolder } from "../../../src/store/paths.ts";
@@ -30,8 +30,13 @@ async function createdDatabase(name = "demo"): Promise<{ id: string; path: strin
   return { id: project.id, path: projectDatabasePath(project.id) };
 }
 
+/**
+ * Leaves the file out of WAL mode too, so a refused open that switched it to WAL before the version
+ * check would change the file.
+ */
 function stamp(path: string, version: number): void {
   const db = new Database(path);
+  db.run("PRAGMA journal_mode = DELETE");
   db.run(`PRAGMA user_version = ${version}`);
   db.close();
 }
@@ -51,10 +56,20 @@ const sqlite3 = Bun.which("sqlite3");
 
 function sqlite3Output(path: string, sql: string): string {
   if (sqlite3 === null) throw new Error("sqlite3 is not installed");
-  return Bun.spawnSync([sqlite3, path, sql]).stdout.toString().trim();
+  const result = Bun.spawnSync([sqlite3, path, sql]);
+  if (result.exitCode !== 0) {
+    throw new Error(`sqlite3 exited with ${result.exitCode}: ${result.stderr.toString().trim()}`);
+  }
+  return result.stdout.toString().trim();
 }
 
 describe("creating a project database", () => {
+  test("a refused create leaves no project folder", async () => {
+    const project = newProject("");
+    expect((await rejectionOf(createProjectDatabase(project))).code).toBe("validation");
+    expect(existsSync(projectFolder(project.id))).toBe(false);
+  });
+
   test("puts it in the project's folder, readable by the owner only", async () => {
     const { id } = await createdDatabase();
     expect(statSync(projectFolder(id)).mode & 0o777).toBe(0o700);
@@ -149,8 +164,19 @@ describe("opening a project database", () => {
   test("a create that meets a newer database refuses it too", async () => {
     const project = newProject();
     await (await createProjectDatabase(project)).close();
-    stamp(projectDatabasePath(project.id), SCHEMA_VERSION + 1);
+    const path = projectDatabasePath(project.id);
+    stamp(path, SCHEMA_VERSION + 1);
+    const hash = hashOf(path);
     expect((await rejectionOf(createProjectDatabase(project))).code).toBe("schema-version");
+    expect(hashOf(path)).toBe(hash);
+  });
+
+  test("a stamped file is out of WAL mode, so an open that switched it would change it", async () => {
+    const { path } = await createdDatabase();
+    stamp(path, SCHEMA_VERSION + 1);
+    const db = new Database(path, { readonly: true });
+    expect(db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+    db.close();
   });
 
   test("the version check accepts only the current version", () => {

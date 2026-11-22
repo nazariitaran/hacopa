@@ -60,6 +60,7 @@ export async function createProjectDatabase(
   project: ProjectRecord,
   env: Env = process.env,
 ): Promise<Store> {
+  checkProjectName(project.name);
   mkdirSync(projectFolder(project.id, env), { recursive: true, mode: 0o700 });
   return new SqliteStore(await createDatabaseFile(projectDatabasePath(project.id, env), project));
 }

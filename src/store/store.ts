@@ -6,7 +6,8 @@ export interface ProjectRecord {
 
 /**
  * One project's storage. Every method returns a promise, so a provider that is not in-process can
- * stand behind it. Callers are services; they validate input before it reaches the store.
+ * stand behind it. Callers are services. A provider enforces the core rules that the contract suite
+ * checks, such as a non-empty project name, and refuses a write that breaks one.
  */
 export interface Store {
   getProject(): Promise<ProjectRecord>;
