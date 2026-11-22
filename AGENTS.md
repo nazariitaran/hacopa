@@ -60,6 +60,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `watchFile` (named at all, so an alias is caught), `watch(`, `Bun.sleep`, `node:timers`, and no
   `node:fs` or `node:fs/promises`, since it reaches files only through service. The architecture
   test checks both.
+- No colour literal in `src/` outside `src/core/themes/`: no `#rgb`, `#rrggbb` (or with alpha) string,
+  no `rgb(`/`hsl(`, no `fromHex`, `fromInts`, `fromValues` or `parseColor` call with a literal, and
+  no OpenTUI colour name (`white`, `red`, `transparent`, ...) on `fg`, `bg` or a `*Color` prop. A
+  string that only starts with `#` (`#tag`, `# Heading`) is not a colour. The architecture test
+  checks it.
 
 ## Logging
 
@@ -259,8 +264,12 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Writes take no lock: of two writes at once, the last rename wins.
 - Project settings are rows of `setting`: `name` (`project-name`), `startupPage` (`startup-page`,
   `board` or `docs`, board) and `theme` (`theme`, unset). An unset one has no row.
-- A theme name is checked by `checkThemeName` in `src/core/themes/names.ts`, the one check for both
-  scopes. `effectiveTheme` there gives the project's theme, else the user's, else dark.
+- A theme name being set, in either scope, is checked by `checkThemeName` in
+  `src/core/themes/names.ts`: it is a name in the registry, or `validation` with the rule `theme-name`
+  and the names in `details.values`. A stored name (in `settings.json` or the `setting` row) is only
+  checked as a name (`checkStoredThemeName`), so a hand edit does not stop every command; the TUI
+  draws the default theme for it and shows a notice. `effectiveTheme` there gives the project's
+  theme, else the user's, else dark; `appliedTheme` gives that theme, or dark with the unknown name.
 - Renaming a project takes the registry lock, checks the name against the registry, writes the
   database, then the registry. A stop between the two leaves the old name in the registry, which
   still opens the project, and the next rename writes both. The project's folder never moves.
@@ -272,6 +281,24 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - Each entry printed is `{ scope, key, value, isDefault }`; an unset setting with no default has the
   value `null`. `list` prints an array, `get` and `set` one entry.
 - Nothing about the interface is stored: no other key, no remembered view.
+
+## Themes and icons
+
+- `src/core/themes/` holds the themes as data. `tokens.ts` lists the semantic colour tokens
+  (`COLOUR_TOKENS`) and `STATUS_TOKENS`, the token of each status category. A theme file calls
+  `defineTheme(name, kind, colours)`, which refuses a missing token, a key that is no token and a
+  colour that is not `#rrggbb`, naming the token (rule `theme-tokens`). Colours are `#rrggbb`.
+- `registry.ts` lists every theme (`THEMES`), each marked `dark` or `light`. A new theme is a file
+  here and an entry in `THEMES`; the registry tests then check it.
+- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`: text on
+  the background, the surface and the selection at least 4.5; muted text, accent, focus, error,
+  warning, success and each status colour on the background at least 3. A refusal names the pair
+  (rule `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four
+  different status colours.
+- `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
+  setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
+  `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a
+  status category to its icon.
 
 ## OpenTUI
 
@@ -319,7 +346,9 @@ bump, run `bun test tests/opentui` and update the notes.
     the end with `…` itself.
 - Selection offsets and `lineInfo` are in display columns, not string indices.
 - The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`. A
-  theme sets the text colour too: OpenTUI's default text is white on any background.
+  theme sets the text colour too: OpenTUI's default text is white on any background. Every `<text>`
+  gets `fg`, and every box that draws a border gets `borderColor` and, with a title, `titleColor`.
+  OpenTUI fills a box's blank cells with a white foreground, which a space never shows.
 - The default Tree-sitter client writes to `~/.local/share/opentui`. Tests give the client a temporary
   data path; hacopa's own path is decided in milestone 4. Every wait on its worker has a timeout.
 
@@ -348,7 +377,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `\e[?1049h`, then creates the renderer. If the renderer fails to start, or `destroy()` or
   `renderer.closed` fails, hacopa leaves the alternate screen and pops the title itself. An ending
   that comes while the renderer starts waits for it and destroys it at once; a second one does not
-  wait. Everything after the renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
+  wait. Before it writes to the terminal, `startLook(env)` (`src/tui/theme.tsx`) reads the user's
+  theme and icons, and the renderer is created with that theme's background. Everything after the
+  renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
   (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then the root frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
@@ -376,11 +407,20 @@ bump, run `bun test tests/opentui` and update the notes.
   `app.getState()` at the moment it runs, never a value from its render.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
   the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`), the notice
-  line (`notice`, one string or `null`; the next one replaces it) and `readOnly`. A later slice is a
+  line (`notice`, one string or `null`; the next one replaces it), `readOnly`, and the look: `theme`
+  (the project's theme, else the user's, else dark) and `icons` (the user's icon set). A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
   land after a later write.
+- The look is read at creation, on `load()` and on `refresh()`, which with no project open reads only
+  the look. A theme name no theme has gives dark and a notice; a settings file that does not read
+  gives the defaults, its message as the notice and a `tui.error` line. A refresh does not show the
+  same notice again.
+- Components draw with the look through `useColours()` and `useIcons()` from `src/tui/theme.tsx`,
+  never a colour of their own. `LookProvider` reads a `LookStore`: from the first frame it holds
+  `startLook()`, and once the app state opens it follows the state's look (`follow(app)`). A theme
+  change re-renders every component that reads it and hands the renderer the new background.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -404,6 +444,9 @@ bump, run `bun test tests/opentui` and update the notes.
 
 ### TUI tests
 
+- A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
+  `tests/tui/theme.test.tsx` walks a frame's cells: each background and each glyph's colour is a token
+  of the theme.
 - `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
   in-memory clipboard (`memoryClipboard()`: `createClipboard()` over a fake host and terminal), and
   disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
