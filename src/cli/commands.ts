@@ -18,4 +18,28 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
     run: async (call) => (await import("./logs.ts")).logs(call),
   },
+  {
+    name: "init",
+    summary: "create a project for this folder, or link this folder to a project",
+    flags: [
+      {
+        name: "name",
+        kind: "string",
+        value: "name",
+        summary: "the project's name; the folder's path by default",
+      },
+      {
+        name: "link",
+        kind: "string",
+        value: "project",
+        summary: "make this folder open an existing project",
+      },
+    ],
+    run: async (call) => (await import("./init.ts")).init(call),
+  },
+  {
+    name: "project list",
+    summary: "list the projects with their ids and folders",
+    run: async (call) => (await import("./project.ts")).projectList(call),
+  },
 ];

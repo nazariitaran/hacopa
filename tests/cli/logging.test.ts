@@ -10,7 +10,8 @@ import {
 import { join } from "node:path";
 import type { CommandSpec } from "../../src/cli/registry.ts";
 import { commandName, logFileName } from "../../src/log/logger.ts";
-import { run, TEST_COMMANDS } from "./harness.ts";
+import { registryOf, workFolder } from "../workspace.ts";
+import { ALL_COMMANDS, run, TEST_COMMANDS } from "./harness.ts";
 
 const MAIN = join(import.meta.dir, "../../src/main.ts");
 const ENTRY_WITH_TEST_COMMANDS = join(import.meta.dir, "entry.ts");
@@ -224,6 +225,38 @@ describe("argument values", () => {
     expect(logged.filter((line) => line.event === "cli.unexpected")).toHaveLength(9);
     for (const name of readdirSync(folder)) {
       expect(readFileSync(join(folder, name)).includes("ZZMARKER")).toBe(false);
+    }
+  });
+
+  test("from init, --link, --project and lookup never reach the log folder", async () => {
+    const home = freshHome();
+    const commands = ALL_COMMANDS;
+    const folder = workFolder("ZZMARKER folder");
+    const other = workFolder("ZZMARKER other");
+    const empty = workFolder("ZZMARKER empty");
+    const lines: [string[], string][] = [
+      [["init", "--name", "ZZMARKER"], folder],
+      [["init", "--name", "ZZMARKER"], other],
+      [["init", "--link", "ZZMARKER"], other],
+      [["init", "--link", "ZZMARKER-none"], empty],
+      [["where"], folder],
+      [["where"], empty],
+      [["where", "--project", "ZZMARKER"], empty],
+      [["where", "--project", "ZZMARKER-none"], empty],
+      [["project", "list"], empty],
+      [["init"], folder],
+    ];
+    for (const extra of [[], ["--debug"], ["--json"]]) {
+      for (const [line, cwd] of lines) await run([...line, ...extra], { home, commands, cwd });
+    }
+    await spawn(ENTRY_WITH_TEST_COMMANDS, ["where", "--project", "ZZMARKER", "--debug"], home);
+    const logged = logLines(home);
+    const [project] = registryOf(home).projects;
+    expect(logged.filter((line) => line.event === "cli.call")).toHaveLength(31);
+    expect(logged.filter((line) => line.project === project?.id).length).toBeGreaterThan(0);
+    const logs = join(home, "logs");
+    for (const name of readdirSync(logs)) {
+      expect(readFileSync(join(logs, name)).includes("ZZMARKER")).toBe(false);
     }
   });
 });
