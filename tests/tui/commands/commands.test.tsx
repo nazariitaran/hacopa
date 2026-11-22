@@ -76,7 +76,9 @@ describe("quit and refresh", () => {
     const { setup, ran, keymap } = await mountApp(mount, { host: { platform: "linux" } });
     await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
     expect(ran).toEqual(["refresh"]);
-    const [entry] = keymap.getCommandEntries({ visibility: "registered" }).slice(-1);
+    const entry = keymap
+      .getCommandEntries({ visibility: "registered" })
+      .find(({ command }) => command.name === "app.refresh");
     expect(
       entry?.bindings.map((binding) => keymap.formatKey(binding.sequence[0]?.stroke ?? "")),
     ).toEqual(["ctrl+r"]);

@@ -11,7 +11,11 @@ import { testRender } from "@opentui/react/test-utils";
 import { act, createElement, type ReactNode } from "react";
 import { ICONS } from "../../src/core/icons.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
+import { type AppClipboard, appClipboard } from "../../src/tui/editing/clipboard.ts";
 import { createLookStore, type Look, LookProvider } from "../../src/tui/theme.tsx";
+import { guardNativeClipboard } from "../system-clipboard.ts";
+
+await guardNativeClipboard();
 
 export const DARK_LOOK: Look = { theme: DARK, icons: ICONS.unicode };
 
@@ -23,8 +27,14 @@ export function withLook(node: ReactNode, look: Look = DARK_LOOK): ReactNode {
 
 export interface MemoryClipboard {
   clipboard: ClipboardService;
+  /** The app's clipboard over the same host and terminal, as a command context holds it. */
+  appClipboard: AppClipboard;
   /** What the fake host clipboard holds. */
   hostText(): string | null;
+  /** Puts text on the fake host clipboard, as another program's copy would. */
+  setHostText(text: string): void;
+  /** How many times the fake host clipboard was read. */
+  hostReads(): number;
   /** What was sent to the fake terminal, as OSC 52 would be. */
   terminalWrites: string[];
 }
@@ -33,10 +43,12 @@ export interface MemoryClipboard {
 export function memoryClipboard(remote = false): MemoryClipboard {
   const encoder = new TextEncoder();
   let stored: string | null = null;
+  let reads = 0;
   const terminalWrites: string[] = [];
   const host: HostClipboardService = {
     maxWriteBytes: 1 << 20,
     async read(): Promise<ClipboardReadResult> {
+      reads++;
       if (stored === null) return { status: "empty" };
       return {
         status: "read",
@@ -63,7 +75,17 @@ export function memoryClipboard(remote = false): MemoryClipboard {
       return { status: "attempted", capability: "supported" };
     },
   };
-  return { clipboard: createClipboard({ host, terminal }), hostText: () => stored, terminalWrites };
+  const clipboard = createClipboard({ host, terminal });
+  return {
+    clipboard,
+    appClipboard: appClipboard(terminal, () => clipboard),
+    hostText: () => stored,
+    setHostText: (text) => {
+      stored = text;
+    },
+    hostReads: () => reads,
+    terminalWrites,
+  };
 }
 
 export interface Mounted extends TestRendererSetup, MemoryClipboard {}

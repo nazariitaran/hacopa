@@ -61,6 +61,15 @@ describe("the registry", () => {
           "layer": "global",
           "title": "Refresh",
         },
+        {
+          "id": "selection.copy",
+          "keys": [
+            "super+c",
+            "ctrl+c",
+          ],
+          "layer": "page:selection",
+          "title": "Copy",
+        },
       ]
     `);
   });
@@ -70,6 +79,7 @@ describe("the registry", () => {
     expect(listed(keymap).map(({ id, keys }) => ({ id, keys }))).toEqual([
       { id: "app.quit", keys: ["q", "ctrl+c"] },
       { id: "app.refresh", keys: ["ctrl+r"] },
+      { id: "selection.copy", keys: ["ctrl+c"] },
     ]);
   });
 

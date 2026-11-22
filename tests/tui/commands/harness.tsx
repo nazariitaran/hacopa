@@ -25,10 +25,13 @@ import {
   type CommandSpec,
   createCommandRegistry,
 } from "../../../src/tui/commands/registry.ts";
+import { EditingKeysProvider } from "../../../src/tui/editing/field.tsx";
+import type { EditingFamily } from "../../../src/tui/editing/keys.ts";
+import { SelectionClipboard } from "../../../src/tui/editing/selection.tsx";
 import { RootFrame } from "../../../src/tui/root-frame.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome } from "../../workspace.ts";
-import { type Mounted, withLook } from "../render.ts";
+import { type MemoryClipboard, type Mounted, memoryClipboard, withLook } from "../render.ts";
 
 export interface Harness {
   setup: Mounted;
@@ -37,6 +40,8 @@ export interface Harness {
   app: AppStore;
   /** What the app's commands did, in order: `quit`, `refresh`. */
   ran: string[];
+  /** The clipboard the commands were given. */
+  clipboard: MemoryClipboard;
   log: Logger;
   logLines(): Record<string, unknown>[];
 }
@@ -47,6 +52,10 @@ export interface HarnessOptions {
   settings?: Record<string, unknown>;
   commands?: readonly CommandSpec[];
   renderer?: TestRendererOptions;
+  /** An in-memory clipboard, local unless given. */
+  clipboard?: MemoryClipboard;
+  /** The text fields' editing keys; mac unless given. */
+  editingKeys?: EditingFamily;
   children?: ReactNode;
 }
 
@@ -63,9 +72,11 @@ interface Built {
 
 function Root({
   build,
+  family,
   children,
 }: {
   build: (renderer: CliRenderer) => Built;
+  family: EditingFamily;
   children?: ReactNode;
 }) {
   const renderer = useRenderer();
@@ -73,8 +84,11 @@ function Root({
   return (
     <KeymapProvider keymap={keymap}>
       <CommandsProvider registry={registry} context={context}>
-        <RootFrame />
-        {children}
+        <EditingKeysProvider family={family}>
+          <SelectionClipboard />
+          <RootFrame />
+          {children}
+        </EditingKeysProvider>
       </CommandsProvider>
     </KeymapProvider>
   );
@@ -86,7 +100,12 @@ export function WithCommands({ children }: { children?: ReactNode }) {
   const built = useMemo(() => {
     const keymap = createKeymap(renderer);
     const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings: {}, keymap });
-    const context: CommandContext = { renderer, app: () => undefined, quit: () => {} };
+    const context: CommandContext = {
+      renderer,
+      app: () => undefined,
+      quit: () => {},
+      clipboard: memoryClipboard().appClipboard,
+    };
     return { keymap, registry, context };
   }, [renderer]);
   return (
@@ -109,6 +128,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   const env = { ...process.env, HACOPA_HOME: home };
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const ran: string[] = [];
+  const clipboard = options.clipboard ?? memoryClipboard();
   const store = createAppStore({ log, env });
   const app: AppStore = {
     ...store,
@@ -134,6 +154,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       renderer,
       app: () => app,
       quit: () => void ran.push("quit"),
+      clipboard: clipboard.appClipboard,
     };
     made.keymap = keymap;
     made.registry = registry;
@@ -141,7 +162,11 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   };
 
   const setup = await mount(
-    withLook(<Root build={build}>{options.children}</Root>),
+    withLook(
+      <Root build={build} family={options.editingKeys ?? "mac"}>
+        {options.children}
+      </Root>,
+    ),
     options.renderer,
   );
   // useBindings registers its layer in an effect; this frame shows the hints.
@@ -156,7 +181,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
           .split("\n")
           .map((line) => JSON.parse(line))
       : [];
-  return { setup, keymap, registry, app, ran, log, logLines };
+  return { setup, keymap, registry, app, ran, clipboard, log, logLines };
 }
 
 /** The footer: the frame's last line inside the border. */

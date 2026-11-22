@@ -3,6 +3,9 @@ import type { TestRendererOptions, TestRendererSetup } from "@opentui/core/testi
 import { extend, getComponentCatalogue, type RenderableConstructor } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { act, type ReactNode } from "react";
+import { guardNativeClipboard } from "../system-clipboard.ts";
+
+await guardNativeClipboard();
 
 export type Setup = TestRendererSetup;
 

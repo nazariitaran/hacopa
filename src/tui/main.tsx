@@ -17,6 +17,10 @@ import {
 } from "./commands/problems.ts";
 import { createCommandRegistry } from "./commands/registry.ts";
 import { captureConsole, logKeymapDiagnostics } from "./console.ts";
+import { type AppClipboard, systemClipboard } from "./editing/clipboard.ts";
+import { EditingKeysProvider } from "./editing/field.tsx";
+import { userEditingFamily } from "./editing/keys.ts";
+import { SelectionClipboard } from "./editing/selection.tsx";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
 import type { AppStore } from "./state/app-state.ts";
@@ -102,6 +106,13 @@ async function closeProject(app: AppStore | undefined): Promise<void> {
   } catch {}
 }
 
+/** Stops the host clipboard service when a copy or paste started it; a failure is left to the exit. */
+async function closeClipboard(clipboard: AppClipboard | undefined): Promise<void> {
+  try {
+    await clipboard?.dispose();
+  } catch {}
+}
+
 /** Runs the TUI until it quits, is signalled or crashes; each way ends the process. */
 export async function runTui(env: Env = process.env): Promise<void> {
   const started = performance.now();
@@ -113,6 +124,7 @@ export async function runTui(env: Env = process.env): Promise<void> {
   let ending: Ending | undefined;
   let exiting = false;
   let app: AppStore | undefined;
+  let clipboard: AppClipboard | undefined;
 
   function exit(final: Ending): never {
     const exitCode = exitCodeOf(final);
@@ -186,7 +198,8 @@ export async function runTui(env: Env = process.env): Promise<void> {
   }
 
   renderer.closed.then(
-    () => closeProject(app).then(() => exit(ending ?? QUIT)),
+    () =>
+      Promise.all([closeProject(app), closeClipboard(clipboard)]).then(() => exit(ending ?? QUIT)),
     (error: unknown) => {
       log.logError("tui.crash", error);
       exitWithoutRenderer(CRASH);
@@ -206,7 +219,14 @@ export async function runTui(env: Env = process.env): Promise<void> {
     const keyBindings = userKeyBindings(env);
     const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings, keymap });
     logKeyBindingProblems(log, registry.problems);
-    const commandContext = { renderer: active, app: () => app, quit: () => end(QUIT) };
+    clipboard = systemClipboard(active);
+    const commandContext = {
+      renderer: active,
+      app: () => app,
+      quit: () => end(QUIT),
+      clipboard,
+    };
+    const family = userEditingFamily(env);
     active.once("frame", () => {
       log.prune();
       openAppState({ cwd: process.cwd(), env }, log).then(async (opened) => {
@@ -222,7 +242,10 @@ export async function runTui(env: Env = process.env): Promise<void> {
         <KeymapProvider keymap={keymap}>
           <LookProvider store={looks}>
             <CommandsProvider registry={registry} context={commandContext}>
-              <RootFrame />
+              <EditingKeysProvider family={family}>
+                <SelectionClipboard />
+                <RootFrame />
+              </EditingKeysProvider>
               {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
             </CommandsProvider>
           </LookProvider>
