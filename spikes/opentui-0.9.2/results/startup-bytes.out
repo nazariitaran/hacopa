@@ -1,0 +1,36 @@
+terminal answers no query
+TERM_PROGRAM Apple_Terminal
+alternate screen entered by the app first: no
+exit 0
+alternate screen entered at byte 212, left at byte 3089
+
+before the alternate screen:
+  \e[?2031h
+  \e]10;?\a
+  \e]11;?\a
+  \e[>0q
+  \e[?25l
+  \e[6n
+  \eP+q4d73\e\\
+  \e[?1016$p
+  \e[?2027$p
+  \e[?2031$p
+  \e[?1004$p
+  \e[?2004$p
+  \e[?2026$p
+  \e[?u
+  \e]99;i=opentui-notifications:p=?;\e\\
+  \e]1337;Capabilities\e\\
+  \e]7501;?\e\\
+  \e_Gi=31337,s=1,v=1,a=q,t=d,f=24;AAAA\e\\
+  \e[s
+
+after leaving the alternate screen:
+  \e[?1049l
+  \e[?2031l
+  \e]0;\a
+  \e]12;default\a
+  \e]112\a
+  \e[0 q
+  \e[?25h
+  \e[?25h

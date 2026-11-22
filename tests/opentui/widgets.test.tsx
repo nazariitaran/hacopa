@@ -1,0 +1,173 @@
+import { expect, test } from "bun:test";
+import {
+  type ScrollBoxRenderable,
+  type SelectRenderable,
+  type TabSelectRenderable,
+  type TextareaRenderable,
+  TextTableRenderable,
+} from "@opentui/core";
+import { extendForFile, renderersPerTest, step } from "./harness.ts";
+
+declare module "@opentui/react" {
+  interface OpenTUIComponents {
+    "probe-text-table": typeof TextTableRenderable;
+  }
+}
+extendForFile({ "probe-text-table": TextTableRenderable });
+
+const mount = renderersPerTest();
+
+const options = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"].map(
+  (name) => ({ name, description: "" }),
+);
+
+test("a click on a select row does not move its selection or fire onChange, but reaches onMouseDown", async () => {
+  const changes: number[] = [];
+  const downs: number[] = [];
+  let select: SelectRenderable | null = null;
+  const setup = await mount(
+    <select
+      ref={(r: SelectRenderable | null) => {
+        select = r;
+      }}
+      options={options}
+      showDescription={false}
+      width={20}
+      height={8}
+      focused
+      onChange={(index: number) => changes.push(index)}
+      onMouseDown={(event) => downs.push(event.y)}
+    />,
+    { useMouse: true },
+  );
+  const frame = setup.captureCharFrame();
+  const gammaRow = frame.split("\n").findIndex((row) => row.includes("gamma"));
+  expect(gammaRow).toBeGreaterThan(0);
+  await setup.mockMouse.click(3, gammaRow);
+  await setup.renderOnce();
+  expect((select as SelectRenderable | null)?.getSelectedIndex()).toBe(0);
+  expect(changes).toEqual([]);
+  expect(downs).toEqual([gammaRow]);
+});
+
+test("the wheel over a select does not move it, the keyboard does", async () => {
+  const changes: number[] = [];
+  let select: SelectRenderable | null = null;
+  const setup = await mount(
+    <select
+      ref={(r: SelectRenderable | null) => {
+        select = r;
+      }}
+      options={options}
+      showDescription={false}
+      width={20}
+      height={3}
+      focused
+      onChange={(index: number) => changes.push(index)}
+    />,
+    { useMouse: true },
+  );
+  await setup.mockMouse.scroll(3, 1, "down");
+  await setup.renderOnce();
+  expect((select as SelectRenderable | null)?.getSelectedIndex()).toBe(0);
+  await step(setup, () => setup.mockInput.pressArrow("down"));
+  expect((select as SelectRenderable | null)?.getSelectedIndex()).toBe(1);
+  expect(changes).toEqual([1]);
+});
+
+test("a click on a tab does not select it, the keyboard does", async () => {
+  const changes: number[] = [];
+  let tabs: TabSelectRenderable | null = null;
+  const setup = await mount(
+    <tab-select
+      ref={(r: TabSelectRenderable | null) => {
+        tabs = r;
+      }}
+      options={options.slice(0, 3)}
+      tabWidth={10}
+      width={30}
+      focused
+      onChange={(index: number) => changes.push(index)}
+    />,
+    { useMouse: true },
+  );
+  const frame = setup.captureCharFrame();
+  const row = frame.split("\n").findIndex((line) => line.includes("gamma"));
+  const column = frame.split("\n")[row]?.indexOf("gamma") ?? -1;
+  expect(column).toBeGreaterThan(0);
+  await setup.mockMouse.click(column + 1, row);
+  await setup.renderOnce();
+  expect((tabs as TabSelectRenderable | null)?.getSelectedIndex()).toBe(0);
+  expect(changes).toEqual([]);
+  await step(setup, () => setup.mockInput.pressArrow("right"));
+  expect((tabs as TabSelectRenderable | null)?.getSelectedIndex()).toBe(1);
+});
+
+test("a text table aligns per column; a click selects nothing and a drag selects text", async () => {
+  const cell = (text: string) => [{ __isChunk: true as const, text }];
+  let table: TextTableRenderable | null = null;
+  const setup = await mount(
+    <probe-text-table
+      ref={(r: TextTableRenderable | null) => {
+        table = r;
+      }}
+      content={[
+        [cell("id"), cell("title")],
+        [cell("1"), cell("first")],
+        [cell("22"), cell("second")],
+      ]}
+      columnAlignments={["right", "left"]}
+      columnWidthMode="full"
+      width={30}
+    />,
+    { useMouse: true },
+  );
+  const frame = setup.captureCharFrame();
+  const rows = frame.split("\n");
+  const firstRow = rows.find((row) => row.includes("first")) ?? "";
+  const secondRow = rows.find((row) => row.includes("second")) ?? "";
+  // Right-aligned ids end in the same column.
+  expect(firstRow.indexOf("1") + 1).toBe(secondRow.indexOf("22") + 2);
+  const y = rows.indexOf(secondRow);
+  await setup.mockMouse.click(secondRow.indexOf("second") + 1, y);
+  await setup.renderOnce();
+  expect((table as TextTableRenderable | null)?.hasSelection()).toBe(false);
+  await setup.mockMouse.drag(secondRow.indexOf("second"), y, secondRow.indexOf("second") + 5, y);
+  await setup.renderOnce();
+  expect((table as TextTableRenderable | null)?.getSelectedText()).toBe("second");
+});
+
+test("a click puts focus on a textarea and the wheel scrolls a scrollbox", async () => {
+  let textarea: TextareaRenderable | null = null;
+  let scrollbox: ScrollBoxRenderable | null = null;
+  const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
+  const setup = await mount(
+    <box flexDirection="column">
+      <textarea
+        ref={(r: TextareaRenderable | null) => {
+          textarea = r;
+        }}
+        height={2}
+        width={20}
+        initialValue="hello"
+      />
+      <scrollbox
+        ref={(r: ScrollBoxRenderable | null) => {
+          scrollbox = r;
+        }}
+        height={5}
+      >
+        {lines.map((line) => (
+          <text key={line} content={line} />
+        ))}
+      </scrollbox>
+    </box>,
+    { useMouse: true },
+  );
+  await setup.mockMouse.click(1, 0);
+  await setup.renderOnce();
+  expect(setup.renderer.currentFocusedRenderable).toBe(textarea);
+  await setup.mockMouse.scroll(2, 4, "down");
+  await setup.renderOnce();
+  expect((scrollbox as ScrollBoxRenderable | null)?.scrollTop).toBeGreaterThan(0);
+});

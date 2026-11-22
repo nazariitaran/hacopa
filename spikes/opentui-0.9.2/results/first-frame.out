@@ -1,0 +1,52 @@
+bun 1.4.4, darwin arm64, 10 runs per series
+
+terminal: answers no query
+series 1
+  first byte median   68.6  min   57.9  max   72.0 ms
+  alt screen median   68.7  min   57.9  max   72.1 ms
+  first paint median   76.9  min   67.1  max   80.6 ms
+  first frame median   76.9  min   67.1  max   80.6 ms
+  first frame, each run: 80 81 79 73 69 68 67 75 79 81
+series 2
+  first byte median   72.0  min   64.8  max   73.3 ms
+  alt screen median   72.0  min   64.9  max   73.3 ms
+  first paint median   80.7  min   73.3  max   81.9 ms
+  first frame median   80.7  min   73.3  max   81.9 ms
+  first frame, each run: 81 73 81 79 78 81 81 82 80 79
+  runs where the first ctrl+c, 50 ms after the first frame, did not quit: 0
+
+terminal: answers the queries as a Kitty-protocol terminal
+series 1
+  first byte median   73.5  min   61.0  max   76.0 ms
+  alt screen median   73.5  min   61.1  max   76.1 ms
+  first paint median   82.1  min   70.0  max   85.0 ms
+  first frame median   92.2  min   79.7  max   94.6 ms
+  first frame, each run: 91 80 93 93 85 94 95 92 94 91
+series 2
+  first byte median   73.7  min   67.0  max   76.0 ms
+  alt screen median   73.7  min   67.0  max   76.1 ms
+  first paint median   82.5  min   75.5  max   85.5 ms
+  first frame median   92.3  min   86.1  max   95.2 ms
+  first frame, each run: 93 92 90 86 94 92 94 95 92 93
+  runs where the first ctrl+c, 50 ms after the first frame, did not quit: 0
+
+baselines (time to the word 'ready' on the pty)
+bun -e       median   17.0  min   10.8  max   23.8 ms
+import react median   52.5  min   51.5  max   63.8 ms
+
+early keys: 'a' sent at an offset after spawn; does the app's key handler get it?
+  (byte = the renderer's first terminal write; frame = the first frame with the app's text)
+  at   0 ms: dropped+echoed (byte 60, frame 69), dropped+echoed (byte 98, frame 107), dropped+echoed (byte 89, frame 98)
+  at  25 ms: dropped+echoed (byte 101, frame 110), dropped+echoed (byte 99, frame 108), dropped+echoed (byte 102, frame 111)
+  at  50 ms: dropped+echoed (byte 100, frame 108), dropped+echoed (byte 102, frame 111), dropped+echoed (byte 102, frame 111)
+  at  60 ms: dropped+echoed (byte 101, frame 110), dropped (byte 57, frame 67), dropped+echoed (byte 64, frame 72)
+  at  70 ms: arrived (byte 59, frame 67), dropped+echoed (byte 98, frame 108), dropped+echoed (byte 101, frame 110)
+  at  80 ms: dropped+echoed (byte 100, frame 109), dropped+echoed (byte 100, frame 110), dropped+echoed (byte 104, frame 114)
+  at  90 ms: arrived (byte 83, frame 92), dropped+echoed (byte 101, frame 111), dropped+echoed (byte 98, frame 107)
+  at 100 ms: arrived (byte 70, frame 79), dropped (byte 102, frame 112), dropped (byte 99, frame 108)
+  at 150 ms: arrived (byte 103, frame 112), arrived (byte 100, frame 108), arrived (byte 102, frame 110)
+  at 200 ms: arrived (byte 59, frame 67), arrived (byte 101, frame 109), arrived (byte 101, frame 110)
+  at 500 ms: arrived (byte 100, frame 108), arrived (byte 96, frame 104), arrived (byte 100, frame 109)
+  sent beforeFirstByte: 0 arrived, 19 dropped
+  sent beforeFirstFrame: 1 arrived, 2 dropped
+  sent afterFirstFrame: 11 arrived, 0 dropped
