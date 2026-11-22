@@ -228,24 +228,28 @@ bump, run `bun test tests/opentui` and update the notes.
   CLI runs, and with no command it prints help. It deletes `DEV` from the environment, then loads
   `src/tui/main.tsx` with `import()` and calls `runTui()`.
 - `runTui()` creates the logger with the front end `tui`, sends `console.*` to the log
-  (`src/tui/console.ts`), writes the title save and `\e[?1049h`, then creates the renderer. If the
-  renderer fails to start, it leaves the alternate screen itself. The root is the error boundary
+  (`src/tui/console.ts`), installs the signal and error handlers, writes the title save and
+  `\e[?1049h`, then creates the renderer. If the renderer fails to start, or `destroy()` or
+  `renderer.closed` fails, hacopa leaves the alternate screen and pops the title itself. An ending
+  that comes while the renderer starts waits for it and destroys it at once; a second one does not
+  wait. Everything after the renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
   (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then the root frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
-  - Quit: `ctrl+c`, exit 0.
+  - Quit: `ctrl+c` with no other modifier, exit 0.
   - SIGINT, SIGTERM, SIGHUP: exit `128 + n`; `tui.exit` has `signal`.
   - A crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
     start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
     app; see <log file>`, exit 1.
 - Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode` and `signal` when there was one;
-  `tui.crash`; `console.output` for `console.*` and the keymap's `warning` and `error` events. An
-  error passed to the console keeps its name and frames, never its message, and objects are written
-  one level deep. `prune()` runs after the first frame.
+  `tui.crash`; `console.output` for `console.*` and the keymap's `warning` and `error` events
+  (`logKeymapDiagnostics()`). An error passed to the console keeps its name and frames, never its
+  message (`redactedStack()` in `src/core/errors.ts`, which `logError()` uses too), objects are written
+  one level deep, and a value that throws when shown drops its line. `prune()` runs after the first frame.
 - A data folder that cannot be resolved stops the TUI before it touches the terminal, with one
   `hacopa: <message>` line and exit 1.
-- `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: shortly after start the app throws
-  in a component, throws in a timer or rejects a promise (`src/tui/test-crash.tsx`).
+- `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: then `x` makes the app throw in a
+  component, throw in a timer or reject a promise (`src/tui/test-crash.tsx`).
 
 ### TUI tests
 
@@ -254,7 +258,10 @@ bump, run `bun test tests/opentui` and update the notes.
   disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
   can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI never
-  pushes the Kitty protocol. It passes exactly the `env` it is given.
+  pushes the Kitty protocol. It passes exactly the `env` it is given. An action runs once the output
+  holds every text in its `after`.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty in `bun test`, each run with its own
   `HACOPA_HOME` inside the test run's. It waits for the word `hacopa` as the first frame: the first
-  frame can arrive as changes to a blank one, so text with spaces is not one run of bytes.
+  frame can arrive as changes to a blank one, so text with spaces is not one run of bytes. In a
+  Kitty-protocol terminal it also waits for the protocol push (`\e[>5u`) before it sends a key or a
+  signal.
