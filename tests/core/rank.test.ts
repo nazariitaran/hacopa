@@ -270,9 +270,7 @@ describe("even ranks", () => {
 });
 
 describe("a ticket's place", () => {
-  test("names the anchor, none for the top or the bottom", () => {
-    expect(placeAnchor(1, "top")).toBeUndefined();
-    expect(placeAnchor(1, "bottom")).toBeUndefined();
+  test("names the anchor", () => {
     expect(placeAnchor(1, { before: 2 })).toBe(2);
     expect(placeAnchor(1, { after: 3 })).toBe(3);
   });

@@ -387,12 +387,7 @@ function rankRow(db: Database, id: number): RankRow | null {
 }
 
 /** The tickets on either side of the place the moved ticket goes, leaving the moved one out. */
-function gapAt(
-  db: Database,
-  moved: number,
-  place: TicketPlace,
-  anchor: number | undefined,
-): [RankRow | null, RankRow | null] {
+function gapAt(db: Database, moved: number, place: TicketPlace): [RankRow | null, RankRow | null] {
   const first = (where: string, ...params: SQLQueryBindings[]) =>
     db
       .query<RankRow, SQLQueryBindings[]>(
@@ -407,8 +402,9 @@ function gapAt(
       .get(moved, ...params);
   if (place === "top") return [null, first("")];
   if (place === "bottom") return [last(""), null];
-  const other = anchor === undefined || !isTicketId(anchor) ? null : rankRow(db, anchor);
-  if (other === null) throw unknownTicket(anchor ?? 0);
+  const anchor = placeAnchor(moved, place);
+  const other = isTicketId(anchor) ? rankRow(db, anchor) : null;
+  if (other === null) throw unknownTicket(anchor);
   return "before" in place
     ? [last("AND rank < ?", other.rank), other]
     : [other, first("AND rank > ?", other.rank)];
@@ -435,11 +431,10 @@ function rebalance(db: Database, moved: number, lower: RankRow | null): void {
  */
 export function moveTicket(db: Database, id: number, place: TicketPlace): TicketRecord {
   checkedId(id);
-  const anchor = placeAnchor(id, place);
   return writeTransaction(db, () => {
     const moved = rankRow(db, id);
     if (moved === null) throw ticketNotFound(id);
-    const [lower, upper] = gapAt(db, id, place, anchor);
+    const [lower, upper] = gapAt(db, id, place);
     const inPlace =
       (lower === null || lower.rank < moved.rank) && (upper === null || moved.rank < upper.rank);
     if (!inPlace) {

@@ -148,9 +148,8 @@ export type TicketPlace =
   | { readonly before: number }
   | { readonly after: number };
 
-/** The ticket `place` names, refusing the moved ticket itself. */
-export function placeAnchor(id: number, place: TicketPlace): number | undefined {
-  if (place === "top" || place === "bottom") return undefined;
+/** The ticket a place before or after names, refusing the moved ticket itself. */
+export function placeAnchor(id: number, place: Exclude<TicketPlace, string>): number {
   const anchor = "before" in place ? place.before : place.after;
   if (anchor === id) {
     throw new HacopaError("validation", `ticket ${id} cannot be placed next to itself`, {

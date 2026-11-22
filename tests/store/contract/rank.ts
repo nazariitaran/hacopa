@@ -104,10 +104,17 @@ export function rankContract(factory: StoreFactory): void {
       });
     });
 
-    test("a moved ticket that does not exist is not found", async () => {
+    test("a moved ticket that does not exist is not found, before any rule of its place", async () => {
       await withTickets(factory, 2, async (store) => {
         for (const id of [3, 0, -1, 1.5]) {
-          for (const place of ["top", "bottom", { before: 1 }] as TicketPlace[]) {
+          const places: TicketPlace[] = [
+            "top",
+            "bottom",
+            { before: 1 },
+            { before: id },
+            { after: id },
+          ];
+          for (const place of places) {
             const error = await rejectionOf(store.moveTicket(id, place));
             expect([error.code, error.details]).toEqual(["not-found", { id }]);
           }
