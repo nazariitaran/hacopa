@@ -20,7 +20,11 @@ test("lookup by path, groups and the commands under a path", () => {
   expect(registry.isGroup(["sample"])).toBe(true);
   expect(registry.isGroup(["sample", "show"])).toBe(false);
   expect(registry.isGroup([])).toBe(false);
-  expect(registry.under(["sample"]).map((c) => c.name)).toEqual(["sample create", "sample show"]);
+  expect(registry.under(["sample"]).map((c) => c.name)).toEqual([
+    "sample create",
+    "sample show",
+    "sample rename",
+  ]);
 });
 
 test.each([

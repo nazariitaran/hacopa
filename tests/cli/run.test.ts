@@ -46,7 +46,8 @@ describe("version and help", () => {
     expect(result.stdout).toContain("Usage: hacopa sample <command> [flags]");
     expect(result.stdout).toContain("sample create");
     expect(result.stdout).toContain("sample show");
-    expect(result.stdout).not.toContain("status rename");
+    expect(result.stdout).toContain("sample rename");
+    expect(result.stdout).not.toContain("print the text back");
   });
 
   test("a command's help shows its arguments and flags, and skips its checks", async () => {
@@ -58,8 +59,8 @@ describe("version and help", () => {
     expect(result.stdout).toContain("  --title <title>  the title (required)\n");
     expect(result.stdout).toContain(`  --description -  the description ("-" reads stdin)\n`);
     expect(result.stdout).toContain("  --tag <tag>      a tag (repeatable)\n");
-    const rename = await run(["status", "rename", "--help"]);
-    expect(rename.stdout).toStartWith("Usage: hacopa status rename <name> <new name>\n");
+    const rename = await run(["sample", "rename", "--help"]);
+    expect(rename.stdout).toStartWith("Usage: hacopa sample rename <name> <new name>\n");
   });
 
   test("help with --json is one document", async () => {
@@ -146,7 +147,7 @@ describe("output", () => {
       debug: true,
     });
 
-    const rename = await run(["status", "rename", "In progress", "Doing", "--json"]);
+    const rename = await run(["sample", "rename", "In progress", "Doing", "--json"]);
     expect(JSON.parse(rename.stdout)).toEqual({ from: "In progress", to: "Doing" });
   });
 
@@ -160,7 +161,7 @@ describe("output", () => {
   });
 
   test("without a text form, human output is indented JSON", async () => {
-    const result = await run(["status", "rename", "a", "b"]);
+    const result = await run(["sample", "rename", "a", "b"]);
     expect(result.stdout).toBe('{\n  "from": "a",\n  "to": "b"\n}\n');
   });
 
