@@ -13,6 +13,7 @@
 //                                list never shrinks and is in id order, reply "ok <reads>"
 //   update-ticket <project id>   for each "<id> <etag> <title>" read from stdin: set the title if the
 //                                etag still matches, reply "ok <new etag>"
+//   move-to-top <project id>     for each ticket id read from stdin: move it to the top, reply "ok"
 //
 // A failure replies "error <code> <message>".
 
@@ -21,7 +22,12 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { isProjectId } from "../../../src/core/ids.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
-import { createTicket, listTickets, updateTicket } from "../../../src/service/tickets.ts";
+import {
+  createTicket,
+  listTickets,
+  moveTicket,
+  updateTicket,
+} from "../../../src/service/tickets.ts";
 import { dataFolder } from "../../../src/store/paths.ts";
 import { openDatabaseFile, writeTransaction } from "../../../src/store/sqlite/database.ts";
 import {
@@ -167,6 +173,21 @@ async function updateEach(id: string): Promise<void> {
   await project.close();
 }
 
+async function moveEachToTop(id: string): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  for (let line = await nextLine(); line !== undefined; line = await nextLine()) {
+    if (line === "") continue;
+    try {
+      await moveTicket(project, Number(line), "top");
+      reply("ok");
+    } catch (error) {
+      reply(describe(error));
+    }
+  }
+  await project.close();
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -174,6 +195,7 @@ try {
     await createTickets(path, args[0] ?? "", Number(args[1] ?? 0));
   } else if (role === "list-tickets") await listInLoop(path);
   else if (role === "update-ticket") await updateEach(path);
+  else if (role === "move-to-top") await moveEachToTop(path);
   else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));

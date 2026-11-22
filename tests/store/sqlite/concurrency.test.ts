@@ -209,6 +209,39 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test("two processes each move a different ticket to the top at once: both succeed, ranks differ", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      for (let n = 1; n <= 10; n++) await store.createTicket({ title: `t${n}` }, Date.now());
+      const movers = [start(["move-to-top", project.id]), start(["move-to-top", project.id])];
+      expect(await Promise.all(movers.map((m) => m.receive()))).toEqual(["ready", "ready"]);
+      const db = new Database(projectDatabasePath(project.id), { readonly: true });
+      try {
+        for (let round = 0; round < 50; round++) {
+          const before = (await store.listTickets()).map((t) => t.id);
+          const pair = [before[2 + (round % 4)] ?? 0, before[7 + (round % 3)] ?? 0];
+          for (const [n, mover] of movers.entries()) mover.send(String(pair[n]));
+          const replies = await Promise.all(movers.map((m) => m.receive()));
+          expect({ round, replies }).toEqual({ round, replies: ["ok", "ok"] });
+          const after = (await store.listTickets()).map((t) => t.id);
+          expect([...after.slice(0, 2)].sort()).toEqual([...pair].sort());
+          expect(after.slice(2)).toEqual(before.filter((id) => !pair.includes(id)));
+          const ranks = db
+            .query<{ rank: string }, []>("SELECT rank FROM ticket ORDER BY rank")
+            .all()
+            .map((row) => row.rank);
+          expect(new Set(ranks).size).toBe(10);
+        }
+      } finally {
+        db.close();
+      }
+      expect(await Promise.all(movers.map((m) => m.exited()))).toEqual([0, 0]);
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("a status write looks its name up after another process's rename commits", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
