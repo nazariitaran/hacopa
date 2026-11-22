@@ -1,4 +1,5 @@
 import { HacopaError } from "./errors.ts";
+import { checkName } from "./names.ts";
 
 export const STATUS_CATEGORIES = ["backlog", "unstarted", "started", "complete"] as const;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -6,6 +7,9 @@ export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
 export function isStatusCategory(value: string): value is StatusCategory {
   return (STATUS_CATEGORIES as readonly string[]).includes(value);
 }
+
+/** The categories a status other than Backlog may have. */
+export const NEW_STATUS_CATEGORIES = ["unstarted", "started", "complete"] as const;
 
 /** A status as services and front ends see it. Statuses are listed by `position`, lowest first. */
 export interface StatusRecord {
@@ -50,26 +54,49 @@ export function sameStatusName(a: string, b: string): boolean {
 }
 
 export function checkStatusName(name: string): void {
-  if (name === "") {
-    throw new HacopaError("validation", "a status name cannot be empty", { rule: "status-name" });
-  }
+  checkName(name, "status name", "status-name");
 }
 
-/** The category of a status that is not the fixed one. */
+/** The category of a new status. */
 export function checkStatusCategory(value: string): StatusCategory {
-  if (!isStatusCategory(value)) {
-    throw new HacopaError(
-      "validation",
-      `a status category is one of: ${STATUS_CATEGORIES.join(", ")}`,
-      { rule: "status-category", category: value, categories: [...STATUS_CATEGORIES] },
-    );
-  }
   if (value === "backlog") {
     throw new HacopaError("validation", "the backlog category holds only Backlog", {
       rule: "backlog-category",
     });
   }
+  if (!isNewStatusCategory(value)) {
+    throw new HacopaError(
+      "validation",
+      `a new status's category is one of: ${NEW_STATUS_CATEGORIES.join(", ")}`,
+      { rule: "status-category", category: value, categories: [...NEW_STATUS_CATEGORIES] },
+    );
+  }
   return value;
+}
+
+function isNewStatusCategory(value: string): value is (typeof NEW_STATUS_CATEGORIES)[number] {
+  return (NEW_STATUS_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function findStatus(
+  statuses: readonly StatusRecord[],
+  name: string,
+): StatusRecord | undefined {
+  return statuses.find((s) => sameStatusName(s.name, name));
+}
+
+/** The status a call acts on. */
+export function addressedStatus(statuses: readonly StatusRecord[], name: string): StatusRecord {
+  const status = findStatus(statuses, name);
+  if (status === undefined) throw statusNotFound(name, statuses);
+  return status;
+}
+
+/** A status given as a value, such as a move target. */
+export function namedStatus(statuses: readonly StatusRecord[], name: string): StatusRecord {
+  const status = findStatus(statuses, name);
+  if (status === undefined) throw unknownStatus(name, statuses);
+  return status;
 }
 
 /** The name is free when no other status has it, ignoring case. */
@@ -125,14 +152,19 @@ export function reorderedIds(
   place: StatusPlace,
   anchor: number,
 ): number[] {
+  if (!statuses.some((s) => s.id === moving)) {
+    throw new HacopaError("unexpected", `status ${moving} is not in the list`, { id: moving });
+  }
   const ids = statuses.map((s) => s.id).filter((id) => id !== moving);
   const at = ids.indexOf(anchor);
+  if (at < 0) {
+    throw new HacopaError("unexpected", `status ${anchor} is not in the list`, { id: anchor });
+  }
   ids.splice(place === "before" ? at : at + 1, 0, moving);
   return ids;
 }
 
-/** The status a call addresses does not exist. */
-export function statusNotFound(name: string, statuses: readonly StatusRecord[]): HacopaError {
+function statusNotFound(name: string, statuses: readonly StatusRecord[]): HacopaError {
   const names = statuses.map((s) => s.name);
   return new HacopaError("not-found", `no status is named "${name}"; ${knownStatuses(names)}`, {
     name,
@@ -140,8 +172,7 @@ export function statusNotFound(name: string, statuses: readonly StatusRecord[]):
   });
 }
 
-/** A status given as a value, such as a move target, does not exist. */
-export function unknownStatus(name: string, statuses: readonly StatusRecord[]): HacopaError {
+function unknownStatus(name: string, statuses: readonly StatusRecord[]): HacopaError {
   const names = statuses.map((s) => s.name);
   return new HacopaError("validation", `no status is named "${name}"; ${knownStatuses(names)}`, {
     rule: "unknown-status",

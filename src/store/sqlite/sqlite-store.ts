@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
 import { checkProjectName } from "../../core/project.ts";
 import {
+  addressedStatus,
   checkNotFixed,
   checkNotStarting,
   checkOtherStatus,
@@ -10,12 +11,14 @@ import {
   checkStatusName,
   checkStatusNameFree,
   isStatusCategory,
+  namedStatus,
   reorderedIds,
   type StatusPlace,
   type StatusRecord,
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
+import { newEtag } from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
 import { createDatabaseFile, openDatabaseFile, SETTING, writeTransaction } from "./database.ts";
@@ -52,23 +55,6 @@ function isUniqueNameViolation(error: unknown): boolean {
     error.code === "SQLITE_CONSTRAINT_UNIQUE" &&
     error.message.includes("status.name")
   );
-}
-
-function statusById(statuses: readonly StatusRecord[], id: number): StatusRecord {
-  const status = statuses.find((s) => s.id === id);
-  if (status === undefined) {
-    throw new HacopaError("not-found", `no status has id ${id}`, { id });
-  }
-  return status;
-}
-
-/** A status given as a value, such as a move target. */
-function otherStatusById(statuses: readonly StatusRecord[], id: number): StatusRecord {
-  const status = statuses.find((s) => s.id === id);
-  if (status === undefined) {
-    throw new HacopaError("validation", `no status has id ${id}`, { rule: "unknown-status", id });
-  }
-  return status;
 }
 
 export class SqliteStore implements Store {
@@ -120,7 +106,9 @@ export class SqliteStore implements Store {
   }
 
   #status(id: number): StatusRecord {
-    return statusById(this.#statuses(), id);
+    const status = this.#statuses().find((s) => s.id === id);
+    if (status === undefined) throw new HacopaError("unexpected", `status ${id} is gone`, { id });
+    return status;
   }
 
   /** Gives the statuses the positions 0 to n - 1 in the order of `ids`. */
@@ -162,55 +150,69 @@ export class SqliteStore implements Store {
     });
   }
 
-  async renameStatus(id: number, name: string): Promise<StatusRecord> {
-    checkStatusName(name);
-    return this.#writeName(name, () => {
+  async renameStatus(name: string, newName: string): Promise<StatusRecord> {
+    checkStatusName(newName);
+    return this.#writeName(newName, () => {
       const statuses = this.#statuses();
-      checkNotFixed(statusById(statuses, id), "rename");
-      checkStatusNameFree(name, statuses, id);
-      this.#db.run("UPDATE status SET name = ? WHERE id = ?", [name, id]);
-      return this.#status(id);
+      const status = addressedStatus(statuses, name);
+      checkNotFixed(status, "rename");
+      checkStatusNameFree(newName, statuses, status.id);
+      this.#db.run("UPDATE status SET name = ? WHERE id = ?", [newName, status.id]);
+      return this.#status(status.id);
     });
   }
 
-  async moveStatus(id: number, place: StatusPlace, anchor: number): Promise<StatusRecord[]> {
+  async moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]> {
     return this.#write(() => {
       const statuses = this.#statuses();
-      const moving = statusById(statuses, id);
-      checkOtherStatus(moving, otherStatusById(statuses, anchor), "place");
-      this.#renumber(reorderedIds(statuses, id, place, anchor));
+      const moving = addressedStatus(statuses, name);
+      const other = namedStatus(statuses, anchor);
+      checkOtherStatus(moving, other, "place");
+      this.#renumber(reorderedIds(statuses, moving.id, place, other.id));
       return this.#statuses();
     });
   }
 
-  async removeStatus(id: number, moveTo?: number): Promise<StatusRemoval> {
+  async removeStatus(name: string, moveTo?: string): Promise<StatusRemoval> {
     return this.#write(() => {
       const statuses = this.#statuses();
-      const removed = statusById(statuses, id);
+      const removed = addressedStatus(statuses, name);
       checkNotFixed(removed, "remove");
       checkNotStarting(removed);
       const target =
-        moveTo === undefined ? statuses.find((s) => s.isFixed) : otherStatusById(statuses, moveTo);
+        moveTo === undefined ? statuses.find((s) => s.isFixed) : namedStatus(statuses, moveTo);
       if (target === undefined) throw new HacopaError("unexpected", "the project has no Backlog");
       checkOtherStatus(removed, target, "move-to");
-      const movedTicketIds = this.#db
-        .query<{ id: number }, [number]>("SELECT id FROM ticket WHERE status_id = ? ORDER BY id")
-        .all(id)
-        .map((row) => row.id);
-      this.#db.run("UPDATE ticket SET status_id = ? WHERE status_id = ?", [target.id, id]);
-      this.#db.run("DELETE FROM status WHERE id = ?", [id]);
-      const left = this.#statuses();
-      this.#renumber(left.map((s) => s.id));
+      const movedTicketIds = this.#moveTickets(removed.id, target.id);
+      this.#db.run("DELETE FROM status WHERE id = ?", [removed.id]);
+      this.#renumber(this.#statuses().map((s) => s.id));
       return { removed, movedTo: this.#status(target.id), movedTicketIds };
     });
   }
 
-  async setStartingStatus(id: number): Promise<StatusRecord> {
+  /** A status change is an edit of the ticket, so each moved ticket gets a new etag. */
+  #moveTickets(from: number, to: number): number[] {
+    const tickets = this.#db
+      .query<{ id: number; etag: string }, [number]>(
+        "SELECT id, etag FROM ticket WHERE status_id = ? ORDER BY id",
+      )
+      .all(from);
+    const update = this.#db.query(
+      "UPDATE ticket SET status_id = ?, etag = ?, updated = ? WHERE id = ?",
+    );
+    const now = Date.now();
+    for (const ticket of tickets) update.run(to, newEtag(ticket.etag), now, ticket.id);
+    return tickets.map((t) => t.id);
+  }
+
+  async setStartingStatus(name: string): Promise<StatusRecord> {
     return this.#write(() => {
-      this.#status(id);
-      this.#db.run("UPDATE status SET is_starting = 0 WHERE is_starting = 1 AND id <> ?", [id]);
-      this.#db.run("UPDATE status SET is_starting = 1 WHERE id = ?", [id]);
-      return this.#status(id);
+      const status = addressedStatus(this.#statuses(), name);
+      this.#db.run("UPDATE status SET is_starting = 0 WHERE is_starting = 1 AND id <> ?", [
+        status.id,
+      ]);
+      this.#db.run("UPDATE status SET is_starting = 1 WHERE id = ?", [status.id]);
+      return this.#status(status.id);
     });
   }
 

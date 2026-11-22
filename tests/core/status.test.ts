@@ -5,6 +5,7 @@ import {
   checkStatusName,
   DEFAULT_STATUSES,
   isStatusCategory,
+  NEW_STATUS_CATEGORIES,
   reorderedIds,
   STATUS_CATEGORIES,
   type StatusRecord,
@@ -46,14 +47,16 @@ describe("a status's category", () => {
     }
   });
 
-  test("anything else is a validation error that lists the categories", () => {
+  test("anything else is a validation error that lists only the categories a new status may have", () => {
     const error = errorOf(() => checkStatusCategory("someday"));
     expect(error.code).toBe("validation");
+    expect(error.message).toBe("a new status's category is one of: unstarted, started, complete");
     expect(error.details).toEqual({
       rule: "status-category",
       category: "someday",
-      categories: [...STATUS_CATEGORIES],
+      categories: ["unstarted", "started", "complete"],
     });
+    expect(NEW_STATUS_CATEGORIES).toEqual(["unstarted", "started", "complete"]);
   });
 
   test("backlog is refused, since Backlog is the only status in it", () => {
@@ -61,9 +64,14 @@ describe("a status's category", () => {
   });
 });
 
-test("a status name is not empty", () => {
-  expect(() => checkStatusName("Review")).not.toThrow();
-  expect(errorOf(() => checkStatusName("")).details).toEqual({ rule: "status-name" });
+test("a status name is not blank and holds no control character", () => {
+  for (const name of ["Review", "Won't do", " padded ", "Готово"]) {
+    expect(() => checkStatusName(name)).not.toThrow();
+  }
+  for (const name of ["", "  ", "\t", "a\nb", "a\tb", "\u001b[31mred", "a\u007f", "a\u009b"]) {
+    const error = errorOf(() => checkStatusName(name));
+    expect([error.code, error.details]).toEqual(["validation", { rule: "status-name" }]);
+  }
 });
 
 test("status names are compared ignoring case", () => {
@@ -84,5 +92,10 @@ describe("the order after a move", () => {
   test("a move to where the status already is keeps the order", () => {
     expect(reorderedIds(statuses, 2, "after", 1)).toEqual([1, 2, 3, 4]);
     expect(reorderedIds(statuses, 2, "before", 3)).toEqual([1, 2, 3, 4]);
+  });
+
+  test("a status or an anchor that is not in the list is refused", () => {
+    expect(errorOf(() => reorderedIds(statuses, 9, "before", 1)).code).toBe("unexpected");
+    expect(errorOf(() => reorderedIds(statuses, 1, "after", 9)).code).toBe("unexpected");
   });
 });

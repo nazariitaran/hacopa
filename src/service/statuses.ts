@@ -1,31 +1,8 @@
-import {
-  type StatusPlace,
-  type StatusRecord,
-  type StatusRemoval,
-  sameStatusName,
-  statusNotFound,
-  unknownStatus,
-} from "../core/status.ts";
+import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 import type { Store } from "../store/store.ts";
 
-// Statuses are addressed by name, compared ignoring case. The status a call acts on is `not-found`
-// when missing; a status given as a value, such as a move target, is a `validation` error.
-
-function find(statuses: readonly StatusRecord[], name: string): StatusRecord | undefined {
-  return statuses.find((s) => sameStatusName(s.name, name));
-}
-
-function idOf(statuses: readonly StatusRecord[], name: string): number {
-  const status = find(statuses, name);
-  if (status === undefined) throw statusNotFound(name, statuses);
-  return status.id;
-}
-
-function valueIdOf(statuses: readonly StatusRecord[], name: string): number {
-  const status = find(statuses, name);
-  if (status === undefined) throw unknownStatus(name, statuses);
-  return status.id;
-}
+// Statuses are addressed by name, compared ignoring case. The store looks a name up in the same
+// transaction as the write.
 
 export function listStatuses(store: Store): Promise<StatusRecord[]> {
   return store.listStatuses();
@@ -35,37 +12,24 @@ export function addStatus(store: Store, name: string, category: string): Promise
   return store.addStatus(name, category);
 }
 
-export async function renameStatus(
-  store: Store,
-  name: string,
-  newName: string,
-): Promise<StatusRecord> {
-  const statuses = await store.listStatuses();
-  return store.renameStatus(idOf(statuses, name), newName);
+export function renameStatus(store: Store, name: string, newName: string): Promise<StatusRecord> {
+  return store.renameStatus(name, newName);
 }
 
-export async function moveStatus(
+export function moveStatus(
   store: Store,
   name: string,
   place: StatusPlace,
   anchor: string,
 ): Promise<StatusRecord[]> {
-  const statuses = await store.listStatuses();
-  return store.moveStatus(idOf(statuses, name), place, valueIdOf(statuses, anchor));
+  return store.moveStatus(name, place, anchor);
 }
 
 /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
-export async function removeStatus(
-  store: Store,
-  name: string,
-  moveTo?: string,
-): Promise<StatusRemoval> {
-  const statuses = await store.listStatuses();
-  const id = idOf(statuses, name);
-  return store.removeStatus(id, moveTo === undefined ? undefined : valueIdOf(statuses, moveTo));
+export function removeStatus(store: Store, name: string, moveTo?: string): Promise<StatusRemoval> {
+  return store.removeStatus(name, moveTo);
 }
 
-export async function setStartingStatus(store: Store, name: string): Promise<StatusRecord> {
-  const statuses = await store.listStatuses();
-  return store.setStartingStatus(idOf(statuses, name));
+export function setStartingStatus(store: Store, name: string): Promise<StatusRecord> {
+  return store.setStartingStatus(name);
 }

@@ -10,6 +10,9 @@ export interface ProjectRecord {
  * One project's storage. Every method returns a promise, so a provider that is not in-process can
  * stand behind it. Callers are services. A provider enforces the core rules that the contract suite
  * checks, such as a non-empty project name, and refuses a write that breaks one.
+ *
+ * A status is addressed by name, compared ignoring case, and looked up in the same transaction as
+ * the write, so a rename by another process cannot send the write to another status.
  */
 export interface Store {
   getProject(): Promise<ProjectRecord>;
@@ -19,16 +22,16 @@ export interface Store {
   listStatuses(): Promise<StatusRecord[]>;
   /** Adds a status at the end of the order. */
   addStatus(name: string, category: string): Promise<StatusRecord>;
-  renameStatus(id: number, name: string): Promise<StatusRecord>;
+  renameStatus(name: string, newName: string): Promise<StatusRecord>;
   /** Places the status before or after `anchor`, and returns every status in the new order. */
-  moveStatus(id: number, place: StatusPlace, anchor: number): Promise<StatusRecord[]>;
+  moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]>;
   /**
    * Moves the status's tickets to `moveTo`, or to Backlog when it is not given, and removes the
-   * status, in one transaction.
+   * status, in one transaction. Each moved ticket gets a new etag and update time.
    */
-  removeStatus(id: number, moveTo?: number): Promise<StatusRemoval>;
+  removeStatus(name: string, moveTo?: string): Promise<StatusRemoval>;
   /** Makes the status the one new tickets start in, and takes the flag off the one that had it. */
-  setStartingStatus(id: number): Promise<StatusRecord>;
+  setStartingStatus(name: string): Promise<StatusRecord>;
 
   close(): Promise<void>;
 }

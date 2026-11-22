@@ -143,4 +143,19 @@ describe("several processes at once", () => {
     expect(rows.map((row) => row.title).sort()).toEqual(titles.sort());
     expect(rows.map((row) => row.rank)).toEqual(rows.map((_, n) => String(n).padStart(8, "0")));
   }, 60_000);
+
+  test("a status write looks its name up after another process's rename commits", async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const renamer = start(["rename", projectDatabasePath(project.id), "Todo", "Next", "300"]);
+      expect(await renamer.receive()).toBe("held");
+      // A lookup made before the write lock was taken would still see "Todo" and miss "Next".
+      expect((await store.renameStatus("Next", "Later")).name).toBe("Later");
+      expect(await renamer.receive()).toBe("ok");
+      expect((await store.listStatuses()).map((s) => s.name)).toContain("Later");
+    } finally {
+      await store.close();
+    }
+  }, 30_000);
 });

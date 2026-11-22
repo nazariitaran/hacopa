@@ -4,6 +4,9 @@
 //   create                       for each id read from stdin: create that project, reply "ok"
 //   write <path> <name> <count>  after "go": insert <count> tickets, one write each, reply "ok"
 //   read <path>                  after "go": read in a loop until "stop", reply "ok <reads>"
+//   rename <path> <from> <to> <ms>
+//                                rename a status in a write transaction, reply "held", commit
+//                                <ms> later, reply "ok"
 //
 // A failure replies "error <code> <message>".
 
@@ -90,11 +93,23 @@ async function read(path: string): Promise<void> {
   reply(`ok ${reads}`);
 }
 
-const [role, path = "", name = "", count = "0"] = process.argv.slice(2);
+async function rename(path: string, from: string, to: string, holdMs: number): Promise<void> {
+  const db = await openDatabaseFile(path);
+  db.run("BEGIN IMMEDIATE");
+  db.run("UPDATE status SET name = ? WHERE name = ?", [to, from]);
+  reply("held");
+  await Bun.sleep(holdMs);
+  db.run("COMMIT");
+  db.close();
+  reply("ok");
+}
+
+const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
-  else if (role === "write") await write(path, name, Number(count));
+  else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
+  else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));
   else throw new Error(`unknown role ${role}`);
 } catch (error) {
   reply(describe(error));

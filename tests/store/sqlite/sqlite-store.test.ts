@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { HacopaError } from "../../../src/core/errors.ts";
+import { isEtag } from "../../../src/core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../../../src/store/paths.ts";
 import {
   checkSchemaVersion,
@@ -439,7 +440,7 @@ describe("unused tags", () => {
 });
 
 describe("removing a status", () => {
-  test("moves the tickets it holds and lists them, leaving other tickets where they are", async () => {
+  test("moves the tickets it holds with a new etag and update time, and lists them", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
     const db = new Database(projectDatabasePath(project.id));
@@ -455,13 +456,26 @@ describe("removing a status", () => {
       const moving = [ticketIn("In progress", "a"), ticketIn("In progress", "c")];
       const staying = ticketIn("Done", "b");
 
-      const removal = await store.removeStatus(id("In progress"), id("Todo"));
+      const before = Date.now();
+      const removal = await store.removeStatus("In progress", "Todo");
+      const after = Date.now();
       expect(removal.movedTicketIds).toEqual(moving);
-      expect(db.query("SELECT id, status_id FROM ticket ORDER BY id").all()).toEqual([
-        { id: moving[0], status_id: id("Todo") },
-        { id: moving[1], status_id: id("Todo") },
-        { id: staying, status_id: id("Done") },
+      const rows = db
+        .query<{ id: number; status_id: number; etag: string; updated: number }, []>(
+          "SELECT id, status_id, etag, updated FROM ticket ORDER BY id",
+        )
+        .all();
+      expect(rows.map((row) => [row.id, row.status_id])).toEqual([
+        ...moving.map((ticket) => [ticket, id("Todo")]),
+        [staying, id("Done")],
       ]);
+      for (const row of rows.slice(0, 2)) {
+        expect(isEtag(row.etag)).toBe(true);
+        expect(row.etag).not.toBe("aB3dE9");
+        expect(row.updated).toBeGreaterThanOrEqual(before);
+        expect(row.updated).toBeLessThanOrEqual(after);
+      }
+      expect(rows[2]).toEqual({ id: staying, status_id: id("Done"), etag: "aB3dE9", updated: 0 });
     } finally {
       db.close();
       await store.close();
