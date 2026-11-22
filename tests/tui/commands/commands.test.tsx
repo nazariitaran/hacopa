@@ -1,0 +1,197 @@
+import { describe, expect, test } from "bun:test";
+import { useState } from "react";
+import { mountPerTest, step } from "../render.ts";
+import { footerOf, mountApp } from "./harness.tsx";
+
+const mount = mountPerTest();
+
+function Field({ focused }: { focused: boolean }) {
+  const [value, setValue] = useState("");
+  return (
+    <box>
+      <input focused={focused} value={value} onInput={setValue} />
+      <text content={`value=${value}`} />
+    </box>
+  );
+}
+
+describe("a focused field", () => {
+  test("takes q and r as letters and runs no command", async () => {
+    const { setup, ran } = await mountApp(mount, { children: <Field focused /> });
+    const frame = await step(setup, () => {
+      setup.mockInput.pressKey("q");
+      setup.mockInput.pressKey("r");
+    });
+    expect(frame).toContain("value=qr");
+    expect(ran).toEqual([]);
+  });
+
+  test("keeps ctrl+r and ctrl+c from the global layer", async () => {
+    const { setup, ran } = await mountApp(mount, { children: <Field focused /> });
+    await step(setup, () => {
+      setup.mockInput.pressKey("r", { ctrl: true });
+      setup.mockInput.pressCtrlC();
+    });
+    expect(ran).toEqual([]);
+  });
+
+  test("hides the global hints from the footer", async () => {
+    const { setup } = await mountApp(mount, { children: <Field focused /> });
+    expect(footerOf(await step(setup))).toBe("");
+  });
+
+  test("with no field focused, q quits and r is no key", async () => {
+    const { setup, ran } = await mountApp(mount, { children: <Field focused={false} /> });
+    await step(setup, () => {
+      setup.mockInput.pressKey("r");
+      setup.mockInput.pressKey("q");
+    });
+    expect(ran).toEqual(["quit"]);
+  });
+});
+
+describe("quit and refresh", () => {
+  test("with the Kitty keyboard protocol, ctrl+c quits and ctrl+shift+c does not", async () => {
+    const { setup, ran } = await mountApp(mount, { renderer: { kittyKeyboard: true } });
+    await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true, shift: true }));
+    expect(ran).toEqual([]);
+    await step(setup, () => setup.mockInput.pressCtrlC());
+    expect(ran).toEqual(["quit"]);
+  });
+
+  test("on macOS, mod+r (the command key) and ctrl+r each run refresh", async () => {
+    const { setup, ran } = await mountApp(mount, {
+      host: { platform: "macos", super: "supported" },
+      renderer: { kittyKeyboard: true },
+    });
+    await step(setup, () => setup.mockInput.pressKey("r", { super: true }));
+    expect(ran).toEqual(["refresh"]);
+    await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    expect(ran).toEqual(["refresh", "refresh"]);
+  });
+
+  test("on Linux, mod+r is ctrl+r and runs refresh", async () => {
+    const { setup, ran, keymap } = await mountApp(mount, { host: { platform: "linux" } });
+    await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    expect(ran).toEqual(["refresh"]);
+    const [entry] = keymap.getCommandEntries({ visibility: "registered" }).slice(-1);
+    expect(
+      entry?.bindings.map((binding) => keymap.formatKey(binding.sequence[0]?.stroke ?? "")),
+    ).toEqual(["ctrl+r"]);
+  });
+
+  test("refresh draws the frame again at the same size", async () => {
+    const { setup } = await mountApp(mount);
+    const before = await step(setup);
+    const sizes: string[] = [];
+    setup.renderer.on("resize", (width: number, height: number) =>
+      sizes.push(`${width}x${height}`),
+    );
+    const after = await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    expect(sizes).toEqual(["40x9", "40x10"]);
+    expect(after).toBe(before);
+  });
+});
+
+describe("the footer", () => {
+  for (const kitty of [false, true]) {
+    for (const platform of ["macos", "linux"] as const) {
+      test(`shows ctrl+r for refresh on ${platform} ${kitty ? "with" : "without"} the Kitty keyboard protocol`, async () => {
+        const { setup } = await mountApp(mount, {
+          host: { platform, super: kitty ? "supported" : "unknown" },
+          renderer: { kittyKeyboard: kitty },
+        });
+        expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh");
+      });
+    }
+  }
+
+  test("shows a super key where the terminal reports it and does not keep the letter", async () => {
+    const commands = [
+      { id: "app.save", title: "Save", layer: "global", keys: ["mod+s"], run: () => {} },
+    ] as const;
+    const reported = await mountApp(mount, {
+      host: { platform: "macos", super: "supported" },
+      commands,
+    });
+    expect(footerOf(await step(reported.setup))).toBe("super+s Save");
+    const unreported = await mountApp(mount, { host: { platform: "macos" }, commands });
+    expect(footerOf(await step(unreported.setup))).toBe("ctrl+s Save");
+  });
+});
+
+describe("rebinding in settings.json", () => {
+  test("moves quit to another key: the old keys do nothing and the footer shows the new one", async () => {
+    const { setup, ran, logLines } = await mountApp(mount, {
+      settings: { keyBindings: { "app.quit": ["x"] } },
+    });
+    const frame = await step(setup, () => {
+      setup.mockInput.pressKey("q");
+      setup.mockInput.pressCtrlC();
+    });
+    expect(ran).toEqual([]);
+    expect(footerOf(frame)).toBe("x Quit  ctrl+r Refresh");
+    await step(setup, () => setup.mockInput.pressKey("x"));
+    expect(ran).toEqual(["quit"]);
+    expect(logLines()).toEqual([]);
+  });
+
+  test("a mod+ letter is bound with ctrl+ too", async () => {
+    const { setup, ran, registry } = await mountApp(mount, {
+      host: { platform: "macos" },
+      settings: { keyBindings: { "app.refresh": ["mod+e"] } },
+    });
+    expect(registry.keysOf("app.refresh")).toEqual(["mod+e", "ctrl+e"]);
+    await step(setup, () => setup.mockInput.pressKey("e", { ctrl: true }));
+    expect(ran).toEqual(["refresh"]);
+  });
+
+  test("two commands can swap keys", async () => {
+    const { setup, ran, registry } = await mountApp(mount, {
+      settings: { keyBindings: { "app.quit": ["ctrl+r"], "app.refresh": ["q"] } },
+    });
+    expect(registry.problems).toEqual([]);
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(ran).toEqual(["refresh"]);
+  });
+
+  test("a clash shows a notice, writes a warn line and leaves the default working", async () => {
+    const { setup, ran, app, logLines } = await mountApp(mount, {
+      settings: { keyBindings: { "app.quit": ["ctrl+r"] } },
+    });
+    expect(app.getState().notice).toBe(
+      "keyBindings: ctrl+r for app.quit is app.refresh's key too; app.quit keeps its keys",
+    );
+    expect(logLines()).toMatchObject([
+      { level: "warn", event: "tui.key-binding-clash", command: "app.quit", other: "app.refresh" },
+    ]);
+    expect(JSON.stringify(logLines())).not.toContain("ctrl+r");
+    await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    expect(ran).toEqual(["refresh"]);
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(ran).toEqual(["refresh", "quit"]);
+  });
+
+  test("an unknown command and a string that is not one key are reported, and the defaults stay", async () => {
+    const { setup, ran, app, logLines } = await mountApp(mount, {
+      settings: { keyBindings: { "app.qiut": ["x"], "app.quit": ["cmd+q"] } },
+    });
+    expect(app.getState().notice).toBe(
+      "keyBindings: there is no command app.qiut (1 more in the log)",
+    );
+    expect(logLines()).toMatchObject([
+      { level: "warn", event: "tui.key-binding-unknown-command", command: "app.qiut" },
+      { level: "warn", event: "tui.key-binding-not-a-key", command: "app.quit" },
+    ]);
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(ran).toEqual(["quit"]);
+  });
+
+  test("a settings file that does not read shows its error, and the defaults apply", async () => {
+    const { setup, ran, app, logLines } = await mountApp(mount, { settings: { colour: "red" } });
+    expect(app.getState().notice).toContain("colour");
+    expect(logLines()).toMatchObject([{ level: "error", event: "tui.error", code: "validation" }]);
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(ran).toEqual(["quit"]);
+  });
+});

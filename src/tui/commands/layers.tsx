@@ -1,0 +1,117 @@
+import { CliRenderEvents, type CliRenderer, type Renderable } from "@opentui/core";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { useBindings } from "@opentui/keymap/react";
+import { useRenderer } from "@opentui/react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
+import {
+  type CommandContext,
+  type CommandRegistry,
+  type LayerId,
+  type LayerKind,
+  layerKind,
+} from "./registry.ts";
+
+/** A higher layer takes a key first. */
+export const LAYER_PRIORITY: Record<LayerKind, number> = {
+  global: 0,
+  page: 10,
+  overlay: 20,
+  field: 30,
+};
+
+interface Commands {
+  readonly registry: CommandRegistry;
+  readonly context: CommandContext;
+}
+
+const CommandsContext = createContext<Commands | null>(null);
+
+function useCommands(): Commands {
+  const commands = useContext(CommandsContext);
+  if (commands === null)
+    throw new Error("no command registry: wrap the tree in <CommandsProvider>");
+  return commands;
+}
+
+/** False while a field has focus, so typed letters reach the field; it tells the footer when it flips. */
+function noFieldFocused(renderer: CliRenderer): ReactiveMatcher {
+  return {
+    get: () => renderer.currentFocusedEditor === null,
+    subscribe(onChange) {
+      renderer.on(CliRenderEvents.FOCUSED_EDITOR, onChange);
+      return () => renderer.off(CliRenderEvents.FOCUSED_EDITOR, onChange);
+    },
+  };
+}
+
+export interface LayerOptions {
+  /** False while the layer is not on top: a page under an overlay, a covered screen. */
+  readonly active?: ReactiveMatcher;
+  /** A field layer's field; its keys run only while it has focus. */
+  readonly target?: { current: Renderable | null };
+}
+
+function both(a: ReactiveMatcher, b: ReactiveMatcher | undefined): ReactiveMatcher {
+  if (b === undefined) return a;
+  return {
+    get: () => a.get() && b.get(),
+    subscribe(onChange) {
+      const offA = a.subscribe(onChange);
+      const offB = b.subscribe(onChange);
+      return () => {
+        offA();
+        offB();
+      };
+    },
+  };
+}
+
+/** Registers the layer's commands from the registry, with the keys the registry gives them. */
+export function useCommandLayer(layer: LayerId, options: LayerOptions = {}): void {
+  const { registry, context } = useCommands();
+  const renderer = useRenderer();
+  const { active, target } = options;
+  useBindings(() => {
+    const kind = layerKind(layer);
+    const specs = registry.inLayer(layer);
+    const gated = kind === "global" || kind === "page";
+    const enabled = gated ? both(noFieldFocused(renderer), active) : active;
+    return {
+      priority: LAYER_PRIORITY[kind],
+      ...(enabled === undefined ? {} : { enabled }),
+      ...(kind === "field" ? { targetRef: target, targetMode: "focus" as const } : {}),
+      commands: specs.map((spec) => ({
+        name: spec.id,
+        title: spec.title,
+        layer,
+        run: () => {
+          spec.run(context);
+        },
+      })),
+      bindings: specs.flatMap((spec) =>
+        registry.keysOf(spec.id).map((key) => ({ key, cmd: spec.id })),
+      ),
+    };
+  }, [registry, context, renderer, layer, active, target]);
+}
+
+function GlobalLayer() {
+  useCommandLayer("global");
+  return null;
+}
+
+/** Gives the tree the registry and registers the global layer. */
+export function CommandsProvider(props: {
+  registry: CommandRegistry;
+  context: CommandContext;
+  children?: ReactNode;
+}) {
+  const { registry, context, children } = props;
+  const value = useMemo(() => ({ registry, context }), [registry, context]);
+  return (
+    <CommandsContext.Provider value={value}>
+      <GlobalLayer />
+      {children}
+    </CommandsContext.Provider>
+  );
+}
