@@ -27,6 +27,8 @@ export interface TicketFixtureOptions {
   readonly name?: string;
   readonly tickets?: number;
   readonly seed?: number;
+  /** How many dependencies to add, each from a ticket to one with a lower id, so none is a cycle. */
+  readonly dependencies?: number;
 }
 
 export interface TicketFixture {
@@ -57,7 +59,7 @@ function checkNotRealDataFolder(env: { readonly HACOPA_HOME: string }): void {
 }
 
 /** A small seeded generator, so a fixture is the same on every run. */
-function generator(seed: number): () => number {
+export function generator(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -70,7 +72,8 @@ function generator(seed: number): () => number {
 
 /**
  * Creates a registered project with `tickets` tickets (4,000 by default) spread over every status,
- * some with tags, an assignee or a description, ranked in a shuffled order.
+ * some with tags, an assignee or a description, ranked in a shuffled order, and `dependencies`
+ * dependencies (none by default).
  */
 export async function buildTicketFixture(options: TicketFixtureOptions): Promise<TicketFixture> {
   const env = { HACOPA_HOME: options.home };
@@ -127,6 +130,19 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
       }
       // A small ticket count leaves some tags unused, and no tag outlives its last ticket.
       deleteUnusedTags(db);
+
+      const edges = new Set<string>();
+      const depend = db.query(
+        "INSERT INTO ticket_dependency (ticket_id, depends_on_id) VALUES (?, ?)",
+      );
+      while (count > 1 && edges.size < (options.dependencies ?? 0)) {
+        const ticket = 2 + Math.floor(random() * (count - 1));
+        const dependsOn = 1 + Math.floor(random() * (ticket - 1));
+        const key = `${ticket} ${dependsOn}`;
+        if (edges.has(key)) continue;
+        edges.add(key);
+        depend.run(ticket, dependsOn);
+      }
     });
   } finally {
     db.close();
