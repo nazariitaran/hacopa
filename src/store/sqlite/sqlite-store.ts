@@ -1,8 +1,14 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
-import { checkProjectName } from "../../core/project.ts";
+import {
+  checkProjectName,
+  checkStartupPage,
+  isStartupPage,
+  type StartupPage,
+} from "../../core/project.ts";
 import type { TicketPlace } from "../../core/rank.ts";
+import type { StoredProjectSettings } from "../../core/settings.ts";
 import {
   addressedStatus,
   checkNotFixed,
@@ -18,6 +24,7 @@ import {
   type StatusRemoval,
   statusNameTaken,
 } from "../../core/status.ts";
+import { checkThemeName } from "../../core/themes/names.ts";
 import {
   type NewTicket,
   newEtag,
@@ -238,9 +245,80 @@ export class SqliteStore implements Store {
     });
   }
 
+  /**
+   * One statement reads every settings row, so the values come from one snapshot. A value that
+   * breaks its rule, from an edit outside hacopa, is refused rather than used.
+   */
+  #projectSettings(): StoredProjectSettings {
+    const keys = [SETTING.projectName, SETTING.startupPage, SETTING.theme];
+    const rows = this.#db
+      .query<{ key: string; value: string }, string[]>(
+        `SELECT key, value FROM setting WHERE key IN (${keys.map(() => "?").join(", ")})`,
+      )
+      .all(...keys);
+    const value = (key: string) => rows.find((row) => row.key === key)?.value;
+    const name = value(SETTING.projectName);
+    const startupPage = value(SETTING.startupPage);
+    const theme = value(SETTING.theme);
+    if (name === undefined || !passes(() => checkProjectName(name))) throw invalidSetting("name");
+    if (startupPage !== undefined && !isStartupPage(startupPage)) {
+      throw invalidSetting("startupPage");
+    }
+    if (theme !== undefined && !passes(() => checkThemeName(theme))) throw invalidSetting("theme");
+    return {
+      name,
+      ...(startupPage === undefined ? {} : { startupPage }),
+      ...(theme === undefined ? {} : { theme }),
+    };
+  }
+
+  /** Writes one row and reads no other, so an invalid value elsewhere cannot fail it. */
+  #putSetting(key: string, value: string | undefined): void {
+    this.#write(() => {
+      if (value === undefined) {
+        this.#db.run("DELETE FROM setting WHERE key = ?", [key]);
+      } else {
+        this.#db.run(
+          "INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          [key, value],
+        );
+      }
+    });
+  }
+
+  async getProjectSettings(): Promise<StoredProjectSettings> {
+    return this.#projectSettings();
+  }
+
+  async setStartupPage(page: StartupPage | undefined): Promise<void> {
+    if (page !== undefined) checkStartupPage(page);
+    this.#putSetting(SETTING.startupPage, page);
+  }
+
+  async setProjectTheme(theme: string | undefined): Promise<void> {
+    if (theme !== undefined) checkThemeName(theme);
+    this.#putSetting(SETTING.theme, theme);
+  }
+
   async close(): Promise<void> {
     this.#db.close();
   }
+}
+
+function passes(check: () => void): boolean {
+  try {
+    check();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function invalidSetting(key: string): HacopaError {
+  return new HacopaError("validation", `the project setting ${key} holds an invalid value`, {
+    rule: "project-setting",
+    key,
+  });
 }
 
 /**

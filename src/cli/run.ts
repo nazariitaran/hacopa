@@ -100,9 +100,32 @@ async function readBodies(
   return flags;
 }
 
-/** The one place a call's log level is chosen. */
-function logLevel(debug: boolean): Level {
-  return debug ? "debug" : "info";
+/** The one place a call's log level is chosen: debug with `--debug`, else the user setting. */
+function logLevel(debug: boolean, configured: Level): Level {
+  return debug ? "debug" : configured;
+}
+
+interface Configured {
+  readonly level: Level;
+  /** Why the user settings did not read; the command fails with it. */
+  readonly error?: unknown;
+}
+
+/**
+ * The user settings' log level, read only for a call that runs a command, so `--version` and help
+ * stay cheap and work with a broken settings file.
+ */
+async function configuredLevel(parsed: Parsed, io: CliIo): Promise<Configured> {
+  if (!("line" in parsed)) return { level: "info" };
+  const { line } = parsed;
+  if (line.globals.version || line.globals.help || line.command === undefined) {
+    return { level: "info" };
+  }
+  try {
+    return { level: (await import("../service/settings.ts")).userLogLevel(io.env) };
+  } catch (error) {
+    return { level: "info", error };
+  }
 }
 
 const SILENT: Logger = {
@@ -118,7 +141,7 @@ const SILENT: Logger = {
 };
 
 /** A data folder that cannot be resolved leaves the call without a log rather than failing it. */
-function callLogger(io: CliIo, debug: boolean): Logger {
+function callLogger(io: CliIo, debug: boolean, configured: Level): Logger {
   let folder: string;
   try {
     folder = logFolder(io.env);
@@ -126,7 +149,7 @@ function callLogger(io: CliIo, debug: boolean): Logger {
     return SILENT;
   }
   const mirror = debug ? { mirror: io.stderr } : {};
-  return createLogger({ folder, front: "cli", level: logLevel(debug), ...mirror });
+  return createLogger({ folder, front: "cli", level: logLevel(debug, configured), ...mirror });
 }
 
 /** The words a call logs as its command; a word the user typed is never logged. */
@@ -177,7 +200,8 @@ export async function runCli(
   // A line that fails to parse still gets its error and its log in the form it asked for.
   const json = "line" in parsed ? parsed.line.globals.json : beforeEnd.includes("--json");
   const debug = "line" in parsed ? parsed.line.globals.debug : beforeEnd.includes("--debug");
-  const logger = callLogger(io, debug);
+  const configured = await configuredLevel(parsed, io);
+  const logger = callLogger(io, debug, configured.level);
   let command: string | undefined;
   let exitCode: 0 | 1 | 2;
   let code: ErrorCode | undefined;
@@ -194,7 +218,12 @@ export async function runCli(
     } else {
       const spec = checkComplete(line);
       command = spec.name;
-      const project = spec.needsProject ? await openCallProject(line, io, logger) : undefined;
+      if (configured.error !== undefined) throw configured.error;
+      const needsProject =
+        typeof spec.needsProject === "function"
+          ? await spec.needsProject(makeCall(spec, line, line.flags, io, logger, undefined))
+          : spec.needsProject === true;
+      const project = needsProject ? await openCallProject(line, io, logger) : undefined;
       try {
         const flags = await readBodies(spec, line, io);
         output = await spec.run(makeCall(spec, line, flags, io, logger, project));

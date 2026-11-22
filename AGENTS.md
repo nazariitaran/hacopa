@@ -74,9 +74,10 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   never today's file. It does work only if this process created a day's file. The caller runs it
   after its output is written.
 - In the CLI, `runCli` creates one logger per call with the front end `cli`. `logLevel()` in
-  `src/cli/run.ts` is the one place the level is chosen: info, or debug with `--debug`, which also
-  mirrors each line to stderr. The handler gets the logger as `call.log`; project lookup calls
-  `setProject` on it.
+  `src/cli/run.ts` is the one place the level is chosen: the user setting `logLevel` (info by
+  default), or debug with `--debug`, which also mirrors each line to stderr. The settings file is read
+  only for a call that runs a command, so `--version` and help skip it. The handler gets the logger as
+  `call.log`; project lookup calls `setProject` on it.
 - Every call ends with one info line `cli.call`: `command` (the command path, `version` for
   `--version`, `help` for help, `null` when the line names no command), `durationMs`, `exitCode`,
   and `code` when it failed. A data folder that cannot be resolved leaves the call unlogged.
@@ -94,14 +95,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   every call starts and ends there. It writes the call's log line, flushes the output, then prunes
   the log. It returns the command name, the exit code and the duration.
 - `cli` reaches the data folder and the registry only through `service`: `service/logs.ts` gives the
-  log folder and reads the log, `service/projects.ts` creates, links, lists and resolves projects.
+  log folder and reads the log, `service/projects.ts` creates, links, lists, resolves and renames
+  projects, `service/settings.ts` reads and changes the settings.
 - A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
   summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
   own entries and change no one else's.
 - `run` loads its module with `import()`, so a call loads only the command it runs and
   `hacopa --version` stays cheap.
-- A command that works on a project sets `needsProject: true` in its spec. The runner then resolves
-  the project before stdin is read, calls `call.log.setProject(id)`, opens it, and closes it after
+- A command that works on a project sets `needsProject: true` in its spec, or a function of the
+  call's arguments and flags when only some calls need one (`settings` with `--scope user` does not).
+  The runner calls it before anything else, so it may throw a usage or validation error. It loads its
+  module with `import()`, as `run` does. The runner then resolves the project before stdin is read, calls `call.log.setProject(id)`, opens it, and closes it after
   the handler returns or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()`
   and calls service functions with it; only service touches the store. No project fails the call
   with `no-project`, which names `hacopa init` and lists the projects (`details.projects`).
@@ -188,8 +192,17 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
   write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
   transaction, so no tag outlives its last ticket.
+- Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
+  `dependsOn` is set at create and changed by `updateTicket` through `dependsOn`, `addDeps` and
+  `removeDeps`, like tags; removing an absent id does nothing. Such a change is an edit of that
+  ticket only. `checkDependencies` in `src/core/dependencies.ts` checks the new set against the
+  whole graph, read with one query inside the write transaction, and refuses the ticket itself, an
+  id that is no ticket and a cycle (`details.rule` `self-dependency`, `unknown-dependency`, `cycle`).
+  A cycle's `details.path` is the shortest one, from the ticket along what each ticket depends on
+  and back: `[2, 1, 2]` when 2 would depend on 1 and 1 depends on 2.
 - `tests/fixtures/tickets.ts` builds a registered project with 4,000 tickets in a given data folder,
-  for tests and benchmarks that need a large list.
+  for tests and benchmarks that need a large list, and with `dependencies` that many random edges,
+  each to a lower id. `tests/fixtures/dependencies.ts` is the reference cycle check for tests.
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
   `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
   go-live there are no migrations: a database with another version is refused with
@@ -207,6 +220,36 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   the contract suite in `tests/store/contract/`. Each group of methods has its own file there, called
   from `runStoreContract` in `index.ts`, so a later provider runs the same cases. Tests of the SQLite
   provider alone (schema constraints, files, several processes) go in `tests/store/sqlite/`.
+- `registry.json` and `settings.json` are replaced with `writeFileAtomically` in
+  `src/store/atomic-file.ts`: a temporary file in the same folder, then a rename.
+
+## Settings
+
+- The keys, their types, defaults and rules are in `src/core/settings.ts`; the files and rows are
+  read and written in `src/store`, and changed only through `src/service/settings.ts`.
+- User settings are `settings.json` in the data folder: `theme` (dark), `icons` (`unicode` or
+  `nerd-font`, unicode), `keyBindings` (command id to a list of keys, none), `name` (your name, unset),
+  `logLevel` (`error`, `warn`, `info` or `debug`, info) and `agentIntegration` (false).
+- The file holds only the keys that are set, in that order. A missing file is all defaults, and
+  reading creates nothing. A file that does not parse, an unknown key or a bad value is a
+  `validation` error with the rule `settings-file`, `details.file` and, for one key, `details.key`.
+  It fails every command except `--version` and help, and is never written over.
+- Writes take no lock: of two writes at once, the last rename wins.
+- Project settings are rows of `setting`: `name` (`project-name`), `startupPage` (`startup-page`,
+  `board` or `docs`, board) and `theme` (`theme`, unset). An unset one has no row.
+- A theme name is checked by `checkThemeName` in `src/core/themes/names.ts`, the one check for both
+  scopes. `effectiveTheme` there gives the project's theme, else the user's, else dark.
+- Renaming a project takes the registry lock, checks the name against the registry, writes the
+  database, then the registry. A stop between the two leaves the old name in the registry, which
+  still opens the project, and the next rename writes both. The project's folder never moves.
+- `hacopa settings list|get|set`: `--scope user|project`. Without it, `get` and `set` take the one
+  scope that has the key, and `name` and `theme`, which both have, are a `usage` error; `list` shows
+  both scopes and needs a project. An unknown key is `not-found`. An empty value, as in
+  `settings set theme "" --scope project`, puts the setting back to its default. `keyBindings` takes a
+  JSON object, checked for its shape only.
+- Each entry printed is `{ scope, key, value, isDefault }`; an unset setting with no default has the
+  value `null`. `list` prints an array, `get` and `set` one entry.
+- Nothing about the interface is stored: no other key, no remembered view.
 
 ## OpenTUI
 

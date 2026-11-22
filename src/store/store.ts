@@ -1,4 +1,6 @@
+import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
+import type { StoredProjectSettings } from "../core/settings.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 import type {
   NewTicket,
@@ -44,7 +46,8 @@ export interface Store {
 
   /**
    * Adds a ticket at the end of the order, with the next id, created and updated at `now`. Without a
-   * status it gets the starting status. A tag is created the first time a ticket uses it.
+   * status it gets the starting status. A tag is created the first time a ticket uses it. A
+   * dependency on an id that is no ticket is refused with `validation`.
    */
   createTicket(ticket: NewTicket, now: number): Promise<TicketRecord>;
   getTicket(id: number): Promise<TicketRecord>;
@@ -55,6 +58,10 @@ export interface Store {
    * the etag the change was based on: `ifEtag` when given, so a ticket with another etag fails with
    * `conflict`. `updated` becomes `now`, or a millisecond after its last value when that is later. A
    * tag that no ticket uses any more is deleted.
+   *
+   * New dependencies are checked against the graph read in the same transaction: the ticket itself,
+   * an id that is no ticket and a cycle are refused with `validation` and `details.rule`
+   * `self-dependency`, `unknown-dependency` or `cycle`, as `checkDependencies` in `core` does.
    */
   updateTicket(
     id: number,
@@ -74,6 +81,12 @@ export interface Store {
    * is. Placing a ticket next to itself, or next to a ticket that does not exist, is refused.
    */
   moveTicket(id: number, place: TicketPlace): Promise<TicketRecord>;
+
+  // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
+  // default applies. A write changes its own row and reads no other.
+  getProjectSettings(): Promise<StoredProjectSettings>;
+  setStartupPage(page: StartupPage | undefined): Promise<void>;
+  setProjectTheme(theme: string | undefined): Promise<void>;
 
   close(): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { HacopaError } from "./errors.ts";
 import { checkName } from "./names.ts";
 
 export const STARTUP_PAGES = ["board", "docs"] as const;
@@ -6,6 +7,14 @@ export const DEFAULT_STARTUP_PAGE: StartupPage = "board";
 
 export function isStartupPage(value: string): value is StartupPage {
   return (STARTUP_PAGES as readonly string[]).includes(value);
+}
+
+export function checkStartupPage(value: string): StartupPage {
+  if (isStartupPage(value)) return value;
+  throw new HacopaError("validation", `the startup page is one of ${STARTUP_PAGES.join(", ")}`, {
+    rule: "startup-page",
+    values: [...STARTUP_PAGES],
+  });
 }
 
 export function checkProjectName(name: string): void {
