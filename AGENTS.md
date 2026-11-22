@@ -52,7 +52,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 ## Logging
 
 - `src/log/logger.ts` is the diagnostic logger, at most 150 lines with no library. The entry point
-  creates it with the log folder (`logFolder()`), the front end and the level.
+  creates it with the log folder (`logFolder()`), the front end, the level and an optional mirror
+  that receives each line too.
 - One file per UTC day, `YYYY-MM-DD.jsonl`, mode `0600`, in a folder of mode `0700`. Each line is one
   JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
   or `null`), `event`, then the event's fields.
@@ -64,12 +65,28 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
   never today's file. It does work only if this process created a day's file. The caller runs it
   after its output is written.
+- In the CLI, `runCli` creates one logger per call with the front end `cli`. `logLevel()` in
+  `src/cli/run.ts` is the one place the level is chosen: info, or debug with `--debug`, which also
+  mirrors each line to stderr. The handler gets the logger as `call.log`; project lookup calls
+  `setProject` on it.
+- Every call ends with one info line `cli.call`: `command` (the command path, `version` for
+  `--version`, `help` for help, `null` when the line names no command), `durationMs`, `exitCode`,
+  and `code` when it failed. A data folder that cannot be resolved leaves the call unlogged.
+- An `unexpected` failure writes `cli.unexpected` with the stack, and the error points to today's
+  file: `see <path>` in the message and `details.logFile`.
+- `hacopa logs [--level <level>] [--project <name>]` prints every kept line oldest first, one line
+  each with a stack or console text on indented lines below, through `core/sanitize`; with `--json`,
+  one array of the line objects. A line that does not parse is skipped. `--project` keeps the lines
+  with that project's id; the call's own line carries no project.
 
 ## CLI
 
 - `src/main.ts` hands the command line to `runProcess` in `src/cli/run.ts`. `runCli` runs one call
-  against an injected `CliIo` (stdout, stderr, stdin, working directory, environment), and every
-  call starts and ends there. It returns the command name, the exit code and the duration.
+  against an injected `CliIo` (stdout, stderr, stdin, working directory, environment, flush), and
+  every call starts and ends there. It writes the call's log line, flushes the output, then prunes
+  the log. It returns the command name, the exit code and the duration.
+- `cli` reaches the data folder and the registry only through `service`: `service/logs.ts` gives the
+  log folder and reads the log, `service/projects.ts` finds a project's id by name.
 - A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
   summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
   own entries and change no one else's.
@@ -85,9 +102,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `text` (or the value as indented JSON) through `core/sanitize`.
 - A handler fails by throwing a `HacopaError`. stdout stays empty and stderr gets
   `{"error":{"code","message","details"}}` with `--json`, or one `hacopa: <message>` line. Any other
-  error becomes `unexpected` and its message is not printed. The exit code comes from `exitCodeOf`.
+  error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
+  comes from `exitCodeOf`.
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
-  commands. `tests/cli/entry.ts` is the process entry with those commands added.
+  commands, and takes `home` to run against a data folder of the test's own.
+  `tests/cli/entry.ts` is the process entry with those commands added.
 
 ## Other folders
 
