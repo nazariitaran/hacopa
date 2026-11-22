@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { isEtag, type RandomBytes } from "../../../src/core/ticket.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../../src/core/ticket.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
 import { createProjectDatabase, SqliteStore } from "../../../src/store/sqlite/sqlite-store.ts";
@@ -110,15 +110,19 @@ describe("the etag of an edit", () => {
     });
   });
 
-  test("is checked in the update itself: a row changed behind the store's back is a conflict", async () => {
+  test("a change another connection wrote makes the loaded etag stale, and that change is kept", async () => {
     await withProject(async (store, db) => {
       const loaded = await store.createTicket({ title: "a" }, NOW);
-      db.run("UPDATE ticket SET title = 'other', etag = 'aaaaaa' WHERE id = 1");
-      const error = await store.updateTicket(1, { title: "b" }, NOW, loaded.etag).catch((e) => e);
-      expect(error.code).toBe("conflict");
+      const other = newEtag(loaded.etag);
+      db.run("UPDATE ticket SET title = 'other', etag = ? WHERE id = 1", [other]);
+      const error = await rejectionOf(store.updateTicket(1, { title: "b" }, NOW, loaded.etag));
+      expect([error.code, error.details]).toEqual([
+        "conflict",
+        { id: 1, ifEtag: loaded.etag, etag: other },
+      ]);
       expect(db.query("SELECT title, etag FROM ticket WHERE id = 1").get()).toEqual({
         title: "other",
-        etag: "aaaaaa",
+        etag: other,
       });
     });
   });
