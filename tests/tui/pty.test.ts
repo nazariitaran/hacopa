@@ -8,7 +8,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { type PtyOptions, type PtyRun, runPty, stripSequences, timeOf } from "./pty.ts";
+import {
+  type PtyOptions,
+  type PtyRun,
+  runPty,
+  stripSequences,
+  textByForeground,
+  timeOf,
+} from "./pty.ts";
 
 const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
@@ -167,13 +174,10 @@ describe("the theme", () => {
       // The light theme's background is #fbfaf7.
       expect(first).toContain("48;2;251;250;247");
       // OpenTUI fills a box's blank cells with its default white foreground, which a space never shows.
-      const esc = "\x1b";
-      const white = new RegExp(
-        `${esc}\\[38;2;255;255;255m(?:${esc}\\[48;2;[\\d;]+m)?([^${esc}]*)`,
-        "g",
-      );
-      const drawn = [...run.output.matchAll(white)].map((match) => match[1] ?? "");
-      expect(drawn.filter((text) => text.trim() !== "")).toEqual([]);
+      const runs = textByForeground(run.output);
+      expect(runs.map((piece) => piece.text).join("")).toContain("press ctrl+c to quit");
+      const white = runs.filter((piece) => piece.fg === "255;255;255" && piece.text.trim() !== "");
+      expect(white).toEqual([]);
     },
     TIMEOUT,
   );
