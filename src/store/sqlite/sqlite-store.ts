@@ -157,7 +157,7 @@ export class SqliteStore implements Store {
     });
   }
 
-  async removeStatus(name: string, moveTo?: string): Promise<StatusRemoval> {
+  async removeStatus(name: string, now: number, moveTo?: string): Promise<StatusRemoval> {
     return this.#write(() => {
       const statuses = this.#statuses();
       const removed = addressedStatus(statuses, name);
@@ -167,7 +167,7 @@ export class SqliteStore implements Store {
         moveTo === undefined ? statuses.find((s) => s.isFixed) : namedStatus(statuses, moveTo);
       if (target === undefined) throw new HacopaError("unexpected", "the project has no Backlog");
       checkOtherStatus(removed, target, "move-to");
-      const movedTicketIds = this.#moveTickets(removed.id, target.id);
+      const movedTicketIds = this.#moveTickets(removed.id, target.id, now);
       this.#db.run("DELETE FROM status WHERE id = ?", [removed.id]);
       this.#renumber(this.#statuses().map((s) => s.id));
       return { removed, movedTo: this.#status(target.id), movedTicketIds };
@@ -175,7 +175,7 @@ export class SqliteStore implements Store {
   }
 
   /** A status change is an edit of the ticket, so each moved ticket gets a new etag. */
-  #moveTickets(from: number, to: number): number[] {
+  #moveTickets(from: number, to: number, now: number): number[] {
     const tickets = this.#db
       .query<{ id: number; etag: string }, [number]>(
         "SELECT id, etag FROM ticket WHERE status_id = ? ORDER BY id",
@@ -184,7 +184,6 @@ export class SqliteStore implements Store {
     const update = this.#db.query(
       "UPDATE ticket SET status_id = ?, etag = ?, updated = max(?, updated + 1) WHERE id = ?",
     );
-    const now = Date.now();
     for (const ticket of tickets) {
       update.run(to, newEtag(ticket.etag, this.#random), now, ticket.id);
     }
@@ -212,8 +211,8 @@ export class SqliteStore implements Store {
     return updateTicket(this.#db, id, change, now, ifEtag, this.#random);
   }
 
-  async deleteTicket(id: number): Promise<TicketDeletion> {
-    return deleteTicket(this.#db, id);
+  async deleteTicket(id: number, now: number): Promise<TicketDeletion> {
+    return deleteTicket(this.#db, id, now, this.#random);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

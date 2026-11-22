@@ -41,5 +41,5 @@ export function updateTicket(
 }
 
 export function deleteTicket(project: ProjectHandle, id: number): Promise<TicketDeletion> {
-  return storeOf(project).deleteTicket(id);
+  return storeOf(project).deleteTicket(id, Date.now());
 }

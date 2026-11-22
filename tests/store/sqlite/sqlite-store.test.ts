@@ -456,9 +456,8 @@ describe("removing a status", () => {
       const moving = [ticketIn("In progress", "a"), ticketIn("In progress", "c")];
       const staying = ticketIn("Done", "b");
 
-      const before = Date.now();
-      const removal = await store.removeStatus("In progress", "Todo");
-      const after = Date.now();
+      const now = Date.UTC(2026, 10, 22);
+      const removal = await store.removeStatus("In progress", now, "Todo");
       expect(removal.movedTicketIds).toEqual(moving);
       const rows = db
         .query<{ id: number; status_id: number; etag: string; updated: number }, []>(
@@ -472,8 +471,7 @@ describe("removing a status", () => {
       for (const row of rows.slice(0, 2)) {
         expect(isEtag(row.etag)).toBe(true);
         expect(row.etag).not.toBe("aB3dE9");
-        expect(row.updated).toBeGreaterThanOrEqual(before);
-        expect(row.updated).toBeLessThanOrEqual(after);
+        expect(row.updated).toBe(now);
       }
       expect(rows[2]).toEqual({ id: staying, status_id: id("Done"), etag: "aB3dE9", updated: 0 });
     } finally {

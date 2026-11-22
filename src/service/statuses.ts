@@ -39,7 +39,7 @@ export function removeStatus(
   name: string,
   moveTo?: string,
 ): Promise<StatusRemoval> {
-  return storeOf(project).removeStatus(name, moveTo);
+  return storeOf(project).removeStatus(name, Date.now(), moveTo);
 }
 
 export function setStartingStatus(project: ProjectHandle, name: string): Promise<StatusRecord> {

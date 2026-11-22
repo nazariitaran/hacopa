@@ -5,7 +5,7 @@ import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
 import { createProjectDatabase, SqliteStore } from "../../../src/store/sqlite/sqlite-store.ts";
 import type { Store } from "../../../src/store/store.ts";
-import { newProject } from "../contract/helpers.ts";
+import { newProject, rejectionOf } from "../contract/helpers.ts";
 
 const NOW = Date.UTC(2026, 10, 22);
 
@@ -53,9 +53,9 @@ describe("the tag table", () => {
     await withProject(async (store, db) => {
       await store.createTicket({ title: "a", tags: ["cli"] }, NOW);
       await store.createTicket({ title: "b", tags: ["cli"] }, NOW);
-      await store.deleteTicket(1);
+      await store.deleteTicket(1, NOW);
       expect(tagRows(db)).toEqual([{ name: "cli" }]);
-      await store.deleteTicket(2);
+      await store.deleteTicket(2, NOW);
       expect(tagRows(db)).toEqual([]);
       expect(db.query("SELECT count(*) AS n FROM ticket_tag").get()).toEqual({ n: 0 });
     });
@@ -108,6 +108,39 @@ describe("the etag of an edit", () => {
         title: "other",
         etag: "aaaaaa",
       });
+    });
+  });
+});
+
+describe("deleting a ticket that others depend on", () => {
+  test("gives each dependent a new etag and update time, so a stale edit of it conflicts", async () => {
+    await withProject(async (store, db) => {
+      for (const title of ["a", "b", "c", "d"]) await store.createTicket({ title }, NOW);
+      db.run(
+        "INSERT INTO ticket_dependency (ticket_id, depends_on_id) VALUES (2, 1), (3, 1), (3, 4)",
+      );
+      const before = await store.listTickets();
+      expect(before.map((t) => t.dependsOn)).toEqual([[], [1], [1, 4], []]);
+
+      const later = NOW + 60_000;
+      const deletion = await store.deleteTicket(1, later);
+      expect(deletion.changedTicketIds).toEqual([2, 3]);
+      const after = await store.listTickets();
+      expect(after.map((t) => [t.id, t.dependsOn])).toEqual([
+        [2, []],
+        [3, [4]],
+        [4, []],
+      ]);
+      for (const ticket of after.slice(0, 2)) {
+        const loaded = before.find((t) => t.id === ticket.id);
+        expect(ticket.etag).not.toBe(loaded?.etag);
+        expect(ticket.updated).toBe(new Date(later).toISOString());
+        const stale = await rejectionOf(
+          store.updateTicket(ticket.id, { title: "x" }, later, loaded?.etag),
+        );
+        expect(stale.code).toBe("conflict");
+      }
+      expect(after[2]).toEqual(before[3]);
     });
   });
 });

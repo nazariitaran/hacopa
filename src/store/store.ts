@@ -34,9 +34,10 @@ export interface Store {
   moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]>;
   /**
    * Moves the status's tickets to `moveTo`, or to Backlog when it is not given, and removes the
-   * status, in one transaction. Each moved ticket gets a new etag and update time.
+   * status, in one transaction. Each moved ticket gets a new etag and is updated at `now`, as an
+   * update sets the time.
    */
-  removeStatus(name: string, moveTo?: string): Promise<StatusRemoval>;
+  removeStatus(name: string, now: number, moveTo?: string): Promise<StatusRemoval>;
   /** Makes the status the one new tickets start in, and takes the flag off the one that had it. */
   setStartingStatus(name: string): Promise<StatusRecord>;
 
@@ -60,8 +61,11 @@ export interface Store {
     now: number,
     ifEtag?: string,
   ): Promise<TicketRecord>;
-  /** Deletes the ticket, and every tag that no ticket uses any more. */
-  deleteTicket(id: number): Promise<TicketDeletion>;
+  /**
+   * Deletes the ticket, and every tag that no ticket uses any more. Each ticket whose `dependsOn`
+   * named it gets a new etag and is updated at `now`, as an update sets the time.
+   */
+  deleteTicket(id: number, now: number): Promise<TicketDeletion>;
 
   close(): Promise<void>;
 }

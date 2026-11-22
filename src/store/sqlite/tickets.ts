@@ -271,18 +271,29 @@ export function updateTicket(
   });
 }
 
-export function deleteTicket(db: Database, id: number): TicketDeletion {
+/**
+ * Deletes the ticket. Each ticket whose `dependsOn` named it loses that dependency, which is an edit,
+ * so it gets a new etag and update time.
+ */
+export function deleteTicket(
+  db: Database,
+  id: number,
+  now: number,
+  random?: RandomBytes,
+): TicketDeletion {
   checkedId(id);
   return writeTransaction(db, () => {
     const deleted = readTicket(db, id);
-    const changedTicketIds = db
-      .query<{ ticket_id: number }, [number]>(
-        "SELECT ticket_id FROM ticket_dependency WHERE depends_on_id = ? ORDER BY ticket_id",
+    const dependents = db
+      .query<{ id: number; etag: string }, [number, number]>(
+        `SELECT t.id, t.etag FROM ticket_dependency d JOIN ticket t ON t.id = d.ticket_id
+         WHERE d.depends_on_id = ? AND d.ticket_id <> ? ORDER BY t.id`,
       )
-      .all(id)
-      .map((row) => row.ticket_id);
+      .all(id, id);
     db.run("DELETE FROM ticket WHERE id = ?", [id]);
+    const edit = db.query("UPDATE ticket SET etag = ?, updated = max(?, updated + 1) WHERE id = ?");
+    for (const ticket of dependents) edit.run(newEtag(ticket.etag, random), now, ticket.id);
     deleteUnusedTags(db);
-    return { deleted, changedTicketIds };
+    return { deleted, changedTicketIds: dependents.map((t) => t.id) };
   });
 }

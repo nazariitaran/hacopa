@@ -28,7 +28,7 @@ export function ticketContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           const first = [await create(store), await create(store), await create(store)];
           expect(first.map((t) => t.id)).toEqual([1, 2, 3]);
-          await store.deleteTicket(3);
+          await store.deleteTicket(3, NOW);
           expect((await create(store)).id).toBe(4);
         });
       });
@@ -165,10 +165,10 @@ export function ticketContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await create(store, { tags: ["cli"] });
           await create(store, { tags: ["cli"] });
-          await store.deleteTicket(1);
+          await store.deleteTicket(1, NOW);
           expect((await create(store, { tags: ["CLI"] })).tags).toEqual(["cli"]);
-          await store.deleteTicket(2);
-          await store.deleteTicket(3);
+          await store.deleteTicket(2, NOW);
+          await store.deleteTicket(3, NOW);
           expect((await create(store, { tags: ["CLI"] })).tags).toEqual(["CLI"]);
         });
       });
@@ -287,7 +287,7 @@ export function ticketContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await seeded(store);
           await store.updateTicket(2, { title: "Renamed", status: "Done" }, NOW);
-          await store.deleteTicket(3);
+          await store.deleteTicket(3, NOW);
           expect(await ids(store)).toEqual([1, 2, 4, 5]);
           await create(store);
           expect(await ids(store)).toEqual([1, 2, 4, 5, 6]);
@@ -489,7 +489,10 @@ export function ticketContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await create(store);
           const ticket = await create(store, { tags: ["cli"] });
-          expect(await store.deleteTicket(2)).toEqual({ deleted: ticket, changedTicketIds: [] });
+          expect(await store.deleteTicket(2, NOW)).toEqual({
+            deleted: ticket,
+            changedTicketIds: [],
+          });
           expect((await rejectionOf(store.getTicket(2))).code).toBe("not-found");
           expect(await ids(store)).toEqual([1]);
         });
@@ -498,8 +501,8 @@ export function ticketContract(factory: StoreFactory): void {
       test("a ticket that does not exist is not found", async () => {
         await withNewStore(factory, async (store) => {
           await create(store);
-          await store.deleteTicket(1);
-          const error = await rejectionOf(store.deleteTicket(1));
+          await store.deleteTicket(1, NOW);
+          const error = await rejectionOf(store.deleteTicket(1, NOW));
           expect([error.code, error.details]).toEqual(["not-found", { id: 1 }]);
         });
       });
@@ -527,7 +530,7 @@ export function ticketContract(factory: StoreFactory): void {
               await create(store, { status: "In progress" }),
             ];
             await create(store, { status: "Done" });
-            const removal = await store.removeStatus("In progress", moveTo);
+            const removal = await store.removeStatus("In progress", NOW, moveTo);
             expect(removal.movedTicketIds).toEqual([2, 3, 4]);
             expect(await ids(store, { status: moveTo ?? "Backlog" })).toEqual([2, 3, 4]);
             for (const before of moving) {
