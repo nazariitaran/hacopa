@@ -1,4 +1,7 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { listTickets } from "../../src/service/tickets.ts";
 import { buildTicketFixture, FIXTURE_TAGS } from "../fixtures/tickets.ts";
@@ -31,3 +34,23 @@ test("a project with 4,000 tickets lists them all in rank order", async () => {
     await project.close();
   }
 }, 30_000);
+
+test("a small fixture keeps only the tags its tickets use", async () => {
+  const fixture = await buildTicketFixture({ home: freshHome(), tickets: 2 });
+  const db = new Database(fixture.databasePath, { readonly: true });
+  try {
+    expect(db.query("SELECT name FROM tag ORDER BY name").all()).toEqual([
+      { name: "docs" },
+      { name: "tui" },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test("the fixture refuses the real data folder and any folder inside it", async () => {
+  const real = join(homedir(), ".hacopa");
+  for (const home of [real, join(real, "projects"), `${real}/`]) {
+    await expect(buildTicketFixture({ home })).rejects.toThrow("real data folder");
+  }
+});

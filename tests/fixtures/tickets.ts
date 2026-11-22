@@ -1,12 +1,19 @@
 // A project with many tickets, for the tests and benchmarks that need a large list. It writes the
 // rows in one transaction, so it is fast; the tickets are what the store would write.
 
+import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import { rankAfter } from "../../src/core/rank.ts";
 import { newEtag } from "../../src/core/ticket.ts";
-import { projectDatabasePath } from "../../src/store/paths.ts";
+import { dataFolder, projectDatabasePath } from "../../src/store/paths.ts";
 import { addProject } from "../../src/store/registry.ts";
-import { openDatabaseFile, writeTransaction } from "../../src/store/sqlite/database.ts";
+import {
+  deleteUnusedTags,
+  openDatabaseFile,
+  writeTransaction,
+} from "../../src/store/sqlite/database.ts";
 import { createProjectDatabase } from "../../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../../src/store/sqlite/status-rows.ts";
 
@@ -31,6 +38,24 @@ export interface TicketFixture {
   readonly rankOrder: readonly number[];
 }
 
+function canonical(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Scripts outside `bun test` use the fixture too, without the preload's guard. */
+function checkNotRealDataFolder(env: { readonly HACOPA_HOME: string }): void {
+  const data = canonical(dataFolder(env));
+  const real = canonical(join(homedir(), ".hacopa"));
+  const rel = relative(real, data);
+  if (env.HACOPA_HOME === "" || rel === "" || !(rel.startsWith("..") || isAbsolute(rel))) {
+    throw new Error(`refusing to build a fixture in the real data folder: ${data}`);
+  }
+}
+
 /** A small seeded generator, so a fixture is the same on every run. */
 function generator(seed: number): () => number {
   let state = seed >>> 0;
@@ -49,6 +74,7 @@ function generator(seed: number): () => number {
  */
 export async function buildTicketFixture(options: TicketFixtureOptions): Promise<TicketFixture> {
   const env = { HACOPA_HOME: options.home };
+  checkNotRealDataFolder(env);
   const name = options.name ?? "bench";
   const count = options.tickets ?? 4000;
   const random = generator(options.seed ?? 1);
@@ -99,6 +125,8 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
         if (ticket % 5 !== 0) link.run(ticket, first + 1);
         if (ticket % 3 === 0) link.run(ticket, ((first + 2) % FIXTURE_TAGS.length) + 1);
       }
+      // A small ticket count leaves some tags unused, and no tag outlives its last ticket.
+      deleteUnusedTags(db);
     });
   } finally {
     db.close();
