@@ -44,6 +44,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 - Only `src/tui` imports `@opentui/*` or `react`. `src/main.ts` reaches `src/tui` only through
   `import()`, so the CLI never loads OpenTUI.
+- `tests/architecture.test.ts` checks the imports in `src/` against these rules, with fixture trees
+  in `tests/fixtures/architecture/` that break each rule. A new import rule goes there.
 - No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
   Biome enforces it.
 
