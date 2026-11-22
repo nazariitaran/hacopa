@@ -48,7 +48,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   `import()`, so the CLI never loads OpenTUI.
 - `tests/architecture.test.ts` checks the imports in `src/` against these rules, type-only imports
   included, with fixture trees in `tests/fixtures/architecture/` that break each rule. A new import
-  rule goes there. It also checks that only `src/tui` reads a `HACOPA_TEST_` variable.
+  rule goes there. It also checks that only `src/tui` reads a `HACOPA_TEST_` variable, and that
+  `useKeyboard` appears only in `src/tui/commands/` and `src/tui/widgets/`.
 - Only `src/service/` touches a project's `Store`. Other layers hold a `ProjectHandle` (id, name,
   `close()`) and pass it to service functions, which get the store with `storeOf()` from
   `src/service/handle.ts`. No file outside `src/service/` imports that module, and no service file
@@ -69,8 +70,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - One file per UTC day, `YYYY-MM-DD.jsonl`, mode `0600`, in a folder of mode `0700`. Each line is one
   JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
   or `null`), `event`, then the event's fields.
-- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`),
-  a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
+- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`:
+  a CLI command's words or a TUI command's dotted id), a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
   `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
   is built from ids; any other error is written as its name and stack frames, never its message.
@@ -291,7 +292,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - `console.*` and the keymap's `warning` and `error` events go to the log.
 - Keys:
   - The keymap is the one key dispatcher. It runs before `useKeyboard` listeners, and every listener
-    sees keys typed into a focused field.
+    sees keys typed into a focused field. `useKeyboard` is only for `src/tui/commands/` and
+    `src/tui/widgets/`; everything else binds keys through command layers or `useBindings`.
   - A layer stays active while a field has focus. The global and page layers carry an `enabled` check
     that is false while `renderer.currentFocusedEditor` is set.
   - `mod+` needs `registerModBindings`. A command bound to `mod+<letter>` is also bound to
@@ -349,10 +351,10 @@ bump, run `bun test tests/opentui` and update the notes.
   `renderer.closed` fails, hacopa leaves the alternate screen and pops the title itself. An ending
   that comes while the renderer starts waits for it and destroys it at once; a second one does not
   wait. Everything after the renderer starts runs inside a `try` that ends as a crash. The root is the error boundary
-  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then the root frame.
+  (`src/tui/error-boundary.tsx`), then `KeymapProvider`, then `CommandsProvider`, then the root frame.
 - Every way out ends in one place, after `renderer.closed`: it restores the title, writes `tui.exit`
   and exits.
-  - Quit: `ctrl+c` with no other modifier, exit 0.
+  - Quit: the `app.quit` command, exit 0.
   - SIGINT, SIGTERM, SIGHUP: exit `128 + n`; `tui.exit` has `signal`.
   - A crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
     start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
@@ -366,7 +368,45 @@ bump, run `bun test tests/opentui` and update the notes.
 - A data folder that cannot be resolved stops the TUI before it touches the terminal, with one
   `hacopa: <message>` line and exit 1.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only: then `x` makes the app throw in a
-  component, throw in a timer or reject a promise (`src/tui/test-crash.tsx`).
+  component, throw in a timer or reject a promise (`src/tui/test-crash.tsx`, a keymap binding with
+  no command).
+
+### Commands
+
+- Every action is a command in `APP_COMMANDS` in `src/tui/commands/app-commands.ts`: an id, a title, a
+  layer, its default keys and a `run` handler that gets the `CommandContext` (the renderer, `app()`,
+  which is undefined until the state opens, and `quit()`). Add your own entries and change no one
+  else's. An id is dotted lower-case words (`app.refresh`); it is what `keyBindings` names, so it
+  never changes.
+- `createCommandRegistry()` in `src/tui/commands/registry.ts` refuses a command with no title, an id
+  that is not dotted, no layer, an id given twice, a default that is not one key, and two commands of
+  one layer sharing a default key.
+- A layer is `global`, `page:<name>`, `overlay:<name>` or `field:<name>`. `useCommandLayer(layer)` in
+  `src/tui/commands/layers.tsx` registers the layer's commands with their keys; `CommandsProvider`
+  registers the global one. Priority, highest first: field, overlay, page, global. Global and page
+  layers are off while a field has focus (`renderer.currentFocusedEditor`), so typed letters reach
+  the field. A field layer takes the field's ref and is active only while it has focus. A page or
+  overlay that is not on top passes `active`, a reactive matcher that is false then.
+- The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
+  builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
+  command-key support a test can set. A default or user key `mod+<letter>` is also bound to
+  `ctrl+<letter>`.
+- The keymap is the registry: `keymap.getCommandEntries()` lists the registered commands with their
+  bindings, and help, the footer and the palette read it.
+- Rebinding: `keyBindings` in `settings.json` replaces a command's default keys. A key string must be
+  one key (`cmd+q` and `esc` are not; the parser would read them as letters typed in turn). An
+  unknown id, a string that is not one key, or a key that another command of the same layer has
+  drops that command's whole entry, and its defaults stay. Two entries can swap keys. Each dropped
+  entry is a warn line, `tui.key-binding-unknown-command`, `tui.key-binding-not-a-key` or
+  `tui.key-binding-clash`, with `command` (and `other` for a clash): ids only, no key string. The
+  first one is the notice once the state opens, unless the open left a notice. A `settings.json` that
+  does not read leaves the default keys, logs `tui.error` and shows its message.
+- `app.quit`: `q`, `ctrl+c`. `app.refresh`: `mod+r`, `ctrl+r`; it runs the state's `refresh()` and
+  `repaintAll()`, which resizes the renderer one row smaller and back, so every cell is written
+  again.
+- The footer (`src/tui/commands/footer.tsx`) shows one key per command of the active layers, top layer
+  first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
+  not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
 
 ### App state
 
@@ -407,10 +447,16 @@ bump, run `bun test tests/opentui` and update the notes.
 - `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
   in-memory clipboard (`memoryClipboard()`: `createClipboard()` over a fake host and terminal), and
   disposes every renderer after its test; `step()` runs a change in `act()` and draws a frame.
+- `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry and
+  the providers as `runTui()` wires them, with a `settings.json` of the test's own, host overrides
+  (platform, command-key support), extra commands and children; `ran` records quit and refresh.
+  `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
+  and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
   can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI never
   pushes the Kitty protocol. It passes exactly the `env` it is given. An action runs once the output
-  holds every text in its `after`.
+  holds every text in its `after`; `session.outputLength()` marks where it ran. `cellsWritten()`
+  follows cursor moves and printed characters to tell which cells a stretch of output writes.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty in `bun test`, each run with its own
   `HACOPA_HOME` inside the test run's. It waits for the word `hacopa` as the first frame: the first
   frame can arrive as changes to a blank one, so text with spaces is not one run of bytes. In a
