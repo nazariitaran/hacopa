@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 // Usage: bun scripts/check-pins.ts [package folder]
 import { join, resolve } from "node:path";
 
