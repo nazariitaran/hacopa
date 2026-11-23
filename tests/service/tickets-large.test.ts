@@ -16,7 +16,7 @@ test("a project with 4,000 tickets lists them all in rank order", async () => {
     expect(tickets.length).toBe(4000);
     expect(tickets.map((t) => t.id)).toEqual([...fixture.rankOrder]);
     expect(fixture.rankOrder.slice(0, 10)).not.toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(new Set(tickets.map((t) => t.status)).size).toBe(5);
+    expect(new Set(tickets.map((t) => t.status)).size).toBe(4);
     expect(new Set(tickets.flatMap((t) => t.tags))).toEqual(new Set(FIXTURE_TAGS));
     expect(tickets.some((t) => t.description === null)).toBe(true);
     expect(tickets.some((t) => t.assignee === null)).toBe(true);

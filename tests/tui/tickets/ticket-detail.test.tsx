@@ -66,7 +66,7 @@ async function openDetail(loaded: LoadedApp, id: number, height = 30) {
 
 describe("the fields", () => {
   test("every field of a ticket created through the CLI is in the frame", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const [dependency = -1] = loaded.ids;
     const created = await createWithCli(
       loaded,
@@ -97,7 +97,7 @@ describe("the fields", () => {
     expect(lineWith(frame, "Updated")).toContain(localDateTime(created.updated));
     expect(frame).toContain("The form loses the typed name.");
     expect(frame).toContain("It happens on Safari only.");
-    expect(lineWith(frame, `#${dependency} Ticket 1`)).toContain("Todo");
+    expect(lineWith(frame, `#${dependency} Ticket 1`)).toContain("To do");
 
     const theme = loaded.app.getState().theme;
     const spans = setup.captureSpans();
@@ -112,7 +112,7 @@ describe("the fields", () => {
   });
 
   test("a ticket with no description, tags, assignee or dependencies says so", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const { frame } = await openDetail(loaded, loaded.ids[0] ?? -1);
     expect(lineWith(frame, "Tags")).toContain("none");
     expect(lineWith(frame, "Assignee")).toContain("none");
@@ -201,7 +201,7 @@ describe("dependencies", () => {
   test("each dependency shows its id, title and status; enter opens it on top and esc comes back", async () => {
     const loaded = await chain();
     const { frame, pressTab, arrow, enter, pressEscape } = await openDetail(loaded, 3);
-    expect(lineWith(frame, "#1 Base")).toContain("○ Todo");
+    expect(lineWith(frame, "#1 Base")).toContain("○ To do");
     expect(lineWith(frame, "#2 Other")).toContain("● Done");
     await pressTab();
     await arrow("down");
@@ -448,12 +448,12 @@ describe("more of the layout", () => {
       return new Set(cells.slice(at, at + status.length).map((cell) => cell.fg));
     };
     expect(colourOf("#2 Other", "Done")).toEqual(new Set([theme.colours.statusComplete]));
-    expect(colourOf("#1 Base", "Todo")).toEqual(new Set([theme.colours.statusUnstarted]));
+    expect(colourOf("#1 Base", "To do")).toEqual(new Set([theme.colours.statusUnstarted]));
   });
 
   test("more than 6 dependencies: the list shows 6 rows and scrolls", async () => {
     const loaded = await ticketsProject([
-      ...spread(8, ["Todo"]),
+      ...spread(8, ["To do"]),
       { title: "Many", dependsOn: [1, 2, 3, 4, 5, 6, 7, 8] },
     ]);
     expect(loaded.ids.at(-1)).toBe(9);

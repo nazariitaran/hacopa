@@ -14,7 +14,7 @@ afterEach(closeHandles);
 
 describe("changeTicketStatus", () => {
   test("puts the ticket in the status, the record the service returns in the state", async () => {
-    const { app, handle, ids } = await ticketsProject(spread(3, ["Todo"]));
+    const { app, handle, ids } = await ticketsProject(spread(3, ["To do"]));
     const id = ids[1] ?? -1;
     const changed = await app.actions.changeTicketStatus(id, "done");
     expect(changed?.status).toBe("Done");
@@ -25,31 +25,31 @@ describe("changeTicketStatus", () => {
   });
 
   test("the status the ticket is in writes nothing and selects it", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const { app, ids } = loaded;
     const id = ids[1] ?? -1;
     const hash = databaseHash(loaded.fixture.databasePath);
     const held = app.getState().project?.tickets.find((ticket) => ticket.id === id);
-    expect(await app.actions.changeTicketStatus(id, "todo")).toBe(held);
+    expect(await app.actions.changeTicketStatus(id, "to do")).toBe(held);
     expect(databaseHash(loaded.fixture.databasePath)).toBe(hash);
     expect(app.getState().ticketsPage.selected).toBe(id);
   });
 
-  test("changes sent without waiting each see the one before: Done then Todo leaves it in Todo", async () => {
-    const { app, handle, ids } = await ticketsProject(spread(1, ["Todo"]));
+  test("changes sent without waiting each see the one before: Done then To do leaves it in To do", async () => {
+    const { app, handle, ids } = await ticketsProject(spread(1, ["To do"]));
     const id = ids[0] ?? -1;
     const [done, todo] = await Promise.all([
       app.actions.changeTicketStatus(id, "Done"),
-      app.actions.changeTicketStatus(id, "Todo"),
+      app.actions.changeTicketStatus(id, "To do"),
     ]);
     expect(done?.status).toBe("Done");
-    expect(todo?.status).toBe("Todo");
-    expect((await getTicket(handle, id)).status).toBe("Todo");
+    expect(todo?.status).toBe("To do");
+    expect((await getTicket(handle, id)).status).toBe("To do");
     expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
   });
 
   test("two changes to the same status sent without waiting write once", async () => {
-    const { app, handle, ids } = await ticketsProject(spread(1, ["Todo"]));
+    const { app, handle, ids } = await ticketsProject(spread(1, ["To do"]));
     const id = ids[0] ?? -1;
     const [first, second] = await Promise.all([
       app.actions.changeTicketStatus(id, "Done"),
@@ -60,7 +60,7 @@ describe("changeTicketStatus", () => {
   });
 
   test("a ticket the state does not hold when its turn comes writes nothing", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const { app, handle, ids } = loaded;
     const unseen = await createTicket(handle, { title: "Made elsewhere" });
     const hash = databaseHash(loaded.fixture.databasePath);
@@ -79,7 +79,7 @@ describe("changeTicketStatus", () => {
   });
 
   test("a ticket changed elsewhere keeps its status and is read again, with a notice", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const { app, handle, ids } = loaded;
     const id = ids[0] ?? -1;
     const elsewhere = await updateTicket(handle, id, { title: "Renamed elsewhere" });
@@ -87,7 +87,7 @@ describe("changeTicketStatus", () => {
     expect(await getTicket(handle, id)).toEqual(elsewhere);
     const held = app.getState().project?.tickets.find((ticket) => ticket.id === id);
     expect(held).toEqual(elsewhere);
-    expect(held?.status).toBe("Todo");
+    expect(held?.status).toBe("To do");
     expect(app.getState().notice).toBe(
       `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`,
     );
@@ -97,7 +97,7 @@ describe("changeTicketStatus", () => {
   });
 
   test("a read-only state writes nothing", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const { app, ids } = loaded;
     stampDatabase(loaded.fixture.databasePath, SCHEMA_VERSION + 1);
     expect(await app.actions.refresh()).toBe(false);
@@ -112,8 +112,8 @@ describe("changeTicketStatus", () => {
 describe("deleteTicket", () => {
   test("removes the ticket, reads the dependents again and says how many lost a dependency", async () => {
     const { app, handle, ids } = await ticketsProject([
-      { title: "Target", status: "Todo" },
-      { title: "Other", status: "Todo" },
+      { title: "Target", status: "To do" },
+      { title: "Other", status: "To do" },
     ]);
     const [target = -1, other = -1] = ids;
     const first = await app.actions.createTicket({ title: "One", dependsOn: [target, other] });
@@ -128,7 +128,7 @@ describe("deleteTicket", () => {
   });
 
   test("with no dependents, the notice only says it was deleted; one dependent is one ticket", async () => {
-    const { app, ids } = await ticketsProject(spread(3, ["Todo"]));
+    const { app, ids } = await ticketsProject(spread(3, ["To do"]));
     const [first = -1, second = -1] = ids;
     await app.actions.deleteTicket(first);
     expect(app.getState().notice).toBe(`ticket ${first} deleted`);
@@ -138,7 +138,7 @@ describe("deleteTicket", () => {
   });
 
   test("closes every detail of the ticket, with its own notice, and leaves the others", async () => {
-    const { app, ids } = await ticketsProject(spread(3, ["Todo"]));
+    const { app, ids } = await ticketsProject(spread(3, ["To do"]));
     const [first = -1, second = -1] = ids;
     app.actions.showPage("tickets");
     app.actions.pushTicket(second);
@@ -154,7 +154,7 @@ describe("deleteTicket", () => {
   });
 
   test("another detail's ticket deleted elsewhere closes too, and the notice stays the delete's", async () => {
-    const { app, handle, ids } = await ticketsProject(spread(3, ["Todo"]));
+    const { app, handle, ids } = await ticketsProject(spread(3, ["To do"]));
     const [first = -1, second = -1] = ids;
     app.actions.showPage("tickets");
     app.actions.pushTicket(second);
@@ -166,7 +166,7 @@ describe("deleteTicket", () => {
   });
 
   test("a ticket that is gone already fails with the service's message", async () => {
-    const { app } = await ticketsProject(spread(1, ["Todo"]));
+    const { app } = await ticketsProject(spread(1, ["To do"]));
     expect(await app.actions.deleteTicket(999)).toBeUndefined();
     expect(app.getState().notice).toBe("ticket 999 does not exist");
     expect(app.getState().project?.tickets).toHaveLength(1);

@@ -61,6 +61,10 @@ describe("check-tracking", () => {
   test("passes the plan's tickets and reports each mismatch", async () => {
     const place = await newProject();
     const ids = await trackPlan(place);
+    // Statuses other than a new project's do not matter to the check.
+    await call(place, "status", "rename", "To do", "Todo");
+    await call(place, "status", "add", "Won't do", "--category", "complete");
+    await call(place, "ticket", "update", String(ids.get("M1-1")), "--status", "Won't do");
     const passed = checkTracking(place.home);
     expect(passed).toMatchObject({ exitCode: 0, stderr: "" });
     expect(passed.stdout).toStartWith("check-tracking: ok");

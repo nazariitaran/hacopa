@@ -16,6 +16,7 @@ import {
   type TicketsProject,
   ticketsProject,
   viewOf,
+  WONT_DO,
 } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -48,13 +49,13 @@ function ticketsOf(loaded: TicketsProject): readonly TicketRecord[] {
   return loaded.app.getState().project?.tickets ?? [];
 }
 
-/** Eight tickets over the statuses, some with tags and an assignee. */
+/** Eight tickets over the statuses and Won't do, some with tags and an assignee. */
 const EIGHT: readonly NewTicket[] = [
   { title: "Ticket 1", status: "Done", tags: ["docs"] },
-  { title: "Ticket 2", status: "Todo", tags: ["cli"], assignee: "ada" },
+  { title: "Ticket 2", status: "To do", tags: ["cli"], assignee: "ada" },
   { title: "Ticket 3", status: "In progress", tags: ["tui", "docs"] },
   { title: "Ticket 4", status: "Backlog", assignee: "grace" },
-  { title: "Ticket 5", status: "Todo", tags: ["tui"] },
+  { title: "Ticket 5", status: "To do", tags: ["tui"] },
   { title: "Ticket 6", status: "In progress", assignee: "ada" },
   { title: "Ticket 7", status: "Won't do" },
   { title: "Ticket 8", status: "Done", tags: ["cli"] },
@@ -69,7 +70,7 @@ async function mountTable(loaded: TicketsProject, options: { height?: number } =
 
 describe("the table view", () => {
   test("lists every ticket in rank order by default, as `hacopa ticket list --json` does", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { ids, app } = loaded;
     await cliJson(loaded, ["ticket", "move", String(ids[5]), "--top"]);
     await cliJson(loaded, ["ticket", "move", String(ids[0]), "--after", String(ids[6])]);
@@ -84,7 +85,7 @@ describe("the table view", () => {
   });
 
   test("shows each column: the id, the title, the status, the tags, the assignee and the time", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { setup } = await mountTable(loaded);
     const frame = setup.captureCharFrame();
     const [ticket] = ticketsOf(loaded).filter((each) => each.title === "Ticket 3");
@@ -93,7 +94,7 @@ describe("the table view", () => {
     expect(lineWith(frame, "Ticket 3")).toMatch(
       new RegExp(`Ticket 3 +◐ In progress +docs, tui +\\d{4}-\\d\\d-\\d\\d ${minute}`),
     );
-    expect(lineWith(frame, "Ticket 2")).toMatch(/Ticket 2 +○ Todo +cli +ada /);
+    expect(lineWith(frame, "Ticket 2")).toMatch(/Ticket 2 +○ To do +cli +ada /);
 
     const row = rowOf(frame, "Ticket 3");
     const status = columnOf(lineWith(frame, "Ticket 3"), "In progress");
@@ -102,7 +103,7 @@ describe("the table view", () => {
   });
 
   test("sort by status, then by updated: the rows are in that order and the header marks the sort", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     // Edited one after another, so each is the latest change in turn.
     for (const index of [4, 0, 6]) {
@@ -134,7 +135,7 @@ describe("the table view", () => {
   });
 
   test("a click on the sorted column's header turns it round; the sort key steps back to rank order", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, click } = await mountTable(loaded);
     const header = (frame: string) => rowOf(frame, " Title ");
@@ -162,7 +163,7 @@ describe("the table view", () => {
   });
 
   test("a sort keeps the selection on its ticket", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { arrow, press } = await mountTable(loaded);
     await arrow("down");
@@ -179,7 +180,7 @@ describe("the table view", () => {
 
 describe("the filter", () => {
   test("a filter that matches one tag shows only that tag's tickets, and the count says so", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { press, type } = await mountTable(loaded);
     await press("/");
     const frame = await type("docs");
@@ -190,7 +191,7 @@ describe("the filter", () => {
   });
 
   test("every word must match the title, a tag or the assignee, ignoring case", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { ids } = loaded;
     const { press, type } = await mountTable(loaded);
     await press("/");
@@ -204,7 +205,7 @@ describe("the filter", () => {
   });
 
   test("a filter that hides the selected ticket moves the selection to the first row shown", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { arrow, press, type } = await mountTable(loaded);
     await arrow("down");
@@ -222,7 +223,7 @@ describe("the filter", () => {
   });
 
   test("in the table's order, the first row shown is the one the selection moves to", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, type } = await mountTable(loaded);
     await press("o");
@@ -238,7 +239,7 @@ describe("the filter", () => {
   });
 
   test("a filter that shows no row leaves the selection, which is back when the filter is cleared", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { arrow, press, type, enter, pressEscape } = await mountTable(loaded);
     await arrow("down");
@@ -263,7 +264,7 @@ describe("the filter", () => {
   });
 
   test("a refresh after another process edits the selected ticket out of the filter selects the first row shown", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, type, pressEscape, refresh } = await mountTable(loaded);
     await press("o");
@@ -284,7 +285,7 @@ describe("the filter", () => {
   });
 
   test("a refresh that deletes the selected ticket leaves the choice to the page", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, type, pressEscape, refresh, arrow } = await mountTable(loaded);
     await press("/");
@@ -298,7 +299,7 @@ describe("the filter", () => {
   });
 
   test("a sorted Status or Assignee header keeps its whole title beside the sort mark", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { press } = await mountTable(loaded);
     await press("o");
     await press("o");
@@ -308,7 +309,7 @@ describe("the filter", () => {
   });
 
   test("while the field has focus, typed letters go into it and up and down move the table's cursor", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, type, arrow } = await mountTable(loaded);
     await press("/");
@@ -334,7 +335,7 @@ describe("the filter", () => {
   });
 
   test("escape leaves the field and keeps the filter; a second escape clears it", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app } = loaded;
     const { press, type, pressEscape, arrow } = await mountTable(loaded);
     await press("/");
@@ -359,7 +360,7 @@ describe("the filter", () => {
   });
 
   test("enter in the field gives focus back to the table, where enter opens the ticket", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { press, type, enter } = await mountTable(loaded);
     await press("/");
@@ -372,7 +373,7 @@ describe("the filter", () => {
   });
 
   test("a click on the field focuses it, and a click on a row gives focus back to the table", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { click, type, press } = await mountTable(loaded);
     await click("/ title, tags, assignee");
@@ -387,7 +388,7 @@ describe("the filter", () => {
 
 describe("the sort and the filter", () => {
   test("last through a view switch and through Docs and back", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app } = loaded;
     const { press, type, pressEscape, click } = await mountTable(loaded);
     await press("o");
@@ -421,7 +422,7 @@ describe("the sort and the filter", () => {
   });
 
   test("hold after a refresh that follows another process's change", async () => {
-    const loaded = await ticketsProject(EIGHT);
+    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app } = loaded;
     const { press, type, pressEscape, refresh } = await mountTable(loaded);
     await press("/");

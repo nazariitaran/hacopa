@@ -1,7 +1,12 @@
 import { expect } from "bun:test";
 import { join } from "node:path";
+import { rgbToHex } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
+import type { StatusCategory } from "../../../src/core/status.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import type { Theme } from "../../../src/core/themes/tokens.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
@@ -10,12 +15,20 @@ import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { columnOf, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 type Mount = Parameters<typeof mountApp>[0];
 
 /** The default statuses but Backlog, in status order. */
-export const BOARD_STATUSES = ["Todo", "In progress", "Done", "Won't do"] as const;
+export const BOARD_STATUSES = ["To do", "In progress", "Done"] as const;
+
+export interface AddedStatus {
+  readonly name: string;
+  readonly category: StatusCategory;
+}
+
+/** A second complete status, for a test that needs one beside Done. */
+export const WONT_DO: AddedStatus = { name: "Won't do", category: "complete" };
 
 export interface TicketsProject extends LoadedApp {
   /** The ids of the tickets created, in the order given, which is rank order. */
@@ -26,17 +39,22 @@ export interface TicketsProject extends LoadedApp {
 export function spread(count: number, statuses: readonly string[]): NewTicket[] {
   return Array.from({ length: count }, (_, index) => ({
     title: `Ticket ${index + 1}`,
-    status: statuses[index % statuses.length] ?? "Todo",
+    status: statuses[index % statuses.length] ?? "To do",
   }));
 }
 
 /**
  * A registered project `demo` holding exactly these tickets, created through the service in turn, so
- * rank order is the order given, and loaded into a new app state.
+ * rank order is the order given, and loaded into a new app state. `statuses` are added after the
+ * default ones, before the tickets.
  */
-export async function ticketsProject(tickets: readonly NewTicket[]): Promise<TicketsProject> {
+export async function ticketsProject(
+  tickets: readonly NewTicket[],
+  statuses: readonly AddedStatus[] = [],
+): Promise<TicketsProject> {
   const ids: number[] = [];
   const loaded = await loadedApp(0, async (handle) => {
+    for (const status of statuses) await addStatus(handle, status.name, status.category);
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
   });
   return { ...loaded, ids };
@@ -90,6 +108,73 @@ export async function cliJson(loaded: LoadedApp, args: readonly string[]): Promi
 export async function cliRankOrder(loaded: LoadedApp): Promise<number[]> {
   const listed = (await cliJson(loaded, ["ticket", "list"])) as TicketRecord[];
   return listed.map((ticket) => ticket.id);
+}
+
+/** A status's name as a board column's header shows it. */
+export function heading(name: string): string {
+  return name.toUpperCase();
+}
+
+/**
+ * The ids on the board cards under each named column, top to bottom, as drawn: a column runs from
+ * its panel's left border to the next one's, and an id is read only on a card's title row, the one
+ * below its top border, so a tag that is a number is never taken for one.
+ */
+export function columnsOf(frame: string, names: readonly string[]): number[][] {
+  const all = lines(frame);
+  const titles = names.map((name) => ` ${heading(name)}`);
+  const row = all.findIndex((line) => titles.every((title) => line.includes(title)));
+  if (row < 0) throw new Error(`no header row holds ${titles.join(",")}:\n${frame}`);
+  const header = all[row] ?? "";
+  // The header is the panel's border, a space and the icon before the title's space.
+  const starts = titles.map((title) => columnOf(header, title) - 3);
+  return names.map((_, index) => {
+    const cells = all
+      .slice(row + 1)
+      .map((line) => [...line].slice(starts[index], starts[index + 1]).join(""));
+    return cells.flatMap((line, at) => {
+      const id =
+        at > 0 && cells[at - 1]?.startsWith("│┌") ? /^││ #(\d+) /.exec(line)?.[1] : undefined;
+      return id === undefined ? [] : [Number(id)];
+    });
+  });
+}
+
+/** The board's cursor tints its card or empty column: `selection` with focus, `surface` without. */
+function onCursor(bg: string, theme: Theme): boolean {
+  return bg === theme.colours.selection || bg === theme.colours.surface;
+}
+
+/**
+ * The id on the board card under the cursor, read from its tint, or null when no card has it. An id
+ * is in `mutedText`, which tells it from a tag that is a number.
+ */
+export function boardCursor(setup: Mounted, theme: Theme = DARK): number | null {
+  for (const line of setup.captureSpans().lines) {
+    for (const span of line.spans) {
+      const id = /^#(\d+)$/.exec(span.text)?.[1];
+      const muted = rgbToHex(span.fg) === theme.colours.mutedText;
+      if (id !== undefined && muted && onCursor(rgbToHex(span.bg), theme)) return Number(id);
+    }
+  }
+  return null;
+}
+
+/** Where the board's cursor rests on an empty column: its `No tickets` line's row and column. */
+export function parkedCell(
+  setup: Mounted,
+  theme: Theme = DARK,
+): { row: number; column: number } | null {
+  for (const [row, line] of setup.captureSpans().lines.entries()) {
+    let column = 0;
+    for (const span of line.spans) {
+      if (span.text.includes("No tickets") && onCursor(rgbToHex(span.bg), theme)) {
+        return { row, column: column + Bun.stringWidth(span.text.split("No tickets")[0] ?? "") };
+      }
+      column += span.width;
+    }
+  }
+  return null;
 }
 
 /** Draws frames until the check holds: a service call ends after the key that starts it. */

@@ -16,36 +16,28 @@ async function names(project: ProjectHandle): Promise<string[]> {
 }
 
 describe("the status service", () => {
-  test("lists a new project's statuses with their categories, Todo starting", async () => {
+  test("lists a new project's statuses with their categories, To do starting", async () => {
     await withProject(async (project) => {
       const statuses = await listStatuses(project);
       expect(statuses.map((s) => [s.name, s.category, s.isStarting])).toEqual([
         ["Backlog", "backlog", false],
-        ["Todo", "unstarted", true],
+        ["To do", "unstarted", true],
         ["In progress", "started", false],
         ["Done", "complete", false],
-        ["Won't do", "complete", false],
       ]);
     });
   });
 
   test("adds, renames, moves, sets the starting status and removes, by name ignoring case", async () => {
     await withProject(async (project) => {
-      expect((await addStatus(project, "Review", "started")).position).toBe(5);
+      expect((await addStatus(project, "Review", "started")).position).toBe(4);
       expect((await renameStatus(project, "in PROGRESS", "Doing")).name).toBe("Doing");
       await moveStatus(project, "review", "after", "DOING");
-      expect(await names(project)).toEqual([
-        "Backlog",
-        "Todo",
-        "Doing",
-        "Review",
-        "Done",
-        "Won't do",
-      ]);
+      expect(await names(project)).toEqual(["Backlog", "To do", "Doing", "Review", "Done"]);
       expect((await setStartingStatus(project, "done")).name).toBe("Done");
-      expect((await removeStatus(project, "TODO", "doing")).movedTo.name).toBe("Doing");
+      expect((await removeStatus(project, "TO DO", "doing")).movedTo.name).toBe("Doing");
       expect((await removeStatus(project, "review")).movedTo.name).toBe("Backlog");
-      expect(await names(project)).toEqual(["Backlog", "Doing", "Done", "Won't do"]);
+      expect(await names(project)).toEqual(["Backlog", "Doing", "Done"]);
     });
   });
 
@@ -68,7 +60,7 @@ describe("the status service", () => {
         "isStarting",
         "isFixed",
       ]);
-      const removal = await removeStatus(project, "Won't do", "Done");
+      const removal = await removeStatus(project, "In progress", "Done");
       expect(JSON.parse(JSON.stringify(removal))).toEqual(removal);
       expect(Object.keys(removal)).toEqual(["removed", "movedTo", "movedTicketIds"]);
     });

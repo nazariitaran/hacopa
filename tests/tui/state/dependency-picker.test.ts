@@ -14,7 +14,7 @@ function ticket(id: number, title: string, dependsOn: number[] = []): TicketReco
     id,
     title,
     description: null,
-    status: "Todo",
+    status: "To do",
     category: "unstarted",
     tags: [],
     assignee: null,

@@ -23,7 +23,7 @@ import { closeHandles, type LoadedApp, loadedApp } from "./helpers.ts";
 
 const STATUSES: readonly StatusRecord[] = [
   ["Backlog", "backlog"],
-  ["Todo", "unstarted"],
+  ["To do", "unstarted"],
   ["In progress", "started"],
   ["Done", "complete"],
   ["Won't do", "complete"],
@@ -32,7 +32,7 @@ const STATUSES: readonly StatusRecord[] = [
   name: name ?? "",
   category: category as StatusCategory,
   position,
-  isStarting: name === "Todo",
+  isStarting: name === "To do",
   isFixed: name === "Backlog",
 }));
 
@@ -55,10 +55,10 @@ function ticket(id: number, status: string): TicketRecord {
 
 // Rank order is not id order.
 const TICKETS: readonly TicketRecord[] = [
-  ticket(5, "Todo"),
+  ticket(5, "To do"),
   ticket(2, "Backlog"),
   ticket(9, "Done"),
-  ticket(1, "Todo"),
+  ticket(1, "To do"),
   ticket(7, "Backlog"),
   ticket(3, "In progress"),
   ticket(4, "Won't do"),
@@ -68,7 +68,7 @@ const ids = (tickets: readonly TicketRecord[]) => tickets.map((each) => each.id)
 
 describe("selectors", () => {
   test("the tickets of a status, in rank order, matched ignoring case", () => {
-    expect(ids(ticketsOfStatus(TICKETS, "Todo"))).toEqual([5, 1]);
+    expect(ids(ticketsOfStatus(TICKETS, "To do"))).toEqual([5, 1]);
     expect(ids(ticketsOfStatus(TICKETS, "BACKLOG"))).toEqual([2, 7]);
     expect(ticketsOfStatus(TICKETS, "Nowhere")).toEqual([]);
   });
@@ -82,7 +82,7 @@ describe("selectors", () => {
     const groups = ticketsByStatus(TICKETS, STATUSES);
     expect(groups.map((group) => [group.status.name, ids(group.tickets)])).toEqual([
       ["Backlog", [2, 7]],
-      ["Todo", [5, 1]],
+      ["To do", [5, 1]],
       ["In progress", [3]],
       ["Done", [9]],
       ["Won't do", [4]],
@@ -91,7 +91,7 @@ describe("selectors", () => {
   });
 
   test("by status and the counts match a status name in another case", () => {
-    const shouted = [ticket(1, "TODO"), ticket(2, "in PROGRESS"), ticket(3, "Todo")];
+    const shouted = [ticket(1, "TO DO"), ticket(2, "in PROGRESS"), ticket(3, "To do")];
     const groups = ticketsByStatus(shouted, STATUSES);
     expect(groups.map((group) => ids(group.tickets))).toEqual([[], [1, 3], [2], [], []]);
     expect([...countsByStatus(shouted, STATUSES).values()]).toEqual([0, 2, 1, 0, 0]);
@@ -213,7 +213,7 @@ describe("on the 4,000-ticket fixture", () => {
     const groups = ticketsByStatus(tickets, statuses);
     expect(groups.map((group) => group.status.name)).toEqual(statuses.map((each) => each.name));
     for (const group of groups) {
-      expect(group.tickets).toHaveLength(800);
+      expect(group.tickets).toHaveLength(1000);
       expect(group.tickets.every((each) => each.status === group.status.name)).toBe(true);
       expect(inRankOrder(group.tickets)).toBe(true);
       expect(ticketsOfStatus(tickets, group.status.name)).toEqual(group.tickets);
@@ -223,14 +223,14 @@ describe("on the 4,000-ticket fixture", () => {
 
   test("by category and the counts agree with the groups", () => {
     const byStatus = countsByStatus(tickets, statuses);
-    for (const status of statuses) expect(byStatus.get(status.id)).toBe(800);
+    for (const status of statuses) expect(byStatus.get(status.id)).toBe(1000);
     const byCategory = countsByCategory(tickets);
     for (const category of STATUS_CATEGORIES) {
       const list = ticketsOfCategory(tickets, category);
       expect(byCategory[category]).toBe(list.length);
       expect(inRankOrder(list)).toBe(true);
     }
-    expect(byCategory).toEqual({ backlog: 800, unstarted: 800, started: 800, complete: 1600 });
+    expect(byCategory).toEqual({ backlog: 1000, unstarted: 1000, started: 1000, complete: 1000 });
   });
 
   test("the views' lists keep rank order; the board and the backlog split the tickets", () => {
@@ -287,7 +287,7 @@ describe("the Tickets page's part of the state", () => {
     const { app } = await loadedApp(5);
     const ticket = app.getState().project?.tickets.find((each) => each.status === "In progress");
     app.actions.selectTicket(ticket?.id ?? -1);
-    expect(await app.actions.removeStatus("In progress", "Todo")).toBeDefined();
+    expect(await app.actions.removeStatus("In progress", "To do")).toBeDefined();
     expect(app.getState().ticketsPage.selected).toBe(ticket?.id ?? -1);
   });
 });
