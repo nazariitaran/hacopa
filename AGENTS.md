@@ -532,6 +532,10 @@ bump, run `bun test tests/opentui` and update the notes.
   on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
   first; `stack` outranks only `global`.
 - `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
+- The status list's commands, `STATUS_COMMANDS` in `src/tui/settings/status-commands.ts`, layer
+  `field:statuses`: `statuses.add` (`a`), `statuses.rename` (`r`), `statuses.move-up`
+  (`shift+up`), `statuses.move-down` (`shift+down`), `statuses.remove` (`delete`, `backspace`)
+  and `statuses.set-starting` (`s`); see "The settings screen".
 - `app.settings` (global, `,`): pushes the settings page, unless it is on top already. It and
   `settings.next` and `settings.previous` are `SETTINGS_COMMANDS` in `src/tui/settings/commands.ts`;
   see "The settings screen".
@@ -658,6 +662,8 @@ bump, run `bun test tests/opentui` and update the notes.
   content when there is one. `ConfirmDialog`: confirm and cancel buttons, answering true or false.
   `ChoiceDialog`: a `List` of options with `initial` under the cursor, then confirm and cancel;
   `enter` in the list or confirm answers the option under the cursor, cancel and `escape` undefined.
+  `FormDialog`: a `Form` in the dialog's box, its submit and cancel buttons after the fields, the
+  edited values its own; its keys are the form's alone, so `tab` walks the fields and the buttons.
 - A `Dialog` with no buttons, and a `Form` with no fields and no buttons, throw when drawn: they
   could never take focus.
 - Tests: one file per widget in `tests/tui/widgets/`; `focusedButton()` in `helpers.tsx` reads the
@@ -753,6 +759,10 @@ bump, run `bun test tests/opentui` and update the notes.
   `tui.error` and leaves the notice alone, except that a stamp mismatch turns the state read-only
   as any write's does. Each puts the result into the state and reads the look again, so a theme or
   icon change applies at once.
+- The status editor's writes: `addStatus` and `renameStatus` resolve to a refusal's message as the
+  settings writes do; `moveStatus` and `removeStatus` are writes like the others and resolve to the
+  service's result. A rename reads the tickets again, since they name their status; a removal reads
+  the statuses and the tickets again.
 - `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
   project service, loads the working directory's project when one resolves and shows an open error as
   the notice. No project leaves the state empty. The log names the project from its resolution, and
@@ -794,7 +804,10 @@ bump, run `bun test tests/opentui` and update the notes.
   every key, so it acts only while its screen is on top.
 - Dialogs (`src/tui/shell/dialogs.tsx`): `confirm(app, spec)` resolves true or false, `choose(app,
   spec)` the chosen option's value or undefined, and `ask(app, spec)` the pressed button's key or
-  undefined, for a dialog with any buttons. Each pushes a screen of the kind `dialog` (layer
+  undefined, for a dialog with any buttons; `askForm(app, spec)` a form dialog whose `submit(values)`
+  runs on each submit while it stays open, resolving to messages by field key, which refuse the
+  values and show under the fields, or to undefined, which closes it with the values as the answer.
+  Each pushes a screen of the kind `dialog` (layer
   `overlay:dialog`), so the page under it takes no keys, and its focused widget gets focus back when
   the dialog closes, since a screen gives focus only while `isTop`. The app state holds only the
   screen; what the dialog shows and its promise are held by a host beside the state, one per
@@ -817,19 +830,34 @@ bump, run `bun test tests/opentui` and update the notes.
   `keyBindings` takes them; a binding is changed by editing that file. `agentIntegration` is not
   shown.
 - Project: the name, the startup page, the theme with "none" first, which clears the override, and
-  the status new tickets start in. With no project open the tab says so and has no fields.
+  the status new tickets start in; then the status list. With no project open the tab says so and
+  has no fields.
+- The status list (`status-list.tsx`): a `Table` of the statuses in order, each with its category's
+  icon in its status colour and a `check` on the starting one. Its commands are a `focus-within`
+  layer on the box around the table, `field:statuses`, below the table's row keys, and act on the
+  status under the cursor. Add and rename open `askForm()`: a name, and for add a category of the
+  three a new status can have; a refusal shows under the name and the dialog stays open, and a
+  rename to the same name writes nothing. Move up and down swap a status with its neighbour, the
+  cursor staying on it. Remove asks with `confirm()` when no ticket of the open project is in the
+  status, else with `choose()` among the other statuses, Backlog under the cursor; the notice then
+  says how many tickets moved and where. The starting status is not removed: the notice says why,
+  with no dialog. On Backlog, rename and remove do nothing and pass the key on; no command changes
+  a category.
 - Each field saves on its own through the app state: a select when an option is chosen, a text field
   on `enter` or when focus leaves it with a changed value, and before a click on a tab unmounts it.
   An empty "your name" clears it. A refused value stays in the field with the message under it, and
   nothing is written; the answer to a save is dropped when the field has changed since. The form's
   box is raised while it has focus, so an open select covers the bindings below it. There is no save button, and nothing about the screen is stored.
 - Focus walks the page's parts in order, `tab` forward and `shift+tab` back, wrapping: the tab row,
-  the form, and on the User tab the key bindings (`partsOf()`). The form hands focus on at its ends
+  the form, then on the User tab the key bindings and on the Project tab the status list
+  (`partsOf()`). The form hands focus on at its ends
   (`onPassFocus`) and is entered on its first or last field by direction; on the tab row and the
   table, `settings.next` (`tab`) and `settings.previous` (`shift+tab`) move it. `left` and `right`
   switch tabs on the tab row. `escape` goes back from anywhere, the form's included (`form.cancel`);
   a typed value not yet saved is dropped.
-- Tests: `tests/tui/settings/settings-screen.test.tsx`, through `mountApp()` with `followLook`.
+- Tests: `tests/tui/settings/settings-screen.test.tsx` and `status-editor.test.tsx`, through
+  `mountApp()` with `followLook`; the status editor's tests check each write against
+  `hacopa status list --json` run in-process on the same data folder.
 
 ### TUI tests
 

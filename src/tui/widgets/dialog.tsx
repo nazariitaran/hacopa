@@ -1,10 +1,11 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
 import { Button } from "./button.tsx";
 import { DIALOG_LAYER, DIALOGS, type Step } from "./commands.ts";
 import { useControl, useLatest } from "./controls.ts";
+import { Form, type FormField, type FormValues } from "./form.tsx";
 import { given } from "./given.ts";
 import { List } from "./list.tsx";
 import type { KitBoxRenderable } from "./renderables.ts";
@@ -57,7 +58,6 @@ export function Dialog(props: DialogProps) {
   const { title, body, content, buttons, focused = true, active, width = DIALOG_WIDTH } = props;
   if (buttons.length === 0)
     throw new Error("a dialog needs a button, or it could never take focus");
-  const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const stops = (content === undefined ? 0 : 1) + buttons.length;
   const [at, setAt] = useState(() => {
@@ -97,15 +97,49 @@ export function Dialog(props: DialogProps) {
   };
   const first = content === undefined ? 0 : 1;
   return (
+    <DialogFrame title={title} focused={focused} width={width} frame={target}>
+      {body === undefined ? null : <Text>{body}</Text>}
+      {content?.({
+        focused: focused && current === 0,
+        onFocusRequest: () => focusStop(0),
+        ...given({ active }),
+      })}
+      <box flexDirection="row" height={1} flexShrink={0} gap={1} justifyContent="flex-end">
+        {buttons.map((button, index) => (
+          <Button
+            key={button.key}
+            label={button.label}
+            focused={focused && current === first + index}
+            onFocusRequest={() => focusStop(first + index)}
+            onPress={() => latest.current.props.onButton(button.key)}
+            {...given({ active })}
+          />
+        ))}
+      </box>
+    </DialogFrame>
+  );
+}
+
+/** A dialog's box: centred in its area, on `surface`, its border `focus` while it has focus. */
+function DialogFrame(props: {
+  title: string;
+  focused: boolean;
+  width: number;
+  frame?: RefObject<KitBoxRenderable | null>;
+  children: ReactNode;
+}) {
+  const colours = useColours();
+  const { focused } = props;
+  return (
     <box width="100%" height="100%" alignItems="center" justifyContent="center">
       <kit-box
-        ref={target}
+        {...given({ ref: props.frame })}
         border
-        fittedTitle={title}
+        fittedTitle={props.title}
         borderColor={focused ? colours.focus : colours.border}
         titleColor={focused ? colours.focus : colours.accent}
         backgroundColor={colours.surface}
-        width={width}
+        width={props.width}
         maxWidth="100%"
         maxHeight="100%"
         flexDirection="column"
@@ -113,24 +147,7 @@ export function Dialog(props: DialogProps) {
         paddingRight={1}
         gap={1}
       >
-        {body === undefined ? null : <Text>{body}</Text>}
-        {content?.({
-          focused: focused && current === 0,
-          onFocusRequest: () => focusStop(0),
-          ...given({ active }),
-        })}
-        <box flexDirection="row" height={1} flexShrink={0} gap={1} justifyContent="flex-end">
-          {buttons.map((button, index) => (
-            <Button
-              key={button.key}
-              label={button.label}
-              focused={focused && current === first + index}
-              onFocusRequest={() => focusStop(first + index)}
-              onPress={() => latest.current.props.onButton(button.key)}
-              {...given({ active })}
-            />
-          ))}
-        </box>
+        {props.children}
       </kit-box>
     </box>
   );
@@ -219,5 +236,56 @@ export function ChoiceDialog(props: ChoiceDialogProps) {
       onCancel={() => onAnswer(undefined)}
       onAccept={choose}
     />
+  );
+}
+
+export interface FormDialogProps {
+  readonly title: string;
+  readonly body?: string;
+  readonly fields: readonly FormField[];
+  /** The values the form opens with; the dialog keeps the edited ones. */
+  readonly values: FormValues;
+  /** A message under each field that has one, as `Form` shows them. */
+  readonly messages?: Readonly<Record<string, string>>;
+  /** "OK" unless given. */
+  readonly submitLabel?: string;
+  /** "Cancel" unless given. */
+  readonly cancelLabel?: string;
+  /** `enter` in a one-line field, `mod+s`, or the submit button. */
+  readonly onSubmit: (values: FormValues) => void;
+  /** `escape`, or the cancel button. */
+  readonly onCancel: () => void;
+  readonly focused?: boolean;
+  readonly active?: ReactiveMatcher;
+  readonly width?: number;
+}
+
+/**
+ * A form in a dialog's box, its submit and cancel buttons after the fields. Its keys are the form's:
+ * `tab` and `shift+tab` walk the fields and the buttons, `escape` cancels.
+ */
+export function FormDialog(props: FormDialogProps) {
+  const {
+    submitLabel = "OK",
+    cancelLabel = "Cancel",
+    focused = true,
+    width = DIALOG_WIDTH,
+  } = props;
+  const [values, setValues] = useState(props.values);
+  return (
+    <DialogFrame title={props.title} focused={focused} width={width}>
+      {props.body === undefined ? null : <Text>{props.body}</Text>}
+      <Form
+        fields={props.fields}
+        values={values}
+        onChange={(key, value) => setValues((was) => ({ ...was, [key]: value }))}
+        onSubmit={(submitted) => props.onSubmit(submitted)}
+        onCancel={() => props.onCancel()}
+        submitLabel={submitLabel}
+        cancelLabel={cancelLabel}
+        focused={focused}
+        {...given({ messages: props.messages, active: props.active })}
+      />
+    </DialogFrame>
   );
 }

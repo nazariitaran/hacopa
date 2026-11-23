@@ -1,4 +1,5 @@
-import { useCallback, useSyncExternalStore } from "react";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { AppStore } from "../state/app-state.ts";
 import {
   ChoiceDialog,
@@ -7,7 +8,10 @@ import {
   type ConfirmDialogProps,
   Dialog,
   type DialogProps,
+  FormDialog,
+  type FormDialogProps,
 } from "../widgets/dialog.tsx";
+import type { FormValues } from "../widgets/form.tsx";
 import { useAppStore } from "./app-slot.tsx";
 import { useScreen } from "./screen-place.tsx";
 
@@ -20,6 +24,16 @@ export type ChoiceSpec = Pick<
   "title" | "body" | "options" | "initial" | "confirmLabel" | "cancelLabel"
 >;
 export type AskSpec = Pick<DialogProps, "title" | "body" | "buttons" | "initialButton">;
+export type FormSpec = Pick<
+  FormDialogProps,
+  "title" | "body" | "fields" | "values" | "submitLabel" | "cancelLabel"
+> & {
+  /**
+   * Runs on each submit while the dialog stays open: a message by field key refuses the values and
+   * shows under the fields, undefined accepts them and closes the dialog.
+   */
+  readonly submit: (values: FormValues) => Promise<Readonly<Record<string, string>> | undefined>;
+};
 
 type Open =
   | { readonly kind: "confirm"; readonly spec: ConfirmSpec; resolve(answer: boolean): void }
@@ -28,7 +42,12 @@ type Open =
       readonly spec: ChoiceSpec;
       resolve(answer: string | undefined): void;
     }
-  | { readonly kind: "ask"; readonly spec: AskSpec; resolve(answer: string | undefined): void };
+  | { readonly kind: "ask"; readonly spec: AskSpec; resolve(answer: string | undefined): void }
+  | {
+      readonly kind: "form";
+      readonly spec: FormSpec;
+      resolve(answer: FormValues | undefined): void;
+    };
 
 /**
  * The dialogs on the stack, by screen id. The app state holds only data, so what a dialog shows and
@@ -125,6 +144,14 @@ export function ask(app: AppStore, spec: AskSpec): Promise<string | undefined> {
   return new Promise((resolve) => hostOf(app).open(() => ({ kind: "ask", spec, resolve })));
 }
 
+/**
+ * Opens a form in a dialog, which stays open until `submit` accepts the values; the accepted
+ * values, or undefined when it is cancelled.
+ */
+export function askForm(app: AppStore, spec: FormSpec): Promise<FormValues | undefined> {
+  return new Promise((resolve) => hostOf(app).open(() => ({ kind: "form", spec, resolve })));
+}
+
 function noChange(): () => void {
   return () => {};
 }
@@ -162,6 +189,16 @@ export function DialogScreen() {
           }}
         />
       );
+    case "form":
+      return (
+        <FormScreen
+          entry={entry}
+          {...place}
+          answer={(values) => {
+            if (host.close(screen.id) !== undefined) entry.resolve(values);
+          }}
+        />
+      );
     case "ask":
       return (
         <Dialog
@@ -176,4 +213,37 @@ export function DialogScreen() {
         />
       );
   }
+}
+
+/** A form dialog that hands each submit to its spec, one at a time, and shows what it refuses. */
+function FormScreen(props: {
+  entry: Extract<Open, { kind: "form" }>;
+  answer: (values: FormValues | undefined) => void;
+  focused: boolean;
+  active: ReactiveMatcher;
+}) {
+  const { spec } = props.entry;
+  const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  const busy = useRef(false);
+  const submit = async (values: FormValues) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const refused = await spec.submit(values);
+      if (refused === undefined) props.answer(values);
+      else setMessages(refused);
+    } finally {
+      busy.current = false;
+    }
+  };
+  return (
+    <FormDialog
+      {...spec}
+      messages={messages}
+      onSubmit={(values) => void submit(values)}
+      onCancel={() => props.answer(undefined)}
+      focused={props.focused}
+      active={props.active}
+    />
+  );
 }

@@ -21,6 +21,7 @@ import {
   type SettingField,
   userFields,
 } from "./fields.ts";
+import { StatusList } from "./status-list.tsx";
 
 type TabKey = "user" | "project";
 
@@ -30,12 +31,12 @@ const TABS: readonly Tab[] = [
 ];
 
 /** A part of the page that takes focus. */
-type Part = "tabs" | "form" | "bindings";
+type Part = "tabs" | "form" | "bindings" | "statuses";
 
 /** The parts of a tab, in the order `tab` walks them. */
 function partsOf(tab: TabKey, hasProject: boolean): readonly Part[] {
   if (tab === "user") return ["tabs", "form", "bindings"];
-  return hasProject ? ["tabs", "form"] : ["tabs"];
+  return hasProject ? ["tabs", "form", "statuses"] : ["tabs"];
 }
 
 const FORM_WIDTH = 48;
@@ -222,6 +223,13 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
     return (
       <box flexDirection="column" flexGrow={1} flexBasis={0}>
         {form}
+        <StatusList
+          app={app}
+          statuses={project.statuses}
+          focused={isTop && shownPart === "statuses"}
+          onFocusRequest={() => setPart("statuses")}
+          active={active}
+        />
       </box>
     );
   };
