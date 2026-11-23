@@ -25,10 +25,17 @@ function refusal(work: () => unknown): HacopaError {
 }
 
 describe("the theme registry", () => {
-  test("holds dark and light, marked dark and light; dark is the default", () => {
+  test("holds nine themes, each marked dark or light; dark is the default", () => {
     expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
       ["dark", "dark"],
       ["light", "light"],
+      ["catppuccin-latte", "light"],
+      ["catppuccin-mocha", "dark"],
+      ["github-dark", "dark"],
+      ["github-light", "light"],
+      ["high-contrast-dark", "dark"],
+      ["high-contrast-light", "light"],
+      ["monokai", "dark"],
     ]);
     expect(findTheme("light")).toBe(LIGHT);
     expect(findTheme("nope")).toBeUndefined();
@@ -36,11 +43,13 @@ describe("the theme registry", () => {
   });
 
   test("a theme name being set is one of the registry's", () => {
-    expect(() => checkThemeName("light")).not.toThrow();
-    for (const name of ["nope", "Dark", "", " "]) {
+    for (const name of THEME_NAMES) expect(() => checkThemeName(name)).not.toThrow();
+    for (const name of ["nope", "Dark", "Monokai", "", " "]) {
       const refused = refusal(() => checkThemeName(name));
       expect(refused.code).toBe("validation");
-      expect(refused.message).toBe("theme is one of dark, light");
+      expect(refused.message).toBe(
+        "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
+      );
       expect(refused.details).toEqual({ rule: "theme-name", values: [...THEME_NAMES] });
     }
   });
@@ -77,6 +86,23 @@ describe("each theme", () => {
     test(`${theme.name} has four different status category colours`, () => {
       const colours = STATUS_CATEGORIES.map((category) => theme.colours[STATUS_TOKENS[category]]);
       expect(new Set(colours).size).toBe(4);
+    });
+  }
+});
+
+describe("the high-contrast themes", () => {
+  for (const name of ["high-contrast-dark", "high-contrast-light"]) {
+    test(`${name}: text at least 7 on its backgrounds, the other colours at least 4.5`, () => {
+      const theme = findTheme(name);
+      if (theme === undefined) throw new Error(`no theme ${name}`);
+      const low = measureContrast(theme)
+        .map(({ fg, bg, ratio }) => ({
+          pair: `${fg}/${bg}`,
+          minimum: fg === "text" ? 7 : 4.5,
+          ratio,
+        }))
+        .filter(({ ratio, minimum }) => ratio < minimum);
+      expect(low).toEqual([]);
     });
   }
 });
