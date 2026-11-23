@@ -1,6 +1,6 @@
 import { CliRenderEvents, type CliRenderer, type KeyEvent, type Renderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useBindings } from "@opentui/keymap/react";
+import { useBindings, useKeymap } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import {
@@ -9,6 +9,7 @@ import {
   type LayerId,
   type LayerKind,
   layerKind,
+  type RunContext,
 } from "./registry.ts";
 
 /** A higher layer takes a key first. */
@@ -28,7 +29,7 @@ export const WITHIN_PRIORITY = 25;
 
 interface Commands {
   readonly registry: CommandRegistry;
-  readonly context: CommandContext;
+  readonly context: RunContext;
 }
 
 const CommandsContext = createContext<Commands | null>(null);
@@ -41,7 +42,7 @@ function useCommands(): Commands {
 }
 
 /** What the commands' handlers reach, for a component that acts as one. */
-export function useCommandContext(): CommandContext {
+export function useCommandContext(): RunContext {
   return useCommands().context;
 }
 
@@ -139,7 +140,11 @@ export function CommandsProvider(props: {
   children?: ReactNode;
 }) {
   const { registry, context, children } = props;
-  const value = useMemo(() => ({ registry, context }), [registry, context]);
+  const keymap = useKeymap();
+  const value = useMemo(
+    () => ({ registry, context: { ...context, keymap, registry } }),
+    [registry, context, keymap],
+  );
   return (
     <CommandsContext.Provider value={value}>
       <GlobalLayer />

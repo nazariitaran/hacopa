@@ -365,8 +365,8 @@ exports[`the widget gallery in the dark theme 1`] = `
      mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the light theme 1`] = `
@@ -734,8 +734,8 @@ exports[`the widget gallery in the light theme 1`] = `
      mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the catppuccin-latte theme 1`] = `
@@ -1103,8 +1103,8 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
@@ -1472,8 +1472,8 @@ exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
      mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the github-dark theme 1`] = `
@@ -1841,8 +1841,8 @@ exports[`the widget gallery in the github-dark theme 1`] = `
      mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the github-light theme 1`] = `
@@ -2210,8 +2210,8 @@ exports[`the widget gallery in the github-light theme 1`] = `
      mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the high-contrast-dark theme 1`] = `
@@ -2526,8 +2526,8 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
      mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the high-contrast-light theme 1`] = `
@@ -2895,8 +2895,8 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
      mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;
 
 exports[`the widget gallery in the monokai theme 1`] = `
@@ -3264,6 +3264,6 @@ exports[`the widget gallery in the monokai theme 1`] = `
      mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
-39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …""
 `;

@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { footerOf, mountApp } from "../commands/harness.tsx";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { lines } from "../widgets/helpers.tsx";
+import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
+
+const mount = mountPerTest();
+
+beforeEach(() => {
+  pageRan.length = 0;
+});
+
+function openPalette(setup: Mounted): Promise<string> {
+  return step(setup, () => setup.mockInput.pressKey("k", { ctrl: true }));
+}
+
+describe("the command palette", () => {
+  test("ctrl+k opens it over the page with the commands that can run there, each with its key", async () => {
+    const harness = await mountPages(mount);
+    const frame = await openPalette(harness.setup);
+    expect(kinds(harness)).toEqual(["tickets", "palette"]);
+    expect(boxRows(frame, "Commands")).toEqual([
+      "Type a command",
+      "› Quit  q",
+      "Refresh  ctrl+r",
+      "Help  ?",
+      "Tickets",
+      "Docs",
+      "Mark  m",
+    ]);
+  });
+
+  test("the footer shows ctrl+k for it, where the terminal reports the command key too, and ? for help", async () => {
+    for (const host of [{}, { platform: "macos", super: "supported" } as const]) {
+      const { setup } = await mountApp(mount, { host, renderer: { width: 80, height: 10 } });
+      expect(footerOf(setup.captureCharFrame())).toBe(
+        "q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help",
+      );
+    }
+  });
+
+  test("typing ref puts Refresh first; enter runs it and closes the palette", async () => {
+    const harness = await mountPages(mount);
+    const { setup, ran } = harness;
+    await openPalette(setup);
+    const frame = await step(setup, () => setup.mockInput.typeText("ref"));
+    expect(boxRows(frame, "Commands")[1]).toBe("› Refresh  ctrl+r");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(ran).toEqual(["refresh"]);
+    expect(kinds(harness)).toEqual(["tickets"]);
+  });
+
+  test("a command of a layer that is not active is not listed, nor a focused widget's keys", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app, clock } = harness;
+    let rows = boxRows(await openPalette(setup), "Commands");
+    for (const title of ["Up", "Down", "First", "Last", "Go elsewhere", "Back", "Commands"]) {
+      expect(rows.some((row) => row.includes(title))).toBe(false);
+    }
+
+    setup.mockInput.pressEscape();
+    await step(setup, () => clock.advance(20));
+    await step(setup, () => app.actions.pushScreen("docs"));
+    rows = boxRows(await openPalette(setup), "Commands");
+    expect(rows).toContain("Back  escape");
+    expect(rows).toContain("Go elsewhere  g");
+    expect(rows.some((row) => row.includes("Mark"))).toBe(false);
+  });
+
+  test("letters typed in the palette run no command", async () => {
+    const harness = await mountPages(mount);
+    const { setup, ran } = harness;
+    await openPalette(setup);
+    const frame = await step(setup, () => setup.mockInput.typeText("q?m"));
+    expect(ran).toEqual([]);
+    expect(pageRan).toEqual([]);
+    expect(kinds(harness)).toEqual(["tickets", "palette"]);
+    expect(boxRows(frame, "Commands")[0]).toBe("q?m");
+  });
+
+  test("down moves the cursor while typing, and the chosen command acts on the screen under the palette", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app } = harness;
+    await step(setup, () => app.actions.pushScreen("docs"));
+    await openPalette(setup);
+    let frame = await step(setup, () => setup.mockInput.typeText("e"));
+    const back = boxRows(frame, "Commands").indexOf("Back  escape");
+    expect(back).toBeGreaterThan(1);
+    for (let row = 1; row < back; row++) {
+      frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+    }
+    expect(boxRows(frame, "Commands")[back]).toBe("› Back  escape");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(kinds(harness)).toEqual(["tickets"]);
+  });
+
+  test("a page command runs from it, and one with nothing to do only closes it", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app } = harness;
+    await step(setup, () => app.actions.pushScreen("docs"));
+    await openPalette(setup);
+    await step(setup, () => setup.mockInput.typeText("go"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(pageRan).toEqual(["go"]);
+    await openPalette(setup);
+    await step(setup, () => setup.mockInput.typeText("idle"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(kinds(harness)).toEqual(["tickets", "docs"]);
+    expect(app.getState().notice).toBeNull();
+  });
+
+  test("escape closes it, and the page's list takes the keys again", async () => {
+    const harness = await mountPages(mount);
+    const { setup, clock } = harness;
+    await openPalette(setup);
+    setup.mockInput.pressEscape();
+    await step(setup, () => clock.advance(20));
+    expect(kinds(harness)).toEqual(["tickets"]);
+    const frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(lines(frame).find((line) => line.includes("›"))).toContain("ticket 2");
+  });
+
+  test("a rebound key opens it", async () => {
+    const harness = await mountPages(mount, { keyBindings: { "palette.open": ["ctrl+p"] } });
+    const { setup } = harness;
+    await openPalette(setup);
+    expect(kinds(harness)).toEqual(["tickets"]);
+    await step(setup, () => setup.mockInput.pressKey("p", { ctrl: true }));
+    expect(kinds(harness)).toEqual(["tickets", "palette"]);
+  });
+});

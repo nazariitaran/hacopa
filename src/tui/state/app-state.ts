@@ -17,7 +17,7 @@ import { listStatuses } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { userSettings } from "../../service/user-settings.ts";
 
-export type ScreenKind = "tickets" | "docs" | "dialog";
+export type ScreenKind = "tickets" | "docs" | "dialog" | "palette" | "help";
 
 export interface Screen {
   readonly id: number;

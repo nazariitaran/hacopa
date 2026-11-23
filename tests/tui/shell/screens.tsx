@@ -125,35 +125,47 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
 /** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
-const { dialog } = APP_SCREENS;
+const { dialog, palette, help } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
   dialog,
+  palette,
+  help,
 };
 export const LIST_THEN_DIALOG: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: DIALOG,
   dialog,
+  palette,
+  help,
 };
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
   dialog,
+  palette,
+  help,
 };
 export const FILL_THEN_DIALOG: ScreenSet = {
   tickets: page(FillPage, "page:fill"),
   docs: DIALOG,
   dialog,
+  palette,
+  help,
 };
 export const TALL_THEN_DIALOG: ScreenSet = {
   tickets: page(TallPage, "page:tall"),
   docs: DIALOG,
   dialog,
+  palette,
+  help,
 };
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
   dialog,
+  palette,
+  help,
 };

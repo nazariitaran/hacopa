@@ -1,5 +1,6 @@
 import type { CliRenderer } from "@opentui/core";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
+import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
 import type { CommandSpec } from "./registry.ts";
 
@@ -34,6 +35,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
       void context.app()?.actions.refresh();
     },
   },
+  { id: PALETTE_OPEN, title: "Commands", layer: "global", keys: ["mod+k"], run: openPalette },
+  { id: "help.open", title: "Help", layer: "global", keys: ["?"], run: toggleHelp },
   {
     id: "screen.back",
     title: "Back",
