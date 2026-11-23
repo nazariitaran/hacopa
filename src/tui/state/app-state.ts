@@ -7,7 +7,7 @@ import {
   type UserSettingKey,
   type UserSettings,
 } from "../../core/settings.ts";
-import type { StatusPlace, StatusRecord, StatusRemoval } from "../../core/status.ts";
+import type { StatusRecord, StatusRemoval } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
@@ -146,11 +146,12 @@ export interface AppActions {
   // refused resolves to undefined and shows why as the notice.
   addStatus(name: string, category: string): Promise<string | undefined>;
   renameStatus(name: string, newName: string): Promise<string | undefined>;
-  moveStatus(
-    name: string,
-    place: StatusPlace,
-    anchor: string,
-  ): Promise<readonly StatusRecord[] | undefined>;
+  /**
+   * Swaps the status with its neighbour, one up for -1 and one down for 1, as the order stands when
+   * the write runs, so moves made in a row each see the one before. A status at that end, or one
+   * that is gone, stays where it is and writes nothing.
+   */
+  moveStatusBy(id: number, step: 1 | -1): Promise<readonly StatusRecord[] | undefined>;
   /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
   removeStatus(name: string, moveTo?: string): Promise<StatusRemoval | undefined>;
 }
@@ -586,9 +587,16 @@ export function createAppStore(options: {
         }),
       );
     },
-    moveStatus(name, place, anchor) {
+    moveStatusBy(id, step) {
       return write(
-        (handle) => moveStatus(handle, name, place, anchor),
+        async (handle) => {
+          const statuses = state.project?.statuses ?? [];
+          const at = statuses.findIndex((status) => status.id === id);
+          const moving = statuses[at];
+          const neighbour = at < 0 ? undefined : statuses[at + step];
+          if (moving === undefined || neighbour === undefined) return statuses;
+          return moveStatus(handle, moving.name, step < 0 ? "before" : "after", neighbour.name);
+        },
         (project, statuses) => ({ ...project, statuses }),
       );
     },

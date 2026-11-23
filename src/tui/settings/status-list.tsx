@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import {
   checkNotStarting,
@@ -64,6 +64,8 @@ export function StatusList(props: {
   const [cursor, setShownCursor] = useState<RowKey | undefined>(statuses[0]?.id);
   // A command reads the cursor at the moment it runs, which a key just before it may have moved.
   const cursorNow = useRef(cursor);
+  // Where the cursor was last seen, for a status that goes: the table keeps the cursor's place.
+  const lastIndex = useRef(0);
 
   const control = useMemo((): StatusListControl & { setCursor(key: RowKey | undefined): void } => {
     const setCursor = (key: RowKey | undefined) => {
@@ -72,7 +74,8 @@ export function StatusList(props: {
     };
     const selected = () => {
       const all = statusesOf(app);
-      return all.find((status) => status.id === cursorNow.current) ?? all[0];
+      const at = all.findIndex((status) => status.id === cursorNow.current);
+      return all[at >= 0 ? at : Math.min(lastIndex.current, all.length - 1)];
     };
     const showRefusal = (message: string | undefined) => {
       if (message !== undefined) app.actions.showNotice(message, "error");
@@ -160,7 +163,7 @@ export function StatusList(props: {
         const status = selected();
         const neighbour = all[all.findIndex((each) => each.id === status?.id) + step];
         if (status === undefined || neighbour === undefined) return false;
-        void app.actions.moveStatus(status.name, step < 0 ? "before" : "after", neighbour.name);
+        void app.actions.moveStatusBy(status.id, step);
         return true;
       },
       remove() {
@@ -184,6 +187,13 @@ export function StatusList(props: {
     };
   }, [app]);
   useControl(STATUS_LISTS, box, control);
+  // A status that went, as by a refresh after another process removed it, leaves the cursor on the
+  // row now at its place, as the table draws it.
+  useLayoutEffect(() => {
+    const at = statuses.findIndex((status) => status.id === cursor);
+    if (at >= 0) lastIndex.current = at;
+    else control.setCursor(statuses[Math.min(lastIndex.current, statuses.length - 1)]?.id);
+  }, [statuses, cursor, control]);
   useCommandLayer(STATUS_LIST_LAYER, { target: box, within: true, active });
 
   const columns = useMemo(

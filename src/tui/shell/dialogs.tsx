@@ -166,7 +166,7 @@ export function DialogScreen() {
     [host],
   );
   const entry = useSyncExternalStore(subscribe, () => host?.get(screen.id));
-  if (host === undefined || entry === undefined) return null;
+  if (app === undefined || host === undefined || entry === undefined) return null;
   const place = { focused: isTop, active };
   switch (entry.kind) {
     case "confirm":
@@ -193,6 +193,7 @@ export function DialogScreen() {
       return (
         <FormScreen
           entry={entry}
+          onError={app.actions.showError}
           {...place}
           answer={(values) => {
             if (host.close(screen.id) !== undefined) entry.resolve(values);
@@ -215,10 +216,15 @@ export function DialogScreen() {
   }
 }
 
-/** A form dialog that hands each submit to its spec, one at a time, and shows what it refuses. */
+/**
+ * A form dialog that hands each submit to its spec, one at a time, and shows what it refuses. While a
+ * submit runs, a cancel does nothing, since the write may still land; a submit that fails is shown
+ * as the notice and leaves the dialog open.
+ */
 function FormScreen(props: {
   entry: Extract<Open, { kind: "form" }>;
   answer: (values: FormValues | undefined) => void;
+  onError: (error: unknown) => void;
   focused: boolean;
   active: ReactiveMatcher;
 }) {
@@ -232,6 +238,8 @@ function FormScreen(props: {
       const refused = await spec.submit(values);
       if (refused === undefined) props.answer(values);
       else setMessages(refused);
+    } catch (error) {
+      props.onError(error);
     } finally {
       busy.current = false;
     }
@@ -241,7 +249,9 @@ function FormScreen(props: {
       {...spec}
       messages={messages}
       onSubmit={(values) => void submit(values)}
-      onCancel={() => props.answer(undefined)}
+      onCancel={() => {
+        if (!busy.current) props.answer(undefined);
+      }}
       focused={props.focused}
       active={props.active}
     />

@@ -112,6 +112,15 @@ function statusRow(frame: string, name: string): string {
   );
 }
 
+/** The option under an open select's cursor, in the dialog whose title is on row `from`. */
+function optionUnderCursor(frame: string, from: number): string | undefined {
+  for (const line of lines(frame).slice(from)) {
+    const option = line.match(/› (\S+)/)?.[1];
+    if (option !== undefined) return option;
+  }
+  return undefined;
+}
+
 describe("the list", () => {
   test("shows each status in order with its category, the starting one marked", async () => {
     const loaded = await loadedApp();
@@ -219,6 +228,36 @@ describe("each action, and `hacopa status list` agrees", () => {
     expect(namesOf(listed)).toEqual(["Backlog", "In progress", "Todo", "Done", "Won't do"]);
   });
 
+  test("two moves sent before the first is written each move the status one place", async () => {
+    const loaded = await loadedApp();
+    const statuses = await openStatuses(loaded);
+    await cursorTo(statuses, loaded, "Done");
+    await step(statuses.setup, () => {
+      statuses.setup.mockInput.pressArrow("up", { shift: true });
+      statuses.setup.mockInput.pressArrow("up", { shift: true });
+    });
+    await statuses.until(() => statusNames(loaded)[1] === "Done");
+    const listed = await expectCliAgrees(loaded);
+    expect(namesOf(listed)).toEqual(["Backlog", "Done", "Todo", "In progress", "Won't do"]);
+  });
+
+  test("after a refresh drops the status under the cursor, a command acts on the row now in its place", async () => {
+    const loaded = await loadedApp();
+    const statuses = await openStatuses(loaded);
+    await cursorTo(statuses, loaded, "In progress");
+    await cli(loaded, ["status", "remove", "In progress"]);
+    await loaded.app.actions.refresh();
+    const frame = await step(statuses.setup);
+    expect(statusRow(frame, "Done")).toContain("│› Done");
+
+    await statuses.press("s");
+    await statuses.until(
+      () => loaded.app.getState().project?.statuses.find((s) => s.isStarting)?.name === "Done",
+    );
+    const listed = await expectCliAgrees(loaded);
+    expect(listed.find((status) => status.isStarting)?.name).toBe("Done");
+  });
+
   test("move up on the first status does nothing", async () => {
     const loaded = await loadedApp();
     const statuses = await openStatuses(loaded);
@@ -257,6 +296,39 @@ describe("each action, and `hacopa status list` agrees", () => {
     expect(loaded.app.getState().notice).toBe("Won't do removed");
     const listed = await expectCliAgrees(loaded);
     expect(namesOf(listed)).toEqual(["Backlog", "Todo", "In progress", "Done"]);
+  });
+
+  test("cancelling the confirm for a status no ticket is in leaves the database file unchanged", async () => {
+    const loaded = await loadedApp(0);
+    const database = projectDatabasePath(loaded.fixture.id, loaded.fixture.env);
+    const statuses = await openStatuses(loaded);
+    await cursorTo(statuses, loaded, "Won't do");
+    const before = databaseHash(database);
+    await statuses.press("DELETE");
+    expect(statuses.screens()).toEqual(["tickets", "settings", "dialog"]);
+    await statuses.pressEscape();
+    expect(statuses.screens()).toEqual(["tickets", "settings"]);
+    await loaded.app.actions.refresh();
+    expect(databaseHash(database)).toBe(before);
+    expect(statusNames(loaded)).toContain("Won't do");
+  });
+
+  test("the add dialog's category offers the three categories a new status can have", async () => {
+    const loaded = await loadedApp();
+    const statuses = await openStatuses(loaded);
+    let frame = await statuses.press("a");
+    const title = rowOf(frame, "Add a status");
+    await statuses.tab();
+    await statuses.enter();
+    frame = await statuses.press("HOME");
+    const offered: string[] = [];
+    for (let option = optionUnderCursor(frame, title); option !== undefined; ) {
+      if (offered.at(-1) === option) break;
+      offered.push(option);
+      frame = await statuses.arrow("down");
+      option = optionUnderCursor(frame, title);
+    }
+    expect(offered).toEqual(["unstarted", "started", "complete"]);
   });
 });
 
@@ -301,6 +373,27 @@ describe("removing a status that tickets are in", () => {
     const inBacklog = (await cli(loaded, ["ticket", "list", "--status", "Backlog"])) as unknown[];
     expect(inBacklog).toEqual([]);
     await expectCliAgrees(loaded);
+  });
+
+  test("Backlog is under the cursor though it is not the first status", async () => {
+    const { loaded, ids } = await withThreeInProgress();
+    const statuses = await openStatuses(loaded);
+    await statuses.arrow("down", true);
+    await statuses.until(() => statusNames(loaded)[1] === "Backlog");
+    await cursorTo(statuses, loaded, "In progress");
+    const frame = await statuses.press("DELETE");
+    const title = rowOf(frame, "Remove In progress");
+    expect(optionUnderCursor(frame, title)).toBe("Backlog");
+    await statuses.enter();
+    await statuses.until(() => !statusNames(loaded).includes("In progress"));
+    expect(loaded.app.getState().notice).toBe("In progress removed; 3 tickets moved to Backlog");
+    const inBacklog = (await cli(loaded, [
+      "ticket",
+      "list",
+      "--status",
+      "Backlog",
+    ])) as TicketRecord[];
+    expect(inBacklog.map((ticket) => ticket.id).sort()).toEqual([...ids].sort());
   });
 
   test("cancel in the dialog leaves the database file unchanged", async () => {

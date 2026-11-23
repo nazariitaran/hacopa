@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
+import { HacopaError } from "../../../src/core/errors.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { ask, askForm, choose, confirm } from "../../../src/tui/shell/dialogs.tsx";
 import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
@@ -354,5 +355,55 @@ describe("a form dialog", () => {
     );
     await step(setup, () => app.actions.showPage("tickets"));
     expect(await answer).toBeUndefined();
+  });
+
+  test("escape and the cancel button do nothing while a submit runs", async () => {
+    const { setup, app, pressEscape } = await mountPage();
+    let settle: (refused: Record<string, string> | undefined) => void = () => {};
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "" },
+        submit: () => new Promise((resolve) => (settle = resolve)),
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("ui"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    await pressEscape();
+    for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+
+    await step(setup, () => settle(undefined));
+    expect(await answer).toEqual({ name: "ui" });
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
+  test("a submit that fails shows its error as the notice, and the dialog stays usable", async () => {
+    const { setup, app } = await mountPage();
+    let calls = 0;
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "" },
+        submit: async () => {
+          calls++;
+          if (calls === 1) throw new HacopaError("conflict", "the tags changed meanwhile");
+          return undefined;
+        },
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("ui"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup);
+    expect(app.getState().notice).toBe("the tags changed meanwhile");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toEqual({ name: "ui" });
+    expect(calls).toBe(2);
   });
 });
