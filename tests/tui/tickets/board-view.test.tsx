@@ -628,15 +628,15 @@ describe("the board's scrolling", () => {
   });
 
   test("at 60 columns wide, the side marks and the sideways wheel scroll the columns", async () => {
-    const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
+    const loaded = await ticketsProject(spread(8, [...BOARD_STATUSES, WONT_DO.name]), [WONT_DO]);
     const { app } = loaded;
     const { click, setup } = await mountTickets(mount, loaded, { width: 60 });
     let frame = await click("»");
-    expect(headerLine(frame, "In progress")).toMatch(/│ « ◐ In progress .* Done +2 {2}│$/);
+    expect(headerLine(frame, "In progress")).toMatch(/│ « ◐ In progress .* Done .*»│$/);
+    frame = await click("»");
+    expect(headerLine(frame, "Done")).toMatch(/│ « ● Done .* Won't do +2 {2}│$/);
     frame = await click("«");
-    expect(headerLine(frame, "To do")).toMatch(/│ {3}○ To do .* In progress .*»│$/);
-    frame = await wheel(setup, "To do", "right");
-    expect(headerLine(frame, "In progress")).toMatch(/│ « ◐ In progress .* Done /);
+    expect(headerLine(frame, "In progress")).toMatch(/◐ In progress .* Done /);
     frame = await wheel(setup, "Done", "left");
     expect(headerLine(frame, "To do")).toMatch(/│ {3}○ To do .* In progress .*»│$/);
     frame = await wheel(setup, "To do", "right");
