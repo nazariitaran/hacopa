@@ -1,27 +1,40 @@
+import { PALETTE_LAYER } from "../widgets/commands.ts";
 import { activeCommands } from "./footer.tsx";
-import { LAYER_PRIORITY } from "./layers.tsx";
-import { type CommandSpec, type LayerId, layerKind, type RunContext } from "./registry.ts";
+import type { CommandSpec, LayerId, RunContext } from "./registry.ts";
 
 /** A command that can run now, with the keys that run it, the footer's hint first. */
 export interface AvailableCommand {
   readonly spec: CommandSpec;
   readonly keys: readonly string[];
+  /** The priority its layer was registered with: help puts a higher one first. */
+  readonly priority: number;
 }
 
 /**
- * The commands of the active layers, in the registry's order, leaving out a focused widget's field
- * layers and a command that is not `available`. The palette and help read them as they open,
- * before they cover the screen.
+ * Never listed: the palette's and help's own layers, and a text field's copy, cut and paste, which
+ * are the platform's keys and act only on the field that has focus.
+ */
+const UNLISTED: ReadonlySet<LayerId> = new Set<LayerId>([
+  "overlay:palette",
+  PALETTE_LAYER,
+  "overlay:help",
+  "field:text",
+]);
+
+/**
+ * The commands of the active layers, the focused widget's field layer and those around it
+ * included, in the registry's order, leaving out the `UNLISTED` layers and a command that is not
+ * `available`. The palette and help read them as they open, before they cover the screen.
  */
 export function availableCommands(context: RunContext): AvailableCommand[] {
-  const keysOf = new Map<string, readonly string[]>();
-  for (const { id, keys } of activeCommands(context.keymap)) {
-    if (!keysOf.has(id)) keysOf.set(id, keys);
+  const active = new Map<string, { keys: readonly string[]; priority: number }>();
+  for (const { id, keys, priority } of activeCommands(context.keymap)) {
+    if (!active.has(id)) active.set(id, { keys, priority });
   }
   return context.registry.commands.flatMap((spec) => {
-    const keys = keysOf.get(spec.id);
-    if (keys === undefined || layerKind(spec.layer) === "field") return [];
-    return spec.available?.(context) === false ? [] : [{ spec, keys }];
+    const found = active.get(spec.id);
+    if (found === undefined || UNLISTED.has(spec.layer)) return [];
+    return spec.available?.(context) === false ? [] : [{ spec, ...found }];
   });
 }
 
@@ -39,7 +52,10 @@ export interface LayerGroup {
   readonly commands: readonly AvailableCommand[];
 }
 
-/** The commands by layer, the top layer first, each group in the registry's order. */
+/**
+ * The commands by layer, the top layer first, so the focused widget's own layer comes before one
+ * active while focus is within it, as a form's; each group in the registry's order.
+ */
 export function byLayer(commands: readonly AvailableCommand[]): LayerGroup[] {
   const groups = new Map<LayerId, AvailableCommand[]>();
   for (const command of commands) {
@@ -47,8 +63,8 @@ export function byLayer(commands: readonly AvailableCommand[]): LayerGroup[] {
     if (group === undefined) groups.set(command.spec.layer, [command]);
     else group.push(command);
   }
-  const rank = (layer: LayerId) => LAYER_PRIORITY[layerKind(layer)];
+  const rank = (list: readonly AvailableCommand[]) => list[0]?.priority ?? 0;
   return [...groups]
-    .sort(([a], [b]) => rank(b) - rank(a))
+    .sort(([, a], [, b]) => rank(b) - rank(a))
     .map(([layer, list]) => ({ layer, title: layerTitle(layer), commands: list }));
 }

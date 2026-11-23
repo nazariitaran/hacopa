@@ -11,6 +11,7 @@ import { shownTicket } from "../../../src/tui/tickets/shown.ts";
 import { TICKET_VIEW_DEFINITIONS, TicketsPageOf } from "../../../src/tui/tickets/tickets-page.tsx";
 import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import {
   cellColours,
@@ -638,5 +639,38 @@ describe("the board's scrolling", () => {
     // Scrolling sideways moves no cursor.
     expect(selectedId(app)).toBeNull();
     expect(frame).not.toContain("› #");
+  });
+});
+
+describe("the board in help and the palette", () => {
+  test("help lists the board's moves under Board, first; the palette leaves them out", async () => {
+    const loaded = await ticketsProject(spread(4, BOARD_STATUSES));
+    const { press, pressEscape, setup } = await mountTickets(mount, loaded, {
+      width: 120,
+      height: 60,
+    });
+    const help = boxRows(await press("?"), "Help");
+    expect(help.slice(0, 9)).toEqual([
+      "› Board",
+      "up  Card up",
+      "down  Card down",
+      "left  Column left",
+      "right  Column right",
+      "pageup  Page up",
+      "pagedown  Page down",
+      "home  First card",
+      "end  Last card",
+    ]);
+    expect(help).toContain("enter  Open ticket");
+    await pressEscape();
+
+    await press("k", { ctrl: true });
+    for (const query of ["card", "column", "page", "first"]) {
+      const rows = boxRows(await step(setup, () => setup.mockInput.typeText(query)), "Commands");
+      expect(rows.filter((row) => /Card|Column|Page (up|down)|First card/.test(row))).toEqual([]);
+      for (let n = 0; n < query.length; n++) await press("BACKSPACE");
+    }
+    const all = boxRows(setup.captureCharFrame(), "Commands");
+    expect(all.some((row) => row.includes("Open ticket"))).toBe(true);
   });
 });

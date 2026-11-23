@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
-import { layerKind } from "../../../src/tui/commands/registry.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
+import { mountTickets, spread, ticketsProject } from "../tickets/helpers.tsx";
 import { columnOf, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
-import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
+import {
+  boxRows,
+  kinds,
+  listedKeys,
+  mountPages,
+  mountStatusList,
+  mountThemeSelect,
+  pageRan,
+  TREE_PAGES,
+} from "./command-lists.tsx";
 
 const mount = mountPerTest();
 
@@ -45,7 +54,7 @@ describe("help", () => {
     ]);
     const active = new Set(["page:other", "stack", "global"]);
     for (const spec of registry.commands) {
-      if (layerKind(spec.layer) === "field" || spec.layer === "page:selection") continue;
+      if (spec.layer === "page:selection") continue;
       const listed = rows.some((row) => row === spec.title || row.endsWith(`  ${spec.title}`));
       expect(`${spec.id} ${listed}`).toBe(`${spec.id} ${active.has(spec.layer)}`);
     }
@@ -70,7 +79,8 @@ describe("help", () => {
     await step(setup, () => setup.renderer.resize(70, 9));
     await openHelp(setup);
     let frame = "";
-    for (let row = 0; row < 8; row++) {
+    // Docs is the sixteenth row, after the list's row keys and the page's and the global commands.
+    for (let row = 0; row < 15; row++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
     const last = boxRows(frame, "Help").at(-1) ?? "";
@@ -89,6 +99,108 @@ describe("help", () => {
     const rows = boxRows(await openHelp(setup), "Help");
     expect(rows.slice(0, 2)).toEqual(["› Selection", "ctrl+c  Copy"]);
     expect(rows).toContain("q  Quit");
+  });
+
+  test("with the status list focused, lists the table's row keys, then the list's commands under Statuses, then the page's", async () => {
+    const harness = await mountStatusList(mount);
+    const { setup } = harness;
+    expect(kinds(harness)).toEqual(["tickets", "settings"]);
+    const rows = boxRows(await openHelp(setup), "Help");
+    expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
+    const headings = ["Rows", "Statuses", "Settings", "Screens", "General"];
+    expect(rows.filter((row) => headings.includes(row.replace("› ", "")))).toEqual([
+      "› Rows",
+      "Statuses",
+      "Settings",
+      "Screens",
+      "General",
+    ]);
+    expect(rows.slice(1, 7)).toEqual([
+      "up  Up",
+      "down  Down",
+      "pageup  Page up",
+      "pagedown  Page down",
+      "home  First",
+      "end  Last",
+    ]);
+    const statuses = rows.indexOf("Statuses");
+    expect(rows.slice(statuses + 1, statuses + 7)).toEqual([
+      "a  Add status",
+      "r  Rename status",
+      "shift+up  Move status up",
+      "shift+down  Move status down",
+      "delete, backspace  Remove status",
+      "s  Start new tickets here",
+    ]);
+  });
+
+  test("with the Theme select focused, lists the form's keys and the page's and the stack's commands without them", async () => {
+    const harness = await mountThemeSelect(mount);
+    const rows = boxRows(await openHelp(harness.setup), "Help");
+    expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
+    expect(rows.slice(0, 9)).toEqual([
+      "› Select",
+      "enter, space  Open",
+      "Form",
+      "tab  Next field",
+      "shift+tab  Previous field",
+      "ctrl+s  Save",
+      "escape  Cancel",
+      "Settings",
+      "Next part",
+    ]);
+    expect(rows.slice(9, 12)).toEqual(["Previous part", "Screens", "Back"]);
+  });
+
+  test("with a tree focused, lists its open and close under Tree", async () => {
+    const harness = await mountPages(mount, undefined, TREE_PAGES);
+    const rows = boxRows(await openHelp(harness.setup), "Help");
+    const tree = rows.indexOf("Tree");
+    expect(tree).toBeGreaterThan(0);
+    expect(rows.slice(tree + 1, tree + 3)).toEqual(["right  Open", "left  Close"]);
+  });
+
+  test("with the backlog focused, lists its moves under Backlog", async () => {
+    const loaded = await ticketsProject(spread(3, ["Backlog"]));
+    const page = await mountTickets(mount, loaded, { view: "backlog", height: 50 });
+    const rows = boxRows(await openHelp(page.setup), "Help");
+    const backlog = rows.indexOf("Backlog");
+    expect(backlog).toBeGreaterThan(0);
+    expect(rows.slice(backlog + 1, backlog + 5)).toEqual([
+      "shift+up  Move ticket up",
+      "shift+down  Move ticket down",
+      "shift+home  Move ticket to the top",
+      "shift+end  Move ticket to the bottom",
+    ]);
+  });
+
+  test("with the ticket table focused, lists its filter and sort commands, reverse once it is sorted", async () => {
+    const loaded = await ticketsProject(spread(3, ["Todo"]));
+    const page = await mountTickets(mount, loaded, { view: "table", height: 50 });
+    const unsorted = boxRows(await openHelp(page.setup), "Help");
+    const table = unsorted.indexOf("Ticket table");
+    expect(table).toBeGreaterThan(0);
+    expect(unsorted.slice(table + 1, table + 3)).toEqual([
+      "/  Filter tickets",
+      "o  Sort by next column",
+    ]);
+    expect(unsorted.some((row) => /Reverse sort|Clear filter/.test(row))).toBe(false);
+    await openHelp(page.setup);
+    await page.press("o");
+    const sorted = boxRows(await openHelp(page.setup), "Help");
+    expect(sorted.slice(table + 1, table + 4)).toEqual([
+      "/  Filter tickets",
+      "o  Sort by next column",
+      "shift+o  Reverse sort",
+    ]);
+    await openHelp(page.setup);
+    await page.press("k", { ctrl: true });
+    expect(kinds(page)).toEqual(["tickets", "palette"]);
+    expect(listedKeys(page.app)).toMatchObject({
+      "ticket-table.filter": ["/"],
+      "ticket-table.next-sort": ["o"],
+      "ticket-table.reverse-sort": ["shift+o"],
+    });
   });
 
   test("it and the palette draw only the theme's colours", async () => {

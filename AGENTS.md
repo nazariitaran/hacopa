@@ -563,6 +563,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - The board's commands, `BOARD_COMMANDS` in `src/tui/tickets/board-commands.ts`, layer
   `field:board`: `board.up`, `board.down`, `board.left`, `board.right`, `board.page-up`,
   `board.page-down`, `board.first` and `board.last`; see "The board view".
+- The table view's commands, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, layers
+  `field:ticket-table` and `field:ticket-filter`: see "Table view".
 - The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
   `field:backlog`: `backlog.move-up` (`shift+up`), `backlog.move-down` (`shift+down`),
   `backlog.move-top` (`shift+home`) and `backlog.move-bottom` (`shift+end`); see "The backlog view".
@@ -768,7 +770,8 @@ bump, run `bun test tests/opentui` and update the notes.
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
   the user settings the look was read from (the defaults when `settings.json` does not read), and
   `settingsFile` the full path of `settings.json`. `ticketsPage` holds the Tickets page's view and
-  selected ticket; see "The Tickets page". A later slice is a
+  selected ticket; see "The Tickets page". `ticketTable` holds the table view's sort and filter; see
+  "Table view". A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
@@ -867,7 +870,7 @@ bump, run `bun test tests/opentui` and update the notes.
   The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
   the terminal leaves the notice line, the footer and the border alone.
   Nothing about a screen is written to disk, and nothing to the app state but the Tickets page's
-  view and selection. `showPage()` drops the screens over the page, and a page of another kind
+  view and selection and the table view's sort and filter. `showPage()` drops the screens over the page, and a page of another kind
   starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
   `useScreen()` (`src/tui/shell/screen-place.tsx`) gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
@@ -897,25 +900,36 @@ bump, run `bun test tests/opentui` and update the notes.
 ### Help and palette
 
 - Both read the keymap and the registry; neither has a list of its own. `availableCommands()`
-  (`src/tui/commands/available.ts`) gives the commands of the active layers, a focused widget's
-  field layers and a command whose `available` check is false left out, in the registry's order,
-  each with every key that runs it now. It is read
-  as the screen opens, before it covers the screen below: that screen's layer, `stack` when there
-  is a screen to go back to, `global`, and `page:selection` while there is a selection.
+  (`src/tui/commands/available.ts`) gives the commands of the active layers, in the registry's
+  order, each with every key that runs it now and its layer's registered priority. It is read
+  as the screen opens, before it covers the screen below: the focused widget's field layer and any
+  `focus-within` layer around it (a form's, a dialog's, the status list's), that screen's layer,
+  `stack` when there is a screen to go back to, `global`, and `page:selection` while there is a
+  selection. A key a higher layer took is not shown. It leaves out a command whose `available`
+  check is false and the `UNLISTED` layers: the palette's own (`overlay:palette`,
+  `field:palette`), help's (`overlay:help`) and `field:text`, whose copy, cut and paste are the
+  platform's keys and act only on the field that has focus.
 - `openPalette()` and `toggleHelp()` (`src/tui/shell/command-lists.ts`) push a screen of the kind
   `palette` (layer `overlay:palette`) or `help` (`overlay:help`). The app state holds only the
   screen; the commands it lists are held beside it, by screen id.
 - The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
-  command's title, then its id, each row with its first key. It never lists `palette.open`.
+  command's title, then its id, each row with its first key. It never lists `palette.open`, the
+  cursor moves of `field:rows`, `field:tree` and `field:board`, which do from there what one key
+  press does, nor
+  `field:select-list`: an open select's list closes as the palette takes focus.
   `enter` closes it and runs the chosen command's handler with the `RunContext` once the palette
   has unmounted (from its effect's cleanup), so the command acts on the screen that was under it,
-  with that screen's layers on; a handler that returns `false` leaves nothing more. Its field has
+  with that screen's layers on and focus back on the widget that had it, so a field command finds
+  that widget; a handler that returns `false` leaves nothing more. Its field has
   focus, so every layer but the field layers is off and a typed letter runs no command. Closing it
   blurs its field first: a removed field keeps focus until the renderer destroys it, which comes
   after the effects.
-- Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first
-  (`byLayer()`), then each command with all its keys. A heading is `layerTitle()`: `General` for
-  `global`, `Screens` for `stack`, else the layer's name capitalised with its hyphens as spaces.
+- Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first by
+  registered priority (`byLayer()`), so the focused widget's layer comes before a `focus-within`
+  one around it, then each command with all its keys. It lists the row, tree and board moves
+  too. A
+  heading is `layerTitle()`: `General` for `global`, `Screens` for `stack`, else the layer's name
+  capitalised with its hyphens as spaces (`field:statuses` is `Statuses`, `field:rows` `Rows`).
   `escape` closes it through `screen.back`, and `?` again through `help.open`.
 - The ranking is `rankMatches(query, items, texts)` in `src/core/match.ts`, pure and ignoring case:
   every term of the query (split at white space) must match one of an item's texts; a prefix ranks
@@ -1037,8 +1051,8 @@ bump, run `bun test tests/opentui` and update the notes.
   (`home`, `end`) move within the column; `board.left` and `board.right` (`left`, `right`) move to
   the next column, onto the card at the same height on screen, else its last card, else onto the
   empty column. The height is kept to the cards shown, so a cursor that the wheel took off screen
-  lands on a card in view. Each returns `false` when there is nothing to do. They reach the board through
-  `BOARDS`, a `Controls`.
+  lands on a card in view. Each returns `false` when there is nothing to do. They reach the board
+  through `BOARDS`, a `Controls`. Help lists them under `Board`; the palette leaves them out.
 - Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
   `onOpen`; a click on an empty column puts the cursor there.
 - Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
@@ -1046,6 +1060,50 @@ bump, run `bun test tests/opentui` and update the notes.
   `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture, each over a
   new copy of the tickets array so no cache is warm, within 100 ms and a cursor move, key to frame,
   within 16 ms, medians of 100 runs.
+
+#### Table view
+
+- `table-view.tsx`: every ticket as a row of the kit's `Table`, under one row with the filter field
+  and the count (`12 of 40 tickets` while the filter hides some, else `40 tickets`). The columns are
+  `#` (the id, right-aligned), Title, Status (its category's icon and the name, in the category's
+  colour), Tags (comma-separated), Assignee and Updated (local time to the minute,
+  `2026-11-23 14:05`). Title and Tags are flexible; the others are as wide as their content needs,
+  the assignee at most 16 cells, and at least their header with the 2-cell sort mark.
+- The sort and the filter are the app state's `ticketTable`: `{ sort, filter }`, the sort a column
+  and a direction or `null` for rank order. `sortTicketTable(sort)` and `filterTicketTable(text)`
+  set them. They last while the project stays open, through a view switch, another page and a
+  refresh; loading another project starts them afresh. Neither is written to disk.
+- `src/tui/state/ticket-table.ts` holds the pure parts: `tableRows(tickets, statuses, table)` (the
+  sorted rows the filter matches, kept per tickets array), `tableSelection`, `sortTickets`,
+  `filterTickets`, `sortByColumn`, `nextSort`, `reverseSort`, `shortLocalTime` and `tableCount`.
+- Sort: status by the statuses' order, id by number, updated by time, title, tags and assignee
+  ignoring case (`foldName`). A ticket with no tags or no assignee comes last either way round; ties
+  keep rank order. A click on a column's header sorts by it, ascending, or descending for Updated;
+  a click on the sorted column turns it round. The sorted column's header shows the sort mark; rank
+  order shows none.
+- Filter: each word of the text, ignoring case, must be part of the title, a tag or the assignee; a
+  word never matches across two of them. When the rows change and the ticket the cursor was on is
+  still a ticket but no longer a row, the selection moves to the first row shown
+  (`tableSelection()`). The state applies it when `filterTicketTable()` runs, and while the table is
+  the view on show, whenever it puts the project's tickets in, as on a refresh; a deleted ticket's
+  successor stays `selectionAfter()`'s. With no row shown the view reports `null` and the selection
+  stays.
+- The cursor is `cursorTicket()` over the rows shown. The view owns which of its two parts has
+  focus, the table first; a click on either gives it focus.
+- Keys, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, reaching the view through
+  `TICKET_TABLES`: in `field:ticket-table`, a focus-within layer on the table, below its row keys,
+  `ticket-table.filter` (`/`) focuses the field, `ticket-table.clear-filter` (`escape`) clears the
+  filter and passes the key on when it is empty, `ticket-table.next-sort` (`o`) sorts by the next
+  column in turn, from rank order through the columns and back to rank order, and
+  `ticket-table.reverse-sort` (`shift+o`) turns the sort round. In `field:ticket-filter`, a
+  focus-within layer on the field: `ticket-filter.leave` (`escape`) gives focus back to the table
+  and keeps the filter, and `ticket-filter.up` and `ticket-filter.down` (`up`, `down`) move the
+  table's cursor. `enter` in the field gives focus back to the table too.
+- Tests: `tests/tui/state/ticket-table.test.ts` runs the pure parts with no renderer;
+  `tests/tui/tickets/table-view.test.tsx` the view, against the CLI where the order matters; and
+  `table-speed.test.tsx` times the view on the 4,000-ticket fixture: the first frame within 100 ms, a
+  cursor move within 16 ms and a filter keystroke within 30 ms, key to frame, medians of 100 runs,
+  each keystroke to a filter that is not empty.
 
 ### The start page
 
@@ -1129,8 +1187,11 @@ bump, run `bun test tests/opentui` and update the notes.
 - `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
   that fills the area, a dialog) and screen sets that draw `tickets` and `docs` with them, each with
   the app's `dialog`, `palette` and `help`. `tests/tui/shell/command-lists.tsx` mounts the app over a
-  page whose list has focus and a page with commands of its own (`mountPages()`), and reads a
-  bordered box's rows (`boxRows()`). `palette-speed.test.tsx` times a filter keystroke with 500
+  page whose list has focus and a page with commands of its own (`mountPages()`, or over
+  `TREE_PAGES`, where a tree has focus), and the settings with focus on the status list
+  (`mountStatusList()`) or the Theme select (`mountThemeSelect()`). It reads a bordered box's rows
+  (`boxRows()`) and the keys of each command the palette or help on top lists (`listedKeys()`), and
+  gives a `RunContext` for a test that runs a handler (`runContext()`). `palette-speed.test.tsx` times a filter keystroke with 500
   listed commands, key to frame, within 16 ms, the median of 100 runs, each to a query that is not
   empty.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
