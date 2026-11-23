@@ -11,10 +11,11 @@ export const COLUMN_MIN_WIDTH = 24;
 export const COLUMN_GAP = 1;
 /** The cells of the mark at each side that says columns are hidden there. */
 export const SIDE_MARK = 1;
-/** The lines of a card: a border, the id and the title, the tags and the assignee, a border. */
+/**
+ * The lines of a card: a border, the id and the title, the tags and the assignee, a border. Cards
+ * stack with no line between them.
+ */
 export const CARD_HEIGHT = 4;
-/** The blank lines between two cards. */
-export const CARD_GAP = 1;
 /** The lines a column takes beside its cards: its top border, its header and its bottom border. */
 export const COLUMN_CHROME = 3;
 
@@ -99,7 +100,7 @@ export function clampTops(
 export function cardsTall(height: number | undefined): number | undefined {
   return height === undefined || height <= 0
     ? undefined
-    : Math.max(1, Math.floor((height + CARD_GAP) / (CARD_HEIGHT + CARD_GAP)));
+    : Math.max(1, Math.floor(height / CARD_HEIGHT));
 }
 
 /**

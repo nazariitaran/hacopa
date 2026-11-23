@@ -89,14 +89,19 @@ function cellAt(setup: Mounted, row: number, column: number) {
   return cells[column];
 }
 
-/** How a card is drawn: its top-left corner's colour and the background behind its id. */
+/**
+ * How a card is drawn: its border's colour, the same at its top and bottom left corners, and the
+ * background behind its id.
+ */
 function cardLook(setup: Mounted, id: number) {
   const frame = setup.captureCharFrame();
   const row = rowOf(frame, `#${id} `);
   const at = columnOf(lineWith(frame, `#${id} `), `#${id} `);
-  const corner = cellAt(setup, row - 1, at - 2);
-  expect(corner?.char).toBe("┌");
-  return { border: corner?.fg, background: cellAt(setup, row, at)?.bg };
+  const top = cellAt(setup, row - 1, at - 2);
+  const bottom = cellAt(setup, row + 2, at - 2);
+  expect([top?.char, bottom?.char]).toEqual(["┌", "└"]);
+  expect(bottom?.fg).toBe(top?.fg);
+  return { border: top?.fg, background: cellAt(setup, row, at)?.bg };
 }
 
 /** The colour of a column panel's top-left corner. */
@@ -170,16 +175,16 @@ const BOARD_AT: Record<number, string[]> = {
     "│ ││ #1 Fix the parser   ││ ││ #4 Started          ││ │                       ││",
     "│ ││ #bug #cli      @ada ││ ││              @grace ││ │                       ││",
     "│ │└─────────────────────┘│ │└─────────────────────┘│ │                       ││",
-    "│ │                       │ │                       │ │                       ││",
     "│ │┌─────────────────────┐│ │                       │ │                       ││",
     "│ ││ #2 Draw the board … ││ │                       │ │                       ││",
     "│ ││ #tui                ││ │                       │ │                       ││",
     "│ │└─────────────────────┘│ │                       │ │                       ││",
-    "│ │                       │ │                       │ │                       ││",
     "│ │┌─────────────────────┐│ │                       │ │                       ││",
     "│ ││ #3 Plain            ││ │                       │ │                       ││",
     "│ ││                     ││ │                       │ │                       ││",
     "│ │└─────────────────────┘│ │                       │ │                       ││",
+    "│ │                       │ │                       │ │                       ││",
+    "│ │                       │ │                       │ │                       ││",
     "│ │                       │ │                       │ │                       ││",
     "│ └───────────────────────┘ └───────────────────────┘ └───────────────────────┘│",
   ],
@@ -190,16 +195,16 @@ const BOARD_AT: Record<number, string[]> = {
     "│ ││ #1 Fix the parser                ││ ││ #4 Started                        ││ │                                    ││",
     "│ ││ #bug #cli                   @ada ││ ││                            @grace ││ │                                    ││",
     "│ │└──────────────────────────────────┘│ │└───────────────────────────────────┘│ │                                    ││",
-    "│ │                                    │ │                                     │ │                                    ││",
     "│ │┌──────────────────────────────────┐│ │                                     │ │                                    ││",
     "│ ││ #2 Draw the board as cards in b… ││ │                                     │ │                                    ││",
     "│ ││ #tui                             ││ │                                     │ │                                    ││",
     "│ │└──────────────────────────────────┘│ │                                     │ │                                    ││",
-    "│ │                                    │ │                                     │ │                                    ││",
     "│ │┌──────────────────────────────────┐│ │                                     │ │                                    ││",
     "│ ││ #3 Plain                         ││ │                                     │ │                                    ││",
     "│ ││                                  ││ │                                     │ │                                    ││",
     "│ │└──────────────────────────────────┘│ │                                     │ │                                    ││",
+    "│ │                                    │ │                                     │ │                                    ││",
+    "│ │                                    │ │                                     │ │                                    ││",
     "│ │                                    │ │                                     │ │                                    ││",
     "│ └────────────────────────────────────┘ └─────────────────────────────────────┘ └────────────────────────────────────┘│",
   ],
@@ -288,12 +293,15 @@ describe("the board's columns", () => {
     expect(frame).not.toContain("Never on the card");
   });
 
-  test("every card is as tall, a blank row apart, with or without tags and assignee", async () => {
+  test("every card is as tall, stacked with no row between, with or without tags and assignee", async () => {
     const loaded = await ticketsProject(SAMPLE);
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
     const frame = setup.captureCharFrame();
     const rows = [1, 2, 3].map((id) => rowOf(frame, `#${id} `));
-    expect(rows).toEqual([rows[0] ?? 0, (rows[0] ?? 0) + 5, (rows[0] ?? 0) + 10]);
+    expect(rows).toEqual([rows[0] ?? 0, (rows[0] ?? 0) + 4, (rows[0] ?? 0) + 8]);
+    // One card's bottom border sits right above the next one's top border.
+    expect(lines(frame)[(rows[1] ?? 0) - 2]).toMatch(/^│ │└─+┘│ │/);
+    expect(lines(frame)[(rows[1] ?? 0) - 1]).toMatch(/^│ │┌─+┐│ │/);
     // The third card has neither: its second line is blank inside its border.
     expect(lines(frame)[(rows[2] ?? 0) + 1]).toMatch(/││ +││ │/);
   });
@@ -327,7 +335,16 @@ describe("the board's columns", () => {
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120 });
     await arrow("down");
     const { colours } = DARK;
+    // Its whole border is focus, though the cards above and below touch it.
     expect(cardLook(setup, 2)).toEqual({ border: colours.focus, background: colours.selection });
+    const frame = setup.captureCharFrame();
+    const row = rowOf(frame, "#2 ");
+    const from = columnOf(lineWith(frame, "#2 "), "#2 ") - 2;
+    for (const edge of [row - 1, row + 2]) {
+      const width = (lines(frame)[edge]?.slice(from).split("│")[0] ?? "").length;
+      const cells = Array.from({ length: width }, (_, at) => cellAt(setup, edge, from + at)?.fg);
+      expect(new Set(cells)).toEqual(new Set([colours.focus]));
+    }
     for (const id of [1, 3, 4]) {
       expect(cardLook(setup, id)).toEqual({
         border: colours.border,
@@ -510,6 +527,30 @@ describe("the board with the mouse", () => {
     expect(opened).toEqual([3]);
   });
 
+  test("a click on a card's border selects that card, not the one it touches", async () => {
+    const loaded = await ticketsProject(spread(3, ["To do"]));
+    const { app } = loaded;
+    const { setup } = await mountTickets(mount, loaded, { width: 120 });
+    const frame = setup.captureCharFrame();
+    const x = columnOf(lineWith(frame, "#1 "), "#1 ");
+    const row = rowOf(frame, "#1 ");
+    // Each card's bottom border, and the next card's top border right below it.
+    const clicks = [
+      { row: row + 2, selects: 1 },
+      { row: row + 3, selects: 2 },
+      { row: row + 7, selects: 3 },
+      { row: row + 6, selects: 2 },
+    ];
+    for (const click of clicks) {
+      await step(setup, () => setup.mockMouse.click(x, click.row));
+      expect({ row: click.row, selected: selectedId(app) }).toEqual({
+        row: click.row,
+        selected: click.selects,
+      });
+    }
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
   test("in the app, a second click on a card opens its detail", async () => {
     const loaded = await ticketsProject(spread(4, BOARD_STATUSES));
     const { app, click } = await mountTickets(mount, loaded, { width: 120 });
@@ -641,8 +682,8 @@ function cardEdges(frame: string, name: string): { tops: number; bottoms: number
 
 describe("the board's scrolling", () => {
   // The column's cards get the terminal's height less 9 rows: the shell's 6 and the panel's 3. A
-  // card takes 5 of them with the blank row below it, the last card 4.
-  const WHOLE_CARDS = { 30: 4, 31: 4, 32: 4, 33: 5, 34: 5 } as const;
+  // card takes 4 of them; the heights leave 1, 2, 3, 0 and 1 rows below the last whole card.
+  const WHOLE_CARDS = { 30: 5, 31: 5, 32: 5, 33: 6, 34: 6 } as const;
   const HEIGHTS = [30, 31, 32, 33, 34] as const;
 
   test.each(HEIGHTS)("at a height of %i only whole cards are drawn", async (height) => {
@@ -669,25 +710,25 @@ describe("the board's scrolling", () => {
     }
   });
 
-  // At a height of 30 the board's columns hold 4 cards; at 50, 8.
+  // At a height of 30 the board's columns hold 5 cards; at 50, 10.
   test("a taller terminal fills every column, the cursor's and the others", async () => {
     const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     await press(END);
     const [shown] = columnsOf(setup.captureCharFrame(), ["To do"]);
-    expect(shown).toEqual(loaded.ids.slice(36));
+    expect(shown).toEqual(loaded.ids.slice(35));
 
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(32));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(30));
     expect(boardCursor(setup)).toBe(40);
   });
 
   test("a taller terminal draws more cards of a column scrolled to its top", async () => {
     const loaded = await ticketsProject(spread(40, ["To do"]));
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
-    expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]).toEqual(loaded.ids.slice(0, 4));
+    expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]).toEqual(loaded.ids.slice(0, 5));
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, 8));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, 10));
     expect(boardCursor(setup)).toBe(1);
   });
 
@@ -698,7 +739,7 @@ describe("the board's scrolling", () => {
     await arrow("right");
     expect(parkedCell(setup)).not.toBeNull();
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(32));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(30));
     expect(parkedCell(setup)).not.toBeNull();
   });
 
@@ -711,7 +752,7 @@ describe("the board's scrolling", () => {
     const frame = await resize(setup, 120, 30);
     expect(boardCursor(setup)).toBe(before);
     const shown = columnsOf(frame, ["To do"])[0] ?? [];
-    expect(shown).toHaveLength(4);
+    expect(shown).toHaveLength(5);
     expect(shown).toContain(before ?? -1);
   });
 
@@ -773,15 +814,15 @@ describe("the board's scrolling", () => {
     const todo = ids.slice(1);
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     const scrolled = await wheel(setup, "To do", "down", 30);
-    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(todo[26]);
+    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(todo[25]);
 
     for (const id of todo.slice(10)) await deleteTicket(handle, id);
     const shrunk = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(shrunk, ["To do"])[0]?.[0]).toBe(todo[6]);
+    expect(columnsOf(shrunk, ["To do"])[0]?.[0]).toBe(todo[5]);
     for (let n = 0; n < 20; n++)
       await createTicket(handle, { title: `More ${n}`, status: "To do" });
     const grown = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(grown, ["To do"])[0]?.[0]).toBe(todo[6]);
+    expect(columnsOf(grown, ["To do"])[0]?.[0]).toBe(todo[5]);
   });
 
   test("a wheel scroll queued before a resize that moves another column is kept", async () => {
@@ -802,7 +843,7 @@ describe("the board's scrolling", () => {
     });
     const after = await step(setup);
     expect(columnsOf(after, ["To do"])[0]?.[0]).toBe(3);
-    expect(columnsOf(after, ["In progress"])[0]?.[0]).toBe(46);
+    expect(columnsOf(after, ["In progress"])[0]?.[0]).toBe(42);
   });
 
   test("a move to the next column after the wheel took the cursor off screen lands on a card shown", async () => {
@@ -815,9 +856,9 @@ describe("the board's scrolling", () => {
     expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(1);
     expect(boardCursor(setup)).toBeNull();
 
-    // The cursor was on the last card shown, so it lands on In progress's fourth.
+    // The cursor was on the last card shown, so it lands on In progress's fifth.
     const frame = await arrow("right");
-    expect(boardCursor(setup)).toBe(8);
+    expect(boardCursor(setup)).toBe(10);
     expect(columnsOf(frame, ["In progress"])[0]?.[0]).toBe(2);
   });
 
