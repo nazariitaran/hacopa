@@ -804,8 +804,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `PlainScreenKind`, every kind but `ticket`, so a detail always names its ticket.
 - Every change that puts the project into the state closes the details of tickets it no longer
   holds, wherever they stand on the stack, with the notice `ticket N was deleted` (`tickets N, M
-  were deleted` for several); the screens around them stay. An error notice that the same change
-  brings, such as a `settings.json` that does not read on a refresh, stays instead. Another project
+  were deleted` for several); the screens around them stay. A notice that the same change
+  brings, such as a delete's own or a `settings.json` that does not read on a refresh, stays
+  instead. Another project
   closes every detail, with no notice.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
@@ -1136,6 +1137,39 @@ bump, run `bun test tests/opentui` and update the notes.
   cursor move within 16 ms and a filter keystroke within 30 ms, key to frame, medians of 100 runs,
   each keystroke to a filter that is not empty.
 
+#### Status change and delete
+
+- Commands, in `src/tui/tickets/ticket-actions.ts`: `tickets.change-status` (`s`) and
+  `tickets.delete` (`delete`, and `backspace`, which the delete key of a Mac keyboard sends) in
+  `page:tickets` act on `shownTicket()`; `ticket.change-status` and `ticket.delete` in
+  `page:ticket`, the same keys, on `detailTicket()`. Each one's `available` check is false, and its
+  run returns `false`, while there is no such ticket in the state. In the table's filter field the
+  keys are typed, since the page layer is off there.
+- The status picker is `choose()`: the statuses in order, each with its category's icon, the
+  current one under the cursor and marked `(current)`. The app state's
+  `changeTicketStatus(id, status)` looks at the ticket when its turn in the queue comes, so changes
+  sent in a row each see the one before. It writes nothing for the status the ticket is in, even in
+  a read-only state, and nothing for a ticket the state does not hold, since it has no etag to
+  check. Another status is one service `updateTicket` with the etag the state holds, the returned
+  record put in the state and the notice `ticket 7 is now in Done`. On `conflict` it reads the
+  ticket again, keeps its status, shows an error notice and logs `tui.error`.
+- The delete dialog is `confirm()` with a `Delete` button: `Delete ticket 7, Fix the login?`, then
+  the tickets of the state that depend on it, `#id title`, each cut to the dialog's width, at most
+  `DEPENDENTS_SHOWN` and then `and N more`. `deleteTicket(id)` is one service `deleteTicket`, then
+  `listTickets`, since the service names the changed tickets by id only. The change closes every
+  detail of the ticket, and of any ticket the read found gone, and its notice is the delete's own:
+  `ticket 7 deleted; 2 tickets lost a dependency`, or `ticket 7 deleted`.
+- Selection after either (`selectionAfterChange()` in `src/tui/state/ticket-selection.ts`, pure):
+  the ticket acted on stays selected while the view on show lists it, so the board's cursor follows
+  it to its new column. When it leaves that view's list, the selection goes to the next ticket of
+  the list as the view showed it (`viewOrder()`: the board column by column, the table's rows, the
+  backlog in rank order), else the previous one, else none. A ticket the view did not list, such
+  as a backlog ticket deleted from its detail over the board, hands on in rank order. Both actions pass that selection to `write()` with the
+  state change, so a view never draws the in-between one.
+- Tests: `tests/tui/tickets/status-and-delete.test.tsx` from the three views and the detail, against
+  the CLI and the database file's hash; `tests/tui/state/ticket-status-delete.test.ts` the actions
+  without a renderer; `tests/tui/state/ticket-selection.test.ts` the rule.
+
 ### The ticket detail
 
 - `src/tui/tickets/ticket-detail.tsx`, the page `ticket` (layer `page:ticket`), shows the ticket
@@ -1159,8 +1193,8 @@ bump, run `bun test tests/opentui` and update the notes.
   `TICKET_DETAILS` (`detail-commands.ts`), a `Controls` tied to its box. `detailTicket(app)` gives
   the ticket of the detail on top, for commands that act on it.
 - `ticket.edit` (`e`) opens the ticket form on the detail's ticket; see "The ticket form".
-  `ticket.change-status` (`s`) and `ticket.delete` (`delete`, and `backspace`, which the delete key
-  of a Mac keyboard sends) show an info notice that they are not available yet, and return `true`.
+  `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`) act on the detail's
+  ticket; see "Status change and delete".
 - Tests: `tests/tui/tickets/ticket-detail.test.tsx` through `mountTickets()`, with outside changes
   from `runElsewhere()`; `tests/tui/state/ticket-details.test.ts` covers the stack without a
   renderer; `tests/tui/widgets/scroll-text.test.tsx` the widget.
