@@ -513,7 +513,8 @@ bump, run `bun test tests/opentui` and update the notes.
   platform and command-key support a test can set. A default or user key `mod+<letter>` is also bound to
   `ctrl+<letter>` (`shift+mod+k` with `shift+ctrl+k`); a key that already has `ctrl` gets none.
 - The keymap is the registry: `keymap.getCommandEntries()` lists the registered commands with their
-  bindings, and help, the footer and the palette read it.
+  bindings, and help, the footer and the palette read it. `useCommandRegistry()` in `layers.tsx`
+  gives every command with the keys the user's bindings leave it, mounted or not.
 - Rebinding: `keyBindings` in `settings.json` replaces a command's default keys. A key string must be
   one key (`cmd+q` and `esc` are not; the parser would read them as letters typed in turn). An
   unknown id, a string that is not one key, or a key that another command of the same layer has
@@ -531,6 +532,9 @@ bump, run `bun test tests/opentui` and update the notes.
   on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
   first; `stack` outranks only `global`.
 - `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
+- `app.settings` (global, `,`): pushes the settings page, unless it is on top already. It and
+  `settings.next` and `settings.previous` are `SETTINGS_COMMANDS` in `src/tui/settings/commands.ts`;
+  see "The settings screen".
 - `selection.copy` (layer `page:selection`, `mod+c`): copies the screen's selection, and is active
   only while there is one, so `ctrl+c` copies then and quits otherwise. Its run returns `false` when
   the selection is empty, and the key goes on to `app.quit`.
@@ -635,9 +639,15 @@ bump, run `bun test tests/opentui` and update the notes.
   counting as its kind's empty value (`""`, or `false` for a checkbox); a form opened again on other values, as after a reload, gets a
   new `key`. A
   field's message goes once the field changes and shows again after the next submit if the caller
-  still gives it; an empty message is none. Focus moves to the first field with a message when the
+  still gives it, or at once when the caller gives the field another message; an empty message is
+  none. Focus moves to the first field with a message when the
   messages say something new (compared by field key and text, so a field that comes or goes moves
   nothing) and when the first messages after a submit arrive, the same ones included.
+- A form that is one part of a page: `onFieldLeave(key)` reports focus leaving a field, by a key, a
+  click on another field or the form losing focus; with `onPassFocus(step)`, `tab` on the last stop
+  and `shift+tab` on the first hand focus to the caller instead of wrapping; `entry` (1 or -1) puts
+  focus on the first or the last stop when the form takes it again, and unset it keeps the stop it
+  had or the one a click chose.
 - `Dialog` (`dialog.tsx`): a box with a title, a body (wrapping `Text`), optional content and any
   number of buttons in a row, centred in its area on `surface` with a `focus` border. Its keys are a
   `focus-within` layer, `field:dialog`: `dialog.next` (`tab`, `right`) and `dialog.previous`
@@ -707,7 +717,9 @@ bump, run `bun test tests/opentui` and update the notes.
   last), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
   `error` for a failed or refused action and a settings or theme problem, else `info`), `readOnly`,
   and the look: `theme`
-  (the project's theme, else the user's, else dark) and `icons` (the user's icon set). A later slice is a
+  (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
+  the user settings the look was read from (the defaults when `settings.json` does not read), and
+  `settingsFile` the full path of `settings.json`. A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
@@ -735,6 +747,12 @@ bump, run `bun test tests/opentui` and update the notes.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
   shows its message and logs its `code`; any other error shows a notice that points to the log file
   and logs only its name and frames. A write that fails or is refused returns `undefined`.
+- The settings writes are the exception: `setUserSetting(key, value)` (`undefined` clears the key),
+  `setProjectSetting(change)` and `setStartingStatus(name)` resolve to the refusal's message, which
+  the settings screen shows under its field, or to undefined once saved. A refusal is logged as
+  `tui.error` and leaves the notice alone, except that a stamp mismatch turns the state read-only
+  as any write's does. Each puts the result into the state and reads the look again, so a theme or
+  icon change applies at once.
 - `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
   project service, loads the working directory's project when one resolves and shows an open error as
   the notice. No project leaves the state empty. The log names the project from its resolution, and
@@ -788,6 +806,30 @@ bump, run `bun test tests/opentui` and update the notes.
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
 
+### The settings screen
+
+- `src/tui/settings/`: the page of the kind `settings` (layer `page:settings`, no header tab), which
+  `app.settings` pushes over the page on show, so `escape` goes back to it. Two tabs, User and
+  Project, each a `Form` of the fields `userFields()` and `projectFields()` in `fields.ts` give.
+- User: theme, icons, your name, log level and the editing key family, whose label says it takes
+  effect at the next start (`EditingKeysProvider` reads it once). Then the path of `settings.json`
+  and a `Table` of every command with its id and keys from the registry (`bindingRows()`), as
+  `keyBindings` takes them; a binding is changed by editing that file. `agentIntegration` is not
+  shown.
+- Project: the name, the startup page, the theme with "none" first, which clears the override, and
+  the status new tickets start in. With no project open the tab says so and has no fields.
+- Each field saves on its own through the app state: a select when an option is chosen, a text field
+  on `enter` or when focus leaves it with a changed value, and before a click on a tab unmounts it.
+  An empty "your name" clears it. A refused value stays in the field with the message under it, and
+  nothing is written. There is no save button, and nothing about the screen is stored.
+- Focus walks the page's parts in order, `tab` forward and `shift+tab` back, wrapping: the tab row,
+  the form, and on the User tab the key bindings (`partsOf()`). The form hands focus on at its ends
+  (`onPassFocus`) and is entered on its first or last field by direction; on the tab row and the
+  table, `settings.next` (`tab`) and `settings.previous` (`shift+tab`) move it. `left` and `right`
+  switch tabs on the tab row. `escape` goes back from anywhere, the form's included (`form.cancel`);
+  a typed value not yet saved is dropped.
+- Tests: `tests/tui/settings/settings-screen.test.tsx`, through `mountApp()` with `followLook`.
+
 ### TUI tests
 
 - A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
@@ -802,7 +844,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry and
   the providers as `runTui()` wires them, with a `settings.json` of the test's own, host overrides
   (platform, command-key support), extra commands, a screen set, an app state of the test's own, a
-  memory clipboard, the editing key family (mac unless given) and children; `ran` records quit and
+  memory clipboard, the editing key family (mac unless given), `followLook` for a look that follows
+  the app state as in the app (dark and fixed otherwise) and children; `ran` records quit and
   refresh, and `clipboard` is the clipboard the commands use. `tests/tui/editing/fields.tsx` mounts
   one focused field with a family; `settle()` lets a copy or paste finish.
 - `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
