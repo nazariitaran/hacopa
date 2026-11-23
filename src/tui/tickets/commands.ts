@@ -1,16 +1,9 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
-import { cursorTicket, stepView, type TicketView, viewTickets } from "../state/tickets.ts";
+import { stepView, type TicketView } from "../state/tickets.ts";
+import { shownTicket } from "./shown.ts";
 
 export const TICKETS_LAYER = "page:tickets" satisfies LayerId;
-
-/** The ticket the view on show has under its cursor, which is the selection once the user moves. */
-export function shownTicket(app: AppStore): number | undefined {
-  const { project, ticketsPage } = app.getState();
-  if (project === null) return undefined;
-  const list = viewTickets(ticketsPage.view, project.tickets);
-  return cursorTicket(list, project.tickets, ticketsPage.selected);
-}
 
 /** Opens a ticket: selects it and says the detail is not there yet. */
 export function openTicket(app: AppStore, id: number): void {

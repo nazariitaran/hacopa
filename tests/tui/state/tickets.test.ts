@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   STATUS_CATEGORIES,
   type StatusCategory,
@@ -90,6 +90,13 @@ describe("selectors", () => {
     expect(ticketsByStatus([], STATUSES).every((group) => group.tickets.length === 0)).toBe(true);
   });
 
+  test("by status and the counts match a status name in another case", () => {
+    const shouted = [ticket(1, "TODO"), ticket(2, "in PROGRESS"), ticket(3, "Todo")];
+    const groups = ticketsByStatus(shouted, STATUSES);
+    expect(groups.map((group) => ids(group.tickets))).toEqual([[], [1, 3], [2], [], []]);
+    expect([...countsByStatus(shouted, STATUSES).values()]).toEqual([0, 2, 1, 0, 0]);
+  });
+
   test("counts per status, by status id, and per category", () => {
     expect([...countsByStatus(TICKETS, STATUSES)]).toEqual([
       [1, 2],
@@ -135,6 +142,17 @@ describe("a view's cursor", () => {
     expect(cursorTicket(board, TICKETS, 7)).toBe(3);
     expect(cursorTicket(backlog, TICKETS, 5)).toBe(2);
     expect(cursorTicket(backlog, TICKETS, 3)).toBe(7);
+  });
+
+  test("on the selected ticket whatever the list's order; else the next in rank order", () => {
+    const reversed = [...board].reverse();
+    expect(cursorTicket(reversed, TICKETS, 9)).toBe(9);
+    expect(cursorTicket(reversed, TICKETS, 2)).toBe(9);
+    expect(cursorTicket(reversed, TICKETS, 7)).toBe(3);
+    const backwards = [...backlog].reverse();
+    expect(cursorTicket(backwards, TICKETS, 7)).toBe(7);
+    expect(cursorTicket(backwards, TICKETS, 3)).toBe(7);
+    expect(cursorTicket(backwards, TICKETS, 5)).toBe(2);
   });
 
   test("with no selection, or one that is no ticket, is on the first; an empty list has none", () => {
@@ -250,7 +268,7 @@ describe("on the 4,000-ticket fixture", () => {
 });
 
 describe("the Tickets page's part of the state", () => {
-  afterAll(closeHandles);
+  afterEach(closeHandles);
 
   test("a load of the open project keeps the view and the selection; another project starts afresh", async () => {
     const { app, handle } = await loadedApp(3);

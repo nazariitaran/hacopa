@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { RunContext } from "../../../src/tui/commands/registry.ts";
+import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
+import { viewTickets } from "../../../src/tui/state/tickets.ts";
+import { TICKETS_COMMANDS } from "../../../src/tui/tickets/commands.ts";
+import { useShownTicket } from "../../../src/tui/tickets/shown.ts";
+import {
+  TicketsPageOf,
+  type TicketViewDefinitions,
+} from "../../../src/tui/tickets/tickets-page.tsx";
+import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
+import { ViewPlaceholder } from "../../../src/tui/tickets/view-placeholder.tsx";
+import { Button } from "../../../src/tui/widgets/button.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
@@ -32,19 +44,70 @@ function viewLine(frame: string): string {
   return lineWith(frame, " tickets; selected: ");
 }
 
+/** Runs `tickets.open` as a key would, with no key. */
+function runOpen(app: ReturnType<typeof createAppStore>): unknown {
+  const open = TICKETS_COMMANDS.find((spec) => spec.id === "tickets.open");
+  return open?.run({ app: () => app } as unknown as RunContext);
+}
+
+/** Every ticket, the last in rank order first: its cursor is not on the first of `viewTickets`. */
+function ReversedView(props: TicketViewProps) {
+  const list = [...viewTickets("table", props.tickets)].reverse();
+  return <ViewPlaceholder {...props} name="Reversed" list={list} />;
+}
+
+/** A view with tickets but no cursor on any, as a board with an empty column focused. */
+function NoCursorView(_: TicketViewProps) {
+  useShownTicket(() => null);
+  return <box />;
+}
+
+/** A view that opens the last ticket in rank order through a button of its own. */
+function OpenLastView(props: TicketViewProps) {
+  useShownTicket(() => null);
+  const last = props.tickets.at(-1)?.id;
+  return (
+    <box flexDirection="row" height={1}>
+      <Button
+        label="Open last"
+        onPress={() => {
+          if (last !== undefined) props.onOpen(last);
+        }}
+      />
+    </box>
+  );
+}
+
+const TEST_VIEWS: TicketViewDefinitions = {
+  board: { label: "Board", View: NoCursorView },
+  table: { label: "Table", View: ReversedView },
+  backlog: { label: "Backlog", View: OpenLastView },
+};
+
+/** The app's screens with the Tickets page over the test's views. */
+const TEST_SCREENS: ScreenSet = {
+  ...APP_SCREENS,
+  tickets: { ...APP_SCREENS.tickets, Component: () => <TicketsPageOf views={TEST_VIEWS} /> },
+};
+
 describe("the Tickets page", () => {
   test("the startup page board opens it on the Board view, its views as tabs", async () => {
     const loaded = await ticketsProject(MIXED);
     const { fixture, log } = loaded;
     const app = createAppStore({ log, env: fixture.env });
-    expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(true);
-    const { setup } = await mountApp(mount, { app, followLook: true });
-    const frame = setup.captureCharFrame();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
-    expect(viewOf(app)).toBe("board");
-    expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
-    expect(viewLine(frame)).toContain("Board: 4 tickets; selected: none");
-    await app.getState().project?.handle.close();
+    try {
+      expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(
+        true,
+      );
+      const { setup } = await mountApp(mount, { app, followLook: true });
+      const frame = setup.captureCharFrame();
+      expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+      expect(viewOf(app)).toBe("board");
+      expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
+      expect(viewLine(frame)).toContain("Board: 4 tickets; selected: none");
+    } finally {
+      await app.getState().project?.handle.close();
+    }
   });
 
   test("the views switch by command: 1, 2 and 3, and ] and [ in turn, wrapping", async () => {
@@ -79,6 +142,18 @@ describe("the Tickets page", () => {
     expect(viewLine(await click("Backlog"))).toContain("Backlog: 2 tickets");
     expect(viewLine(await click("Board"))).toContain("Board: 4 tickets");
     expect(viewOf(loaded.app)).toBe("board");
+  });
+
+  test("after a click on a tab, down moves the view's cursor and right does not switch views", async () => {
+    const loaded = await ticketsProject(MIXED);
+    const { app, ids } = loaded;
+    const { click, arrow } = await mountTickets(mount, loaded);
+    await click("Table");
+    const frame = await arrow("down");
+    expect(selectedId(app)).toBe(ids[1] ?? -1);
+    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
+    await arrow("right");
+    expect(viewOf(app)).toBe("table");
   });
 
   test("help and the palette list its commands", async () => {
@@ -142,7 +217,10 @@ describe("the selection", () => {
     await arrow("down");
     await click("Docs");
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
-    await press("2");
+    // The page's keys are off while Docs is on show.
+    await press("3");
+    await press("]");
+    expect(viewOf(app)).toBe("table");
     const frame = await click("Tickets");
     expect(viewOf(app)).toBe("table");
     expect(selectedId(app)).toBe(ids[1] ?? -1);
@@ -180,6 +258,32 @@ describe("the selection", () => {
     expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
   });
 
+  test("a view whose list holds no ticket at or after the selection puts its cursor on its last", async () => {
+    const loaded = await ticketsProject(spread(3, ["Todo", "Done", "Backlog"]));
+    const { app, ids } = loaded;
+    const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
+    await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
+    const frame = await press("1");
+    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+  });
+
+  test("another process deletes the only ticket: after a refresh nothing is selected or opens", async () => {
+    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const { app, ids } = loaded;
+    const { enter, refresh } = await mountTickets(mount, loaded, { view: "table" });
+    await enter();
+    expect(selectedId(app)).toBe(ids[0] ?? -1);
+    await runElsewhere(loaded, ["ticket", "delete", String(ids[0])]);
+    const frame = await refresh();
+    expect(selectedId(app)).toBeNull();
+    expect(viewLine(frame)).toContain("Table: 0 tickets; selected: none");
+    expect(frame).toContain("No tickets");
+    expect(runOpen(app)).toBe(false);
+    await enter();
+    expect(app.getState().notice).toBeNull();
+  });
+
   test("a refresh after another process moves the selected ticket keeps it selected", async () => {
     const loaded = await ticketsProject(spread(4, BOARD_STATUSES));
     const { app, ids } = loaded;
@@ -207,17 +311,58 @@ describe("open", () => {
     expect(app.getState().screens).toHaveLength(1);
   });
 
-  test("a view with no tickets has nothing to open: the command is left out of the palette", async () => {
+  test("a view with no tickets has nothing to open: enter does nothing, and help and the palette leave it out", async () => {
     const loaded = await ticketsProject(spread(2, ["Todo"]));
     const { app } = loaded;
-    const { enter, press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
+    const { enter, press, pressEscape, setup } = await mountTickets(mount, loaded, {
+      view: "backlog",
+      height: 60,
+    });
     const frame = await enter();
     expect(frame).toContain("No tickets");
     expect(app.getState().notice).toBeNull();
     expect(selectedId(app)).toBeNull();
-    await press("?");
-    const help = setup.captureCharFrame();
+    const help = await press("?");
     expect(help).toContain("Backlog view");
     expect(help).not.toContain("Open ticket");
+    await pressEscape();
+    await press("k", { ctrl: true });
+    const palette = await step(setup, () => setup.mockInput.typeText("ticket"));
+    expect(palette).toContain("Commands");
+    expect(palette).not.toContain("Open ticket");
+  });
+
+  test("enter opens the ticket the view reports under its cursor, not the first of its list", async () => {
+    const loaded = await ticketsProject(spread(3, BOARD_STATUSES));
+    const { app, ids } = loaded;
+    const { enter } = await mountTickets(mount, loaded, { view: "table", screens: TEST_SCREENS });
+    const frame = await enter();
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    expect(frame).toContain(`ticket ${ids[2]} is selected`);
+  });
+
+  test("a view that reports no ticket under its cursor has nothing to open", async () => {
+    const loaded = await ticketsProject(spread(3, BOARD_STATUSES));
+    const { app } = loaded;
+    const { enter, press } = await mountTickets(mount, loaded, {
+      screens: TEST_SCREENS,
+      height: 60,
+    });
+    await enter();
+    expect(app.getState().notice).toBeNull();
+    expect(runOpen(app)).toBe(false);
+    expect(await press("?")).not.toContain("Open ticket");
+  });
+
+  test("a view opens a ticket of its own choice through onOpen", async () => {
+    const loaded = await ticketsProject(spread(3, BOARD_STATUSES));
+    const { app, ids } = loaded;
+    const { click } = await mountTickets(mount, loaded, {
+      view: "backlog",
+      screens: TEST_SCREENS,
+    });
+    const frame = await click("Open last");
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    expect(frame).toContain(`ticket ${ids[2]} is selected`);
   });
 });

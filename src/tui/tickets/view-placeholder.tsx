@@ -3,6 +3,7 @@ import { cursorTicket, rankPositions } from "../state/tickets.ts";
 import { useColours } from "../theme.tsx";
 import { List } from "../widgets/list.tsx";
 import { Line } from "../widgets/text.tsx";
+import { useShownTicket } from "./shown.ts";
 import type { TicketViewProps } from "./view.ts";
 
 function ticketCount(count: number): string {
@@ -15,6 +16,8 @@ export function ViewPlaceholder(
 ) {
   const { name, list, tickets, selected, onSelect } = props;
   const colours = useColours();
+  const cursor = cursorTicket(list, tickets, selected);
+  useShownTicket(() => cursor ?? null);
   const at = selected === null ? undefined : rankPositions(tickets).get(selected);
   const chosen = at === undefined ? undefined : tickets[at];
   const summary = chosen === undefined ? "none" : `#${chosen.id} ${chosen.title}`;
@@ -27,7 +30,7 @@ export function ViewPlaceholder(
         items={list}
         itemKey={(ticket) => ticket.id}
         label={(ticket) => `#${ticket.id} ${ticket.title} (${ticket.status})`}
-        cursor={cursorTicket(list, tickets, selected)}
+        cursor={cursor}
         onCursorChange={(key) => onSelect(Number(key))}
         empty="No tickets"
         focused={props.focused}

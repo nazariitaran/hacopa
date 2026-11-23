@@ -124,22 +124,28 @@ export function rankPositions(tickets: readonly TicketRecord[]): ReadonlyMap<num
 }
 
 /**
- * The ticket a view's list shows under its cursor: the selected one when the list holds it, else
- * the list's first ticket at or after it in rank order, else the list's last; with no selection,
- * the first. Undefined for an empty list.
+ * The ticket a view's list shows under its cursor: the selected one when the list holds it, in
+ * whatever order the list is. Else the fallback reads rank order, not the list's: the list's ticket
+ * that comes next at or after the selected one in rank order, else the list's last in rank order.
+ * With no selection, or one that is no ticket, the list's first. Undefined for an empty list.
  */
 export function cursorTicket(
   list: readonly TicketRecord[],
   tickets: readonly TicketRecord[],
   selected: number | null,
 ): number | undefined {
+  if (selected !== null && list.some((ticket) => ticket.id === selected)) return selected;
   const ranks = rankPositions(tickets);
   const place = selected === null ? undefined : ranks.get(selected);
   if (place === undefined) return list[0]?.id;
+  let next: { id: number; rank: number } | undefined;
+  let last: { id: number; rank: number } | undefined;
   for (const ticket of list) {
-    if ((ranks.get(ticket.id) ?? -1) >= place) return ticket.id;
+    const rank = ranks.get(ticket.id) ?? -1;
+    if (rank >= place && (next === undefined || rank < next.rank)) next = { id: ticket.id, rank };
+    if (last === undefined || rank > last.rank) last = { id: ticket.id, rank };
   }
-  return list.at(-1)?.id;
+  return (next ?? last)?.id;
 }
 
 /**

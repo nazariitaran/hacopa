@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
+import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
@@ -102,12 +103,13 @@ export async function until(setup: Mounted, check: () => boolean): Promise<strin
 
 /**
  * The app over the Tickets page of the loaded project, as `runTui()` draws it, on `view` (Board
- * unless given), with key, click and refresh helpers.
+ * unless given), with key, click and refresh helpers. `screens` replaces the app's screen set, as
+ * for a Tickets page over views of the test's own (`TicketsPageOf`).
  */
 export async function mountTickets(
   mount: Mount,
   loaded: LoadedApp,
-  options: { view?: TicketView; width?: number; height?: number } = {},
+  options: { view?: TicketView; width?: number; height?: number; screens?: ScreenSet } = {},
 ) {
   const { app } = loaded;
   const clock = new ManualClock();
@@ -117,6 +119,7 @@ export async function mountTickets(
     app,
     followLook: true,
     renderer: { clock, width: options.width ?? 100, height: options.height ?? 30 },
+    ...(options.screens === undefined ? {} : { screens: options.screens }),
   });
   const { setup } = harness;
   type PressKey = typeof setup.mockInput.pressKey;

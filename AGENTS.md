@@ -921,32 +921,41 @@ bump, run `bun test tests/opentui` and update the notes.
   still there, else the previous one, else none (`selectionAfter()`).
 - Each view is one file, `board-view.tsx`, `table-view.tsx` and `backlog-view.tsx`, taking
   `TicketViewProps` (`view.ts`): every ticket in rank order, the statuses, `selected`, `onSelect`,
-  `focused`, `onFocusRequest` and `active`. The view is the page's one part that takes focus, so it
-  has it while the page is on top, and the tab row never does. A view draws its own list from the
-  selectors and calls `onSelect` when the user moves its cursor. Until a view is built it is a
+  `onOpen` (what `tickets.open` runs, for a way of opening of the view's own, such as a second
+  click), `focused`, `onFocusRequest` and `active`. The view is the page's one part that takes focus,
+  so it has it while the page is on top, and the tab row never does. A view draws its own list from
+  the selectors and calls `onSelect` when the user moves its cursor. Until a view is built it is a
   `ViewPlaceholder`: a line with its name, its count and the selected ticket over a `List` of its
   tickets.
+- Every view reports the ticket under its cursor, or `null` for none, with
+  `useShownTicket(() => id | null)` (`src/tui/tickets/shown.ts`), called once per render; only the
+  view knows its order, its filter and which of its parts holds the cursor. The report is kept per
+  app and Tickets page screen, and `shownTicket(app)` reads it for the top Tickets page: every
+  command that acts on "the ticket under the cursor", and its `available` check, goes through it.
+- `TicketsPageOf({ views })` draws the page over other views (`TicketViewDefinitions`); `TicketsPage`
+  is it over `TICKET_VIEW_DEFINITIONS`. Tests use it to put views of their own on the page.
 - A view's list holds what `viewTickets(view, tickets)` gives: the board every ticket outside the
   backlog category, the backlog the tickets in it, the table all of them. Its cursor is
-  `cursorTicket(list, tickets, selected)`: the selected ticket when the list holds it, else the
-  list's first ticket at or after it in rank order, else its last; with no selection, its first. A
-  view whose list does not hold the selection leaves it alone until the user moves.
+  `cursorTicket(list, tickets, selected)`: the selected ticket when the list holds it, in whatever
+  order the list is; else, reading rank order and not the list's, the list's ticket next at or after
+  it, else the list's last in rank order; with no selection, the list's first. A view whose list does
+  not hold the selection leaves it alone until the user moves.
 - The selectors in `src/tui/state/tickets.ts` are pure and keep rank order: `ticketsOfStatus`,
   `ticketsOfCategory`, `ticketsByStatus` (a group per status, in status order), `countsByStatus` (by
   status id), `countsByCategory`, `viewTickets` and `rankPositions`, the last two kept per tickets
   array, which the state replaces on every change. Names match with `foldName`.
 - `tickets.next-view` and `tickets.previous-view` step through the views and wrap; `1`, `2` and `3`
   go to a view; a click on a view's tab shows it. `tickets.open` acts on the ticket the view on
-  show has under its cursor (`shownTicket()`): it selects it and the notice says the ticket detail
-  is not available yet (`openTicket()`). With no ticket in the view it returns `false` and its
-  `available` check is false.
+  show reports under its cursor (`shownTicket()`): it selects it and the notice says the ticket
+  detail is not available yet (`openTicket()`). With none it returns `false` and its `available`
+  check is false.
 - Tests: `tests/tui/state/tickets.test.ts` runs the selectors with no renderer, on records of its own
   and on the 4,000-ticket fixture; `tickets-load-speed.test.ts` times `load()` of the fixture with
   2,000 dependencies into a new state, within 50 ms, the median of 100 runs.
   `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets)` (a project
   `demo` holding exactly the tickets given, created through the service in rank order, loaded into
   a state), `spread(count, statuses)`, `mountTickets()` (the app over the Tickets page on a view,
-  with key, click and refresh helpers), `selectedId()`, `selectedTicket()`, `viewOf()`,
+  with key, click and refresh helpers, and a screen set of the test's own), `selectedId()`, `selectedTicket()`, `viewOf()`,
   `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
   `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.
   `tests/tui/tickets/tickets-page.test.tsx` covers the page.

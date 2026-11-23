@@ -2,7 +2,10 @@ import type { ReactiveMatcher } from "@opentui/keymap";
 import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 
-/** What the Tickets page gives each of its views. */
+/**
+ * What the Tickets page gives each of its views. A view also reports the ticket under its cursor
+ * with `useShownTicket()`, which the page's commands act on.
+ */
 export interface TicketViewProps {
   /** Every ticket of the open project, in rank order. */
   readonly tickets: readonly TicketRecord[];
@@ -16,6 +19,8 @@ export interface TicketViewProps {
   readonly selected: number | null;
   /** Makes the ticket the selection, when the user moves the cursor or clicks a ticket. */
   readonly onSelect: (id: number) => void;
+  /** Opens the ticket, as `tickets.open` does, for a way of opening of the view's own. */
+  readonly onOpen: (id: number) => void;
   /** Whether the view holds focus; it owns which of its parts has it. */
   readonly focused: boolean;
   /** A click in the view asks the page for focus. */
