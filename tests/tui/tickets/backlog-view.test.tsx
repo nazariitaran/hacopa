@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { placeInList, type TicketMove } from "../../../src/tui/state/ticket-moves.ts";
 import { viewTickets } from "../../../src/tui/state/tickets.ts";
 import { BACKLOG_EMPTY } from "../../../src/tui/tickets/backlog-view.tsx";
 import { generator } from "../../fixtures/tickets.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash } from "../state/helpers.ts";
+import { closeHandles, databaseHash, stampDatabase } from "../state/helpers.ts";
 import { lines, lineWith } from "../widgets/helpers.tsx";
 import {
   cliJson,
@@ -79,7 +80,9 @@ async function backlogPage(tickets: readonly NewTicket[], options = {}) {
     await page.press(KEYS[to].key, { shift: true });
     return until(page.setup, () => loaded.app.getState().project?.tickets !== before);
   };
-  return { ...loaded, ...page, move };
+  /** Draws a frame once every service call sent so far has run: a move of no ticket queues last. */
+  const settled = () => step(page.setup, () => loaded.app.actions.moveTicket(-1, "up"));
+  return { ...loaded, ...page, move, settled };
 }
 
 describe("the backlog view", () => {
@@ -217,6 +220,12 @@ describe("the backlog view", () => {
     expect(await cliBacklog(loaded)).toEqual(expected);
     expect(selectedId(app)).toBe(chosen);
     expect(cursorRow(frame)).toContain("Ticket 3");
+
+    const after = await loaded.move("bottom");
+    const moved = [6, 0, 3, 5, 2].map((at) => ids[at] ?? -1);
+    expect(listedIds(after, ids)).toEqual(moved);
+    expect(await cliBacklog(loaded)).toEqual(moved);
+    expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
   });
 
   test("a move the service refuses shows why and leaves the list as it was", async () => {
@@ -229,5 +238,141 @@ describe("the backlog view", () => {
     expect(app.getState().noticeKind).toBe("error");
     expect(frame).toContain(`ticket ${ids[2]} does not exist`);
     expect(backlogOrder(app)).toEqual(before);
+  });
+
+  test("an opposite move sent at once after a move from the top is not dropped", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, setup, settled } = loaded;
+    const start = backlogOrder(app);
+    await step(setup, () => {
+      setup.mockInput.pressArrow("down", { shift: true });
+      setup.mockInput.pressArrow("up", { shift: true });
+    });
+    await settled();
+    expect(backlogOrder(app)).toEqual(start);
+    expect(await cliBacklog(loaded)).toEqual(start);
+    expect(selectedId(app)).toBe(ids[0] ?? -1);
+  });
+
+  test("an opposite move sent at once after a move from the bottom is not dropped", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, press, setup, settled } = loaded;
+    await press("END");
+    const start = backlogOrder(app);
+    await step(setup, () => {
+      setup.mockInput.pressArrow("up", { shift: true });
+      setup.mockInput.pressArrow("down", { shift: true });
+    });
+    await settled();
+    expect(backlogOrder(app)).toEqual(start);
+    expect(await cliBacklog(loaded)).toEqual(start);
+    expect(selectedId(app)).toBe(ids[6] ?? -1);
+  });
+
+  test("a move with nothing to do changes no state", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, setup } = loaded;
+    await step(setup, () => app.actions.selectTicket(ids[0] ?? -1));
+    let changes = 0;
+    const stop = app.subscribe(() => changes++);
+    const result = await app.actions.moveTicket(ids[0] ?? -1, "up", (tickets) =>
+      viewTickets("backlog", tickets),
+    );
+    stop();
+    expect(result?.id).toBe(ids[0] ?? -1);
+    expect(changes).toBe(0);
+  });
+
+  test("read-only, a move is refused and the selection stays; one with nothing to do shows no notice", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, press, setup } = loaded;
+    // Ticket 2 is in Todo: the backlog's cursor is on Ticket 3.
+    await step(setup, () => app.actions.selectTicket(ids[1] ?? -1));
+    stampDatabase(loaded.fixture.databasePath, SCHEMA_VERSION + 1);
+    await press("ARROW_DOWN", { shift: true });
+    await until(setup, () => app.getState().readOnly);
+    expect(selectedId(app)).toBe(ids[1] ?? -1);
+    expect(backlogOrder(app)).toEqual([0, 2, 3, 5, 6].map((at) => ids[at] ?? -1));
+
+    await step(setup, () => app.actions.clearNotice());
+    const result = await app.actions.moveTicket(ids[0] ?? -1, "top", (tickets) =>
+      viewTickets("backlog", tickets),
+    );
+    expect(result?.id).toBe(ids[0] ?? -1);
+    expect(app.getState().notice).toBeNull();
+  });
+
+  test("a move refused for an anchor deleted elsewhere leaves the selection outside the backlog alone", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, press, setup } = loaded;
+    await step(setup, () => app.actions.selectTicket(ids[1] ?? -1));
+    await runElsewhere(loaded, ["ticket", "delete", String(ids[3])]);
+    await press("ARROW_DOWN", { shift: true });
+    await until(setup, () => app.getState().notice !== null);
+    expect(app.getState().noticeKind).toBe("error");
+    expect(selectedId(app)).toBe(ids[1] ?? -1);
+  });
+
+  test("a move reads no tickets again: a title changed elsewhere stays old, the order is new", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, move } = loaded;
+    await runElsewhere(loaded, ["ticket", "update", String(ids[5]), "--title", "Renamed"]);
+    await move("down");
+    const expected = [2, 0, 3, 5, 6].map((at) => ids[at] ?? -1);
+    expect(backlogOrder(app)).toEqual(expected);
+    expect(await cliBacklog(loaded)).toEqual(expected);
+    const held = app.getState().project?.tickets.find((each) => each.id === ids[5]);
+    expect(held?.title).toBe("Ticket 6");
+  });
+
+  test("down then enter before a frame opens the ticket the cursor moved to", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, setup } = loaded;
+    await step(setup, () => {
+      setup.mockInput.pressArrow("down");
+      setup.mockInput.pressEnter();
+    });
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    expect(app.getState().notice).toBe(
+      `ticket ${ids[2]} is selected; the ticket detail is not available yet`,
+    );
+  });
+
+  test("enter opens the ticket under the cursor; on an empty backlog it does nothing", async () => {
+    const loaded = await backlogPage(MIXED);
+    await loaded.arrow("down");
+    const frame = await loaded.enter();
+    expect(frame).toContain(`ticket ${loaded.ids[2]} is selected`);
+
+    const empty = await backlogPage(spread(2, ["Todo"]));
+    await empty.enter();
+    expect(empty.app.getState().notice).toBeNull();
+    expect(selectedId(empty.app)).toBeNull();
+  });
+
+  test("a backlog of one ticket: no move writes anything", async () => {
+    const loaded = await backlogPage(spread(3, ["Todo", "Backlog", "Done"]));
+    const { app, ids, press, settled } = loaded;
+    const path = loaded.fixture.databasePath;
+    const hash = databaseHash(path);
+    const before = app.getState().project;
+    for (const to of ["up", "down", "top", "bottom"] as const) {
+      await press(KEYS[to].key, { shift: true });
+    }
+    await settled();
+    expect(databaseHash(path)).toBe(hash);
+    expect(app.getState().project).toBe(before);
+    expect(listedIds(await settled(), ids)).toEqual([ids[1] ?? -1]);
+  });
+
+  test("a ticket moved out of Backlog elsewhere: the move places it by rank, with no crash", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, move } = loaded;
+    await runElsewhere(loaded, ["ticket", "update", String(ids[0]), "--status", "Todo"]);
+    const frame = await move("down");
+    expect(app.getState().notice).toBeNull();
+    expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
+    expect(listedIds(frame, ids)).toEqual(await cliBacklog(loaded));
+    expect(backlogOrder(app)).not.toContain(ids[0] ?? -1);
   });
 });

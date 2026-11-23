@@ -808,9 +808,13 @@ bump, run `bun test tests/opentui` and update the notes.
   list `within` gives of the tickets in rank order (all of them unless given). It finds the place
   when its turn in the queue comes (`placeInList()` in `src/tui/state/ticket-moves.ts`: before the
   ticket above or the list's first, after the ticket below or the list's last), so moves sent in a
-  row each see the one before. A ticket already at that end, or not in the list, writes nothing and
-  resolves to undefined. Otherwise it is one service `moveTicket` call, and `placeTicket()` puts the
-  returned record at its new place in the state's tickets, every other ticket where it was.
+  row each see the one before. A ticket already at that end writes nothing and changes no state
+  but the selection, and is no write in a read-only state either. Otherwise it is one service
+  `moveTicket` call, and `placeTicket()` puts the returned record at its new place in the state's
+  tickets, every other ticket where it was; nothing is read again. Either way the ticket becomes
+  the selection, in the same change as the order, and its record comes back. A refused or failed
+  move, or one of a ticket the list does not hold, leaves the selection alone and resolves to
+  undefined.
 - `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
   start page creates or links a project for.
 - `open(project)` runs in the queue like every service call: it opens the project through the
@@ -977,13 +981,17 @@ bump, run `bun test tests/opentui` and update the notes.
   with no header click. An empty backlog says so (`BACKLOG_EMPTY`).
 - Its commands are a `focus-within` layer on the box around the table, `field:backlog`, below the
   table's row keys, reaching the view through `BACKLOG_VIEWS` (`backlog-commands.ts`). Each acts on
-  the ticket under the cursor, read from the app state when it runs, selects it, so the cursor
-  stays on it, and runs the state's `moveTicket()` within the backlog: one service call, the list
-  drawn from the result.
+  the ticket under the cursor, read from the app state when it runs, and runs the state's
+  `moveTicket()` within the backlog: one service call, the list drawn from the result, and the
+  ticket selected once it is in place, so the cursor stays on it. The view reports the ticket under
+  its cursor from the app state too, so `enter` right after a cursor key opens the ticket the key
+  moved to.
 - Up and down are within the backlog: up places the ticket before the previous Backlog ticket, down
   after the next one. Top places it before the first Backlog ticket and bottom after the last, so
   tickets of other statuses keep their places in the rank order. A ticket already at that end
-  writes nothing, and the command returns `false`.
+  writes nothing, and the command returns `false`. While a move is under way the order it leaves is
+  not known, so a move sent meanwhile is always queued, and the state finds its place from the order
+  the earlier ones left: `shift+down` and at once `shift+up` leave the ticket where it was.
 - Tests: `tests/tui/tickets/backlog-view.test.tsx` compares each move with
   `hacopa ticket list --status Backlog --json` run in-process, and checks a move that writes
   nothing with the database file's hash; `backlog-speed.test.tsx` times a move with 4,000 tickets

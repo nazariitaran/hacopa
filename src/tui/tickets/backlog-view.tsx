@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppStore } from "../shell/app-slot.tsx";
+import type { AppStore } from "../state/app-state.ts";
 import { placeInList } from "../state/ticket-moves.ts";
 import { cursorTicket, viewTickets } from "../state/tickets.ts";
 import { useControl } from "../widgets/controls.ts";
@@ -15,6 +16,14 @@ export const BACKLOG_EMPTY = "No tickets in the backlog";
 
 function backlogOf(tickets: readonly TicketRecord[]): readonly TicketRecord[] {
   return viewTickets("backlog", tickets);
+}
+
+/** The ticket under the cursor as the app state stands now, which a key may have just changed. */
+function cursorNow(app: AppStore): { backlog: readonly TicketRecord[]; id: number | undefined } {
+  const { project, ticketsPage } = app.getState();
+  const tickets = project?.tickets ?? [];
+  const backlog = backlogOf(tickets);
+  return { backlog, id: cursorTicket(backlog, tickets, ticketsPage.selected) };
 }
 
 function columnsFor(widestId: number): readonly Column<TicketRecord>[] {
@@ -42,25 +51,26 @@ export function BacklogView(props: TicketViewProps) {
   const box = useRef<BoxRenderable | null>(null);
   const list = backlogOf(tickets);
   const cursor = cursorTicket(list, tickets, selected);
-  useShownTicket(() => cursor ?? null);
+  useShownTicket(() => (app === undefined ? cursor : cursorNow(app).id) ?? null);
 
-  const control = useMemo(
-    (): BacklogControl => ({
+  const control = useMemo((): BacklogControl => {
+    // Moves sent but not yet done: the order they will leave is not known yet, so a move sent
+    // meanwhile is queued and finds its place from the order the ones before it leave.
+    let pending = 0;
+    return {
       move(move) {
-        const project = app?.getState().project;
-        if (app === undefined || project === undefined || project === null) return false;
-        const { tickets: now } = project;
-        const backlog = backlogOf(now);
-        const id = cursorTicket(backlog, now, app.getState().ticketsPage.selected);
-        if (id === undefined || placeInList(backlog, id, move) === undefined) return false;
-        // The cursor follows the ticket it moves, whatever the selection was before.
-        app.actions.selectTicket(id);
-        void app.actions.moveTicket(id, move, backlogOf);
+        if (app === undefined || app.getState().project === null) return false;
+        const { backlog, id } = cursorNow(app);
+        if (id === undefined) return false;
+        if (pending === 0 && placeInList(backlog, id, move) === undefined) return false;
+        pending++;
+        void app.actions.moveTicket(id, move, backlogOf).finally(() => {
+          pending--;
+        });
         return true;
       },
-    }),
-    [app],
-  );
+    };
+  }, [app]);
   useControl(BACKLOG_VIEWS, box, control);
   useCommandLayer(BACKLOG_LAYER, { target: box, within: true, active });
 
