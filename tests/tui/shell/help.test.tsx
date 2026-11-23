@@ -4,7 +4,7 @@ import { layerKind } from "../../../src/tui/commands/registry.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { columnOf, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
-import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
+import { boxRows, kinds, mountPages, mountStatusList, pageRan } from "./command-lists.tsx";
 
 const mount = mountPerTest();
 
@@ -70,7 +70,8 @@ describe("help", () => {
     await step(setup, () => setup.renderer.resize(70, 9));
     await openHelp(setup);
     let frame = "";
-    for (let row = 0; row < 8; row++) {
+    // Docs is the sixteenth row, after the list's row keys and the page's and the global commands.
+    for (let row = 0; row < 15; row++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
     const last = boxRows(frame, "Help").at(-1) ?? "";
@@ -89,6 +90,39 @@ describe("help", () => {
     const rows = boxRows(await openHelp(setup), "Help");
     expect(rows.slice(0, 2)).toEqual(["› Selection", "ctrl+c  Copy"]);
     expect(rows).toContain("q  Quit");
+  });
+
+  test("with the status list focused, lists the table's row keys, then the list's commands under Statuses, then the page's", async () => {
+    const harness = await mountStatusList(mount);
+    const { setup } = harness;
+    expect(kinds(harness)).toEqual(["tickets", "settings"]);
+    const rows = boxRows(await openHelp(setup), "Help");
+    expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
+    const headings = ["Rows", "Statuses", "Settings", "Screens", "General"];
+    expect(rows.filter((row) => headings.includes(row.replace("› ", "")))).toEqual([
+      "› Rows",
+      "Statuses",
+      "Settings",
+      "Screens",
+      "General",
+    ]);
+    expect(rows.slice(1, 7)).toEqual([
+      "up  Up",
+      "down  Down",
+      "pageup  Page up",
+      "pagedown  Page down",
+      "home  First",
+      "end  Last",
+    ]);
+    const statuses = rows.indexOf("Statuses");
+    expect(rows.slice(statuses + 1, statuses + 7)).toEqual([
+      "a  Add status",
+      "r  Rename status",
+      "shift+up  Move status up",
+      "shift+down  Move status down",
+      "delete, backspace  Remove status",
+      "s  Start new tickets here",
+    ]);
   });
 
   test("it and the palette draw only the theme's colours", async () => {

@@ -113,3 +113,17 @@ export function boxRows(frame: string, title: string): string[] {
   }
   return rows.filter((row) => row !== "");
 }
+
+/** The app's own screens with the settings over the Tickets page, focus on the status list. */
+export async function mountStatusList(mount: ReturnType<typeof mountPerTest>) {
+  const clock = new ManualClock();
+  const { app } = await loadedApp(0);
+  app.actions.showPage("tickets");
+  const harness = await mountApp(mount, { app, renderer: { width: 100, height: 50, clock } });
+  const { setup } = harness;
+  await step(setup, () => setup.mockInput.pressKey(","));
+  await step(setup, () => setup.mockInput.pressArrow("right"));
+  // From the tab row, `shift+tab` wraps to the last part: the status list.
+  await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+  return { ...harness, clock };
+}

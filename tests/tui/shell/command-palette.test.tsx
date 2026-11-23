@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
+import { commandListOf } from "../../../src/tui/shell/command-lists.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
-import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
+import { boxRows, kinds, mountPages, mountStatusList, pageRan } from "./command-lists.tsx";
 
 const mount = mountPerTest();
 
@@ -61,7 +62,7 @@ describe("the command palette", () => {
     expect(kinds(harness)).toEqual(["tickets"]);
   });
 
-  test("a command of a layer that is not active is not listed, nor a focused widget's keys", async () => {
+  test("a command of a layer that is not active is not listed, nor the focused list's cursor moves", async () => {
     const harness = await mountPages(mount);
     const { setup, app, clock } = harness;
     let rows = boxRows(await openPalette(setup), "Commands");
@@ -153,6 +154,26 @@ describe("the command palette", () => {
     expect(ran).toEqual(["quit"]);
   });
 
+  test("over the status list it lists the list's commands, and add status runs the list's add", async () => {
+    const harness = await mountStatusList(mount);
+    const { setup } = harness;
+    await openPalette(setup);
+    const frame = await step(setup, () => setup.mockInput.typeText("add status"));
+    expect(boxRows(frame, "Commands")[1]).toBe("› Add status  a");
+    const after = await step(setup, () => setup.mockInput.pressEnter());
+    expect(kinds(harness)).toEqual(["tickets", "settings", "dialog"]);
+    expect(after).toContain("Add a status");
+  });
+
+  test("over the status list it leaves out the table's cursor moves", async () => {
+    const { setup, app } = await mountStatusList(mount);
+    await openPalette(setup);
+    const palette = app.getState().screens.at(-1)?.id ?? -1;
+    const listed = (commandListOf(app, palette) ?? []).map(({ spec }) => spec.id);
+    expect(listed).toContain("statuses.remove");
+    expect(listed.filter((id) => /^(rows|tree)\./.test(id))).toEqual([]);
+  });
+
   for (const page of ["tickets", "docs"] as const) {
     test(`Help chosen from it runs once it has gone, and lists the ${page} page's commands and the global ones`, async () => {
       const harness = await mountPages(mount);
@@ -198,6 +219,28 @@ describe("over the start page", () => {
     expect(harness.setup.renderer.currentFocusedEditor).not.toBeNull();
     await openPalette(harness.setup);
     expect(kinds(harness)).toEqual(["start"]);
+  });
+
+  test("help run with the name field focused lists the form's keys but not the field's copy, cut and paste", async () => {
+    const harness = await startPage();
+    const { setup, keymap, registry, app, clipboard } = harness;
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    const active = keymap.getCommandEntries({ visibility: "active" }).map((e) => e.command.name);
+    expect(active).toEqual(expect.arrayContaining(["field.copy", "field.cut", "field.paste"]));
+    const help = registry.commands.find((spec) => spec.id === "help.open");
+    const context = {
+      renderer: setup.renderer,
+      app: () => app,
+      quit: () => {},
+      clipboard: clipboard.appClipboard,
+      keymap,
+      registry,
+    };
+    const frame = await step(setup, () => help?.run(context));
+    expect(kinds(harness)).toEqual(["start", "help"]);
+    const rows = boxRows(frame, "Help");
+    expect(rows.slice(0, 2)).toEqual(["› Form", "tab  Next field"]);
+    expect(rows.some((row) => /\b(Copy|Cut|Paste)$/.test(row))).toBe(false);
   });
 
   test("with no project, the palette and help leave out the pages, which cannot open", async () => {

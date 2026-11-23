@@ -880,25 +880,33 @@ bump, run `bun test tests/opentui` and update the notes.
 ### Help and palette
 
 - Both read the keymap and the registry; neither has a list of its own. `availableCommands()`
-  (`src/tui/commands/available.ts`) gives the commands of the active layers, a focused widget's
-  field layers and a command whose `available` check is false left out, in the registry's order,
-  each with every key that runs it now. It is read
-  as the screen opens, before it covers the screen below: that screen's layer, `stack` when there
-  is a screen to go back to, `global`, and `page:selection` while there is a selection.
+  (`src/tui/commands/available.ts`) gives the commands of the active layers, in the registry's
+  order, each with every key that runs it now and its layer's registered priority. It is read
+  as the screen opens, before it covers the screen below: the focused widget's field layer and any
+  `focus-within` layer around it (a form's, a dialog's, the status list's), that screen's layer,
+  `stack` when there is a screen to go back to, `global`, and `page:selection` while there is a
+  selection. A key a higher layer took is not shown. It leaves out a command whose `available`
+  check is false and the `UNLISTED` layers: the palette's own (`overlay:palette`,
+  `field:palette`), help's (`overlay:help`) and `field:text`, whose copy, cut and paste are the
+  platform's keys and act only on the field that has focus.
 - `openPalette()` and `toggleHelp()` (`src/tui/shell/command-lists.ts`) push a screen of the kind
   `palette` (layer `overlay:palette`) or `help` (`overlay:help`). The app state holds only the
   screen; the commands it lists are held beside it, by screen id.
 - The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
-  command's title, then its id, each row with its first key. It never lists `palette.open`.
+  command's title, then its id, each row with its first key. It never lists `palette.open`, nor
+  the cursor moves of `field:rows` and `field:tree`, which do from there what one key press does.
   `enter` closes it and runs the chosen command's handler with the `RunContext` once the palette
   has unmounted (from its effect's cleanup), so the command acts on the screen that was under it,
-  with that screen's layers on; a handler that returns `false` leaves nothing more. Its field has
+  with that screen's layers on and focus back on the widget that had it, so a field command finds
+  that widget; a handler that returns `false` leaves nothing more. Its field has
   focus, so every layer but the field layers is off and a typed letter runs no command. Closing it
   blurs its field first: a removed field keeps focus until the renderer destroys it, which comes
   after the effects.
-- Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first
-  (`byLayer()`), then each command with all its keys. A heading is `layerTitle()`: `General` for
-  `global`, `Screens` for `stack`, else the layer's name capitalised with its hyphens as spaces.
+- Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first by
+  registered priority (`byLayer()`), so the focused widget's layer comes before a `focus-within`
+  one around it, then each command with all its keys. It lists the row and tree moves too. A
+  heading is `layerTitle()`: `General` for `global`, `Screens` for `stack`, else the layer's name
+  capitalised with its hyphens as spaces (`field:statuses` is `Statuses`, `field:rows` `Rows`).
   `escape` closes it through `screen.back`, and `?` again through `help.open`.
 - The ranking is `rankMatches(query, items, texts)` in `src/core/match.ts`, pure and ignoring case:
   every term of the query (split at white space) must match one of an item's texts; a prefix ranks

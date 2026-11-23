@@ -1,9 +1,16 @@
 import { type AvailableCommand, availableCommands } from "../commands/available.ts";
 import type { RunContext } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
+import { ROWS_LAYER, TREE_LAYER } from "../widgets/commands.ts";
 
 /** The command that opens the palette, which the palette never lists. */
 export const PALETTE_OPEN = "palette.open";
+
+/**
+ * Layers whose commands only move a list's cursor or open a tree's node: help shows their keys, and
+ * the palette leaves them out, since running one from there does what one key press does.
+ */
+const MOVES: ReadonlySet<string> = new Set([ROWS_LAYER, TREE_LAYER]);
 
 /**
  * The commands each palette and help screen lists, by screen id. The app state holds only data, so
@@ -41,7 +48,9 @@ function open(app: AppStore, kind: "palette" | "help", commands: readonly Availa
 export function openPalette(context: RunContext): boolean {
   const app = context.app();
   if (app === undefined) return false;
-  const commands = availableCommands(context).filter(({ spec }) => spec.id !== PALETTE_OPEN);
+  const commands = availableCommands(context).filter(
+    ({ spec }) => spec.id !== PALETTE_OPEN && !MOVES.has(spec.layer),
+  );
   open(app, "palette", commands);
   return true;
 }
