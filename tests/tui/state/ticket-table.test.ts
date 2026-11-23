@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { StatusCategory, StatusRecord } from "../../../src/core/status.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
@@ -13,7 +13,9 @@ import {
   type TicketTableSort,
   tableCount,
   tableRows,
+  tableSelection,
 } from "../../../src/tui/state/ticket-table.ts";
+import { closeHandles, loadedApp } from "./helpers.ts";
 
 // "Done" before "In progress" in status order, so the alphabet would put them the other way.
 const STATUSES: readonly StatusRecord[] = [
@@ -169,6 +171,64 @@ describe("the filter", () => {
   test("keeps the list's order", () => {
     const list = [...TICKETS].reverse();
     expect(ids(filterTickets(list, TICKETS, "board"))).toEqual([4, 9]);
+  });
+});
+
+describe("the selection under the table", () => {
+  const rows = (filter: string) => ({
+    rows: tableRows(TICKETS, STATUSES, { sort: null, filter }),
+    tickets: TICKETS,
+  });
+
+  test("stays while the ticket under the cursor is still a row", () => {
+    expect(tableSelection(rows(""), rows("a"), 2)).toBe(2);
+    expect(tableSelection(rows("zzz"), rows(""), 2)).toBe(2);
+  });
+
+  test("moves to the first row when the ticket under the cursor is no longer one", () => {
+    expect(tableSelection(rows(""), rows("ada"), 2)).toBe(10);
+    // With no selection the cursor is on the first row, which stays while it is shown.
+    expect(tableSelection(rows(""), rows("ada"), null)).toBeNull();
+    expect(tableSelection(rows(""), rows("zeb"), null)).toBe(30);
+  });
+
+  test("stays with no row shown, and when the ticket is gone", () => {
+    expect(tableSelection(rows(""), rows("zzz"), 2)).toBe(2);
+    const without = TICKETS.filter((ticket) => ticket.id !== 2);
+    const after = {
+      rows: tableRows(without, STATUSES, { sort: null, filter: "" }),
+      tickets: without,
+    };
+    expect(tableSelection(rows(""), after, 2)).toBe(2);
+  });
+});
+
+describe("the table in the app state", () => {
+  afterEach(closeHandles);
+
+  test("a refresh and a load of the open project keep the sort and the filter; another project starts afresh", async () => {
+    const { app, handle } = await loadedApp(3);
+    const sort: TicketTableSort = { column: "title", direction: "descending" };
+    app.actions.sortTicketTable(sort);
+    app.actions.filterTicketTable("ticket");
+    expect(await app.actions.refresh()).toBe(true);
+    expect(app.getState().ticketTable).toEqual({ sort, filter: "ticket" });
+    expect(await app.actions.load(handle)).toBe(true);
+    expect(app.getState().ticketTable).toEqual({ sort, filter: "ticket" });
+
+    const other = await loadedApp(2);
+    expect(await app.actions.load(other.handle)).toBe(true);
+    expect(app.getState().ticketTable).toEqual({ sort: null, filter: "" });
+  });
+
+  test("a filter that shows no row, then none, keeps the selection", async () => {
+    const { app } = await loadedApp(3);
+    const [, second] = app.getState().project?.tickets ?? [];
+    app.actions.selectTicket(second?.id ?? -1);
+    for (const filter of ["z", "zz", "z", ""]) {
+      app.actions.filterTicketTable(filter);
+      expect(app.getState().ticketsPage.selected).toBe(second?.id ?? -1);
+    }
   });
 });
 

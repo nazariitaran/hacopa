@@ -971,23 +971,26 @@ bump, run `bun test tests/opentui` and update the notes.
   `#` (the id, right-aligned), Title, Status (its category's icon and the name, in the category's
   colour), Tags (comma-separated), Assignee and Updated (local time to the minute,
   `2026-11-23 14:05`). Title and Tags are flexible; the others are as wide as their content needs,
-  the assignee at most 16 cells.
+  the assignee at most 16 cells, and at least their header with the 2-cell sort mark.
 - The sort and the filter are the app state's `ticketTable`: `{ sort, filter }`, the sort a column
   and a direction or `null` for rank order. `sortTicketTable(sort)` and `filterTicketTable(text)`
-  set them. They last until hacopa quits, through a view switch, another page, a refresh and a
-  project switch, and are never written to disk.
+  set them. They last while the project stays open, through a view switch, another page and a
+  refresh; loading another project starts them afresh. Neither is written to disk.
 - `src/tui/state/ticket-table.ts` holds the pure parts: `tableRows(tickets, statuses, table)` (the
-  sorted rows the filter matches, kept per tickets array), `sortTickets`, `filterTickets`,
-  `sortByColumn`, `nextSort`, `reverseSort`, `shortLocalTime` and `tableCount`.
+  sorted rows the filter matches, kept per tickets array), `tableSelection`, `sortTickets`,
+  `filterTickets`, `sortByColumn`, `nextSort`, `reverseSort`, `shortLocalTime` and `tableCount`.
 - Sort: status by the statuses' order, id by number, updated by time, title, tags and assignee
   ignoring case (`foldName`). A ticket with no tags or no assignee comes last either way round; ties
   keep rank order. A click on a column's header sorts by it, ascending, or descending for Updated;
   a click on the sorted column turns it round. The sorted column's header shows the sort mark; rank
   order shows none.
 - Filter: each word of the text, ignoring case, must be part of the title, a tag or the assignee; a
-  word never matches across two of them. When a change of the filter hides the ticket under the
-  cursor, the selection moves to the first row shown; with no row shown the view reports `null` and
-  the selection stays.
+  word never matches across two of them. When the rows change and the ticket the cursor was on is
+  still a ticket but no longer a row, the selection moves to the first row shown
+  (`tableSelection()`). The state applies it when `filterTicketTable()` runs, and while the table is
+  the view on show, whenever it puts the project's tickets in, as on a refresh; a deleted ticket's
+  successor stays `selectionAfter()`'s. With no row shown the view reports `null` and the selection
+  stays.
 - The cursor is `cursorTicket()` over the rows shown. The view owns which of its two parts has
   focus, the table first; a click on either gives it focus.
 - Keys, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, reaching the view through

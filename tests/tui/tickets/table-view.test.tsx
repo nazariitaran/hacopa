@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { TicketTableState } from "../../../src/tui/state/ticket-table.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { cellColours, columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
@@ -78,7 +79,7 @@ describe("the table view", () => {
     const listed = await cliRankOrder(loaded);
     expect(listed).not.toEqual([...ids].sort((a, b) => a - b));
     expect(rowIds(frame)).toEqual(listed);
-    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Tags +Assignee Updated +│$/);
+    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Tags +Assignee +Updated +│$/);
     expect(filterLine(frame)).toContain("8 tickets");
   });
 
@@ -220,17 +221,89 @@ describe("the filter", () => {
     expect(cursorId(hidden)).toBe(ids[4] ?? -1);
   });
 
-  test("a filter that shows no row leaves the selection and reports no ticket to open", async () => {
+  test("in the table's order, the first row shown is the one the selection moves to", async () => {
     const loaded = await ticketsProject(EIGHT);
     const { app, ids } = loaded;
-    const { arrow, press, type, enter } = await mountTable(loaded);
+    const { press, type } = await mountTable(loaded);
+    await press("o");
+    await press("O");
+    await press("END");
+    expect(selectedId(app)).toBe(ids[0] ?? -1);
+    await press("/");
+    // Rank order would put the cursor on Ticket 2, the shown ticket next after Ticket 1.
+    const frame = await type("cli");
+    expect(rowIds(frame)).toEqual([ids[7] ?? -1, ids[1] ?? -1]);
+    expect(selectedId(app)).toBe(ids[7] ?? -1);
+    expect(cursorId(frame)).toBe(ids[7] ?? -1);
+  });
+
+  test("a filter that shows no row leaves the selection, which is back when the filter is cleared", async () => {
+    const loaded = await ticketsProject(EIGHT);
+    const { app, ids } = loaded;
+    const { arrow, press, type, enter, pressEscape } = await mountTable(loaded);
+    await arrow("down");
     await arrow("down");
     await press("/");
-    await type("nothing");
-    expect(selectedId(app)).toBe(ids[1] ?? -1);
-    await press("ESCAPE");
+    const none = await type("zzz");
+    expect(rowIds(none)).toEqual([]);
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+
+    const left = await pressEscape();
+    expect(app.getState().ticketTable.filter).toBe("zzz");
+    expect(footerOf(left)).toContain("Filter tickets");
     await enter();
     expect(app.getState().notice).toBeNull();
+
+    await press("/");
+    const cleared = await type("\b\b\b");
+    expect(app.getState().ticketTable.filter).toBe("");
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    expect(cursorId(cleared)).toBe(ids[2] ?? -1);
+  });
+
+  test("a refresh after another process edits the selected ticket out of the filter selects the first row shown", async () => {
+    const loaded = await ticketsProject(EIGHT);
+    const { app, ids } = loaded;
+    const { press, type, pressEscape, refresh } = await mountTable(loaded);
+    await press("o");
+    await press("O");
+    await press("/");
+    await type("tui");
+    await pressEscape();
+    const shown = rowIds(await press("END"));
+    expect(shown).toEqual([ids[4] ?? -1, ids[2] ?? -1]);
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    await runElsewhere(loaded, ["ticket", "update", String(ids[2]), "--remove-tag", "tui"]);
+    await runElsewhere(loaded, ["ticket", "update", String(ids[6]), "--add-tag", "tui"]);
+    const frame = await refresh();
+    // Rank order would put the cursor on Ticket 5, the shown ticket next after Ticket 3.
+    expect(rowIds(frame)).toEqual([ids[6] ?? -1, ids[4] ?? -1]);
+    expect(selectedId(app)).toBe(ids[6] ?? -1);
+    expect(cursorId(frame)).toBe(ids[6] ?? -1);
+  });
+
+  test("a refresh that deletes the selected ticket leaves the choice to the page", async () => {
+    const loaded = await ticketsProject(EIGHT);
+    const { app, ids } = loaded;
+    const { press, type, pressEscape, refresh, arrow } = await mountTable(loaded);
+    await press("/");
+    await type("docs");
+    await pressEscape();
+    await arrow("down");
+    expect(selectedId(app)).toBe(ids[2] ?? -1);
+    await runElsewhere(loaded, ["ticket", "delete", String(ids[2])]);
+    await refresh();
+    expect(selectedId(app)).toBe(ids[3] ?? -1);
+  });
+
+  test("a sorted Status or Assignee header keeps its whole title beside the sort mark", async () => {
+    const loaded = await ticketsProject(EIGHT);
+    const { press } = await mountTable(loaded);
+    await press("o");
+    await press("o");
+    expect(headerOf(await press("o"))).toMatch(/ Status +↑ /);
+    await press("o");
+    expect(headerOf(await press("o"))).toMatch(/ Assignee ↑ /);
   });
 
   test("while the field has focus, typed letters go into it and up and down move the table's cursor", async () => {

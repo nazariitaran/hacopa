@@ -2,6 +2,7 @@ import { queryTerms } from "../../core/match.ts";
 import { foldName } from "../../core/names.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { cursorTicket, rankPositions } from "./tickets.ts";
 
 // The Tickets page's table view: its columns, its sort and its filter, as pure functions over the
 // tickets in rank order.
@@ -179,6 +180,23 @@ export function tableRows(
     filteredRows.set(tickets, filtered);
   }
   return filtered.rows;
+}
+
+/**
+ * The selection once the table's rows change from `before` to `after`, by a new filter or new
+ * tickets. When the ticket the cursor was on is still a ticket but no longer a row, the selection
+ * moves to the first row shown. Otherwise it stays: a deleted ticket's successor is
+ * `selectionAfter()`'s to choose, and with no row shown there is nothing to move to.
+ */
+export function tableSelection(
+  before: { readonly rows: readonly TicketRecord[]; readonly tickets: readonly TicketRecord[] },
+  after: { readonly rows: readonly TicketRecord[]; readonly tickets: readonly TicketRecord[] },
+  selected: number | null,
+): number | null {
+  const cursor = cursorTicket(before.rows, before.tickets, selected) ?? selected;
+  if (cursor === null || !rankPositions(after.tickets).has(cursor)) return selected;
+  if (after.rows.some((ticket) => ticket.id === cursor)) return selected;
+  return after.rows[0]?.id ?? selected;
 }
 
 function sameSort(a: TicketTableSort | null, b: TicketTableSort | null): boolean {

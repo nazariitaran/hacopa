@@ -38,6 +38,12 @@ type Part = "table" | "filter";
 
 const FILTER_LABEL = "Filter";
 const UPDATED_WIDTH = 16;
+const MOST_ASSIGNEE_WIDTH = 16;
+
+/** A fixed column's least width: its header with the sort mark beside it, which takes 2 cells. */
+function headerWidth(title: string): number {
+  return lineWidth(title) + 2;
+}
 
 function tableOf(app: AppStore | undefined): TicketTableState {
   return app?.getState().ticketTable ?? TICKET_TABLE_START;
@@ -122,32 +128,21 @@ export function TableView(props: TicketViewProps) {
   useCommandLayer(TICKET_TABLE_LAYER, { target: tableBox, within: true, active });
   useCommandLayer(TICKET_FILTER_LAYER, { target: filterBox, within: true, active });
 
-  /** A filter that hides the ticket under the cursor moves the selection to the first row shown. */
-  const onFilter = (text: string) => {
-    if (app === undefined) return;
-    const before = latest.current.cursor;
-    app.actions.filterTicketTable(text);
-    const shown = rowsNow(app);
-    const first = shown[0];
-    if (first !== undefined && !shown.some((ticket) => ticket.id === before)) onSelect(first.id);
-  };
-
   const idWidth = useMemo(() => {
     let most = 0;
     for (const ticket of tickets) most = Math.max(most, ticket.id);
-    // Room for the sort mark beside the header's `#`.
-    return Math.max(3, String(most).length);
+    return Math.max(headerWidth("#"), String(most).length);
   }, [tickets]);
   const statusWidth = useMemo(
-    () => Math.max(6, ...statuses.map((status) => lineWidth(status.name) + 2)),
+    () => Math.max(headerWidth("Status"), ...statuses.map((status) => lineWidth(status.name) + 2)),
     [statuses],
   );
   const assigneeWidth = useMemo(() => {
-    let widest = lineWidth("Assignee");
+    let widest = 0;
     for (const ticket of tickets) {
       if (ticket.assignee !== null) widest = Math.max(widest, lineWidth(ticket.assignee));
     }
-    return Math.min(widest, 16);
+    return Math.max(headerWidth("Assignee"), Math.min(widest, MOST_ASSIGNEE_WIDTH));
   }, [tickets]);
   const columns = useMemo(
     (): readonly Column<TicketRecord>[] => [
@@ -198,7 +193,7 @@ export function TableView(props: TicketViewProps) {
         <box ref={filterBox} flexDirection="column" flexGrow={1} flexBasis={0}>
           <TextField
             value={table.filter}
-            onChange={onFilter}
+            onChange={(text) => app?.actions.filterTicketTable(text)}
             placeholder="/ title, tags, assignee"
             focused={focused && part === "filter"}
             onFocusRequest={() => ask("filter")}
