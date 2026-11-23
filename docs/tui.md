@@ -1,0 +1,214 @@
+# TUI
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`. What each screen
+looks like and which keys it binds is in the code and its tests, and the app's help screen lists
+the keys; this file holds the mechanics behind them.
+
+## Start-up and exit
+
+- `src/main.ts` opens the TUI when `process.stdout.isTTY` and the arguments are none, or only
+  `--project <name>`; any other line, and any line without a terminal, runs the CLI. It loads
+  `src/tui/main.tsx` with `import()`, so the CLI never loads OpenTUI.
+- Before it touches the terminal, `runTui()` looks the project up (`lookUpProject()`). `no-project`
+  is no failure: the app opens on the start page. Any other failure writes one `hacopa: <message>`
+  line to stderr and exits with `exitCodeOf()`, before any byte reaches the terminal. A data folder
+  that cannot be resolved stops it the same way.
+- The order after that: create the logger (front end `tui`), send `console.*` to the log, install
+  the signal and error handlers, write the title save and `\e[?1049h`, then create the renderer. If
+  the renderer fails to start, or `destroy()` or `renderer.closed` fails, hacopa leaves the
+  alternate screen and pops the title itself. An ending that comes while the renderer starts waits
+  for it and destroys it at once. `startLook(env)` reads the user's theme and icons before anything
+  is written, so the renderer is created with that theme's background.
+- The tree, outermost first: the error boundary, `KeymapProvider`, `LookProvider`,
+  `AppSlotProvider`, `CommandsProvider`, `EditingKeysProvider`, `SelectionClipboard`, the root frame.
+- Every way out ends in one place, after `renderer.closed`: it closes the project and the
+  clipboard, restores the title, writes `tui.exit` and exits. Quit exits 0, a signal `128 + n`, and a
+  crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
+  start) logs `tui.crash` with the stack, prints one stderr line pointing to the log file and exits 1.
+- `HACOPA_TEST_CRASH=component|timer|promise` is for tests only (`src/tui/test-crash.tsx`).
+
+## Commands and keys
+
+- Every action is a command in `APP_COMMANDS` (`src/tui/commands/app-commands.ts`): an id, a title,
+  a layer, its default keys and a `run` handler. A handler returns `false` when it had nothing to
+  do, so the key goes on to the next binding that matches it. Add your own entries and change no
+  one else's. An id is what `keyBindings` names, so it never changes.
+- `createCommandRegistry()` refuses a command with no title, an id that is not dotted, no layer, an
+  id given twice, a default that is not one key, and two commands of one layer sharing a default key.
+- A layer is `global`, `stack`, `page:<name>`, `overlay:<name>` or `field:<name>`; priority, highest
+  first: field, overlay, page, stack, global. **Every layer but a field layer is off while a field
+  has focus** (`renderer.currentFocusedEditor`), so typed letters reach the field; a key that must
+  work in a field goes in that field's layer. A field layer must be given the field's ref and is
+  active only while it has focus; with `within: true` it is active while focus is on the target or
+  anything inside it, and ranks below the other field layers (`WITHIN_PRIORITY`), so the focused
+  widget takes a key first and can pass it on. A page or overlay that is not on top passes `active`.
+- A field, overlay or page layer that binds `escape` takes it before `screen.back`, which outranks
+  only `global`.
+- `mod+<letter>` is also bound to `ctrl+<letter>` (`registerModBindings`), since without the Kitty
+  keyboard protocol `cmd+r` arrives as a plain `r`.
+- `ctrl+c` copies while there is a selection (`selection.copy`, which returns `false` when empty)
+  and quits otherwise; in a focused field it never quits.
+- The keymap is the registry: `keymap.getCommandEntries()` lists the commands with their bindings,
+  and help, the footer and the palette read it; none has a list of its own.
+- Rebinding: `keyBindings` in `settings.json` replaces a command's default keys. A key string must
+  be one key (`cmd+q` and `esc` are not). An unknown id, a string that is not one key, or a key
+  another command of the same layer has drops that command's whole entry and its defaults stay,
+  with a warn line that holds ids only, never a key string.
+- A spec's `available(context)` is false while the command could do nothing however it is run;
+  `availableCommands()` leaves such a command out. A command that is not available takes no key
+  from a lower layer, in the footer, help and the palette, since its run passes the key on. The
+  footer re-reads availability on every app-state change and on every notice of
+  `src/tui/commands/availability.ts`: a view whose checks read its own React state calls
+  `useAvailabilityReport(value)`, which notifies from a layout effect.
+- Every Tickets view reports the ticket under its cursor with `useShownTicket(() => id | null)`,
+  called once per render; only the view knows its order, filter and which part holds the cursor.
+  Every command that acts on "the ticket under the cursor", and its `available` check, goes through
+  `shownTicket(app)`.
+- The footer shows one hint per command of the active layers, skipping a key a higher layer took,
+  and a spec's `footer` field says how. What does not fit is left out a whole hint at a time
+  (`fitParts()`); the moves and the `essential` hints stay longest. The footer's text in each view
+  at 80 and 120 columns is pinned by `tests/tui/tickets/tickets-footer.test.tsx`.
+- A user's key strings are shown by `formatKey()` in `src/tui/commands/key-format.ts`.
+
+## Widget kit
+
+- `src/tui/widgets/` is the widget kit, and stored content reaches the screen only through it.
+  `Text` takes children only (strings, numbers, `Span`s, fragments and arrays of them; any other
+  element throws, since OpenTUI types every JSX element as `ReactNode` and the type cannot refuse
+  it). `Line` is one line, cut at the end with `…` to the width its layout gives it, its line breaks
+  and tabs made spaces; in a row it needs `width` (with `shrink` it may give up cells) or `grow`.
+  Both strip escape sequences from every string with `core/sanitize`.
+- Widths are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a
+  box title wider than the box less 4 cells; `fitTitle` shortens it to fit.
+- The kit's own Core renderables (`renderables.ts`, registered with `extend()` on import: `kit-line`,
+  `kit-box`) cut their text again on every layout in `onResize`, so a resize needs no React state.
+- The caller owns the state: the cursor, focus, values, a table's sort, a tree's open nodes. The
+  widgets take `FocusProps` (`focused`, `onFocusRequest`, `active`); a click asks for focus and never
+  relies on the renderer's, which runs with `autoFocus: false`. Each widget ties its actions to the
+  box that takes focus with `useControl()`, and its commands find them with `nearest()`: the focused
+  renderable's control, or the nearest box around it that has one. A command with nothing to do
+  returns `false`.
+- `List`, `Tree` and `Table` draw only the rows on screen. A cursor key that is gone keeps the
+  cursor's place. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls
+  and leaves it. Row keys are `WIDGET_COMMANDS` (`field:rows`, `field:tree`), registered on each
+  widget's own box, so they are active only while that widget has focus.
+- `Select`'s list is an absolute box with the `surface` background and `zIndex`. `zIndex` orders a
+  box among its siblings only (row W3), so the select raises itself while open, and a box that holds
+  it raises itself too (the form raises its focused field).
+- `Form` owns which field has focus. Its keys are a `focus-within` layer on its box, so a focused
+  widget's own key comes first (`escape` in an open select closes the list). `changed` compares the
+  values with those the form was mounted with; a form opened again on other values, as after a
+  reload, gets a new `key`. A form that is one part of a page uses `onFieldLeave`, `onPassFocus` and
+  `entry` to hand focus on at its ends.
+- `Dialog` keys are a `focus-within` layer too. A `Dialog` with no buttons, and a `Form` with no
+  fields and no buttons, throw when drawn: they could never take focus.
+- `Palette`: the field keeps focus and the list draws its cursor with `drawFocused`. No palette
+  command takes `left`, `right`, `home` or `end`, so they reach the field.
+- `TextArea` is given a value through `setText()` only when it differs from its text, and reports
+  only a change of it.
+- Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
+  their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
+
+## Editing keys and clipboard
+
+- A text field is OpenTUI's `<input>` or `<textarea>` with `useTextField("input" | "textarea",
+  active?)` from `src/tui/editing/field.tsx`: put its `ref` and `keyBindings` on the element. The
+  hook registers the `field:text` layer on that field, so copy, cut and paste run while it has focus.
+- The family is `editingFamily()` in `keys.ts`: the user setting `editingKeys`, where `platform` is
+  mac on macOS and pc elsewhere. `runTui()` reads it once at start. `fieldKeyBindings(family, kind)`
+  is a field's `keyBindings`, merged over OpenTUI's defaults, so it holds only what differs; the mac
+  family is OpenTUI's defaults with no override.
+- The clipboard is an `AppClipboard` (`clipboard.ts`) in the `CommandContext`. The host service
+  starts at the first local copy or paste and is disposed after `renderer.closed`. When the adapter
+  reports `remote`, a copy goes to the terminal (OSC 52) alone, no read is made, and the host service
+  never starts.
+- `field.paste` reads the clipboard and hands the text to the field's `handlePaste()`, so an input
+  drops the newlines; if the field lost focus while the read ran, the text goes nowhere. On a
+  remote session, or when the read fails, the notice says to use the terminal's paste key.
+- `SelectionClipboard` copies a mouse selection on release. OpenTUI reports a selection only when it
+  ends, not when a click or `clearSelection()` clears it, so the `page:selection` layer's matcher
+  checks on each frame whether there is selected text.
+- By hand: `bun scripts/try-fields.tsx [mac|pc]`; it uses the real system clipboard.
+
+## App state
+
+- `createAppStore({ log, env })` in `src/tui/state/app-state.ts` is the one state object, outside
+  React: `getState()`, `subscribe()` and `actions`. A change replaces the state object, so a
+  component reads it with `useSyncExternalStore(app.subscribe, app.getState)`. **A key handler or
+  command reads `app.getState()` at the moment it runs**, never a value from its render.
+- The state holds no copy of the data beside the service's: a write action calls the service and
+  puts the record the service returns into the state. Service calls run one at a time, so a read
+  cannot land after a later write. An action that depends on the current state (a status change, a
+  ticket or status move) finds it when its turn in the queue comes, so actions sent in a row each
+  see the one before.
+- It holds the open project, what the start page offers, the screen stack (each screen with an `id`
+  and a `kind`; a ticket's detail and form also have a `ticketId`), the notice line, `readOnly`, the
+  look, and the Tickets page's view and selection and the table's sort and filter. Nothing about
+  the interface is written to disk.
+- `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
+  no polling, no timer, no file watcher.
+- Every read and write starts with `checkProjectSchema()`. When the open project's database has
+  another stamp, the state turns read-only: every later write is refused before it reaches the
+  service, with a notice. A refresh keeps it read-only; only a successful load of another project
+  clears it.
+- A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
+  shows its message and logs its `code`, never the message; any other error shows a notice that
+  points to the log file. A write that fails or is refused returns `undefined`. The exceptions are
+  the settings writes and the ticket form's saves, which resolve to the refusal's message (or
+  `{ refused }`) for the screen to show under its field; those are logged as `tui.error` with no
+  notice.
+- Every change that puts the project into the state closes the details of tickets it no longer
+  holds, wherever they stand on the stack, with the notice `ticket N was deleted`. Loading another
+  project closes every detail, with no notice.
+- The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no
+  theme has gives dark and a notice; a settings file that does not read gives the defaults and its
+  message as the notice. A problem is shown and logged once, not again on a refresh while it lasts.
+- Every action that puts the project's tickets into the state keeps the selection on its ticket;
+  when it is gone, the selection moves to the next ticket in rank order still there, else the
+  previous one (`selectionAfter()`). `selectionAfterChange()` in `ticket-selection.ts` is the rule
+  for a status change or delete, applied in the same change as the write so a view never draws the
+  in-between selection.
+- `open(project)` runs in the queue like every service call: it opens the project, loads it and
+  shows its startup page; the one open before it is closed only after the new one has loaded. A
+  handle that does not load is closed at once.
+
+## The shell and the screen stack
+
+- The root frame is a column: the header, the page area, the notice line, the footer. The page area
+  grows (`flexGrow: 1, flexBasis: 0`); the other three are one row each with `flexShrink: 0`.
+- Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty
+  for the first frame and filled once the state opens.
+- `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to a title, its command layer and
+  its component. A `page:` layer makes it a page, drawn over the whole page area; an `overlay:`
+  layer makes it an overlay, whose component places its own box. A new kind is an entry in
+  `APP_SCREENS` and in `ScreenKind`.
+- The stack keeps every screen mounted, so a covered screen keeps its React state; pages below the
+  top are hidden with `visible={false}`. The page area and each screen clip what they draw.
+- Each screen's layer is active only while the screen is on top. `useScreen()` gives a screen its
+  place: `isTop` and `active`, the matcher to pass as `enabled` to bindings of its own. A screen
+  gives a field focus only while `isTop`. A `useKeyboard` listener is no layer: in a covered screen
+  it still sees every key, so it acts only while its screen is on top.
+- Dialogs (`src/tui/shell/dialogs.tsx`: `confirm`, `choose`, `ask`, `askWith`, `askForm`) push a
+  screen of the kind `dialog`. The app state holds only the screen; what the dialog shows and its
+  promise are held by a host beside the state, by screen id. A dialog that leaves the stack any
+  other way, as when `showPage()` drops it, answers as cancelled.
+- The notice line clears on the next key press, through a keymap `key` intercept that runs before
+  the key's command, so a notice that command shows stays.
+- The palette's `enter` closes it and runs the chosen command's handler once the palette has
+  unmounted (from its effect's cleanup), so the command acts on the screen that was under it, with
+  focus back on the widget that had it. Closing blurs the palette's field first: a removed field
+  keeps focus until the renderer destroys it, which comes after the effects.
+- Help and the palette list the commands of the layers active as the screen opens, before it covers
+  the screen below; the `UNLISTED` layers (the palette's, help's and `field:text`) are left out.
+
+## The Tickets page
+
+- The page's view and selected ticket are the app state's `ticketsPage`; they last while the
+  project stays open, through a view switch, another page and a refresh. Neither is written to disk.
+- Each view takes `TicketViewProps` (`src/tui/tickets/view.ts`) and draws its own list from the
+  selectors in `src/tui/state/tickets.ts`, which are pure and keep rank order. A view's cursor is
+  `cursorTicket()`: the selected ticket when the view holds it, else the next one at or after it in
+  rank order, else the last. A view whose list does not hold the selection leaves it alone until the
+  user moves.
+- Views draw only what is on screen, so a 4,000-ticket project stays fast; the `*-speed` tests
+  enforce the budgets.

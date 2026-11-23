@@ -1,0 +1,86 @@
+# Storage
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`.
+
+## Database
+
+- Each project has one SQLite database, `projects/<id>/project.db` in the data folder. Its schema is
+  `src/store/sqlite/schema.sql`, applied in one transaction when the project is created. The database
+  holds no path and nothing else specific to one machine.
+- No table holds exactly one row; value rules live in code, not in CHECK constraints. The schema keeps
+  structure only: types, NOT NULL, keys, foreign keys and unique indexes. The rules (a status's
+  category, an etag's format, a non-empty name) are in `src/core`.
+- The project's own id and name and its settings are rows of the `setting` table, under the keys in
+  `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
+- Services reach a project through the `Store` interface in `src/store/store.ts`;
+  `src/store/sqlite/` is the provider behind it. Every method returns a promise
+  (`tests/store/store-types.test.ts` fails the type check otherwise).
+- To add a `Store` method: add it to the interface, implement it in `SqliteStore`, and add its cases to
+  the contract suite in `tests/store/contract/`, which a later provider runs too. Tests of the SQLite
+  provider alone go in `tests/store/sqlite/`.
+- `registry.json` and `settings.json` are replaced with `writeFileAtomically` in
+  `src/store/atomic-file.ts`: a temporary file in the same folder, then a rename.
+
+## Writes and concurrency
+
+- Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
+  `BEGIN IMMEDIATE`. A transaction that reads and then writes without it fails with `SQLITE_BUSY`
+  when other processes write at the same time. Under that lock it checks the version stamp first, so
+  a write after another hacopa changed the file fails with `schema-version` and writes nothing. Only
+  the creation of a database, whose stamp is 0 until that transaction sets it, skips the check.
+- Opening checks the version before anything writes, so a refused database is left unchanged. Then it
+  turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
+  switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
+- A write that names a thing (a status, a move target) looks the name up inside its own write
+  transaction, never from an earlier read, so a rename by another process cannot redirect it.
+- The store keeps times as milliseconds; a `TicketRecord` holds them as ISO 8601 in UTC. A service
+  passes the write's time to the store.
+
+## Names
+
+- Names (projects, statuses, tags) and the assignee filter ignore case. Every such match is made in
+  code with `sameName` and `foldName` in `src/core/names.ts`, and tags sort with `compareNames`.
+  SQLite's `NOCASE` folds only ASCII letters, so the `NOCASE` unique indexes are a backstop, never
+  the match.
+- Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
+  empty description or assignee is stored as NULL.
+
+## Tickets
+
+- A write that changes a ticket's fields gives it a new etag (`newEtag` in `src/core/ticket.ts`) and
+  sets `updated` to the write's time, or a millisecond after its last value when that is later, so it
+  changes on every edit. That includes a status change made by removing the status, a tag rename or
+  delete, and the loss of a dependency when the ticket it named is deleted.
+- A ticket update checks the etag in the `UPDATE` itself (`WHERE id = ? AND etag = ?`): the etag the
+  caller loaded when it passes one, else the one read in the transaction. No changed row is
+  `conflict`.
+- Ticket ids come from `AUTOINCREMENT`, so a deleted ticket's id is never given again.
+- A new ticket's rank is `rankAfter()` of the largest rank (`src/core/rank.ts`), read in its write
+  transaction. Every ticket list is ordered by rank, and no record holds the rank.
+- `moveTicket` reads the neighbours' ranks in its write transaction and writes only the moved
+  ticket's rank, `rankBetween()` of the two. The etag and `updated` stay, so a reorder never
+  conflicts with an edit. A ticket already in its place writes nothing. A rank longer than
+  `MAX_RANK_LENGTH` rewrites every rank with `evenRanks()` in the same transaction, each row first
+  set to a value no rank can be, since the rank is unique row by row.
+- A tag is a row of `tag`, created on first use, named ignoring case with its first spelling kept. A
+  write that takes a tag off a ticket or deletes a ticket calls `deleteUnusedTags` in the same
+  transaction, so no tag outlives its last ticket. `renameTag` and `deleteTag` are an edit of every
+  ticket that has the tag (new etag and `updated`), so a stale edit cannot write the old name back.
+- Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
+  A change is an edit of that ticket only. `checkDependencies` in `src/core/dependencies.ts` checks
+  the new set against the whole graph, read with one query inside the write transaction, and refuses
+  the ticket itself, an id that is no ticket and a cycle (`details.rule` `self-dependency`,
+  `unknown-dependency`, `cycle`). A cycle's `details.path` is the shortest one, from the ticket along
+  what each ticket depends on and back: `[2, 1, 2]`.
+
+## Schema version
+
+- The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
+  `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
+  go-live there are no migrations: a database with another version is refused with
+  `schema-version`, and its data is recreated.
+- hacopa tracks its own build in the project `hacopa`. To recreate it after a schema change: `dump`
+  with the old build, move `~/.hacopa` aside, `load` with the new build, run
+  `hacopa init --link hacopa` in the repository and copy `settings.json` back.
+- `checkProjectSchema()` in `src/service/schema.ts` reads the open connection's stamp and fails with
+  `schema-version` when another hacopa has changed it. It reads nothing else.

@@ -1,0 +1,43 @@
+# Tests of the TUI
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`.
+
+## Headless tests
+
+- A headless TUI test renders with `testRender()` from `@opentui/react/test-utils` and reads the frame
+  with `captureCharFrame()`. It disposes the renderer inside `act()`.
+- `tests/opentui/harness.ts`: `renderersPerTest()` mounts and disposes renderers, `step()` runs a
+  change in `act()` and draws a frame, `extendForFile()` registers components for one file.
+- `testRender()` defaults to `exitOnCtrlC: true`; a test that presses `ctrl+c` turns it off.
+- `pressKey("tab")` types the letters `t`, `a`, `b`. Use `pressTab()`, `pressArrow()`, `pressEnter()`
+  or a key code name such as `pressKey("TAB")`. Enter is named `return`.
+- A click hits the last drawn layout: draw a frame after a change, then click.
+- A lone `esc` arrives 20 ms after it is sent: pass a `ManualClock` and advance it. Never send `esc`
+  and a letter back to back; they arrive as `meta+` the letter.
+- A test never touches the system clipboard: it uses `createClipboard()` over a fake host and terminal.
+  `tests/preload.ts` installs `tests/system-clipboard.ts`, which refuses OpenTUI's host clipboard
+  and `pbcopy`, `pbpaste`, `xclip`, `xsel`, `wl-copy`, `wl-paste` and `clip.exe`: the call throws,
+  and the preload's `afterEach` fails the test even when it caught the error. The host clipboard's
+  native calls are replaced by a `Bun.plugin` load hook as `@opentui/core` loads, so a run that
+  never loads OpenTUI pays nothing for it.
+- The OpenTUI probes' pty and by-hand checks live in `spikes/opentui-0.9.2/`.
+
+## Harnesses
+
+- `tests/tui/render.ts`: `withLook()` mounts a themed component, dark by default; `mountPerTest()`
+  wraps `testRender()` with `exitOnCtrlC` and `autoFocus` off, as the app runs, and an in-memory
+  clipboard, and disposes every renderer after its test.
+- `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry
+  and the providers as `runTui()` wires them; `followLook` makes the look follow the app state as in
+  the app.
+- `tests/tui/tickets/helpers.tsx` is for the Tickets views' tests: `ticketsProject()` creates a
+  project holding exactly the tickets given, through the service in rank order; `mountTickets()`
+  mounts the app over the Tickets page; `runElsewhere()` runs hacopa in a process of its own on the
+  same data folder, and `cliJson()` runs the CLI in-process, to check "the CLI agrees".
+- `tests/tui/pty.ts`: `runPty()` runs a program under a pty and records every byte with its time. It
+  can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI
+  never pushes the Kitty protocol. It passes exactly the `env` it is given.
+- `tests/tui/pty.test.ts` runs `src/main.ts` under a pty, each run with its own `HACOPA_HOME`. It
+  waits for the word `hacopa` as the first frame: the first frame can arrive as changes to a blank
+  one, so text with spaces is not one run of bytes. In a Kitty-protocol terminal it also waits for
+  the protocol push (`\e[>5u`) before it sends a key or a signal.

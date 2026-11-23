@@ -1,0 +1,89 @@
+# CLI and logging
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`.
+
+## Logging
+
+- `src/log/logger.ts` is the diagnostic logger, at most 150 lines with no library. The entry point
+  creates it with the log folder (`logFolder()`), the front end, the level and an optional mirror
+  that receives each line too.
+- One file per UTC day, `YYYY-MM-DD.jsonl`, mode `0600`, in a folder of mode `0700`. Each line is one
+  JSON object written with one synchronous append: `time`, `level`, `pid`, `front`, `project` (an id,
+  or `null`), `event`, then the event's fields.
+- A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`),
+  a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values
+  cannot reach the log through a field. Free text enters only through `logError()` (an error's
+  stack) and `logConsole()` (captured `console.*` output). `logError()` writes an error's name and
+  stack frames (`redactedStack()`), never its message, which can hold a name, a path or an argument
+  value; a `HacopaError` adds its `code`.
+- A line that cannot be written is dropped; no log call throws.
+- `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
+  never today's file. It does work only if this process created a day's file. The caller runs it
+  after its output is written.
+- In the CLI, `runCli` creates one logger per call with the front end `cli`. `logLevel()` in
+  `src/cli/run.ts` is the one place the level is chosen: the user setting `logLevel` (info by
+  default), or debug with `--debug`, which also mirrors each line to stderr. The settings file is read
+  only for a call that runs a command, so `--version` and help skip it.
+- Every call ends with one info line `cli.call`. An `unexpected` failure writes `cli.unexpected` with
+  the stack, and the error points to today's file.
+- `hacopa logs [--level <level>] [--project <name>]` prints the kept lines through `core/sanitize`.
+
+## CLI
+
+- `src/main.ts` hands the command line to `runProcess` in `src/cli/run.ts`. `runCli` runs one call
+  against an injected `CliIo` (stdout, stderr, stdin, working directory, environment, flush), and
+  every call starts and ends there. It writes the call's log line, flushes the output, then prunes
+  the log.
+- `cli` reaches the data folder and the registry only through `service`.
+- A command is a `CommandSpec` in `COMMANDS` in `src/cli/commands.ts`: its path (`ticket create`), a
+  summary, its arguments, its flags and a `run` handler. Help is generated from the specs. Add your
+  own entries and change no one else's.
+- `run` loads its module with `import()`, so a call loads only the command it runs and
+  `hacopa --version` stays cheap.
+- A command that works on a project sets `needsProject: true` in its spec, or a function of the
+  call's arguments and flags when only some calls need one. The runner calls it before anything
+  else, so it may throw a usage or validation error. The runner then resolves the project before
+  stdin is read, calls `call.log.setProject(id)`, opens it, and closes it after the handler returns
+  or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()` and calls service
+  functions with it; only service touches the store. No project fails the call with `no-project`.
+- A spec's optional `check` gets the call's arguments and flags after the generic argument and flag
+  checks and before `needsProject`, project lookup and stdin, so a malformed argument is `usage` even
+  where no project opens. A body flag still holds `-` there.
+- Project lookup, in `resolveProject` in `src/service/projects.ts`: `--project <name>` (ignoring
+  case), then the working directory with symlinks resolved, matched exactly against the registered
+  folders, then the main checkout when the working directory is the root of a linked git worktree. A
+  subfolder finds nothing. `src/store/worktree.ts` reads the worktree's `.git` file and `commondir`
+  and starts no `git` process.
+- `hacopa init` holds the registry lock from its first check to the registry write, and writes the
+  registry entry last: a project folder that the registry does not name is a leftover of a crash,
+  and nothing opens it.
+- Flags are `boolean`, `string` or `strings` (repeatable). A string flag takes the next token
+  whatever it starts with, and `--` ends the flags. A flag marked `body` reads all of stdin when
+  given `-`; one body per call. The global flags `--project`, `--json`, `--debug`, `--help` and
+  `--version` stand anywhere on the line, and a command's flags cannot reuse their names.
+- A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
+  prints `value` as one JSON document, with every control character escaped. Otherwise it prints
+  `text` (or the value as indented JSON) through `core/sanitize`.
+- A handler fails by throwing a `HacopaError`. stdout stays empty and stderr gets
+  `{"error":{"code","message","details"}}` with `--json`, or one `hacopa: <message>` line. Any other
+  error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
+  comes from `exitCodeOf`.
+- A malformed argument (an `<id>` that is not a positive whole number, for one) is `usage`, and the
+  message does not echo it. A status or tag that a command addresses and that does not exist is
+  `not-found`; a status named by a flag, and an unknown dependency or move target, is `validation`.
+- Each command's JSON and human-readable output has an inline snapshot in its test file, and every
+  error path is a row of that file's error table (`tests/cli/project-calls.ts` holds what they share).
+- Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
+  commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
+  working directory. A test-only command never takes a shipped command's name.
+  `tests/workspace.ts` makes data folders, work folders and git repositories with a linked worktree.
+
+## CLI startup budget
+
+- `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture: an empty script, a
+  bare script that prints the tickets from plain SQL, `hacopa --version` and
+  `hacopa ticket list --json`. `--version` must stay within 10 ms of the empty script's median and
+  `ticket list --json` within 20 ms of the bare script's. A missed budget is measured again; the
+  bench fails only when both runs miss.
+- When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
+  where it is used. The budgets are the user's to change.
