@@ -37,6 +37,12 @@ function focusedText(mounted: { setup: { renderer: { currentFocusedEditor: unkno
   return editor?.plainText ?? "";
 }
 
+/** The line `below` lines under the first one that holds `label`. */
+function lineAfter(frame: string, label: string, below = 1): string {
+  const lines = frame.split("\n");
+  return lines[lines.findIndex((line) => line.includes(label)) + below] ?? "";
+}
+
 /** The app over the Tickets page on `view`, with the keys a form test uses. */
 async function mountForm(loaded: LoadedApp, view: TicketView = "table") {
   const mounted = await mountTickets(mount, loaded, { view });
@@ -305,23 +311,29 @@ describe("an edit", () => {
   });
 });
 
-describe("a ticket changed elsewhere after the form loaded it", () => {
-  /** The form on ticket 1 with its assignee typed, after another process set the title to X. */
-  async function conflicted() {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
-    const id = loaded.ids[0] ?? -1;
-    const form = await editForm(loaded, id);
-    for (let i = 0; i < 4; i++) await form.tab();
-    await form.type("ana");
-    await runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]);
-    const stored = await shown(loaded, id);
-    await form.save();
-    const frame = await until(form.setup, () => topKind(loaded) === "dialog");
-    expect(frame).toContain("Ticket changed");
-    expect(focusedButton(form.setup)).toBe("[ Keep editing ]");
-    return { loaded, id, form, stored };
-  }
+/**
+ * The form on ticket 1 with its assignee typed, saved after another process changed the ticket (its
+ * title to X unless `outside` says otherwise), with the conflict dialog open.
+ */
+async function conflicted(
+  outside: (loaded: LoadedApp, id: number) => Promise<unknown> = (loaded, id) =>
+    runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]),
+) {
+  const loaded = await ticketsProject(spread(1, ["Todo"]));
+  const id = loaded.ids[0] ?? -1;
+  const form = await editForm(loaded, id);
+  for (let i = 0; i < 4; i++) await form.tab();
+  await form.type("ana");
+  await outside(loaded, id);
+  const stored = await shown(loaded, id);
+  await form.save();
+  const frame = await until(form.setup, () => topKind(loaded) === "dialog");
+  expect(frame).toContain("Ticket changed");
+  expect(focusedButton(form.setup)).toBe("[ Keep editing ]");
+  return { loaded, id, form, stored };
+}
 
+describe("a ticket changed elsewhere after the form loaded it", () => {
   test('"Overwrite" stores the form\'s values', async () => {
     const { loaded, id, form } = await conflicted();
     await form.arrow("left");
@@ -356,6 +368,101 @@ describe("a ticket changed elsewhere after the form loaded it", () => {
     await until(form.setup, () => topKind(loaded) === "ticket-form");
     expect(focusedText(form)).toBe("ana");
     expect(await shown(loaded, id)).toEqual(stored);
+  });
+});
+
+describe("after the conflict dialog", () => {
+  test('a status added elsewhere and given to the ticket shows in the Status field after "Reload"', async () => {
+    const { loaded, id, form } = await conflicted(async (loaded, id) => {
+      await runElsewhere(loaded, ["status", "add", "Review", "--category", "started"]);
+      await runElsewhere(loaded, ["ticket", "update", String(id), "--status", "Review"]);
+    });
+    await form.arrow("left");
+    await form.enter();
+    await until(form.setup, () => topKind(loaded) === "ticket-form");
+    const frame = await until(form.setup, () => focusedText(form) === "Ticket 1");
+    expect(lineAfter(frame, "Status")).toContain("Review");
+    expect(loaded.app.getState().project?.statuses.map((status) => status.name)).toContain(
+      "Review",
+    );
+    await form.type(" again");
+    await form.save();
+    await form.closed();
+    const ticket = await shown(loaded, id);
+    expect([ticket.title, ticket.status]).toEqual(["Ticket 1 again", "Review"]);
+  });
+
+  test.each(["Reload", "Overwrite"])(
+    'a ticket deleted while the dialog is open: "%s" says so, and the form keeps its values',
+    async (choice) => {
+      const { loaded, id, form } = await conflicted();
+      await runElsewhere(loaded, ["ticket", "delete", String(id)]);
+      await form.arrow("left");
+      if (choice === "Overwrite") await form.arrow("left");
+      expect(focusedButton(form.setup)).toBe(`[ ${choice} ]`);
+      await form.enter();
+      const notice = `ticket ${id} does not exist`;
+      const frame = await until(form.setup, () => loaded.app.getState().notice === notice);
+      expect(lineWith(frame, notice)).toBeDefined();
+      expect(topKind(loaded)).toBe("ticket-form");
+      expect(focusedText(form)).toBe("ana");
+      expect(loaded.app.getState().project?.tickets).toEqual([]);
+      expect(await listed(loaded)).toEqual([]);
+    },
+  );
+
+  test('`escape` right after "Reload" closes the form without asking', async () => {
+    const { loaded, form } = await conflicted();
+    await form.arrow("left");
+    await form.enter();
+    await until(form.setup, () => focusedText(form) === "X");
+    await form.pressEscape();
+    expect(topKind(loaded)).toBe("tickets");
+  });
+});
+
+describe("messages under the fields", () => {
+  test("a refused blank title does not come back when a later save meets a conflict or a deleted ticket", async () => {
+    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const id = loaded.ids[0] ?? -1;
+    const form = await editForm(loaded, id);
+    await form.clear();
+    expect(await form.save()).toContain("a ticket title cannot be blank");
+    await form.type("Valid");
+    for (let i = 0; i < 4; i++) await form.tab();
+    await form.type("ana");
+
+    await runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]);
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "dialog");
+    await form.enter();
+    await until(form.setup, () => topKind(loaded) === "ticket-form");
+    let frame = await step(form.setup);
+    expect(frame).not.toContain("cannot be blank");
+    expect(focusedText(form)).toBe("ana");
+
+    await runElsewhere(loaded, ["ticket", "delete", String(id)]);
+    await form.save();
+    const notice = `ticket ${id} does not exist`;
+    frame = await until(form.setup, () => loaded.app.getState().notice === notice);
+    expect(frame).not.toContain("cannot be blank");
+    expect(focusedText(form)).toBe("ana");
+  });
+
+  test("an assignee of spaces is refused under the Assignee field, and nothing is written", async () => {
+    const loaded = await ticketsProject([]);
+    const form = await mountForm(loaded);
+    await form.press("n");
+    await form.type("Spaces");
+    for (let i = 0; i < 4; i++) await form.tab();
+    await form.type("   ");
+    await form.save();
+    const frame = await until(form.setup, () =>
+      form.setup.captureCharFrame().includes("cannot be blank"),
+    );
+    expect(lineAfter(frame, "Assignee", 2)).toContain("assignee cannot be blank");
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(await listed(loaded)).toEqual([]);
   });
 });
 

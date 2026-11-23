@@ -10,7 +10,12 @@ import {
 import type { StatusRecord, StatusRemoval } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
-import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
+import {
+  type NewTicket,
+  type TicketChange,
+  type TicketRecord,
+  ticketNotFound,
+} from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
 import {
   createProject,
@@ -31,13 +36,7 @@ import {
   renameStatus,
   setStartingStatus,
 } from "../../service/statuses.ts";
-import {
-  createTicket,
-  getTicket,
-  listTickets,
-  moveTicket,
-  updateTicket,
-} from "../../service/tickets.ts";
+import { createTicket, listTickets, moveTicket, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import {
@@ -226,7 +225,7 @@ export interface AppActions {
   pushTicketForm(id?: number): Screen;
   /** Takes the screen off the stack wherever it stands. */
   closeScreen(id: number): void;
-  /** Reads the ticket again through the service and puts it into the state. */
+  /** Reads the statuses and the tickets again through the service, and gives back the ticket. */
   readTicket(id: number): Promise<TicketRecord | undefined>;
   /** Creates the ticket, at the end of the order, and selects it. */
   saveNewTicket(ticket: NewTicket): Promise<TicketSave | undefined>;
@@ -904,9 +903,18 @@ export function createAppStore(options: {
         }
         try {
           await checkProjectSchema(project.handle);
-          const ticket = await getTicket(project.handle, id);
+          // A status added or renamed elsewhere may be the ticket's now, and a rename changes the
+          // status every other ticket names, so the statuses and the tickets are read together.
+          const [statuses, tickets] = await Promise.all([
+            listStatuses(project.handle),
+            listTickets(project.handle),
+          ]);
           const current = state.project;
-          if (current?.handle === project.handle) set(withProject(withTicket(current, ticket)));
+          if (current?.handle === project.handle) {
+            set(withProject({ ...current, statuses, tickets }));
+          }
+          const ticket = tickets.find((each) => each.id === id);
+          if (ticket === undefined) throw ticketNotFound(id);
           return ticket;
         } catch (error) {
           fail(error, project.handle);

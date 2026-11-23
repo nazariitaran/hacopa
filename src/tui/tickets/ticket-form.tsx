@@ -121,8 +121,8 @@ function TicketForm(props: {
 
   const refuse = (error: HacopaError) => {
     const field = refusedField(error);
+    setMessages(field === undefined ? {} : { [field]: error.message });
     if (field === undefined) app.actions.showNotice(error.message, "error");
-    else setMessages({ [field]: error.message });
   };
 
   const reload = (fresh: TicketRecord) => {
@@ -174,6 +174,8 @@ function TicketForm(props: {
       if (error instanceof HacopaError) return refuse(error);
       throw error;
     }
+    // An earlier refusal would show again after this submit, whatever the save comes to.
+    setMessages({});
     busy.current = true;
     save(fields, loaded)
       .catch(app.actions.showError)

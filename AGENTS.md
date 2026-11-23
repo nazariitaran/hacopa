@@ -843,7 +843,9 @@ bump, run `bun test tests/opentui` and update the notes.
   undefined.
 - The ticket form's actions: `pushTicketForm(id?)` pushes the form, on the ticket or on a new one;
   `closeScreen(id)` takes a screen off the stack wherever it stands; `readTicket(id)` reads the
-  ticket through the service and puts it into the state. `saveNewTicket(ticket)` and
+  statuses and the tickets through the service into the state in one change, since a status added
+  or renamed elsewhere may be the ticket's now, and gives back the ticket (`not-found` as the
+  notice when it is gone). `saveNewTicket(ticket)` and
   `saveTicket(id, change, ifEtag)` are writes whose `validation` or `conflict` refusal resolves to
   `{ refused }` for the form, logged as `tui.error` with no notice; any other failure is the notice
   and resolves to undefined, and a saved record resolves to `{ saved }`. A new ticket goes at the
@@ -1186,12 +1188,15 @@ bump, run `bun test tests/opentui` and update the notes.
   notice says `ticket N created`. An edit with no change closes and writes nothing; otherwise it runs
   `saveTicket()` with the changed fields and the loaded etag, then closes with `ticket N saved`. One
   save runs at a time.
-- A refusal shows under its field and writes nothing; one no field shows is the notice. A
+- A refusal shows under its field and writes nothing; one no field shows is the notice. A submit
+  whose title passes clears the earlier messages, so a refusal already answered does not come back
+  whatever the save comes to. A
   `conflict` opens `ask()` titled `Ticket changed`, with Overwrite, Reload and Keep editing (focused
   first). Overwrite reads the ticket again and saves the form's values against its new etag; Reload
   reads it again and opens the form afresh on its values (a new `key`), the edits gone; Keep editing
-  writes nothing. Any other failure, such as a ticket deleted elsewhere, is the notice, and the form
-  stays with its values.
+  writes nothing. Any other failure, such as a ticket deleted elsewhere (on a save, or while the
+  dialog is open and Overwrite or Reload reads it), is the notice, and the form stays with its
+  values. After a Reload the form is unchanged, so `escape` closes it without asking.
 - `escape` is the form's `form.cancel`, a `focus-within` layer that outranks `screen.back`: an
   unchanged form closes; a changed one asks `Discard the changes?` with `confirm()` (Discard, Keep
   editing), and Keep editing goes back with focus where it was. A cancel while a save runs does
