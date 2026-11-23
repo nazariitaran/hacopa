@@ -23,6 +23,8 @@ export type RowKey = string | number;
 export interface RowsProps {
   /** The widget's keys work only while it has focus; the caller moves focus. */
   readonly focused?: boolean;
+  /** Draws the cursor as with focus while focus is elsewhere, as in a palette whose field moves it. */
+  readonly drawFocused?: boolean;
   /** A click anywhere in the widget asks the caller for focus. */
   readonly onFocusRequest?: () => void;
   /** Drawn in the border, shortened to fit; with no title the widget has no border. */
@@ -159,6 +161,7 @@ export interface RowsViewProps extends RowsProps {
  */
 export function RowsView(props: RowsViewProps) {
   const { count, cursor, header, renderRow, rowKey, focused = false, title, active } = props;
+  const lit = focused || props.drawFocused === true;
   const colours = useColours();
   const icons = useIcons();
   const ownTarget = useRef<KitBoxRenderable | null>(null);
@@ -265,11 +268,11 @@ export function RowsView(props: RowsViewProps) {
         height={1}
         flexShrink={0}
         {...given({
-          backgroundColor: selected ? (focused ? colours.selection : colours.surface) : undefined,
+          backgroundColor: selected ? (lit ? colours.selection : colours.surface) : undefined,
         })}
         onMouseDown={() => onRowDown(index)}
       >
-        <Line width={2} fg={focused ? colours.focus : colours.mutedText}>
+        <Line width={2} fg={lit ? colours.focus : colours.mutedText}>
           {selected ? icons.cursor : ""}
         </Line>
         {renderRow(index, selected)}

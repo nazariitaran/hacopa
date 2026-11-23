@@ -1,10 +1,11 @@
 import type { CliRenderer } from "@opentui/core";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
+import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
 import { START_COMMANDS } from "../start/commands.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
-import type { CommandSpec } from "./registry.ts";
+import type { CommandContext, CommandSpec } from "./registry.ts";
 
 /**
  * Writes every cell again. A terminal can clear the screen behind the app (Terminal.app's `cmd+k`),
@@ -18,12 +19,17 @@ export function repaintAll(renderer: CliRenderer): void {
   renderer.resize(width, height);
 }
 
-/** Opens a page of the open project; with none open, as on the start page, there is no page to show. */
+/** Whether a project is open; with none, as on the start page, there is no page to show. */
+function hasProject(context: CommandContext): boolean {
+  const app = context.app();
+  return app !== undefined && app.getState().project !== null;
+}
+
+/** Opens a page of the open project. */
 function showPage(kind: ScreenKind): CommandSpec["run"] {
   return (context) => {
-    const app = context.app();
-    if (app === undefined || app.getState().project === null) return false;
-    app.actions.showPage(kind);
+    if (!hasProject(context)) return false;
+    context.app()?.actions.showPage(kind);
   };
 }
 
@@ -46,6 +52,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
       void context.app()?.actions.refresh();
     },
   },
+  { id: PALETTE_OPEN, title: "Commands", layer: "global", keys: ["mod+k"], run: openPalette },
+  { id: "help.open", title: "Help", layer: "global", keys: ["?"], run: toggleHelp },
   {
     id: "screen.back",
     title: "Back",
@@ -61,6 +69,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Tickets",
     layer: "global",
     keys: [],
+    available: hasProject,
     run: showPage("tickets"),
   },
   {
@@ -68,6 +77,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Docs",
     layer: "global",
     keys: [],
+    available: hasProject,
     run: showPage("docs"),
   },
   // With a selection on the screen, ctrl+c copies it instead of quitting.

@@ -201,6 +201,8 @@ describe("the key layers", () => {
         app: () => app,
         quit: () => {},
         clipboard: harness.clipboard.appClipboard,
+        keymap: harness.keymap,
+        registry: harness.registry,
       }),
     );
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);

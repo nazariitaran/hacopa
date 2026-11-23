@@ -303,7 +303,7 @@ describe("a mouse selection on a page", () => {
 
   test("shows ctrl+c Copy in the footer while there is one, and not after it is cleared", async () => {
     const { setup, x, y } = await withPageText();
-    const without = "q Quit  ctrl+r Refresh  , Settings";
+    const without = "q Quit  ctrl+r Refresh  ctrl+k Comma…";
     const withCopy = "ctrl+c Copy  q Quit  ctrl+r Refresh …";
     expect(footerOf(await step(setup))).toBe(without);
     await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));

@@ -125,13 +125,15 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
 /** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
-const { start, dialog, settings } = APP_SCREENS;
+const { start, dialog, settings, palette, help } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
   start,
   dialog,
+  palette,
+  help,
   settings,
 };
 export const LIST_THEN_DIALOG: ScreenSet = {
@@ -139,6 +141,8 @@ export const LIST_THEN_DIALOG: ScreenSet = {
   docs: DIALOG,
   start,
   dialog,
+  palette,
+  help,
   settings,
 };
 export const DRAFT_THEN_PAGE: ScreenSet = {
@@ -146,6 +150,8 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
   docs: { ...page(OtherPage, "page:other"), title: "B" },
   start,
   dialog,
+  palette,
+  help,
   settings,
 };
 export const FILL_THEN_DIALOG: ScreenSet = {
@@ -153,6 +159,8 @@ export const FILL_THEN_DIALOG: ScreenSet = {
   docs: DIALOG,
   start,
   dialog,
+  palette,
+  help,
   settings,
 };
 export const TALL_THEN_DIALOG: ScreenSet = {
@@ -160,6 +168,8 @@ export const TALL_THEN_DIALOG: ScreenSet = {
   docs: DIALOG,
   start,
   dialog,
+  palette,
+  help,
   settings,
 };
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
@@ -167,5 +177,7 @@ export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
   start,
   dialog,
+  palette,
+  help,
   settings,
 };

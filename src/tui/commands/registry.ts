@@ -18,6 +18,12 @@ export interface CommandContext {
   readonly clipboard: AppClipboard;
 }
 
+/** What a handler is given: the app's context, with the keymap and the registry it runs in. */
+export interface RunContext extends CommandContext {
+  readonly keymap: AppKeymap;
+  readonly registry: CommandRegistry;
+}
+
 export interface CommandSpec {
   readonly id: string;
   readonly title: string;
@@ -25,10 +31,15 @@ export interface CommandSpec {
   /** The default keys. A `mod+` key on a letter is bound with `ctrl+` too. */
   readonly keys: readonly string[];
   /**
+   * False while it could do nothing however it is run, as a page command with no project open: the
+   * palette and help leave it out then.
+   */
+  readonly available?: (context: CommandContext) => boolean;
+  /**
    * Returns `false` when it had nothing to do: the key goes on to the next binding. `key` is the key
    * that ran it, when a key did.
    */
-  run(context: CommandContext, key?: KeyEvent): unknown;
+  run(context: RunContext, key?: KeyEvent): unknown;
 }
 
 export type KeyBindingProblem =
