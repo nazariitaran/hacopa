@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
-import { Select } from "../../../src/tui/widgets/select.tsx";
+import { SELECT_ROWS, Select, type SelectOption } from "../../../src/tui/widgets/select.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
@@ -20,16 +20,23 @@ interface Seen {
 }
 
 let setFocus: (focused: boolean) => void = () => {};
+let setOptions: (options: readonly SelectOption[]) => void = () => {};
 
-function SelectUnderTest(props: { seen: Seen; focused: boolean }) {
+function SelectUnderTest(props: {
+  seen: Seen;
+  focused: boolean;
+  options: readonly SelectOption[];
+}) {
   const { seen } = props;
   const [value, setValue] = useState("light");
   const [focused, setFocused] = useState(props.focused);
+  const [options, setShownOptions] = useState(props.options);
   setFocus = setFocused;
+  setOptions = setShownOptions;
   return (
     <box flexDirection="column" width={20}>
       <Select
-        options={OPTIONS}
+        options={options}
         value={value}
         onChange={(next) => {
           seen.values.push(next);
@@ -49,13 +56,13 @@ function SelectUnderTest(props: { seen: Seen; focused: boolean }) {
   );
 }
 
-async function mountSelect(focused = true) {
+async function mountSelect(focused = true, options: readonly SelectOption[] = OPTIONS) {
   const seen: Seen = { values: [], focusRequests: 0 };
   const clock = new ManualClock();
-  const setup = await mount(inKit(<SelectUnderTest seen={seen} focused={focused} />), {
-    clock,
-    height: 8,
-  });
+  const setup = await mount(
+    inKit(<SelectUnderTest seen={seen} focused={focused} options={options} />),
+    { clock, height: 12 },
+  );
   await step(setup);
   const pressEscape = async () => {
     await step(setup, () => setup.mockInput.pressEscape());
@@ -150,5 +157,59 @@ describe("a select", () => {
     const { setup } = await mountSelect(false);
     const frame = await step(setup, () => setup.mockInput.pressEnter());
     expect(frame).toContain("below one");
+  });
+
+  test("a second click on the open select closes it", async () => {
+    const { setup, seen } = await mountSelect();
+    let frame = await step(setup, () => setup.mockMouse.click(2, 0));
+    expect(frame).toContain("Monokai");
+    frame = await step(setup, () => setup.mockMouse.click(2, 0));
+    expect(frame).not.toContain("Monokai");
+    expect(seen.values).toEqual([]);
+  });
+
+  test("with no options it does not open, and does not open later by itself", async () => {
+    for (const open of ["enter", "click"]) {
+      const { setup } = await mountSelect(true, []);
+      if (open === "enter") await step(setup, () => setup.mockInput.pressEnter());
+      else await step(setup, () => setup.mockMouse.click(2, 0));
+      const frame = await step(setup, () => setOptions(OPTIONS));
+      expect({ open, frame }).toEqual({ open, frame: expect.stringContaining("below one") });
+      expect(frame).not.toContain("Monokai");
+    }
+  });
+
+  test("an open list whose options shrink keeps its cursor on an option", async () => {
+    const { setup, seen } = await mountSelect();
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    const frame = await step(setup, () => setOptions(OPTIONS.slice(0, 2)));
+    expect(lines(frame).slice(1, 3)).toEqual(["  Dark", "› Light"]);
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.values).toEqual([]);
+    expect(setup.captureCharFrame()).toContain("below one");
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    await step(setup, () => setOptions(OPTIONS.slice(0, 1)));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.values).toEqual(["dark"]);
+  });
+
+  test("the open list scrolls past its rows", async () => {
+    const many = Array.from({ length: SELECT_ROWS + 3 }, (_, i) => ({
+      value: `option ${i + 1}`,
+      label: `Option ${i + 1}`,
+    }));
+    const { setup, seen } = await mountSelect(true, many);
+    let frame = await step(setup, () => setup.mockInput.pressEnter());
+    expect(frame).toContain(`Option ${SELECT_ROWS}`);
+    expect(frame).not.toContain(`Option ${SELECT_ROWS + 1}`);
+    for (let i = 0; i < SELECT_ROWS + 1; i++) {
+      frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+    }
+    expect(lineWith(frame, `Option ${SELECT_ROWS + 2}`)).toStartWith("›");
+    expect(frame).not.toContain("Option 1 ");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.values).toEqual([`option ${SELECT_ROWS + 2}`]);
   });
 });

@@ -1,4 +1,4 @@
-import type { CliRenderer, Renderable } from "@opentui/core";
+import type { CliRenderer, KeyEvent, Renderable } from "@opentui/core";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import { type Controls, createControls } from "./controls.ts";
 
@@ -49,7 +49,7 @@ export type Step = 1 | -1;
 export const CHECKBOXES: Controls<{ toggle(): void }> = createControls();
 export const BUTTONS: Controls<{ press(): void }> = createControls();
 export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
-export const SELECTS: Controls<{ open(): void }> = createControls();
+export const SELECTS: Controls<{ open: Act }> = createControls();
 export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
 export const FORMS: Controls<{ move(step: Step): void; submit(): void; cancel(): void }> =
   createControls();
@@ -70,13 +70,27 @@ function rowMove(id: string, title: string, key: string, to: RowMove): CommandSp
 /** Runs on the control of the focused widget, or of the nearest one around it. */
 function on<C>(
   kind: Controls<C>,
-  run: (control: C) => unknown,
-): (context: CommandContext) => boolean | undefined {
-  return (context) => {
+  run: (control: C, context: CommandContext, key: KeyEvent | undefined) => unknown,
+): (context: CommandContext, key?: KeyEvent) => boolean | undefined {
+  return (context, key) => {
     const control = kind.nearest(context.renderer);
     if (control === undefined) return false;
-    return run(control) === false ? false : undefined;
+    return run(control, context, key) === false ? false : undefined;
   };
+}
+
+/** An arrow key in a focused text field moves its cursor, not the dialog's focus. */
+function arrowInField(context: CommandContext, key: KeyEvent | undefined): boolean {
+  const arrow = key?.name === "left" || key?.name === "right";
+  return arrow && context.renderer.currentFocusedEditor !== null;
+}
+
+function moveInDialog(step: Step) {
+  return on(DIALOGS, (dialog, context, key) => {
+    if (arrowInField(context, key)) return false;
+    dialog.move(step);
+    return true;
+  });
 }
 
 function command(
@@ -187,19 +201,13 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     ["escape"],
     on(FORMS, (form) => form.cancel()),
   ),
-  command(
-    "dialog.next",
-    "Next button",
-    DIALOG_LAYER,
-    ["tab", "right"],
-    on(DIALOGS, (dialog) => dialog.move(1)),
-  ),
+  command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right"], moveInDialog(1)),
   command(
     "dialog.previous",
     "Previous button",
     DIALOG_LAYER,
     ["shift+tab", "left"],
-    on(DIALOGS, (dialog) => dialog.move(-1)),
+    moveInDialog(-1),
   ),
   command(
     "dialog.accept",

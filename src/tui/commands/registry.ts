@@ -1,4 +1,4 @@
-import type { CliRenderer } from "@opentui/core";
+import type { CliRenderer, KeyEvent } from "@opentui/core";
 import type { KeyBindings } from "../../core/settings.ts";
 import { type CommandName, commandName } from "../../log/logger.ts";
 import type { AppClipboard } from "../editing/clipboard.ts";
@@ -24,8 +24,11 @@ export interface CommandSpec {
   readonly layer: LayerId;
   /** The default keys. A `mod+` key on a letter is bound with `ctrl+` too. */
   readonly keys: readonly string[];
-  /** Returns `false` when it had nothing to do: the key goes on to the next binding. */
-  run(context: CommandContext): unknown;
+  /**
+   * Returns `false` when it had nothing to do: the key goes on to the next binding. `key` is the key
+   * that ran it, when a key did.
+   */
+  run(context: CommandContext, key?: KeyEvent): unknown;
 }
 
 export type KeyBindingProblem =

@@ -55,6 +55,8 @@ export const DIALOG_WIDTH = 50;
  */
 export function Dialog(props: DialogProps) {
   const { title, body, content, buttons, focused = true, active, width = DIALOG_WIDTH } = props;
+  if (buttons.length === 0)
+    throw new Error("a dialog needs a button, or it could never take focus");
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const stops = (content === undefined ? 0 : 1) + buttons.length;
@@ -67,7 +69,7 @@ export function Dialog(props: DialogProps) {
   });
   const current = Math.min(at, stops - 1);
 
-  const latest = useLatest({ props, stops });
+  const latest = useLatest({ props, stops, current });
   const control = useMemo(
     () => ({
       move(step: Step) {
@@ -75,8 +77,10 @@ export function Dialog(props: DialogProps) {
         if (count > 0) setAt((from) => (Math.min(from, count - 1) + step + count) % count);
       },
       accept() {
-        const { onAccept } = latest.current.props;
-        if (onAccept === undefined) return false;
+        const { props: now, current: at } = latest.current;
+        const { onAccept } = now;
+        // Only the content takes `enter` here: a button's own key presses it, whatever it is bound to.
+        if (onAccept === undefined || now.content === undefined || at !== 0) return false;
         onAccept();
         return true;
       },

@@ -5,8 +5,8 @@ import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
+import { useColours } from "../../../src/tui/theme.tsx";
 import { Tabs } from "../../../src/tui/widgets/tabs.tsx";
-import { Line, Text } from "../../../src/tui/widgets/text.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
@@ -32,8 +32,14 @@ function Body({ tab, seen }: { tab: string; seen: Seen }) {
   useEffect(() => {
     seen.mounts.push(tab);
   }, [tab, seen]);
-  // One body draws wrapping text and the others a cut line, so a switch changes the element drawn.
-  return tab === "project" ? <Text>{typed}</Text> : <Line>{typed}</Line>;
+  const colours = useColours();
+  // The same element, given its text as the content prop in one body and as children in the others:
+  // kept across a switch, it would change between the two (row R1).
+  return tab === "project" ? (
+    <text fg={colours.text} content={typed} />
+  ) : (
+    <text fg={colours.text}>{typed}</text>
+  );
 }
 
 function TabsUnderTest(props: { seen: Seen; focused?: boolean }) {

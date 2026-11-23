@@ -1,14 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
+import { createLogger } from "../../../src/log/logger.ts";
 import { ask, choose, confirm } from "../../../src/tui/shell/dialogs.tsx";
 import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
+import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
+import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { columnOf, focusedButton, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { Dialog as SmallOverlay } from "./screens.tsx";
 
 const mount = mountPerTest();
 
@@ -49,12 +53,40 @@ async function opened<T>(setup: Mounted, open: () => Promise<T>): Promise<{ answ
   return { answer };
 }
 
-async function mountPage() {
+/** `docs` is a small overlay that leaves the dialog under it in view. */
+const WITH_SMALL_OVERLAY: ScreenSet = {
+  ...SCREENS,
+  docs: { title: "Small", layer: "overlay:small", Component: SmallOverlay },
+};
+
+/** The app state, with a count of the listeners it has. */
+function countedApp() {
+  const store = createAppStore({
+    log: createLogger({ folder: freshHome(), front: "tui" }),
+    env: { HACOPA_HOME: freshHome() },
+  });
+  const counted = { listeners: 0 };
+  const app: AppStore = {
+    ...store,
+    subscribe(listener) {
+      counted.listeners++;
+      const off = store.subscribe(listener);
+      return () => {
+        counted.listeners--;
+        off();
+      };
+    },
+  };
+  return { app, counted };
+}
+
+async function mountPage(screens: ScreenSet = SCREENS, given?: AppStore) {
   cursors.length = 0;
   const clock = new ManualClock();
   const harness = await mountApp(mount, {
-    screens: SCREENS,
+    screens,
     renderer: { clock, width: 70, height: 20 },
+    ...(given === undefined ? {} : { app: given }),
   });
   const { setup, app } = harness;
   await step(setup, () => app.actions.showPage("tickets"));
@@ -209,5 +241,38 @@ describe("a dialog over a page", () => {
     expect(await lower).toBe(false);
     await step(setup);
     expect(setup.renderer.currentFocusedRenderable).toBe(list);
+  });
+
+  test("a click on a dialog that another screen covers is no answer", async () => {
+    const { setup, app } = await mountPage(WITH_SMALL_OVERLAY);
+    const { answer } = await opened(setup, () => confirm(app, { title: "Under" }));
+    let settled = false;
+    void answer.then(() => {
+      settled = true;
+    });
+    await step(setup, () => app.actions.pushScreen("docs"));
+    const frame = await step(setup);
+    expect(frame).toContain("dialog");
+    const line = lineWith(frame, "OK ]");
+    await step(setup, () => setup.mockMouse.click(columnOf(line, "OK"), rowOf(frame, "OK ]")));
+    await step(setup);
+    expect(settled).toBe(false);
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual([
+      "tickets",
+      "dialog",
+      "docs",
+    ]);
+  });
+
+  test("once no dialog is open, the host no longer listens to the app state", async () => {
+    const { app: counted, counted: count } = countedApp();
+    const { setup, app } = await mountPage(SCREENS, counted);
+    const before = count.listeners;
+    const { answer } = await opened(setup, () => confirm(app, { title: "Delete?" }));
+    expect(count.listeners).toBeGreaterThan(before);
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toBe(true);
+    await step(setup);
+    expect(count.listeners).toBe(before);
   });
 });

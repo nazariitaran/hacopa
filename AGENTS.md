@@ -490,7 +490,8 @@ bump, run `bun test tests/opentui` and update the notes.
 
 - Every action is a command in `APP_COMMANDS` in `src/tui/commands/app-commands.ts`: an id, a title, a
   layer, its default keys and a `run` handler that gets the `CommandContext` (the renderer, `app()`,
-  which is undefined until the state opens, `quit()` and the `clipboard`). A handler returns `false`
+  which is undefined until the state opens, `quit()` and the `clipboard`) and the key that ran it,
+  when a key did. A handler returns `false`
   when it had nothing to do, so the key goes on to the next binding. Add your own entries and change
   no one else's. An id is dotted lower-case words (`app.refresh`); it is what `keyBindings` names, so it
   never changes.
@@ -508,8 +509,8 @@ bump, run `bun test tests/opentui` and update the notes.
   focused widget takes a key first and can pass it on. A page or overlay that is not on top passes `active`, a reactive matcher that
   is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
-  builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
-  command-key support a test can set. A default or user key `mod+<letter>` is also bound to
+  builds, plus `registerModBindings` and the `layer` and `priority` command fields, over a host whose
+  platform and command-key support a test can set. A default or user key `mod+<letter>` is also bound to
   `ctrl+<letter>` (`shift+mod+k` with `shift+ctrl+k`); a key that already has `ctrl` gets none.
 - The keymap is the registry: `keymap.getCommandEntries()` lists the registered commands with their
   bindings, and help, the footer and the palette read it.
@@ -537,7 +538,9 @@ bump, run `bun test tests/opentui` and update the notes.
   too): see "Editing keys and clipboard". In a focused field `ctrl+c` never quits: the global layer is
   off there.
 - The footer (`src/tui/commands/footer.tsx`), one `Line` in the theme's muted text colour, shows one key per command of the active layers, top layer
-  first, skipping a key a higher layer took. It passes over a `super` binding where the terminal does
+  first, skipping a key a higher layer took. A layer ranks by the priority it was registered with,
+  which each command carries in its `priority` field, so a focus-within layer comes after the
+  focused widget's. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
 
 ### Widget kit
@@ -609,12 +612,13 @@ bump, run `bun test tests/opentui` and update the notes.
   afresh. Each tab keeps its width; the last one is cut with `…` and those past the row are clipped.
 - `TextField` and `TextArea` (`text-field.tsx`): OpenTUI's `<input>` and `<textarea>` with
   `useTextField`, the value the caller's (`value`, `onChange`), a `placeholder` in `mutedText`, text
-  on `surface`. `onSubmit` is `enter` in a `TextField`. A text area is given a value through
+  on `surface`. `onSubmit` is `enter` in a `TextField`. `active` reaches their `field:text` layer. A text area is given a value through
   `setText()` only when it differs from its text, and reports only a change of it.
 - `Select` (`select.tsx`): the chosen option on one line. `select.open` (`return`, `space`,
   `field:select`) or a click opens a list of at most `SELECT_ROWS` rows under it; `select.choose`
   (`return`) or a click on an option chooses and closes, `select.close` (`escape`, both in
-  `field:select-list`) and losing focus close it unchanged. The list is an absolute box with the
+  `field:select-list`) and losing focus close it unchanged. With no options it does not open, and
+  an open list whose options shrink keeps its cursor on the last one. The list is an absolute box with the
   `surface` background and `zIndex`, drawn over what is below without moving it; `zIndex` orders a
   box among its siblings only (row W3), so the select raises itself while open, and a box that holds
   it raises itself too (the form raises its focused field).
@@ -627,21 +631,27 @@ bump, run `bun test tests/opentui` and update the notes.
   area; `form.submit` (`mod+s`) and `enter` in a `TextField` call `onSubmit(values, changed)`;
   `form.cancel` (`escape`) calls `onCancel(changed)`. A focused widget's own key comes first, so
   `escape` in an open select closes the list. `changed` compares the values with those the form was
-  mounted with (`formChanged()`); a form opened again on other values, as after a reload, gets a
+  mounted with (`formChanged(fields, opened, values)`), a field the opening values leave out
+  counting as its kind's empty value (`""`, or `false` for a checkbox); a form opened again on other values, as after a reload, gets a
   new `key`. A
   field's message goes once the field changes and shows again after the next submit if the caller
-  still gives it; messages that say something new move focus to the first field that has one.
+  still gives it; an empty message is none. Focus moves to the first field with a message when the
+  messages say something new (compared by field key and text, so a field that comes or goes moves
+  nothing) and when the first messages after a submit arrive, the same ones included.
 - `Dialog` (`dialog.tsx`): a box with a title, a body (wrapping `Text`), optional content and any
   number of buttons in a row, centred in its area on `surface` with a `focus` border. Its keys are a
   `focus-within` layer, `field:dialog`: `dialog.next` (`tab`, `right`) and `dialog.previous`
   (`shift+tab`, `left`) move focus between the content and the buttons and wrap, `dialog.cancel`
   (`escape`) calls `onCancel`, and `dialog.accept` (`return`) calls `onAccept` when the content has
-  focus; `enter` on a button is the button's. The first button has focus, or `initialButton`, or the
+  focus, checked by the command itself; `enter` on a button is the button's. While a text field
+  has focus, `left` and `right` pass on to it; `tab` and `shift+tab` still move. The first button has focus, or `initialButton`, or the
   content when there is one. `ConfirmDialog`: confirm and cancel buttons, answering true or false.
   `ChoiceDialog`: a `List` of options with `initial` under the cursor, then confirm and cancel;
   `enter` in the list or confirm answers the option under the cursor, cancel and `escape` undefined.
+- A `Dialog` with no buttons, and a `Form` with no fields and no buttons, throw when drawn: they
+  could never take focus.
 - Tests: one file per widget in `tests/tui/widgets/`; `focusedButton()` in `helpers.tsx` reads the
-  focused button's label from the frame. `tests/tui/shell/dialogs.test.tsx` runs the dialogs over a
+  focused button's label from the frame, and `hintsOf()` the footer's hints. `tests/tui/shell/dialogs.test.tsx` runs the dialogs over a
   page.
 - Tests are in `tests/tui/widgets/`. `inKit()` mounts with the look and the app's commands. The
   gallery's widgets, each focused in turn (the select open), pass the colour walk in every theme. `table-speed.test.tsx`
@@ -652,9 +662,9 @@ bump, run `bun test tests/opentui` and update the notes.
 ### Editing keys and clipboard
 
 - `src/tui/editing/` holds them. A text field is OpenTUI's `<input>` or `<textarea>` with
-  `useTextField("input" | "textarea")` from `field.tsx`: put its `ref` and `keyBindings` on the
-  element. The hook registers the `field:text` layer on that field, so copy, cut and paste run while
-  it has focus.
+  `useTextField("input" | "textarea", active?)` from `field.tsx`: put its `ref` and `keyBindings` on
+  the element. The hook registers the `field:text` layer on that field, so copy, cut and paste run
+  while it has focus and, with `active`, while its screen is on top.
 - The family is `editingFamily()` in `keys.ts`: the user setting `editingKeys`, where `platform` is
   mac on macOS and pc elsewhere. `runTui()` reads it once at start (`userEditingFamily()`, the
   platform's when `settings.json` does not read) and gives it to the tree with
@@ -770,7 +780,8 @@ bump, run `bun test tests/opentui` and update the notes.
   `overlay:dialog`), so the page under it takes no keys, and its focused widget gets focus back when
   the dialog closes, since a screen gives focus only while `isTop`. The app state holds only the
   screen; what the dialog shows and its promise are held by a host beside the state, one per
-  `AppStore`, by screen id. An answer takes the dialog off the stack. A dialog that leaves the stack
+  `AppStore`, by screen id. Only the dialog on top answers, and its answer takes it off the stack;
+  the host listens to the app state only while a dialog is open. A dialog that leaves the stack
   any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
   dialog for the screen's id.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before

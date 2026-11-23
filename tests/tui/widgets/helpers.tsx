@@ -1,6 +1,8 @@
 import { type CapturedFrame, rgbToHex } from "@opentui/core";
 import type { ReactNode } from "react";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
+import { footerHints } from "../../../src/tui/commands/footer.tsx";
+import type { AppKeymap } from "../../../src/tui/commands/keymap.ts";
 import type { Look } from "../../../src/tui/theme.tsx";
 import { WithCommands } from "../commands/harness.tsx";
 import { DARK_LOOK, type Mounted, withLook } from "../render.ts";
@@ -81,4 +83,9 @@ export function focusedButton(setup: Mounted): string {
   const line = lines(setup.captureCharFrame())[focused.y] ?? "";
   const from = [...line].slice(focused.x).join("");
   return from.slice(0, from.indexOf("]") + 1);
+}
+
+/** The footer's hints, top layer first, each as its key and title. */
+export function hintsOf(keymap: AppKeymap): string[] {
+  return footerHints(keymap).map(({ key, title }) => `${key} ${title}`);
 }

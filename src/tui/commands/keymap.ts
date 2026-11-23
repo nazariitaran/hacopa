@@ -36,8 +36,8 @@ function withOverrides(base: HostMetadata, overrides: HostOverrides): HostMetada
 }
 
 /**
- * The keymap `createDefaultOpenTuiKeymap` builds, with `mod+` bindings and the `layer` command
- * field, over a host whose metadata a test can set.
+ * The keymap `createDefaultOpenTuiKeymap` builds, with `mod+` bindings and the `layer` and
+ * `priority` command fields, over a host whose metadata a test can set.
  */
 export function createKeymap(renderer: CliRenderer, overrides: HostOverrides = {}): AppKeymap {
   const host = createOpenTuiKeymapHost(renderer);
@@ -52,6 +52,9 @@ export function createKeymap(renderer: CliRenderer, overrides: HostOverrides = {
   keymap.registerCommandFields({
     layer(value, ctx) {
       ctx.attr("layer", value);
+    },
+    priority(value, ctx) {
+      ctx.attr("priority", value);
     },
   });
   return keymap;

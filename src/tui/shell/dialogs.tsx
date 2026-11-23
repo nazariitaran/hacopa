@@ -38,7 +38,10 @@ interface DialogHost {
   get(id: number): Open | undefined;
   subscribe(listener: () => void): () => void;
   open(entry: (id: number) => Open): void;
-  /** Takes the dialog off the stack and returns it, so its answer is given once. */
+  /**
+   * Takes the dialog off the stack and returns it, so its answer is given once. Only the dialog on
+   * top answers: one under another takes no keys, and a click on it is no answer.
+   */
   close(id: number): Open | undefined;
 }
 
@@ -56,15 +59,17 @@ function createHost(app: AppStore): DialogHost {
   };
 
   // A dialog that leaves the stack any other way, as when showPage() drops it, answers as cancelled.
+  const stopWhenNoneOpen = () => {
+    if (open.size > 0) return;
+    unwatch?.();
+    unwatch = undefined;
+  };
   const watch = () => {
     unwatch ??= app.subscribe(() => {
       const ids = new Set(app.getState().screens.map((screen) => screen.id));
       const gone = [...open].filter(([id]) => !ids.has(id));
       for (const [id] of gone) open.delete(id);
-      if (open.size === 0) {
-        unwatch?.();
-        unwatch = undefined;
-      }
+      stopWhenNoneOpen();
       if (gone.length > 0) notify();
       for (const [, entry] of gone) cancel(entry);
     });
@@ -84,10 +89,11 @@ function createHost(app: AppStore): DialogHost {
     },
     close(id) {
       const entry = open.get(id);
-      if (entry === undefined) return undefined;
+      if (entry === undefined || app.getState().screens.at(-1)?.id !== id) return undefined;
       open.delete(id);
+      stopWhenNoneOpen();
       notify();
-      if (app.getState().screens.at(-1)?.id === id) app.actions.popScreen();
+      app.actions.popScreen();
       return entry;
     },
   };

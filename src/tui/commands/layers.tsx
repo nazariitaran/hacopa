@@ -1,4 +1,4 @@
-import { CliRenderEvents, type CliRenderer, type Renderable } from "@opentui/core";
+import { CliRenderEvents, type CliRenderer, type KeyEvent, type Renderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useBindings } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
@@ -105,8 +105,9 @@ export function useCommandLayer(
     // A field's own keys live in its field layer; every other layer leaves typed keys to the field.
     const enabled = kind === "field" ? active : both(noFieldFocused(renderer), active);
     const field = kind === "field";
+    const priority = field && within ? WITHIN_PRIORITY : LAYER_PRIORITY[kind];
     return {
-      priority: field && within ? WITHIN_PRIORITY : LAYER_PRIORITY[kind],
+      priority,
       ...(enabled === undefined ? {} : { enabled }),
       ...(field
         ? { targetRef: target, targetMode: within ? ("focus-within" as const) : ("focus" as const) }
@@ -115,7 +116,9 @@ export function useCommandLayer(
         name: spec.id,
         title: spec.title,
         layer,
-        run: () => (spec.run(context) === false ? false : undefined),
+        priority,
+        run: ({ event }: { readonly event?: KeyEvent }) =>
+          spec.run(context, event) === false ? false : undefined,
       })),
       bindings: specs.flatMap((spec) =>
         registry.keysOf(spec.id).map((key) => ({ key, cmd: spec.id })),

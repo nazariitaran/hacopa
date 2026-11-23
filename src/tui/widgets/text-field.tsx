@@ -4,7 +4,7 @@ import { useTextField } from "../editing/field.tsx";
 import { useColours } from "../theme.tsx";
 import { type FocusProps, useLatest } from "./controls.ts";
 
-interface FieldProps extends Omit<FocusProps, "active"> {
+interface FieldProps extends FocusProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Shown in the muted text colour while the field is empty. */
@@ -39,9 +39,9 @@ function fieldColours(colours: ThemeColours) {
  * focus on a click, so a click asks the caller for it.
  */
 export function TextField(props: TextFieldProps) {
-  const { value, placeholder = "", focused = false } = props;
+  const { value, placeholder = "", focused = false, active } = props;
   const colours = useColours();
-  const field = useTextField("input");
+  const field = useTextField("input", active);
   const latest = useLatest(props);
   return (
     <input
@@ -61,9 +61,9 @@ export function TextField(props: TextFieldProps) {
 
 /** Several lines of editable text on the editing keys, its value the caller's. */
 export function TextArea(props: TextAreaProps) {
-  const { value, placeholder = "", focused = false, height = 3 } = props;
+  const { value, placeholder = "", focused = false, height = 3, active } = props;
   const colours = useColours();
-  const field = useTextField("textarea");
+  const field = useTextField("textarea", active);
   const latest = useLatest(props);
   useLayoutEffect(() => {
     const area = field.ref.current;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CliRenderer } from "@opentui/core";
+import { useBindings } from "@opentui/keymap/react";
 import { useState } from "react";
 import { repaintAll } from "../../../src/tui/commands/app-commands.ts";
 import { mountPerTest, step } from "../render.ts";
@@ -153,7 +154,27 @@ describe("the footer", () => {
     const unreported = await mountApp(mount, { host: { platform: "macos" }, commands });
     expect(footerOf(await step(unreported.setup))).toBe("ctrl+s Save");
   });
+
+  test("ranks each layer by the priority it was registered with, not by its kind", async () => {
+    const { setup } = await mountApp(mount, {
+      renderer: { width: 80 },
+      children: <RankedLayers />,
+    });
+    expect(footerOf(await step(setup))).toBe("b Higher  a Lower  q Quit  ctrl+r Refresh");
+  });
 });
+
+/** An overlay layer registered below a page layer, as a focus-within field layer sits below a field's. */
+function RankedLayers() {
+  const layer = (name: string, kind: string, priority: number, key: string) => ({
+    priority,
+    commands: [{ name, title: name, layer: kind, priority, run: () => {} }],
+    bindings: [{ key, cmd: name }],
+  });
+  useBindings(() => layer("Lower", "overlay:lower", 15, "a"), []);
+  useBindings(() => layer("Higher", "page:higher", 16, "b"), []);
+  return null;
+}
 
 describe("rebinding in settings.json", () => {
   test("moves quit to another key: the old keys do nothing and the footer shows the new one", async () => {

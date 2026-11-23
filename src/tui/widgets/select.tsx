@@ -37,7 +37,9 @@ function OpenList(props: {
   const { options, focused, active } = props;
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
-  const [cursor, setCursor] = useState(props.start);
+  const [kept, setCursor] = useState(props.start);
+  // The options can shrink while the list is open.
+  const cursor = Math.min(kept, options.length - 1);
   const latest = useLatest({ ...props, cursor });
   const control = useMemo(
     () => ({
@@ -92,12 +94,22 @@ export function Select(props: SelectProps) {
   const target = useRef<KitBoxRenderable | null>(null);
   const [open, setOpen] = useState(false);
   const isOpen = open && focused && options.length > 0;
+  // A list that is not shown is closed, so it does not open again by itself when it could.
   useLayoutEffect(() => {
-    if (!focused && open) setOpen(false);
-  }, [focused, open]);
+    if (open && !isOpen) setOpen(false);
+  }, [open, isOpen]);
 
   const latest = useLatest(props);
-  const control = useMemo(() => ({ open: () => setOpen(true) }), []);
+  const control = useMemo(
+    () => ({
+      open() {
+        if (latest.current.options.length === 0) return false;
+        setOpen(true);
+        return true;
+      },
+    }),
+    [latest],
+  );
   useControl(SELECTS, target, control);
   useCommandLayer(SELECT_LAYER, { target, ...given({ active }) });
 
@@ -114,7 +126,7 @@ export function Select(props: SelectProps) {
         backgroundColor={focused ? colours.selection : colours.surface}
         onMouseDown={() => {
           latest.current.onFocusRequest?.();
-          setOpen((was) => !was);
+          setOpen((was) => !was && latest.current.options.length > 0);
         }}
       >
         <Line grow fg={chosen === undefined ? colours.mutedText : colours.text}>

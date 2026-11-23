@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
+import { createLogger } from "../../../src/log/logger.ts";
+import { captureConsole } from "../../../src/tui/console.ts";
+import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
 import { ChoiceDialog, Dialog } from "../../../src/tui/widgets/dialog.tsx";
+import { TextField } from "../../../src/tui/widgets/text-field.tsx";
+import { freshHome } from "../../workspace.ts";
+import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, focusedButton, inKit, lineWith, rowOf } from "./helpers.tsx";
+import { columnOf, focusedButton, hintsOf, inKit, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -167,5 +173,133 @@ describe("a choice dialog", () => {
     );
     await step(setup, () => setup.mockInput.pressEnter());
     expect(answers).toEqual(["Done"]);
+  });
+});
+
+describe("a dialog's keys", () => {
+  test("the footer shows the focused button's keys over the dialog's", async () => {
+    const { setup, keymap } = await mountApp(mount, {
+      renderer: { width: 140, height: 16 },
+      children: (
+        <box height={8}>
+          <Dialog title="Sure?" buttons={BUTTONS} onButton={() => {}} onCancel={() => {}} />
+        </box>
+      ),
+    });
+    await step(setup);
+    expect(hintsOf(keymap).slice(0, 4)).toEqual([
+      "enter Press",
+      "tab Next button",
+      "shift+tab Previous button",
+      "escape Cancel",
+    ]);
+  });
+
+  test("enter on a button never accepts the content, though the button's key is rebound", async () => {
+    const answers: (string | undefined)[] = [];
+    const { setup } = await mountApp(mount, {
+      settings: { keyBindings: { "button.press": ["x"] } },
+      renderer: { width: 60, height: 16 },
+      children: (
+        <box height={12}>
+          <ChoiceDialog
+            title="Move to"
+            options={STATUSES}
+            initial="Backlog"
+            onAnswer={(value) => answers.push(value)}
+          />
+        </box>
+      ),
+    });
+    await step(setup);
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(answers).toEqual([]);
+    await step(setup, () => setup.mockInput.pressKey("x"));
+    expect(answers).toEqual([undefined]);
+  });
+
+  test("left and right stay with a text field that has focus in a dialog; tab still moves", async () => {
+    let typed = "";
+    const { setup } = await mountApp(mount, {
+      renderer: { width: 60, height: 16 },
+      children: (
+        <box height={10}>
+          <Dialog
+            title="Rename"
+            buttons={[{ key: "ok", label: "OK" }]}
+            onButton={() => {}}
+            onCancel={() => {}}
+            content={(focus) => (
+              <TextField
+                {...focus}
+                value={typed}
+                onChange={(value) => {
+                  typed = value;
+                }}
+              />
+            )}
+          />
+        </box>
+      ),
+    });
+    await step(setup);
+    await step(setup, () => setup.mockInput.typeText("ac"));
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    await step(setup, () => setup.mockInput.typeText("b"));
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    expect(typed).toBe("abc");
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ OK ]");
+  });
+});
+
+describe("a dialog without focus", () => {
+  test("focuses no button; a click on one asks for focus and presses it", async () => {
+    const seen: string[] = [];
+    const setup = await mount(
+      inKit(
+        <Dialog
+          title="Sure?"
+          buttons={BUTTONS}
+          focused={false}
+          onButton={(key) => seen.push(key)}
+          onCancel={() => seen.push("cancelled")}
+          onFocusRequest={() => seen.push("focus")}
+        />,
+      ),
+      { width: 60, height: 14 },
+    );
+    const frame = await step(setup);
+    expect(setup.renderer.currentFocusedRenderable).toBeNull();
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen).toEqual([]);
+    const line = lineWith(frame, "Reload");
+    await step(setup, () =>
+      setup.mockMouse.click(columnOf(line, "Reload"), rowOf(frame, "Reload")),
+    );
+    expect(seen).toEqual(["focus", "reload"]);
+  });
+});
+
+describe("a dialog with no buttons", () => {
+  test("is refused when it is drawn", async () => {
+    const restore = captureConsole(createLogger({ folder: freshHome(), front: "tui" }));
+    const errors: unknown[] = [];
+    try {
+      await mount(
+        inKit(
+          <ErrorBoundary onError={(error) => errors.push(error)}>
+            <Dialog title="Empty" buttons={[]} onButton={() => {}} onCancel={() => {}} />
+          </ErrorBoundary>,
+        ),
+      );
+    } finally {
+      restore();
+    }
+    expect(String(errors[0])).toContain("a dialog needs a button");
   });
 });

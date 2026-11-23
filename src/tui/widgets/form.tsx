@@ -41,8 +41,9 @@ export interface FormProps {
   readonly values: FormValues;
   readonly onChange: (key: string, value: FormValue) => void;
   /**
-   * A message under each field that has one. A field's message goes once the field changes, until
-   * the next submit; messages that say something new move focus to the first field that has one.
+   * A message under each field that has one; an empty one is none. A field's message goes once the
+   * field changes, until the next submit. Messages that say something new, and the first messages
+   * given after a submit, move focus to the first field that has one.
    */
   readonly messages?: Readonly<Record<string, string>>;
   /** `mod+s` in any field, `enter` in a one-line field, or the submit button. */
@@ -59,11 +60,24 @@ export interface FormProps {
   readonly active?: ReactiveMatcher;
 }
 
-/** Whether any value differs from the one the form was opened with. */
-export function formChanged(opened: FormValues, values: FormValues): boolean {
-  const keys = new Set([...Object.keys(opened), ...Object.keys(values)]);
-  for (const key of keys) if (opened[key] !== values[key]) return true;
-  return false;
+/** The value a field shows when the values leave it out. */
+function emptyValue(field: FormField): FormValue {
+  return field.kind === "checkbox" ? false : "";
+}
+
+/**
+ * Whether any field's value differs from the one the form was opened with; a field the values leave
+ * out has its kind's empty value.
+ */
+export function formChanged(
+  fields: readonly FormField[],
+  opened: FormValues,
+  values: FormValues,
+): boolean {
+  return fields.some(
+    (field) =>
+      (opened[field.key] ?? emptyValue(field)) !== (values[field.key] ?? emptyValue(field)),
+  );
 }
 
 type Stop = { readonly field: FormField } | { readonly button: "submit" | "cancel" };
@@ -77,6 +91,11 @@ function stopsOf(props: FormProps): Stop[] {
 
 const NO_MESSAGES: Readonly<Record<string, string>> = {};
 
+function messageOf(messages: Readonly<Record<string, string>>, key: string): string | undefined {
+  const message = messages[key];
+  return message === "" ? undefined : message;
+}
+
 /**
  * Fields in order with one focused, which `tab` and `shift+tab` move, wrapping at the ends; `tab`
  * also leaves a text area. The renderer moves no focus on a click, so a click on a field focuses it
@@ -84,6 +103,9 @@ const NO_MESSAGES: Readonly<Record<string, string>> = {};
  */
 export function Form(props: FormProps) {
   const { fields, values, messages = NO_MESSAGES, focused = true, active } = props;
+  if (fields.length === 0 && props.submitLabel === undefined && props.cancelLabel === undefined) {
+    throw new Error("a form needs a field or a button, or it could never take focus");
+  }
   const colours = useColours();
   const target = useRef<BoxRenderable | null>(null);
   const [opened] = useState(values);
@@ -94,6 +116,8 @@ export function Form(props: FormProps) {
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
 
   const latest = useLatest({ props, stops, opened });
+  // Set by a submit until the messages it brings back arrive.
+  const submitted = useRef(false);
   const control = useMemo(
     () => ({
       move(step: Step) {
@@ -103,11 +127,12 @@ export function Form(props: FormProps) {
       submit() {
         const { props: now, opened: first } = latest.current;
         setEdited(new Set());
-        now.onSubmit(now.values, formChanged(first, now.values));
+        submitted.current = true;
+        now.onSubmit(now.values, formChanged(now.fields, first, now.values));
       },
       cancel() {
         const { props: now, opened: first } = latest.current;
-        now.onCancel(formChanged(first, now.values));
+        now.onCancel(formChanged(now.fields, first, now.values));
       },
     }),
     [latest],
@@ -115,13 +140,23 @@ export function Form(props: FormProps) {
   useControl(FORMS, target, control);
   useCommandLayer(FORM_LAYER, { target, within: true, ...given({ active }) });
 
-  // Keyed by what the messages say, so a caller that builds the object on every render moves no focus.
-  const said = fields.map((field) => messages[field.key] ?? "").join("\n");
+  // What the messages say, by field key: a caller that builds the object on every render, or a field
+  // that comes or goes, moves no focus.
+  const said = JSON.stringify(
+    Object.entries(messages)
+      .filter(([, message]) => message !== "")
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  const lastSaid = useRef("[]");
   useLayoutEffect(() => {
-    const { fields: all, messages: now = NO_MESSAGES } = latest.current.props;
-    const first = all.findIndex((field) => now[field.key] !== undefined);
-    if (said !== "" && first >= 0) setAt(first);
-  }, [said, latest]);
+    const isNew = said !== lastSaid.current;
+    lastSaid.current = said;
+    const answersSubmit = submitted.current;
+    submitted.current = false;
+    if (!isNew && !answersSubmit) return;
+    const first = fields.findIndex((field) => messageOf(messages, field.key) !== undefined);
+    if (first >= 0) setAt(first);
+  }, [messages, said, fields]);
 
   const focusStop = (index: number) => {
     setAt(index);
@@ -199,7 +234,7 @@ export function Form(props: FormProps) {
     <box ref={target} flexDirection="column" flexShrink={0}>
       {fields.map((field, index) => {
         const isFocused = focused && index === current;
-        const message = edited.has(field.key) ? undefined : messages[field.key];
+        const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
         return (
           // The focused field is raised over the ones after it, so an open select's list covers them.
           <box key={field.key} flexDirection="column" flexShrink={0} zIndex={isFocused ? 1 : 0}>
