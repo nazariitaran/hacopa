@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
+import { HacopaError } from "../../../src/core/errors.ts";
 import { createLogger } from "../../../src/log/logger.ts";
-import { ask, choose, confirm } from "../../../src/tui/shell/dialogs.tsx";
+import { ask, askForm, choose, confirm } from "../../../src/tui/shell/dialogs.tsx";
 import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
+import type { FormField, FormValues } from "../../../src/tui/widgets/form.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { freshHome } from "../../workspace.ts";
@@ -274,5 +276,134 @@ describe("a dialog over a page", () => {
     expect(await answer).toBe(true);
     await step(setup);
     expect(count.listeners).toBe(before);
+  });
+});
+
+describe("a form dialog", () => {
+  const FIELDS: FormField[] = [
+    { kind: "text", key: "name", label: "Name" },
+    { kind: "checkbox", key: "urgent", label: "Urgent" },
+  ];
+
+  test("stays open while submit refuses, with the message under its field, and answers the accepted values", async () => {
+    const { setup, app, list } = await mountPage();
+    const submitted: FormValues[] = [];
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "", urgent: false },
+        submitLabel: "Add",
+        submit: async (values) => {
+          submitted.push(values);
+          return values.name === "taken" ? { name: "that name is taken" } : undefined;
+        },
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("taken"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    let frame = await step(setup);
+    expect(rowOf(frame, "that name is taken")).toBe(rowOf(frame, "Name") + 2);
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+
+    await step(setup, () => setup.mockInput.pressKey("2"));
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressKey(" "));
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Add ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toEqual({ name: "taken2", urgent: true });
+    expect(submitted).toEqual([
+      { name: "taken", urgent: false },
+      { name: "taken2", urgent: true },
+    ]);
+    frame = await step(setup);
+    expect(frame).not.toContain("New tag");
+    expect(setup.renderer.currentFocusedRenderable).toBe(list);
+  });
+
+  test("escape and the cancel button answer undefined, and submit is not called", async () => {
+    const { setup, app, pressEscape } = await mountPage();
+    let calls = 0;
+    const spec = {
+      title: "New tag",
+      fields: FIELDS,
+      values: { name: "" },
+      submit: async () => {
+        calls++;
+        return undefined;
+      },
+    };
+    const { answer: escaped } = await opened(setup, () => askForm(app, spec));
+    await step(setup, () => setup.mockInput.typeText("x"));
+    await pressEscape();
+    expect(await escaped).toBeUndefined();
+
+    const { answer: cancelled } = await opened(setup, () => askForm(app, spec));
+    for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await cancelled).toBeUndefined();
+    expect(calls).toBe(0);
+    expect(app.getState().screens).toHaveLength(1);
+  });
+
+  test("leaving the stack another way answers as cancelled", async () => {
+    const { setup, app } = await mountPage();
+    const { answer } = await opened(setup, () =>
+      askForm(app, { title: "New tag", fields: FIELDS, values: {}, submit: async () => undefined }),
+    );
+    await step(setup, () => app.actions.showPage("tickets"));
+    expect(await answer).toBeUndefined();
+  });
+
+  test("escape and the cancel button do nothing while a submit runs", async () => {
+    const { setup, app, pressEscape } = await mountPage();
+    let settle: (refused: Record<string, string> | undefined) => void = () => {};
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "" },
+        submit: () => new Promise((resolve) => (settle = resolve)),
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("ui"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    await pressEscape();
+    for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+
+    await step(setup, () => settle(undefined));
+    expect(await answer).toEqual({ name: "ui" });
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
+  test("a submit that fails shows its error as the notice, and the dialog stays usable", async () => {
+    const { setup, app } = await mountPage();
+    let calls = 0;
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "" },
+        submit: async () => {
+          calls++;
+          if (calls === 1) throw new HacopaError("conflict", "the tags changed meanwhile");
+          return undefined;
+        },
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("ui"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup);
+    expect(app.getState().notice).toBe("the tags changed meanwhile");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toEqual({ name: "ui" });
+    expect(calls).toBe(2);
   });
 });

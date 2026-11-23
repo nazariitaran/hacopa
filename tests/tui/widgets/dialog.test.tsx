@@ -3,12 +3,18 @@ import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
-import { ChoiceDialog, Dialog } from "../../../src/tui/widgets/dialog.tsx";
+import {
+  ChoiceDialog,
+  Dialog,
+  FormDialog,
+  type FormDialogProps,
+} from "../../../src/tui/widgets/dialog.tsx";
+import type { FormField, FormValues } from "../../../src/tui/widgets/form.tsx";
 import { TextField } from "../../../src/tui/widgets/text-field.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, focusedButton, hintsOf, inKit, lineWith, rowOf } from "./helpers.tsx";
+import { columnOf, focusedButton, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -282,6 +288,74 @@ describe("a dialog without focus", () => {
       setup.mockMouse.click(columnOf(line, "Reload"), rowOf(frame, "Reload")),
     );
     expect(seen).toEqual(["focus", "reload"]);
+  });
+});
+
+describe("a form dialog", () => {
+  const FIELDS: FormField[] = [
+    { kind: "text", key: "name", label: "Name" },
+    { kind: "text", key: "colour", label: "Colour" },
+  ];
+
+  async function mountForm(props: Partial<FormDialogProps> = {}) {
+    const submitted: FormValues[] = [];
+    const cancelled: true[] = [];
+    const clock = new ManualClock();
+    const setup = await mount(
+      inKit(
+        <FormDialog
+          title="New tag"
+          fields={FIELDS}
+          values={{ name: "ui", colour: "" }}
+          onSubmit={(values) => submitted.push(values)}
+          onCancel={() => cancelled.push(true)}
+          {...props}
+        />,
+      ),
+      { clock, width: 60, height: 16 },
+    );
+    await step(setup);
+    return { setup, submitted, cancelled, clock };
+  }
+
+  test("draws the title, the body, the fields with their values and OK and Cancel", async () => {
+    const { setup } = await mountForm({ body: "A tag groups tickets." });
+    const frame = setup.captureCharFrame();
+    expect(lineWith(frame, "New tag")).toContain("┌─New tag─");
+    expect(lineWith(frame, "A tag groups")).toContain("│ A tag groups tickets.");
+    expect(rowOf(frame, "A tag groups")).toBeLessThan(rowOf(frame, "Name"));
+    expect(lines(frame)[rowOf(frame, "Name") + 1]).toContain("│ ui");
+    expect(lineWith(frame, "Colour")).toContain("│ Colour");
+    expect(lineWith(frame, "OK ]")).toContain("[ OK ] [ Cancel ]");
+  });
+
+  test("takes the labels it is given", async () => {
+    const { setup } = await mountForm({ submitLabel: "Add", cancelLabel: "Back" });
+    expect(lineWith(setup.captureCharFrame(), "Add ]")).toContain("[ Add ] [ Back ]");
+  });
+
+  test("mod+s submits the edited values from any field", async () => {
+    const { setup, submitted } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.typeText("red"));
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(submitted).toEqual([{ name: "ui", colour: "red" }]);
+  });
+
+  test("escape and the cancel button cancel", async () => {
+    const { setup, cancelled, clock } = await mountForm();
+    await step(setup, () => setup.mockInput.pressEscape());
+    await step(setup, () => clock.advance(20));
+    for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(cancelled).toEqual([true, true]);
+  });
+
+  test("shows a message under its field", async () => {
+    const { setup } = await mountForm({ messages: { colour: "no such colour" } });
+    const frame = await step(setup);
+    expect(rowOf(frame, "no such colour")).toBe(rowOf(frame, "Colour") + 2);
   });
 });
 

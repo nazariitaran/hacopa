@@ -7,7 +7,7 @@ import {
   type UserSettingKey,
   type UserSettings,
 } from "../../core/settings.ts";
-import type { StatusRecord } from "../../core/status.ts";
+import type { StatusRecord, StatusRemoval } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
@@ -23,7 +23,14 @@ import {
 } from "../../service/projects.ts";
 import { checkProjectSchema } from "../../service/schema.ts";
 import { listProjectSettings, setProjectSetting } from "../../service/settings.ts";
-import { listStatuses, setStartingStatus } from "../../service/statuses.ts";
+import {
+  addStatus,
+  listStatuses,
+  moveStatus,
+  removeStatus,
+  renameStatus,
+  setStartingStatus,
+} from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 
@@ -133,6 +140,20 @@ export interface AppActions {
   setUserSetting(key: UserSettingKey, value: unknown): Promise<string | undefined>;
   setProjectSetting(change: ProjectSettingChange): Promise<string | undefined>;
   setStartingStatus(name: string): Promise<string | undefined>;
+
+  // The status editor's writes. Add and rename resolve to the refusal's message, which the editor's
+  // dialog shows under its field, or to undefined once saved; a move or a removal that fails or is
+  // refused resolves to undefined and shows why as the notice.
+  addStatus(name: string, category: string): Promise<string | undefined>;
+  renameStatus(name: string, newName: string): Promise<string | undefined>;
+  /**
+   * Swaps the status with its neighbour, one up for -1 and one down for 1, as the order stands when
+   * the write runs, so moves made in a row each see the one before. A status at that end, or one
+   * that is gone, stays where it is and writes nothing.
+   */
+  moveStatusBy(id: number, step: 1 | -1): Promise<readonly StatusRecord[] | undefined>;
+  /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
+  removeStatus(name: string, moveTo?: string): Promise<StatusRemoval | undefined>;
 }
 
 export interface AppStore {
@@ -544,6 +565,54 @@ export function createAppStore(options: {
           })),
         }),
       );
+    },
+
+    addStatus(name, category) {
+      return settingWrite(
+        (handle) => addStatus(handle, name, category),
+        (project, added) => ({ ...project, statuses: [...project.statuses, added] }),
+      );
+    },
+    renameStatus(name, newName) {
+      // The tickets name their status, so they are read again.
+      return settingWrite(
+        async (handle) => ({
+          renamed: await renameStatus(handle, name, newName),
+          tickets: await listTickets(handle),
+        }),
+        (project, { renamed, tickets }) => ({
+          ...project,
+          statuses: project.statuses.map((status) => (status.id === renamed.id ? renamed : status)),
+          tickets,
+        }),
+      );
+    },
+    moveStatusBy(id, step) {
+      return write(
+        async (handle) => {
+          const statuses = state.project?.statuses ?? [];
+          const at = statuses.findIndex((status) => status.id === id);
+          const moving = statuses[at];
+          const neighbour = at < 0 ? undefined : statuses[at + step];
+          if (moving === undefined || neighbour === undefined) return statuses;
+          return moveStatus(handle, moving.name, step < 0 ? "before" : "after", neighbour.name);
+        },
+        (project, statuses) => ({ ...project, statuses }),
+      );
+    },
+    async removeStatus(name, moveTo) {
+      const result = await write(
+        async (handle) => {
+          const removal = await removeStatus(handle, name, moveTo);
+          const [statuses, tickets] = await Promise.all([
+            listStatuses(handle),
+            listTickets(handle),
+          ]);
+          return { removal, statuses, tickets };
+        },
+        (project, { statuses, tickets }) => ({ ...project, statuses, tickets }),
+      );
+      return result?.removal;
     },
   };
 

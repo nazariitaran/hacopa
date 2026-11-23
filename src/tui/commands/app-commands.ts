@@ -1,6 +1,7 @@
 import type { CliRenderer } from "@opentui/core";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
+import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
 import { START_COMMANDS } from "../start/commands.ts";
 import type { ScreenKind } from "../state/app-state.ts";
@@ -94,4 +95,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...WIDGET_COMMANDS,
   ...START_COMMANDS,
   ...SETTINGS_COMMANDS,
+  ...STATUS_COMMANDS,
 ];
