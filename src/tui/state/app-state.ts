@@ -307,7 +307,7 @@ function statusConflictNotice(id: number): string {
 
 /**
  * Closes the details of tickets the project no longer holds, wherever they stand on the stack, and
- * says which tickets were deleted, unless the same change brought an error notice of its own.
+ * says which tickets were deleted, unless the same change brought a notice of its own.
  * Another project closes every detail, with no notice.
  */
 function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
@@ -322,9 +322,8 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
   const ids = [...new Set(gone.flatMap((screen) => screen.ticketId ?? []))].sort((a, b) => a - b);
-  const newError =
-    next.noticeKind === "error" && next.notice !== null && next.notice !== before.notice;
-  if (!sameProject || ids.length === 0 || newError) return { screens };
+  const newNotice = next.notice !== null && next.notice !== before.notice;
+  if (!sameProject || ids.length === 0 || newNotice) return { screens };
   return { screens, notice: deletedNotice(ids), noticeKind: "info" };
 }
 
@@ -480,30 +479,37 @@ export function createAppStore(options: {
     apply: (project: ProjectState, result: T) => ProjectState,
     also?: (project: ProjectState, result: T) => Partial<AppState>,
   ): Promise<T | undefined> {
-    return queued(async () => {
-      const project = state.project;
-      if (project === null) {
-        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
-        return undefined;
+    return queued(() => writeNow(work, apply, also));
+  }
+
+  /** `write`, for a task already running inside `queued()`. */
+  async function writeNow<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    apply: (project: ProjectState, result: T) => ProjectState,
+    also?: (project: ProjectState, result: T) => Partial<AppState>,
+  ): Promise<T | undefined> {
+    const project = state.project;
+    if (project === null) {
+      set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+      return undefined;
+    }
+    if (readOnlyNotice !== null) {
+      set({ notice: readOnlyNotice, noticeKind: "error" });
+      return undefined;
+    }
+    try {
+      await checkProjectSchema(project.handle);
+      const result = await work(project.handle);
+      const current = state.project;
+      if (current?.handle === project.handle) {
+        const next = apply(current, result);
+        set({ ...withProject(next), ...also?.(next, result) });
       }
-      if (readOnlyNotice !== null) {
-        set({ notice: readOnlyNotice, noticeKind: "error" });
-        return undefined;
-      }
-      try {
-        await checkProjectSchema(project.handle);
-        const result = await work(project.handle);
-        const current = state.project;
-        if (current?.handle === project.handle) {
-          const next = apply(current, result);
-          set({ ...withProject(next), ...also?.(next, result) });
-        }
-        return result;
-      } catch (error) {
-        fail(error, project.handle);
-        return undefined;
-      }
-    });
+      return result;
+    } catch (error) {
+      fail(error, project.handle);
+      return undefined;
+    }
   }
 
   /** Reads the project into the state; run it inside `queued()`. */
@@ -858,37 +864,46 @@ export function createAppStore(options: {
       });
     },
 
-    async changeTicketStatus(id, status) {
-      const held = state.project?.tickets.find((ticket) => ticket.id === id);
-      if (held !== undefined && sameStatusName(held.status, status)) {
-        actions.selectTicket(id);
-        return held;
-      }
-      let conflict = false;
-      const changed = await write(
-        async (handle) => {
-          const etag = state.project?.tickets.find((ticket) => ticket.id === id)?.etag;
-          try {
-            return await updateTicket(handle, id, { status }, etag);
-          } catch (error) {
-            if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
-            log.logError("tui.error", error);
-            conflict = true;
-            return getTicket(handle, id);
-          }
-        },
-        (project, ticket) => ({
-          ...project,
-          tickets: project.tickets.map((each) => (each.id === ticket.id ? ticket : each)),
-        }),
-        (project, ticket) => ({
-          ...selectionPatch(project, id),
-          ...(conflict
-            ? { notice: statusConflictNotice(id), noticeKind: "error" }
-            : { notice: `ticket ${id} is now in ${ticket.status}`, noticeKind: "info" }),
-        }),
-      );
-      return conflict ? undefined : changed;
+    changeTicketStatus(id, status) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        // Without the record there is no etag to check the write against.
+        const held = project.tickets.find((ticket) => ticket.id === id);
+        if (held === undefined) return undefined;
+        // Checked before the read-only state: a change with nothing to do is no write.
+        if (sameStatusName(held.status, status)) {
+          actions.selectTicket(id);
+          return held;
+        }
+        let conflict = false;
+        const changed = await writeNow(
+          async (handle) => {
+            try {
+              return await updateTicket(handle, id, { status }, held.etag);
+            } catch (error) {
+              if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
+              log.logError("tui.error", error);
+              conflict = true;
+              return getTicket(handle, id);
+            }
+          },
+          (current, ticket) => ({
+            ...current,
+            tickets: current.tickets.map((each) => (each.id === ticket.id ? ticket : each)),
+          }),
+          (current, ticket) => ({
+            ...selectionPatch(current, id),
+            ...(conflict
+              ? { notice: statusConflictNotice(id), noticeKind: "error" }
+              : { notice: `ticket ${id} is now in ${ticket.status}`, noticeKind: "info" }),
+          }),
+        );
+        return conflict ? undefined : changed;
+      });
     },
     async deleteTicket(id) {
       // The service names the tickets that lost the dependency, so the tickets are read again.
@@ -900,10 +915,6 @@ export function createAppStore(options: {
         (project, { tickets }) => ({ ...project, tickets }),
         (project, { deletion }) => ({
           ...selectionPatch(project, id),
-          // Closed here rather than by the change itself, so the notice is this one.
-          screens: state.screens.filter(
-            (screen) => screen.kind !== "ticket" || screen.ticketId !== id,
-          ),
           notice: deletionNotice(deletion),
           noticeKind: "info",
         }),

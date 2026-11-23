@@ -801,8 +801,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `PlainScreenKind`, every kind but `ticket`, so a detail always names its ticket.
 - Every change that puts the project into the state closes the details of tickets it no longer
   holds, wherever they stand on the stack, with the notice `ticket N was deleted` (`tickets N, M
-  were deleted` for several); the screens around them stay. An error notice that the same change
-  brings, such as a `settings.json` that does not read on a refresh, stays instead. Another project
+  were deleted` for several); the screens around them stay. A notice that the same change
+  brings, such as a delete's own or a `settings.json` that does not read on a refresh, stays
+  instead. Another project
   closes every detail, with no notice.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
@@ -1133,16 +1134,18 @@ bump, run `bun test tests/opentui` and update the notes.
   keys are typed, since the page layer is off there.
 - The status picker is `choose()`: the statuses in order, each with its category's icon, the
   current one under the cursor and marked `(current)`. The app state's
-  `changeTicketStatus(id, status)` writes nothing for the status the ticket is in; another is one
-  service `updateTicket` with the etag the state holds, the returned record put in the state and
-  the notice `ticket 7 is now in Done`. On `conflict` it reads the ticket again, keeps its status,
-  shows an error notice and logs `tui.error`.
+  `changeTicketStatus(id, status)` looks at the ticket when its turn in the queue comes, so changes
+  sent in a row each see the one before. It writes nothing for the status the ticket is in, even in
+  a read-only state, and nothing for a ticket the state does not hold, since it has no etag to
+  check. Another status is one service `updateTicket` with the etag the state holds, the returned
+  record put in the state and the notice `ticket 7 is now in Done`. On `conflict` it reads the
+  ticket again, keeps its status, shows an error notice and logs `tui.error`.
 - The delete dialog is `confirm()` with a `Delete` button: `Delete ticket 7, Fix the login?`, then
   the tickets of the state that depend on it, `#id title`, each cut to the dialog's width, at most
   `DEPENDENTS_SHOWN` and then `and N more`. `deleteTicket(id)` is one service `deleteTicket`, then
-  `listTickets`, since the service names the changed tickets by id only. It closes every detail of
-  the ticket in the same change, so the notice is its own: `ticket 7 deleted; 2 tickets lost a
-  dependency`, or `ticket 7 deleted`.
+  `listTickets`, since the service names the changed tickets by id only. The change closes every
+  detail of the ticket, and of any ticket the read found gone, and its notice is the delete's own:
+  `ticket 7 deleted; 2 tickets lost a dependency`, or `ticket 7 deleted`.
 - Selection after either (`selectionAfterChange()` in `src/tui/state/ticket-selection.ts`, pure):
   the ticket acted on stays selected while the view on show lists it, so the board's cursor follows
   it to its new column. When it leaves that view's list, the selection goes to the next ticket of

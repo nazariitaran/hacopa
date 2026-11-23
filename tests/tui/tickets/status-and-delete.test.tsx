@@ -94,15 +94,23 @@ describe("change status", () => {
     expect(frame).toContain(`ticket ${id} is now in In progress`);
   });
 
-  test("on the table: the ticket's row shows its new status, and the CLI agrees", async () => {
+  test("on the table sorted by status: the row moves with its new status, the cursor on it, and the CLI agrees", async () => {
     const page = await ticketsPage(spread(3, ["Todo"]), { view: "table" });
-    const { ids, arrow, changeStatus } = page;
-    const id = ids[2] ?? -1;
-    await arrow("down");
-    await arrow("down");
+    const { ids, press, changeStatus, app } = page;
+    const id = ids[0] ?? -1;
+    // From rank order, `o` sorts by id, then title, then status.
+    for (let turn = 0; turn < 3; turn++) await press("o");
+    expect(app.getState().ticketTable.sort).toEqual({ column: "status", direction: "ascending" });
+    const rowsOf = (frame: string) =>
+      ["Ticket 1", "Ticket 2", "Ticket 3"].map((title) => rowOf(frame, title));
+    const [first = 0, second = 0, third = 0] = rowsOf(page.setup.captureCharFrame());
+    expect(first).toBeLessThan(second);
+    expect(lineWith(page.setup.captureCharFrame(), "›")).toContain("Ticket 1");
     const frame = await changeStatus(id, "Done");
-    expect(lineWith(frame, `Ticket 3`)).toContain("Done");
-    expect(lineWith(frame, "›")).toContain("Ticket 3");
+    expect(rowsOf(frame)).toEqual([third, first, second]);
+    expect(lineWith(frame, "Ticket 1")).toContain("Done");
+    expect(lineWith(frame, "›")).toContain("Ticket 1");
+    expect(selectedId(app)).toBe(id);
     expect((await cliTicket(page, id)).status).toBe("Done");
   });
 
@@ -278,11 +286,11 @@ describe("delete", () => {
 
   test("from the detail: every detail of the ticket closes, with the delete's notice", async () => {
     const page = await ticketsPage(WITH_DEPENDENTS, { view: "table" });
-    const { app, enter, pressDelete, confirmDelete, setup } = page;
+    const { app, pressDelete, confirmDelete, setup } = page;
+    await step(setup, () => app.actions.pushTicket(1));
     await step(setup, () => app.actions.pushTicket(4));
     await step(setup, () => app.actions.pushTicket(1));
-    expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 4, 1]);
-    await enter();
+    expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 1, 4, 1]);
     expect(await pressDelete()).toContain("Delete ticket 1, Fix the login?");
     const frame = await confirmDelete();
     expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 4]);
@@ -308,10 +316,15 @@ describe("delete", () => {
     expect(lineWith(help, "Delete ticket")).toContain("delete, backspace");
   });
 
-  test("with no ticket under the cursor neither command opens a dialog", async () => {
-    const page = await ticketsPage(spread(1, ["Todo"]), { view: "backlog" });
+  test("with no ticket under the cursor neither command opens a dialog, and help lists neither", async () => {
+    const page = await ticketsPage(spread(1, ["Todo"]), { view: "backlog", height: 60 });
     await page.press("s");
     await page.pressDelete();
     expect(page.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    const help = await page.press("?");
+    expect(help).toContain("Help");
+    expect(help).toContain("Backlog view");
+    expect(help).not.toContain("Change status");
+    expect(help).not.toContain("Delete ticket");
   });
 });
