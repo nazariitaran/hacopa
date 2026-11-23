@@ -50,6 +50,8 @@ export interface ActiveCommand {
   readonly id: string;
   readonly title: string;
   readonly keys: readonly string[];
+  /** The priority its layer was registered with. */
+  readonly priority: number;
 }
 
 /** The commands of the active layers, the top layer first, each with the keys no higher layer took. */
@@ -70,7 +72,8 @@ export function activeCommands(keymap: AppKeymap): ActiveCommand[] {
   for (const entry of entries) {
     const { name, title } = entry.command;
     const keys = shownKeys(keymap, entry, taken);
-    if (typeof title === "string") commands.push({ id: name, title, keys });
+    if (typeof title === "string")
+      commands.push({ id: name, title, keys, priority: priority(entry) });
     for (const binding of entry.bindings) taken.add(matchOf(binding));
   }
   return commands;

@@ -1,14 +1,16 @@
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
-import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
+import type { CommandSpec, RunContext } from "../../../src/tui/commands/registry.ts";
+import { commandListOf } from "../../../src/tui/shell/command-lists.ts";
 import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { useColours } from "../../../src/tui/theme.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
-import { mountApp } from "../commands/harness.tsx";
+import { Tree, type TreeNode } from "../../../src/tui/widgets/tree.tsx";
+import { type Harness, mountApp } from "../commands/harness.tsx";
 import { type mountPerTest, step } from "../render.ts";
 import { loadedApp } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
@@ -66,6 +68,42 @@ export const PAGES: ScreenSet = {
   docs: { title: "Other", layer: "page:other", tab: true, Component: OtherPage },
 };
 
+const NODES: readonly TreeNode[] = [
+  { key: "a", depth: 0, label: "node a" },
+  { key: "a.1", depth: 1, label: "node a.1" },
+];
+
+/** A page whose tree has focus while the page is on top. */
+function TreePage() {
+  const { isTop, active } = useScreen();
+  const [cursor, setCursor] = useState<RowKey | undefined>(undefined);
+  const [open, setOpen] = useState<ReadonlySet<RowKey>>(new Set());
+  return (
+    <Tree
+      nodes={NODES}
+      open={open}
+      onOpenChange={(key, isOpen) =>
+        setOpen((was) => {
+          const next = new Set(was);
+          if (isOpen) next.add(key);
+          else next.delete(key);
+          return next;
+        })
+      }
+      cursor={cursor}
+      onCursorChange={setCursor}
+      focused={isTop}
+      active={active}
+    />
+  );
+}
+
+/** `PAGES` with a tree page as `tickets`. */
+export const TREE_PAGES: ScreenSet = {
+  ...PAGES,
+  tickets: { title: "Tree", layer: "page:tree", tab: true, Component: TreePage },
+};
+
 /**
  * The app over the pages with a project open, the list page on show, with a clock for `escape`.
  * The test file closes the project with `afterEach(closeHandles)`.
@@ -73,19 +111,41 @@ export const PAGES: ScreenSet = {
 export async function mountPages(
   mount: ReturnType<typeof mountPerTest>,
   settings?: Record<string, unknown>,
+  screens: ScreenSet = PAGES,
 ) {
   const clock = new ManualClock();
   const { app } = await loadedApp(1);
   const harness = await mountApp(mount, {
     app,
     commands: PAGE_COMMANDS,
-    screens: PAGES,
+    screens,
     renderer: { width: 70, height: 30, clock },
     ...(settings === undefined ? {} : { settings }),
   });
   await step(harness.setup, () => harness.app.actions.showPage("tickets"));
   await step(harness.setup);
   return { ...harness, clock };
+}
+
+/** What a command's handler is given, for a test that runs one or reads the lists directly. */
+export function runContext(harness: Harness): RunContext {
+  const { setup, app, clipboard, keymap, registry } = harness;
+  return {
+    renderer: setup.renderer,
+    app: () => app,
+    quit: () => {},
+    clipboard: clipboard.appClipboard,
+    keymap,
+    registry,
+  };
+}
+
+/** The keys of each command the palette or help on top lists, by command id. */
+export function listedKeys(app: AppStore): Record<string, readonly string[]> {
+  const top = app.getState().screens.at(-1)?.id ?? -1;
+  return Object.fromEntries(
+    (commandListOf(app, top) ?? []).map(({ spec, keys }) => [spec.id, keys]),
+  );
 }
 
 /** The kinds of the screens on the stack, the top last. */
@@ -112,4 +172,31 @@ export function boxRows(frame: string, title: string): string[] {
     );
   }
   return rows.filter((row) => row !== "");
+}
+
+/** The app's own screens with the settings over the Tickets page, focus on its tab row. */
+async function mountSettings(mount: ReturnType<typeof mountPerTest>) {
+  const clock = new ManualClock();
+  const { app } = await loadedApp(0);
+  app.actions.showPage("tickets");
+  const harness = await mountApp(mount, { app, renderer: { width: 100, height: 50, clock } });
+  await step(harness.setup, () => harness.setup.mockInput.pressKey(","));
+  return { ...harness, clock };
+}
+
+/** The settings with focus on the status list of the Project tab. */
+export async function mountStatusList(mount: ReturnType<typeof mountPerTest>) {
+  const harness = await mountSettings(mount);
+  const { setup } = harness;
+  await step(setup, () => setup.mockInput.pressArrow("right"));
+  // From the tab row, `shift+tab` wraps to the last part: the status list.
+  await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+  return harness;
+}
+
+/** The settings with focus on the User tab's first field, the Theme select, closed. */
+export async function mountThemeSelect(mount: ReturnType<typeof mountPerTest>) {
+  const harness = await mountSettings(mount);
+  await step(harness.setup, () => harness.setup.mockInput.pressTab());
+  return harness;
 }
