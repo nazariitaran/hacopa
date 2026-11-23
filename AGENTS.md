@@ -907,8 +907,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `palette` (layer `overlay:palette`) or `help` (`overlay:help`). The app state holds only the
   screen; the commands it lists are held beside it, by screen id.
 - The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
-  command's title, then its id, each row with its first key. It never lists `palette.open`, nor
-  the cursor moves of `field:rows` and `field:tree`, which do from there what one key press does.
+  command's title, then its id, each row with its first key. It never lists `palette.open`, the
+  cursor moves of `field:rows` and `field:tree`, which do from there what one key press does, nor
+  `field:select-list`: an open select's list closes as the palette takes focus.
   `enter` closes it and runs the chosen command's handler with the `RunContext` once the palette
   has unmounted (from its effect's cleanup), so the command acts on the screen that was under it,
   with that screen's layers on and focus back on the widget that had it, so a field command finds
@@ -1088,8 +1089,11 @@ bump, run `bun test tests/opentui` and update the notes.
 - `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
   that fills the area, a dialog) and screen sets that draw `tickets` and `docs` with them, each with
   the app's `dialog`, `palette` and `help`. `tests/tui/shell/command-lists.tsx` mounts the app over a
-  page whose list has focus and a page with commands of its own (`mountPages()`), and reads a
-  bordered box's rows (`boxRows()`). `palette-speed.test.tsx` times a filter keystroke with 500
+  page whose list has focus and a page with commands of its own (`mountPages()`, or over
+  `TREE_PAGES`, where a tree has focus), and the settings with focus on the status list
+  (`mountStatusList()`) or the Theme select (`mountThemeSelect()`). It reads a bordered box's rows
+  (`boxRows()`) and the keys of each command the palette or help on top lists (`listedKeys()`), and
+  gives a `RunContext` for a test that runs a handler (`runContext()`). `palette-speed.test.tsx` times a filter keystroke with 500
   listed commands, key to frame, within 16 ms, the median of 100 runs, each to a query that is not
   empty.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`

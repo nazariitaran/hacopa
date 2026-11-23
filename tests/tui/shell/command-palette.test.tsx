@@ -3,15 +3,27 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
+import { availableCommands } from "../../../src/tui/commands/available.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
 import { commandListOf } from "../../../src/tui/shell/command-lists.ts";
+import { confirm } from "../../../src/tui/shell/dialogs.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
-import { boxRows, kinds, mountPages, mountStatusList, pageRan } from "./command-lists.tsx";
+import {
+  boxRows,
+  kinds,
+  listedKeys,
+  mountPages,
+  mountStatusList,
+  mountThemeSelect,
+  pageRan,
+  runContext,
+  TREE_PAGES,
+} from "./command-lists.tsx";
 
 const mount = mountPerTest();
 
@@ -174,6 +186,71 @@ describe("the command palette", () => {
     expect(listed.filter((id) => /^(rows|tree)\./.test(id))).toEqual([]);
   });
 
+  test("over an open select it leaves out the select's choose and close, which closing the list stops", async () => {
+    const harness = await mountThemeSelect(mount);
+    const { setup, keymap, app } = harness;
+    await step(setup, () => setup.mockInput.pressEnter());
+    const active = keymap.getCommandEntries({ visibility: "active" }).map((e) => e.command.name);
+    expect(active).toEqual(expect.arrayContaining(["select.choose", "select.close"]));
+    await openPalette(setup);
+    expect(kinds(harness)).toEqual(["tickets", "settings", "palette"]);
+    const listed = Object.keys(listedKeys(app));
+    expect(listed).toContain("form.next");
+    expect(listed.filter((id) => id.startsWith("select."))).toEqual([]);
+  });
+
+  test("over the Theme select, the form's keys hide the page's and the stack's", async () => {
+    const harness = await mountThemeSelect(mount);
+    await openPalette(harness.setup);
+    expect(listedKeys(harness.app)).toMatchObject({
+      "select.open": ["enter", "space"],
+      "form.next": ["tab"],
+      "form.previous": ["shift+tab"],
+      "form.cancel": ["escape"],
+      "settings.next": [],
+      "settings.previous": [],
+      "screen.back": [],
+    });
+  });
+
+  test("in a confirm dialog, the focused button's enter hides the dialog's accept key", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app } = harness;
+    await step(setup, () => void confirm(app, { title: "Delete ticket 1?" }));
+    await step(setup);
+    await openPalette(setup);
+    expect(kinds(harness)).toEqual(["tickets", "dialog", "palette"]);
+    expect(listedKeys(app)).toMatchObject({
+      "button.press": ["enter", "space"],
+      "dialog.accept": [],
+      "dialog.cancel": ["escape"],
+    });
+  });
+
+  test("over a focused tree it leaves out the tree's open and close", async () => {
+    const harness = await mountPages(mount, undefined, TREE_PAGES);
+    const { setup, keymap, app } = harness;
+    const active = keymap.getCommandEntries({ visibility: "active" }).map((e) => e.command.name);
+    expect(active).toEqual(expect.arrayContaining(["tree.open", "tree.close"]));
+    await openPalette(setup);
+    const listed = Object.keys(listedKeys(app));
+    expect(listed).toContain("app.quit");
+    expect(listed.filter((id) => /^(tree|rows)\./.test(id))).toEqual([]);
+  });
+
+  test("its own layer is active while it is open, and never listed", async () => {
+    const harness = await mountPages(mount);
+    await openPalette(harness.setup);
+    const active = harness.keymap
+      .getCommandEntries({ visibility: "active" })
+      .map((e) => e.command.name);
+    expect(active).toEqual(
+      expect.arrayContaining(["palette.up", "palette.choose", "palette.close"]),
+    );
+    const listed = availableCommands(runContext(harness)).map(({ spec }) => spec.id);
+    expect(listed.filter((id) => id.startsWith("palette."))).toEqual([]);
+  });
+
   for (const page of ["tickets", "docs"] as const) {
     test(`Help chosen from it runs once it has gone, and lists the ${page} page's commands and the global ones`, async () => {
       const harness = await mountPages(mount);
@@ -223,20 +300,12 @@ describe("over the start page", () => {
 
   test("help run with the name field focused lists the form's keys but not the field's copy, cut and paste", async () => {
     const harness = await startPage();
-    const { setup, keymap, registry, app, clipboard } = harness;
+    const { setup, keymap, registry } = harness;
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
     const active = keymap.getCommandEntries({ visibility: "active" }).map((e) => e.command.name);
     expect(active).toEqual(expect.arrayContaining(["field.copy", "field.cut", "field.paste"]));
     const help = registry.commands.find((spec) => spec.id === "help.open");
-    const context = {
-      renderer: setup.renderer,
-      app: () => app,
-      quit: () => {},
-      clipboard: clipboard.appClipboard,
-      keymap,
-      registry,
-    };
-    const frame = await step(setup, () => help?.run(context));
+    const frame = await step(setup, () => help?.run(runContext(harness)));
     expect(kinds(harness)).toEqual(["start", "help"]);
     const rows = boxRows(frame, "Help");
     expect(rows.slice(0, 2)).toEqual(["› Form", "tab  Next field"]);
