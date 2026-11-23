@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCommandRegistry } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
@@ -121,8 +121,10 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       draftsNow.current = next;
       setShownDrafts(next);
     };
+    // A save that ends after the field changed again says nothing about what it holds now.
     const settle = (key: string, value: string) => {
-      if (draftsNow.current[key] === value) setDrafts(without(draftsNow.current, key));
+      if (draftsNow.current[key] !== value) return;
+      setDrafts(without(draftsNow.current, key));
       setMessages((was) => without(was, key));
     };
     const save = async (key: string, value: string) => {
@@ -131,7 +133,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       if (value === spec.value) return settle(key, value);
       const refused = await spec.save(value);
       if (refused === undefined) settle(key, value);
-      else setMessages((was) => ({ ...was, [key]: refused }));
+      else if (draftsNow.current[key] === value) setMessages((was) => ({ ...was, [key]: refused }));
     };
     const saveTyped = (key: string) => {
       const draft = draftsNow.current[key];
@@ -164,8 +166,14 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const values = Object.fromEntries(
     fields.map((spec) => [spec.field.key, drafts[spec.field.key] ?? spec.value]),
   );
+  const formFocused = isTop && shownPart === "form";
+  // Once the form holds focus, a later return (as from a screen pushed over this one) keeps its field.
+  useLayoutEffect(() => {
+    if (formFocused && entry !== undefined) setEntry(undefined);
+  }, [formFocused, entry]);
   const form = (
-    <box maxWidth={FORM_WIDTH} flexShrink={0} paddingTop={1}>
+    // Raised while it has focus, so an open select's list covers what comes after the form (row W3).
+    <box maxWidth={FORM_WIDTH} flexShrink={0} paddingTop={1} zIndex={formFocused ? 1 : 0}>
       <Form
         fields={fields.map((spec) => spec.field)}
         values={values}
@@ -175,7 +183,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         onCancel={control.back}
         onFieldLeave={control.saveTyped}
         onPassFocus={control.move}
-        focused={isTop && shownPart === "form"}
+        focused={formFocused}
         onFocusRequest={() => {
           setPart("form");
           setEntry(undefined);
@@ -224,9 +232,11 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         tabs={TABS}
         selected={tab}
         onSelect={(key) => {
-          // A click on a tab unmounts the form before it sees focus leave.
+          const next = key === "project" ? "project" : "user";
+          if (next === tab) return;
+          // The switch unmounts the form before it sees focus leave.
           control.saveAllTyped();
-          setTab(key === "project" ? "project" : "user");
+          setTab(next);
         }}
         body={body}
         focused={isTop && shownPart === "tabs"}

@@ -821,7 +821,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - Each field saves on its own through the app state: a select when an option is chosen, a text field
   on `enter` or when focus leaves it with a changed value, and before a click on a tab unmounts it.
   An empty "your name" clears it. A refused value stays in the field with the message under it, and
-  nothing is written. There is no save button, and nothing about the screen is stored.
+  nothing is written; the answer to a save is dropped when the field has changed since. The form's
+  box is raised while it has focus, so an open select covers the bindings below it. There is no save button, and nothing about the screen is stored.
 - Focus walks the page's parts in order, `tab` forward and `shift+tab` back, wrapping: the tab row,
   the form, and on the User tab the key bindings (`partsOf()`). The form hands focus on at its ends
   (`onPassFocus`) and is entered on its first or last field by direction; on the tab row and the

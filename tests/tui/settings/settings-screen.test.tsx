@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
+import { ICONS } from "../../../src/core/icons.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { THEME_NAMES } from "../../../src/core/themes/registry.ts";
@@ -15,7 +16,7 @@ import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, type HarnessOptions, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -57,6 +58,13 @@ type Settings = Awaited<ReturnType<typeof openSettings>>;
 /** The option under the open select's cursor. */
 function optionUnderCursor(frame: string): string | undefined {
   return frame.match(/^│ › (\S+)/m)?.[1];
+}
+
+/** The row of an open select's option, or -1 when no row shows it. */
+function optionRow(frame: string, label: string): number {
+  return lines(frame).findIndex(
+    (line) => line.startsWith(`│ › ${label} `) || line.startsWith(`│   ${label} `),
+  );
 }
 
 /** Every option of the open select, first to last. */
@@ -156,12 +164,106 @@ describe("the user tab", () => {
     const settings = await openSettings(loaded.app);
     await settings.tab();
     await settings.tab();
-    await settings.enter();
+    expect(await settings.enter()).toContain(ICONS.unicode.expanded);
     await settings.press("ARROW_DOWN");
     await settings.enter();
     await settings.until(() => loaded.app.getState().user.icons === "nerd-font");
     expect(userSettingsFile(loaded)).toEqual({ icons: "nerd-font" });
-    expect(settings.setup.captureCharFrame()).toContain("Nerd Font");
+    const frame = settings.setup.captureCharFrame();
+    expect(frame).toContain("Nerd Font");
+    expect(frame).toContain(ICONS["nerd-font"].expanded);
+    expect(frame).not.toContain(ICONS.unicode.expanded);
+  });
+
+  test("the lower selects open over the text and the table below them, and a click chooses", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    for (let at = 0; at < 4; at++) await settings.tab();
+    let frame = await settings.enter();
+    for (const level of ["error", "warn", "info", "debug"]) {
+      expect(optionRow(frame, level)).toBeGreaterThan(0);
+    }
+    await step(settings.setup, () => settings.setup.mockMouse.click(4, optionRow(frame, "debug")));
+    await settings.until(() => loaded.app.getState().user.logLevel === "debug");
+
+    await settings.tab();
+    frame = await settings.enter();
+    for (const family of ["this platform's", "mac", "pc"]) {
+      expect(optionRow(frame, family)).toBeGreaterThan(0);
+    }
+    await step(settings.setup, () => settings.setup.mockMouse.click(4, optionRow(frame, "pc")));
+    await settings.until(() => loaded.app.getState().user.editingKeys === "pc");
+    expect(userSettingsFile(loaded)).toEqual({ editingKeys: "pc", logLevel: "debug" });
+  });
+
+  test("escape in an open select closes the list and leaves the settings open", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app);
+    await settings.tab();
+    expect(await settings.enter()).toContain("catppuccin-latte");
+    const frame = await settings.pressEscape();
+    expect(frame).not.toContain("catppuccin-latte");
+    expect(app.getState().screens.at(-1)?.kind).toBe("settings");
+  });
+
+  test("escape with a typed name not yet saved closes the settings and saves nothing", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    for (let at = 0; at < 3; at++) await settings.tab();
+    await step(settings.setup, () => settings.setup.mockInput.typeText("Ada"));
+    await settings.pressEscape();
+    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    // Any save would have been queued before this read.
+    await loaded.app.actions.refresh();
+    expect(loaded.app.getState().user.name).toBeUndefined();
+    expect(userSettingsFile(loaded)).toEqual({});
+  });
+
+  test("a click on the other tab saves a typed name", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    for (let at = 0; at < 3; at++) await settings.tab();
+    const frame = await step(settings.setup, () => settings.setup.mockInput.typeText("Ada"));
+    const row = rowOf(frame, "User  Project");
+    const column = columnOf(lines(frame)[row] ?? "", "Project");
+    await step(settings.setup, () => settings.setup.mockMouse.click(column + 1, row));
+    await settings.until(() => loaded.app.getState().user.name === "Ada");
+    expect(userSettingsFile(loaded)).toEqual({ name: "Ada" });
+    expect(settings.setup.captureCharFrame()).toContain("Startup page");
+  });
+
+  test("a click on the tab on show saves a typed name once", async () => {
+    const loaded = await loadedApp();
+    const saved: unknown[] = [];
+    const { setUserSetting } = loaded.app.actions;
+    loaded.app.actions.setUserSetting = (key, value) => {
+      saved.push(value);
+      return setUserSetting(key, value);
+    };
+    const settings = await openSettings(loaded.app);
+    for (let at = 0; at < 3; at++) await settings.tab();
+    const frame = await step(settings.setup, () => settings.setup.mockInput.typeText("Ada"));
+    const row = rowOf(frame, "User  Project");
+    const column = columnOf(lines(frame)[row] ?? "", "User");
+    await step(settings.setup, () => settings.setup.mockMouse.click(column + 1, row));
+    await settings.until(() => loaded.app.getState().user.name === "Ada");
+    await loaded.app.actions.refresh();
+    expect(saved).toEqual(["Ada"]);
+  });
+
+  test("focus stays on its field while another screen covers the settings", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app);
+    const active = () =>
+      settings.keymap
+        .getCommandEntries({ visibility: "active" })
+        .map((entry) => entry.command.name);
+    for (let at = 0; at < 3; at++) await settings.tab();
+    expect(active()).toContain("field.paste");
+    await step(settings.setup, () => app.actions.pushScreen("docs"));
+    expect(active()).not.toContain("field.paste");
+    await step(settings.setup, () => app.actions.popScreen());
+    expect(active()).toContain("field.paste");
   });
 
   test("your name saves when focus leaves it, and an empty one clears it", async () => {
@@ -298,6 +400,24 @@ describe("the project tab", () => {
     expect(loaded.app.getState().project?.name).toBe("demo");
     expect(databaseHash(database)).toBe(before);
     expect(readFileSync(registryPath(env), "utf8")).toBe(registry);
+  });
+
+  test("a refusal of a name the field no longer holds shows nothing", async () => {
+    const loaded = await loadedApp();
+    await createProject({ cwd: workFolder("taken"), env: loaded.fixture.env, name: "taken" });
+    const settings = await openSettings(loaded.app);
+    await projectField(settings, 0);
+    for (let typed = 0; typed < 4; typed++) await settings.press("BACKSPACE");
+    await step(settings.setup, () => settings.setup.mockInput.typeText("taken"));
+    // The refusal of "taken" comes back after "2" is typed.
+    await step(settings.setup, () => {
+      settings.setup.mockInput.pressEnter();
+      settings.setup.mockInput.pressKey("2");
+    });
+    await loaded.app.actions.refresh();
+    const frame = await step(settings.setup);
+    expect(frame).not.toContain("exists");
+    expect(lines(frame)[rowOf(frame, "Name") + 1]).toContain("taken2");
   });
 
   test("a project theme applies at once, and none gives the user's theme back", async () => {
