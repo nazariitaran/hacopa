@@ -109,7 +109,8 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (let n = 0; n < count; n++) {
-        const status = statuses[n % statuses.length];
+        // The assignee repeats every four tickets; the shift keeps the status from following it.
+        const status = statuses[(n + Math.floor(n / 4)) % statuses.length];
         if (status === undefined) throw new Error("the project has no statuses");
         const created = START + n * 60_000;
         insert.run(

@@ -175,7 +175,7 @@ describe("help", () => {
   });
 
   test("with the ticket table focused, lists its filter and sort commands, reverse once it is sorted", async () => {
-    const loaded = await ticketsProject(spread(3, ["Todo"]));
+    const loaded = await ticketsProject(spread(3, ["To do"]));
     const page = await mountTickets(mount, loaded, { view: "table", height: 50 });
     const unsorted = boxRows(await openHelp(page.setup), "Help");
     const table = unsorted.indexOf("Ticket table");

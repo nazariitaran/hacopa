@@ -1,7 +1,9 @@
 import { expect } from "bun:test";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
+import type { StatusCategory } from "../../../src/core/status.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
@@ -15,7 +17,15 @@ import { columnOf, lineWith, rowOf } from "../widgets/helpers.tsx";
 type Mount = Parameters<typeof mountApp>[0];
 
 /** The default statuses but Backlog, in status order. */
-export const BOARD_STATUSES = ["Todo", "In progress", "Done", "Won't do"] as const;
+export const BOARD_STATUSES = ["To do", "In progress", "Done"] as const;
+
+export interface AddedStatus {
+  readonly name: string;
+  readonly category: StatusCategory;
+}
+
+/** A second complete status, for a test that needs one beside Done. */
+export const WONT_DO: AddedStatus = { name: "Won't do", category: "complete" };
 
 export interface TicketsProject extends LoadedApp {
   /** The ids of the tickets created, in the order given, which is rank order. */
@@ -26,17 +36,22 @@ export interface TicketsProject extends LoadedApp {
 export function spread(count: number, statuses: readonly string[]): NewTicket[] {
   return Array.from({ length: count }, (_, index) => ({
     title: `Ticket ${index + 1}`,
-    status: statuses[index % statuses.length] ?? "Todo",
+    status: statuses[index % statuses.length] ?? "To do",
   }));
 }
 
 /**
  * A registered project `demo` holding exactly these tickets, created through the service in turn, so
- * rank order is the order given, and loaded into a new app state.
+ * rank order is the order given, and loaded into a new app state. `statuses` are added after the
+ * default ones, before the tickets.
  */
-export async function ticketsProject(tickets: readonly NewTicket[]): Promise<TicketsProject> {
+export async function ticketsProject(
+  tickets: readonly NewTicket[],
+  statuses: readonly AddedStatus[] = [],
+): Promise<TicketsProject> {
   const ids: number[] = [];
   const loaded = await loadedApp(0, async (handle) => {
+    for (const status of statuses) await addStatus(handle, status.name, status.category);
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
   });
   return { ...loaded, ids };

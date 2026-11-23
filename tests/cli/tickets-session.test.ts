@@ -33,18 +33,18 @@ test "$(hacopa ticket list --json | jq '.[0].id')" = 3
 hacopa ticket update 1 --depends-on 2,3 --json | jq -e '.dependsOn == [2,3]'
 hacopa ticket update 2 --depends-on 1 --json 2>err.json; test $? -eq 1
 jq -e '.error.code == "validation" and .error.details.rule == "cycle" and .error.details.path == [2,1,2]' err.json
-hacopa status list --json | jq -e 'map(.name) == ["Backlog","Todo","In progress","Done","Won'"'"'t do"] and map(.category) == ["backlog","unstarted","started","complete","complete"] and map(.isStarting) == [false,true,false,false,false]'
+hacopa status list --json | jq -e 'map(.name) == ["Backlog","To do","In progress","Done"] and map(.category) == ["backlog","unstarted","started","complete"] and map(.isStarting) == [false,true,false,false]'
 hacopa status list --json | jq -r '.[].name' > names.txt
 while read -r s; do hacopa ticket update 1 --status "$s" --json | jq -e --arg s "$s" '.status == $s' >/dev/null || exit 1; done < names.txt
 hacopa ticket update 1 --status Someday --json 2>err.json; test $? -eq 1
-jq -e '.error.code == "validation" and .error.details.statuses == ["Backlog","Todo","In progress","Done","Won'"'"'t do"]' err.json
+jq -e '.error.code == "validation" and .error.details.statuses == ["Backlog","To do","In progress","Done"]' err.json
 hacopa ticket update 1 --status "In progress" --json >/dev/null
 hacopa ticket update 2 --status "In progress" --json >/dev/null
 hacopa status remove "In progress" --json | jq -e '.movedTo.name == "Backlog" and .movedTicketIds == [1,2]'
 hacopa ticket list --status Backlog --json | jq -e 'map(.id) == [1,2]'
 hacopa status add Review --category started --json >/dev/null
 hacopa ticket update 3 --status Review --json >/dev/null
-hacopa status remove Review --move-to Todo --json | jq -e '.movedTo.name == "Todo" and .movedTicketIds == [3]'
+hacopa status remove Review --move-to "To do" --json | jq -e '.movedTo.name == "To do" and .movedTicketIds == [3]'
 hacopa status remove Backlog --json 2>err.json; test $? -eq 1
 jq -e '.error.code == "validation"' err.json
 hacopa ticket update 2 --add-tag tui --json >/dev/null

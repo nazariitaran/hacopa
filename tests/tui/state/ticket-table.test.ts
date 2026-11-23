@@ -20,7 +20,7 @@ import { closeHandles, loadedApp } from "./helpers.ts";
 // "Done" before "In progress" in status order, so the alphabet would put them the other way.
 const STATUSES: readonly StatusRecord[] = [
   ["Backlog", "backlog"],
-  ["Todo", "unstarted"],
+  ["To do", "unstarted"],
   ["Done", "complete"],
   ["In progress", "started"],
 ].map(([name, category], position) => ({
@@ -28,7 +28,7 @@ const STATUSES: readonly StatusRecord[] = [
   name: name ?? "",
   category: category as StatusCategory,
   position,
-  isStarting: name === "Todo",
+  isStarting: name === "To do",
   isFixed: name === "Backlog",
 }));
 
@@ -37,7 +37,7 @@ function ticket(id: number, fields: Partial<TicketRecord> = {}): TicketRecord {
     id,
     title: `Ticket ${id}`,
     description: null,
-    status: "Todo",
+    status: "To do",
     category: "unstarted",
     tags: [],
     assignee: null,
@@ -60,8 +60,8 @@ const TICKETS: readonly TicketRecord[] = [
   }),
   ticket(9, { title: "Board", status: "done", tags: ["tui"], updated: "2026-03-01T09:00:00.000Z" }),
   ticket(2, { title: "apple", status: "Backlog", assignee: "grace" }),
-  ticket(30, { title: "Zebra", status: "Todo", tags: ["Docs"], assignee: "ada" }),
-  ticket(4, { title: "board", status: "Todo", updated: "2026-03-02T00:00:00.000Z" }),
+  ticket(30, { title: "Zebra", status: "To do", tags: ["Docs"], assignee: "ada" }),
+  ticket(4, { title: "board", status: "To do", updated: "2026-03-02T00:00:00.000Z" }),
 ];
 
 function ids(tickets: readonly TicketRecord[]): number[] {

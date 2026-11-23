@@ -47,7 +47,7 @@ describe("the JSON contract", () => {
           "id": 2,
           "isFixed": false,
           "isStarting": true,
-          "name": "Todo",
+          "name": "To do",
           "position": 1,
         },
         {
@@ -66,14 +66,6 @@ describe("the JSON contract", () => {
           "name": "Done",
           "position": 3,
         },
-        {
-          "category": "complete",
-          "id": 5,
-          "isFixed": false,
-          "isStarting": false,
-          "name": "Won't do",
-          "position": 4,
-        },
       ]
     `);
   });
@@ -86,11 +78,11 @@ describe("the JSON contract", () => {
     expect(added).toMatchInlineSnapshot(`
       {
         "category": "started",
-        "id": 6,
+        "id": 5,
         "isFixed": false,
         "isStarting": false,
         "name": "Review",
-        "position": 5,
+        "position": 4,
       }
     `);
     const renamed = ok(await run(["status", "rename", "in progress", "Doing", "--json"], place));
@@ -107,29 +99,28 @@ describe("the JSON contract", () => {
     const moved = ok(await run(["status", "move", "review", "--after", "DOING", "--json"], place));
     expect((moved as Status[]).map((s) => s.name)).toEqual([
       "Backlog",
-      "Todo",
+      "To do",
       "Doing",
       "Review",
       "Done",
-      "Won't do",
     ]);
     expect((moved as unknown[])[3]).toMatchInlineSnapshot(`
       {
         "category": "started",
-        "id": 6,
+        "id": 5,
         "isFixed": false,
         "isStarting": false,
         "name": "Review",
         "position": 3,
       }
     `);
-    ok(await run(["status", "move", "Review", "--before", "Todo", "--json"], place));
-    expect(await names(place)).toEqual(["Backlog", "Review", "Todo", "Doing", "Done", "Won't do"]);
+    ok(await run(["status", "move", "Review", "--before", "To do", "--json"], place));
+    expect(await names(place)).toEqual(["Backlog", "Review", "To do", "Doing", "Done"]);
     const starting = ok(await run(["status", "default", "review", "--json"], place));
     expect(starting).toMatchInlineSnapshot(`
       {
         "category": "started",
-        "id": 6,
+        "id": 5,
         "isFixed": false,
         "isStarting": true,
         "name": "Review",
@@ -176,25 +167,26 @@ describe("the JSON contract", () => {
     }[];
     expect(tickets.map((t) => t.status)).toEqual(["Backlog", "Done", "Backlog"]);
     expect(tickets[0]?.etag).not.toBe(before.etag);
-    expect(await names(place)).toEqual(["Backlog", "Todo", "Done", "Won't do"]);
+    expect(await names(place)).toEqual(["Backlog", "To do", "Done"]);
   });
 
-  test("remove --move-to Todo moves them to Todo", async () => {
+  test("remove --move-to To do moves them to To do", async () => {
     const place = await withTickets();
     const removal = ok(
-      await run(["status", "remove", "in progress", "--move-to", "todo", "--json"], place),
+      await run(["status", "remove", "in progress", "--move-to", "to do", "--json"], place),
     );
     expect(stable(removal)).toMatchObject({
       removed: { name: "In progress" },
-      movedTo: { name: "Todo" },
+      movedTo: { name: "To do" },
       movedTicketIds: [1, 3],
     });
     const tickets = ok(await run(["ticket", "list", "--json"], place)) as { status: string }[];
-    expect(tickets.map((t) => t.status)).toEqual(["Todo", "Done", "Todo"]);
+    expect(tickets.map((t) => t.status)).toEqual(["To do", "Done", "To do"]);
   });
 
   test("remove of a status no ticket has moves none", async () => {
     const place = await withTickets();
+    ok(await run(["status", "add", "Won't do", "--category", "complete", "--json"], place));
     const removal = ok(await run(["status", "remove", "Won't do", "--json"], place));
     expect(removal).toMatchObject({ movedTicketIds: [] });
   });
@@ -205,10 +197,9 @@ describe("human-readable output", () => {
     const place = await withTickets();
     expect((await run(["status", "list"], place)).stdout).toMatchInlineSnapshot(`
       "Backlog      backlog    fixed
-      Todo         unstarted  starting
+      To do        unstarted  starting
       In progress  started
       Done         complete
-      Won't do     complete
       "
     `);
     expect((await run(["status", "add", "Review", "--category", "started"], place)).stdout).toBe(
@@ -221,11 +212,10 @@ describe("human-readable output", () => {
       (await run(["status", "move", "QA", "--before", "Done"], place)).stdout,
     ).toMatchInlineSnapshot(`
       "Backlog      backlog    fixed
-      Todo         unstarted  starting
+      To do        unstarted  starting
       In progress  started
       QA           started
       Done         complete
-      Won't do     complete
       "
     `);
     expect((await run(["status", "default", "QA"], place)).stdout).toBe(
@@ -243,8 +233,8 @@ describe("human-readable output", () => {
       1 ticket moved to Backlog: 2
       "
     `);
-    expect((await run(["status", "remove", "Won't do"], place)).stdout).toBe(
-      "removed status Won't do\nno ticket was moved\n",
+    expect((await run(["status", "remove", "To do"], place)).stdout).toBe(
+      "removed status To do\nno ticket was moved\n",
     );
   });
 });
@@ -255,7 +245,7 @@ const LINES = [
   ["status", "list"],
   ["status", "add", "Review", "--category", "started"],
   ["status", "rename", "Done", "Finished"],
-  ["status", "move", "Done", "--before", "Todo"],
+  ["status", "move", "Done", "--before", "To do"],
   ["status", "remove", "Done"],
   ["status", "default", "Done"],
 ];
@@ -269,7 +259,7 @@ const each = (name: string, code: string, place: NonNullable<Row["place"]>): Row
   }));
 
 const ERROR_ROWS: readonly Row[] = [
-  { name: "list: an argument", argv: () => ["status", "list", "Todo"], code: "usage" },
+  { name: "list: an argument", argv: () => ["status", "list", "To do"], code: "usage" },
   { name: "list: unknown flag", argv: () => ["status", "list", "--all"], code: "usage" },
   {
     name: "add: missing name",
@@ -305,7 +295,11 @@ const ERROR_ROWS: readonly Row[] = [
     argv: () => ["status", "rename", "Done", "A", "B"],
     code: "usage",
   },
-  { name: "move: missing name", argv: () => ["status", "move", "--before", "Todo"], code: "usage" },
+  {
+    name: "move: missing name",
+    argv: () => ["status", "move", "--before", "To do"],
+    code: "usage",
+  },
   { name: "move: no place", argv: () => ["status", "move", "Done"], code: "usage" },
   {
     name: "move: no place with no project",
@@ -315,12 +309,12 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "move: --before and --after",
-    argv: () => ["status", "move", "Done", "--before", "Todo", "--after", "Todo"],
+    argv: () => ["status", "move", "Done", "--before", "To do", "--after", "To do"],
     code: "usage",
   },
   {
     name: "move: --after given twice",
-    argv: () => ["status", "move", "Done", "--after", "Todo", "--after", "Todo"],
+    argv: () => ["status", "move", "Done", "--after", "To do", "--after", "To do"],
     code: "usage",
     flag: "--after",
   },
@@ -339,14 +333,14 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "remove: --move-to given twice",
-    argv: () => ["status", "remove", "Done", "--move-to", "Todo", "--move-to", "Todo"],
+    argv: () => ["status", "remove", "Done", "--move-to", "To do", "--move-to", "To do"],
     code: "usage",
     flag: "--move-to",
   },
   { name: "default: missing name", argv: () => ["status", "default"], code: "usage" },
   {
     name: "default: extra argument",
-    argv: () => ["status", "default", "Done", "Todo"],
+    argv: () => ["status", "default", "Done", "To do"],
     code: "usage",
   },
 
@@ -359,7 +353,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "move: no such status",
-    argv: () => ["status", "move", "Nope", "--before", "Todo"],
+    argv: () => ["status", "move", "Nope", "--before", "To do"],
     code: "not-found",
   },
   { name: "remove: no such status", argv: () => ["status", "remove", "Nope"], code: "not-found" },
@@ -421,7 +415,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "remove: the starting status",
-    argv: () => ["status", "remove", "Todo"],
+    argv: () => ["status", "remove", "To do"],
     code: "validation",
     rule: "starting-status",
   },
@@ -440,7 +434,7 @@ const ERROR_ROWS: readonly Row[] = [
 
   {
     name: "add: a name in use, in another case",
-    argv: () => ["status", "add", "todo", "--category", "started"],
+    argv: () => ["status", "add", "to do", "--category", "started"],
     code: "name-taken",
   },
   {
@@ -483,9 +477,9 @@ describe("status names", () => {
         ["status", "add", "ZZMARKER", "--category", "ZZMARKER"],
         ["status", "rename", "ZZMARKER", "ZZMARKER-next"],
         ["status", "move", "ZZMARKER-next", "--before", "ZZMARKER-none"],
-        ["status", "move", "ZZMARKER-next", "--after", "Todo"],
+        ["status", "move", "ZZMARKER-next", "--after", "To do"],
         ["status", "default", "ZZMARKER-next"],
-        ["status", "default", "Todo"],
+        ["status", "default", "To do"],
         ["ticket", "update", "1", "--status", "ZZMARKER-next"],
         ["status", "remove", "ZZMARKER-next", "--move-to", "ZZMARKER-none"],
         ["status", "remove", "ZZMARKER-next", "--move-to", "Done"],

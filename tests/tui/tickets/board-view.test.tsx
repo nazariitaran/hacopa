@@ -30,6 +30,7 @@ import {
   selectedId,
   spread,
   ticketsProject,
+  WONT_DO,
 } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -136,11 +137,11 @@ const RECORDING_SCREENS: ScreenSet = {
 describe("the board's columns", () => {
   test("a project with 5 tickets: each is in its status's column, in rank order", async () => {
     const loaded = await ticketsProject([
-      { title: "First", status: "Todo" },
+      { title: "First", status: "To do" },
       { title: "Second", status: "In progress" },
-      { title: "Third", status: "Todo" },
+      { title: "Third", status: "To do" },
       { title: "Fourth", status: "Done" },
-      { title: "Fifth", status: "Todo" },
+      { title: "Fifth", status: "To do" },
     ]);
     const { app, handle, ids } = loaded;
     const [first, second, third, fourth, fifth] = ids as [number, number, number, number, number];
@@ -152,33 +153,28 @@ describe("the board's columns", () => {
 
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
     const frame = setup.captureCharFrame();
-    expect(columnsOf(frame, BOARD_STATUSES)).toEqual([
-      [fifth, third, first],
-      [second],
-      [fourth],
-      [],
-    ]);
+    expect(columnsOf(frame, BOARD_STATUSES)).toEqual([[fifth, third, first], [second], [fourth]]);
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
   });
 
   test("no Backlog column, and the board lists no backlog ticket", async () => {
-    const loaded = await ticketsProject(spread(6, ["Backlog", ...BOARD_STATUSES]));
+    const loaded = await ticketsProject(spread(5, ["Backlog", ...BOARD_STATUSES]));
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
     const frame = setup.captureCharFrame();
-    expect(headerLine(frame, "Todo")).not.toContain("Backlog");
-    expect(columnsOf(frame, BOARD_STATUSES)).toEqual([[2], [3], [4], [5]]);
+    expect(headerLine(frame, "To do")).not.toContain("Backlog");
+    expect(columnsOf(frame, BOARD_STATUSES)).toEqual([[2], [3], [4]]);
     expect(frame).not.toContain("#1 ");
-    expect(frame).not.toContain("#6 ");
+    expect(frame).not.toContain("#5 ");
   });
 
   test("each header has the status's icon and name in its category colour, and its count", async () => {
     const loaded = await ticketsProject(spread(7, BOARD_STATUSES));
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
-    const header = headerLine(setup.captureCharFrame(), "Todo");
-    expect(header).toMatch(/○ Todo +2 +◐ In progress +2 +● Done +2 +● Won't do +1/);
-    const cells = cellColours(setup.captureSpans(), rowOf(setup.captureCharFrame(), " Todo "));
+    const header = headerLine(setup.captureCharFrame(), "To do");
+    expect(header).toMatch(/○ To do +3 +◐ In progress +2 +● Done +2/);
+    const cells = cellColours(setup.captureSpans(), rowOf(setup.captureCharFrame(), " To do "));
     const colourAt = (text: string, before = 0) => cells[columnOf(header, text) - before]?.fg;
-    expect([colourAt("Todo", 2), colourAt("Todo")]).toEqual([
+    expect([colourAt("To do", 2), colourAt("To do")]).toEqual([
       DARK.colours.statusUnstarted,
       DARK.colours.statusUnstarted,
     ]);
@@ -190,7 +186,7 @@ describe("the board's columns", () => {
   test("every colour is a token of the theme, dark and light, sideways and with an empty column", async () => {
     for (const theme of [DARK, LIGHT]) {
       const loaded = await ticketsProject([
-        { title: "Tagged", status: "Todo", tags: ["cli"], assignee: "ada" },
+        { title: "Tagged", status: "To do", tags: ["cli"], assignee: "ada" },
         { title: "Started", status: "In progress" },
       ]);
       setUserSetting(loaded.fixture.env, "theme", theme.name);
@@ -206,7 +202,7 @@ describe("the board's columns", () => {
 
   test("a card holds the id and the title, then the tags and the assignee", async () => {
     const loaded = await ticketsProject([
-      { title: "Fix the parser", status: "Todo", tags: ["cli", "bug"], assignee: "ada" },
+      { title: "Fix the parser", status: "To do", tags: ["cli", "bug"], assignee: "ada" },
     ]);
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
     const frame = setup.captureCharFrame();
@@ -215,15 +211,15 @@ describe("the board's columns", () => {
   });
 
   test("an empty column says so", async () => {
-    const loaded = await ticketsProject([{ title: "Only", status: "Todo" }]);
+    const loaded = await ticketsProject([{ title: "Only", status: "To do" }]);
     const { setup } = await mountTickets(mount, loaded, { width: 120 });
     const frame = setup.captureCharFrame();
-    const below = lines(frame)[rowOf(frame, " Todo ") + 1] ?? "";
-    expect(below.match(/No tickets/g)).toHaveLength(3);
+    const below = lines(frame)[rowOf(frame, " To do ") + 1] ?? "";
+    expect(below.match(/No tickets/g)).toHaveLength(2);
   });
 
   test("a title holding an escape sequence draws as plain characters", async () => {
-    const loaded = await ticketsProject([{ title: "Plain", status: "Todo" }]);
+    const loaded = await ticketsProject([{ title: "Plain", status: "To do" }]);
     const { setup, refresh } = await mountTickets(mount, loaded, { width: 120 });
     writeTitle(loaded, loaded.ids[0] ?? -1, "a \x1b[31mred\x1b[0m word\x1b]52;c;aGk=\x07!");
     const frame = await refresh();
@@ -237,31 +233,30 @@ describe("the board's columns", () => {
 
 describe("the board's cursor", () => {
   test("up and down move within a column, left and right between columns", async () => {
-    const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
+    const loaded = await ticketsProject(spread(6, BOARD_STATUSES));
     const { app } = loaded;
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120 });
     expect(cursorId(setup.captureCharFrame())).toBe(1);
     expect(selectedId(app)).toBeNull();
 
-    expect(cursorId(await arrow("down"))).toBe(5);
-    expect(selectedId(app)).toBe(5);
+    expect(cursorId(await arrow("down"))).toBe(4);
+    expect(selectedId(app)).toBe(4);
     await arrow("down");
-    expect(selectedId(app)).toBe(5);
+    expect(selectedId(app)).toBe(4);
     // The card at the same height in the next column.
-    expect(cursorId(await arrow("right"))).toBe(6);
+    expect(cursorId(await arrow("right"))).toBe(5);
     expect(cursorId(await arrow("up"))).toBe(2);
     expect(cursorId(await arrow("right"))).toBe(3);
-    expect(cursorId(await arrow("right"))).toBe(4);
     await arrow("right");
-    expect(selectedId(app)).toBe(4);
-    expect(cursorId(await arrow("left"))).toBe(3);
+    expect(selectedId(app)).toBe(3);
+    expect(cursorId(await arrow("left"))).toBe(2);
   });
 
   test("moving into a shorter column lands on its last card", async () => {
     const loaded = await ticketsProject([
-      { title: "A", status: "Todo" },
-      { title: "B", status: "Todo" },
-      { title: "C", status: "Todo" },
+      { title: "A", status: "To do" },
+      { title: "B", status: "To do" },
+      { title: "C", status: "To do" },
       { title: "D", status: "In progress" },
     ]);
     const { arrow } = await mountTickets(mount, loaded, { width: 120 });
@@ -271,7 +266,7 @@ describe("the board's cursor", () => {
   });
 
   test("pageup, pagedown, home and end move within the column", async () => {
-    const loaded = await ticketsProject(spread(40, ["Todo"]));
+    const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     const ids = loaded.ids;
     let frame = await press(END);
@@ -283,7 +278,7 @@ describe("the board's cursor", () => {
     const page = (ids.indexOf(cursorId(frame)) ?? 0) - 0;
     expect(page).toBeGreaterThan(1);
     // The cards on screen fill the column's height and no more.
-    const drawn = columnsOf(setup.captureCharFrame(), ["Todo"])[0] ?? [];
+    const drawn = columnsOf(setup.captureCharFrame(), ["To do"])[0] ?? [];
     expect(drawn.length).toBeLessThan(ids.length);
     frame = await press(PAGE_UP);
     expect(cursorId(frame)).toBe(ids[0] ?? -1);
@@ -291,7 +286,7 @@ describe("the board's cursor", () => {
 
   test("an empty column holds the cursor, shows no card under it and reports none", async () => {
     const loaded = await ticketsProject([
-      { title: "A", status: "Todo" },
+      { title: "A", status: "To do" },
       { title: "B", status: "Done" },
     ]);
     const { app } = loaded;
@@ -361,29 +356,29 @@ describe("the board with the mouse", () => {
 
   test("the wheel scrolls the column under it and leaves the cursor", async () => {
     const loaded = await ticketsProject([
-      ...spread(30, ["Todo"]),
+      ...spread(30, ["To do"]),
       { title: "Other", status: "In progress" },
     ]);
     const { app } = loaded;
     const { app: drawn, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     const before = setup.captureCharFrame();
-    const x = columnOf(headerLine(before, "Todo"), "Todo");
-    const y = rowOf(before, " Todo ") + 2;
+    const x = columnOf(headerLine(before, "To do"), "To do");
+    const y = rowOf(before, " To do ") + 2;
     let frame = before;
     for (let turn = 0; turn < 3; turn++) {
       frame = await step(setup, () => setup.mockMouse.scroll(x, y, "down"));
     }
     expect(frame).not.toContain("› #1 ");
-    expect(columnsOf(frame, ["Todo"])[0]?.[0]).toBe(4);
+    expect(columnsOf(frame, ["To do"])[0]?.[0]).toBe(4);
     expect(selectedId(app)).toBeNull();
     expect(shownTicket(drawn)).toBe(1);
     expect(frame).toContain("#31 Other");
   });
 
   test("a click on an empty column puts the cursor there", async () => {
-    const loaded = await ticketsProject([{ title: "A", status: "Todo" }]);
+    const loaded = await ticketsProject([{ title: "A", status: "To do" }]);
     const { app: drawn, click } = await mountTickets(mount, loaded, { width: 120 });
-    const frame = await click("Won't do");
+    const frame = await click("Done");
     expect(frame).not.toContain("› #");
     expect(shownTicket(drawn)).toBeUndefined();
   });
@@ -391,15 +386,15 @@ describe("the board with the mouse", () => {
 
 describe("the board when the columns do not fit", () => {
   test("at 60 columns wide with 4 statuses, moving right keeps the selected column in the frame", async () => {
-    const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
+    const statuses = [...BOARD_STATUSES, WONT_DO.name];
+    const loaded = await ticketsProject(spread(8, statuses), [WONT_DO]);
     const { app } = loaded;
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 60 });
     const first = setup.captureCharFrame();
-    expect(first).toContain(" Todo ");
+    expect(first).toContain(" To do ");
     expect(first).not.toContain("Won't do");
-    expect(headerLine(first, "Todo")).toMatch(/»│$/);
+    expect(headerLine(first, "To do")).toMatch(/»│$/);
 
-    const statuses = [...BOARD_STATUSES];
     for (const [step, status] of statuses.entries()) {
       const frame = step === 0 ? first : await arrow("right");
       const selected = app
@@ -412,7 +407,7 @@ describe("the board when the columns do not fit", () => {
       expect(ids).toContain(cursorId(frame));
     }
     const last = setup.captureCharFrame();
-    expect(last).not.toContain(" Todo ");
+    expect(last).not.toContain(" To do ");
     expect(headerLine(last, "Won't do")).toMatch(/│ «/);
 
     for (const status of [...statuses].reverse().slice(1)) {
@@ -429,14 +424,14 @@ describe("the board after a refresh", () => {
     const { arrow, refresh } = await mountTickets(mount, loaded, { width: 120 });
     await arrow("right");
     await arrow("down");
-    expect(selectedId(app)).toBe(6);
+    expect(selectedId(app)).toBe(5);
 
     const created = JSON.parse(
       await runElsewhere(loaded, ["ticket", "create", "--title", "Made elsewhere", "--json"]),
     ) as { id: number; status: string };
     const frame = await refresh();
-    expect(selectedId(app)).toBe(6);
-    expect(cursorId(frame)).toBe(6);
+    expect(selectedId(app)).toBe(5);
+    expect(cursorId(frame)).toBe(5);
     const column = BOARD_STATUSES.indexOf(created.status as (typeof BOARD_STATUSES)[number]);
     expect(columnsOf(frame, BOARD_STATUSES)[column]?.at(-1)).toBe(created.id);
     expect(frame).toContain(`#${created.id} Made elsewhere`);
@@ -448,11 +443,11 @@ describe("the board after a refresh", () => {
     const { app } = loaded;
     const { arrow, refresh } = await mountTickets(mount, loaded, { width: 120 });
     await arrow("down");
-    expect(selectedId(app)).toBe(5);
-    await runElsewhere(loaded, ["ticket", "update", "5", "--status", "Done"]);
+    expect(selectedId(app)).toBe(4);
+    await runElsewhere(loaded, ["ticket", "update", "4", "--status", "Done"]);
     const frame = await refresh();
-    expect(cursorId(frame)).toBe(5);
-    expect(columnsOf(frame, BOARD_STATUSES)[2]).toEqual([3, 5]);
+    expect(cursorId(frame)).toBe(4);
+    expect(columnsOf(frame, BOARD_STATUSES)[2]).toEqual([3, 4, 6]);
   });
 
   test("the selected ticket deleted elsewhere: the cursor goes to the next one in order", async () => {
@@ -471,45 +466,45 @@ describe("the board after a refresh", () => {
 describe("the board's scrolling", () => {
   // At a height of 20 the board's columns hold 6 cards; at 40, 16.
   test("a taller terminal fills every column, the cursor's and the others", async () => {
-    const loaded = await ticketsProject(spread(40, ["Todo"]));
+    const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     await press(END);
-    const [shown] = columnsOf(setup.captureCharFrame(), ["Todo"]);
+    const [shown] = columnsOf(setup.captureCharFrame(), ["To do"]);
     expect(shown).toEqual(loaded.ids.slice(34));
 
     const frame = await resize(setup, 120, 40);
-    expect(columnsOf(frame, ["Todo"])[0]).toEqual(loaded.ids.slice(24));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(24));
     expect(cursorId(frame)).toBe(40);
   });
 
   test("a taller terminal draws more cards of a column scrolled to its top", async () => {
-    const loaded = await ticketsProject(spread(40, ["Todo"]));
+    const loaded = await ticketsProject(spread(40, ["To do"]));
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
-    expect(columnsOf(setup.captureCharFrame(), ["Todo"])[0]?.length).toBeLessThan(8);
+    expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]?.length).toBeLessThan(8);
     const frame = await resize(setup, 120, 40);
-    expect(columnsOf(frame, ["Todo"])[0]?.slice(0, 16)).toEqual(loaded.ids.slice(0, 16));
+    expect(columnsOf(frame, ["To do"])[0]?.slice(0, 16)).toEqual(loaded.ids.slice(0, 16));
     expect(cursorId(frame)).toBe(1);
   });
 
   test("a taller terminal fills a scrolled column while the cursor rests on an empty one", async () => {
-    const loaded = await ticketsProject(spread(40, ["Todo"]));
+    const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, arrow, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     await press(END);
     expect(await arrow("right")).toContain("› No tickets");
     const frame = await resize(setup, 120, 40);
-    expect(columnsOf(frame, ["Todo"])[0]).toEqual(loaded.ids.slice(24));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(24));
     expect(frame).toContain("› No tickets");
   });
 
   test("a shorter terminal keeps the cursor's card in view", async () => {
-    const loaded = await ticketsProject(spread(40, ["Todo"]));
+    const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 40 });
     await press(END);
     await press(PAGE_UP);
     const before = cursorId(setup.captureCharFrame());
     const frame = await resize(setup, 120, 20);
     expect(cursorId(frame)).toBe(before);
-    const shown = columnsOf(frame, ["Todo"])[0] ?? [];
+    const shown = columnsOf(frame, ["To do"])[0] ?? [];
     expect(shown.length).toBeLessThan(8);
     expect(shown).toContain(before);
   });
@@ -517,28 +512,28 @@ describe("the board's scrolling", () => {
   test("a narrower terminal that fits fewer columns keeps the cursor's column in view", async () => {
     const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120 });
-    for (let turn = 0; turn < 3; turn++) await arrow("right");
-    expect(cursorId(setup.captureCharFrame())).toBe(4);
+    for (let turn = 0; turn < 2; turn++) await arrow("right");
+    expect(cursorId(setup.captureCharFrame())).toBe(3);
     const frame = await resize(setup, 60, 30);
-    expect(headerLine(frame, "Won't do")).toMatch(/│ « .*Won't do/);
-    expect(frame).not.toContain(" Todo ");
-    expect(cursorId(frame)).toBe(4);
+    expect(headerLine(frame, "Done")).toMatch(/│ « .*Done/);
+    expect(frame).not.toContain(" To do ");
+    expect(cursorId(frame)).toBe(3);
   });
 
   test("a status moved elsewhere while the board is scrolled sideways: its column stays in view", async () => {
     const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
     const { arrow, refresh } = await mountTickets(mount, loaded, { width: 60 });
-    for (let turn = 0; turn < 3; turn++) await arrow("right");
-    await runElsewhere(loaded, ["status", "move", "Won't do", "--before", "Todo"]);
+    for (let turn = 0; turn < 2; turn++) await arrow("right");
+    await runElsewhere(loaded, ["status", "move", "Done", "--before", "To do"]);
     const frame = await refresh();
-    expect(cursorId(frame)).toBe(4);
-    expect(headerLine(frame, "Won't do")).toMatch(/│ +○? *● Won't do/);
-    expect(columnsOf(frame, ["Won't do"])[0]).toContain(4);
+    expect(cursorId(frame)).toBe(3);
+    expect(headerLine(frame, "Done")).toMatch(/│ +○? *● Done/);
+    expect(columnsOf(frame, ["Done"])[0]).toContain(3);
   });
 
   test("a cursor resting on an empty column that fills and empties again stays on the selection", async () => {
     const loaded = await ticketsProject([
-      { title: "A", status: "Todo" },
+      { title: "A", status: "To do" },
       { title: "B", status: "Done" },
     ]);
     const { arrow, refresh } = await mountTickets(mount, loaded, { width: 120 });
@@ -564,32 +559,33 @@ describe("the board's scrolling", () => {
   test("a column that shrinks keeps its clamped place when it grows again", async () => {
     const loaded = await ticketsProject([
       { title: "Elsewhere", status: "In progress" },
-      ...spread(30, ["Todo"]),
+      ...spread(30, ["To do"]),
     ]);
     const { app, handle, ids } = loaded;
     const todo = ids.slice(1);
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
-    const scrolled = await wheel(setup, "Todo", "down", 30);
-    expect(columnsOf(scrolled, ["Todo"])[0]?.[0]).toBe(todo[24]);
+    const scrolled = await wheel(setup, "To do", "down", 30);
+    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(todo[24]);
 
     for (const id of todo.slice(10)) await deleteTicket(handle, id);
     const shrunk = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(shrunk, ["Todo"])[0]?.[0]).toBe(todo[4]);
-    for (let n = 0; n < 20; n++) await createTicket(handle, { title: `More ${n}`, status: "Todo" });
+    expect(columnsOf(shrunk, ["To do"])[0]?.[0]).toBe(todo[4]);
+    for (let n = 0; n < 20; n++)
+      await createTicket(handle, { title: `More ${n}`, status: "To do" });
     const grown = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(grown, ["Todo"])[0]?.[0]).toBe(todo[4]);
+    expect(columnsOf(grown, ["To do"])[0]?.[0]).toBe(todo[4]);
   });
 
   test("a wheel scroll queued before a resize that moves another column is kept", async () => {
-    // Todo holds the odd ids, In progress the even ones.
-    const loaded = await ticketsProject(spread(60, ["Todo", "In progress"]));
+    // To do holds the odd ids, In progress the even ones.
+    const loaded = await ticketsProject(spread(60, ["To do", "In progress"]));
     const { arrow, press, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     await arrow("right");
     await press(END);
     const frame = setup.captureCharFrame();
     expect(cursorId(frame)).toBe(60);
-    const x = columnOf(headerLine(frame, "Todo"), "Todo");
-    const y = rowOf(frame, " Todo ") + 1;
+    const x = columnOf(headerLine(frame, "To do"), "To do");
+    const y = rowOf(frame, " To do ") + 1;
     // The wheel's scroll waits in the queue while the taller layout pulls In progress up.
     await act(async () => {
       await setup.mockMouse.scroll(x, y, "down");
@@ -597,18 +593,18 @@ describe("the board's scrolling", () => {
       await setup.renderOnce();
     });
     const after = await step(setup);
-    expect(columnsOf(after, ["Todo"])[0]?.[0]).toBe(3);
+    expect(columnsOf(after, ["To do"])[0]?.[0]).toBe(3);
     expect(columnsOf(after, ["In progress"])[0]?.[0]).toBe(30);
   });
 
   test("a move to the next column after the wheel took the cursor off screen lands on a card shown", async () => {
-    // Todo holds the odd ids, In progress the even ones.
-    const loaded = await ticketsProject(spread(60, ["Todo", "In progress"]));
+    // To do holds the odd ids, In progress the even ones.
+    const loaded = await ticketsProject(spread(60, ["To do", "In progress"]));
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     for (let turn = 0; turn < 10; turn++) await arrow("down");
     expect(cursorId(setup.captureCharFrame())).toBe(21);
-    const scrolled = await wheel(setup, "Todo", "up", 10);
-    expect(columnsOf(scrolled, ["Todo"])[0]?.[0]).toBe(1);
+    const scrolled = await wheel(setup, "To do", "up", 10);
+    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(1);
     expect(scrolled).not.toContain("› #");
 
     const frame = await arrow("right");
@@ -617,8 +613,8 @@ describe("the board's scrolling", () => {
   });
 
   test("a move across an empty column keeps the height on screen into a column scrolled on its own", async () => {
-    // Todo holds the odd ids, Done the even ones; In progress between them is empty.
-    const loaded = await ticketsProject(spread(40, ["Todo", "Done"]));
+    // To do holds the odd ids, Done the even ones; In progress between them is empty.
+    const loaded = await ticketsProject(spread(40, ["To do", "Done"]));
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120, height: 20 });
     await arrow("down");
     await arrow("down");
@@ -632,7 +628,7 @@ describe("the board's scrolling", () => {
   });
 
   test("at 60 columns wide, the side marks and the sideways wheel scroll the columns", async () => {
-    const loaded = await ticketsProject(spread(8, BOARD_STATUSES));
+    const loaded = await ticketsProject(spread(8, [...BOARD_STATUSES, WONT_DO.name]), [WONT_DO]);
     const { app } = loaded;
     const { click, setup } = await mountTickets(mount, loaded, { width: 60 });
     let frame = await click("»");
@@ -642,8 +638,8 @@ describe("the board's scrolling", () => {
     frame = await click("«");
     expect(headerLine(frame, "In progress")).toMatch(/◐ In progress .* Done /);
     frame = await wheel(setup, "Done", "left");
-    expect(headerLine(frame, "Todo")).toMatch(/│ {3}○ Todo .* In progress .*»│$/);
-    frame = await wheel(setup, "Todo", "right");
+    expect(headerLine(frame, "To do")).toMatch(/│ {3}○ To do .* In progress .*»│$/);
+    frame = await wheel(setup, "To do", "right");
     expect(headerLine(frame, "In progress")).toMatch(/│ « ◐ In progress/);
     // Scrolling sideways moves no cursor.
     expect(selectedId(app)).toBeNull();

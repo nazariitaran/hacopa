@@ -16,7 +16,7 @@ describe("the ticket service", () => {
       const before = Date.now();
       const ticket = await createTicket(project, { title: "Second", tags: ["cli"] });
       const after = Date.now();
-      expect(ticket.status).toBe("Todo");
+      expect(ticket.status).toBe("To do");
       expect(ticket.created).toBe(ticket.updated);
       expect(Date.parse(ticket.created)).toBeGreaterThanOrEqual(before);
       expect(Date.parse(ticket.created)).toBeLessThanOrEqual(after);

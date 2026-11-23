@@ -45,7 +45,7 @@ printf 'Accept --flag value and --flag=value.\nReject unknown flags.' | hacopa t
 printf 'One page per command.' | hacopa ticket create --title "Write help" --description - --assignee ada --json
 hacopa ticket create --title "Release" --depends-on 1,2 --json
 hacopa ticket show 3 --json
-hacopa ticket list --status Todo --tag cli --assignee ada --json
+hacopa ticket list --status "To do" --tag cli --assignee ada --json
 printf 'One page per command, with examples.' | hacopa ticket update 2 --description - --json
 hacopa ticket update 2 --add-tag docs --remove-tag cli --assignee "" --json
 hacopa ticket move 3 --top --json
@@ -93,7 +93,7 @@ tickets that changed in `changedTicketIds`.
 
 ## Statuses and tags
 
-A new project has Backlog (fixed), Todo (the starting status), In progress, Done and Won't do.
+A new project has Backlog (fixed), To do (the starting status), In progress and Done.
 Removing a status moves its tickets to Backlog or `--move-to`. Tags come and go with their tickets.
 
 ```sh
@@ -101,7 +101,7 @@ hacopa status list --json
 hacopa status add Review --category started --json
 hacopa status move Review --before Done --json
 hacopa status rename Review "In review" --json
-hacopa status default Todo --json
+hacopa status default "To do" --json
 hacopa status remove "In review" --move-to "In progress" --json
 hacopa ticket update 3 --status Someday --json  # exits 1, code: validation, rule: unknown-status
 hacopa tag list --json

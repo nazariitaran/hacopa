@@ -443,7 +443,7 @@ describe("the project tab", () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
     const frame = await projectField(settings, 3);
-    expect(lineWith(frame, "Todo")).toContain("Todo");
+    expect(lineWith(frame, "To do")).toContain("To do");
     await settings.enter();
     await settings.press("ARROW_DOWN");
     await settings.enter();

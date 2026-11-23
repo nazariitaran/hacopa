@@ -10,7 +10,7 @@ import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";
 
 const NOW = Date.UTC(2026, 10, 22, 9, 30);
-const STATUS_NAMES = ["Backlog", "Todo", "In progress", "Done", "Won't do"];
+const STATUS_NAMES = ["Backlog", "To do", "In progress", "Done"];
 const BAD_NAMES = ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m", "Del\u007f"];
 
 function create(store: Store, ticket: Partial<NewTicket> = {}, now = NOW): Promise<TicketRecord> {
@@ -40,7 +40,7 @@ export function ticketContract(factory: StoreFactory): void {
             id: 1,
             title: "Fix the parser",
             description: null,
-            status: "Todo",
+            status: "To do",
             category: "unstarted",
             tags: [],
             assignee: null,
@@ -202,7 +202,8 @@ export function ticketContract(factory: StoreFactory): void {
 
     describe("listing", () => {
       async function seeded(store: Store): Promise<void> {
-        await create(store, { status: "Todo", tags: ["cli"], assignee: "ada" });
+        await store.addStatus("Won't do", "complete");
+        await create(store, { status: "To do", tags: ["cli"], assignee: "ada" });
         await create(store, { status: "In progress", tags: ["cli", "tui"], assignee: "Grace" });
         await create(store, { status: "Done", tags: ["tui"] });
         await create(store, { status: "Won't do", assignee: "ADA" });
@@ -222,7 +223,7 @@ export function ticketContract(factory: StoreFactory): void {
       test("by status, by name ignoring case", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          expect(await ids(store, { status: "todo" })).toEqual([1]);
+          expect(await ids(store, { status: "to do" })).toEqual([1]);
           expect(await ids(store, { status: "WON'T DO" })).toEqual([4]);
         });
       });
@@ -299,7 +300,7 @@ export function ticketContract(factory: StoreFactory): void {
           expect(await ids(store, { status: "Done", tag: "cli" })).toEqual([]);
           expect(
             await ids(store, {
-              status: "todo",
+              status: "to do",
               category: "unstarted",
               tag: "cli",
               assignee: "ada",
@@ -545,7 +546,7 @@ export function ticketContract(factory: StoreFactory): void {
         });
       });
 
-      for (const moveTo of [undefined, "Todo"]) {
+      for (const moveTo of [undefined, "To do"]) {
         test(`removing a status that holds 3 tickets moves them all to ${moveTo ?? "Backlog"} and lists them`, async () => {
           await withNewStore(factory, async (store) => {
             await create(store, { status: "Done" });
