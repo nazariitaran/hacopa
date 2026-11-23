@@ -3,10 +3,18 @@ import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
 import { HacopaError } from "../../../src/core/errors.ts";
 import { createLogger } from "../../../src/log/logger.ts";
-import { ask, askForm, choose, confirm } from "../../../src/tui/shell/dialogs.tsx";
+import {
+  ask,
+  askForm,
+  askWith,
+  choose,
+  confirm,
+  type DialogPlace,
+} from "../../../src/tui/shell/dialogs.tsx";
 import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
+import { Button } from "../../../src/tui/widgets/button.tsx";
 import type { FormField, FormValues } from "../../../src/tui/widgets/form.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
@@ -276,6 +284,71 @@ describe("a dialog over a page", () => {
     expect(await answer).toBe(true);
     await step(setup);
     expect(count.listeners).toBe(before);
+  });
+});
+
+describe("a dialog that draws itself", () => {
+  /** Opens one whose `Pick` button answers "picked"; `places` gets what each draw was given. */
+  async function openDrawn(setup: Mounted, app: AppStore) {
+    const places: DialogPlace<string>[] = [];
+    const opening = await opened(setup, () =>
+      askWith<string>(app, (place) => {
+        places.push(place);
+        return (
+          <Button
+            label="Pick"
+            onPress={() => place.answer("picked")}
+            focused={place.focused}
+            active={place.active}
+          />
+        );
+      }),
+    );
+    await step(setup);
+    let settled = false;
+    void opening.answer.then(() => {
+      settled = true;
+    });
+    return { ...opening, places, settled: () => settled };
+  }
+
+  test("answers with what it gives, focused while on top, and leaves the stack", async () => {
+    const { setup, app } = await mountPage();
+    const { answer, places } = await openDrawn(setup, app);
+    expect(focusedButton(setup)).toBe("[ Pick ]");
+    expect(places.at(-1)?.focused).toBe(true);
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toBe("picked");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
+  test("a cancel answers undefined", async () => {
+    const { setup, app } = await mountPage();
+    const { answer, places } = await openDrawn(setup, app);
+    await step(setup, () => places.at(-1)?.answer(undefined));
+    expect(await answer).toBeUndefined();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+  });
+
+  test("dropped by showPage(), it answers undefined", async () => {
+    const { setup, app } = await mountPage();
+    const { answer } = await openDrawn(setup, app);
+    await step(setup, () => app.actions.showPage("tickets"));
+    expect(await answer).toBeUndefined();
+  });
+
+  test("an answer while another screen covers it is ignored", async () => {
+    const { setup, app } = await mountPage(WITH_SMALL_OVERLAY);
+    const { places, settled } = await openDrawn(setup, app);
+    await step(setup, () => app.actions.pushScreen("docs"));
+    await step(setup, () => places.at(-1)?.answer("late"));
+    await step(setup);
+    expect(settled()).toBe(false);
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual([
+      "tickets",
+      "dialog",
+      "docs",
+    ]);
   });
 });
 

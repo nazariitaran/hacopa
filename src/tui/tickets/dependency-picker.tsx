@@ -53,6 +53,9 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   const tickets = useAppState()?.project?.tickets ?? NO_TICKETS;
   const graph = dependencyGraph(tickets);
   const items = useMemo(() => pickerTickets(tickets, editing), [tickets, editing]);
+  // A picked id the picker does not list, as of a ticket deleted elsewhere, is neither counted nor
+  // kept.
+  const known = useMemo(() => new Set(items.map((ticket) => ticket.id)), [items]);
   // Once per graph, not per row and keystroke: what the edited ticket can reach does not depend on
   // what is picked.
   const blocked = useMemo(() => blockedTickets(graph, editing), [graph, editing]);
@@ -76,7 +79,6 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   };
 
   const confirm = () => {
-    const known = new Set(tickets.map((ticket) => ticket.id));
     answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 
@@ -84,7 +86,7 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   return (
     <box width="100%" height="100%" alignItems="center" paddingTop={1}>
       <Palette<TicketRecord>
-        title={`${base} (${picked.size} picked)`}
+        title={`${base} (${[...picked].filter((id) => known.has(id)).length} picked)`}
         placeholder="Filter by id or title"
         empty={items.length === 0 ? "No other tickets" : "No ticket matches"}
         items={items}

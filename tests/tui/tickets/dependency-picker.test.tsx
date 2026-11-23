@@ -3,7 +3,7 @@ import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { moveTicket } from "../../../src/service/tickets.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { lines, lineWith } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf as rowIn } from "../widgets/helpers.tsx";
 import { cliJson, mountTickets, runElsewhere, spread, ticketsProject, until } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -257,6 +257,67 @@ describe("closing the picker", () => {
     await form.click("none");
     await until(form.setup, () => topKind(loaded) === "dialog");
     expect(pickerOf(form.setup.captureCharFrame()).rows).toHaveLength(3);
+  });
+
+  test("a double click opens one picker", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    const frame = form.setup.captureCharFrame();
+    await step(form.setup, () =>
+      form.setup.mockMouse.doubleClick(
+        columnOf(lineWith(frame, "none"), "none"),
+        rowIn(frame, "none"),
+      ),
+    );
+    await until(form.setup, () => topKind(loaded) === "dialog");
+    await step(form.setup);
+    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
+      "tickets",
+      "ticket-form",
+      "dialog",
+    ]);
+  });
+
+  test("`enter` on the field while a save runs opens no picker", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.press("END");
+    await form.type(" again");
+    await form.toDependsOn();
+    const kinds = new Set<string>();
+    const stop = loaded.app.subscribe(() => {
+      for (const screen of loaded.app.getState().screens) kinds.add(screen.kind);
+    });
+    // Both keys in one step, so the save has not settled when `enter` comes.
+    await step(form.setup, () => {
+      form.setup.mockInput.pressKey("s", { ctrl: true });
+      form.setup.mockInput.pressEnter();
+    });
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    stop();
+    expect(kinds.has("dialog")).toBe(false);
+    expect((await shown(loaded, 1)).title).toBe("Write the parser again");
+  });
+});
+
+describe("a picked ticket deleted elsewhere", () => {
+  test("shows as unknown, is not counted in the picker, and a confirm drops it", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("3");
+    await form.enter();
+    await runElsewhere(loaded, ["ticket", "delete", "3"]);
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    const field = await step(form.setup);
+    expect(field).toContain("#3 unknown ticket");
+    const frame = await form.openPicker();
+    expect(pickerOf(frame).title).toContain("(0 picked)");
+    expect(rowOf(frame, 3)).toBeUndefined();
+    const back = await form.enter();
+    const all = lines(back);
+    expect(all[all.findIndex((line) => line.includes("Depends on")) + 1]).toContain("none");
   });
 });
 

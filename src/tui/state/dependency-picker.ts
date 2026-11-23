@@ -1,6 +1,6 @@
 import { checkDependencies, type DependencyGraph, dependentsOf } from "../../core/dependencies.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { rankMatches } from "../../core/match.ts";
+import { rankMatches, termScore } from "../../core/match.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 
 const graphs = new WeakMap<readonly TicketRecord[], DependencyGraph>();
@@ -73,12 +73,26 @@ function exactId(query: string): number | undefined {
   return match === null ? undefined : Number(match[1]);
 }
 
+/** A term that names an id only, as `#12`. */
+const ID_TERM = /^#(\d+)$/;
+
 /**
  * The tickets the query matches by id or title, best first (`rankMatches`), with the ticket whose id
- * the query is first of all, ahead of ids that only start with it.
+ * the query is first of all, ahead of ids that only start with it. A term written `#12` matches ids
+ * alone.
  */
 export function rankTickets(query: string, tickets: readonly TicketRecord[]): TicketRecord[] {
-  const ranked = rankMatches(query, tickets, ticketTexts);
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  const idTerms = words.flatMap((word) => ID_TERM.exec(word)?.slice(1, 2) ?? []);
+  const candidates =
+    idTerms.length === 0
+      ? tickets
+      : tickets.filter((ticket) => {
+          const id = String(ticket.id);
+          return idTerms.every((term) => termScore(id, term) > 0);
+        });
+  const terms = words.map((word) => ID_TERM.exec(word)?.[1] ?? word).join(" ");
+  const ranked = rankMatches(terms, candidates, ticketTexts);
   const id = exactId(query);
   const exact = id === undefined ? undefined : tickets.find((ticket) => ticket.id === id);
   if (exact === undefined || ranked[0] === exact) return ranked;

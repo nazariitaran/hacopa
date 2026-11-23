@@ -722,8 +722,8 @@ bump, run `bun test tests/opentui` and update the notes.
   `palette.close` (`escape`) calls `onCancel`. No palette command takes `left`, `right`, `home` or
   `end`, so they reach the field. A palette that picks several gives `onToggle(item)`, which
   registers `field:palette-toggle` on its box: `palette.toggle` (`tab`) toggles the item under the
-  cursor, and `onToggle` returns false to refuse it; with `onConfirm`, `enter` calls it whatever the
-  cursor is on, in place of `onChoose`.
+  cursor, and `onToggle` returns false to refuse it. A palette takes exactly one of `onChoose` and
+  `onConfirm`, which `enter` calls whatever the cursor is on.
 - `ScrollText` (`scroll-text.tsx`): `text` drawn with `Text`, wrapped, in OpenTUI's scrollbox,
   which holds the scroll position, so a covered screen keeps it; with a `title` it has a border as
   the row widgets do. It ties a `RowsControl` to its box and registers `field:rows` there, so the
@@ -1257,18 +1257,21 @@ bump, run `bun test tests/opentui` and update the notes.
 
 - The form's Depends on field shows the picked tickets as `#id title`, separated by commas and cut
   to fit (`#N unknown ticket` for an id the state does not hold), or `none`. `enter`, `space` or a
-  click on it opens the picker.
+  click on it opens the picker, unless a save is running or the form is not on top, read from the
+  state when it runs, so a double click opens one picker.
 - The picker (`src/tui/tickets/dependency-picker.tsx`): `pickDependencies(app, { editing, picked })`
   opens it with `askWith()`, a `dialog` screen over the form, and resolves to the picked ids, sorted,
   or undefined when cancelled. It is the kit's `Palette` over the state's tickets in rank order but
   the one being edited, titled `#N depends on (K picked)` (`Depends on` for a new ticket). A row is
   the mark (`checkboxOn`, `checkboxOff`), `#id`, the title and the status in its category's colour.
-- The filter matches the id, then the title (`rankTickets()`, over `rankMatches`); a query that is
+- The filter matches the id, then the title (`rankTickets()`, over `rankMatches`); a term written
+  `#12` matches ids alone, so `#12 parser` is ticket 12 if its title holds `parser`. A query that is
   exactly an id, `12` or `#12`, puts that ticket first, ahead of ids that start with it.
 - Keys: `up`, `down`, `pageup`, `pagedown` move the cursor while the field keeps focus; `tab`
   (`palette.toggle`) toggles the ticket under the cursor; `enter` confirms the picked set back to the
-  field, whatever the cursor is on; `escape` cancels and leaves the field as it was. A confirmed set
-  drops ids the state no longer holds. A confirmed change is a change of the form, so `escape` on it
+  field, whatever the cursor is on; `escape` cancels and leaves the field as it was. A picked id the
+  picker does not list, as of a ticket deleted elsewhere, is not counted in the title and is dropped
+  on confirm. A confirmed change is a change of the form, so `escape` on it
   asks.
 - A ticket that would close a cycle is listed muted with the reason in place of the status:
   `depends on #1`, or `depends on #1 via #5 → #7` through others (`unavailableReason()`, from the
@@ -1283,7 +1286,9 @@ bump, run `bun test tests/opentui` and update the notes.
   shows under Depends on, the cycle's path included, and the form stays open with its values.
 - Tests: `tests/tui/tickets/dependency-picker.test.tsx` through `mountTickets()`, against
   `hacopa ticket show --json` and outside changes from `runElsewhere()`;
-  `tests/tui/state/dependency-picker.test.ts` the pure parts; `dependency-picker-speed.test.tsx`
+  `tests/tui/state/dependency-picker.test.ts` the pure parts;
+  `tests/tui/widgets/picker-field.test.tsx` the field widget; `tests/tui/shell/dialogs.test.tsx`
+  covers `askWith()`; `dependency-picker-speed.test.tsx`
   times a filter keystroke on the 4,000-ticket fixture with 2,000 dependencies, key to frame, within
   30 ms, the median of 100 runs, each to a query that is not empty.
 

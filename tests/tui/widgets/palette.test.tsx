@@ -269,6 +269,19 @@ describe("a palette that picks several", () => {
     expect(seen.confirms).toBe(2);
   });
 
+  test("a palette takes exactly one of onChoose and onConfirm", () => {
+    const common = { title: "Pick", items: ITEMS, itemKey: (item: string) => item, texts };
+    const both = () => (
+      // @ts-expect-error: enter either chooses the item under the cursor or confirms, not both.
+      <Palette {...common} onChoose={() => {}} onConfirm={() => {}} onCancel={() => {}} />
+    );
+    const neither = () => (
+      // @ts-expect-error: enter has to do something.
+      <Palette {...common} onCancel={() => {}} />
+    );
+    expect([both, neither].map((draw) => typeof draw)).toEqual(["function", "function"]);
+  });
+
   test("the footer shows the toggle, which a palette without one leaves out", async () => {
     const { keymap } = await mountSeveral();
     expect(hintsOf(keymap)).toContain("tab Toggle");

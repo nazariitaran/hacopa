@@ -132,18 +132,23 @@ function TicketForm(props: {
   const { app, screenId, statuses, isTop, active } = props;
   const colours = useColours();
   const editing = props.opened?.id;
+  // One save at a time; a cancel while one runs does nothing, since its write may still land.
+  const busy = useRef(false);
   const shape = useMemo(
     () =>
       formFields(statuses, {
         describe: (value) =>
           describeDependencies(idsOf(value), app.getState().project?.tickets ?? []),
         onOpen: (value, change) => {
+          // Read from the state, not `isTop`: a second click before the next frame finds the picker
+          // already on top.
+          if (busy.current || app.getState().screens.at(-1)?.id !== screenId) return;
           pickDependencies(app, { editing, picked: idsOf(value) }).then((ids) => {
             if (ids !== undefined && idsText(ids) !== value) change(idsText(ids));
           }, app.actions.showError);
         },
       }),
-    [statuses, app, editing],
+    [statuses, app, editing, screenId],
   );
   // Read once: the form saves against the record it loaded, whatever the state holds since.
   const [loaded, setLoaded] = useState(props.opened);
@@ -153,8 +158,6 @@ function TicketForm(props: {
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
-  // One save at a time; a cancel while one runs does nothing, since its write may still land.
-  const busy = useRef(false);
 
   const close = () => app.actions.closeScreen(screenId);
 

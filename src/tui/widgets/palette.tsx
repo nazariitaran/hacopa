@@ -25,7 +25,20 @@ type Ranking<T> =
       readonly texts?: undefined;
     };
 
-export type PaletteProps<T> = FocusProps & Ranking<T> & PaletteOptions<T>;
+/** What `enter` does: chooses the item under the cursor, or confirms what was toggled. */
+type Choosing<T> =
+  | {
+      /** `enter`: the item under the cursor. */
+      readonly onChoose: (item: T) => void;
+      readonly onConfirm?: undefined;
+    }
+  | {
+      /** `enter`, whatever the cursor is on: for a palette that picks several. */
+      readonly onConfirm: () => void;
+      readonly onChoose?: undefined;
+    };
+
+export type PaletteProps<T> = FocusProps & Ranking<T> & Choosing<T> & PaletteOptions<T>;
 
 interface PaletteOptions<T> {
   readonly title: string;
@@ -39,10 +52,6 @@ interface PaletteOptions<T> {
   readonly placeholder?: string;
   /** Shown when nothing matches. */
   readonly empty?: string;
-  /** `enter`: the item under the cursor. */
-  readonly onChoose?: (item: T) => void;
-  /** `enter`, whatever the cursor is on, in place of `onChoose`: for a palette that picks several. */
-  readonly onConfirm?: () => void;
   /** `tab`: the item under the cursor; false when it cannot be toggled, so the key goes on. */
   readonly onToggle?: (item: T) => boolean;
   /** `escape`. */

@@ -84,9 +84,23 @@ describe("the filter", () => {
     expect(ids(rankTickets("12", tickets))).toEqual([12, 120, 121, 5]);
   });
 
-  test("`#12` names the id too", () => {
-    expect(ids(rankTickets("#12", tickets))[0]).toBe(12);
+  test("`#12` matches ids alone: the exact id first, then ids that start with it", () => {
+    expect(ids(rankTickets("#12", tickets))).toEqual([12, 120, 121]);
     expect(ids(rankTickets(" 12 ", tickets))[0]).toBe(12);
+  });
+
+  test("`#12 parser` matches the id and the title together", () => {
+    expect(ids(rankTickets("#12 parser", tickets))).toEqual([12]);
+    expect(ids(rankTickets("parser #12", tickets))).toEqual([12]);
+    expect(ids(rankTickets("#7 parser", tickets))).toEqual([]);
+  });
+
+  test("`#1` while ticket 1 is edited lists the other ids that hold it", () => {
+    const listed = pickerTickets(
+      [ticket(1, "One"), ticket(10, "Ten"), ticket(2, "Two"), ...tickets],
+      1,
+    );
+    expect(ids(rankTickets("#1", listed))).toEqual([10, 120, 121, 12]);
   });
 
   test("words match titles, ignoring case; an empty filter keeps the order", () => {
