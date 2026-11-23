@@ -345,13 +345,30 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   (`COLOUR_TOKENS`) and `STATUS_TOKENS`, the token of each status category. A theme file calls
   `defineTheme(name, kind, colours)`, which refuses a missing token, a key that is no token and a
   colour that is not `#rrggbb`, naming the token (rule `theme-tokens`). Colours are `#rrggbb`.
-- `registry.ts` lists every theme (`THEMES`), each marked `dark` or `light`. A new theme is a file
-  here and an entry in `THEMES`; the registry tests then check it.
-- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`: text on
-  the background, the surface and the selection at least 4.5; muted text, accent, focus, error,
-  warning, success and each status colour on the background at least 3. A refusal names the pair
-  (rule `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four
-  different status colours.
+- `registry.ts` lists every theme (`THEMES`), each marked `dark` or `light`: `dark` and `light`
+  first, then the others by name. A name is lower case with hyphens. A new theme is a file here and
+  an entry in `THEMES`; the registry tests then check it.
+- The themes: `dark` and `light`, hacopa's own; `catppuccin-latte` and `catppuccin-mocha`;
+  `github-light` and `github-dark`; `monokai`; `high-contrast-dark` and `high-contrast-light`,
+  hacopa's own.
+- A theme taken from a published palette names the palette and its version at the top of its file,
+  and each token's line names the palette colour it takes. Tokens map by role: background the
+  palette's base, surface its slightly raised background, text its foreground, muted text its
+  subdued text, accent and focus two different hues, selection its selection or highlight
+  background, and the status categories grey (backlog), blue (unstarted), yellow or orange
+  (started) and green (complete). A palette colour that fails the contrast check is replaced by
+  another of the palette that fits the role, or else shifted in lightness by the least that passes,
+  with a comment naming the original.
+- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`, each on
+  the background, the surface and the selection, since the widgets draw the cursor row on
+  `selection` with focus and on `surface` without: text at least 4.5; muted text, accent, focus,
+  error, warning, success and each status colour at least 3. A refusal names the pair (rule
+  `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four different
+  status colours. The high-contrast themes meet a stricter bar on the same three backgrounds,
+  checked in their tests: text at least 7, the other colours at least 4.5.
+- `tests/tui/widgets/gallery-themes.test.tsx` keeps a snapshot of the widget gallery's frame in
+  every theme: each row's text and its runs of colour named by token. A change to the gallery or a
+  theme changes it; `bun test --update-snapshots` writes the new one, which a person reviews.
 - `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a

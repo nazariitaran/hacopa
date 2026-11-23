@@ -7,7 +7,10 @@ export interface ContrastPair {
   readonly minimum: number;
 }
 
-const ON_BACKGROUND: readonly ColourToken[] = [
+/** The backgrounds a widget draws on: the cursor row is `selection` with focus, `surface` without. */
+const BACKGROUNDS: readonly ColourToken[] = ["background", "surface", "selection"];
+
+const COLOURED: readonly ColourToken[] = [
   "mutedText",
   "accent",
   "focus",
@@ -22,10 +25,8 @@ const ON_BACKGROUND: readonly ColourToken[] = [
 
 /** The pairs the contrast check measures, with the WCAG ratio each needs. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
-  { fg: "text", bg: "background", minimum: 4.5 },
-  { fg: "text", bg: "surface", minimum: 4.5 },
-  { fg: "text", bg: "selection", minimum: 4.5 },
-  ...ON_BACKGROUND.map((fg): ContrastPair => ({ fg, bg: "background", minimum: 3 })),
+  ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
+  ...BACKGROUNDS.flatMap((bg) => COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
 ];
 
 function channel(value: number): number {
