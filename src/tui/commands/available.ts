@@ -1,4 +1,4 @@
-import { PALETTE_LAYER } from "../widgets/commands.ts";
+import { PALETTE_LAYER, PALETTE_TOGGLE_LAYER } from "../widgets/commands.ts";
 import { activeCommands } from "./footer.tsx";
 import type { CommandSpec, LayerId, RunContext } from "./registry.ts";
 
@@ -17,6 +17,7 @@ export interface AvailableCommand {
 const UNLISTED: ReadonlySet<LayerId> = new Set<LayerId>([
   "overlay:palette",
   PALETTE_LAYER,
+  PALETTE_TOGGLE_LAYER,
   "overlay:help",
   "field:text",
 ]);

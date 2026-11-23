@@ -8,8 +8,11 @@ import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import {
+  idsOf,
+  idsText,
   isEmptyChange,
   newTicketOf,
+  refusalMessage,
   refusedField,
   type TicketFields,
   ticketChangeOf,
@@ -18,6 +21,7 @@ import {
 import { useColours } from "../theme.tsx";
 import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
 import { Line } from "../widgets/text.tsx";
+import { pickDependencies } from "./dependency-picker.tsx";
 
 /** Rows of the description field. */
 const DESCRIPTION_ROWS = 6;
@@ -28,7 +32,12 @@ const CONFLICT_BUTTONS = [
   { key: "keep", label: "Keep editing" },
 ] as const;
 
-function formFields(statuses: readonly StatusRecord[]): readonly FormField[] {
+type DependsOnField = Pick<Extract<FormField, { kind: "picker" }>, "describe" | "onOpen">;
+
+function formFields(
+  statuses: readonly StatusRecord[],
+  dependsOn: DependsOnField,
+): readonly FormField[] {
   return [
     { kind: "text", key: "title", label: "Title" },
     {
@@ -45,11 +54,27 @@ function formFields(statuses: readonly StatusRecord[]): readonly FormField[] {
     },
     { kind: "text", key: "tags", label: "Tags", placeholder: "separated by commas" },
     { kind: "text", key: "assignee", label: "Assignee" },
+    { kind: "picker", key: "dependsOn", label: "Depends on", ...dependsOn },
   ];
 }
 
+/** The picked tickets as `#2 Fix the login, #3 Add tests`; an id the state lacks is unknown. */
+function describeDependencies(ids: readonly number[], tickets: readonly TicketRecord[]): string {
+  if (ids.length === 0) return "none";
+  return ids
+    .map((id) => {
+      const ticket = tickets.find((each) => each.id === id);
+      return `#${id} ${ticket?.title ?? "unknown ticket"}`;
+    })
+    .join(", ");
+}
+
+function valuesOf(fields: TicketFields): FormValues {
+  return { ...fields, dependsOn: idsText(fields.dependsOn) };
+}
+
 function fieldsOf(values: FormValues): TicketFields {
-  const text = (key: keyof TicketFields) => {
+  const text = (key: string) => {
     const value = values[key];
     return typeof value === "string" ? value : "";
   };
@@ -59,6 +84,7 @@ function fieldsOf(values: FormValues): TicketFields {
     status: text("status"),
     tags: text("tags"),
     assignee: text("assignee"),
+    dependsOn: idsOf(text("dependsOn")),
   };
 }
 
@@ -105,12 +131,25 @@ function TicketForm(props: {
 }) {
   const { app, screenId, statuses, isTop, active } = props;
   const colours = useColours();
-  const shape = useMemo(() => formFields(statuses), [statuses]);
+  const editing = props.opened?.id;
+  const shape = useMemo(
+    () =>
+      formFields(statuses, {
+        describe: (value) =>
+          describeDependencies(idsOf(value), app.getState().project?.tickets ?? []),
+        onOpen: (value, change) => {
+          pickDependencies(app, { editing, picked: idsOf(value) }).then((ids) => {
+            if (ids !== undefined && idsText(ids) !== value) change(idsText(ids));
+          }, app.actions.showError);
+        },
+      }),
+    [statuses, app, editing],
+  );
   // Read once: the form saves against the record it loaded, whatever the state holds since.
   const [loaded, setLoaded] = useState(props.opened);
-  const [values, setValues] = useState<FormValues>(() => ({
-    ...ticketFields(props.opened, statuses),
-  }));
+  const [values, setValues] = useState<FormValues>(() =>
+    valuesOf(ticketFields(props.opened, statuses)),
+  );
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
@@ -121,13 +160,14 @@ function TicketForm(props: {
 
   const refuse = (error: HacopaError) => {
     const field = refusedField(error);
-    setMessages(field === undefined ? {} : { [field]: error.message });
-    if (field === undefined) app.actions.showNotice(error.message, "error");
+    const message = refusalMessage(error);
+    setMessages(field === undefined ? {} : { [field]: message });
+    if (field === undefined) app.actions.showNotice(message, "error");
   };
 
   const reload = (fresh: TicketRecord) => {
     setLoaded(fresh);
-    setValues({ ...ticketFields(fresh, app.getState().project?.statuses ?? statuses) });
+    setValues(valuesOf(ticketFields(fresh, app.getState().project?.statuses ?? statuses)));
     setMessages({});
     setGeneration((was) => was + 1);
   };

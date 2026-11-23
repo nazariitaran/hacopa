@@ -1,9 +1,10 @@
 import type { BoxRenderable } from "@opentui/core";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { rankMatches } from "../../core/match.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
-import { PALETTE_LAYER, PALETTES, type RowMove } from "./commands.ts";
+import { PALETTE_LAYER, PALETTE_TOGGLE_LAYER, PALETTES, type RowMove } from "./commands.ts";
 import { type FocusProps, useControl, useLatest } from "./controls.ts";
 import { given } from "./given.ts";
 import { List, type ListRow } from "./list.tsx";
@@ -11,12 +12,25 @@ import type { KitBoxRenderable } from "./renderables.ts";
 import { nextIndex, type RowKey } from "./rows.tsx";
 import { TextField } from "./text-field.tsx";
 
-export interface PaletteProps<T> extends FocusProps {
+/** How the filter ranks the items: by their texts with `rankMatches()`, or by a function of its own. */
+type Ranking<T> =
+  | {
+      /** The texts the filter matches, best first: a match in an earlier one ranks higher. */
+      readonly texts: (item: T) => readonly string[];
+      readonly rank?: undefined;
+    }
+  | {
+      /** The items the filter's text matches, best first. */
+      readonly rank: (query: string, items: readonly T[]) => readonly T[];
+      readonly texts?: undefined;
+    };
+
+export type PaletteProps<T> = FocusProps & Ranking<T> & PaletteOptions<T>;
+
+interface PaletteOptions<T> {
   readonly title: string;
   readonly items: readonly T[];
   readonly itemKey: (item: T) => RowKey;
-  /** The texts the filter matches, best first: a match in an earlier one ranks higher. */
-  readonly texts: (item: T) => readonly string[];
   /** The row's text, cut to fit; `renderItem` replaces it. */
   readonly label?: (item: T) => string;
   /** The row's content after the cursor mark: one line, from the kit's `Line`s. */
@@ -26,7 +40,11 @@ export interface PaletteProps<T> extends FocusProps {
   /** Shown when nothing matches. */
   readonly empty?: string;
   /** `enter`: the item under the cursor. */
-  readonly onChoose: (item: T) => void;
+  readonly onChoose?: (item: T) => void;
+  /** `enter`, whatever the cursor is on, in place of `onChoose`: for a palette that picks several. */
+  readonly onConfirm?: () => void;
+  /** `tab`: the item under the cursor; false when it cannot be toggled, so the key goes on. */
+  readonly onToggle?: (item: T) => boolean;
   /** `escape`. */
   readonly onCancel: () => void;
   /** The most rows the list shows; it scrolls past them. */
@@ -38,6 +56,18 @@ export interface PaletteProps<T> extends FocusProps {
 export const PALETTE_ROWS = 12;
 export const PALETTE_WIDTH = 60;
 
+function ToggleKeys(props: {
+  target: RefObject<KitBoxRenderable | null>;
+  active: ReactiveMatcher | undefined;
+}) {
+  useCommandLayer(PALETTE_TOGGLE_LAYER, {
+    target: props.target,
+    within: true,
+    ...given({ active: props.active }),
+  });
+  return null;
+}
+
 /** The cursor's item key, with the filter it was chosen under. */
 interface Picked {
   readonly query: string;
@@ -47,16 +77,20 @@ interface Picked {
 /**
  * A text field over a list that the field's text filters and ranks. The field keeps focus: `up`,
  * `down`, `pageup` and `pagedown` move the list's cursor, `enter` chooses the item under it and
- * `escape` cancels. A new filter puts the cursor on the best match.
+ * `escape` cancels. A new filter puts the cursor on the best match. With `onToggle`, `tab` toggles
+ * the item under the cursor, and `onConfirm` makes `enter` confirm what was toggled.
  */
 export function Palette<T>(props: PaletteProps<T>) {
-  const { title, items, itemKey, texts, focused = false, active } = props;
+  const { title, items, itemKey, texts, rank, focused = false, active } = props;
   const { rows = PALETTE_ROWS, width = PALETTE_WIDTH } = props;
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Picked | undefined>(undefined);
-  const shown = useMemo(() => rankMatches(query, items, texts), [query, items, texts]);
+  const shown = useMemo(
+    () => (rank === undefined ? rankMatches(query, items, texts) : rank(query, items)),
+    [query, items, texts, rank],
+  );
   const first = shown[0];
   // A picked item that the items no longer hold would leave `enter` on a row it cannot choose.
   const kept =
@@ -85,10 +119,20 @@ export function Palette<T>(props: PaletteProps<T>) {
       },
       choose() {
         const { props: now, shown: matches } = latest.current;
+        if (now.onConfirm !== undefined) {
+          now.onConfirm();
+          return true;
+        }
         const item = matches[under()];
-        if (item === undefined) return false;
+        if (item === undefined || now.onChoose === undefined) return false;
         now.onChoose(item);
         return true;
+      },
+      toggle() {
+        const { props: now, shown: matches } = latest.current;
+        const item = matches[under()];
+        if (item === undefined || now.onToggle === undefined) return false;
+        return now.onToggle(item);
       },
       cancel: () => latest.current.props.onCancel(),
     };
@@ -113,6 +157,7 @@ export function Palette<T>(props: PaletteProps<T>) {
       paddingLeft={1}
       paddingRight={1}
     >
+      {props.onToggle === undefined ? null : <ToggleKeys target={target} active={active} />}
       <TextField
         value={query}
         onChange={setQuery}

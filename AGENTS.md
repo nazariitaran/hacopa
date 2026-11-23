@@ -671,9 +671,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `surface` background and `zIndex`, drawn over what is below without moving it; `zIndex` orders a
   box among its siblings only (row W3), so the select raises itself while open, and a box that holds
   it raises itself too (the form raises its focused field).
-- `Form` (`form.tsx`): fields in order (`text`, `textarea`, `select`, `checkbox`), each under its
-  label with its message below it in `error`, then the buttons when `submitLabel` or `cancelLabel`
-  is given. The values are the caller's (`values`, `onChange`). It owns which field has focus,
+- `Form` (`form.tsx`): fields in order (`text`, `textarea`, `select`, `checkbox`, `picker`), each
+  under its label with its message below it in `error`, then the buttons when `submitLabel` or
+  `cancelLabel` is given. The values are the caller's (`values`, `onChange`). It owns which field has focus,
   `focused` says whether it holds focus at all, and a click on a field focuses it there and calls
   `onFocusRequest`. Its keys are a `focus-within` layer on its box, `field:form`: `form.next` and
   `form.previous` (`tab`, `shift+tab`) walk the fields and buttons and wrap, and `tab` leaves a text
@@ -707,15 +707,23 @@ bump, run `bun test tests/opentui` and update the notes.
   edited values its own; its keys are the form's alone, so `tab` walks the fields and the buttons.
 - A `Dialog` with no buttons, and a `Form` with no fields and no buttons, throw when drawn: they
   could never take focus.
+- `PickerField` (`picker-field.tsx`), the form's `picker` kind: a value picked elsewhere, on one
+  line, which the field's `describe(value)` writes. `picker.open` (`return`, `space`,
+  `field:picker`) and a click call `onOpen(value, change)`; the caller picks, then hands the new value
+  to `change`, which changes the field as typing does.
 - `Palette` (`palette.tsx`): a `TextField` over a `List` that its text filters and ranks with
   `rankMatches()`, the items' `texts` given best first; it owns the filter and the cursor, which a
   new filter, or items that no longer hold the cursor's item, put on the best match. `pageup` and
-  `pagedown` move by the rows the list is laid out with. The field keeps focus and the list draws its cursor with
+  `pagedown` move by the rows the list is laid out with. `rank(query, items)` in place of `texts`
+  ranks with a rule of its own. The field keeps focus and the list draws its cursor with
   `drawFocused`. Its keys are a `focus-within` layer, `field:palette`: `palette.up`,
   `palette.down`, `palette.page-up` and `palette.page-down` (`up`, `down`, `pageup`, `pagedown`)
   move the cursor, `palette.choose` (`return`) calls `onChoose` with the item under it, and
   `palette.close` (`escape`) calls `onCancel`. No palette command takes `left`, `right`, `home` or
-  `end`, so they reach the field.
+  `end`, so they reach the field. A palette that picks several gives `onToggle(item)`, which
+  registers `field:palette-toggle` on its box: `palette.toggle` (`tab`) toggles the item under the
+  cursor, and `onToggle` returns false to refuse it; with `onConfirm`, `enter` calls it whatever the
+  cursor is on, in place of `onChoose`.
 - `ScrollText` (`scroll-text.tsx`): `text` drawn with `Text`, wrapped, in OpenTUI's scrollbox,
   which holds the scroll position, so a covered screen keeps it; with a `title` it has a border as
   the row widgets do. It ties a `RowsControl` to its box and registers `field:rows` there, so the
@@ -911,7 +919,9 @@ bump, run `bun test tests/opentui` and update the notes.
   every key, so it acts only while its screen is on top.
 - Dialogs (`src/tui/shell/dialogs.tsx`): `confirm(app, spec)` resolves true or false, `choose(app,
   spec)` the chosen option's value or undefined, and `ask(app, spec)` the pressed button's key or
-  undefined, for a dialog with any buttons; `askForm(app, spec)` a form dialog whose `submit(values)`
+  undefined, for a dialog with any buttons; `askWith(app, draw)` a dialog that draws itself and
+  places its own box, `draw` getting `focused`, `active` and `answer(value)`, which takes it off the
+  stack; `askForm(app, spec)` a form dialog whose `submit(values)`
   runs on each submit while it stays open, resolving to messages by field key, which refuse the
   values and show under the fields, or to undefined, which closes it with the values as the answer.
   While a submit runs, `escape` and the cancel button do nothing; a submit that throws shows as the
@@ -940,7 +950,7 @@ bump, run `bun test tests/opentui` and update the notes.
   `stack` when there is a screen to go back to, `global`, and `page:selection` while there is a
   selection. A key a higher layer took is not shown. It leaves out a command whose `available`
   check is false and the `UNLISTED` layers: the palette's own (`overlay:palette`,
-  `field:palette`), help's (`overlay:help`) and `field:text`, whose copy, cut and paste are the
+  `field:palette`, `field:palette-toggle`), help's (`overlay:help`) and `field:text`, whose copy, cut and paste are the
   platform's keys and act only on the field that has focus.
 - `openPalette()` and `toggleHelp()` (`src/tui/shell/command-lists.ts`) push a screen of the kind
   `palette` (layer `overlay:palette`) or `help` (`overlay:help`). The app state holds only the
@@ -1207,15 +1217,19 @@ bump, run `bun test tests/opentui` and update the notes.
   `tickets.edit` and the detail's `ticket.edit` on the ticket under the cursor or on show, which
   becomes the selection. Like the detail it carries only the ticket's id.
 - It is the kit's `Form`: Title (`TextField`), Description (`TextArea`), Status (`Select` over the
-  statuses in order), Tags (`TextField`, separated by commas) and Assignee (`TextField`), then the
-  Save and Cancel buttons. A new ticket opens empty on the project's starting status. An edit opens
+  statuses in order), Tags (`TextField`, separated by commas), Assignee (`TextField`) and Depends on
+  (a picker field; see "Dependency picker"), then the Save and Cancel buttons. A new ticket opens empty on the project's starting status. An edit opens
   on the ticket as the state held it then, read once: the record it saves against, whatever a
   refresh brings meanwhile.
 - The pure parts are `src/tui/state/ticket-form.ts`: `ticketFields`, `parseTags` (each tag
   trimmed, the empty ones dropped, a repeat ignoring case dropped with the first spelling kept),
   `newTicketOf`, `ticketChangeOf` (only the fields that differ from the loaded record; tags compared
-  as sets ignoring case; an empty description or assignee clears it) and `refusedField`, which maps
-  a refusal's rule to its field (`ticket-title`, `unknown-status`, `tag-name`, `assignee`).
+  as sets ignoring case; an empty description or assignee clears it; the dependencies as a whole
+  set, sent as `dependsOn` when it differs, as the CLI's `--depends-on`), `refusedField`, which maps
+  a refusal's rule to its field (`ticket-title`, `unknown-status`, `tag-name`, `assignee`; `cycle`,
+  `self-dependency` and `unknown-dependency` to Depends on), and `refusalMessage`, the message shown,
+  a cycle's path written `#1 → #2 → #1` (`cyclePath()`). `TicketFields.dependsOn` holds ids; the form
+  holds them as one value, sorted and separated by commas (`idsText`, `idsOf`).
 - Save: `enter` in a one-line field, `mod+s` (so `ctrl+s`) or the Save button. A blank title is
   checked with `checkTitle` before any service call and shows under the field. A create runs
   `saveNewTicket()`: the ticket goes at the end, becomes the selection, the form closes and the
@@ -1238,6 +1252,40 @@ bump, run `bun test tests/opentui` and update the notes.
 - Tests: `tests/tui/tickets/ticket-form.test.tsx` through `mountTickets()`, against
   `hacopa ticket show --json` run in-process and outside changes from `runElsewhere()`;
   `tests/tui/state/ticket-form.test.ts` runs the pure parts and the actions without a renderer.
+
+#### Dependency picker
+
+- The form's Depends on field shows the picked tickets as `#id title`, separated by commas and cut
+  to fit (`#N unknown ticket` for an id the state does not hold), or `none`. `enter`, `space` or a
+  click on it opens the picker.
+- The picker (`src/tui/tickets/dependency-picker.tsx`): `pickDependencies(app, { editing, picked })`
+  opens it with `askWith()`, a `dialog` screen over the form, and resolves to the picked ids, sorted,
+  or undefined when cancelled. It is the kit's `Palette` over the state's tickets in rank order but
+  the one being edited, titled `#N depends on (K picked)` (`Depends on` for a new ticket). A row is
+  the mark (`checkboxOn`, `checkboxOff`), `#id`, the title and the status in its category's colour.
+- The filter matches the id, then the title (`rankTickets()`, over `rankMatches`); a query that is
+  exactly an id, `12` or `#12`, puts that ticket first, ahead of ids that start with it.
+- Keys: `up`, `down`, `pageup`, `pagedown` move the cursor while the field keeps focus; `tab`
+  (`palette.toggle`) toggles the ticket under the cursor; `enter` confirms the picked set back to the
+  field, whatever the cursor is on; `escape` cancels and leaves the field as it was. A confirmed set
+  drops ids the state no longer holds. A confirmed change is a change of the form, so `escape` on it
+  asks.
+- A ticket that would close a cycle is listed muted with the reason in place of the status:
+  `depends on #1`, or `depends on #1 via #5 → #7` through others (`unavailableReason()`, from the
+  cycle `checkDependencies` finds for that ticket). `tab` does not pick it; one picked already can be
+  dropped. Which tickets those are does not depend on what is picked: they are the tickets that
+  depend on the edited one (`dependentsOf()` in `src/core/dependencies.ts`), found once per tickets
+  array when the picker draws (`blockedTickets()`); the reason is worked out only for the rows on
+  screen. A new ticket has none.
+- The pure parts are `src/tui/state/dependency-picker.ts`: `dependencyGraph` (kept per tickets
+  array), `pickerTickets`, `blockedTickets`, `unavailableReason`, `cyclePath` and `rankTickets`.
+- The service checks again on save: a `cycle`, `self-dependency` or `unknown-dependency` refusal
+  shows under Depends on, the cycle's path included, and the form stays open with its values.
+- Tests: `tests/tui/tickets/dependency-picker.test.tsx` through `mountTickets()`, against
+  `hacopa ticket show --json` and outside changes from `runElsewhere()`;
+  `tests/tui/state/dependency-picker.test.ts` the pure parts; `dependency-picker-speed.test.tsx`
+  times a filter keystroke on the 4,000-ticket fixture with 2,000 dependencies, key to frame, within
+  30 ms, the median of 100 runs, each to a query that is not empty.
 
 ### The start page
 

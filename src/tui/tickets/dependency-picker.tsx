@@ -1,0 +1,128 @@
+import { useMemo, useRef, useState } from "react";
+import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
+import type { TicketRecord } from "../../core/ticket.ts";
+import { useAppState } from "../shell/app-slot.tsx";
+import { askWith, type DialogPlace } from "../shell/dialogs.tsx";
+import type { AppStore } from "../state/app-state.ts";
+import {
+  blockedTickets,
+  dependencyGraph,
+  pickerTickets,
+  rankTickets,
+  unavailableReason,
+} from "../state/dependency-picker.ts";
+import { useColours, useIcons } from "../theme.tsx";
+import { lineWidth } from "../widgets/cut.ts";
+import { Palette } from "../widgets/palette.tsx";
+import { Line } from "../widgets/text.tsx";
+
+/** Cells, borders included. */
+const PICKER_WIDTH = 72;
+
+const NO_TICKETS: readonly TicketRecord[] = [];
+
+export interface DependencyPickerSpec {
+  /** The ticket being edited, which the picker does not offer; undefined for a new ticket. */
+  readonly editing: number | undefined;
+  /** The ids picked when it opens. */
+  readonly picked: readonly number[];
+}
+
+/**
+ * Opens the picker over the screen on top: the ids picked when it is confirmed, sorted, or
+ * undefined when it is cancelled.
+ */
+export function pickDependencies(
+  app: AppStore,
+  spec: DependencyPickerSpec,
+): Promise<number[] | undefined> {
+  return askWith<number[]>(app, (place) => <DependencyPicker {...spec} {...place} />);
+}
+
+const ticketKey = (ticket: TicketRecord) => ticket.id;
+
+/**
+ * The state's tickets but the one being edited, filtered by id or title. `tab` toggles the ticket
+ * under the cursor, `enter` confirms the picked set and `escape` cancels. A ticket that would close
+ * a cycle is muted with the reason and cannot be picked; one picked already can be dropped.
+ */
+function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
+  const { editing, focused, active, answer } = props;
+  const colours = useColours();
+  const icons = useIcons();
+  const tickets = useAppState()?.project?.tickets ?? NO_TICKETS;
+  const graph = dependencyGraph(tickets);
+  const items = useMemo(() => pickerTickets(tickets, editing), [tickets, editing]);
+  // Once per graph, not per row and keystroke: what the edited ticket can reach does not depend on
+  // what is picked.
+  const blocked = useMemo(() => blockedTickets(graph, editing), [graph, editing]);
+  const idWidth = useMemo(
+    () => Math.max(0, ...items.map((ticket) => lineWidth(`#${ticket.id}`))) + 1,
+    [items],
+  );
+  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(props.picked));
+  // Two toggles between frames must both see the first.
+  const pickedNow = useRef(picked);
+
+  const toggle = (ticket: TicketRecord): boolean => {
+    const was = pickedNow.current;
+    if (!was.has(ticket.id) && blocked.has(ticket.id)) return false;
+    const next = new Set(was);
+    if (next.has(ticket.id)) next.delete(ticket.id);
+    else next.add(ticket.id);
+    pickedNow.current = next;
+    setPicked(next);
+    return true;
+  };
+
+  const confirm = () => {
+    const known = new Set(tickets.map((ticket) => ticket.id));
+    answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
+  };
+
+  const base = editing === undefined ? "Depends on" : `#${editing} depends on`;
+  return (
+    <box width="100%" height="100%" alignItems="center" paddingTop={1}>
+      <Palette<TicketRecord>
+        title={`${base} (${picked.size} picked)`}
+        placeholder="Filter by id or title"
+        empty={items.length === 0 ? "No other tickets" : "No ticket matches"}
+        items={items}
+        itemKey={ticketKey}
+        rank={rankTickets}
+        width={PICKER_WIDTH}
+        renderItem={(ticket) => {
+          const reason = blocked.has(ticket.id)
+            ? unavailableReason(graph, editing, ticket.id)
+            : undefined;
+          const muted = reason === undefined ? undefined : colours.mutedText;
+          const end = reason ?? ticket.status;
+          return (
+            <>
+              <Line width={2} fg={muted ?? colours.accent}>
+                {picked.has(ticket.id) ? icons.checkboxOn : icons.checkboxOff}
+              </Line>
+              <Line width={idWidth} fg={colours.mutedText}>{`#${ticket.id}`}</Line>
+              <Line grow fg={muted ?? colours.text}>
+                {ticket.title}
+              </Line>
+              <Line
+                width={lineWidth(end) + 1}
+                shrink
+                align="right"
+                fg={muted ?? colours[STATUS_TOKENS[ticket.category]]}
+              >
+                {end}
+              </Line>
+            </>
+          );
+        }}
+        onToggle={toggle}
+        onConfirm={confirm}
+        onCancel={() => answer(undefined)}
+        focused={focused}
+        active={active}
+      />
+    </box>
+  );
+}

@@ -41,8 +41,12 @@ export const SELECT_LIST_LAYER = "field:select-list" satisfies LayerId;
 export const FORM_LAYER = "field:form" satisfies LayerId;
 /** Active while focus is anywhere in the dialog, below the focused button's own keys. */
 export const DIALOG_LAYER = "field:dialog" satisfies LayerId;
+/** A picker field's keys: it shows a value that something else picks. */
+export const PICKER_FIELD_LAYER = "field:picker" satisfies LayerId;
 /** Active while focus is anywhere in the palette, so its field keeps every key the palette leaves. */
 export const PALETTE_LAYER = "field:palette" satisfies LayerId;
+/** A palette's toggle, registered only by a palette that picks several items. */
+export const PALETTE_TOGGLE_LAYER = "field:palette-toggle" satisfies LayerId;
 
 /** Returns false when there was nothing to do, so the key goes on. */
 type Act = () => boolean;
@@ -57,8 +61,13 @@ export const FORMS: Controls<{ move(step: Step): void; submit(): void; cancel():
   createControls();
 export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
   createControls();
-export const PALETTES: Controls<{ move(to: RowMove): boolean; choose: Act; cancel(): void }> =
-  createControls();
+export const PALETTES: Controls<{
+  move(to: RowMove): boolean;
+  choose: Act;
+  toggle: Act;
+  cancel(): void;
+}> = createControls();
+export const PICKER_FIELDS: Controls<{ open(): void }> = createControls();
 
 function onRows(run: (control: RowsControl) => void): (context: CommandContext) => void {
   return (context) => {
@@ -188,6 +197,13 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     on(SELECT_LISTS, (list) => list.close()),
   ),
   command(
+    "picker.open",
+    "Pick",
+    PICKER_FIELD_LAYER,
+    ["return", "space"],
+    on(PICKER_FIELDS, (field) => field.open()),
+  ),
+  command(
     "form.next",
     "Next field",
     FORM_LAYER,
@@ -248,6 +264,13 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     PALETTE_LAYER,
     ["return"],
     on(PALETTES, (palette) => palette.choose()),
+  ),
+  command(
+    "palette.toggle",
+    "Toggle",
+    PALETTE_TOGGLE_LAYER,
+    ["tab"],
+    on(PALETTES, (palette) => palette.toggle()),
   ),
   command(
     "palette.close",
