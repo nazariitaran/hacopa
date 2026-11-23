@@ -379,6 +379,43 @@ describe("a form's messages", () => {
   });
 });
 
+describe("a picker field", () => {
+  /** The fields with a picker last, whose `onOpen` records the value and picks `next`. */
+  function withPicker(opened: string[], next: string): readonly FormField[] {
+    return [
+      ...FIELDS,
+      {
+        kind: "picker",
+        key: "people",
+        label: "People",
+        describe: (value) => (value === "" ? "nobody" : `picked ${value}`),
+        onOpen: (value, change) => {
+          opened.push(value);
+          change(next);
+        },
+      },
+    ];
+  }
+
+  test("shows what its value describes; enter, space and a click open it, and the pick is a change", async () => {
+    const { setup, seen } = await mountForm();
+    const opened: string[] = [];
+    await step(setup, () => setFields(withPicker(opened, "ana")));
+    expect(lineWith(setup.captureCharFrame(), "nobody")).toContain("▸");
+    for (let i = 0; i < 4; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toStartWith("nobody");
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.pressKey(" "));
+    expect(opened).toEqual(["", "ana"]);
+    const frame = setup.captureCharFrame();
+    expect(lineWith(frame, "picked ana")).toBeDefined();
+    await step(setup, () => setup.mockMouse.click(1, rowOf(frame, "picked ana")));
+    expect(opened).toEqual(["", "ana", "ana"]);
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(seen.submits.at(-1)).toEqual({ values: { ...OPENED, people: "ana" }, changed: true });
+  });
+});
+
 describe("the footer over a form", () => {
   test("shows an open select's keys over the form's", async () => {
     const seen: Seen = { submits: [], cancels: [], focusRequests: 0 };

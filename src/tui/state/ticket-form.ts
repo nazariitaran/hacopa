@@ -1,7 +1,9 @@
+import { dependencySet } from "../../core/dependencies.ts";
 import type { HacopaError } from "../../core/errors.ts";
 import { foldName, sameName } from "../../core/names.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
+import { cyclePath } from "./dependency-picker.ts";
 
 /** The ticket form's fields as typed. */
 export interface TicketFields {
@@ -11,6 +13,8 @@ export interface TicketFields {
   /** Tags separated by commas. */
   readonly tags: string;
   readonly assignee: string;
+  /** The ids of the tickets it depends on, sorted. */
+  readonly dependsOn: readonly number[];
 }
 
 export type TicketFieldKey = keyof TicketFields;
@@ -21,6 +25,9 @@ const FIELD_OF_RULE: Readonly<Record<string, TicketFieldKey>> = {
   "unknown-status": "status",
   "tag-name": "tags",
   assignee: "assignee",
+  cycle: "dependsOn",
+  "self-dependency": "dependsOn",
+  "unknown-dependency": "dependsOn",
 };
 
 /** What the form shows for a ticket, or for a new one, which starts in the starting status. */
@@ -30,7 +37,14 @@ export function ticketFields(
 ): TicketFields {
   if (ticket === undefined) {
     const starting = statuses.find((status) => status.isStarting) ?? statuses[0];
-    return { title: "", description: "", status: starting?.name ?? "", tags: "", assignee: "" };
+    return {
+      title: "",
+      description: "",
+      status: starting?.name ?? "",
+      tags: "",
+      assignee: "",
+      dependsOn: [],
+    };
   }
   return {
     title: ticket.title,
@@ -38,7 +52,22 @@ export function ticketFields(
     status: ticket.status,
     tags: ticket.tags.join(", "),
     assignee: ticket.assignee ?? "",
+    dependsOn: dependencySet(ticket.dependsOn),
   };
+}
+
+/** Ticket ids as the form holds them in one value: sorted, separated by commas. */
+export function idsText(ids: readonly number[]): string {
+  return dependencySet(ids).join(",");
+}
+
+export function idsOf(text: string): number[] {
+  return dependencySet(
+    text
+      .split(",")
+      .filter((part) => part !== "")
+      .map(Number),
+  );
 }
 
 /**
@@ -71,7 +100,12 @@ export function newTicketOf(fields: TicketFields): NewTicket {
     status: fields.status,
     tags: parseTags(fields.tags),
     assignee: orNull(fields.assignee),
+    dependsOn: dependencySet(fields.dependsOn),
   };
+}
+
+function sameIds(a: readonly number[], b: readonly number[]): boolean {
+  return idsText(a) === idsText(b);
 }
 
 /** Only the fields that differ from the ticket's; an empty change when none does. */
@@ -85,11 +119,22 @@ export function ticketChangeOf(ticket: TicketRecord, fields: TicketFields): Tick
     ...(fields.status === ticket.status ? {} : { status: fields.status }),
     ...(sameTags(tags, ticket.tags) ? {} : { tags }),
     ...(fields.assignee === (ticket.assignee ?? "") ? {} : { assignee: orNull(fields.assignee) }),
+    ...(sameIds(fields.dependsOn, ticket.dependsOn)
+      ? {}
+      : { dependsOn: dependencySet(fields.dependsOn) }),
   };
 }
 
 export function isEmptyChange(change: TicketChange): boolean {
   return Object.keys(change).length === 0;
+}
+
+/** What the form shows for a refusal: a cycle's path as `#1 → #2 → #1`. */
+export function refusalMessage(error: HacopaError): string {
+  const { rule, id, path } = error.details;
+  if (rule !== "cycle" || !Array.isArray(path) || path.length < 2) return error.message;
+  const ids = path.map(Number);
+  return `ticket ${String(id)} cannot depend on ticket ${ids[1]}: it would make the cycle ${cyclePath(ids)}`;
 }
 
 /** The field a refusal is about, when one of the form's fields is. */

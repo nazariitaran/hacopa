@@ -4,6 +4,7 @@ import {
   checkDependencies,
   type DependencyGraph,
   dependencyCycle,
+  dependentsOf,
 } from "../../src/core/dependencies.ts";
 import { HacopaError } from "../../src/core/errors.ts";
 import { hasCycle, isCycleOf, withDependencies } from "../fixtures/dependencies.ts";
@@ -72,6 +73,34 @@ describe("checking a ticket's new dependencies", () => {
   test("gives the shortest cycle", () => {
     const graph = graphOf({ 1: [2], 2: [3], 3: [5], 4: [5] });
     expect(dependencyCycle(graph, 5, [1, 4])).toEqual([5, 4, 5]);
+  });
+});
+
+describe("the tickets that depend on a ticket", () => {
+  test("follows every path back to it, and leaves the ticket itself out", () => {
+    const graph = graphOf({ 1: [5], 2: [1], 3: [2], 4: [3, 5], 5: [2] }, 6);
+    expect([...dependentsOf(graph, 2)].sort()).toEqual([1, 3, 4, 5]);
+    expect([...dependentsOf(graph, 4)]).toEqual([]);
+    expect([...dependentsOf(graph, 6)]).toEqual([]);
+  });
+
+  test("are exactly the tickets that would close a cycle, on random graphs", () => {
+    const random = generator(11);
+    const tickets = 25;
+    for (let round = 0; round < 200; round++) {
+      const edges: Record<number, number[]> = {};
+      for (let ticket = 2; ticket <= tickets; ticket++) {
+        edges[ticket] = [1 + Math.floor(random() * (ticket - 1))];
+      }
+      const graph = graphOf(edges, tickets);
+      const id = 1 + Math.floor(random() * tickets);
+      const dependents = dependentsOf(graph, id);
+      for (let other = 1; other <= tickets; other++) {
+        if (other === id) continue;
+        const closes = dependencyCycle(graph, id, [other]) !== undefined;
+        expect(dependents.has(other)).toBe(closes);
+      }
+    }
   });
 });
 

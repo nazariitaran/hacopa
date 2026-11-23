@@ -8,6 +8,7 @@ import { Checkbox } from "./checkbox.tsx";
 import { FORM_LAYER, FORMS, type Step } from "./commands.ts";
 import { useControl, useLatest } from "./controls.ts";
 import { given } from "./given.ts";
+import { PickerField } from "./picker-field.tsx";
 import { Select, type SelectOption } from "./select.tsx";
 import { Line } from "./text.tsx";
 import { TextArea, TextField } from "./text-field.tsx";
@@ -33,6 +34,16 @@ export type FormField =
       readonly kind: "select";
       readonly options: readonly SelectOption[];
       readonly placeholder?: string;
+    })
+  | (FieldBase & {
+      readonly kind: "picker";
+      /** What the field shows for its value. */
+      readonly describe: (value: string) => string;
+      /**
+       * `enter`, `space` or a click: pick a new value, then hand it to `change`, which changes the
+       * field as typing changes a text field.
+       */
+      readonly onOpen: (value: string, change: (next: string) => void) => void;
     });
 
 export interface FormProps {
@@ -264,6 +275,14 @@ export function Form(props: FormProps) {
             value={text}
             onChange={(next) => change(field.key, next)}
             {...given({ placeholder: field.placeholder })}
+          />
+        );
+      case "picker":
+        return (
+          <PickerField
+            {...common}
+            text={field.describe(text)}
+            onOpen={() => field.onOpen(text, (next) => change(field.key, next))}
           />
         );
     }

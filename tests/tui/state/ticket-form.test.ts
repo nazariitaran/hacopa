@@ -3,9 +3,12 @@ import { HacopaError } from "../../../src/core/errors.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { updateTicket } from "../../../src/service/tickets.ts";
 import {
+  idsOf,
+  idsText,
   isEmptyChange,
   newTicketOf,
   parseTags,
+  refusalMessage,
   refusedField,
   type TicketFields,
   ticketChangeOf,
@@ -41,7 +44,9 @@ describe("the form's fields", () => {
       status: "Todo",
       tags: "ui, Web",
       assignee: "ana",
+      dependsOn: [],
     });
+    expect(ticketFields({ ...TICKET, dependsOn: [7, 2] }, []).dependsOn).toEqual([2, 7]);
   });
 
   test("a new ticket starts empty in the starting status", async () => {
@@ -53,6 +58,7 @@ describe("the form's fields", () => {
       status: "Todo",
       tags: "",
       assignee: "",
+      dependsOn: [],
     });
   });
 
@@ -69,7 +75,16 @@ describe("the form's fields", () => {
       status: "Todo",
       tags: ["ui", "Web"],
       assignee: null,
+      dependsOn: [],
     });
+    expect(newTicketOf(fields({ dependsOn: [3, 1] })).dependsOn).toEqual([1, 3]);
+  });
+
+  test("ticket ids are one form value, sorted and separated by commas", () => {
+    expect(idsText([3, 1, 3])).toBe("1,3");
+    expect(idsText([])).toBe("");
+    expect(idsOf("3,1")).toEqual([1, 3]);
+    expect(idsOf("")).toEqual([]);
   });
 });
 
@@ -94,15 +109,41 @@ describe("the change an edit sends", () => {
     expect(ticketChangeOf(TICKET, fields({ status: "Done" }))).toEqual({ status: "Done" });
   });
 
+  test("the dependencies as a whole set, only when the set differs", () => {
+    const depending = { ...TICKET, dependsOn: [2, 5] };
+    expect(isEmptyChange(ticketChangeOf(depending, fields({ dependsOn: [5, 2] })))).toBe(true);
+    expect(ticketChangeOf(depending, fields({ dependsOn: [5, 3] }))).toEqual({ dependsOn: [3, 5] });
+    expect(ticketChangeOf(depending, fields({ dependsOn: [] }))).toEqual({ dependsOn: [] });
+  });
+
   test("a refusal names its field by its rule", () => {
     const refusal = (rule: string) => new HacopaError("validation", "no", { rule });
     expect(refusedField(refusal("ticket-title"))).toBe("title");
     expect(refusedField(refusal("unknown-status"))).toBe("status");
     expect(refusedField(refusal("tag-name"))).toBe("tags");
     expect(refusedField(refusal("assignee"))).toBe("assignee");
-    expect(refusedField(refusal("cycle"))).toBeUndefined();
+    expect(refusedField(refusal("cycle"))).toBe("dependsOn");
+    expect(refusedField(refusal("self-dependency"))).toBe("dependsOn");
+    expect(refusedField(refusal("unknown-dependency"))).toBe("dependsOn");
+    expect(refusedField(refusal("theme-name"))).toBeUndefined();
     expect(refusedField(new HacopaError("conflict", "no"))).toBeUndefined();
   });
+});
+
+test("a cycle's refusal shows its path with ids and arrows; any other refusal its message", () => {
+  const cycle = new HacopaError("validation", "core's wording", {
+    rule: "cycle",
+    id: 1,
+    path: [1, 2, 5, 1],
+  });
+  expect(refusalMessage(cycle)).toBe(
+    "ticket 1 cannot depend on ticket 2: it would make the cycle #1 → #2 → #5 → #1",
+  );
+  const unknown = new HacopaError("validation", "cannot depend on ticket 9: it does not exist", {
+    rule: "unknown-dependency",
+    ids: [9],
+  });
+  expect(refusalMessage(unknown)).toBe("cannot depend on ticket 9: it does not exist");
 });
 
 describe("the form's writes", () => {

@@ -124,9 +124,24 @@ export const FORM_FIELDS: readonly FormField[] = [
   { kind: "textarea", key: "description", label: "Description", height: 2 },
   { kind: "select", key: "status", label: "Status", options: STATUS_OPTIONS },
   { kind: "checkbox", key: "urgent", label: "Urgent" },
+  {
+    kind: "picker",
+    key: "owner",
+    label: "Owner",
+    describe: (value) => (value === "" ? "nobody" : value),
+    onOpen: (value, change) => change(OWNERS[(OWNERS.indexOf(value) + 1) % OWNERS.length] ?? ""),
+  },
 ];
 
-const FORM_OPENED: FormValues = { title: "", description: "", status: "Backlog", urgent: false };
+const OWNERS = ["", "ada", "grace", "linus"];
+
+const FORM_OPENED: FormValues = {
+  title: "",
+  description: "",
+  status: "Backlog",
+  urgent: false,
+  owner: "",
+};
 
 export const DIALOG_BUTTONS = [
   { key: "overwrite", label: "Overwrite" },

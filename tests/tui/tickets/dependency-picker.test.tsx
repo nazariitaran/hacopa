@@ -1,0 +1,364 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import { moveTicket } from "../../../src/service/tickets.ts";
+import { mountPerTest, step } from "../render.ts";
+import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { columnOf, lines, lineWith, rowOf as rowIn } from "../widgets/helpers.tsx";
+import { cliJson, mountTickets, runElsewhere, spread, ticketsProject, until } from "./helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+/** The tabs from the title to the Depends on field. */
+const TABS_TO_DEPENDS_ON = 5;
+
+function topKind(loaded: LoadedApp): string | undefined {
+  return loaded.app.getState().screens.at(-1)?.kind;
+}
+
+async function shown(loaded: LoadedApp, id: number): Promise<TicketRecord> {
+  return (await cliJson(loaded, ["ticket", "show", String(id)])) as TicketRecord;
+}
+
+/** The picker's box: its title line, then each line inside its borders, trimmed. */
+function pickerOf(frame: string): { title: string; rows: string[] } {
+  const all = lines(frame);
+  const top = all.findIndex((line) => line.includes("picked)"));
+  if (top < 0) throw new Error(`no picker in the frame:\n${frame}`);
+  const title = all[top] ?? "";
+  const left = title.indexOf("┌");
+  const right = title.indexOf("┐");
+  const inside: string[] = [];
+  for (let at = top + 1; at < all.length; at++) {
+    const line = all[at] ?? "";
+    if (line.charAt(left) === "└") break;
+    inside.push(line.slice(left + 1, right).trim());
+  }
+  // The first line inside is the filter field.
+  return { title, rows: inside.slice(1).filter((row) => row !== "") };
+}
+
+/** The picker's row for ticket `id`. */
+function rowOf(frame: string, id: number): string | undefined {
+  return pickerOf(frame).rows.find((row) => new RegExp(`#${id}\\b`).test(row));
+}
+
+/** The form on ticket `id` (a new ticket when undefined), focus on its Depends on field. */
+async function formOn(loaded: LoadedApp, id: number | undefined, size = {}) {
+  const mounted = await mountTickets(mount, loaded, { view: "table", ...size });
+  const { setup } = mounted;
+  if (id !== undefined) await step(setup, () => loaded.app.actions.selectTicket(id));
+  await mounted.press(id === undefined ? "n" : "e");
+  expect(topKind(loaded)).toBe("ticket-form");
+  const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+  const tab = () => step(setup, () => setup.mockInput.pressTab());
+  const backspace = () => step(setup, () => setup.mockInput.pressBackspace());
+  const save = () => mounted.press("s", { ctrl: true });
+  const toDependsOn = async () => {
+    for (let i = 0; i < TABS_TO_DEPENDS_ON; i++) await tab();
+  };
+  /** `enter` on the Depends on field, then frames until the picker is drawn with its field focused. */
+  const openPicker = async () => {
+    await mounted.enter();
+    return until(
+      setup,
+      () => topKind(loaded) === "dialog" && setup.renderer.currentFocusedEditor !== null,
+    );
+  };
+  /** Types the filter, toggles the row under the cursor and empties the filter again. */
+  const toggle = async (filter: string) => {
+    await type(filter);
+    await tab();
+    for (const _ of filter) await backspace();
+    return setup.captureCharFrame();
+  };
+  return { ...mounted, type, tab, backspace, save, toDependsOn, openPicker, toggle };
+}
+
+const NAMED: NewTicket[] = [
+  { title: "Write the parser" },
+  { title: "Draw the board" },
+  { title: "Test the store" },
+  { title: "Ship it" },
+];
+
+describe("picking dependencies", () => {
+  test("pick tickets 2 and 3 for ticket 1 and save; `hacopa ticket show 1` has dependsOn [2, 3]", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const [one, two, three] = loaded.ids as [number, number, number];
+    const form = await formOn(loaded, one);
+    await form.toDependsOn();
+    expect(lineWith(form.setup.captureCharFrame(), "Depends on")).toBeDefined();
+    await form.openPicker();
+    await form.toggle(String(two));
+    const picked = await form.toggle(String(three));
+    expect(pickerOf(picked).title).toContain("(2 picked)");
+    expect(rowOf(picked, two)).toContain("▣");
+    expect(rowOf(picked, three)).toContain("▣");
+    expect(rowOf(picked, 4)).toContain("□");
+
+    const back = await form.enter();
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(back).toContain("#2 Draw the board, #3 Test the store");
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, one)).dependsOn).toEqual([two, three]);
+  });
+
+  test("editing ticket 1, the picker does not list ticket 1", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    const frame = await form.openPicker();
+    const { title, rows } = pickerOf(frame);
+    expect(title).toContain("#1 depends on (0 picked)");
+    expect(rows).toHaveLength(3);
+    expect(rows.some((row) => row.includes("#1 "))).toBe(false);
+    expect(rows.some((row) => row.includes("Write the parser"))).toBe(false);
+    for (const id of [2, 3, 4]) expect(rowOf(frame, id)).toContain("Todo");
+  });
+
+  test("with 2 depending on 1, editing ticket 1 shows ticket 2 unavailable with the reason, and it cannot be picked", async () => {
+    const loaded = await ticketsProject([
+      { title: "Write the parser" },
+      { title: "Draw the board", dependsOn: [1] },
+      { title: "Test the store", dependsOn: [2] },
+      { title: "Ship it" },
+    ]);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    const frame = await form.openPicker();
+    expect(rowOf(frame, 2)).toMatch(/Draw the board +depends on #1$/);
+    expect(rowOf(frame, 3)).toMatch(/Test the store +depends on #1 via #2$/);
+    expect(rowOf(frame, 4)).toMatch(/Ship it +Todo$/);
+
+    const refused = await form.toggle("2");
+    expect(pickerOf(refused).title).toContain("(0 picked)");
+    expect(rowOf(refused, 2)).toContain("□");
+    const picked = await form.toggle("4");
+    expect(pickerOf(picked).title).toContain("(1 picked)");
+    await form.enter();
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, 1)).dependsOn).toEqual([4]);
+  });
+
+  test("a picked ticket that became unavailable can still be dropped, and not picked again", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("2");
+    await form.enter();
+    await runElsewhere(loaded, ["ticket", "update", "2", "--add-dep", "1"]);
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    const frame = await form.openPicker();
+    expect(pickerOf(frame).title).toContain("(1 picked)");
+    expect(rowOf(frame, 2)).toMatch(/^› ▣ #2 +Draw the board +depends on #1$/);
+    const dropped = await form.toggle("2");
+    expect(pickerOf(dropped).title).toContain("(0 picked)");
+    const again = await form.toggle("2");
+    expect(pickerOf(again).title).toContain("(0 picked)");
+  });
+
+  test("the filter 12 puts ticket 12 first, ahead of ids that start with 12", async () => {
+    const loaded = await ticketsProject(spread(125, ["Todo"]));
+    await moveTicket(loaded.handle, 12, "bottom");
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    const form = await formOn(loaded, 1, { height: 40 });
+    await form.toDependsOn();
+    await form.openPicker();
+    const frame = await form.type("12");
+    const ids = pickerOf(frame).rows.map((row) => Number(/#(\d+)/.exec(row)?.[1]));
+    expect(ids.slice(0, 4)).toEqual([12, 120, 121, 122]);
+    expect(pickerOf(frame).rows[0]).toMatch(/^› /);
+  });
+
+  test("a filter matches titles too", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 4);
+    await form.toDependsOn();
+    await form.openPicker();
+    const frame = await form.type("board");
+    expect(pickerOf(frame).rows).toEqual([expect.stringMatching(/^› □ #2 +Draw the board +Todo$/)]);
+  });
+
+  test("a new ticket can depend on tickets, and is created with them", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, undefined);
+    await form.type("Release notes");
+    await form.toDependsOn();
+    const frame = await form.openPicker();
+    expect(pickerOf(frame).title).toContain("Depends on (0 picked)");
+    expect(pickerOf(frame).rows).toHaveLength(4);
+    await form.toggle("4");
+    await form.enter();
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    const id = loaded.app.getState().ticketsPage.selected ?? -1;
+    expect((await shown(loaded, id)).dependsOn).toEqual([4]);
+  });
+});
+
+describe("closing the picker", () => {
+  test("`escape` cancels: the field keeps its tickets and the form is unchanged", async () => {
+    const loaded = await ticketsProject([
+      ...NAMED.slice(0, 3),
+      { title: "Ship it", dependsOn: [2] },
+    ]);
+    const form = await formOn(loaded, 4);
+    await form.toDependsOn();
+    expect(form.setup.captureCharFrame()).toContain("#2 Draw the board");
+    await form.openPicker();
+    await form.toggle("2");
+    await form.toggle("3");
+    const frame = await form.pressEscape();
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(frame).toContain("#2 Draw the board");
+    expect(frame).not.toContain("#3 Test the store");
+    // Unchanged, so `escape` closes the form without asking.
+    await form.pressEscape();
+    expect(topKind(loaded)).toBe("tickets");
+  });
+
+  test("a confirmed change counts as a change: `escape` on the form asks", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("3");
+    await form.enter();
+    const frame = await form.pressEscape();
+    expect(topKind(loaded)).toBe("dialog");
+    expect(frame).toContain("Discard the changes?");
+  });
+
+  test("a confirm with none picked clears the field; the save sends no dependencies", async () => {
+    const loaded = await ticketsProject([
+      ...NAMED.slice(0, 3),
+      { title: "Ship it", dependsOn: [2, 3] },
+    ]);
+    const form = await formOn(loaded, 4);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("2");
+    await form.toggle("3");
+    const frame = await form.enter();
+    expect(lineWith(frame, "Depends on")).toBeDefined();
+    expect(frame).not.toContain("#2 Draw the board");
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, 4)).dependsOn).toEqual([]);
+  });
+
+  test("a click on the field opens the picker", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.click("none");
+    await until(form.setup, () => topKind(loaded) === "dialog");
+    expect(pickerOf(form.setup.captureCharFrame()).rows).toHaveLength(3);
+  });
+
+  test("a double click opens one picker", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    const frame = form.setup.captureCharFrame();
+    await step(form.setup, () =>
+      form.setup.mockMouse.doubleClick(
+        columnOf(lineWith(frame, "none"), "none"),
+        rowIn(frame, "none"),
+      ),
+    );
+    await until(form.setup, () => topKind(loaded) === "dialog");
+    await step(form.setup);
+    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
+      "tickets",
+      "ticket-form",
+      "dialog",
+    ]);
+  });
+
+  test("`enter` on the field while a save runs opens no picker", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.press("END");
+    await form.type(" again");
+    await form.toDependsOn();
+    const kinds = new Set<string>();
+    const stop = loaded.app.subscribe(() => {
+      for (const screen of loaded.app.getState().screens) kinds.add(screen.kind);
+    });
+    // Both keys in one step, so the save has not settled when `enter` comes.
+    await step(form.setup, () => {
+      form.setup.mockInput.pressKey("s", { ctrl: true });
+      form.setup.mockInput.pressEnter();
+    });
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    stop();
+    expect(kinds.has("dialog")).toBe(false);
+    expect((await shown(loaded, 1)).title).toBe("Write the parser again");
+  });
+});
+
+describe("a picked ticket deleted elsewhere", () => {
+  test("shows as unknown, is not counted in the picker, and a confirm drops it", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("3");
+    await form.enter();
+    await runElsewhere(loaded, ["ticket", "delete", "3"]);
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    const field = await step(form.setup);
+    expect(field).toContain("#3 unknown ticket");
+    const frame = await form.openPicker();
+    expect(pickerOf(frame).title).toContain("(0 picked)");
+    expect(rowOf(frame, 3)).toBeUndefined();
+    const back = await form.enter();
+    const all = lines(back);
+    expect(all[all.findIndex((line) => line.includes("Depends on")) + 1]).toContain("none");
+  });
+});
+
+describe("the service's check on save", () => {
+  test("another process stores 2 depending on 1; the save shows the cycle under the field and the form keeps its values", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.press("END");
+    await form.type(" again");
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("2");
+    await form.enter();
+    await runElsewhere(loaded, ["ticket", "update", "2", "--add-dep", "1"]);
+    await form.save();
+    const message = "ticket 1 cannot depend on ticket 2: it would make the cycle #1 → #2 → #1";
+    const frame = await until(form.setup, () => form.setup.captureCharFrame().includes(message));
+    expect(topKind(loaded)).toBe("ticket-form");
+    const all = lines(frame);
+    const label = all.findIndex((line) => line.includes("Depends on"));
+    expect(all[label + 1]).toContain("#2 Draw the board");
+    expect(all[label + 2]).toContain(message);
+    expect(frame).toContain("Write the parser again");
+    const stored = await shown(loaded, 1);
+    expect(stored.title).toBe("Write the parser");
+    expect(stored.dependsOn).toEqual([]);
+  });
+
+  test("a picked ticket deleted elsewhere is refused under the field", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("3");
+    await form.enter();
+    await runElsewhere(loaded, ["ticket", "delete", "3"]);
+    await form.save();
+    const frame = await until(form.setup, () =>
+      form.setup.captureCharFrame().includes("cannot depend on ticket 3: it does not exist"),
+    );
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(frame).toContain("#3 Test the store");
+  });
+});

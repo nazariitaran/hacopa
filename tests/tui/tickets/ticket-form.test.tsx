@@ -145,7 +145,7 @@ describe("a new ticket", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("By the button");
-    for (let i = 0; i < 5; i++) await form.tab();
+    for (let i = 0; i < 6; i++) await form.tab();
     expect(focusedButton(form.setup)).toBe("[ Save ]");
     await form.enter();
     await form.closed();

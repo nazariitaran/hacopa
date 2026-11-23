@@ -353,16 +353,21 @@ exports[`the widget gallery in the dark theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText|statusBacklog on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText|statusBacklog on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -722,16 +727,21 @@ exports[`the widget gallery in the light theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -1091,16 +1101,21 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText|statusBacklog on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText|statusBacklog on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -1460,16 +1475,21 @@ exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -1829,16 +1849,21 @@ exports[`the widget gallery in the github-dark theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText|statusBacklog on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText|statusBacklog on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -2198,16 +2223,21 @@ exports[`the widget gallery in the github-light theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText|statusBacklog on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText|statusBacklog on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -2514,16 +2544,21 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
      accent on background: "□ "
      text on background: "Urgent                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -2883,16 +2918,21 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …
@@ -3252,16 +3292,21 @@ exports[`the widget gallery in the monokai theme 1`] = `
      text on background: "Urgent"
      on background: "                   "
      border on surface: "└────────────────────────────────────────────┘"
-35                            [ Save ] [ Cancel ]                                                      
+35                            Owner                                                                    
      on background: "                           "
+     mutedText|statusBacklog on background: "Owner                    "
+     on background: "                                                "
+36                            nobody                  ▸                                                
+     on background: "                           "
+     text on surface: "nobody                 "
+     accent|statusUnstarted on surface: " ▸"
+     on background: "                                                "
+37 Empty list:                [ Save ] [ Cancel ]                                                      
+     mutedText|statusBacklog on background: "Empty list:                "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-36                                                                                                     
-     on background: "                                                                                                    "
-37 Empty list:                                                                                         
-     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh …

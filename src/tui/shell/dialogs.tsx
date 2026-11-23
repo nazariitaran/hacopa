@@ -1,5 +1,5 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { AppStore } from "../state/app-state.ts";
 import {
   ChoiceDialog,
@@ -35,6 +35,14 @@ export type FormSpec = Pick<
   readonly submit: (values: FormValues) => Promise<Readonly<Record<string, string>> | undefined>;
 };
 
+/** What a dialog that draws itself gets from its screen. */
+export interface DialogPlace<T> {
+  readonly focused: boolean;
+  readonly active: ReactiveMatcher;
+  /** Takes the dialog off the stack with its answer; undefined is a cancel. */
+  answer(value: T | undefined): void;
+}
+
 type Open =
   | { readonly kind: "confirm"; readonly spec: ConfirmSpec; resolve(answer: boolean): void }
   | {
@@ -47,6 +55,11 @@ type Open =
       readonly kind: "form";
       readonly spec: FormSpec;
       resolve(answer: FormValues | undefined): void;
+    }
+  | {
+      readonly kind: "drawn";
+      readonly draw: (place: DialogPlace<unknown>) => ReactNode;
+      resolve(answer: unknown): void;
     };
 
 /**
@@ -152,6 +165,23 @@ export function askForm(app: AppStore, spec: FormSpec): Promise<FormValues | und
   return new Promise((resolve) => hostOf(app).open(() => ({ kind: "form", spec, resolve })));
 }
 
+/**
+ * Opens a dialog that draws itself, placing its own box over the screen below; the answer it gives,
+ * or undefined when it is cancelled.
+ */
+export function askWith<T>(
+  app: AppStore,
+  draw: (place: DialogPlace<T>) => ReactNode,
+): Promise<T | undefined> {
+  return new Promise((resolve) =>
+    hostOf(app).open(() => ({
+      kind: "drawn",
+      draw: draw as (place: DialogPlace<unknown>) => ReactNode,
+      resolve: resolve as (answer: unknown) => void,
+    })),
+  );
+}
+
 function noChange(): () => void {
   return () => {};
 }
@@ -200,6 +230,13 @@ export function DialogScreen() {
           }}
         />
       );
+    case "drawn":
+      return entry.draw({
+        ...place,
+        answer: (value) => {
+          if (host.close(screen.id) !== undefined) entry.resolve(value);
+        },
+      });
     case "ask":
       return (
         <Dialog
