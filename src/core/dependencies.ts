@@ -77,6 +77,31 @@ export function dependencyCycle(
 }
 
 /**
+ * The tickets that depend on ticket `id`, directly or through others: exactly the tickets that
+ * would close a cycle if `id` depended on them.
+ */
+export function dependentsOf(graph: DependencyGraph, id: number): Set<number> {
+  const dependents = new Map<number, number[]>();
+  for (const [ticket, dependsOn] of graph) {
+    for (const next of dependsOn) {
+      const list = dependents.get(next);
+      if (list === undefined) dependents.set(next, [ticket]);
+      else list.push(ticket);
+    }
+  }
+  const found = new Set<number>();
+  const queue = [id];
+  for (let head = 0; head < queue.length; head++) {
+    for (const ticket of dependents.get(queue[head] ?? id) ?? []) {
+      if (ticket === id || found.has(ticket)) continue;
+      found.add(ticket);
+      queue.push(ticket);
+    }
+  }
+  return found;
+}
+
+/**
  * Checks `dependsOn` as the whole new set of ticket `id`'s dependencies, or of a ticket not created
  * yet when `id` is undefined. Refuses the ticket itself, an id that is no ticket of `graph`, and a
  * set that would close a cycle, with the cycle's path in `details.path`.
