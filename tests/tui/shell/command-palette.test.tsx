@@ -26,6 +26,7 @@ describe("the command palette", () => {
       "Help  ?",
       "Tickets",
       "Docs",
+      "Settings  ,",
       "Mark  m",
     ]);
   });
@@ -34,7 +35,7 @@ describe("the command palette", () => {
     for (const host of [{}, { platform: "macos", super: "supported" } as const]) {
       const { setup } = await mountApp(mount, { host, renderer: { width: 80, height: 10 } });
       expect(footerOf(setup.captureCharFrame())).toBe(
-        "q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help",
+        "q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settings",
       );
     }
   });

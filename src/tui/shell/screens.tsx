@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { layerKind } from "../commands/registry.ts";
+import { SettingsScreen } from "../settings/settings-screen.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { Text } from "../widgets/text.tsx";
@@ -47,4 +48,5 @@ export const APP_SCREENS: ScreenSet = {
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
   palette: { title: "Commands", layer: "overlay:palette", Component: CommandPaletteScreen },
   help: { title: "Help", layer: "overlay:help", Component: HelpScreen },
+  settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
 };

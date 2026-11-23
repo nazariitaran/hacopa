@@ -38,6 +38,7 @@ describe("help", () => {
       "?  Help",
       "Tickets",
       "Docs",
+      ",  Settings",
     ]);
     const active = new Set(["page:other", "stack", "global"]);
     for (const spec of registry.commands) {

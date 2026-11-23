@@ -161,7 +161,7 @@ describe("the footer", () => {
       children: <RankedLayers />,
     });
     expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help",
+      "b Higher  a Lower  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settin…",
     );
   });
 });

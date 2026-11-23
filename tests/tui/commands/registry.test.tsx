@@ -91,6 +91,14 @@ describe("the registry", () => {
           "title": "Docs",
         },
         {
+          "id": "app.settings",
+          "keys": [
+            ",",
+          ],
+          "layer": "global",
+          "title": "Settings",
+        },
+        {
           "id": "selection.copy",
           "keys": [
             "super+c",
@@ -120,6 +128,7 @@ describe("the registry", () => {
       { id: "help.open", keys: ["?"] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
+      { id: "app.settings", keys: [","] },
       { id: "selection.copy", keys: ["ctrl+c"] },
       { id: "screen.back", keys: ["escape"] },
     ]);

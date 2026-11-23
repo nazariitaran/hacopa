@@ -75,6 +75,7 @@ const SCREENS: ScreenSet = {
   dialog: APP_SCREENS.dialog,
   palette: APP_SCREENS.palette,
   help: APP_SCREENS.help,
+  settings: APP_SCREENS.settings,
 };
 
 const renderer = await createCliRenderer({

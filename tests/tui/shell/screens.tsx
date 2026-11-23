@@ -125,7 +125,7 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
 /** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
-const { dialog, palette, help } = APP_SCREENS;
+const { dialog, palette, help, settings } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -133,6 +133,7 @@ export const LIST_THEN_PAGE: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
 export const LIST_THEN_DIALOG: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -140,6 +141,7 @@ export const LIST_THEN_DIALOG: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
@@ -147,6 +149,7 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
 export const FILL_THEN_DIALOG: ScreenSet = {
   tickets: page(FillPage, "page:fill"),
@@ -154,6 +157,7 @@ export const FILL_THEN_DIALOG: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
 export const TALL_THEN_DIALOG: ScreenSet = {
   tickets: page(TallPage, "page:tall"),
@@ -161,6 +165,7 @@ export const TALL_THEN_DIALOG: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -168,4 +173,5 @@ export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   dialog,
   palette,
   help,
+  settings,
 };
