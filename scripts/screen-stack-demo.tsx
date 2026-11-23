@@ -73,6 +73,7 @@ const SCREENS: ScreenSet = {
   tickets: { title: "Page", layer: "page:demo", tab: true, Component: RowsPage },
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
   dialog: APP_SCREENS.dialog,
+  settings: APP_SCREENS.settings,
 };
 
 const renderer = await createCliRenderer({

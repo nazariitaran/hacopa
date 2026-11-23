@@ -74,6 +74,14 @@ describe("the registry", () => {
           "title": "Docs",
         },
         {
+          "id": "app.settings",
+          "keys": [
+            ",",
+          ],
+          "layer": "global",
+          "title": "Settings",
+        },
+        {
           "id": "selection.copy",
           "keys": [
             "super+c",
@@ -101,6 +109,7 @@ describe("the registry", () => {
       { id: "app.refresh", keys: ["ctrl+r"] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
+      { id: "app.settings", keys: [","] },
       { id: "selection.copy", keys: ["ctrl+c"] },
       { id: "screen.back", keys: ["escape"] },
     ]);
@@ -274,7 +283,7 @@ describe("layers", () => {
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual(["test.page"]);
     expect(ran).toEqual([]);
-    expect(footerOf(setup.captureCharFrame())).toBe("q Page  ctrl+c Quit  ctrl+r Refresh");
+    expect(footerOf(setup.captureCharFrame())).toBe("q Page  ctrl+c Quit  ctrl+r Refresh …");
   });
 
   test("a layer that is not on top gives its keys back and leaves the footer", async () => {
@@ -284,7 +293,7 @@ describe("layers", () => {
       children: <Page active={active} />,
     });
     await step(setup, () => active.set(false));
-    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh");
+    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  , Settings");
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual([]);
     expect(ran).toEqual(["quit"]);
@@ -309,7 +318,9 @@ describe("layers", () => {
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual(["test.overlay"]);
     expect(ran).toEqual([]);
-    expect(footerOf(setup.captureCharFrame())).toBe("q Overlay  ctrl+c Quit  ctrl+r Refresh");
+    expect(footerOf(setup.captureCharFrame())).toBe(
+      "q Overlay  ctrl+c Quit  ctrl+r Refresh  , Settings",
+    );
   });
 
   test("an overlay layer is off while a field has focus, so the field gets the letter", async () => {
