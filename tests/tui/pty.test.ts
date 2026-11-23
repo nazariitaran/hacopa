@@ -372,10 +372,107 @@ describe("the entry point", () => {
           'hacopa: no project is named "nope"; the projects: alpha, beta',
         ]);
         expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 1, code: "not-found" }]);
+        const logText = run.logFiles.map((file) => readFileSync(file, "utf8")).join("");
+        expect(logText).not.toBe("");
+        for (const name of ["nope", "alpha", "beta"]) expect(logText).not.toContain(name);
       },
       TIMEOUT,
     );
   }
+
+  test(
+    "in a working directory that was removed, prints one line and exits 1 before touching the terminal",
+    async () => {
+      const home = newHome();
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined && key !== "DEV") env[key] = value;
+      }
+      env.HACOPA_HOME = home;
+      const gone = workFolder("gone");
+      const removeThenRun = 'cd "$1" && rmdir "$1" && exec "$2" "$3"';
+      const run = await runPty({
+        argv: ["/bin/sh", "-c", removeThenRun, "sh", gone, process.execPath, MAIN],
+        env,
+        cwd: REPO,
+        kittyReplies: true,
+      });
+      expect(existsSync(gone)).toBe(false);
+      expect(run.exitCode).toBe(1);
+      expect(run.output).not.toContain("\x1b");
+      const printed = run.output.split(/\r?\n/).filter((line) => line !== "");
+      expect(printed).toHaveLength(1);
+      expect(printed[0]).toStartWith("hacopa: an unexpected error stopped the app; see ");
+    },
+    TIMEOUT,
+  );
+
+  /** Runs hacopa under a pty, so stdout is a terminal, with output lines as the terminal got them. */
+  async function underPty(args: string[]) {
+    const run = await runTui({ kitty: false, cwd: workFolder("repo"), args });
+    return { exitCode: run.exitCode, text: run.output.replace(/\r\n/g, "\n") };
+  }
+
+  function helpText(): string {
+    return Bun.spawnSync([process.execPath, MAIN, "--help"], {
+      env: { ...process.env },
+      stdout: "pipe",
+    }).stdout.toString();
+  }
+
+  test(
+    "hacopa --project with no value goes to the CLI: one usage line, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project"]);
+      expect(exitCode).toBe(2);
+      expect(text).toBe('hacopa: the flag "--project" needs a value; see "hacopa --help"\n');
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "hacopa --project= goes to the CLI: the help, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project="]);
+      expect(exitCode).toBe(2);
+      expect(text).toBe(helpText());
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "hacopa --project alpha --debug goes to the CLI: the help and its call line, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project", "alpha", "--debug"]);
+      expect(exitCode).toBe(2);
+      const help = helpText();
+      expect(text).toStartWith(help);
+      const rest = text
+        .slice(help.length)
+        .split("\n")
+        .filter((line) => line !== "");
+      expect(rest).toHaveLength(1);
+      expect(JSON.parse(rest[0] ?? "")).toMatchObject({
+        front: "cli",
+        event: "cli.call",
+        command: "help",
+        exitCode: 2,
+        code: "usage",
+      });
+    },
+    TIMEOUT,
+  );
+
+  test("hacopa --project alpha with a stdout that is not a terminal goes to the CLI: the help, exit 2", () => {
+    const result = Bun.spawnSync([process.execPath, MAIN, "--project", "alpha"], {
+      env: { ...process.env },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout.toString()).toBe(helpText());
+    expect(result.stderr.toString()).toBe("");
+  });
 
   test(
     "--project with a known name opens that project from a folder that opens none",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
@@ -7,6 +7,7 @@ import {
   createProject,
   defaultNameFor,
   openProject,
+  renameProject,
   resolveProject,
 } from "../../../src/service/projects.ts";
 import { setProjectSetting } from "../../../src/service/settings.ts";
@@ -22,6 +23,7 @@ import {
 } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
+import { focusedButton } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 const apps: AppStore[] = [];
@@ -53,7 +55,14 @@ async function start(cwd: string, home: string, project?: string) {
     }
     return frame();
   };
-  return { ...harness, app, env, frame, press, pressEscape, untilOpen };
+  const logText = () => (existsSync(log.file()) ? readFileSync(log.file(), "utf8") : "");
+  return { ...harness, app, env, frame, press, pressEscape, untilOpen, logText };
+}
+
+/** None of the names or paths is in the log. */
+function expectNoneLogged(logText: string, secrets: readonly string[]): void {
+  expect(logText).not.toBe("");
+  for (const secret of secrets) expect(logText).not.toContain(secret);
 }
 
 /** A project registered for a folder of its own. */
@@ -151,12 +160,13 @@ describe("the start page", () => {
     expect(shown.split("\n")[1]).toMatch(/^│ fresh +Tickets +Docs +│$/);
   });
 
-  test("create: a taken name shows the refusal under the field and creates nothing", async () => {
+  test("create: a taken name shows the refusal under the field, creates nothing and logs no name or path", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
-    await createProject({ cwd: workFolder("other"), env: { HACOPA_HOME: home }, name: "dup" });
+    const other = workFolder("other");
+    await createProject({ cwd: other, env: { HACOPA_HOME: home }, name: "dup" });
     const before = registryOf(home);
-    const { setup, app } = await start(cwd, home);
+    const { setup, app, logText } = await start(cwd, home);
     await step(setup, () => setup.mockInput.pressKey("u", { ctrl: true }));
     await step(setup, () => setup.mockInput.typeText("DUP"));
     await step(setup, () => setup.mockInput.pressEnter());
@@ -168,6 +178,31 @@ describe("the start page", () => {
     expect(registryOf(home)).toEqual(before);
     expect(app.getState().project).toBeNull();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(logText()).toContain('"code":"name-taken"');
+    expectNoneLogged(logText(), ["dup", "DUP", realpathSync(cwd), realpathSync(other)]);
+  });
+
+  test("link: a project renamed since the page opened is not found; the notice says so, and the log holds no name or path", async () => {
+    const home = freshHome();
+    const env = { HACOPA_HOME: home };
+    const cwd = workFolder("repo");
+    const alpha = await registered(home, "alpha");
+    await registered(home, "beta");
+    const { setup, app, pressEscape, logText } = await start(cwd, home);
+    const handle = await openProject(alpha, env);
+    await renameProject(handle, "gamma", env);
+    await handle.close();
+    await pressEscape();
+    let shown = "";
+    await step(setup, () => setup.mockInput.pressEnter());
+    for (let tries = 0; tries < 400 && !shown.includes("no project"); tries++) {
+      shown = await step(setup, () => Bun.sleep(5));
+    }
+    expect(app.getState().notice).toStartWith('no project is named "alpha"');
+    expect(app.getState().project).toBeNull();
+    expect(logText()).toContain('"code":"not-found"');
+    const folders = registryOf(home).projects.flatMap((project) => project.folders);
+    expectNoneLogged(logText(), ["alpha", "beta", "gamma", realpathSync(cwd), ...folders]);
   });
 
   test("link: escape leaves the form for the list; enter on a project links the folder to it, and the shell opens it", async () => {
@@ -197,11 +232,13 @@ describe("the start page", () => {
     const home = freshHome();
     const cwd = workFolder("repo");
     const alpha = await registered(home, "alpha");
-    const { setup, pressEscape, untilOpen, frame } = await start(cwd, home);
+    const { setup, pressEscape, untilOpen } = await start(cwd, home);
     await pressEscape();
+    expect(focusedButton(setup)).not.toBe("[ Link ]");
     await step(setup, () => setup.mockInput.pressTab());
-    expect(await frame()).toContain("[ Link ]");
-    await step(setup, () => setup.mockInput.pressEnter());
+    expect(focusedButton(setup)).toBe("[ Link ]");
+    // Space presses a button; the list does not take it.
+    await step(setup, () => setup.mockInput.pressKey(" "));
     await untilOpen();
     expect(resolveProject({ cwd, env: { HACOPA_HOME: home } }).id).toBe(alpha.id);
   });
@@ -216,6 +253,28 @@ describe("the start page", () => {
     await press("q");
     expect(ran).toEqual(["quit"]);
     nothingCreated(home);
+  });
+
+  test("ctrl+c quits once no field has focus: after escape with no projects", async () => {
+    const home = freshHome();
+    const { pressEscape, ran, setup } = await start(workFolder("repo"), home);
+    await pressEscape();
+    await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true }));
+    expect(ran).toEqual(["quit"]);
+    nothingCreated(home);
+  });
+
+  test("ctrl+c quits once no field has focus: with the project list focused", async () => {
+    const home = freshHome();
+    await registered(home, "alpha");
+    const before = registryOf(home);
+    const { pressEscape, ran, setup, app } = await start(workFolder("repo"), home);
+    await pressEscape();
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true }));
+    expect(ran).toEqual(["quit"]);
+    expect(app.getState().project).toBeNull();
+    expect(registryOf(home)).toEqual(before);
   });
 
   test("in a linked worktree's root, create registers the main checkout and changes nothing git sees", async () => {

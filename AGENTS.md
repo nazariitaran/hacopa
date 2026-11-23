@@ -87,8 +87,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`:
   a CLI command's words separated by single spaces, or a TUI command's dotted id, never both), a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
-  `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
-  is built from ids; any other error is written as its name and stack frames, never its message.
+  `logConsole()` (captured `console.*` output). `logError()` writes an error's name and stack frames
+  (`redactedStack()`), never its message, which can hold a name, a path or an argument value; a
+  `HacopaError` adds its `code`.
 - A line that cannot be written is dropped; no log call throws.
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
   never today's file. It does work only if this process created a day's file. The caller runs it
@@ -460,7 +461,8 @@ bump, run `bun test tests/opentui` and update the notes.
   terminal, runs the CLI. It deletes `DEV` from the environment, then loads `src/tui/main.tsx` with
   `import()` and calls `runTui()` with the name.
 - Before it touches the terminal, `runTui()` looks the project up (`lookUpProject()`, over
-  `resolveProject`): `--project`, else the working directory. `no-project` is no failure: the app
+  `resolveProject`): `--project`, else the working directory. Reading the working directory is part
+  of the lookup, so a removed one ends there too, as an unexpected error. `no-project` is no failure: the app
   opens on the start page. Any other failure, such as an unknown `--project`, writes one
   `hacopa: <message>` line through `core/sanitize` to stderr (the names listed), logs `tui.exit` with
   `exitCode` and `code` (never the message, which holds the typed name) and exits with
@@ -746,14 +748,16 @@ bump, run `bun test tests/opentui` and update the notes.
   newer database, the upgrade message).
 - `load()` sets the log's project while it runs, and gives back the open project's id if it fails.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
-  shows its message and logs its `code`; any other error shows a notice that points to the log file
+  shows its message and logs its `code`, never the message; any other error shows a notice that points to the log file
   and logs only its name and frames. A write that fails or is refused returns `undefined`.
 - `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
   start page creates or links a project for.
-- `open(project)` opens the project through the service, loads it and shows its startup page with
-  `showPage()`: the project setting `startupPage` `docs` shows Docs, `board` the Tickets page. It sets
-  the log's project first and gives back the previous one if the open fails; a handle that does not
-  load is closed at once. An open or load failure is the notice and leaves the stack as it was.
+- `open(project)` runs in the queue like every service call: it opens the project through the
+  service, loads it (the same step as `load()`) and shows its startup page with `showPage()`: the
+  project setting `startupPage` `docs` shows Docs, `board` the Tickets page. It sets the log's project
+  inside the queue and gives back the previous one if the open fails; a handle that does not load is
+  closed at once. Once the new project has loaded, the one open before it is closed and `start` is
+  `null`. An open or load failure is the notice and leaves the stack as it was.
 - `showStart()` reads the default name (`defaultNameFor()` in `service/projects.ts`, the name
   `createProject` gives) and the projects into `start`, and shows the page `start`.
   `createProject(name)` and `linkProject(name)` call the service's `createProject` and `linkFolder`

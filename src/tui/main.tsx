@@ -153,9 +153,11 @@ export async function runTui(
   const started = performance.now();
   const log = tuiLogger(env);
   log.info("tui.start");
-  const place: TuiPlace = { cwd: process.cwd(), env, project: options.project };
+  let place: TuiPlace;
   let project: Project | null;
   try {
+    // A working directory that was removed makes process.cwd() throw.
+    place = { cwd: process.cwd(), env, project: options.project };
     project = lookUpProject(place);
   } catch (error) {
     lookUpFailed(error, log, started);

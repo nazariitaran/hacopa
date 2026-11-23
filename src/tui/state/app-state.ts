@@ -81,8 +81,8 @@ export interface AppActions {
    */
   load(project: ProjectHandle): Promise<boolean>;
   /**
-   * Opens the project, loads it and shows its startup page. False when it did not open or load; the
-   * notice says why, and its handle is closed.
+   * Opens the project, loads it and shows its startup page; the project open before it is closed.
+   * False when it did not open or load; the notice says why, and its handle is closed.
    */
   open(project: Project): Promise<boolean>;
   /** Reads what the start page offers and shows it. */
@@ -136,6 +136,13 @@ export const NO_PROJECT_NOTICE = "no project is open";
 type Env = Readonly<Record<string, string | undefined>>;
 
 const NO_CHOICES: StartChoices = { defaultName: "", projects: [] };
+
+/** A handle no longer used; a failure to close it changes nothing the app shows. */
+async function closeQuietly(handle: ProjectHandle): Promise<void> {
+  try {
+    await handle.close();
+  } catch {}
+}
 
 type Appearance = Pick<AppState, "theme" | "icons">;
 
@@ -305,49 +312,56 @@ export function createAppStore(options: {
     });
   }
 
+  /** Reads the project into the state; run it inside `queued()`. */
+  async function loadNow(handle: ProjectHandle): Promise<boolean> {
+    const previous = state.project?.handle;
+    log.setProject(handle.id);
+    try {
+      const project = await read(handle);
+      if (previous === handle) {
+        set({ project, ...appearance(project, state.notice).look });
+      } else {
+        readOnlyNotice = null;
+        set({ project, readOnly: false, ...appearance(project, state.notice).look });
+      }
+      return true;
+    } catch (error) {
+      fail(error, handle);
+      log.setProject(previous?.id ?? null);
+      return false;
+    }
+  }
+
   function screen(kind: ScreenKind): Screen {
     return { id: nextScreenId++, kind };
   }
 
   const actions: AppActions = {
     load(handle) {
+      return queued(() => loadNow(handle));
+    },
+    open(project) {
       return queued(async () => {
         const previous = state.project?.handle;
-        log.setProject(handle.id);
+        log.setProject(project.id);
+        let handle: ProjectHandle;
         try {
-          const project = await read(handle);
-          if (previous === handle) {
-            set({ project, ...appearance(project, state.notice).look });
-          } else {
-            readOnlyNotice = null;
-            set({ project, readOnly: false, ...appearance(project, state.notice).look });
-          }
-          return true;
+          handle = await openProject(project, env);
         } catch (error) {
-          fail(error, handle);
+          fail(error);
           log.setProject(previous?.id ?? null);
           return false;
         }
+        if (!(await loadNow(handle))) {
+          await closeQuietly(handle);
+          return false;
+        }
+        if (previous !== undefined && previous !== handle) await closeQuietly(previous);
+        const opened = state.project;
+        set({ start: null });
+        if (opened !== null) actions.showPage(startupPage(opened));
+        return true;
       });
-    },
-    async open(project) {
-      const previous = state.project?.handle;
-      log.setProject(project.id);
-      let handle: ProjectHandle;
-      try {
-        handle = await openProject(project, env);
-      } catch (error) {
-        fail(error);
-        log.setProject(previous?.id ?? null);
-        return false;
-      }
-      if (!(await actions.load(handle))) {
-        await handle.close();
-        return false;
-      }
-      const opened = state.project;
-      if (opened !== null) actions.showPage(startupPage(opened));
-      return true;
     },
     showStart() {
       let start = NO_CHOICES;
