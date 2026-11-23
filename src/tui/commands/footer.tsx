@@ -25,25 +25,35 @@ function matchOf(binding: ActiveBinding<Renderable, KeyEvent>): string {
 }
 
 /**
- * The key a hint shows: the first binding that no higher layer has taken, passing over a `super`
- * one where the terminal does not report the command key or keeps that letter, unless it is the
- * only one left.
+ * The keys a command shows: its bindings that no higher layer has taken, passing over a `super` one
+ * where the terminal does not report the command key or keeps that letter, unless only such a one is
+ * left. The first is the hint.
  */
-export function hintKey(
+export function shownKeys(
   keymap: AppKeymap,
   entry: AppEntry,
   taken: ReadonlySet<string> = new Set(),
-): string | undefined {
+): string[] {
   const superReported = keymap.getHostMetadata().modifiers.super === "supported";
   const bindings = entry.bindings.filter(
     (binding) => binding.sequence.length > 0 && !taken.has(matchOf(binding)),
   );
-  const shown = bindings.find((binding) => !hidesSuper(binding, superReported)) ?? bindings[0];
-  return shown?.sequence.map((part) => keymap.formatKey(part.stroke)).join(" ");
+  const shown = bindings.filter((binding) => !hidesSuper(binding, superReported));
+  const keys = (shown.length > 0 ? shown : bindings.slice(0, 1)).map((binding) =>
+    binding.sequence.map((part) => keymap.formatKey(part.stroke)).join(" "),
+  );
+  return [...new Set(keys)];
 }
 
-/** The commands of the active layers, each with its hint key; the top layer first. */
-export function footerHints(keymap: AppKeymap): { key: string; title: string }[] {
+/** A command of an active layer, with the keys that run it now. */
+export interface ActiveCommand {
+  readonly id: string;
+  readonly title: string;
+  readonly keys: readonly string[];
+}
+
+/** The commands of the active layers, the top layer first, each with the keys no higher layer took. */
+export function activeCommands(keymap: AppKeymap): ActiveCommand[] {
   // The priority its layer was registered with: a focus-within layer ranks below the other fields.
   const priority = (entry: AppEntry) => {
     const { layer, priority: registered } = entry.command;
@@ -55,15 +65,23 @@ export function footerHints(keymap: AppKeymap): { key: string; title: string }[]
   const entries = [...keymap.getCommandEntries({ visibility: "active" })].sort(
     (a, b) => priority(b) - priority(a),
   );
-  const hints: { key: string; title: string }[] = [];
+  const commands: ActiveCommand[] = [];
   const taken = new Set<string>();
   for (const entry of entries) {
-    const key = hintKey(keymap, entry, taken);
-    const { title } = entry.command;
-    if (key !== undefined && typeof title === "string") hints.push({ key, title });
+    const { name, title } = entry.command;
+    const keys = shownKeys(keymap, entry, taken);
+    if (typeof title === "string") commands.push({ id: name, title, keys });
     for (const binding of entry.bindings) taken.add(matchOf(binding));
   }
-  return hints;
+  return commands;
+}
+
+/** The commands of the active layers that have a key, each with its hint; the top layer first. */
+export function footerHints(keymap: AppKeymap): { key: string; title: string }[] {
+  return activeCommands(keymap).flatMap(({ keys, title }) => {
+    const [key] = keys;
+    return key === undefined ? [] : [{ key, title }];
+  });
 }
 
 /** Changes when the active layers or what the terminal reports change. */

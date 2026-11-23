@@ -41,6 +41,8 @@ export const SELECT_LIST_LAYER = "field:select-list" satisfies LayerId;
 export const FORM_LAYER = "field:form" satisfies LayerId;
 /** Active while focus is anywhere in the dialog, below the focused button's own keys. */
 export const DIALOG_LAYER = "field:dialog" satisfies LayerId;
+/** Active while focus is anywhere in the palette, so its field keeps every key the palette leaves. */
+export const PALETTE_LAYER = "field:palette" satisfies LayerId;
 
 /** Returns false when there was nothing to do, so the key goes on. */
 type Act = () => boolean;
@@ -54,6 +56,8 @@ export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createC
 export const FORMS: Controls<{ move(step: Step): void; submit(): void; cancel(): void }> =
   createControls();
 export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
+  createControls();
+export const PALETTES: Controls<{ move(to: RowMove): boolean; choose: Act; cancel(): void }> =
   createControls();
 
 function onRows(run: (control: RowsControl) => void): (context: CommandContext) => void {
@@ -91,6 +95,16 @@ function moveInDialog(step: Step) {
     dialog.move(step);
     return true;
   });
+}
+
+function paletteMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
+  return command(
+    id,
+    title,
+    PALETTE_LAYER,
+    [key],
+    on(PALETTES, (palette) => palette.move(to)),
+  );
 }
 
 function command(
@@ -222,5 +236,24 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     DIALOG_LAYER,
     ["escape"],
     on(DIALOGS, (dialog) => dialog.cancel()),
+  ),
+  // The palette's field keeps `left`, `right`, `home` and `end`: no palette command takes them.
+  paletteMove("palette.up", "Up", "up", "up"),
+  paletteMove("palette.down", "Down", "down", "down"),
+  paletteMove("palette.page-up", "Page up", "pageup", "page-up"),
+  paletteMove("palette.page-down", "Page down", "pagedown", "page-down"),
+  command(
+    "palette.choose",
+    "Choose",
+    PALETTE_LAYER,
+    ["return"],
+    on(PALETTES, (palette) => palette.choose()),
+  ),
+  command(
+    "palette.close",
+    "Close",
+    PALETTE_LAYER,
+    ["escape"],
+    on(PALETTES, (palette) => palette.cancel()),
   ),
 ];

@@ -62,6 +62,23 @@ describe("the registry", () => {
           "title": "Refresh",
         },
         {
+          "id": "palette.open",
+          "keys": [
+            "super+k",
+            "ctrl+k",
+          ],
+          "layer": "global",
+          "title": "Commands",
+        },
+        {
+          "id": "help.open",
+          "keys": [
+            "?",
+          ],
+          "layer": "global",
+          "title": "Help",
+        },
+        {
           "id": "page.tickets",
           "keys": [],
           "layer": "global",
@@ -107,6 +124,8 @@ describe("the registry", () => {
     expect(listed(keymap).map(({ id, keys }) => ({ id, keys }))).toEqual([
       { id: "app.quit", keys: ["q", "ctrl+c"] },
       { id: "app.refresh", keys: ["ctrl+r"] },
+      { id: "palette.open", keys: ["ctrl+k"] },
+      { id: "help.open", keys: ["?"] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
       { id: "app.settings", keys: [","] },
@@ -293,7 +312,7 @@ describe("layers", () => {
       children: <Page active={active} />,
     });
     await step(setup, () => active.set(false));
-    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  , Settings");
+    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  ctrl+k Comma…");
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual([]);
     expect(ran).toEqual(["quit"]);
@@ -319,7 +338,7 @@ describe("layers", () => {
     expect(handled).toEqual(["test.overlay"]);
     expect(ran).toEqual([]);
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "q Overlay  ctrl+c Quit  ctrl+r Refresh  , Settings",
+      "q Overlay  ctrl+c Quit  ctrl+r Refresh  ctrl+k Commands …",
     );
   });
 

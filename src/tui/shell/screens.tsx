@@ -5,7 +5,9 @@ import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { Text } from "../widgets/text.tsx";
+import { CommandPaletteScreen } from "./command-palette.tsx";
 import { DialogScreen } from "./dialogs.tsx";
+import { HelpScreen } from "./help.tsx";
 
 export interface ScreenDefinition {
   readonly title: string;
@@ -46,5 +48,7 @@ export const APP_SCREENS: ScreenSet = {
   },
   start: { title: "Start", layer: "page:start", Component: StartPage },
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
+  palette: { title: "Commands", layer: "overlay:palette", Component: CommandPaletteScreen },
+  help: { title: "Help", layer: "overlay:help", Component: HelpScreen },
   settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
 };

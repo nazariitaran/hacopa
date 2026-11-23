@@ -34,7 +34,7 @@ import {
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 
-export type ScreenKind = "tickets" | "docs" | "start" | "dialog" | "settings";
+export type ScreenKind = "tickets" | "docs" | "start" | "dialog" | "settings" | "palette" | "help";
 
 export interface Screen {
   readonly id: number;

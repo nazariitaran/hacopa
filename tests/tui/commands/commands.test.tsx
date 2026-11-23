@@ -137,7 +137,7 @@ describe("the footer", () => {
           host: { platform, super: kitty ? "supported" : "unknown" },
           renderer: { kittyKeyboard: kitty },
         });
-        expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  , Settings");
+        expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  ctrl+k Comma…");
       });
     }
   }
@@ -161,7 +161,7 @@ describe("the footer", () => {
       children: <RankedLayers />,
     });
     expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  q Quit  ctrl+r Refresh  , Settings",
+      "b Higher  a Lower  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settin…",
     );
   });
 });
@@ -188,7 +188,7 @@ describe("rebinding in settings.json", () => {
       setup.mockInput.pressCtrlC();
     });
     expect(ran).toEqual([]);
-    expect(footerOf(frame)).toBe("x Quit  ctrl+r Refresh  , Settings");
+    expect(footerOf(frame)).toBe("x Quit  ctrl+r Refresh  ctrl+k Comma…");
     await step(setup, () => setup.mockInput.pressKey("x"));
     expect(ran).toEqual(["quit"]);
     expect(logLines()).toEqual([]);

@@ -74,6 +74,8 @@ const SCREENS: ScreenSet = {
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
   start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
+  palette: APP_SCREENS.palette,
+  help: APP_SCREENS.help,
   settings: APP_SCREENS.settings,
 };
 
