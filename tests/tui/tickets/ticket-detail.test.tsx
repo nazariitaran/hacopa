@@ -361,10 +361,9 @@ describe("after a refresh", () => {
 });
 
 describe("commands", () => {
-  test("edit, change status and delete say they come later, and leave the detail open", async () => {
+  test("change status and delete say they come later, and leave the detail open", async () => {
     const loaded = await chain();
     const { press, setup } = await openDetail(loaded, 3, 40);
-    expect(lineWith(await press("e"), "editing ticket 3 is not available yet")).toBeDefined();
     expect(
       lineWith(await press("s"), "changing the status of ticket 3 is not available yet"),
     ).toBeDefined();

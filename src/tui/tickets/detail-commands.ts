@@ -1,6 +1,7 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
+import { openTicketForm } from "./form-commands.ts";
 
 export const TICKET_LAYER = "page:ticket" satisfies LayerId;
 
@@ -65,7 +66,18 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
       detail.open(id);
     },
   },
-  { id: "ticket.edit", title: "Edit", layer: TICKET_LAYER, keys: ["e"], run: notYet("editing") },
+  {
+    id: "ticket.edit",
+    title: "Edit",
+    layer: TICKET_LAYER,
+    keys: ["e"],
+    run(context) {
+      const app = context.app();
+      const id = app === undefined ? undefined : detailTicket(app);
+      if (app === undefined || id === undefined) return false;
+      openTicketForm(app, id);
+    },
+  },
   {
     id: "ticket.change-status",
     title: "Change status",

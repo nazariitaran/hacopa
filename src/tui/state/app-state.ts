@@ -10,7 +10,12 @@ import {
 import type { StatusRecord, StatusRemoval } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
-import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
+import {
+  type NewTicket,
+  type TicketChange,
+  type TicketRecord,
+  ticketNotFound,
+} from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
 import {
   createProject,
@@ -56,7 +61,8 @@ export type ScreenKind =
   | "settings"
   | "palette"
   | "help"
-  | "ticket";
+  | "ticket"
+  | "ticket-form";
 
 /** The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`. */
 export type PlainScreenKind = Exclude<ScreenKind, "ticket">;
@@ -64,7 +70,7 @@ export type PlainScreenKind = Exclude<ScreenKind, "ticket">;
 export interface Screen {
   readonly id: number;
   readonly kind: ScreenKind;
-  /** The ticket a `ticket` screen, a ticket's detail, shows. */
+  /** The ticket a `ticket` screen, a ticket's detail, shows, or a `ticket-form` screen edits. */
   readonly ticketId?: number;
 }
 
@@ -211,7 +217,24 @@ export interface AppActions {
     move: TicketMove,
     within?: (tickets: readonly TicketRecord[]) => readonly TicketRecord[],
   ): Promise<TicketRecord | undefined>;
+
+  // The ticket form. Its writes resolve to the saved record, or to a `validation` or `conflict`
+  // refusal, which the form shows or asks about; any other failure is the notice and resolves to
+  // undefined.
+  /** Pushes the form: an edit of the ticket, or a new ticket when no id is given. */
+  pushTicketForm(id?: number): Screen;
+  /** Takes the screen off the stack wherever it stands. */
+  closeScreen(id: number): void;
+  /** Reads the statuses and the tickets again through the service, and gives back the ticket. */
+  readTicket(id: number): Promise<TicketRecord | undefined>;
+  /** Creates the ticket, at the end of the order, and selects it. */
+  saveNewTicket(ticket: NewTicket): Promise<TicketSave | undefined>;
+  /** Changes the ticket if its etag is still `ifEtag`. */
+  saveTicket(id: number, change: TicketChange, ifEtag: string): Promise<TicketSave | undefined>;
 }
+
+/** What a ticket form's write came to. */
+export type TicketSave = { readonly saved: TicketRecord } | { readonly refused: HacopaError };
 
 export interface AppStore {
   getState(): AppState;
@@ -527,6 +550,56 @@ export function createAppStore(options: {
     });
   }
 
+  /**
+   * `write` for the ticket form: a `validation` or `conflict` refusal comes back to the form, and
+   * `select` makes the saved ticket the selection in the same change.
+   */
+  function ticketSave(
+    work: (handle: ProjectHandle) => Promise<TicketRecord>,
+    apply: (project: ProjectState, saved: TicketRecord) => ProjectState,
+    select: boolean,
+  ): Promise<TicketSave | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) {
+        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+        return undefined;
+      }
+      if (readOnlyNotice !== null) {
+        set({ notice: readOnlyNotice, noticeKind: "error" });
+        return undefined;
+      }
+      try {
+        await checkProjectSchema(project.handle);
+        const saved = await work(project.handle);
+        const current = state.project;
+        if (current?.handle === project.handle) {
+          const patch = withProject(apply(current, saved));
+          const page = select ? { ...patch.ticketsPage, selected: saved.id } : patch.ticketsPage;
+          set({ ...patch, ticketsPage: page });
+        }
+        return { saved };
+      } catch (error) {
+        if (
+          error instanceof HacopaError &&
+          (error.code === "validation" || error.code === "conflict")
+        ) {
+          log.logError("tui.error", error);
+          return { refused: error };
+        }
+        fail(error, project.handle);
+        return undefined;
+      }
+    });
+  }
+
+  function withTicket(project: ProjectState, record: TicketRecord): ProjectState {
+    return {
+      ...project,
+      tickets: project.tickets.map((ticket) => (ticket.id === record.id ? record : ticket)),
+    };
+  }
+
   function screen(kind: ScreenKind): Screen {
     return { id: nextScreenId++, kind };
   }
@@ -808,6 +881,56 @@ export function createAppStore(options: {
           return undefined;
         }
       });
+    },
+
+    pushTicketForm(id) {
+      const form = screen("ticket-form");
+      const top: Screen = id === undefined ? form : { ...form, ticketId: id };
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    closeScreen(id) {
+      if (state.screens.some((each) => each.id === id)) {
+        set({ screens: state.screens.filter((each) => each.id !== id) });
+      }
+    },
+    readTicket(id) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        try {
+          await checkProjectSchema(project.handle);
+          // A status added or renamed elsewhere may be the ticket's now, and a rename changes the
+          // status every other ticket names, so the statuses and the tickets are read together.
+          const [statuses, tickets] = await Promise.all([
+            listStatuses(project.handle),
+            listTickets(project.handle),
+          ]);
+          const current = state.project;
+          if (current?.handle === project.handle) {
+            set(withProject({ ...current, statuses, tickets }));
+          }
+          const ticket = tickets.find((each) => each.id === id);
+          if (ticket === undefined) throw ticketNotFound(id);
+          return ticket;
+        } catch (error) {
+          fail(error, project.handle);
+          return undefined;
+        }
+      });
+    },
+    saveNewTicket(ticket) {
+      return ticketSave(
+        (handle) => createTicket(handle, ticket),
+        (project, created) => ({ ...project, tickets: [...project.tickets, created] }),
+        true,
+      );
+    },
+    saveTicket(id, change, ifEtag) {
+      return ticketSave((handle) => updateTicket(handle, id, change, ifEtag), withTicket, false);
     },
   };
 

@@ -125,7 +125,7 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
 /** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
-const { start, dialog, settings, palette, help, ticket } = APP_SCREENS;
+const { start, dialog, settings, palette, help, ticket, "ticket-form": ticketForm } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -136,6 +136,7 @@ export const LIST_THEN_PAGE: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
 export const LIST_THEN_DIALOG: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -146,6 +147,7 @@ export const LIST_THEN_DIALOG: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
@@ -156,6 +158,7 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
 export const FILL_THEN_DIALOG: ScreenSet = {
   tickets: page(FillPage, "page:fill"),
@@ -166,6 +169,7 @@ export const FILL_THEN_DIALOG: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
 export const TALL_THEN_DIALOG: ScreenSet = {
   tickets: page(TallPage, "page:tall"),
@@ -176,6 +180,7 @@ export const TALL_THEN_DIALOG: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -186,4 +191,5 @@ export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   help,
   settings,
   ticket,
+  "ticket-form": ticketForm,
 };
