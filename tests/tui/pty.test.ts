@@ -194,7 +194,7 @@ describe("refresh", () => {
           kitty,
           actions: [
             {
-              after: [...ready(kitty), "Refresh"],
+              after: [...ready(kitty), "Backlog"],
               run: async (session) => {
                 await untilQuiet(session);
                 from = session.outputLength();
@@ -213,8 +213,11 @@ describe("refresh", () => {
         const rows = Array.from({ length: 24 }, (_, row) =>
           Array.from({ length: 80 }, (_, col) => cells.get(`${row + 1},${col + 1}`)).join(""),
         );
+        const shown = cellsWritten(run.output.slice(0, from), 80);
+        const footer = Array.from({ length: 80 }, (_, col) => shown.get(`23,${col + 1}`)).join("");
         expect(rows[0]).toStartWith("┌─hacopa─");
-        expect(rows[22]).toContain("q Quit  ctrl+r Refresh");
+        expect(footer).toMatch(/^│ \S/);
+        expect(rows[22]).toBe(footer);
         expect(repaint).not.toContain("\x1b[?1049l");
         expect(repaint).not.toContain("\x1b[?1049h");
       },

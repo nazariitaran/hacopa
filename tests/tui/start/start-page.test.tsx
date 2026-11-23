@@ -85,7 +85,7 @@ function nothingCreated(home: string): void {
 }
 
 describe("in a registered folder", () => {
-  test("the frame shows the project's name and the Board placeholder", async () => {
+  test("the frame shows the project's name and the Tickets page on Board", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
     await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });

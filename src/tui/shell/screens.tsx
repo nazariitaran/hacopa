@@ -4,6 +4,7 @@ import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
+import { TicketsPage } from "../tickets/tickets-page.tsx";
 import { Text } from "../widgets/text.tsx";
 import { CommandPaletteScreen } from "./command-palette.tsx";
 import { DialogScreen } from "./dialogs.tsx";
@@ -38,7 +39,7 @@ export const APP_SCREENS: ScreenSet = {
     title: "Tickets",
     layer: "page:tickets",
     tab: true,
-    Component: () => <Placeholder title="Board" />,
+    Component: TicketsPage,
   },
   docs: {
     title: "Docs",

@@ -556,6 +556,10 @@ bump, run `bun test tests/opentui` and update the notes.
   `field:statuses`: `statuses.add` (`a`), `statuses.rename` (`r`), `statuses.move-up`
   (`shift+up`), `statuses.move-down` (`shift+down`), `statuses.remove` (`delete`, `backspace`)
   and `statuses.set-starting` (`s`); see "The settings screen".
+- The Tickets page's commands, `TICKETS_COMMANDS` in `src/tui/tickets/commands.ts`, layer
+  `page:tickets`: `tickets.next-view` (`]`), `tickets.previous-view` (`[`), `tickets.view-board`
+  (`1`), `tickets.view-table` (`2`), `tickets.view-backlog` (`3`) and `tickets.open` (`return`); see
+  "The Tickets page".
 - `app.settings` (global, `,`): pushes the settings page, unless it is on top already. It and
   `settings.next` and `settings.previous` are `SETTINGS_COMMANDS` in `src/tui/settings/commands.ts`;
   see "The settings screen".
@@ -757,7 +761,8 @@ bump, run `bun test tests/opentui` and update the notes.
   and the look: `theme`
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
   the user settings the look was read from (the defaults when `settings.json` does not read), and
-  `settingsFile` the full path of `settings.json`. A later slice is a
+  `settingsFile` the full path of `settings.json`. `ticketsPage` holds the Tickets page's view and
+  selected ticket; see "The Tickets page". A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
@@ -844,8 +849,9 @@ bump, run `bun test tests/opentui` and update the notes.
   page and the overlays over it are drawn; the pages below it are hidden with `visible={false}`.
   The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
   the terminal leaves the notice line, the footer and the border alone.
-  Nothing about a screen is written to the app state or to disk. `showPage()` drops the screens over
-  the page, and a page of another kind starts fresh.
+  Nothing about a screen is written to disk, and nothing to the app state but the Tickets page's
+  view and selection. `showPage()` drops the screens over the page, and a page of another kind
+  starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
   `useScreen()` (`src/tui/shell/screen-place.tsx`) gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
   `enabled` to bindings of its own. A screen gives a field focus only while `isTop`, so a covered
@@ -866,8 +872,7 @@ bump, run `bun test tests/opentui` and update the notes.
   the host listens to the app state only while a dialog is open. A dialog that leaves the stack
   any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
   dialog for the screen's id.
-- The pages: `tickets` draws the placeholder `Board` and `docs` the placeholder `Docs`, until
-  milestones 3 and 4.
+- The pages: `tickets` draws the Tickets page and `docs` the placeholder `Docs`, until milestone 4.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
@@ -901,6 +906,50 @@ bump, run `bun test tests/opentui` and update the notes.
   a substring over letters in order, and closer letters over looser ones. A match in an earlier
   text outranks any match in a later one, and scores by its text's place alone, whatever the number
   of texts. Ties keep the given order.
+
+### The Tickets page
+
+- `src/tui/tickets/tickets-page.tsx`, the page `tickets` (layer `page:tickets`), is the kit's `Tabs`
+  with the views Board, Table and Backlog (`TICKET_VIEWS` in `src/tui/state/tickets.ts`, each drawn
+  by its entry in `TICKET_VIEW_DEFINITIONS`). The startup page `board` opens it on Board.
+- The view on show and the selected ticket are the app state's `ticketsPage`: `{ view, selected }`,
+  the selection a ticket id or `null`. `showTicketsView(view)` and `selectTicket(id)` set them. They
+  last while the project stays open, through a view switch, another page and a refresh; loading
+  another project starts them afresh, on Board with no selection. Neither is written to disk.
+- Every action that puts the project's tickets into the state keeps the selection on its ticket.
+  When the ticket is gone, the selection becomes the next ticket in the earlier rank order that is
+  still there, else the previous one, else none (`selectionAfter()`).
+- Each view is one file, `board-view.tsx`, `table-view.tsx` and `backlog-view.tsx`, taking
+  `TicketViewProps` (`view.ts`): every ticket in rank order, the statuses, `selected`, `onSelect`,
+  `focused`, `onFocusRequest` and `active`. The view is the page's one part that takes focus, so it
+  has it while the page is on top, and the tab row never does. A view draws its own list from the
+  selectors and calls `onSelect` when the user moves its cursor. Until a view is built it is a
+  `ViewPlaceholder`: a line with its name, its count and the selected ticket over a `List` of its
+  tickets.
+- A view's list holds what `viewTickets(view, tickets)` gives: the board every ticket outside the
+  backlog category, the backlog the tickets in it, the table all of them. Its cursor is
+  `cursorTicket(list, tickets, selected)`: the selected ticket when the list holds it, else the
+  list's first ticket at or after it in rank order, else its last; with no selection, its first. A
+  view whose list does not hold the selection leaves it alone until the user moves.
+- The selectors in `src/tui/state/tickets.ts` are pure and keep rank order: `ticketsOfStatus`,
+  `ticketsOfCategory`, `ticketsByStatus` (a group per status, in status order), `countsByStatus` (by
+  status id), `countsByCategory`, `viewTickets` and `rankPositions`, the last two kept per tickets
+  array, which the state replaces on every change. Names match with `foldName`.
+- `tickets.next-view` and `tickets.previous-view` step through the views and wrap; `1`, `2` and `3`
+  go to a view; a click on a view's tab shows it. `tickets.open` acts on the ticket the view on
+  show has under its cursor (`shownTicket()`): it selects it and the notice says the ticket detail
+  is not available yet (`openTicket()`). With no ticket in the view it returns `false` and its
+  `available` check is false.
+- Tests: `tests/tui/state/tickets.test.ts` runs the selectors with no renderer, on records of its own
+  and on the 4,000-ticket fixture; `tickets-load-speed.test.ts` times `load()` of the fixture with
+  2,000 dependencies into a new state, within 50 ms, the median of 100 runs.
+  `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets)` (a project
+  `demo` holding exactly the tickets given, created through the service in rank order, loaded into
+  a state), `spread(count, statuses)`, `mountTickets()` (the app over the Tickets page on a view,
+  with key, click and refresh helpers), `selectedId()`, `selectedTicket()`, `viewOf()`,
+  `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
+  `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.
+  `tests/tui/tickets/tickets-page.test.tsx` covers the page.
 
 ### The start page
 
