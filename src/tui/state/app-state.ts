@@ -33,6 +33,7 @@ import {
 } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import { TICKET_TABLE_START, type TicketTableSort, type TicketTableState } from "./ticket-table.ts";
 import {
   selectionAfter,
   TICKETS_PAGE_START,
@@ -93,6 +94,8 @@ export interface AppState {
   readonly settingsFile: string;
   /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
   readonly ticketsPage: TicketsPageState;
+  /** The table view's sort and filter; they last until hacopa quits. */
+  readonly ticketTable: TicketTableState;
 }
 
 export interface AppActions {
@@ -145,6 +148,11 @@ export interface AppActions {
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
+
+  // The table view's sort and filter.
+  /** `null` is rank order. */
+  sortTicketTable(sort: TicketTableSort | null): void;
+  filterTicketTable(filter: string): void;
 
   // The settings screen's writes. Each resolves to the message of a refused or failed write, which
   // the screen shows under its field, or to undefined once the value is saved.
@@ -305,6 +313,7 @@ export function createAppStore(options: {
     start: null,
     settingsFile: userSettingsFile(env),
     ticketsPage: TICKETS_PAGE_START,
+    ticketTable: TICKET_TABLE_START,
     ...appearance(null, null).look,
   };
 
@@ -568,6 +577,15 @@ export function createAppStore(options: {
       if (state.notice !== null) set({ notice: null, noticeKind: "info" });
     },
     showError: fail,
+
+    sortTicketTable(sort) {
+      set({ ticketTable: { ...state.ticketTable, sort } });
+    },
+    filterTicketTable(filter) {
+      if (state.ticketTable.filter !== filter) {
+        set({ ticketTable: { ...state.ticketTable, filter } });
+      }
+    },
 
     setUserSetting(key, value) {
       return queued(async () => {

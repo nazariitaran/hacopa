@@ -48,6 +48,7 @@ describe("the app state", () => {
       user: USER_SETTING_DEFAULTS,
       settingsFile: join(home, "settings.json"),
       ticketsPage: { view: "board", selected: null },
+      ticketTable: { sort: null, filter: "" },
     });
   });
 
