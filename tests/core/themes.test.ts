@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HacopaError } from "../../src/core/errors.ts";
-import { ICON_NAMES, ICON_SETS, ICONS } from "../../src/core/icons.ts";
+import { ICON_NAMES, ICON_SETS, ICONS, NERD_FONT_GLYPHS } from "../../src/core/icons.ts";
 import { STATUS_CATEGORIES } from "../../src/core/status.ts";
 import { checkContrast, contrastRatio, measureContrast } from "../../src/core/themes/contrast.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
@@ -211,6 +211,46 @@ describe("icon sets", () => {
   test("the icons of a set are different from each other", () => {
     for (const set of ICON_SETS) {
       expect(new Set(Object.values(ICONS[set])).size).toBe(ICON_NAMES.length);
+    }
+  });
+
+  test("each Nerd Font icon is the glyph its name has in Nerd Fonts 3.5.1", () => {
+    // Names and code points copied from glyphnames.json of Nerd Fonts 3.5.1.
+    const glyphs: Record<string, number> = {
+      "nf-cod-issue_draft": 0xebd9,
+      "nf-cod-circle_large": 0xebb5,
+      "nf-cod-color_mode": 0xeac6,
+      "nf-cod-pass_filled": 0xebb3,
+      "nf-cod-chevron_right": 0xeab6,
+      "nf-cod-triangle_down": 0xeb6e,
+      "nf-cod-triangle_right": 0xeb70,
+      "nf-cod-arrow_up": 0xeaa1,
+      "nf-cod-arrow_down": 0xea9a,
+      "nf-cod-check": 0xeab2,
+      "nf-cod-warning": 0xea6c,
+      "nf-oct-checkbox": 0xf4a7,
+      "nf-cod-primitive_square": 0xea72,
+      "nf-fa-angles_left": 0xf100,
+      "nf-fa-angles_right": 0xf101,
+    };
+    for (const name of ICON_NAMES) {
+      const glyph = NERD_FONT_GLYPHS[name];
+      expect({ name, glyph, code: ICONS["nerd-font"][name].codePointAt(0) }).toEqual({
+        name,
+        glyph,
+        code: glyphs[glyph],
+      });
+    }
+  });
+
+  test("every Nerd Font icon is in the private use area, outside the range symbol fonts map to", () => {
+    for (const name of ICON_NAMES) {
+      const code = ICONS["nerd-font"][name].codePointAt(0) ?? 0;
+      expect({
+        name,
+        privateUse: code >= 0xe000 && code <= 0xf8ff,
+        symbolRange: code >= 0xf000 && code <= 0xf0ff,
+      }).toEqual({ name, privateUse: true, symbolRange: false });
     }
   });
 });

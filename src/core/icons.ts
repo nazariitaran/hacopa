@@ -25,7 +25,38 @@ export type IconName = (typeof ICON_NAMES)[number];
 /** Each icon is one UTF-16 unit and one cell wide. */
 export type Icons = { readonly [K in IconName]: string };
 
-/** The Nerd Font icons are Font Awesome glyphs in the private use area, below U+FFFF. */
+/**
+ * Each Nerd Font icon with its glyph's Nerd Fonts name. They are mostly codicons. None is in
+ * U+F000 to U+F0FF: symbol fonts such as Wingdings map their glyphs there, and a terminal whose
+ * font lacks the icon may fall back to one.
+ */
+const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: string] } = {
+  statusBacklog: ["nf-cod-issue_draft", ""],
+  statusUnstarted: ["nf-cod-circle_large", ""],
+  statusStarted: ["nf-cod-color_mode", ""],
+  statusComplete: ["nf-cod-pass_filled", ""],
+  cursor: ["nf-cod-chevron_right", ""],
+  expanded: ["nf-cod-triangle_down", ""],
+  collapsed: ["nf-cod-triangle_right", ""],
+  sortAscending: ["nf-cod-arrow_up", ""],
+  sortDescending: ["nf-cod-arrow_down", ""],
+  check: ["nf-cod-check", ""],
+  warning: ["nf-cod-warning", ""],
+  checkboxOn: ["nf-oct-checkbox", ""],
+  checkboxOff: ["nf-cod-primitive_square", ""],
+  moreLeft: ["nf-fa-angles_left", ""],
+  moreRight: ["nf-fa-angles_right", ""],
+};
+
+function nerdFont(part: 0 | 1): Icons {
+  const out = {} as { [K in IconName]: string };
+  for (const name of ICON_NAMES) out[name] = NERD_FONT[name][part];
+  return out;
+}
+
+/** The Nerd Fonts name of each Nerd Font icon's glyph, such as `nf-cod-check`. */
+export const NERD_FONT_GLYPHS: { readonly [K in IconName]: string } = nerdFont(0);
+
 export const ICONS: { readonly [K in IconSet]: Icons } = {
   unicode: {
     statusBacklog: "◌",
@@ -44,23 +75,7 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     moreLeft: "«",
     moreRight: "»",
   },
-  "nerd-font": {
-    statusBacklog: "",
-    statusUnstarted: "",
-    statusStarted: "",
-    statusComplete: "",
-    cursor: "",
-    expanded: "",
-    collapsed: "",
-    sortAscending: "",
-    sortDescending: "",
-    check: "",
-    warning: "",
-    checkboxOn: "",
-    checkboxOff: "",
-    moreLeft: "",
-    moreRight: "",
-  },
+  "nerd-font": nerdFont(1),
 };
 
 export const STATUS_ICONS: { readonly [K in StatusCategory]: IconName } = {

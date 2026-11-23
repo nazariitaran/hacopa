@@ -376,6 +376,13 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a
   status category to its icon. `moreLeft` and `moreRight` mark content hidden at a side.
+- The `nerd-font` set is checked against Nerd Fonts 3.5.1. `icons.ts` builds it from one table of
+  each icon's glyph name (`nf-cod-check`) and character, and exports the names as
+  `NERD_FONT_GLYPHS`; `tests/core/themes.test.ts` pins each name to its code point in that
+  release's `glyphnames.json`. The icons are codicons where codicons have one. Each is in the
+  private use area, U+E000 to U+F8FF, and none is in U+F000 to U+F0FF, where symbol fonts such as
+  Wingdings map their glyphs, so a terminal falling back from a font without the icon cannot draw
+  one of theirs.
 
 ## OpenTUI
 
