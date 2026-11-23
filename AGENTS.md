@@ -1101,8 +1101,10 @@ bump, run `bun test tests/opentui` and update the notes.
   inside its panel.
 - A card is its own bordered box, `CARD_HEIGHT` (4) lines: a border, `#id` in `mutedText` and the
   title in bold, the tags as `#tag #other` in `accent` and `@assignee` at the right in `focus`, a
-  border. It has a cell of padding at each side and `CARD_GAP` (1) blank line below it. Either
-  part of the second line is left out when empty, so every card is as tall. No description shows.
+  border. It has a cell of padding at each side. Cards stack with no line between them: one card's
+  bottom border sits right above the next one's top border, so a click on either border picks
+  that border's card. Either part of the second line is left out when empty, so every card is as
+  tall. No description shows.
   Every text is the kit's `Line`, cut with `…`; the boxes are plain `<box>` borders.
 - Colours: a card's border is `border` on the background. The cursor's card is `selection` with a
   `focus` border while the board has focus, else `surface` with a `mutedText` border; a parked
@@ -1119,8 +1121,9 @@ bump, run `bun test tests/opentui` and update the notes.
   also keeps every column's first card within it, so a taller board shows no blank rows, and
   scrolls the cursor's column to show its card.
 - Only the columns and the cards on screen are drawn: from each column's first card shown, the
-  whole cards that fit, counted from the column's height less its borders and header
-  (`COLUMN_CHROME`), so no part card shows at a column's bottom. Each column scrolls on its own; a cursor
+  whole cards that fit, `CARD_HEIGHT` lines each, counted from the column's height less its borders
+  and header (`COLUMN_CHROME`), so no part card shows at a column's bottom. Each column scrolls on
+  its own; a cursor
   move scrolls its column as little as it takes, and the wheel scrolls the column under it and
   leaves the cursor. A sideways wheel, or a click on a side mark, scrolls the columns. Each
   column's first card is stored clamped to its cards, so a column that shrinks and grows again

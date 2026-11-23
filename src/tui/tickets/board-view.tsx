@@ -17,7 +17,6 @@ import { BOARD_LAYER, BOARDS, type BoardControl } from "./board-commands.ts";
 import {
   type BoardColumns,
   boardColumns,
-  CARD_GAP,
   CARD_HEIGHT,
   COLUMN_CHROME,
   COLUMN_GAP,
@@ -292,7 +291,7 @@ export function BoardView(props: TicketViewProps) {
   const cursorBorder = lit ? colours.focus : colours.mutedText;
   // Once laid out, a column draws only the whole cards that fit, so no part card shows at its
   // bottom. Before that a screen's height of them, clipped, is always enough.
-  const most = tall ?? Math.ceil(screenHeight / (CARD_HEIGHT + CARD_GAP));
+  const most = tall ?? Math.ceil(screenHeight / CARD_HEIGHT);
 
   const card = (ticket: TicketRecord, here: boolean): ReactNode => {
     const tags = ticket.tags.map((tag) => `#${tag}`).join(" ");
@@ -369,7 +368,7 @@ export function BoardView(props: TicketViewProps) {
             {count}
           </Line>
         </box>
-        <box flexDirection="column" flexGrow={1} flexBasis={0} rowGap={CARD_GAP} overflow="hidden">
+        <box flexDirection="column" flexGrow={1} flexBasis={0} overflow="hidden">
           {group.tickets.length === 0 ? (
             <box
               flexDirection="row"
