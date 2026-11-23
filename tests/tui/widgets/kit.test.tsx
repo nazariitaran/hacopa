@@ -207,7 +207,7 @@ describe("keys", () => {
       ),
     });
     expect(footerOf(await step(setup))).toBe(
-      "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh",
+      "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  , Settings",
     );
   });
 

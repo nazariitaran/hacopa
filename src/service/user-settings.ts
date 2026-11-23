@@ -10,9 +10,15 @@ import {
   userSettingsOf,
   withUserSetting,
 } from "../core/settings.ts";
+import { settingsPath } from "../store/paths.ts";
 import { readUserSettings, writeUserSettings } from "../store/settings-file.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/** The full path of `settings.json`, which the key bindings are edited in. */
+export function userSettingsFile(env: Env): string {
+  return settingsPath(env);
+}
 
 export function userSettings(env: Env): UserSettings {
   return userSettingsOf(readUserSettings(env));
