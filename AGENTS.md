@@ -1013,31 +1013,39 @@ bump, run `bun test tests/opentui` and update the notes.
 - Columns are `flexGrow: 1, flexBasis: 0`, 1 cell apart, at least `COLUMN_MIN_WIDTH` (24) cells
   wide. When they do not all fit, as many as fit are shown with a 1-cell mark at each side,
   `moreLeft` or `moreRight` from the icons where columns are hidden, and the board scrolls sideways
-  as little as it takes to keep the cursor's column in view. The width and height are read from
-  the board's last layout; before the first one the width is the screen's less the root frame's
-  border and padding. A new width redraws only when it changes how many columns fit; a new height
-  scrolls the cursor's column to show its card.
+  as little as it takes to keep the cursor's column in view, after a move, a refresh that moves its
+  status, or a width that fits another number of columns. The width and height are read from the
+  board's last layout; before the first one the width is the screen's less the root frame's border
+  and padding. A new width redraws only when it changes how many columns fit; a new height keeps
+  every column's first card within it, so a taller board shows no blank rows, and scrolls the
+  cursor's column to show its card.
 - Only the columns and the cards on screen are drawn: from each column's first card shown, at
-  most a screen's height of cards, the rest clipped. Each column scrolls on its own; a cursor move
-  scrolls its column as little as it takes, and the wheel scrolls the column under it and leaves
-  the cursor. A sideways wheel, or a click on a side mark, scrolls the columns.
+  most the screen's height of cards, the rest clipped. Each column scrolls on its own; a cursor
+  move scrolls its column as little as it takes, and the wheel scrolls the column under it and
+  leaves the cursor. A sideways wheel, or a click on a side mark, scrolls the columns. Each
+  column's first card is stored clamped to its cards, so a column that shrinks and grows again
+  stays where it was drawn, and every change to it is made from the latest stored value.
 - The cursor is the selection: it sits on `cursorTicket()` of the board's tickets, so after a
   refresh it stays on its ticket in whatever column it now is, or follows `selectionAfter()`.
   Every move calls `onSelect`. It can also rest on an empty column, which shows the cursor on its
-  `No tickets` line and reports `null` to `useShownTicket`; that lasts while the column stays empty
-  and the selection stays what it was.
+  `No tickets` line and reports `null` to `useShownTicket`; that lasts while the column stays empty,
+  its status is there and the selection stays what it was, and is dropped as soon as one of them
+  changes.
 - Keys are `BOARD_COMMANDS` (`src/tui/tickets/board-commands.ts`), layer `field:board` on the
   board's box, which takes focus: `board.up` and `board.down` (`up`, `down`), `board.page-up` and
   `board.page-down` (`pageup`, `pagedown`, by the cards that fit), `board.first` and `board.last`
   (`home`, `end`) move within the column; `board.left` and `board.right` (`left`, `right`) move to
   the next column, onto the card at the same height on screen, else its last card, else onto the
-  empty column. Each returns `false` when there is nothing to do. They reach the board through
+  empty column. The height is kept to the cards shown, so a cursor that the wheel took off screen
+  lands on a card in view. Each returns `false` when there is nothing to do. They reach the board through
   `BOARDS`, a `Controls`.
 - Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
   `onOpen`; a click on an empty column puts the cursor there.
 - Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
-  (`columnsOf()`); `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture
-  within 100 ms and a cursor move, key to frame, within 16 ms, medians of 100 runs.
+  (`columnsOf()`) and resizes as the app sees it, React first, then the layout (`resize()`);
+  `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture, each over a
+  new copy of the tickets array so no cache is warm, within 100 ms and a cursor move, key to frame,
+  within 16 ms, medians of 100 runs.
 
 ### The start page
 

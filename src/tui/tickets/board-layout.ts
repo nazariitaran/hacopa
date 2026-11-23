@@ -74,6 +74,23 @@ export function clampFirst(first: number, shown: number | undefined, count: numb
   return Math.max(0, Math.min(first, most));
 }
 
+/** Each column's first card shown, kept within its cards and `shown`; the same map when none moves. */
+export function clampTops(
+  tops: ReadonlyMap<number, number>,
+  columns: readonly StatusGroup[],
+  shown: number | undefined,
+): ReadonlyMap<number, number> {
+  let next: Map<number, number> | undefined;
+  for (const { status, tickets } of columns) {
+    const top = tops.get(status.id) ?? 0;
+    const clamped = clampFirst(top, shown, tickets.length);
+    if (clamped === top) continue;
+    next ??= new Map(tops);
+    next.set(status.id, clamped);
+  }
+  return next ?? tops;
+}
+
 /** The cards that fit in a column's `height` lines; undefined before it is laid out. */
 export function cardsTall(height: number | undefined): number | undefined {
   return height === undefined || height <= 0

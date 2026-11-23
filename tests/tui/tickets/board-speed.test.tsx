@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { act, useState } from "react";
+import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { boardColumns } from "../../../src/tui/tickets/board-layout.ts";
 import { BoardView } from "../../../src/tui/tickets/board-view.tsx";
@@ -18,12 +19,14 @@ const FIRST_FRAME_MS = 100;
 const CURSOR_MOVE_MS = 16;
 
 let show: (shown: boolean) => void = () => {};
+/** A copy of the tickets made for each first frame, so no cache kept by array is warm. */
+let fresh: readonly TicketRecord[] | undefined;
 
-/** The board, drawn only once `show(true)` is called. */
+/** The board, drawn only once `show(true)` is called, over `fresh` when there is one. */
 function ShownBoard(props: TicketViewProps) {
   const [shown, setShown] = useState(false);
   show = setShown;
-  return shown ? <BoardView {...props} /> : null;
+  return shown ? <BoardView {...props} tickets={fresh ?? props.tickets} /> : null;
 }
 
 const SCREENS: ScreenSet = {
@@ -48,6 +51,7 @@ test("on the 4,000-ticket fixture the board draws its first frame and moves its 
 
   const firstFrames: number[] = [];
   for (let run = 0; run < RUNS; run++) {
+    fresh = [...tickets];
     const started = performance.now();
     await act(async () => show(true));
     await setup.renderOnce();
