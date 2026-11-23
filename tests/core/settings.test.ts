@@ -14,6 +14,7 @@ import {
   withUserSetting,
 } from "../../src/core/settings.ts";
 import { DEFAULT_THEME, effectiveTheme } from "../../src/core/themes/names.ts";
+import { THEME_NAMES } from "../../src/core/themes/registry.ts";
 
 function refusal(work: () => unknown): HacopaError {
   try {
@@ -99,7 +100,7 @@ describe("user settings", () => {
     expect(kept).toEqual({ theme: "from-a-newer-hacopa", logLevel: "debug" });
     expect(refusal(() => withUserSetting(kept, "theme", "nope")).details).toEqual({
       rule: "theme-name",
-      values: ["dark", "light"],
+      values: [...THEME_NAMES],
     });
   });
 

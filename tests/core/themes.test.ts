@@ -25,10 +25,17 @@ function refusal(work: () => unknown): HacopaError {
 }
 
 describe("the theme registry", () => {
-  test("holds dark and light, marked dark and light; dark is the default", () => {
+  test("holds nine themes, each marked dark or light; dark is the default", () => {
     expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
       ["dark", "dark"],
       ["light", "light"],
+      ["catppuccin-latte", "light"],
+      ["catppuccin-mocha", "dark"],
+      ["github-dark", "dark"],
+      ["github-light", "light"],
+      ["high-contrast-dark", "dark"],
+      ["high-contrast-light", "light"],
+      ["monokai", "dark"],
     ]);
     expect(findTheme("light")).toBe(LIGHT);
     expect(findTheme("nope")).toBeUndefined();
@@ -36,11 +43,13 @@ describe("the theme registry", () => {
   });
 
   test("a theme name being set is one of the registry's", () => {
-    expect(() => checkThemeName("light")).not.toThrow();
-    for (const name of ["nope", "Dark", "", " "]) {
+    for (const name of THEME_NAMES) expect(() => checkThemeName(name)).not.toThrow();
+    for (const name of ["nope", "Dark", "Monokai", "", " "]) {
       const refused = refusal(() => checkThemeName(name));
       expect(refused.code).toBe("validation");
-      expect(refused.message).toBe("theme is one of dark, light");
+      expect(refused.message).toBe(
+        "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
+      );
       expect(refused.details).toEqual({ rule: "theme-name", values: [...THEME_NAMES] });
     }
   });
@@ -77,6 +86,23 @@ describe("each theme", () => {
     test(`${theme.name} has four different status category colours`, () => {
       const colours = STATUS_CATEGORIES.map((category) => theme.colours[STATUS_TOKENS[category]]);
       expect(new Set(colours).size).toBe(4);
+    });
+  }
+});
+
+describe("the high-contrast themes", () => {
+  for (const name of ["high-contrast-dark", "high-contrast-light"]) {
+    test(`${name}: text at least 7 and the other colours at least 4.5, on background, surface and selection`, () => {
+      const theme = findTheme(name);
+      if (theme === undefined) throw new Error(`no theme ${name}`);
+      const low = measureContrast(theme)
+        .map(({ fg, bg, ratio }) => ({
+          pair: `${fg}/${bg}`,
+          minimum: fg === "text" ? 7 : 4.5,
+          ratio,
+        }))
+        .filter(({ ratio, minimum }) => ratio < minimum);
+      expect(low).toEqual([]);
     });
   }
 });
@@ -120,21 +146,23 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text on background, surface and selection at 4.5, the others on background at 3", () => {
+  test("measures text at 4.5 and the other colours at 3, each on background, surface and selection", () => {
+    const coloured = [
+      "mutedText",
+      "accent",
+      "focus",
+      "error",
+      "warning",
+      "success",
+      "statusBacklog",
+      "statusUnstarted",
+      "statusStarted",
+      "statusComplete",
+    ];
+    const backgrounds = ["background", "surface", "selection"];
     expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
-      "text/background>=4.5",
-      "text/surface>=4.5",
-      "text/selection>=4.5",
-      "mutedText/background>=3",
-      "accent/background>=3",
-      "focus/background>=3",
-      "error/background>=3",
-      "warning/background>=3",
-      "success/background>=3",
-      "statusBacklog/background>=3",
-      "statusUnstarted/background>=3",
-      "statusStarted/background>=3",
-      "statusComplete/background>=3",
+      ...backgrounds.map((bg) => `text/${bg}>=4.5`),
+      ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
     ]);
   });
 
@@ -145,6 +173,17 @@ describe("the contrast check", () => {
     expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "background" });
     expect(refused.message).toStartWith(
       'the theme "faint": mutedText on background has a contrast of ',
+    );
+  });
+
+  test("a muted text too close to the selection fails, though it passes on the background", () => {
+    const close = defineTheme("close", "dark", { ...DARK.colours, selection: "#5a5f6a" });
+    expect(contrastRatio(close.colours.mutedText, close.colours.background)).toBeGreaterThan(3);
+    expect(contrastRatio(close.colours.text, close.colours.selection)).toBeGreaterThan(4.5);
+    const refused = refusal(() => checkContrast(close));
+    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "selection" });
+    expect(refused.message).toStartWith(
+      'the theme "close": mutedText on selection has a contrast of ',
     );
   });
 });

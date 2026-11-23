@@ -49,5 +49,5 @@ export function appliedTheme(
 
 /** The notice for a theme name that no theme has. */
 export function unknownThemeNotice(name: string): string {
-  return `there is no theme "${name}"; the themes: ${THEME_NAMES.join(", ")}; showing ${DEFAULT_THEME}`;
+  return `there is no theme "${name}"; showing ${DEFAULT_THEME}; the themes: ${THEME_NAMES.join(", ")}`;
 }

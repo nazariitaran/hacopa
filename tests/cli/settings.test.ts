@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CommandSpec } from "../../src/cli/registry.ts";
+import { THEME_NAMES } from "../../src/core/themes/registry.ts";
 import { commandName, logFileName } from "../../src/log/logger.ts";
 import { freshHome, projectFolders, registryOf, workFolder } from "../workspace.ts";
 import { ALL_COMMANDS, run as runWith } from "./harness.ts";
@@ -662,12 +663,36 @@ describe("settings set --json", () => {
     const argv = ["settings", "set", "theme", "nope", "--scope", "user", "--json"];
     const refused = await run(argv, place);
     expect(refused.exitCode).toBe(1);
+    const names = [
+      "dark",
+      "light",
+      "catppuccin-latte",
+      "catppuccin-mocha",
+      "github-dark",
+      "github-light",
+      "high-contrast-dark",
+      "high-contrast-light",
+      "monokai",
+    ];
     expect(errorOf(refused)).toEqual({
       code: "validation",
-      message: "theme is one of dark, light",
-      details: { rule: "theme-name", values: ["dark", "light"] },
+      message: `theme is one of ${names.join(", ")}`,
+      details: { rule: "theme-name", values: names },
     });
     expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  test("every theme in the registry can be set for the user and for the project", async () => {
+    const place = await withProject();
+    for (const name of THEME_NAMES) {
+      for (const scope of ["user", "project"]) {
+        const set = await snap(place, "settings", "set", "theme", name, "--scope", scope);
+        expect(set).toEqual({
+          exitCode: 0,
+          stdout: { scope, key: "theme", value: name, isDefault: false },
+        });
+      }
+    }
   });
 
   test("a theme name from a hand edit is shown as it is, and other keys can still be set", async () => {
@@ -800,9 +825,16 @@ describe("settings set --json", () => {
                 "values": [
                   "dark",
                   "light",
+                  "catppuccin-latte",
+                  "catppuccin-mocha",
+                  "github-dark",
+                  "github-light",
+                  "high-contrast-dark",
+                  "high-contrast-light",
+                  "monokai",
                 ],
               },
-              "message": "theme is one of dark, light",
+              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
             },
           },
         },
@@ -816,9 +848,16 @@ describe("settings set --json", () => {
                 "values": [
                   "dark",
                   "light",
+                  "catppuccin-latte",
+                  "catppuccin-mocha",
+                  "github-dark",
+                  "github-light",
+                  "high-contrast-dark",
+                  "high-contrast-light",
+                  "monokai",
                 ],
               },
-              "message": "theme is one of dark, light",
+              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
             },
           },
         },
@@ -860,9 +899,16 @@ describe("settings set --json", () => {
                 "values": [
                   "dark",
                   "light",
+                  "catppuccin-latte",
+                  "catppuccin-mocha",
+                  "github-dark",
+                  "github-light",
+                  "high-contrast-dark",
+                  "high-contrast-light",
+                  "monokai",
                 ],
               },
-              "message": "theme is one of dark, light",
+              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
             },
           },
         },
