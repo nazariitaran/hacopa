@@ -72,12 +72,12 @@ async function editForm(loaded: LoadedApp, id: number) {
 
 describe("a new ticket", () => {
   test("every field typed is what `hacopa ticket show` prints, and the ticket is selected", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const form = await mountForm(loaded, "board");
     const opened = await form.press("n");
     expect(topKind(loaded)).toBe("ticket-form");
     expect(opened).toContain("New ticket");
-    expect(lineWith(opened, "Todo")).toBeDefined();
+    expect(lineWith(opened, "To do")).toBeDefined();
 
     await form.type("Fix the login page");
     await form.tab();
@@ -127,7 +127,7 @@ describe("a new ticket", () => {
   });
 
   test("an empty title shows a message under the field and writes nothing", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const database = projectDatabasePath(loaded.fixture.id, loaded.fixture.env);
     const form = await mountForm(loaded);
     await form.press("n");
@@ -157,14 +157,14 @@ describe("a new ticket", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Late");
-    await runElsewhere(loaded, ["status", "rename", "Todo", "Ready"]);
+    await runElsewhere(loaded, ["status", "rename", "To do", "Ready"]);
     await form.save();
     const frame = await until(form.setup, () =>
-      form.setup.captureCharFrame().includes('no status is named "Todo"'),
+      form.setup.captureCharFrame().includes('no status is named "To do"'),
     );
     const lines = frame.split("\n");
     const status = lines.findIndex((line) => line.includes("Status"));
-    const message = lines.findIndex((line) => line.includes('no status is named "Todo"'));
+    const message = lines.findIndex((line) => line.includes('no status is named "To do"'));
     expect(message).toBeGreaterThan(status);
     expect(message).toBeLessThan(lines.findIndex((line) => line.includes("Tags")));
     expect(topKind(loaded)).toBe("ticket-form");
@@ -174,7 +174,7 @@ describe("a new ticket", () => {
 
 describe("the keys in a field", () => {
   test("typing q, n, r, e and ? in the title types the letters", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const form = await mountForm(loaded);
     await form.press("n");
     const frame = await form.type("qnre?");
@@ -208,7 +208,7 @@ describe("the keys in a field", () => {
 
 describe("an edit", () => {
   test("a new title shows in the views, the detail and the CLI", async () => {
-    const loaded = await ticketsProject(spread(3, ["Todo"]));
+    const loaded = await ticketsProject(spread(3, ["To do"]));
     const id = loaded.ids[1] ?? -1;
     const form = await editForm(loaded, id);
     expect(form.frame).toContain(`Edit ticket #${id}`);
@@ -259,7 +259,7 @@ describe("an edit", () => {
   });
 
   test("a save with no change closes the form and writes nothing", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const database = projectDatabasePath(loaded.fixture.id, loaded.fixture.env);
     const form = await editForm(loaded, loaded.ids[0] ?? -1);
     const before = databaseHash(database);
@@ -270,7 +270,7 @@ describe("an edit", () => {
   });
 
   test("`e` and `n` open the form from every view", async () => {
-    const loaded = await ticketsProject(spread(2, ["Backlog", "Todo"]));
+    const loaded = await ticketsProject(spread(2, ["Backlog", "To do"]));
     const form = await mountForm(loaded);
     for (const view of ["1", "2", "3"]) {
       await form.press(view);
@@ -288,7 +288,7 @@ describe("an edit", () => {
   });
 
   test("a ticket deleted elsewhere keeps the form and its values; the save says why", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const id = loaded.ids[0] ?? -1;
     const form = await editForm(loaded, id);
     await form.type(" typed");
@@ -319,7 +319,7 @@ async function conflicted(
   outside: (loaded: LoadedApp, id: number) => Promise<unknown> = (loaded, id) =>
     runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]),
 ) {
-  const loaded = await ticketsProject(spread(1, ["Todo"]));
+  const loaded = await ticketsProject(spread(1, ["To do"]));
   const id = loaded.ids[0] ?? -1;
   const form = await editForm(loaded, id);
   for (let i = 0; i < 4; i++) await form.tab();
@@ -423,7 +423,7 @@ describe("after the conflict dialog", () => {
 
 describe("messages under the fields", () => {
   test("a refused blank title does not come back when a later save meets a conflict or a deleted ticket", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const id = loaded.ids[0] ?? -1;
     const form = await editForm(loaded, id);
     await form.clear();
@@ -468,14 +468,14 @@ describe("messages under the fields", () => {
 
 describe("escape", () => {
   test("on an unchanged form it closes", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const form = await editForm(loaded, loaded.ids[0] ?? -1);
     await form.pressEscape();
     expect(topKind(loaded)).toBe("tickets");
   });
 
   test("on a changed form it asks; keep editing goes back with focus where it was", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Draft");

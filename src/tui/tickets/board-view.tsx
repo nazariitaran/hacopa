@@ -35,6 +35,8 @@ import type { TicketViewProps } from "./view.ts";
 const EMPTY_COLUMN = "No tickets";
 /** The root frame's border on each side and its left padding. */
 const SHELL_SIDES = 3;
+/** The root frame's borders, header, notice line and footer, and the Tickets page's view tabs. */
+const SHELL_ROWS = 6;
 
 /** Where the cursor is: a column, and a card in it or none. */
 interface Cursor {
@@ -119,14 +121,15 @@ export function BoardView(props: TicketViewProps) {
   const cursor = boardCursor(board, props, parkedAt);
   useShownTicket(() => cursor.id);
 
-  // The body's size is read from its last layout. Before the first one the width is the screen's
-  // less the shell's border and padding, which a wrong guess costs one more frame, and no height.
+  // The body's size is read from its last layout. Before the first one it is the screen's less the
+  // shell's and the page's rows around it, which a wrong guess costs one more frame.
   const body = useRef<BoxRenderable | null>(null);
   const [, relayout] = useReducer((count: number) => count + 1, 0);
   const layoutTall = useCallback(() => cardsTall((body.current?.height ?? 0) - COLUMN_CHROME), []);
   const laidOut = body.current !== null && body.current.width > 0 ? body.current : undefined;
   const width = laidOut?.width ?? Math.max(0, screenWidth - SHELL_SIDES);
-  const tall = layoutTall();
+  const tall =
+    laidOut === undefined ? cardsTall(screenHeight - SHELL_ROWS - COLUMN_CHROME) : layoutTall();
   const shown = columnsShown(width, columns.length);
   const sideways = shown < columns.length;
 
@@ -153,7 +156,16 @@ export function BoardView(props: TicketViewProps) {
     return group === undefined ? 0 : (tops.get(group.status.id) ?? 0);
   };
 
-  const latest = useLatest({ props, board, cursor, parked, shown, topOf, scroll: { left, tops } });
+  const latest = useLatest({
+    props,
+    board,
+    cursor,
+    parked,
+    shown,
+    tall,
+    topOf,
+    scroll: { left, tops },
+  });
 
   const control = useMemo<BoardControl>(
     () => ({
@@ -239,18 +251,25 @@ export function BoardView(props: TicketViewProps) {
     [layoutTall, scrollSideways],
   );
 
-  // A new width redraws when it changes the columns that fit. A new height keeps every column's
-  // first card within it, so a taller board has no blank rows, and scrolls the cursor's column to
-  // show its card.
+  // A new width redraws when it changes the columns that fit. A new height redraws when it changes
+  // the whole cards that fit, keeps every column's first card within it, so a taller board has no
+  // blank rows, and scrolls the cursor's column to show its card.
   const onSize = useCallback(
     function (this: BoxRenderable) {
       if (this.width <= 0 || this.height <= 0) return;
-      const { board: now, cursor: at, shown: fits, scroll: drawn } = latest.current;
+      const {
+        board: now,
+        cursor: at,
+        shown: fits,
+        tall: drawnTall,
+        scroll: drawn,
+      } = latest.current;
       if (columnsShown(this.width, now.columns.length) !== fits) {
         relayout();
         return;
       }
       const height = cardsTall(this.height - COLUMN_CHROME);
+      if (height !== drawnTall) relayout();
       const group = now.columns[at.column];
       const fitted = (from: ReadonlyMap<number, number>) => {
         const clamped = clampTops(from, now.columns, height);
@@ -271,9 +290,9 @@ export function BoardView(props: TicketViewProps) {
   const lit = focused;
   const cursorBackground = lit ? colours.selection : colours.surface;
   const cursorBorder = lit ? colours.focus : colours.mutedText;
-  // Cards past the column's bottom are clipped, so a screen's height of them is always enough, and
-  // a taller screen draws more before the board is laid out again.
-  const most = Math.ceil(screenHeight / (CARD_HEIGHT + CARD_GAP));
+  // Once laid out, a column draws only the whole cards that fit, so no part card shows at its
+  // bottom. Before that a screen's height of them, clipped, is always enough.
+  const most = tall ?? Math.ceil(screenHeight / (CARD_HEIGHT + CARD_GAP));
 
   const card = (ticket: TicketRecord, here: boolean): ReactNode => {
     const tags = ticket.tags.map((tag) => `#${tag}`).join(" ");

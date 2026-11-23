@@ -31,8 +31,8 @@ import {
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-/** Six tickets: Backlog, Todo, In progress, Done, Won't do, then Backlog again. */
-const MIXED = spread(6, ["Backlog", ...BOARD_STATUSES]);
+/** Six tickets: Backlog, To do, In progress, Done, Done, then Backlog again. */
+const MIXED = spread(6, ["Backlog", ...BOARD_STATUSES, "Done"]);
 
 /** The row of the view's list that the cursor is on. */
 function cursorRow(frame: string): string {
@@ -286,7 +286,7 @@ describe("the selection", () => {
   });
 
   test("a view whose list holds no ticket at or after the selection puts its cursor on its last", async () => {
-    const loaded = await ticketsProject(spread(3, ["Todo", "Done", "Backlog"]));
+    const loaded = await ticketsProject(spread(3, ["To do", "Done", "Backlog"]));
     const { app, ids } = loaded;
     const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
@@ -296,7 +296,7 @@ describe("the selection", () => {
   });
 
   test("another process deletes the only ticket: after a refresh nothing is selected or opens", async () => {
-    const loaded = await ticketsProject(spread(1, ["Todo"]));
+    const loaded = await ticketsProject(spread(1, ["To do"]));
     const { app, ids } = loaded;
     const { enter, refresh } = await mountTickets(mount, loaded, { view: "table" });
     await enter();
@@ -343,7 +343,7 @@ describe("open", () => {
   });
 
   test("a view with no tickets has nothing to open: enter does nothing, and help and the palette leave it out", async () => {
-    const loaded = await ticketsProject(spread(2, ["Todo"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]));
     const { app } = loaded;
     const { enter, press, pressEscape, setup } = await mountTickets(mount, loaded, {
       view: "backlog",

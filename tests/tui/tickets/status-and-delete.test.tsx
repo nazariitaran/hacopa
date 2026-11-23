@@ -4,7 +4,7 @@ import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { BACKLOG_EMPTY } from "../../../src/tui/tickets/backlog-view.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
-import { focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   boardCursor,
   cliJson,
@@ -22,7 +22,7 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 /** The default statuses, in order: the picker lists them so. */
-const STATUSES = ["Backlog", "Todo", "In progress", "Done", "Won't do"];
+const STATUSES = ["Backlog", "To do", "In progress", "Done"];
 
 async function cliTicket(loaded: LoadedApp, id: number): Promise<TicketRecord> {
   return (await cliJson(loaded, ["ticket", "show", String(id)])) as TicketRecord;
@@ -65,12 +65,12 @@ async function ticketsPage(
 
 describe("change status", () => {
   test("on the board: the ticket is in its new column, still under the cursor, and the CLI agrees", async () => {
-    const page = await ticketsPage(spread(3, ["Todo"]));
+    const page = await ticketsPage(spread(3, ["To do"]));
     const { ids, arrow, changeStatus } = page;
     const [first = -1, id = -1, third = -1] = ids;
     await arrow("down");
     const frame = await changeStatus(id, "In progress");
-    expect(columnsOf(frame, ["Todo", "In progress"])).toEqual([[first, third], [id]]);
+    expect(columnsOf(frame, ["To do", "In progress"])).toEqual([[first, third], [id]]);
     expect(boardCursor(page.setup)).toBe(id);
     expect(selectedId(page.app)).toBe(id);
     expect((await cliTicket(page, id)).status).toBe("In progress");
@@ -78,7 +78,7 @@ describe("change status", () => {
   });
 
   test("on the table sorted by status: the row moves with its new status, the cursor on it, and the CLI agrees", async () => {
-    const page = await ticketsPage(spread(3, ["Todo"]), { view: "table" });
+    const page = await ticketsPage(spread(3, ["To do"]), { view: "table" });
     const { ids, press, changeStatus, app } = page;
     const id = ids[0] ?? -1;
     // From rank order, `o` sorts by id, then title, then status.
@@ -98,20 +98,20 @@ describe("change status", () => {
   });
 
   test("on the backlog: the ticket leaves the list, the next one is selected, and the CLI agrees", async () => {
-    const page = await ticketsPage(spread(4, ["Backlog", "Todo", "Backlog", "Backlog"]), {
+    const page = await ticketsPage(spread(4, ["Backlog", "To do", "Backlog", "Backlog"]), {
       view: "backlog",
     });
     const { ids, changeStatus, app } = page;
     const [first = -1, , third = -1] = ids;
-    const frame = await changeStatus(first, "Todo");
+    const frame = await changeStatus(first, "To do");
     expect(frame).not.toContain("Ticket 1 ");
     expect(selectedId(app)).toBe(third);
     expect(lineWith(frame, "›")).toContain("Ticket 3");
-    expect((await cliTicket(page, first)).status).toBe("Todo");
+    expect((await cliTicket(page, first)).status).toBe("To do");
   });
 
   test("on the backlog: the last ticket hands the selection to the previous one, the only one to none", async () => {
-    const page = await ticketsPage(spread(3, ["Backlog", "Todo", "Backlog"]), {
+    const page = await ticketsPage(spread(3, ["Backlog", "To do", "Backlog"]), {
       view: "backlog",
     });
     const { ids, arrow, changeStatus, app } = page;
@@ -119,21 +119,21 @@ describe("change status", () => {
     await arrow("down");
     await changeStatus(third, "Done");
     expect(selectedId(app)).toBe(first);
-    const frame = await changeStatus(first, "Todo");
+    const frame = await changeStatus(first, "To do");
     expect(selectedId(app)).toBeNull();
     expect(frame).toContain(BACKLOG_EMPTY);
   });
 
   test("on the detail: the detail shows the new status and stays open, and the CLI agrees", async () => {
-    const page = await ticketsPage(spread(2, ["Todo"]), { view: "table" });
+    const page = await ticketsPage(spread(2, ["To do"]), { view: "table" });
     const { ids, enter, changeStatus, app } = page;
     const id = ids[0] ?? -1;
     await enter();
     expect(app.getState().screens.at(-1)?.ticketId).toBe(id);
-    const frame = await changeStatus(id, "Won't do");
+    const frame = await changeStatus(id, "Done");
     expect(app.getState().screens.at(-1)?.ticketId).toBe(id);
-    expect(frame).toContain("Won't do");
-    expect((await cliTicket(page, id)).status).toBe("Won't do");
+    expect(frame).toContain("● Done");
+    expect((await cliTicket(page, id)).status).toBe("Done");
   });
 
   test("the picker lists the statuses in order, each with its icon, the current one marked", async () => {
@@ -150,7 +150,7 @@ describe("change status", () => {
   });
 
   test("cancelling the picker, or choosing the current status, leaves the database file as it was", async () => {
-    const page = await ticketsPage(spread(2, ["Todo"]));
+    const page = await ticketsPage(spread(2, ["To do"]));
     const path = page.fixture.databasePath;
     const hash = databaseHash(path);
     await page.press("s");
@@ -160,15 +160,15 @@ describe("change status", () => {
     await page.enter();
     await step(page.setup, () => page.app.actions.refresh());
     expect(databaseHash(path)).toBe(hash);
-    expect(page.held(page.ids[0] ?? -1)?.status).toBe("Todo");
+    expect(page.held(page.ids[0] ?? -1)?.status).toBe("To do");
   });
 });
 
 describe("delete", () => {
   // Ids start at 1 in a new project, so a ticket can name an earlier one.
   const WITH_DEPENDENTS: readonly NewTicket[] = [
-    { title: "Fix the login", status: "Todo" },
-    { title: "Ship the release", status: "Todo", dependsOn: [1] },
+    { title: "Fix the login", status: "To do" },
+    { title: "Ship the release", status: "To do", dependsOn: [1] },
     { title: "Unrelated", status: "Done" },
     { title: "Write the notes", status: "Backlog", dependsOn: [1, 3] },
   ];
@@ -214,33 +214,36 @@ describe("delete", () => {
       title: `Dependent ${index + 1} ${"with a long title ".repeat(4)}`,
       dependsOn: [1],
     }));
-    const page = await ticketsPage([{ title: "Shared", status: "Todo" }, ...dependents], {
+    const page = await ticketsPage([{ title: "Shared", status: "To do" }, ...dependents], {
       height: 50,
     });
-    const dialog = await page.pressDelete();
-    // The board's cards show beside the dialog inside their panels' borders, so the dialog's own
-    // lines start at a border with a space before it.
-    expect(lineWith(dialog, " │ #2 Dependent 1")).toContain("with a long …");
-    expect(dialog).toContain(" │ #9 Dependent 8");
-    expect(dialog).not.toContain(" │ #10 Dependent 9");
-    expect(dialog).toContain(" │ and 2 more");
+    const frame = await page.pressDelete();
+    // The board's cards show around the dialog, so its own lines are read from its left border on.
+    const left = columnOf(lineWith(frame, "┌─Delete ticket"), "┌─Delete ticket");
+    const dialog = lines(frame)
+      .map((line) => [...line].slice(left).join(""))
+      .join("\n");
+    expect(lineWith(dialog, "│ #2 Dependent 1")).toContain("with a long …");
+    expect(dialog).toContain("│ #9 Dependent 8");
+    expect(dialog).not.toContain("│ #10 Dependent 9");
+    expect(dialog).toContain("│ and 2 more");
   });
 
   test("the only ticket of a column on the board: the next card is selected", async () => {
-    const page = await ticketsPage(spread(3, ["Todo", "In progress", "Done"]));
+    const page = await ticketsPage(spread(3, ["To do", "In progress", "Done"]));
     const { ids, arrow, pressDelete, confirmDelete, app } = page;
     const [first = -1, only = -1, last = -1] = ids;
     await arrow("right");
     expect(selectedId(app)).toBe(only);
     await pressDelete();
     const frame = await confirmDelete();
-    expect(columnsOf(frame, ["Todo", "In progress", "Done"])).toEqual([[first], [], [last]]);
+    expect(columnsOf(frame, ["To do", "In progress", "Done"])).toEqual([[first], [], [last]]);
     expect(selectedId(app)).toBe(last);
     expect(boardCursor(page.setup)).toBe(last);
   });
 
   test("the only ticket of the board: no ticket is selected", async () => {
-    const page = await ticketsPage(spread(1, ["Todo"]));
+    const page = await ticketsPage(spread(1, ["To do"]));
     await page.pressDelete();
     await page.confirmDelete();
     expect(selectedId(page.app)).toBeNull();
@@ -254,7 +257,7 @@ describe("delete", () => {
   test.each(["board", "table", "backlog"] as const)(
     "from the %s view, the delete key and backspace each delete the ticket under the cursor",
     async (view) => {
-      const page = await ticketsPage(spread(4, ["Backlog", "Todo"]), { view });
+      const page = await ticketsPage(spread(4, ["Backlog", "To do"]), { view });
       const { pressDelete, confirmDelete, app } = page;
       const [first, second] = FIRST_TWO[view];
       expect(await pressDelete()).toContain(`Delete ticket ${first},`);
@@ -284,7 +287,7 @@ describe("delete", () => {
   });
 
   test("in the table's filter field, s and backspace are typed, not commands", async () => {
-    const page = await ticketsPage(spread(2, ["Todo"]), { view: "table" });
+    const page = await ticketsPage(spread(2, ["To do"]), { view: "table" });
     await page.press("/");
     await page.press("s");
     const frame = await page.pressDelete("BACKSPACE");
@@ -294,14 +297,14 @@ describe("delete", () => {
   });
 
   test("help on a view lists both commands with their keys", async () => {
-    const page = await ticketsPage(spread(1, ["Todo"]), { height: 60 });
+    const page = await ticketsPage(spread(1, ["To do"]), { height: 60 });
     const help = await page.press("?");
     expect(lineWith(help, "Change status")).toContain("s");
     expect(lineWith(help, "Delete ticket")).toContain("delete, backspace");
   });
 
   test("with no ticket under the cursor neither command opens a dialog, and help lists neither", async () => {
-    const page = await ticketsPage(spread(1, ["Todo"]), { view: "backlog", height: 60 });
+    const page = await ticketsPage(spread(1, ["To do"]), { view: "backlog", height: 60 });
     await page.press("s");
     await page.pressDelete();
     expect(page.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);

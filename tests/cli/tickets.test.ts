@@ -38,7 +38,7 @@ describe("the JSON contract", () => {
       ,
         "etag": "<etag>",
         "id": 1,
-        "status": "Todo",
+        "status": "To do",
         "tags": [
           "cli",
         ],
@@ -59,7 +59,7 @@ describe("the JSON contract", () => {
     expect(
       shown.replace(ISO, "<time>").replace(/"etag":"[A-Za-z0-9]{6}"/, '"etag":"<etag>"'),
     ).toMatchInlineSnapshot(`
-      "{"id":1,"title":"First","description":"Body\\nline 2","status":"Todo","category":"unstarted","tags":["cli"],"assignee":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>"}
+      "{"id":1,"title":"First","description":"Body\\nline 2","status":"To do","category":"unstarted","tags":["cli"],"assignee":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>"}
       "
     `);
     expect(stable(ok(await run(["ticket", "list", "--json"], place)))).toMatchInlineSnapshot(`
@@ -75,7 +75,7 @@ describe("the JSON contract", () => {
       ,
           "etag": "<etag>",
           "id": 1,
-          "status": "Todo",
+          "status": "To do",
           "tags": [
             "cli",
           ],
@@ -90,7 +90,7 @@ describe("the JSON contract", () => {
           "description": null,
           "etag": "<etag>",
           "id": 2,
-          "status": "Todo",
+          "status": "To do",
           "tags": [
             "b",
           ],
@@ -128,7 +128,7 @@ describe("the JSON contract", () => {
       ,
         "etag": "<etag>",
         "id": 1,
-        "status": "Todo",
+        "status": "To do",
         "tags": [
           "docs",
         ],
@@ -149,7 +149,7 @@ describe("the JSON contract", () => {
           "description": null,
           "etag": "<etag>",
           "id": 2,
-          "status": "Todo",
+          "status": "To do",
           "tags": [
             "b",
           ],
@@ -210,7 +210,7 @@ describe("the JSON contract", () => {
       );
     expect(await ids("--tag", "cli")).toEqual([1]);
     expect(await ids("--assignee", "ADA")).toEqual([1]);
-    expect(await ids("--status", "todo")).toEqual([1, 2]);
+    expect(await ids("--status", "to do")).toEqual([1, 2]);
     expect(await ids("--category", "started")).toEqual([]);
     expect(await ids("--tag", "none")).toEqual([]);
   });
@@ -266,7 +266,7 @@ describe("status, dependencies and moves", () => {
     const none = ok(
       await run(["ticket", "create", "--title", "F", "--depends-on", "", "--json"], place),
     );
-    expect(none).toMatchObject({ status: "Todo", dependsOn: [] });
+    expect(none).toMatchObject({ status: "To do", dependsOn: [] });
   });
 
   test("update --depends-on 2,3, then 2 --depends-on 1 is a cycle with its path", async () => {
@@ -392,7 +392,7 @@ describe("status, dependencies and moves", () => {
         "description": null,
         "etag": "<etag>",
         "id": 3,
-        "status": "Todo",
+        "status": "To do",
         "tags": [],
         "title": "Third",
         "updated": "<time>",
@@ -414,7 +414,7 @@ describe("status, dependencies and moves", () => {
     const moved = await run(["ticket", "move", "3", "--top"], place);
     expect(stableText(moved.stdout)).toMatchInlineSnapshot(`
       "ticket 3: Third
-      status    Todo (unstarted)
+      status    To do (unstarted)
       tags      -
       assignee  -
       depends   -
@@ -436,7 +436,7 @@ describe("human-readable output", () => {
     );
     expect(stableText(created.stdout)).toMatchInlineSnapshot(`
       "ticket 1: First
-      status    Todo (unstarted)
+      status    To do (unstarted)
       tags      cli
       assignee  -
       depends   -
@@ -455,7 +455,7 @@ describe("human-readable output", () => {
     db.close();
     expect(stableText((await run(["ticket", "show", "2"], place)).stdout)).toMatchInlineSnapshot(`
       "ticket 2: Second
-      status    Todo (unstarted)
+      status    To do (unstarted)
       tags      a, b
       assignee  -
       depends   1
@@ -465,15 +465,15 @@ describe("human-readable output", () => {
       "
     `);
     expect((await run(["ticket", "list"], place)).stdout).toMatchInlineSnapshot(`
-      "1  Todo  First  [cli]
-      2  Todo  Second  [a, b]
-      3  Todo  Third  @ada
+      "1  To do  First  [cli]
+      2  To do  Second  [a, b]
+      3  To do  Third  @ada
       "
     `);
     const updated = await run(["ticket", "update", "3", "--assignee", ""], place);
     expect(stableText(updated.stdout)).toMatchInlineSnapshot(`
       "ticket 3: Third
-      status    Todo (unstarted)
+      status    To do (unstarted)
       tags      -
       assignee  -
       depends   1
@@ -834,7 +834,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: --status given twice",
-    argv: () => ["ticket", "update", "1", "--status", "Done", "--status", "Todo"],
+    argv: () => ["ticket", "update", "1", "--status", "Done", "--status", "To do"],
     code: "usage",
     flag: "--status",
   },
@@ -1024,7 +1024,7 @@ describe("every error path", () => {
   test("leave the tickets as they were", async () => {
     const tickets = ok(await run(["ticket", "list", "--json"], project));
     expect(tickets).toMatchObject([
-      { id: 1, title: "Kept", status: "Todo", dependsOn: [], etag },
+      { id: 1, title: "Kept", status: "To do", dependsOn: [], etag },
       { id: 2, title: "Second", dependsOn: [1] },
     ]);
   });

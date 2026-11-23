@@ -56,7 +56,7 @@ test("on the 4,000-ticket fixture the board draws its first frame and moves its 
     await act(async () => show(true));
     await setup.renderOnce();
     firstFrames.push(performance.now() - started);
-    expect(setup.captureCharFrame()).toContain("○ TODO");
+    expect(setup.captureCharFrame()).toContain("○ TO DO");
     await step(setup, () => show(false));
   }
 

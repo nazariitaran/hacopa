@@ -314,7 +314,7 @@ describe("the schema", () => {
   const count = (db: Database, table: string): unknown =>
     db.query(`SELECT count(*) AS n FROM ${table}`).get();
 
-  test("a new project holds its id and name as settings, the five statuses, and nothing else", async () => {
+  test("a new project holds its id and name as settings, the four statuses, and nothing else", async () => {
     const project = newProject("demo");
     await (await createProjectDatabase(project)).close();
     const db = await openDatabaseFile(projectDatabasePath(project.id));
@@ -328,10 +328,9 @@ describe("the schema", () => {
         .all(),
     ).toEqual([
       { id: 1, name: "Backlog", category: "backlog", position: 0, is_fixed: 1, is_starting: 0 },
-      { id: 2, name: "Todo", category: "unstarted", position: 1, is_fixed: 0, is_starting: 1 },
+      { id: 2, name: "To do", category: "unstarted", position: 1, is_fixed: 0, is_starting: 1 },
       { id: 3, name: "In progress", category: "started", position: 2, is_fixed: 0, is_starting: 0 },
       { id: 4, name: "Done", category: "complete", position: 3, is_fixed: 0, is_starting: 0 },
-      { id: 5, name: "Won't do", category: "complete", position: 4, is_fixed: 0, is_starting: 0 },
     ]);
     for (const table of ["ticket", "tag", "ticket_tag", "ticket_dependency"]) {
       expect(count(db, table)).toEqual({ n: 0 });
@@ -349,7 +348,7 @@ describe("the schema", () => {
 
   test("status names are unique ignoring case", async () => {
     await withDatabase((db) => {
-      expect(() => addStatus(db, "TODO")).toThrow("UNIQUE");
+      expect(() => addStatus(db, "TO DO")).toThrow("UNIQUE");
     });
   });
 
@@ -372,7 +371,7 @@ describe("the schema", () => {
 
   test("ticket ids are never reused after a delete", async () => {
     await withDatabase((db) => {
-      const status = statusId(db, "Todo");
+      const status = statusId(db, "To do");
       const ids = ["a", "b", "c"].map((rank) => addTicket(db, status, rank));
       expect(ids).toEqual([1, 2, 3]);
       db.run("DELETE FROM ticket WHERE id = 3");
@@ -382,7 +381,7 @@ describe("the schema", () => {
 
   test("ranks are unique, and a description may be empty", async () => {
     await withDatabase((db) => {
-      const status = statusId(db, "Todo");
+      const status = statusId(db, "To do");
       const id = addTicket(db, status, "a");
       expect(() => addTicket(db, status, "a")).toThrow("UNIQUE");
       expect(db.query("SELECT description FROM ticket WHERE id = ?").get(id)).toEqual({
@@ -393,7 +392,7 @@ describe("the schema", () => {
 
   test("a tag name is unique ignoring case, and a ticket holds a tag once", async () => {
     await withDatabase((db) => {
-      const ticket = addTicket(db, statusId(db, "Todo"), "a");
+      const ticket = addTicket(db, statusId(db, "To do"), "a");
       addTag(db, ticket, "cli");
       expect(() => db.run("INSERT INTO tag (name) VALUES ('CLI')")).toThrow("UNIQUE");
       expect(() =>
@@ -404,7 +403,7 @@ describe("the schema", () => {
 
   test("renaming a tag changes one row and every ticket shows the new name", async () => {
     await withDatabase((db) => {
-      const status = statusId(db, "Todo");
+      const status = statusId(db, "To do");
       const tickets = ["a", "b", "c"].map((rank) => addTicket(db, status, rank));
       for (const ticket of tickets) addTag(db, ticket, "cli");
       expect(db.run("UPDATE tag SET name = 'command-line' WHERE name = 'cli'").changes).toBe(1);
@@ -419,14 +418,14 @@ describe("the schema", () => {
 
   test("a tag that tickets use cannot be deleted", async () => {
     await withDatabase((db) => {
-      addTag(db, addTicket(db, statusId(db, "Todo"), "a"), "cli");
+      addTag(db, addTicket(db, statusId(db, "To do"), "a"), "cli");
       expect(() => db.run("DELETE FROM tag")).toThrow("FOREIGN KEY");
     });
   });
 
   test("deleting a ticket removes its tags and every dependency on it", async () => {
     await withDatabase((db) => {
-      const status = statusId(db, "Todo");
+      const status = statusId(db, "To do");
       const one = addTicket(db, status, "a");
       const two = addTicket(db, status, "b");
       const three = addTicket(db, status, "c");
@@ -447,7 +446,7 @@ describe("the schema", () => {
 
   test("a dependency names an existing ticket", async () => {
     await withDatabase((db) => {
-      const ticket = addTicket(db, statusId(db, "Todo"), "a");
+      const ticket = addTicket(db, statusId(db, "To do"), "a");
       expect(() => db.run("INSERT INTO ticket_dependency VALUES (?, 99)", [ticket])).toThrow(
         "FOREIGN KEY",
       );
@@ -496,7 +495,7 @@ describe("removing a status", () => {
       const staying = ticketIn("Done", "b");
 
       const now = Date.UTC(2026, 10, 22);
-      const removal = await store.removeStatus("In progress", now, "Todo");
+      const removal = await store.removeStatus("In progress", now, "To do");
       expect(removal.movedTicketIds).toEqual(moving);
       const rows = db
         .query<{ id: number; status_id: number; etag: string; updated: number }, []>(
@@ -504,7 +503,7 @@ describe("removing a status", () => {
         )
         .all();
       expect(rows.map((row) => [row.id, row.status_id])).toEqual([
-        ...moving.map((ticket) => [ticket, id("Todo")]),
+        ...moving.map((ticket) => [ticket, id("To do")]),
         [staying, id("Done")],
       ]);
       for (const row of rows.slice(0, 2)) {

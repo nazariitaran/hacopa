@@ -10,7 +10,7 @@ import { TICKET_TABLE_START } from "../../../src/tui/state/ticket-table.ts";
 
 const STATUSES: readonly StatusRecord[] = [
   ["Backlog", "backlog"],
-  ["Todo", "unstarted"],
+  ["To do", "unstarted"],
   ["In progress", "started"],
   ["Done", "complete"],
 ].map(([name, category], position) => ({
@@ -18,7 +18,7 @@ const STATUSES: readonly StatusRecord[] = [
   name: name ?? "",
   category: category as StatusCategory,
   position,
-  isStarting: name === "Todo",
+  isStarting: name === "To do",
   isFixed: name === "Backlog",
 }));
 
@@ -55,11 +55,11 @@ function without(tickets: readonly TicketRecord[], id: number): ShownTickets {
 // Rank order is not id order.
 const TICKETS: readonly TicketRecord[] = [
   ticket(5, "Backlog"),
-  ticket(2, "Todo"),
+  ticket(2, "To do"),
   ticket(7, "Backlog"),
   ticket(1, "Done"),
   ticket(4, "Backlog"),
-  ticket(3, "Todo"),
+  ticket(3, "To do"),
 ];
 
 const ids = (tickets: readonly TicketRecord[]) => tickets.map((each) => each.id);
@@ -91,26 +91,26 @@ describe("selectionAfterChange", () => {
   });
 
   test("a ticket that leaves the backlog hands the selection to the next one in the backlog", () => {
-    expect(change("backlog", withStatus(TICKETS, 5, "Todo"), 5)).toBe(7);
+    expect(change("backlog", withStatus(TICKETS, 5, "To do"), 5)).toBe(7);
     expect(change("backlog", withStatus(TICKETS, 7, "Done"), 7)).toBe(4);
   });
 
   test("the last one hands it to the previous one, and the only one to none", () => {
-    expect(change("backlog", withStatus(TICKETS, 4, "Todo"), 4)).toBe(7);
-    const one = [ticket(5, "Backlog"), ticket(2, "Todo")];
+    expect(change("backlog", withStatus(TICKETS, 4, "To do"), 4)).toBe(7);
+    const one = [ticket(5, "Backlog"), ticket(2, "To do")];
     expect(
       selectionAfterChange(
         "backlog",
         TICKET_TABLE_START,
         shown(one),
-        withStatus(one, 5, "Todo"),
+        withStatus(one, 5, "To do"),
         5,
       ),
     ).toBeNull();
   });
 
   test("on the board, next means the next card as the columns read, not in rank order", () => {
-    // 3 is the last Todo card; the next card is the first of Done, 1.
+    // 3 is the last To do card; the next card is the first of Done, 1.
     expect(change("board", without(TICKETS, 3), 3)).toBe(1);
     expect(change("board", withStatus(TICKETS, 3, "Backlog"), 3)).toBe(1);
     // 1 is the last card of the board, so the previous one takes it.
@@ -128,7 +128,7 @@ describe("selectionAfterChange", () => {
   });
 
   test("with every ticket gone, none", () => {
-    const one = [ticket(5, "Todo")];
+    const one = [ticket(5, "To do")];
     expect(selectionAfterChange("board", TICKET_TABLE_START, shown(one), shown([]), 5)).toBeNull();
   });
 });

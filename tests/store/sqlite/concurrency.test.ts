@@ -99,7 +99,7 @@ describe("several processes at once", () => {
     await (await createProjectDatabase(reference)).close();
     const expected = schemaOf(projectDatabasePath(reference.id));
     expect(expected.version).toEqual({ user_version: SCHEMA_VERSION });
-    expect(expected.statuses).toEqual({ n: 5 });
+    expect(expected.statuses).toEqual({ n: 4 });
 
     const creators = Array.from({ length: PROCESSES }, () => start(["create"]));
     for (let round = 0; round < 50; round++) {
@@ -271,9 +271,9 @@ describe("several processes at once", () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
     try {
-      const renamer = start(["rename", projectDatabasePath(project.id), "Todo", "Next", "300"]);
+      const renamer = start(["rename", projectDatabasePath(project.id), "To do", "Next", "300"]);
       expect(await renamer.receive()).toBe("held");
-      // A lookup made before the write lock was taken would still see "Todo" and miss "Next".
+      // A lookup made before the write lock was taken would still see "To do" and miss "Next".
       expect((await store.renameStatus("Next", "Later")).name).toBe("Later");
       expect(await renamer.receive()).toBe("ok");
       expect((await store.listStatuses()).map((s) => s.name)).toContain("Later");

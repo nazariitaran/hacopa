@@ -227,9 +227,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   category, an etag's format, a non-empty name) are in `src/core`.
 - The project's own id and name and its settings are rows of the `setting` table, under the keys in
   `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
-- A new project's statuses are `DEFAULT_STATUSES` in `src/core/status.ts`, inserted in the
-  transaction that creates the database. Status positions are always 0 to n - 1: a move or a removal
-  renumbers them.
+- A new project's statuses are `DEFAULT_STATUSES` in `src/core/status.ts`: Backlog (fixed), To do
+  (the starting status), In progress and Done, inserted in the transaction that creates the database.
+  Status positions are always 0 to n - 1: a move or a removal renumbers them.
 - A write that names a thing (a status, a move target) looks the name up inside its own write
   transaction, never from an earlier read, so a rename by another process cannot redirect it.
 - Names (projects, statuses, tags) and the assignee filter ignore case. Every such match is made in
@@ -1025,9 +1025,10 @@ bump, run `bun test tests/opentui` and update the notes.
 - Tests: `tests/tui/state/tickets.test.ts` runs the selectors with no renderer, on records of its own
   and on the 4,000-ticket fixture; `tickets-load-speed.test.ts` times `load()` of the fixture with
   2,000 dependencies into a new state, within 50 ms, the median of 100 runs.
-  `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets)` (a project
-  `demo` holding exactly the tickets given, created through the service in rank order, loaded into
-  a state), `spread(count, statuses)`, `mountTickets()` (the app over the Tickets page on a view,
+  `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets, statuses?)`
+  (a project `demo` holding exactly the tickets given, created through the service in rank order,
+  after any statuses given, such as `WONT_DO`, loaded into a state), `spread(count, statuses)`,
+  `mountTickets()` (the app over the Tickets page on a view,
   with key, click and refresh helpers, and a screen set of the test's own), `selectedId()`, `selectedTicket()`, `viewOf()`,
   `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
   `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.
@@ -1079,13 +1080,14 @@ bump, run `bun test tests/opentui` and update the notes.
   `moreLeft` or `moreRight` from the icons where columns are hidden, and the board scrolls sideways
   as little as it takes to keep the cursor's column in view, after a move, a refresh that moves its
   status, or a width that fits another number of columns. The width and height are read from the
-  board's last layout; before the first one the width is the screen's less the root frame's border
-  and padding. A new width redraws only when it changes how many columns fit; a new height keeps
-  every column's first card within it, so a taller board shows no blank rows, and scrolls the
-  cursor's column to show its card.
-- Only the columns and the cards on screen are drawn: from each column's first card shown, at
-  most the screen's height of cards, the rest clipped. The cards that fit are counted whole, from
-  the column's height less its borders and header (`COLUMN_CHROME`). Each column scrolls on its own; a cursor
+  board's last layout; before the first one they are the screen's less the root frame's border
+  and padding, and less its rows and the page's view tabs. A new width redraws only when it changes
+  how many columns fit, and a new height when it changes how many whole cards fit; a new height
+  also keeps every column's first card within it, so a taller board shows no blank rows, and
+  scrolls the cursor's column to show its card.
+- Only the columns and the cards on screen are drawn: from each column's first card shown, the
+  whole cards that fit, counted from the column's height less its borders and header
+  (`COLUMN_CHROME`), so no part card shows at a column's bottom. Each column scrolls on its own; a cursor
   move scrolls its column as little as it takes, and the wheel scrolls the column under it and
   leaves the cursor. A sideways wheel, or a click on a side mark, scrolls the columns. Each
   column's first card is stored clamped to its cards, so a column that shrinks and grows again
@@ -1107,7 +1109,7 @@ bump, run `bun test tests/opentui` and update the notes.
 - Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
   `onOpen`; a click on an empty column puts the cursor there.
 - Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
-  (`columnsOf()` in `helpers.tsx`), the cursor from its tint (`boardCursor()`, `parkedCell()`),
+  (`columnsOf()` in `helpers.tsx`, an id only on a card's title row), the cursor from its tint (`boardCursor()`, `parkedCell()`),
   and resizes as the app sees it, React first, then the layout (`resize()`); it holds the board's
   text at 80 and 120 columns;
   `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture, each over a

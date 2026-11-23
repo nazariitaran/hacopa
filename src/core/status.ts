@@ -42,10 +42,9 @@ export interface NewStatus {
 /** The statuses of a new project, in order. */
 export const DEFAULT_STATUSES: readonly NewStatus[] = [
   { name: "Backlog", category: "backlog", isStarting: false, isFixed: true },
-  { name: "Todo", category: "unstarted", isStarting: true, isFixed: false },
+  { name: "To do", category: "unstarted", isStarting: true, isFixed: false },
   { name: "In progress", category: "started", isStarting: false, isFixed: false },
   { name: "Done", category: "complete", isStarting: false, isFixed: false },
-  { name: "Won't do", category: "complete", isStarting: false, isFixed: false },
 ];
 
 /** Names are compared ignoring case. */
