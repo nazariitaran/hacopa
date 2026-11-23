@@ -3,6 +3,7 @@ import { layerKind } from "../commands/registry.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { Text } from "../widgets/text.tsx";
+import { DialogScreen } from "./dialogs.tsx";
 
 export interface ScreenDefinition {
   readonly title: string;
@@ -41,4 +42,5 @@ export const APP_SCREENS: ScreenSet = {
     tab: true,
     Component: () => <Placeholder title="Docs" />,
   },
+  dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
 };

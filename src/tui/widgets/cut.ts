@@ -45,3 +45,8 @@ export function fit(text: string, width: number, align: Align = "left"): string 
 export function fitTitle(title: string, width: number): string {
   return cut(oneLine(title), width - 4);
 }
+
+/** The cells the text takes on one line, as a `Line` draws it. */
+export function lineWidth(text: string): number {
+  return Bun.stringWidth(oneLine(text));
+}

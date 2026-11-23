@@ -1,0 +1,256 @@
+import type { BoxRenderable } from "@opentui/core";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCommandLayer } from "../commands/layers.tsx";
+import { useColours } from "../theme.tsx";
+import { Button } from "./button.tsx";
+import { Checkbox } from "./checkbox.tsx";
+import { FORM_LAYER, FORMS, type Step } from "./commands.ts";
+import { useControl, useLatest } from "./controls.ts";
+import { given } from "./given.ts";
+import { Select, type SelectOption } from "./select.tsx";
+import { Line } from "./text.tsx";
+import { TextArea, TextField } from "./text-field.tsx";
+
+export type FormValue = string | boolean;
+export type FormValues = Readonly<Record<string, FormValue>>;
+
+interface FieldBase {
+  /** Names the field's value in the form's values. */
+  readonly key: string;
+  readonly label: string;
+}
+
+export type FormField =
+  | (FieldBase & { readonly kind: "text"; readonly placeholder?: string })
+  | (FieldBase & {
+      readonly kind: "textarea";
+      readonly placeholder?: string;
+      readonly height?: number;
+    })
+  | (FieldBase & { readonly kind: "checkbox" })
+  | (FieldBase & {
+      readonly kind: "select";
+      readonly options: readonly SelectOption[];
+      readonly placeholder?: string;
+    });
+
+export interface FormProps {
+  readonly fields: readonly FormField[];
+  /** The caller's; the form reports each change through `onChange`. */
+  readonly values: FormValues;
+  readonly onChange: (key: string, value: FormValue) => void;
+  /**
+   * A message under each field that has one; an empty one is none. A field's message goes once the
+   * field changes, until the next submit. Messages that say something new, and the first messages
+   * given after a submit, move focus to the first field that has one.
+   */
+  readonly messages?: Readonly<Record<string, string>>;
+  /** `mod+s` in any field, `enter` in a one-line field, or the submit button. */
+  readonly onSubmit: (values: FormValues, changed: boolean) => void;
+  /** `escape`, or the cancel button. */
+  readonly onCancel: (changed: boolean) => void;
+  /** A button after the fields, when given; so is `cancelLabel`. */
+  readonly submitLabel?: string;
+  readonly cancelLabel?: string;
+  /** Whether the form holds focus at all; it gives it to one of its fields. */
+  readonly focused?: boolean;
+  /** A click on a field focuses it within the form, and asks the caller for focus. */
+  readonly onFocusRequest?: () => void;
+  readonly active?: ReactiveMatcher;
+}
+
+/** The value a field shows when the values leave it out. */
+function emptyValue(field: FormField): FormValue {
+  return field.kind === "checkbox" ? false : "";
+}
+
+/**
+ * Whether any field's value differs from the one the form was opened with; a field the values leave
+ * out has its kind's empty value.
+ */
+export function formChanged(
+  fields: readonly FormField[],
+  opened: FormValues,
+  values: FormValues,
+): boolean {
+  return fields.some(
+    (field) =>
+      (opened[field.key] ?? emptyValue(field)) !== (values[field.key] ?? emptyValue(field)),
+  );
+}
+
+type Stop = { readonly field: FormField } | { readonly button: "submit" | "cancel" };
+
+function stopsOf(props: FormProps): Stop[] {
+  const stops: Stop[] = props.fields.map((field) => ({ field }));
+  if (props.submitLabel !== undefined) stops.push({ button: "submit" });
+  if (props.cancelLabel !== undefined) stops.push({ button: "cancel" });
+  return stops;
+}
+
+const NO_MESSAGES: Readonly<Record<string, string>> = {};
+
+function messageOf(messages: Readonly<Record<string, string>>, key: string): string | undefined {
+  const message = messages[key];
+  return message === "" ? undefined : message;
+}
+
+/**
+ * Fields in order with one focused, which `tab` and `shift+tab` move, wrapping at the ends; `tab`
+ * also leaves a text area. The renderer moves no focus on a click, so a click on a field focuses it
+ * through the form's state.
+ */
+export function Form(props: FormProps) {
+  const { fields, values, messages = NO_MESSAGES, focused = true, active } = props;
+  if (fields.length === 0 && props.submitLabel === undefined && props.cancelLabel === undefined) {
+    throw new Error("a form needs a field or a button, or it could never take focus");
+  }
+  const colours = useColours();
+  const target = useRef<BoxRenderable | null>(null);
+  const [opened] = useState(values);
+  const stops = stopsOf(props);
+  const [at, setAt] = useState(0);
+  const current = Math.min(at, stops.length - 1);
+  // The fields changed since the last submit, whose messages are hidden.
+  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+
+  const latest = useLatest({ props, stops, opened });
+  // Set by a submit until the messages it brings back arrive.
+  const submitted = useRef(false);
+  const control = useMemo(
+    () => ({
+      move(step: Step) {
+        const count = latest.current.stops.length;
+        if (count > 0) setAt((from) => (Math.min(from, count - 1) + step + count) % count);
+      },
+      submit() {
+        const { props: now, opened: first } = latest.current;
+        setEdited(new Set());
+        submitted.current = true;
+        now.onSubmit(now.values, formChanged(now.fields, first, now.values));
+      },
+      cancel() {
+        const { props: now, opened: first } = latest.current;
+        now.onCancel(formChanged(now.fields, first, now.values));
+      },
+    }),
+    [latest],
+  );
+  useControl(FORMS, target, control);
+  useCommandLayer(FORM_LAYER, { target, within: true, ...given({ active }) });
+
+  // What the messages say, by field key: a caller that builds the object on every render, or a field
+  // that comes or goes, moves no focus.
+  const said = JSON.stringify(
+    Object.entries(messages)
+      .filter(([, message]) => message !== "")
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  const lastSaid = useRef("[]");
+  useLayoutEffect(() => {
+    const isNew = said !== lastSaid.current;
+    lastSaid.current = said;
+    const answersSubmit = submitted.current;
+    submitted.current = false;
+    if (!isNew && !answersSubmit) return;
+    const first = fields.findIndex((field) => messageOf(messages, field.key) !== undefined);
+    if (first >= 0) setAt(first);
+  }, [messages, said, fields]);
+
+  const focusStop = (index: number) => {
+    setAt(index);
+    latest.current.props.onFocusRequest?.();
+  };
+
+  const change = (key: string, value: FormValue) => {
+    setEdited((was) => (was.has(key) ? was : new Set([...was, key])));
+    latest.current.props.onChange(key, value);
+  };
+
+  const fieldOf = (field: FormField, isFocused: boolean, focusHere: () => void): ReactNode => {
+    const value = values[field.key];
+    const text = typeof value === "string" ? value : "";
+    const common = { focused: isFocused, onFocusRequest: focusHere, ...given({ active }) };
+    switch (field.kind) {
+      case "text":
+        return (
+          <TextField
+            {...common}
+            value={text}
+            onChange={(next) => change(field.key, next)}
+            onSubmit={() => control.submit()}
+            {...given({ placeholder: field.placeholder })}
+          />
+        );
+      case "textarea":
+        return (
+          <TextArea
+            {...common}
+            value={text}
+            onChange={(next) => change(field.key, next)}
+            {...given({ placeholder: field.placeholder, height: field.height })}
+          />
+        );
+      case "checkbox":
+        return (
+          <Checkbox
+            {...common}
+            label={field.label}
+            checked={value === true}
+            onChange={(next) => change(field.key, next)}
+          />
+        );
+      case "select":
+        return (
+          <Select
+            {...common}
+            options={field.options}
+            value={text}
+            onChange={(next) => change(field.key, next)}
+            {...given({ placeholder: field.placeholder })}
+          />
+        );
+    }
+  };
+
+  const buttons: ReactNode[] = [];
+  stops.forEach((stop, index) => {
+    if (!("button" in stop)) return;
+    const label = stop.button === "submit" ? props.submitLabel : props.cancelLabel;
+    buttons.push(
+      <Button
+        key={stop.button}
+        label={label ?? ""}
+        focused={focused && index === current}
+        onFocusRequest={() => focusStop(index)}
+        onPress={stop.button === "submit" ? control.submit : control.cancel}
+        {...given({ active })}
+      />,
+    );
+  });
+
+  return (
+    <box ref={target} flexDirection="column" flexShrink={0}>
+      {fields.map((field, index) => {
+        const isFocused = focused && index === current;
+        const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
+        return (
+          // The focused field is raised over the ones after it, so an open select's list covers them.
+          <box key={field.key} flexDirection="column" flexShrink={0} zIndex={isFocused ? 1 : 0}>
+            {field.kind === "checkbox" ? null : (
+              <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
+            )}
+            {fieldOf(field, isFocused, () => focusStop(index))}
+            {message === undefined ? null : <Line fg={colours.error}>{message}</Line>}
+          </box>
+        );
+      })}
+      {buttons.length === 0 ? null : (
+        <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+          {buttons}
+        </box>
+      )}
+    </box>
+  );
+}

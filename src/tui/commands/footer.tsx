@@ -44,8 +44,10 @@ export function hintKey(
 
 /** The commands of the active layers, each with its hint key; the top layer first. */
 export function footerHints(keymap: AppKeymap): { key: string; title: string }[] {
+  // The priority its layer was registered with: a focus-within layer ranks below the other fields.
   const priority = (entry: AppEntry) => {
-    const { layer } = entry.command;
+    const { layer, priority: registered } = entry.command;
+    if (typeof registered === "number") return registered;
     if (typeof layer !== "string") return 0;
     const kind = layerKind(layer as LayerId);
     return Object.hasOwn(LAYER_PRIORITY, kind) ? LAYER_PRIORITY[kind] : 0;

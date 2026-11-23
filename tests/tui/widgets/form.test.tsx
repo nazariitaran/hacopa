@@ -1,0 +1,377 @@
+import { describe, expect, test } from "bun:test";
+import { ManualClock } from "@opentui/core/testing";
+import { useState } from "react";
+import { createLogger } from "../../../src/log/logger.ts";
+import { captureConsole } from "../../../src/tui/console.ts";
+import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
+import {
+  Form,
+  type FormField,
+  type FormValue,
+  type FormValues,
+  formChanged,
+} from "../../../src/tui/widgets/form.tsx";
+import { freshHome } from "../../workspace.ts";
+import { mountApp } from "../commands/harness.tsx";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { columnOf, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+
+const mount = mountPerTest();
+
+const FIELDS: readonly FormField[] = [
+  { kind: "text", key: "title", label: "Title" },
+  { kind: "textarea", key: "notes", label: "Notes", height: 2 },
+  {
+    kind: "select",
+    key: "status",
+    label: "Status",
+    options: [
+      { value: "todo", label: "To do" },
+      { value: "doing", label: "Doing" },
+      { value: "done", label: "Done" },
+    ],
+  },
+  { kind: "checkbox", key: "urgent", label: "Urgent" },
+];
+
+const OPENED: FormValues = { title: "Fix bug", notes: "Some notes", status: "todo", urgent: false };
+
+interface Seen {
+  submits: { values: FormValues; changed: boolean }[];
+  cancels: boolean[];
+  focusRequests: number;
+}
+
+interface Options {
+  buttons?: boolean;
+  focused?: boolean;
+  opened?: FormValues;
+  /** The messages the caller gives back on each submit. */
+  answer?: (values: FormValues) => Record<string, string>;
+}
+
+let setMessages: (messages: Record<string, string>) => void = () => {};
+let setFields: (fields: readonly FormField[]) => void = () => {};
+
+function FormUnderTest(props: { seen: Seen; options: Options }) {
+  const { seen, options } = props;
+  const [values, setValues] = useState(options.opened ?? OPENED);
+  const [messages, setShown] = useState<Record<string, string>>({});
+  const [fields, setShownFields] = useState(FIELDS);
+  setMessages = setShown;
+  setFields = setShownFields;
+  return (
+    <box flexDirection="column" width={30}>
+      <Form
+        fields={fields}
+        values={values}
+        onChange={(key: string, value: FormValue) => setValues((was) => ({ ...was, [key]: value }))}
+        messages={messages}
+        onSubmit={(submitted, changed) => {
+          seen.submits.push({ values: submitted, changed });
+          if (options.answer !== undefined) setShown(options.answer(submitted));
+        }}
+        onCancel={(changed) => seen.cancels.push(changed)}
+        onFocusRequest={() => {
+          seen.focusRequests++;
+        }}
+        {...(options.buttons === true ? { submitLabel: "Save", cancelLabel: "Cancel" } : {})}
+        {...(options.focused === undefined ? {} : { focused: options.focused })}
+      />
+    </box>
+  );
+}
+
+async function mountForm(buttons = false, options: Options = {}) {
+  const seen: Seen = { submits: [], cancels: [], focusRequests: 0 };
+  const clock = new ManualClock();
+  const setup = await mount(
+    inKit(<FormUnderTest seen={seen} options={{ buttons, ...options }} />),
+    {
+      clock,
+      height: 16,
+    },
+  );
+  await step(setup);
+  const pressEscape = async () => {
+    await step(setup, () => setup.mockInput.pressEscape());
+    return step(setup, () => clock.advance(20));
+  };
+  return { setup, seen, pressEscape };
+}
+
+/** The frame line where the focused renderable starts. */
+function focusedLine(setup: Mounted): string {
+  const focused = setup.renderer.currentFocusedRenderable;
+  if (focused === null) return "nothing";
+  return lines(setup.captureCharFrame())[focused.y]?.trim() ?? "";
+}
+
+describe("a form", () => {
+  test("draws each field under its label", async () => {
+    const { setup } = await mountForm();
+    expect(lines(setup.captureCharFrame()).slice(0, 8)).toEqual([
+      "Title",
+      "Fix bug",
+      "Notes",
+      "Some notes",
+      "",
+      "Status",
+      "To do                        ▾",
+      "□ Urgent",
+    ]);
+  });
+
+  test("tab walks the fields in order and wraps; shift+tab walks back", async () => {
+    const { setup } = await mountForm();
+    const seen = [focusedLine(setup)];
+    for (let i = 0; i < 4; i++) {
+      await step(setup, () => setup.mockInput.pressTab());
+      seen.push(focusedLine(setup));
+    }
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    seen.push(focusedLine(setup));
+    expect(seen).toEqual([
+      "Fix bug",
+      "Some notes",
+      "To do                        ▾",
+      "□ Urgent",
+      "Fix bug",
+      "□ Urgent",
+    ]);
+  });
+
+  test("tab leaves a text area and types no tab into it", async () => {
+    const { setup, seen } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toStartWith("To do");
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(seen.submits[0]?.values.notes).toBe("Some notes");
+  });
+
+  test("a click focuses the field under it, and typing goes there", async () => {
+    const { setup, seen } = await mountForm();
+    let frame = setup.captureCharFrame();
+    // A click on a select opens its list, which takes focus.
+    await step(setup, () => setup.mockMouse.click(3, rowOf(frame, "To do")));
+    expect(focusedLine(setup)).toBe("› To do");
+    frame = await step(setup);
+    await step(setup, () => setup.mockMouse.click(12, rowOf(frame, "Some notes")));
+    expect(focusedLine(setup)).toBe("Some notes");
+    await step(setup, () => setup.mockInput.typeText("!"));
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(String(seen.submits[0]?.values.notes)).toContain("!");
+  });
+
+  test("a message shows under its field, takes focus there, and goes when the field changes", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    let frame = await step(setup, () => setMessages({ status: "Pick a status" }));
+    expect(rowOf(frame, "Pick a status")).toBe(rowOf(frame, "To do") + 1);
+    expect(focusedLine(setup)).toStartWith("To do");
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    frame = await step(setup, () => setup.mockInput.pressEnter());
+    expect(frame).toContain("Doing");
+    expect(frame).not.toContain("Pick a status");
+    expect(rowOf(frame, "Urgent")).toBe(rowOf(frame, "Doing") + 1);
+  });
+
+  test("a message that is still given shows again after the next submit", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setMessages({ title: "Too short" }));
+    let frame = await step(setup, () => setup.mockInput.typeText("x"));
+    expect(frame).not.toContain("Too short");
+    frame = await step(setup, () => setup.mockInput.pressEnter());
+    expect(lineWith(frame, "Too short")).toBe("Too short");
+  });
+
+  test("enter in a one-line field submits, with the values and whether they changed", async () => {
+    const { setup, seen } = await mountForm();
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.typeText("!"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.submits).toEqual([
+      { values: OPENED, changed: false },
+      { values: { ...OPENED, title: "Fix bug!" }, changed: true },
+    ]);
+  });
+
+  test("ctrl+s submits from any field; enter in a text area adds a line", async () => {
+    const { setup, seen } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.submits).toEqual([]);
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(seen.submits).toHaveLength(1);
+    expect(String(seen.submits[0]?.values.notes)).toContain("\n");
+  });
+
+  test("escape cancels, and says whether the values differ from those it opened with", async () => {
+    const { setup, seen, pressEscape } = await mountForm();
+    await pressEscape();
+    await step(setup, () => setup.mockInput.typeText("x"));
+    await pressEscape();
+    await step(setup, () => setup.mockInput.pressBackspace());
+    await pressEscape();
+    expect(seen.cancels).toEqual([false, true, false]);
+  });
+
+  test("escape in an open select closes the list; the next one cancels the form", async () => {
+    const { setup, seen, pressEscape } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    let frame = await step(setup, () => setup.mockInput.pressEnter());
+    expect(frame).toContain("Doing");
+    frame = await pressEscape();
+    expect(frame).not.toContain("Doing");
+    expect(seen.cancels).toEqual([]);
+    await pressEscape();
+    expect(seen.cancels).toEqual([false]);
+  });
+
+  test("tab in an open select moves on and closes it", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    const frame = await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toBe("□ Urgent");
+    expect(frame).not.toContain("Doing");
+  });
+
+  test("its buttons follow the fields: enter on Save submits, a click on Cancel cancels", async () => {
+    const { setup, seen } = await mountForm(true);
+    for (let i = 0; i < 4; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toBe("[ Save ] [ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.submits).toHaveLength(1);
+    const frame = await step(setup);
+    const line = lineWith(frame, "Cancel ]");
+    await step(setup, () =>
+      setup.mockMouse.click(columnOf(line, "Cancel"), rowOf(frame, "Cancel")),
+    );
+    expect(seen.cancels).toEqual([false]);
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toBe("Fix bug");
+  });
+});
+
+describe("the changed flag", () => {
+  test("compares every field's value with the one the form opened with", () => {
+    expect(formChanged(FIELDS, OPENED, { ...OPENED })).toBe(false);
+    expect(formChanged(FIELDS, OPENED, { ...OPENED, urgent: true })).toBe(true);
+    expect(formChanged(FIELDS, OPENED, { ...OPENED, notes: "" })).toBe(true);
+  });
+
+  test("takes a field the opening values leave out as its kind's empty value", () => {
+    const opened = { title: "Fix bug" };
+    expect(formChanged(FIELDS, opened, { ...opened, urgent: false, notes: "" })).toBe(false);
+    expect(formChanged(FIELDS, opened, { ...opened, urgent: true })).toBe(true);
+  });
+
+  test("a checkbox the form opened without, toggled on and off again, is no change", async () => {
+    const { setup, seen, pressEscape } = await mountForm(false, { opened: { title: "Fix bug" } });
+    for (let i = 0; i < 3; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toBe("□ Urgent");
+    await step(setup, () => setup.mockInput.pressKey(" "));
+    await step(setup, () => setup.mockInput.pressKey(" "));
+    await pressEscape();
+    expect(seen.cancels).toEqual([false]);
+  });
+});
+
+describe("a form's messages", () => {
+  test("an empty message is none: no row, and it takes no focus", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    const frame = await step(setup, () => setMessages({ title: "", notes: "" }));
+    expect(lines(frame).slice(0, 4)).toEqual(["Title", "Fix bug", "Notes", "Some notes"]);
+    expect(focusedLine(setup)).toBe("Some notes");
+  });
+
+  test("a field that comes or goes moves no focus to a message", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setMessages({ title: "Too short" }));
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toStartWith("To do");
+    await step(setup, () => setFields(FIELDS.slice(0, 3)));
+    expect(focusedLine(setup)).toStartWith("To do");
+    await step(setup, () => setFields(FIELDS));
+    expect(focusedLine(setup)).toStartWith("To do");
+  });
+
+  test("a submit that comes back with the same message moves focus to its field again", async () => {
+    const { setup } = await mountForm(false, { answer: () => ({ title: "Too short" }) });
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(focusedLine(setup)).toBe("Fix bug");
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(focusedLine(setup)).toBe("Fix bug");
+  });
+});
+
+describe("the footer over a form", () => {
+  test("shows an open select's keys over the form's", async () => {
+    const seen: Seen = { submits: [], cancels: [], focusRequests: 0 };
+    const { setup, keymap } = await mountApp(mount, {
+      renderer: { width: 140, height: 24 },
+      children: (
+        <box height={14}>
+          <FormUnderTest seen={seen} options={{}} />
+        </box>
+      ),
+    });
+    await step(setup);
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    const hints = hintsOf(keymap);
+    expect(hints).toContain("escape Close");
+    expect(hints.indexOf("escape Close")).toBeLessThan(hints.indexOf("tab Next field"));
+    expect(hints).not.toContain("escape Cancel");
+  });
+});
+
+describe("a form without focus", () => {
+  test("focuses no field and takes no keys; a click asks for focus", async () => {
+    const { setup, seen } = await mountForm(false, { focused: false });
+    expect(setup.renderer.currentFocusedRenderable).toBeNull();
+    await step(setup, () => setup.mockInput.typeText("x"));
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(seen.submits).toEqual([]);
+    const frame = setup.captureCharFrame();
+    await step(setup, () => setup.mockMouse.click(2, rowOf(frame, "Fix bug")));
+    expect(seen.focusRequests).toBe(1);
+  });
+});
+
+describe("a form with nothing to focus", () => {
+  test("is refused when it is drawn", async () => {
+    const restore = captureConsole(createLogger({ folder: freshHome(), front: "tui" }));
+    const errors: unknown[] = [];
+    try {
+      await mount(
+        inKit(
+          <ErrorBoundary onError={(error) => errors.push(error)}>
+            <Form
+              fields={[]}
+              values={{}}
+              onChange={() => {}}
+              onSubmit={() => {}}
+              onCancel={() => {}}
+            />
+          </ErrorBoundary>,
+        ),
+      );
+    } finally {
+      restore();
+    }
+    expect(String(errors[0])).toContain("a form needs a field or a button");
+  });
+});

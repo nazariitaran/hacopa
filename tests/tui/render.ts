@@ -114,8 +114,8 @@ export function memoryClipboard(options: MemoryClipboardOptions = {}): MemoryCli
 export interface Mounted extends TestRendererSetup, MemoryClipboard {}
 
 /**
- * Call at the top of a test file. Mounts with `exitOnCtrlC` off, as the app runs, and an in-memory
- * clipboard; every renderer mounted in a test is disposed after it.
+ * Call at the top of a test file. Mounts with `exitOnCtrlC` and `autoFocus` off, as the app runs,
+ * and an in-memory clipboard; every renderer mounted in a test is disposed after it.
  */
 export function mountPerTest(): (
   node: ReactNode,
@@ -135,7 +135,13 @@ export function mountPerTest(): (
   });
 
   return async (node, options = {}) => {
-    const setup = await testRender(node, { width: 40, height: 10, exitOnCtrlC: false, ...options });
+    const setup = await testRender(node, {
+      width: 40,
+      height: 10,
+      exitOnCtrlC: false,
+      autoFocus: false,
+      ...options,
+    });
     open.push(setup);
     await setup.renderOnce();
     return { ...setup, ...memoryClipboard() };

@@ -1,7 +1,8 @@
 // Shows the widget kit in a named theme, for checking it by hand in each terminal.
 // Usage: bun scripts/widget-gallery.tsx [theme] [unicode|nerd-font]
-// Tab moves focus between the widgets, a click focuses one; q or ctrl+c quits. It reads no settings
-// and writes nothing; no widget here copies or pastes.
+// Tab moves focus between the widgets, a click focuses one; q or ctrl+c quits. Inside the form and
+// the dialog, tab moves between their own parts and escape leaves them. It reads no settings and
+// writes no file; the form's text fields copy and paste through the system clipboard.
 import { writeSync } from "node:fs";
 import { createCliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
@@ -18,10 +19,16 @@ import { CommandsProvider, useCommandLayer } from "../src/tui/commands/layers.ts
 import { type CommandSpec, createCommandRegistry } from "../src/tui/commands/registry.ts";
 import { systemClipboard } from "../src/tui/editing/clipboard.ts";
 import { createLookStore, LookProvider, rendererColours, useColours } from "../src/tui/theme.tsx";
+import { Button } from "../src/tui/widgets/button.tsx";
+import { Checkbox } from "../src/tui/widgets/checkbox.tsx";
+import { Dialog } from "../src/tui/widgets/dialog.tsx";
+import { Form, type FormField, type FormValues } from "../src/tui/widgets/form.tsx";
 import { List } from "../src/tui/widgets/list.tsx";
 import type { RowKey } from "../src/tui/widgets/rows.tsx";
+import { Select } from "../src/tui/widgets/select.tsx";
 import { type Column, Table, type TableSort } from "../src/tui/widgets/table.tsx";
-import { Line } from "../src/tui/widgets/text.tsx";
+import { Tabs } from "../src/tui/widgets/tabs.tsx";
+import { Line, Text } from "../src/tui/widgets/text.tsx";
 import { Tree, type TreeNode } from "../src/tui/widgets/tree.tsx";
 
 /** A title as hostile stored content could hold it: an OSC 52 clipboard write and a colour change. */
@@ -105,7 +112,39 @@ function compareRows(sort: TableSort): (a: Row, b: Row) => number {
   };
 }
 
-export const WIDGETS = ["list", "tree", "table"] as const;
+const STATUS_OPTIONS = ["Backlog", "To do", "Doing", "Done"].map((label) => ({
+  value: label,
+  label,
+}));
+
+export const THEME_OPTIONS = THEME_NAMES.map((name) => ({ value: name, label: name }));
+
+export const FORM_FIELDS: readonly FormField[] = [
+  { kind: "text", key: "title", label: "Title", placeholder: "What needs doing" },
+  { kind: "textarea", key: "description", label: "Description", height: 2 },
+  { kind: "select", key: "status", label: "Status", options: STATUS_OPTIONS },
+  { kind: "checkbox", key: "urgent", label: "Urgent" },
+];
+
+const FORM_OPENED: FormValues = { title: "", description: "", status: "Backlog", urgent: false };
+
+export const DIALOG_BUTTONS = [
+  { key: "overwrite", label: "Overwrite" },
+  { key: "reload", label: "Reload" },
+  { key: "keep", label: "Keep editing" },
+];
+
+export const WIDGETS = [
+  "list",
+  "tree",
+  "table",
+  "tabs",
+  "checkbox",
+  "button",
+  "select",
+  "form",
+  "dialog",
+] as const;
 export type GalleryWidget = (typeof WIDGETS)[number];
 
 /** Which widget has focus, outside React so a command can move it. */
@@ -144,6 +183,109 @@ export function galleryCommands(focus: GalleryFocus): CommandSpec[] {
       run: () => focus.next(),
     },
   ];
+}
+
+const TABS = [
+  { key: "about", label: "About" },
+  { key: "keys", label: "Keys" },
+  { key: "long", label: "A tab with a long label" },
+];
+
+const TAB_BODIES: Record<string, string> = {
+  about: "Each switch mounts the body afresh.",
+  keys: "Left and right switch tabs; so does a click.",
+  long: "A label too long for the row gives up cells.",
+};
+
+/** Tabs, a checkbox, a button and a select; a form; a dialog drawn in place. */
+function FormsRow({ focus, focused }: { focus: GalleryFocus; focused: GalleryWidget }) {
+  const colours = useColours();
+  const [tab, setTab] = useState("about");
+  const [checked, setChecked] = useState(false);
+  const [presses, setPresses] = useState(0);
+  const [theme, setTheme] = useState(THEME_OPTIONS[0]?.value ?? "");
+  const [values, setValues] = useState(FORM_OPENED);
+  const [messages, setMessages] = useState<Record<string, string>>({});
+  const [event, setEvent] = useState("Nothing yet");
+  const focusOn = (widget: GalleryWidget) => () => focus.set(widget);
+  return (
+    // Raised over the rows below it, so the open select's list covers them.
+    <box flexDirection="row" height={11} flexShrink={0} gap={2} zIndex={1}>
+      <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+        <box height={3} flexShrink={0} flexDirection="column">
+          <Tabs
+            tabs={TABS}
+            selected={tab}
+            onSelect={setTab}
+            focused={focused === "tabs"}
+            onFocusRequest={focusOn("tabs")}
+            body={(key) => <Text fg={colours.mutedText}>{TAB_BODIES[key] ?? ""}</Text>}
+          />
+        </box>
+        <Checkbox
+          label="A checkbox: space, enter or a click"
+          checked={checked}
+          onChange={setChecked}
+          focused={focused === "checkbox"}
+          onFocusRequest={focusOn("checkbox")}
+        />
+        <box flexDirection="row" height={1} flexShrink={0}>
+          <Button
+            label={`Pressed ${presses} times`}
+            onPress={() => setPresses((count) => count + 1)}
+            focused={focused === "button"}
+            onFocusRequest={focusOn("button")}
+          />
+        </box>
+        <Line fg={colours.mutedText}>Theme (a select):</Line>
+        <Select
+          options={THEME_OPTIONS}
+          value={theme}
+          onChange={setTheme}
+          focused={focused === "select"}
+          onFocusRequest={focusOn("select")}
+        />
+        <Line fg={colours.mutedText}>{`Last: ${event}`}</Line>
+      </box>
+      <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+        <Line fg={colours.accent}>Form: tab moves, ctrl+s saves, escape leaves</Line>
+        <Form
+          fields={FORM_FIELDS}
+          values={values}
+          onChange={(key, value) => setValues((was) => ({ ...was, [key]: value }))}
+          messages={messages}
+          onSubmit={(submitted, changed) => {
+            const title = String(submitted.title).trim();
+            setMessages(title === "" ? { title: "A title is needed" } : {});
+            if (title !== "") setEvent(`saved, changed: ${changed}`);
+          }}
+          onCancel={(changed) => {
+            setEvent(`form cancelled, changed: ${changed}`);
+            focus.next();
+          }}
+          submitLabel="Save"
+          cancelLabel="Cancel"
+          focused={focused === "form"}
+          onFocusRequest={focusOn("form")}
+        />
+      </box>
+      <box flexDirection="column" width={46} flexShrink={0}>
+        <Dialog
+          title="The ticket changed"
+          body="Someone saved it after you opened it. Tab and the arrows move, escape leaves."
+          buttons={DIALOG_BUTTONS}
+          initialButton="keep"
+          onButton={(key) => setEvent(`dialog: ${key}`)}
+          onCancel={() => {
+            setEvent("dialog cancelled");
+            focus.next();
+          }}
+          focused={focused === "dialog"}
+          onFocusRequest={focusOn("dialog")}
+        />
+      </box>
+    </box>
+  );
 }
 
 export function Gallery({ focus }: { focus: GalleryFocus }) {
@@ -211,6 +353,7 @@ export function Gallery({ focus }: { focus: GalleryFocus }) {
           empty="No rows"
         />
       </box>
+      <FormsRow focus={focus} focused={focused} />
       <Line fg={colours.mutedText}>Empty list:</Line>
       <box height={1} flexShrink={0} flexDirection="row">
         <List

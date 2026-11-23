@@ -141,6 +141,8 @@ export interface RowsViewProps extends RowsProps {
   readonly onCursor: (index: number) => void;
   readonly onOpen?: (index: number) => void;
   readonly onClose?: (index: number) => void;
+  /** A click on a row, after it has moved the cursor there. */
+  readonly onRowClick?: (index: number) => void;
   /** A row above the rows, such as a table's header. */
   readonly header?: ReactNode;
   /** One row, a single line, drawn only while it is on screen. */
@@ -231,7 +233,10 @@ export function RowsView(props: RowsViewProps) {
     [scrollTo],
   );
 
-  const onRowDown = useCallback((index: number) => latest.current.onCursor(index), []);
+  const onRowDown = useCallback((index: number) => {
+    latest.current.onCursor(index);
+    latest.current.onRowClick?.(index);
+  }, []);
 
   // A new height can hide a cursor that was in view, as on the first layout of a widget opened on a
   // far row, or leave blank rows below the last one once the viewport grows.

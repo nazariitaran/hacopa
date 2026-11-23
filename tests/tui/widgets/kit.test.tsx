@@ -48,6 +48,8 @@ describe("every widget in every theme", () => {
     for (const widget of WIDGETS) {
       test(`in the ${theme.name} theme with the ${widget} focused, every cell is a theme colour`, async () => {
         const { setup } = await mountGallery(index, widget);
+        // An open select draws its list over the widgets below it.
+        if (widget === "select") await step(setup, () => setup.mockInput.pressEnter());
         await step(setup, () => setup.mockInput.pressArrow("down"));
         expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
       });
