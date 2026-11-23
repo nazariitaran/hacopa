@@ -10,6 +10,7 @@ import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { type mountPerTest, step } from "../render.ts";
+import { loadedApp } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
 
 /** What the pages' commands ran, in order. */
@@ -65,13 +66,18 @@ export const PAGES: ScreenSet = {
   docs: { title: "Other", layer: "page:other", tab: true, Component: OtherPage },
 };
 
-/** The app over the pages, the list page on show, with a clock for `escape`. */
+/**
+ * The app over the pages with a project open, the list page on show, with a clock for `escape`.
+ * The test file closes the project with `afterEach(closeHandles)`.
+ */
 export async function mountPages(
   mount: ReturnType<typeof mountPerTest>,
   settings?: Record<string, unknown>,
 ) {
   const clock = new ManualClock();
+  const { app } = await loadedApp(1);
   const harness = await mountApp(mount, {
+    app,
     commands: PAGE_COMMANDS,
     screens: PAGES,
     renderer: { width: 70, height: 30, clock },

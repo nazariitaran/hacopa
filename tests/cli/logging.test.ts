@@ -80,6 +80,12 @@ describe("the call line", () => {
     expect(logLines(home).map((line) => line.command)).toEqual(["help", "sample show"]);
   });
 
+  test("a line with no command logs as help with its usage code", async () => {
+    const home = freshHome();
+    await run([], { home });
+    expect(logLines(home)).toMatchObject([{ command: "help", exitCode: 2, code: "usage" }]);
+  });
+
   test("a failed call logs its exit code and error code", async () => {
     const home = freshHome();
     await run(["fail"], { home });

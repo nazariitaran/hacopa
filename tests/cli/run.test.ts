@@ -35,9 +35,12 @@ describe("version and help", () => {
     }
   });
 
-  test("no command prints the same help and exits 0", async () => {
+  test("no command prints the same help and exits 2", async () => {
     const [none, help] = await Promise.all([run([]), run(["--help"])]);
-    expect(none).toMatchObject({ exitCode: 0, stdout: help.stdout, stderr: "" });
+    expect(none).toMatchObject({ exitCode: 2, stdout: help.stdout, stderr: "" });
+    const json = await run(["--json"]);
+    expect(json).toMatchObject({ exitCode: 2, stderr: "" });
+    expect(JSON.parse(json.stdout).commands).toBeArray();
   });
 
   test("a group's help lists only its commands", async () => {

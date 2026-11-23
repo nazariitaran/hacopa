@@ -72,6 +72,7 @@ function MiddleOverlay() {
 const SCREENS: ScreenSet = {
   tickets: { title: "Page", layer: "page:demo", tab: true, Component: RowsPage },
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
+  start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
   palette: APP_SCREENS.palette,
   help: APP_SCREENS.help,

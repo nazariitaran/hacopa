@@ -44,6 +44,7 @@ describe("the app state", () => {
       readOnly: false,
       theme: DARK,
       icons: ICONS.unicode,
+      start: null,
       user: USER_SETTING_DEFAULTS,
       settingsFile: join(home, "settings.json"),
     });

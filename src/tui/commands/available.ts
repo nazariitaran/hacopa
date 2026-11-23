@@ -1,7 +1,6 @@
 import { activeCommands } from "./footer.tsx";
-import type { AppKeymap } from "./keymap.ts";
 import { LAYER_PRIORITY } from "./layers.tsx";
-import { type CommandRegistry, type CommandSpec, type LayerId, layerKind } from "./registry.ts";
+import { type CommandSpec, type LayerId, layerKind, type RunContext } from "./registry.ts";
 
 /** A command that can run now, with the keys that run it, the footer's hint first. */
 export interface AvailableCommand {
@@ -11,17 +10,18 @@ export interface AvailableCommand {
 
 /**
  * The commands of the active layers, in the registry's order, leaving out a focused widget's field
- * layers. The palette and help read them as they open, before they cover the screen.
+ * layers and a command that is not `available`. The palette and help read them as they open,
+ * before they cover the screen.
  */
-export function availableCommands(
-  keymap: AppKeymap,
-  registry: CommandRegistry,
-): AvailableCommand[] {
+export function availableCommands(context: RunContext): AvailableCommand[] {
   const keysOf = new Map<string, readonly string[]>();
-  for (const { id, keys } of activeCommands(keymap)) if (!keysOf.has(id)) keysOf.set(id, keys);
-  return registry.commands.flatMap((spec) => {
+  for (const { id, keys } of activeCommands(context.keymap)) {
+    if (!keysOf.has(id)) keysOf.set(id, keys);
+  }
+  return context.registry.commands.flatMap((spec) => {
     const keys = keysOf.get(spec.id);
-    return keys === undefined || layerKind(spec.layer) === "field" ? [] : [{ spec, keys }];
+    if (keys === undefined || layerKind(spec.layer) === "field") return [];
+    return spec.available?.(context) === false ? [] : [{ spec, keys }];
   });
 }
 

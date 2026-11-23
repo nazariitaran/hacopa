@@ -1,10 +1,20 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { ManualClock } from "@opentui/core/testing";
+import { createLogger } from "../../../src/log/logger.ts";
+import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
+import type { AppStore } from "../../../src/tui/state/app-state.ts";
+import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
 import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
 
 const mount = mountPerTest();
+
+afterEach(closeHandles);
 
 beforeEach(() => {
   pageRan.length = 0;
@@ -158,4 +168,57 @@ describe("the command palette", () => {
       expect(rows).toContain("ctrl+k  Commands");
     });
   }
+});
+
+describe("over the start page", () => {
+  const started: AppStore[] = [];
+  afterEach(async () => {
+    for (const app of started.splice(0)) await app.getState().project?.handle.close();
+  });
+
+  /** The start page, as `runTui()` opens it in a folder that opens no project. */
+  async function startPage() {
+    const home = freshHome();
+    const place: TuiPlace = { cwd: workFolder("repo"), env: { HACOPA_HOME: home } };
+    const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
+    const app = await openAppState(place, lookUpProject(place), log);
+    started.push(app);
+    const clock = new ManualClock();
+    const harness = await mountApp(mount, { app, renderer: { clock, width: 80, height: 30 } });
+    const pressEscape = async () => {
+      harness.setup.mockInput.pressEscape();
+      await step(harness.setup, () => clock.advance(20));
+    };
+    return { ...harness, pressEscape };
+  }
+
+  test("ctrl+k in the name field does not open the palette", async () => {
+    const harness = await startPage();
+    expect(kinds(harness)).toEqual(["start"]);
+    expect(harness.setup.renderer.currentFocusedEditor).not.toBeNull();
+    await openPalette(harness.setup);
+    expect(kinds(harness)).toEqual(["start"]);
+  });
+
+  test("with no project, the palette and help leave out the pages, which cannot open", async () => {
+    const harness = await startPage();
+    const { setup } = harness;
+    await harness.pressEscape();
+    const palette = boxRows(await openPalette(setup), "Commands");
+    expect(kinds(harness)).toEqual(["start", "palette"]);
+    expect(palette).toEqual([
+      "Type a command",
+      "› Quit  q",
+      "Refresh  ctrl+r",
+      "Help  ?",
+      "Next part  tab",
+      "Link  enter",
+      "Settings  ,",
+    ]);
+    await harness.pressEscape();
+    const help = boxRows(await step(setup, () => setup.mockInput.pressKey("?")), "Help");
+    expect(kinds(harness)).toEqual(["start", "help"]);
+    expect(help.some((row) => /Tickets|Docs/.test(row))).toBe(false);
+    expect(help).toContain("ctrl+k  Commands");
+  });
 });

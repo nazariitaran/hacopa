@@ -1,11 +1,14 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { layerKind } from "../../../src/tui/commands/registry.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles } from "../state/helpers.ts";
 import { columnOf, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
 import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
 
 const mount = mountPerTest();
+
+afterEach(closeHandles);
 
 beforeEach(() => {
   pageRan.length = 0;

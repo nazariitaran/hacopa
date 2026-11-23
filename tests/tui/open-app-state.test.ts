@@ -2,11 +2,13 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLogger } from "../../src/log/logger.ts";
-import { createProject } from "../../src/service/projects.ts";
+import { createLogger, type Logger } from "../../src/log/logger.ts";
+import { createProject, defaultNameFor } from "../../src/service/projects.ts";
+import { setProjectSetting } from "../../src/service/settings.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
-import { openAppState } from "../../src/tui/main.tsx";
+import { lookUpProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
+import type { AppStore } from "../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import { logLines, stampDatabase } from "./state/helpers.ts";
 
@@ -19,6 +21,15 @@ async function place() {
   const path = projectDatabasePath(project.id, env);
   const lines = () => logLines(existsSync(log.file()) ? readFileSync(log.file(), "utf8") : "");
   return { cwd, env, log, id: project.id, path, lines };
+}
+
+/** What `runTui()` does: the lookup before the renderer, the state after the first frame. */
+function opened(place: TuiPlace, log: Logger) {
+  return openAppState(place, lookUpProject(place), log);
+}
+
+function kinds(app: AppStore): string[] {
+  return app.getState().screens.map((screen) => screen.kind);
 }
 
 /** A file leaves WAL mode only when no other connection has it open. */
@@ -42,7 +53,7 @@ function connectionsOpen(path: string): boolean {
 describe("the app state at start-up", () => {
   test("loads the working directory's project and keeps its handle open", async () => {
     const { cwd, env, log, id, path } = await place();
-    const app = await openAppState({ cwd, env }, log);
+    const app = await opened({ cwd, env }, log);
     const loaded = app.getState().project;
     expect(loaded?.handle.id).toBe(id);
     expect(loaded?.name).toBe("demo");
@@ -52,17 +63,47 @@ describe("the app state at start-up", () => {
     expect(connectionsOpen(path)).toBe(false);
   });
 
-  test("with no project for the working directory, holds none and shows no notice", async () => {
+  test("opens on the Tickets page, or on Docs when the startup page is docs", async () => {
+    const { cwd, env, log } = await place();
+    const board = await opened({ cwd, env }, log);
+    expect(kinds(board)).toEqual(["tickets"]);
+    const handle = board.getState().project?.handle;
+    if (handle === undefined) throw new Error("the project did not load");
+    await setProjectSetting(handle, { key: "startupPage", value: "docs" }, env);
+    await handle.close();
+    const docs = await opened({ cwd, env }, log);
+    expect(kinds(docs)).toEqual(["docs"]);
+    await docs.getState().project?.handle.close();
+  });
+
+  test("--project opens the named project from any folder, ignoring case", async () => {
+    const { env, log, id } = await place();
+    const app = await opened({ cwd: workFolder("elsewhere"), env, project: "DEMO" }, log);
+    expect(app.getState().project?.handle.id).toBe(id);
+    await app.getState().project?.handle.close();
+  });
+
+  test("an unknown --project fails the lookup, listing the names", async () => {
+    const { env } = await place();
+    const lookUp = () => lookUpProject({ cwd: workFolder("elsewhere"), env, project: "nope" });
+    expect(lookUp).toThrow(expect.objectContaining({ code: "not-found" }));
+    expect(lookUp).toThrow(/the projects: demo/);
+  });
+
+  test("with no project for the working directory, holds none and shows the start page with no notice", async () => {
     const env = { HACOPA_HOME: freshHome() };
     const log = createLogger({ folder: mkdtempSync(join(env.HACOPA_HOME, "log-")), front: "tui" });
-    const app = await openAppState({ cwd: workFolder("repo"), env }, log);
+    const cwd = workFolder("repo");
+    const app = await opened({ cwd, env }, log);
     expect(app.getState()).toMatchObject({ project: null, notice: null, readOnly: false });
+    expect(kinds(app)).toEqual(["start"]);
+    expect(app.getState().start).toEqual({ defaultName: defaultNameFor(cwd), projects: [] });
   });
 
   test("an older database shows the error's message", async () => {
     const { cwd, env, log, path } = await place();
     stampDatabase(path, SCHEMA_VERSION - 1);
-    const app = await openAppState({ cwd, env }, log);
+    const app = await opened({ cwd, env }, log);
     expect(app.getState().project).toBeNull();
     expect(app.getState().notice).toContain("recreate the project");
   });
@@ -70,7 +111,7 @@ describe("the app state at start-up", () => {
   test("a newer database shows the upgrade message and leaves the state writable", async () => {
     const { cwd, env, log, path } = await place();
     stampDatabase(path, SCHEMA_VERSION + 1);
-    const app = await openAppState({ cwd, env }, log);
+    const app = await opened({ cwd, env }, log);
     expect(app.getState().project).toBeNull();
     expect(app.getState().notice).toContain("upgrade hacopa");
     expect(app.getState().readOnly).toBe(false);
@@ -79,7 +120,7 @@ describe("the app state at start-up", () => {
   test("an open that fails is logged with the project, and the lines after it name none", async () => {
     const { cwd, env, log, id, path } = await place();
     stampDatabase(path, SCHEMA_VERSION + 1);
-    await openAppState({ cwd, env }, log);
+    await opened({ cwd, env }, log);
     log.info("test.after");
     expect(logLines(readFileSync(log.file(), "utf8"))).toMatchObject([
       { event: "tui.error", project: id, code: "schema-version" },
@@ -92,7 +133,7 @@ describe("the app state at start-up", () => {
     const db = new Database(path);
     db.run("INSERT INTO setting (key, value) VALUES ('startup-page', 'nowhere')");
     db.close();
-    const app = await openAppState({ cwd, env }, log);
+    const app = await opened({ cwd, env }, log);
     expect(app.getState().project).toBeNull();
     expect(app.getState().notice).toContain("startupPage");
     expect(connectionsOpen(path)).toBe(false);

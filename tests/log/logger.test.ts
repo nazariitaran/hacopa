@@ -86,14 +86,19 @@ describe("a log line", () => {
     expect(logFiles(folder)).toEqual(["2026-11-23.jsonl"]);
   });
 
-  test("an error carries its stack and its code", () => {
+  test("a HacopaError carries its code, name and frames, never its message", () => {
     const folder = tempFolder();
     const logger = createLogger({ folder, front: "cli", clock });
-    logger.logError("cli.failed", new HacopaError("conflict", "the ticket changed"));
+    const message = 'a project named "ZZMARKER" exists; /Users/ZZMARKER/code';
+    logger.logError("cli.failed", new HacopaError("name-taken", message, { name: "ZZMARKER" }));
     const [line] = lines(logger.file());
+    expect(readFileSync(logger.file(), "utf8")).not.toContain("ZZMARKER");
     expect(line?.level).toBe("error");
-    expect(line?.code).toBe("conflict");
-    expect(String(line?.stack)).toContain("the ticket changed");
+    expect(line?.code).toBe("name-taken");
+    const rows = String(line?.stack).split("\n");
+    expect(rows[0]).toBe("HacopaError");
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows.slice(1)) expect(row).toMatch(/^\s+at /);
   });
 
   test("any other error keeps its name and frames, never its message", () => {

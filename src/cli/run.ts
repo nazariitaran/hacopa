@@ -215,6 +215,8 @@ export async function runCli(
     } else if (line.globals.help || line.path.length === 0) {
       command = "--help";
       output = helpFor(registry, line.path, pkg.version);
+      // A line with no command is a mistake, but help is what its caller needs.
+      if (!line.globals.help) code = "usage";
     } else {
       const spec = checkComplete(line);
       command = spec.name;
@@ -234,7 +236,7 @@ export async function runCli(
       }
     }
     io.stdout(renderOutput(output, json));
-    exitCode = 0;
+    exitCode = code === undefined ? 0 : exitCodeOf(code);
   } catch (error) {
     const failure = reported(error, command, logger);
     io.stderr(renderError(failure, json));

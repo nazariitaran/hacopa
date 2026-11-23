@@ -41,9 +41,7 @@ function open(app: AppStore, kind: "palette" | "help", commands: readonly Availa
 export function openPalette(context: RunContext): boolean {
   const app = context.app();
   if (app === undefined) return false;
-  const commands = availableCommands(context.keymap, context.registry).filter(
-    ({ spec }) => spec.id !== PALETTE_OPEN,
-  );
+  const commands = availableCommands(context).filter(({ spec }) => spec.id !== PALETTE_OPEN);
   open(app, "palette", commands);
   return true;
 }
@@ -53,6 +51,6 @@ export function toggleHelp(context: RunContext): boolean {
   const app = context.app();
   if (app === undefined) return false;
   if (app.getState().screens.at(-1)?.kind === "help") app.actions.popScreen();
-  else open(app, "help", availableCommands(context.keymap, context.registry));
+  else open(app, "help", availableCommands(context));
   return true;
 }
