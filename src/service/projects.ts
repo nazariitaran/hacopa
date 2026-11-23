@@ -84,6 +84,11 @@ function initFolders(cwd: string): { folder: string; target: string } {
   return { folder, target: mainCheckoutOf(folder) ?? folder };
 }
 
+/** The name `createProject` gives the working directory's project when the caller names none. */
+export function defaultNameFor(cwd: string): string {
+  return defaultProjectName(initFolders(cwd).target);
+}
+
 function checkFoldersFree(registry: Registry, folders: readonly string[]): void {
   for (const folder of folders) {
     const owner = projectByFolder(registry, folder);

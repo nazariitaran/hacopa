@@ -38,6 +38,7 @@ describe("the app state", () => {
       readOnly: false,
       theme: DARK,
       icons: ICONS.unicode,
+      start: null,
     });
   });
 
