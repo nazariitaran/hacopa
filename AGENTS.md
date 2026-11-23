@@ -792,9 +792,10 @@ bump, run `bun test tests/opentui` and update the notes.
   as any write's does. Each puts the result into the state and reads the look again, so a theme or
   icon change applies at once.
 - The status editor's writes: `addStatus` and `renameStatus` resolve to a refusal's message as the
-  settings writes do; `moveStatus` and `removeStatus` are writes like the others and resolve to the
-  service's result. A rename reads the tickets again, since they name their status; a removal reads
-  the statuses and the tickets again.
+  settings writes do; `moveStatusBy(id, step)` and `removeStatus` are writes like the others and
+  resolve to the service's result. `moveStatusBy` finds the neighbour when its turn in the queue
+  comes, so moves sent in a row each see the one before. A rename reads the tickets again, since
+  they name their status; a removal reads the statuses and the tickets again.
 - `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
   start page creates or links a project for.
 - `open(project)` runs in the queue like every service call: it opens the project through the
@@ -855,6 +856,8 @@ bump, run `bun test tests/opentui` and update the notes.
   undefined, for a dialog with any buttons; `askForm(app, spec)` a form dialog whose `submit(values)`
   runs on each submit while it stays open, resolving to messages by field key, which refuse the
   values and show under the fields, or to undefined, which closes it with the values as the answer.
+  While a submit runs, `escape` and the cancel button do nothing; a submit that throws shows as the
+  notice and leaves the dialog open.
   Each pushes a screen of the kind `dialog` (layer
   `overlay:dialog`), so the page under it takes no keys, and its focused widget gets focus back when
   the dialog closes, since a screen gives focus only while `isTop`. The app state holds only the
@@ -938,7 +941,8 @@ bump, run `bun test tests/opentui` and update the notes.
   status under the cursor. Add and rename open `askForm()`: a name, and for add a category of the
   three a new status can have; a refusal shows under the name and the dialog stays open, and a
   rename to the same name writes nothing. Move up and down swap a status with its neighbour, the
-  cursor staying on it. Remove asks with `confirm()` when no ticket of the open project is in the
+  cursor staying on it. When the status under the cursor goes, as after a refresh, the cursor
+  moves to the row now in its place, as the table draws it. Remove asks with `confirm()` when no ticket of the open project is in the
   status, else with `choose()` among the other statuses, Backlog under the cursor; the notice then
   says how many tickets moved and where. The starting status is not removed: the notice says why,
   with no dialog. On Backlog, rename and remove do nothing and pass the key on; no command changes
