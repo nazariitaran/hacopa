@@ -36,19 +36,20 @@ export function queryTerms(query: string): string[] {
 }
 
 /**
- * An item's score for the terms, or 0 when a term matches none of its texts. The texts come best
- * first, such as a title and then an id: a term counts where it matches best.
+ * An item's score for the terms, or undefined when a term matches none of its texts. The texts come
+ * best first, such as a title and then an id: a term counts where it matches best, and a match in
+ * the text at a given place scores the same however many texts the item has.
  */
-export function matchScore(terms: readonly string[], texts: readonly string[]): number {
+export function matchScore(terms: readonly string[], texts: readonly string[]): number | undefined {
   const folded = texts.map(foldName);
   let total = 0;
   for (const term of terms) {
-    let best = 0;
+    let best: number | undefined;
     folded.forEach((text, index) => {
       const score = termScore(text, term);
-      if (score > 0) best = Math.max(best, score + (folded.length - 1 - index) * TEXT_STEP);
+      if (score > 0) best = Math.max(best ?? -Infinity, score - index * TEXT_STEP);
     });
-    if (best === 0) return 0;
+    if (best === undefined) return undefined;
     total += best;
   }
   return total;
@@ -68,7 +69,7 @@ export function rankMatches<T>(
   const scored: { item: T; score: number }[] = [];
   for (const item of items) {
     const score = matchScore(terms, texts(item));
-    if (score > 0) scored.push({ item, score });
+    if (score !== undefined) scored.push({ item, score });
   }
   return scored.sort((a, b) => b.score - a.score).map(({ item }) => item);
 }

@@ -1,3 +1,4 @@
+import type { BoxRenderable } from "@opentui/core";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { rankMatches } from "../../core/match.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
@@ -57,11 +58,16 @@ export function Palette<T>(props: PaletteProps<T>) {
   const [picked, setPicked] = useState<Picked | undefined>(undefined);
   const shown = useMemo(() => rankMatches(query, items, texts), [query, items, texts]);
   const first = shown[0];
-  const cursor =
-    picked?.query === query ? picked.key : first === undefined ? undefined : itemKey(first);
+  // A picked item that the items no longer hold would leave `enter` on a row it cannot choose.
+  const kept =
+    picked !== undefined &&
+    picked.query === query &&
+    shown.some((item) => itemKey(item) === picked.key);
+  const cursor = kept ? picked.key : first === undefined ? undefined : itemKey(first);
   const listRows = Math.max(1, Math.min(items.length, rows));
+  const listBox = useRef<BoxRenderable | null>(null);
 
-  const latest = useLatest({ props, query, shown, cursor, listRows });
+  const latest = useLatest({ props, query, shown, cursor });
   const control = useMemo(() => {
     const under = () => {
       const { props: now, shown: matches, cursor: key } = latest.current;
@@ -69,8 +75,10 @@ export function Palette<T>(props: PaletteProps<T>) {
     };
     return {
       move(to: RowMove) {
-        const { props: now, query: filter, shown: matches, listRows: page } = latest.current;
+        const { props: now, query: filter, shown: matches } = latest.current;
         if (matches.length === 0) return false;
+        // The rows the list is laid out with: fewer than asked for when the palette is clipped.
+        const page = Math.max(1, listBox.current?.height ?? 1);
         const next = matches[nextIndex(Math.max(0, under()), to, matches.length, page)] as T;
         setPicked({ query: filter, key: now.itemKey(next) });
         return true;
@@ -112,7 +120,7 @@ export function Palette<T>(props: PaletteProps<T>) {
         onFocusRequest={onFocusRequest}
         {...given({ placeholder: props.placeholder, active })}
       />
-      <box height={listRows} flexShrink={1} minHeight={1} flexDirection="column">
+      <box ref={listBox} height={listRows} flexShrink={1} minHeight={1} flexDirection="column">
         <List
           items={shown}
           itemKey={itemKey}

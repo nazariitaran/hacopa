@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { layerKind } from "../../../src/tui/commands/registry.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { strayColours } from "../widgets/helpers.tsx";
+import { columnOf, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
 import { boxRows, kinds, mountPages, pageRan } from "./command-lists.tsx";
 
 const mount = mountPerTest();
@@ -72,6 +72,19 @@ describe("help", () => {
     const last = boxRows(frame, "Help").at(-1) ?? "";
     expect(last).toStartWith("›");
     expect(last).toContain("Docs");
+  });
+
+  test("lists Copy while there is a selection on the screen", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app } = harness;
+    const page = await step(setup, () => app.actions.showPage("docs"));
+    const y = rowOf(page, "other page");
+    const x = columnOf(lineWith(page, "other page"), "other page");
+    await step(setup, () => setup.mockMouse.drag(x, y, x + 4, y));
+    await step(setup);
+    const rows = boxRows(await openHelp(setup), "Help");
+    expect(rows.slice(0, 2)).toEqual(["› Selection", "ctrl+c  Copy"]);
+    expect(rows).toContain("q  Quit");
   });
 
   test("it and the palette draw only the theme's colours", async () => {

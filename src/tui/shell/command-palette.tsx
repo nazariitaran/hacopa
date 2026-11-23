@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import type { BoxRenderable } from "@opentui/core";
+import { useEffect, useMemo, useRef } from "react";
 import type { AvailableCommand } from "../commands/available.ts";
 import { useCommandContext } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
+import { useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
 import { Palette } from "../widgets/palette.tsx";
 import { Line } from "../widgets/text.tsx";
@@ -26,15 +28,36 @@ export function CommandPaletteScreen() {
     () => Math.max(0, ...(commands ?? []).map((command) => lineWidth(command.keys[0] ?? ""))),
     [commands],
   );
+  const area = useRef<BoxRenderable | null>(null);
+  const chosen = useRef<AvailableCommand | undefined>(undefined);
+  const latestContext = useLatest(context);
+  // While the palette's field is mounted it holds focus, which turns off every layer but the field
+  // layers: the chosen command runs once the palette has gone and the screen below has focus again.
+  useEffect(
+    () => () => {
+      const command = chosen.current;
+      chosen.current = undefined;
+      command?.spec.run(latestContext.current);
+    },
+    [latestContext],
+  );
   if (app === undefined || commands === undefined) return null;
 
   const close = () => {
     if (app.getState().screens.at(-1)?.id !== screen.id) return false;
+    // A removed field keeps focus until the renderer destroys it, after the effects have run.
+    const { renderer } = latestContext.current;
+    for (let at = renderer.currentFocusedRenderable; at !== null; at = at.parent) {
+      if (at === area.current) {
+        renderer.currentFocusedRenderable?.blur();
+        break;
+      }
+    }
     app.actions.popScreen();
     return true;
   };
   return (
-    <box width="100%" height="100%" alignItems="center" paddingTop={1}>
+    <box ref={area} width="100%" height="100%" alignItems="center" paddingTop={1}>
       <Palette
         title="Commands"
         placeholder="Type a command"
@@ -53,7 +76,8 @@ export function CommandPaletteScreen() {
         focused={isTop}
         active={active}
         onChoose={(command) => {
-          if (close()) command.spec.run(context);
+          chosen.current = command;
+          if (!close()) chosen.current = undefined;
         }}
         onCancel={close}
       />

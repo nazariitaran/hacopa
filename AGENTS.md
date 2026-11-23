@@ -657,7 +657,8 @@ bump, run `bun test tests/opentui` and update the notes.
   could never take focus.
 - `Palette` (`palette.tsx`): a `TextField` over a `List` that its text filters and ranks with
   `rankMatches()`, the items' `texts` given best first; it owns the filter and the cursor, which a
-  new filter puts on the best match. The field keeps focus and the list draws its cursor with
+  new filter, or items that no longer hold the cursor's item, put on the best match. `pageup` and
+  `pagedown` move by the rows the list is laid out with. The field keeps focus and the list draws its cursor with
   `drawFocused`. Its keys are a `focus-within` layer, `field:palette`: `palette.up`,
   `palette.down`, `palette.page-up` and `palette.page-down` (`up`, `down`, `pageup`, `pagedown`)
   move the cursor, `palette.choose` (`return`) calls `onChoose` with the item under it, and
@@ -813,9 +814,12 @@ bump, run `bun test tests/opentui` and update the notes.
   screen; the commands it lists are held beside it, by screen id.
 - The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
   command's title, then its id, each row with its first key. It never lists `palette.open`.
-  `enter` closes it, then runs the chosen command's handler with the `RunContext`, so the command
-  acts on the screen that was under it; a handler that returns `false` leaves nothing more. Its
-  field has focus, so every layer but the field layers is off and a typed letter runs no command.
+  `enter` closes it and runs the chosen command's handler with the `RunContext` once the palette
+  has unmounted (from its effect's cleanup), so the command acts on the screen that was under it,
+  with that screen's layers on; a handler that returns `false` leaves nothing more. Its field has
+  focus, so every layer but the field layers is off and a typed letter runs no command. Closing it
+  blurs its field first: a removed field keeps focus until the renderer destroys it, which comes
+  after the effects.
 - Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first
   (`byLayer()`), then each command with all its keys. A heading is `layerTitle()`: `General` for
   `global`, `Screens` for `stack`, else the layer's name capitalised with its hyphens as spaces.
@@ -824,7 +828,8 @@ bump, run `bun test tests/opentui` and update the notes.
   every term of the query (split at white space) must match one of an item's texts; a prefix ranks
   over a word start (after white space, `-`, `_`, `/`, `.` or `:`), a word start over a substring,
   a substring over letters in order, and closer letters over looser ones. A match in an earlier
-  text outranks any match in a later one. Ties keep the given order.
+  text outranks any match in a later one, and scores by its text's place alone, whatever the number
+  of texts. Ties keep the given order.
 
 ### TUI tests
 
@@ -847,8 +852,9 @@ bump, run `bun test tests/opentui` and update the notes.
   that fills the area, a dialog) and screen sets that draw `tickets` and `docs` with them, each with
   the app's `dialog`, `palette` and `help`. `tests/tui/shell/command-lists.tsx` mounts the app over a
   page whose list has focus and a page with commands of its own (`mountPages()`), and reads a
-  bordered box's rows (`boxRows()`). `palette-speed.test.tsx` times a filter keystroke over 500
-  commands, key to frame, within 16 ms, the median of 100 runs.
+  bordered box's rows (`boxRows()`). `palette-speed.test.tsx` times a filter keystroke with 500
+  listed commands, key to frame, within 16 ms, the median of 100 runs, each to a query that is not
+  empty.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and

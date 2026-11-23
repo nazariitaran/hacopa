@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
+import { useState } from "react";
 import { Palette } from "../../../src/tui/widgets/palette.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
@@ -16,24 +17,49 @@ interface Seen {
 
 const texts = (item: string) => [item];
 
-async function mountPalette(options: { items?: readonly string[]; rows?: number } = {}) {
+let setItems: (items: readonly string[]) => void = () => {};
+
+/** The palette over items a test can change, in a box `height` rows tall when given. */
+function Picker(props: { items: readonly string[]; seen: Seen; rows?: number; height?: number }) {
+  const { seen } = props;
+  const [items, change] = useState(props.items);
+  setItems = change;
+  const palette = (
+    <Palette
+      title="Pick"
+      placeholder="Filter"
+      empty="Nothing matches"
+      items={items}
+      itemKey={(item) => item}
+      texts={texts}
+      label={(item) => item}
+      onChoose={(item) => void seen.chosen.push(item)}
+      onCancel={() => void seen.cancels++}
+      focused
+      {...(props.rows === undefined ? {} : { rows: props.rows })}
+    />
+  );
+  if (props.height === undefined) return palette;
+  return (
+    <box height={props.height} flexShrink={0} flexDirection="column">
+      {palette}
+    </box>
+  );
+}
+
+async function mountPalette(
+  options: { items?: readonly string[]; rows?: number; height?: number } = {},
+) {
   const seen: Seen = { chosen: [], cancels: 0 };
   const clock = new ManualClock();
   const harness = await mountApp(mount, {
     renderer: { width: 60, height: 30, clock },
     children: (
-      <Palette
-        title="Pick"
-        placeholder="Filter"
-        empty="Nothing matches"
+      <Picker
         items={options.items ?? ITEMS}
-        itemKey={(item) => item}
-        texts={texts}
-        label={(item) => item}
-        onChoose={(item) => void seen.chosen.push(item)}
-        onCancel={() => void seen.cancels++}
-        focused
+        seen={seen}
         {...(options.rows === undefined ? {} : { rows: options.rows })}
+        {...(options.height === undefined ? {} : { height: options.height })}
       />
     ),
   });
@@ -96,6 +122,29 @@ describe("the palette", () => {
     expect(lineWith(frame, "›")).toContain("item 6");
     frame = await step(setup, () => setup.mockInput.pressKey("\x1b[5~"));
     expect(lineWith(frame, "›")).toContain("item 1");
+  });
+
+  test("page down moves by the rows the list is laid out with when the palette is clipped", async () => {
+    const items = Array.from({ length: 30 }, (_, index) => `item ${index + 1}`);
+    // Two border rows and the field leave four rows of the twelve for the list.
+    const { setup } = await mountPalette({ items, height: 7 });
+    const shown = rowsOf(setup.captureCharFrame());
+    expect(shown).toHaveLength(4);
+    expect(shown.at(-1)).toStartWith("item 4");
+    const frame = await step(setup, () => setup.mockInput.pressKey("\x1b[6~"));
+    expect(lineWith(frame, "›")).toContain("item 5");
+  });
+
+  test("a cursor item that leaves the items leaves the cursor on a row that enter chooses", async () => {
+    const { setup, seen } = await mountPalette();
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    let frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(rowsOf(frame)[2]).toBe("› Chain deck");
+    frame = await step(setup, () => setItems(ITEMS.filter((item) => item !== "Chain deck")));
+    const marked = rowsOf(frame).find((row) => row.startsWith("›"));
+    expect(marked).toBeDefined();
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(seen.chosen.map((item) => `› ${item}`)).toEqual([marked as string]);
   });
 
   test("left, right, home and end reach the field", async () => {

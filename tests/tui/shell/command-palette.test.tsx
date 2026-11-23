@@ -128,4 +128,33 @@ describe("the command palette", () => {
     await step(setup, () => setup.mockInput.pressKey("p", { ctrl: true }));
     expect(kinds(harness)).toEqual(["tickets", "palette"]);
   });
+
+  test("escape over a page with nothing to focus leaves the global keys working", async () => {
+    const harness = await mountPages(mount);
+    const { setup, app, clock, ran } = harness;
+    await step(setup, () => app.actions.showPage("docs"));
+    await openPalette(setup);
+    setup.mockInput.pressEscape();
+    await step(setup, () => clock.advance(20));
+    expect(kinds(harness)).toEqual(["docs"]);
+    expect(setup.renderer.currentFocusedEditor).toBeNull();
+    await step(setup, () => setup.mockInput.pressKey("q"));
+    expect(ran).toEqual(["quit"]);
+  });
+
+  for (const page of ["tickets", "docs"] as const) {
+    test(`Help chosen from it runs once it has gone, and lists the ${page} page's commands and the global ones`, async () => {
+      const harness = await mountPages(mount);
+      const { setup, app } = harness;
+      if (page === "docs") await step(setup, () => app.actions.showPage("docs"));
+      await openPalette(setup);
+      await step(setup, () => setup.mockInput.typeText("help"));
+      const frame = await step(setup, () => setup.mockInput.pressEnter());
+      expect(kinds(harness)).toEqual([page, "help"]);
+      const rows = boxRows(frame, "Help");
+      expect(rows).toContain(page === "tickets" ? "m  Mark" : "g  Go elsewhere");
+      expect(rows).toContain("q, ctrl+c  Quit");
+      expect(rows).toContain("ctrl+k  Commands");
+    });
+  }
 });

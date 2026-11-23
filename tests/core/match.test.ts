@@ -54,8 +54,20 @@ test("a match in an earlier text outranks any match in a later one", () => {
   const ranked = rankMatches("refresh", items, (item) => [item.title, item.id]);
   expect(ranked.map((item) => item.title)).toEqual(["Refresh", "Prefreshed", "Quit"]);
   expect(matchScore(["q"], ["Quit", "app.quit"])).toBeGreaterThan(
-    matchScore(["q"], ["Other", "quit"]),
+    matchScore(["q"], ["Other", "quit"]) ?? Infinity,
   );
+  expect(matchScore(["q"], ["Other", "nothing"])).toBeUndefined();
+});
+
+test("a match scores by the place of its text, whatever the number of texts", () => {
+  const items = [
+    { name: "Spellchecker", texts: ["Spellchecker", "one", "two", "three"] },
+    { name: "Checkout", texts: ["Checkout"] },
+    { name: "Other", texts: ["Other", "check"] },
+  ];
+  const ranked = rankMatches("check", items, (item) => item.texts);
+  expect(ranked.map((item) => item.name)).toEqual(["Checkout", "Spellchecker", "Other"]);
+  expect(matchScore(["check"], ["Checkout"])).toBe(matchScore(["check"], ["Checkout", "x", "y"]));
 });
 
 test("ties and an empty query keep the given order", () => {
