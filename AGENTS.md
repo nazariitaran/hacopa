@@ -375,7 +375,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a
-  status category to its icon.
+  status category to its icon. `moreLeft` and `moreRight` mark content hidden at a side.
 
 ## OpenTUI
 
@@ -560,6 +560,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `page:tickets`: `tickets.next-view` (`]`), `tickets.previous-view` (`[`), `tickets.view-board`
   (`1`), `tickets.view-table` (`2`), `tickets.view-backlog` (`3`) and `tickets.open` (`return`); see
   "The Tickets page".
+- The board's commands, `BOARD_COMMANDS` in `src/tui/tickets/board-commands.ts`, layer
+  `field:board`: `board.up`, `board.down`, `board.left`, `board.right`, `board.page-up`,
+  `board.page-down`, `board.first` and `board.last`; see "The board view".
 - The ticket detail's commands, `TICKET_DETAIL_COMMANDS` in `src/tui/tickets/detail-commands.ts`,
   layer `page:ticket`: `ticket.next-part` (`tab`), `ticket.open-dependency` (`return`),
   `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`);
@@ -930,7 +933,8 @@ bump, run `bun test tests/opentui` and update the notes.
   screen; the commands it lists are held beside it, by screen id.
 - The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
   command's title, then its id, each row with its first key. It never lists `palette.open`, the
-  cursor moves of `field:rows` and `field:tree`, which do from there what one key press does, nor
+  cursor moves of `field:rows`, `field:tree` and `field:board`, which do from there what one key
+  press does, nor
   `field:select-list`: an open select's list closes as the palette takes focus.
   `enter` closes it and runs the chosen command's handler with the `RunContext` once the palette
   has unmounted (from its effect's cleanup), so the command acts on the screen that was under it,
@@ -941,7 +945,8 @@ bump, run `bun test tests/opentui` and update the notes.
   after the effects.
 - Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first by
   registered priority (`byLayer()`), so the focused widget's layer comes before a `focus-within`
-  one around it, then each command with all its keys. It lists the row and tree moves too. A
+  one around it, then each command with all its keys. It lists the row, tree and board moves
+  too. A
   heading is `layerTitle()`: `General` for `global`, `Screens` for `stack`, else the layer's name
   capitalised with its hyphens as spaces (`field:statuses` is `Statuses`, `field:rows` `Rows`).
   `escape` closes it through `screen.back`, and `?` again through `help.open`.
@@ -1027,6 +1032,52 @@ bump, run `bun test tests/opentui` and update the notes.
   nothing with the database file's hash; `backlog-speed.test.tsx` times a move with 4,000 tickets
   in the backlog, key to frame, within 50 ms, the median of 100 runs.
   `tests/tui/state/ticket-moves.test.ts` covers `placeInList()` and `placeTicket()`.
+
+#### The board view
+
+- `src/tui/tickets/board-view.tsx`: one column per status outside the backlog category, in status
+  order, each holding its tickets as cards in rank order (`boardColumns()` in `board-layout.ts`,
+  kept per tickets array and statuses). A column's header is the category's icon and the status
+  name in the category's colour (`STATUS_ICONS`, `STATUS_TOKENS`) and the count in `mutedText`. A
+  card is two lines: `#id` in `mutedText` and the title, then the tags, comma-separated, and
+  `@assignee` at the right, both in `mutedText`. An empty column says `No tickets`. Every text is
+  the kit's `Line`, cut with `…`.
+- Columns are `flexGrow: 1, flexBasis: 0`, 1 cell apart, at least `COLUMN_MIN_WIDTH` (24) cells
+  wide. When they do not all fit, as many as fit are shown with a 1-cell mark at each side,
+  `moreLeft` or `moreRight` from the icons where columns are hidden, and the board scrolls sideways
+  as little as it takes to keep the cursor's column in view, after a move, a refresh that moves its
+  status, or a width that fits another number of columns. The width and height are read from the
+  board's last layout; before the first one the width is the screen's less the root frame's border
+  and padding. A new width redraws only when it changes how many columns fit; a new height keeps
+  every column's first card within it, so a taller board shows no blank rows, and scrolls the
+  cursor's column to show its card.
+- Only the columns and the cards on screen are drawn: from each column's first card shown, at
+  most the screen's height of cards, the rest clipped. Each column scrolls on its own; a cursor
+  move scrolls its column as little as it takes, and the wheel scrolls the column under it and
+  leaves the cursor. A sideways wheel, or a click on a side mark, scrolls the columns. Each
+  column's first card is stored clamped to its cards, so a column that shrinks and grows again
+  stays where it was drawn, and every change to it is made from the latest stored value.
+- The cursor is the selection: it sits on `cursorTicket()` of the board's tickets, so after a
+  refresh it stays on its ticket in whatever column it now is, or follows `selectionAfter()`.
+  Every move calls `onSelect`. It can also rest on an empty column, which shows the cursor on its
+  `No tickets` line and reports `null` to `useShownTicket`; that lasts while the column stays empty,
+  its status is there and the selection stays what it was, and is dropped as soon as one of them
+  changes.
+- Keys are `BOARD_COMMANDS` (`src/tui/tickets/board-commands.ts`), layer `field:board` on the
+  board's box, which takes focus: `board.up` and `board.down` (`up`, `down`), `board.page-up` and
+  `board.page-down` (`pageup`, `pagedown`, by the cards that fit), `board.first` and `board.last`
+  (`home`, `end`) move within the column; `board.left` and `board.right` (`left`, `right`) move to
+  the next column, onto the card at the same height on screen, else its last card, else onto the
+  empty column. The height is kept to the cards shown, so a cursor that the wheel took off screen
+  lands on a card in view. Each returns `false` when there is nothing to do. They reach the board
+  through `BOARDS`, a `Controls`. Help lists them under `Board`; the palette leaves them out.
+- Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
+  `onOpen`; a click on an empty column puts the cursor there.
+- Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
+  (`columnsOf()`) and resizes as the app sees it, React first, then the layout (`resize()`);
+  `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture, each over a
+  new copy of the tickets array so no cache is warm, within 100 ms and a cursor move, key to frame,
+  within 16 ms, medians of 100 runs.
 
 #### Table view
 

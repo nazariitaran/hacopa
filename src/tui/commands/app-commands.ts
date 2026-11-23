@@ -6,6 +6,7 @@ import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts
 import { START_COMMANDS } from "../start/commands.ts";
 import type { PlainScreenKind } from "../state/app-state.ts";
 import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
+import { BOARD_COMMANDS } from "../tickets/board-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
 import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
 import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
@@ -101,6 +102,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...SETTINGS_COMMANDS,
   ...STATUS_COMMANDS,
   ...TICKETS_COMMANDS,
+  ...BOARD_COMMANDS,
   ...TICKET_DETAIL_COMMANDS,
   ...TICKET_TABLE_COMMANDS,
   ...BACKLOG_COMMANDS,

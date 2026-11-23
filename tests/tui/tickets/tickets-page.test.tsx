@@ -122,7 +122,11 @@ describe("the Tickets page", () => {
       expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(
         true,
       );
-      const { setup } = await mountApp(mount, { app, followLook: true });
+      const { setup } = await mountApp(mount, {
+        app,
+        followLook: true,
+        screens: PLACEHOLDER_SCREENS,
+      });
       const frame = setup.captureCharFrame();
       expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
       expect(viewOf(app)).toBe("board");

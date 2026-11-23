@@ -17,6 +17,8 @@ export const ICON_NAMES = [
   "warning",
   "checkboxOn",
   "checkboxOff",
+  "moreLeft",
+  "moreRight",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -39,6 +41,8 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     warning: "▲",
     checkboxOn: "▣",
     checkboxOff: "□",
+    moreLeft: "«",
+    moreRight: "»",
   },
   "nerd-font": {
     statusBacklog: "",
@@ -54,6 +58,8 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     warning: "",
     checkboxOn: "",
     checkboxOff: "",
+    moreLeft: "",
+    moreRight: "",
   },
 };
 

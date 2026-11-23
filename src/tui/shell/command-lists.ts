@@ -1,17 +1,23 @@
 import { type AvailableCommand, availableCommands } from "../commands/available.ts";
 import type { RunContext } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
+import { BOARD_LAYER } from "../tickets/board-commands.ts";
 import { ROWS_LAYER, SELECT_LIST_LAYER, TREE_LAYER } from "../widgets/commands.ts";
 
 /** The command that opens the palette, which the palette never lists. */
 export const PALETTE_OPEN = "palette.open";
 
 /**
- * Layers help lists and the palette leaves out: a list's cursor moves and a tree's open and close
- * do from there what one key press does, and an open select's list closes as the palette takes
- * focus, so its choose and close could never run.
+ * Layers help lists and the palette leaves out: a list's and the board's cursor moves and a tree's
+ * open and close do from there what one key press does, and an open select's list closes as the
+ * palette takes focus, so its choose and close could never run.
  */
-const NOT_IN_PALETTE: ReadonlySet<string> = new Set([ROWS_LAYER, TREE_LAYER, SELECT_LIST_LAYER]);
+const NOT_IN_PALETTE: ReadonlySet<string> = new Set([
+  ROWS_LAYER,
+  TREE_LAYER,
+  BOARD_LAYER,
+  SELECT_LIST_LAYER,
+]);
 
 /**
  * The commands each palette and help screen lists, by screen id. The app state holds only data, so
