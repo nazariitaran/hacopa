@@ -277,6 +277,27 @@ describe("the start page", () => {
     expect(registryOf(home)).toEqual(before);
   });
 
+  test("settings open over the start page with no project, and escape goes back to it", async () => {
+    const home = freshHome();
+    const { app, setup, press, pressEscape, frame, ran } = await start(workFolder("repo"), home);
+    const kinds = () => app.getState().screens.map((screen) => screen.kind);
+    await press(",");
+    expect(kinds()).toEqual(["start"]);
+    await pressEscape();
+    await press(",");
+    expect(kinds()).toEqual(["start", "settings"]);
+    const settings = await frame();
+    expect(settings).not.toContain("Create a project here");
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(await frame()).toContain("No project is open.");
+    await pressEscape();
+    expect(kinds()).toEqual(["start"]);
+    expect(await frame()).toContain("Create a project here");
+    await press("q");
+    expect(ran).toEqual(["quit"]);
+    nothingCreated(home);
+  });
+
   test("in a linked worktree's root, create registers the main checkout and changes nothing git sees", async () => {
     const home = freshHome();
     const { main, wt } = repoWithWorktree();
