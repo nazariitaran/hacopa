@@ -301,14 +301,18 @@ describe("the selection", () => {
 });
 
 describe("open", () => {
-  test("enter opens the ticket under the cursor: it becomes the selection and the notice says so", async () => {
+  test("enter opens the ticket under the cursor: it becomes the selection and its detail is pushed", async () => {
     const loaded = await ticketsProject(MIXED);
     const { app, ids } = loaded;
     const { enter } = await mountTickets(mount, loaded);
     const frame = await enter();
     expect(selectedId(app)).toBe(ids[1] ?? -1);
-    expect(frame).toContain(`ticket ${ids[1]} is selected; the ticket detail is not available yet`);
-    expect(app.getState().screens).toHaveLength(1);
+    expect(frame).toContain(`#${ids[1]} Ticket 2`);
+    expect(frame).toContain("Description");
+    expect(app.getState().screens.map((screen) => [screen.kind, screen.ticketId])).toEqual([
+      ["tickets", undefined],
+      ["ticket", ids[1]],
+    ]);
   });
 
   test("a view with no tickets has nothing to open: enter does nothing, and help and the palette leave it out", async () => {
@@ -338,7 +342,8 @@ describe("open", () => {
     const { enter } = await mountTickets(mount, loaded, { view: "table", screens: TEST_SCREENS });
     const frame = await enter();
     expect(selectedId(app)).toBe(ids[2] ?? -1);
-    expect(frame).toContain(`ticket ${ids[2]} is selected`);
+    expect(frame).toContain(`#${ids[2]} Ticket 3`);
+    expect(app.getState().screens.at(-1)?.ticketId).toBe(ids[2] ?? -1);
   });
 
   test("a view that reports no ticket under its cursor has nothing to open", async () => {
@@ -361,8 +366,8 @@ describe("open", () => {
       view: "backlog",
       screens: TEST_SCREENS,
     });
-    const frame = await click("Open last");
+    await click("Open last");
     expect(selectedId(app)).toBe(ids[2] ?? -1);
-    expect(frame).toContain(`ticket ${ids[2]} is selected`);
+    expect(app.getState().screens.at(-1)?.ticketId).toBe(ids[2] ?? -1);
   });
 });

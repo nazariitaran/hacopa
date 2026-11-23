@@ -6,6 +6,7 @@ import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts
 import { START_COMMANDS } from "../start/commands.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
+import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
 import type { CommandContext, CommandSpec } from "./registry.ts";
 
@@ -98,4 +99,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...SETTINGS_COMMANDS,
   ...STATUS_COMMANDS,
   ...TICKETS_COMMANDS,
+  ...TICKET_DETAIL_COMMANDS,
 ];
