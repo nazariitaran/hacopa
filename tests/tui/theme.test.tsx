@@ -9,7 +9,6 @@ import { DARK } from "../../src/core/themes/dark.ts";
 import { GITHUB_DARK } from "../../src/core/themes/github-dark.ts";
 import { LIGHT } from "../../src/core/themes/light.ts";
 import { MONOKAI } from "../../src/core/themes/monokai.ts";
-import { unknownThemeNotice } from "../../src/core/themes/names.ts";
 import { THEMES } from "../../src/core/themes/registry.ts";
 import type { ColourToken, Theme } from "../../src/core/themes/tokens.ts";
 import { createLogger } from "../../src/log/logger.ts";
@@ -33,6 +32,7 @@ import { freshHome } from "../workspace.ts";
 import { WithCommands } from "./commands/harness.tsx";
 import { DARK_LOOK, type Mounted, mountPerTest, step } from "./render.ts";
 import { closeHandles, loadedApp } from "./state/helpers.ts";
+import { lineWith } from "./widgets/helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -112,6 +112,16 @@ function cells(frame: CapturedFrame): Cell[] {
   );
 }
 
+/** The cell at a row and column; every glyph in these frames is one code point and one cell. */
+function cellAt(frame: CapturedFrame, row: number, column: number): Cell {
+  const line = frame.lines[row];
+  const cell = line?.spans.flatMap((span) =>
+    [...span.text].map((char) => ({ char, fg: rgbToHex(span.fg), bg: rgbToHex(span.bg) })),
+  )[column];
+  if (cell === undefined) throw new Error(`no cell at ${row}, ${column}`);
+  return cell;
+}
+
 /** Every cell's background, and the colour of every cell that holds text, outside the theme. */
 function strayColours(frame: CapturedFrame, theme: Theme): string[] {
   const colours = new Set(Object.values(theme.colours));
@@ -162,6 +172,27 @@ describe("the first frame", () => {
       expect(textColours(frame)).toEqual(
         tokenColours(theme, ["text", "mutedText", "border", "accent", "focus"]),
       );
+      const { colours } = theme;
+      const roles = {
+        "the empty area": { bg: cellAt(frame, 9, 0).bg },
+        "the frame's border": cellAt(frame, 0, 0),
+        "the frame's title": cellAt(frame, 0, 2),
+        "a footer key": cellAt(frame, 3, 2),
+        "the focused list's border": cellAt(frame, 5, 0),
+        "the cursor mark": cellAt(frame, 6, 1),
+        "the cursor row's text": cellAt(frame, 6, 3),
+        "another row's text": cellAt(frame, 7, 3),
+      };
+      expect(roles).toEqual({
+        "the empty area": { bg: colours.background },
+        "the frame's border": { char: "┌", fg: colours.border, bg: colours.background },
+        "the frame's title": { char: "h", fg: colours.accent, bg: colours.background },
+        "a footer key": { char: "u", fg: colours.mutedText, bg: colours.background },
+        "the focused list's border": { char: "┌", fg: colours.focus, bg: colours.background },
+        "the cursor mark": { char: "›", fg: colours.focus, bg: colours.selection },
+        "the cursor row's text": { char: "o", fg: colours.text, bg: colours.selection },
+        "another row's text": { char: "t", fg: colours.text, bg: colours.background },
+      });
     });
   }
 });
@@ -204,8 +235,10 @@ describe("which theme the frame is drawn in", () => {
     writeFileSync(settingsPath(env), '{ "theme": "nope" }\n');
     const log = createLogger({ folder: mkdtempSync(join(env.HACOPA_HOME, "log-")), front: "tui" });
     const app = createAppStore({ log, env });
-    const { setup } = await mountFrame(startLook(env), { app, width: 200 });
-    expect(setup.captureCharFrame()).toContain(unknownThemeNotice("nope"));
+    const { setup } = await mountFrame(startLook(env), { app, width: 80 });
+    const notice = lineWith(setup.captureCharFrame(), 'there is no theme "nope"');
+    expect(notice).toContain('there is no theme "nope"; showing dark; the themes: dark, light,');
+    expect(notice.trimEnd()).toEndWith("…│");
     const frame = setup.captureSpans();
     expect(strayColours(frame, DARK)).toEqual([]);
     expect(backgrounds(frame)).toEqual(new Set([DARK.colours.background]));

@@ -356,15 +356,16 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   palette's base, surface its slightly raised background, text its foreground, muted text its
   subdued text, accent and focus two different hues, selection its selection or highlight
   background, and the status categories grey (backlog), blue (unstarted), yellow or orange
-  (started) and green (complete). A colour with alpha is laid over the background. A palette colour
-  that fails the contrast check is replaced by another of the palette that fits the role, or else
-  shifted in lightness by the least that passes, with a comment naming the original.
-- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`: text on
-  the background, the surface and the selection at least 4.5; muted text, accent, focus, error,
-  warning, success and each status colour on the background at least 3. A refusal names the pair
-  (rule `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four
-  different status colours. The high-contrast themes meet a stricter bar, checked in their tests:
-  text at least 7 on those three, the other colours at least 4.5 on the background.
+  (started) and green (complete). A palette colour that fails the contrast check is replaced by
+  another of the palette that fits the role, or else shifted in lightness by the least that passes,
+  with a comment naming the original.
+- `contrast.ts`: `checkContrast(theme)` measures the WCAG contrast ratio of `CONTRAST_PAIRS`, each on
+  the background, the surface and the selection, since the widgets draw the cursor row on
+  `selection` with focus and on `surface` without: text at least 4.5; muted text, accent, focus,
+  error, warning, success and each status colour at least 3. A refusal names the pair (rule
+  `theme-contrast`, `details.fg` and `details.bg`). Every theme passes it and has four different
+  status colours. The high-contrast themes meet a stricter bar on the same three backgrounds,
+  checked in their tests: text at least 7, the other colours at least 4.5.
 - `tests/tui/widgets/gallery-themes.test.tsx` keeps a snapshot of the widget gallery's frame in
   every theme: each row's text and its runs of colour named by token. A change to the gallery or a
   theme changes it; `bun test --update-snapshots` writes the new one, which a person reviews.

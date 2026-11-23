@@ -10,11 +10,11 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   accent: "#1e66f5", // blue
   focus: "#8839ef", // mauve
   selection: "#ccd0da", // surface 0
-  statusBacklog: "#7c7f93", // overlay 2
+  statusBacklog: "#6c6f85", // subtext 0
   statusUnstarted: "#1e66f5", // blue
-  statusStarted: "#c27b19", // yellow (#df8e1d) darkened to meet the contrast check
-  statusComplete: "#3f9e2b", // green (#40a02b) darkened to meet the contrast check
+  statusStarted: "#a36715", // yellow (#df8e1d) darkened to meet the contrast check
+  statusComplete: "#358524", // green (#40a02b) darkened to meet the contrast check
   error: "#d20f39", // red
-  warning: "#f15901", // peach (#fe640b) darkened to meet the contrast check
-  success: "#3f9e2b", // green (#40a02b) darkened to meet the contrast check
+  warning: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
+  success: "#358524", // green (#40a02b) darkened to meet the contrast check
 });

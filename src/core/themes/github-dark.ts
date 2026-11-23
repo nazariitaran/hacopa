@@ -9,7 +9,7 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   mutedText: "#9198a1", // fgColor-muted
   accent: "#4493f8", // fgColor-accent
   focus: "#ab7df8", // fgColor-done
-  selection: "#1a53ab", // selection-bgColor (#1f6febb3) over the background: a cell has no alpha
+  selection: "#2a313c", // control-bgColor-active, a selected button's background
   statusBacklog: "#9198a1", // fgColor-neutral
   statusUnstarted: "#4493f8", // fgColor-accent
   statusStarted: "#d29922", // fgColor-attention

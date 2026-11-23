@@ -92,7 +92,7 @@ describe("each theme", () => {
 
 describe("the high-contrast themes", () => {
   for (const name of ["high-contrast-dark", "high-contrast-light"]) {
-    test(`${name}: text at least 7 on its backgrounds, the other colours at least 4.5`, () => {
+    test(`${name}: text at least 7 and the other colours at least 4.5, on background, surface and selection`, () => {
       const theme = findTheme(name);
       if (theme === undefined) throw new Error(`no theme ${name}`);
       const low = measureContrast(theme)
@@ -146,21 +146,23 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text on background, surface and selection at 4.5, the others on background at 3", () => {
+  test("measures text at 4.5 and the other colours at 3, each on background, surface and selection", () => {
+    const coloured = [
+      "mutedText",
+      "accent",
+      "focus",
+      "error",
+      "warning",
+      "success",
+      "statusBacklog",
+      "statusUnstarted",
+      "statusStarted",
+      "statusComplete",
+    ];
+    const backgrounds = ["background", "surface", "selection"];
     expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
-      "text/background>=4.5",
-      "text/surface>=4.5",
-      "text/selection>=4.5",
-      "mutedText/background>=3",
-      "accent/background>=3",
-      "focus/background>=3",
-      "error/background>=3",
-      "warning/background>=3",
-      "success/background>=3",
-      "statusBacklog/background>=3",
-      "statusUnstarted/background>=3",
-      "statusStarted/background>=3",
-      "statusComplete/background>=3",
+      ...backgrounds.map((bg) => `text/${bg}>=4.5`),
+      ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
     ]);
   });
 
@@ -171,6 +173,17 @@ describe("the contrast check", () => {
     expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "background" });
     expect(refused.message).toStartWith(
       'the theme "faint": mutedText on background has a contrast of ',
+    );
+  });
+
+  test("a muted text too close to the selection fails, though it passes on the background", () => {
+    const close = defineTheme("close", "dark", { ...DARK.colours, selection: "#5a5f6a" });
+    expect(contrastRatio(close.colours.mutedText, close.colours.background)).toBeGreaterThan(3);
+    expect(contrastRatio(close.colours.text, close.colours.selection)).toBeGreaterThan(4.5);
+    const refused = refusal(() => checkContrast(close));
+    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "selection" });
+    expect(refused.message).toStartWith(
+      'the theme "close": mutedText on selection has a contrast of ',
     );
   });
 });

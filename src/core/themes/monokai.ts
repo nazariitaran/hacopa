@@ -6,15 +6,15 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   surface: "#3e3d32", // line highlight
   border: "#75715e", // comment
   text: "#f8f8f2", // foreground
-  mutedText: "#75715e", // comment
+  mutedText: "#98947f", // comment (#75715e) lightened to meet the contrast check
   accent: "#66d9ef", // blue
   focus: "#ae81ff", // purple
   selection: "#49483e", // selection
-  statusBacklog: "#75715e", // comment
+  statusBacklog: "#98947f", // comment (#75715e) lightened to meet the contrast check
   statusUnstarted: "#66d9ef", // blue
   statusStarted: "#e6db74", // yellow
   statusComplete: "#a6e22e", // green
-  error: "#f92672", // pink
+  error: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   warning: "#fd971f", // orange
   success: "#a6e22e", // green
 });

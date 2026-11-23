@@ -820,13 +820,13 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
   accent #1e66f5
   focus #8839ef
   selection #ccd0da
-  statusBacklog #7c7f93
+  statusBacklog #6c6f85
   statusUnstarted #1e66f5
-  statusStarted #c27b19
-  statusComplete #3f9e2b
+  statusStarted #a36715
+  statusComplete #358524
   error #d20f39
-  warning #f15901
-  success #3f9e2b
+  warning #ca4b01
+  success #358524
  0 ┌─ClipboardRed list──────────────────────────────┐┌─Tree: right opens, left closes, a click on a …─┐
      focus on background: "┌─ClipboardRed list──────────────────────────────┐"
      border on background: "┌─"
@@ -836,45 +836,45 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      focus on background: "│"
      focus on selection: "› "
      text on selection: "日本語のチケットのタイトルはとても長くて切ら…"
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
      border on background: "│"
-     mutedText on surface: "› ▾ "
+     mutedText|statusBacklog on surface: "› ▾ "
      text on surface: "hacopa                                     "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  2 │  👩‍💻 pairing on the 👩‍💻 widget kit              █││    ▸ Milestone 1: core, storage and CLI       █│
      focus on background: "│  "
      text on background: "👩‍💻 pairing on the 👩‍💻 widget kit              "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
      border on background: "│"
      on background: "    "
-     mutedText on background: "▸ "
+     mutedText|statusBacklog on background: "▸ "
      text on background: "Milestone 1: core, storage and CLI       "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  3 │  café, with the accent composed               █││    ▾ Milestone 2: TUI shell                   █│
      focus on background: "│  "
      text on background: "café, with the accent composed               "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
      border on background: "│"
      on background: "    "
-     mutedText on background: "▾ "
+     mutedText|statusBacklog on background: "▾ "
      text on background: "Milestone 2: TUI shell                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  4 │  café, with the accent decomposed             █││      ▸ Widget kit: list, tree, table          █│
      focus on background: "│  "
      text on background: "café, with the accent decomposed             "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
      border on background: "│"
      on background: "      "
-     mutedText on background: "▸ "
+     mutedText|statusBacklog on background: "▸ "
      text on background: "Widget kit: list, tree, table          "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  5 │  A long ticket title that goes on and on past… ││        Help overlay and command palette       █│
      focus on background: "│  "
@@ -884,7 +884,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "        "
      text on background: "Help overlay and command palette       "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  6 │  Clipboard write in red, stripped              ││  ▸ docs                                       █│
      focus on background: "│  "
@@ -892,9 +892,9 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      on surface: " "
      focus on background: "│"
      border on background: "│"
-     mutedText on background: "  ▸ "
+     mutedText|statusBacklog on background: "  ▸ "
      text on background: "docs                                       "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  7 │  Item 1                                        ││    Folder 1                                   █│
      focus on background: "│  "
@@ -904,7 +904,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "    "
      text on background: "Folder 1                                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  8 │  Item 2                                        ││    Folder 2                                   █│
      focus on background: "│  "
@@ -914,7 +914,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "    "
      text on background: "Folder 2                                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
  9 │  Item 3                                        ││    Folder 3                                   █│
      focus on background: "│  "
@@ -924,7 +924,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "    "
      text on background: "Folder 3                                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
 10 │  Item 4                                        ││    Folder 4                                   █│
      focus on background: "│  "
@@ -934,7 +934,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "    "
      text on background: "Folder 4                                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
 11 │  Item 5                                        ││    Folder 5                                   █│
      focus on background: "│  "
@@ -944,7 +944,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      border on background: "│"
      on background: "    "
      text on background: "Folder 5                                   "
-     mutedText on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      border on background: "│"
 12 │  Item 6                                        ││    Folder 6                                    │
      focus on background: "│  "
@@ -1018,21 +1018,21 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      on background: "  "
      accent|statusUnstarted on background: " Id ↑"
      on background: " "
-     mutedText on background: "Title                                    "
+     mutedText|statusBacklog on background: "Title                                    "
      on background: " "
-     mutedText on background: "Status    "
+     mutedText|statusBacklog on background: "Status    "
      on background: " "
-     mutedText on background: "Assignee                            "
-     mutedText on surface: "▀"
+     mutedText|statusBacklog on background: "Assignee                            "
+     mutedText|statusBacklog on surface: "▀"
      border on background: "│"
 21 │›     1 日本語のチケットのタイトルはとても長くて… backlog    ann                                  │
      border on background: "│"
-     mutedText on surface: "› "
+     mutedText|statusBacklog on surface: "› "
      text on surface: "    1"
      on surface: " "
      text on surface: "日本語のチケットのタイトルはとても長くて…"
      on surface: " "
-     statusBacklog on surface: "backlog   "
+     mutedText|statusBacklog on surface: "backlog   "
      on surface: " "
      text on surface: "ann                                 "
      on surface: " "
@@ -1080,7 +1080,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      on background: " "
      text on background: "A long ticket title that goes on and on …"
      on background: " "
-     statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "café                                "
      on surface: " "
@@ -1128,7 +1128,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      on background: " "
      text on background: "Ticket number 9                          "
      on background: " "
-     statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "👩‍💻 dev                              "
      on surface: " "
@@ -1176,7 +1176,7 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      on background: " "
      text on background: "café, with the accent decomposed         "
      on background: " "
-     statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "日本語                              "
      on surface: " "
@@ -1208,17 +1208,17 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
 36 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      border on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 37 Empty list:                                                                                         
-     mutedText on background: "Empty list:                                                                                         "
+     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
-     mutedText on background: "Nothing here                                                                                        "
+     mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     mutedText on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
 `;
 
 exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
 "catppuccin-mocha (dark)
   background #1e1e2e
-  surface #181825
+  surface #313244
   border #6c7086
   text #cdd6f4
   mutedText #a6adc8
@@ -1629,7 +1629,7 @@ exports[`the widget gallery in the github-dark theme 1`] = `
   mutedText #9198a1
   accent #4493f8
   focus #ab7df8
-  selection #1a53ab
+  selection #2a313c
   statusBacklog #9198a1
   statusUnstarted #4493f8
   statusStarted #d29922
@@ -2439,7 +2439,7 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
   mutedText #c4c4c4
   accent #4fc3ff
   focus #ff8cf5
-  selection #00427a
+  selection #00335e
   statusBacklog #bdbdbd
   statusUnstarted #7ab8ff
   statusStarted #ffd33d
@@ -2783,7 +2783,7 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
   mutedText #4d4d4d
   accent #0050b3
   focus #8a00b8
-  selection #b3d4ff
+  selection #c4ddff
   statusBacklog #575757
   statusUnstarted #0050b3
   statusStarted #7a5200
@@ -3185,217 +3185,230 @@ exports[`the widget gallery in the monokai theme 1`] = `
   surface #3e3d32
   border #75715e
   text #f8f8f2
-  mutedText #75715e
+  mutedText #98947f
   accent #66d9ef
   focus #ae81ff
   selection #49483e
-  statusBacklog #75715e
+  statusBacklog #98947f
   statusUnstarted #66d9ef
   statusStarted #e6db74
   statusComplete #a6e22e
-  error #f92672
+  error #fa5792
   warning #fd971f
   success #a6e22e
  0 ┌─ClipboardRed list──────────────────────────────┐┌─Tree: right opens, left closes, a click on a …─┐
      focus on background: "┌─ClipboardRed list──────────────────────────────┐"
-     border|mutedText|statusBacklog on background: "┌─"
+     border on background: "┌─"
      accent|statusUnstarted on background: "Tree: right opens, left closes, a click on a …"
-     border|mutedText|statusBacklog on background: "─┐"
+     border on background: "─┐"
  1 │› 日本語のチケットのタイトルはとても長くて切ら…█││› ▾ hacopa                                     █│
      focus on background: "│"
      focus on selection: "› "
      text on selection: "日本語のチケットのタイトルはとても長くて切ら…"
-     border|mutedText|statusBacklog on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│"
-     border|mutedText|statusBacklog on surface: "› ▾ "
+     border on background: "│"
+     mutedText|statusBacklog on surface: "› ▾ "
      text on surface: "hacopa                                     "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  2 │  👩‍💻 pairing on the 👩‍💻 widget kit              █││    ▸ Milestone 1: core, storage and CLI       █│
      focus on background: "│  "
      text on background: "👩‍💻 pairing on the 👩‍💻 widget kit              "
-     border|mutedText|statusBacklog on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│  "
-     on background: "  "
-     border|mutedText|statusBacklog on background: "▸ "
+     border on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▸ "
      text on background: "Milestone 1: core, storage and CLI       "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  3 │  café, with the accent composed               █││    ▾ Milestone 2: TUI shell                   █│
      focus on background: "│  "
      text on background: "café, with the accent composed               "
-     border|mutedText|statusBacklog on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│  "
-     on background: "  "
-     border|mutedText|statusBacklog on background: "▾ "
+     border on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▾ "
      text on background: "Milestone 2: TUI shell                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  4 │  café, with the accent decomposed             █││      ▸ Widget kit: list, tree, table          █│
      focus on background: "│  "
      text on background: "café, with the accent decomposed             "
-     border|mutedText|statusBacklog on surface: "█"
+     mutedText|statusBacklog on surface: "█"
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│  "
-     on background: "    "
-     border|mutedText|statusBacklog on background: "▸ "
+     border on background: "│"
+     on background: "      "
+     mutedText|statusBacklog on background: "▸ "
      text on background: "Widget kit: list, tree, table          "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  5 │  A long ticket title that goes on and on past… ││        Help overlay and command palette       █│
      focus on background: "│  "
      text on background: "A long ticket title that goes on and on past…"
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│  "
-     on background: "      "
+     border on background: "│"
+     on background: "        "
      text on background: "Help overlay and command palette       "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  6 │  Clipboard write in red, stripped              ││  ▸ docs                                       █│
      focus on background: "│  "
      text on background: "Clipboard write in red, stripped             "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│  ▸ "
+     border on background: "│"
+     mutedText|statusBacklog on background: "  ▸ "
      text on background: "docs                                       "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  7 │  Item 1                                        ││    Folder 1                                   █│
      focus on background: "│  "
      text on background: "Item 1                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 1                                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  8 │  Item 2                                        ││    Folder 2                                   █│
      focus on background: "│  "
      text on background: "Item 2                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 2                                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
  9 │  Item 3                                        ││    Folder 3                                   █│
      focus on background: "│  "
      text on background: "Item 3                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 3                                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
 10 │  Item 4                                        ││    Folder 4                                   █│
      focus on background: "│  "
      text on background: "Item 4                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 4                                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
 11 │  Item 5                                        ││    Folder 5                                   █│
      focus on background: "│  "
      text on background: "Item 5                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 5                                   "
-     border|mutedText|statusBacklog on surface: "█"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on surface: "█"
+     border on background: "│"
 12 │  Item 6                                        ││    Folder 6                                    │
      focus on background: "│  "
      text on background: "Item 6                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 6                                   "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 13 │  Item 7                                        ││    Folder 7                                    │
      focus on background: "│  "
      text on background: "Item 7                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 7                                   "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 14 │  Item 8                                        ││    Folder 8                                    │
      focus on background: "│  "
      text on background: "Item 8                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 8                                   "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 15 │  Item 9                                        ││    Folder 9                                    │
      focus on background: "│  "
      text on background: "Item 9                                       "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 9                                   "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 16 │  Item 10                                       ││    Folder 10                                   │
      focus on background: "│  "
      text on background: "Item 10                                      "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 10                                  "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 17 │  Item 11                                       ││    Folder 11                                   │
      focus on background: "│  "
      text on background: "Item 11                                      "
      on surface: " "
      focus on background: "│"
-     border|mutedText|statusBacklog on background: "│    "
+     border on background: "│"
+     on background: "    "
      text on background: "Folder 11                                  "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 18 └────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
      focus on background: "└────────────────────────────────────────────────┘"
-     border|mutedText|statusBacklog on background: "└────────────────────────────────────────────────┘"
+     border on background: "└────────────────────────────────────────────────┘"
 19 ┌─Table: 4,000 rows, a click on a header sorts─────────────────────────────────────────────────────┐
-     border|mutedText|statusBacklog on background: "┌─"
+     border on background: "┌─"
      accent|statusUnstarted on background: "Table: 4,000 rows, a click on a header sorts"
-     border|mutedText|statusBacklog on background: "─────────────────────────────────────────────────────┐"
+     border on background: "─────────────────────────────────────────────────────┐"
 20 │   Id ↑ Title                                     Status     Assignee                            ▀│
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
      on background: "  "
      accent|statusUnstarted on background: " Id ↑"
      on background: " "
-     border|mutedText|statusBacklog on background: "Title                                    "
+     mutedText|statusBacklog on background: "Title                                    "
      on background: " "
-     border|mutedText|statusBacklog on background: "Status    "
+     mutedText|statusBacklog on background: "Status    "
      on background: " "
-     border|mutedText|statusBacklog on background: "Assignee                            "
-     border|mutedText|statusBacklog on surface: "▀"
-     border|mutedText|statusBacklog on background: "│"
+     mutedText|statusBacklog on background: "Assignee                            "
+     mutedText|statusBacklog on surface: "▀"
+     border on background: "│"
 21 │›     1 日本語のチケットのタイトルはとても長くて… backlog    ann                                  │
-     border|mutedText|statusBacklog on background: "│"
-     border|mutedText|statusBacklog on surface: "› "
+     border on background: "│"
+     mutedText|statusBacklog on surface: "› "
      text on surface: "    1"
      on surface: " "
      text on surface: "日本語のチケットのタイトルはとても長くて…"
      on surface: " "
-     border|mutedText|statusBacklog on surface: "backlog   "
+     mutedText|statusBacklog on surface: "backlog   "
      on surface: " "
      text on surface: "ann                                 "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 22 │      2 👩‍💻 pairing on the 👩‍💻 widget kit           unstarted  bo                                   │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    2"
      on background: " "
      text on background: "👩‍💻 pairing on the 👩‍💻 widget kit          "
@@ -3404,9 +3417,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "bo                                  "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 23 │      3 café, with the accent composed            started    日本語                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    3"
      on background: " "
      text on background: "café, with the accent composed           "
@@ -3415,9 +3429,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "日本語                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 24 │      4 café, with the accent decomposed          complete   👩‍💻 dev                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    4"
      on background: " "
      text on background: "café, with the accent decomposed         "
@@ -3426,20 +3441,22 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "👩‍💻 dev                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 25 │      5 A long ticket title that goes on and on … backlog    café                                 │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    5"
      on background: " "
      text on background: "A long ticket title that goes on and on …"
      on background: " "
-     border|mutedText|statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "café                                "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 26 │      6 Clipboard write in red, stripped          unstarted  ann                                  │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    6"
      on background: " "
      text on background: "Clipboard write in red, stripped         "
@@ -3448,9 +3465,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "ann                                 "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 27 │      7 Ticket number 7                           started    bo                                   │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    7"
      on background: " "
      text on background: "Ticket number 7                          "
@@ -3459,9 +3477,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "bo                                  "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 28 │      8 Ticket number 8                           complete   日本語                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    8"
      on background: " "
      text on background: "Ticket number 8                          "
@@ -3470,20 +3489,22 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "日本語                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 29 │      9 Ticket number 9                           backlog    👩‍💻 dev                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "    9"
      on background: " "
      text on background: "Ticket number 9                          "
      on background: " "
-     border|mutedText|statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "👩‍💻 dev                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 30 │     10 日本語のチケットのタイトルはとても長くて… unstarted  café                                 │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   10"
      on background: " "
      text on background: "日本語のチケットのタイトルはとても長くて…"
@@ -3492,9 +3513,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "café                                "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 31 │     11 👩‍💻 pairing on the 👩‍💻 widget kit           started    ann                                  │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   11"
      on background: " "
      text on background: "👩‍💻 pairing on the 👩‍💻 widget kit          "
@@ -3503,9 +3525,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "ann                                 "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 32 │     12 café, with the accent composed            complete   bo                                   │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   12"
      on background: " "
      text on background: "café, with the accent composed           "
@@ -3514,20 +3537,22 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "bo                                  "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 33 │     13 café, with the accent decomposed          backlog    日本語                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   13"
      on background: " "
      text on background: "café, with the accent decomposed         "
      on background: " "
-     border|mutedText|statusBacklog on background: "backlog   "
+     mutedText|statusBacklog on background: "backlog   "
      on background: " "
      text on background: "日本語                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 34 │     14 A long ticket title that goes on and on … unstarted  👩‍💻 dev                               │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   14"
      on background: " "
      text on background: "A long ticket title that goes on and on …"
@@ -3536,9 +3561,10 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "👩‍💻 dev                              "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 35 │     15 Clipboard write in red, stripped          started    café                                 │
-     border|mutedText|statusBacklog on background: "│  "
+     border on background: "│"
+     on background: "  "
      text on background: "   15"
      on background: " "
      text on background: "Clipboard write in red, stripped         "
@@ -3547,13 +3573,13 @@ exports[`the widget gallery in the monokai theme 1`] = `
      on background: " "
      text on background: "café                                "
      on surface: " "
-     border|mutedText|statusBacklog on background: "│"
+     border on background: "│"
 36 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
-     border|mutedText|statusBacklog on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+     border on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 37 Empty list:                                                                                         
-     border|mutedText|statusBacklog on background: "Empty list:                                                                                         "
+     mutedText|statusBacklog on background: "Empty list:                                                                                         "
 38 Nothing here                                                                                        
-     border|mutedText|statusBacklog on background: "Nothing here                                                                                        "
+     mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  
-     border|mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
+     mutedText|statusBacklog on background: "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ""
 `;
