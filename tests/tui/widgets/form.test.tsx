@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createLogger } from "../../../src/log/logger.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
+import type { Step } from "../../../src/tui/widgets/commands.ts";
 import {
   Form,
   type FormField,
@@ -40,6 +41,10 @@ interface Seen {
   submits: { values: FormValues; changed: boolean }[];
   cancels: boolean[];
   focusRequests: number;
+  /** The fields focus left, in order. */
+  leaves?: string[];
+  /** The steps the form handed focus on with. */
+  passes?: Step[];
 }
 
 interface Options {
@@ -48,18 +53,29 @@ interface Options {
   opened?: FormValues;
   /** The messages the caller gives back on each submit. */
   answer?: (values: FormValues) => Record<string, string>;
+  /** The form hands focus on at its ends instead of wrapping. */
+  passFocus?: boolean;
+}
+
+interface Focus {
+  focused: boolean;
+  entry?: Step;
 }
 
 let setMessages: (messages: Record<string, string>) => void = () => {};
 let setFields: (fields: readonly FormField[]) => void = () => {};
+let setFocus: (focus: Focus) => void = () => {};
 
 function FormUnderTest(props: { seen: Seen; options: Options }) {
   const { seen, options } = props;
   const [values, setValues] = useState(options.opened ?? OPENED);
   const [messages, setShown] = useState<Record<string, string>>({});
   const [fields, setShownFields] = useState(FIELDS);
+  const [focus, setShownFocus] = useState<Focus | undefined>(undefined);
   setMessages = setShown;
   setFields = setShownFields;
+  setFocus = setShownFocus;
+  const focused = focus?.focused ?? options.focused;
   return (
     <box flexDirection="column" width={30}>
       <Form
@@ -76,14 +92,19 @@ function FormUnderTest(props: { seen: Seen; options: Options }) {
           seen.focusRequests++;
         }}
         {...(options.buttons === true ? { submitLabel: "Save", cancelLabel: "Cancel" } : {})}
-        {...(options.focused === undefined ? {} : { focused: options.focused })}
+        {...(focused === undefined ? {} : { focused })}
+        {...(focus?.entry === undefined ? {} : { entry: focus.entry })}
+        onFieldLeave={(key) => seen.leaves?.push(key)}
+        {...(options.passFocus === true
+          ? { onPassFocus: (step: Step) => seen.passes?.push(step) }
+          : {})}
       />
     </box>
   );
 }
 
 async function mountForm(buttons = false, options: Options = {}) {
-  const seen: Seen = { submits: [], cancels: [], focusRequests: 0 };
+  const seen: Seen = { submits: [], cancels: [], focusRequests: 0, leaves: [], passes: [] };
   const clock = new ManualClock();
   const setup = await mount(
     inKit(<FormUnderTest seen={seen} options={{ buttons, ...options }} />),
@@ -176,6 +197,48 @@ describe("a form", () => {
     expect(frame).toContain("Doing");
     expect(frame).not.toContain("Pick a status");
     expect(rowOf(frame, "Urgent")).toBe(rowOf(frame, "Doing") + 1);
+  });
+
+  test("a new message for a field that changed shows at once", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setMessages({ title: "Too short" }));
+    let frame = await step(setup, () => setup.mockInput.typeText("x"));
+    expect(frame).not.toContain("Too short");
+    frame = await step(setup, () => setMessages({ title: "Taken" }));
+    expect(lineWith(frame, "Taken")).toBe("Taken");
+  });
+
+  test("focus leaving a field is reported: by tab, by a click, and by the form losing focus", async () => {
+    const { setup, seen } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    const frame = setup.captureCharFrame();
+    await step(setup, () => setup.mockMouse.click(2, rowOf(frame, "Urgent")));
+    await step(setup, () => setFocus({ focused: false }));
+    expect(seen.leaves).toEqual(["title", "notes", "urgent"]);
+  });
+
+  test("handed the ends, tab past the last stop and shift+tab before the first pass focus on", async () => {
+    const { setup, seen } = await mountForm(false, { passFocus: true });
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    expect(focusedLine(setup)).toBe("Fix bug");
+    for (let i = 0; i < 4; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedLine(setup)).toBe("□ Urgent");
+    expect(seen.passes).toEqual([-1, 1]);
+  });
+
+  test("focus that comes back lands on the first stop or the last, as the entry says", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setFocus({ focused: false }));
+    await step(setup, () => setFocus({ focused: true, entry: -1 }));
+    expect(focusedLine(setup)).toBe("□ Urgent");
+    await step(setup, () => setFocus({ focused: false, entry: -1 }));
+    await step(setup, () => setFocus({ focused: true, entry: 1 }));
+    expect(focusedLine(setup)).toBe("Fix bug");
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setFocus({ focused: false }));
+    await step(setup, () => setFocus({ focused: true }));
+    expect(focusedLine(setup)).toBe("Some notes");
   });
 
   test("a message that is still given shows again after the next submit", async () => {
