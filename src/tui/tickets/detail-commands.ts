@@ -2,6 +2,7 @@ import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.
 import type { AppStore } from "../state/app-state.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { openTicketForm } from "./form-commands.ts";
+import { changeStatus, deleteWithConfirm, onTicket } from "./ticket-actions.ts";
 
 export const TICKET_LAYER = "page:ticket" satisfies LayerId;
 
@@ -27,17 +28,6 @@ export function detailTicket(app: AppStore): number | undefined {
 
 function detailOf(context: CommandContext): TicketDetailControl | undefined {
   return TICKET_DETAILS.nearest(context.renderer);
-}
-
-/** A command whose work comes later: it says so for the ticket on show. */
-function notYet(what: string) {
-  return (context: CommandContext): boolean => {
-    const app = context.app();
-    const id = app === undefined ? undefined : detailTicket(app);
-    if (app === undefined || id === undefined) return false;
-    app.actions.showNotice(`${what} ticket ${id} is not available yet`);
-    return true;
-  };
 }
 
 export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
@@ -83,7 +73,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     title: "Change status",
     layer: TICKET_LAYER,
     keys: ["s"],
-    run: notYet("changing the status of"),
+    ...onTicket(detailTicket, changeStatus),
   },
   {
     id: "ticket.delete",
@@ -91,6 +81,6 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_LAYER,
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
-    run: notYet("deleting"),
+    ...onTicket(detailTicket, deleteWithConfirm),
   },
 ];

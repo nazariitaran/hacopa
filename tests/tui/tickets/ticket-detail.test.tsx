@@ -361,25 +361,15 @@ describe("after a refresh", () => {
 });
 
 describe("commands", () => {
-  test("change status and delete say they come later, and leave the detail open", async () => {
+  test("delete and backspace, which the delete key of a Mac keyboard sends, ask to delete the ticket", async () => {
     const loaded = await chain();
-    const { press, setup } = await openDetail(loaded, 3, 40);
-    expect(
-      lineWith(await press("s"), "changing the status of ticket 3 is not available yet"),
-    ).toBeDefined();
-    const deleted = await step(setup, () => setup.mockInput.pressKey("DELETE"));
-    expect(lineWith(deleted, "deleting ticket 3 is not available yet")).toBeDefined();
-    expect(topTicket(loaded)).toBe(3);
-    expect(loaded.app.getState().project?.tickets).toHaveLength(3);
-  });
-
-  test("backspace deletes too, as the delete key of a Mac keyboard sends it", async () => {
-    const loaded = await chain();
-    const { press } = await openDetail(loaded, 3, 40);
-    expect(
-      lineWith(await press("BACKSPACE"), "deleting ticket 3 is not available yet"),
-    ).toBeDefined();
-    expect(topTicket(loaded)).toBe(3);
+    const { press, pressEscape } = await openDetail(loaded, 3, 40);
+    for (const key of ["DELETE", "BACKSPACE"] as const) {
+      expect(await press(key)).toContain("Delete ticket 3,");
+      expect(topKind(loaded)).toBe("dialog");
+      await pressEscape();
+      expect(topTicket(loaded)).toBe(3);
+    }
   });
 
   test("help lists the detail's commands that can act now, each with its keys", async () => {
