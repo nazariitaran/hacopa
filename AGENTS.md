@@ -227,9 +227,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   category, an etag's format, a non-empty name) are in `src/core`.
 - The project's own id and name and its settings are rows of the `setting` table, under the keys in
   `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
-- A new project's statuses are `DEFAULT_STATUSES` in `src/core/status.ts`, inserted in the
-  transaction that creates the database. Status positions are always 0 to n - 1: a move or a removal
-  renumbers them.
+- A new project's statuses are `DEFAULT_STATUSES` in `src/core/status.ts`: Backlog (fixed), To do
+  (the starting status), In progress and Done, inserted in the transaction that creates the database.
+  Status positions are always 0 to n - 1: a move or a removal renumbers them.
 - A write that names a thing (a status, a move target) looks the name up inside its own write
   transaction, never from an earlier read, so a rename by another process cannot redirect it.
 - Names (projects, statuses, tags) and the assignee filter ignore case. Every such match is made in
@@ -1025,9 +1025,10 @@ bump, run `bun test tests/opentui` and update the notes.
 - Tests: `tests/tui/state/tickets.test.ts` runs the selectors with no renderer, on records of its own
   and on the 4,000-ticket fixture; `tickets-load-speed.test.ts` times `load()` of the fixture with
   2,000 dependencies into a new state, within 50 ms, the median of 100 runs.
-  `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets)` (a project
-  `demo` holding exactly the tickets given, created through the service in rank order, loaded into
-  a state), `spread(count, statuses)`, `mountTickets()` (the app over the Tickets page on a view,
+  `tests/tui/tickets/helpers.tsx` is for every view's tests: `ticketsProject(tickets, statuses?)`
+  (a project `demo` holding exactly the tickets given, created through the service in rank order,
+  after any statuses given, such as `WONT_DO`, loaded into a state), `spread(count, statuses)`,
+  `mountTickets()` (the app over the Tickets page on a view,
   with key, click and refresh helpers, and a screen set of the test's own), `selectedId()`, `selectedTicket()`, `viewOf()`,
   `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
   `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.

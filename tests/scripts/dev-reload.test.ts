@@ -24,6 +24,8 @@ function reload(args: readonly string[], home: string, cwd: string) {
 async function build(place: Place): Promise<void> {
   const calls: [string[], string?][] = [
     [["settings", "set", "startupPage", "docs"]],
+    [["status", "rename", "To do", "Todo"]],
+    [["status", "add", "Won't do", "--category", "complete"]],
     [["status", "add", "Review", "--category", "started"]],
     [["status", "move", "Review", "--before", "In progress"]],
     [["status", "add", "Blocked", "--category", "started"]],

@@ -115,7 +115,7 @@ describe("picking dependencies", () => {
     expect(rows).toHaveLength(3);
     expect(rows.some((row) => row.includes("#1 "))).toBe(false);
     expect(rows.some((row) => row.includes("Write the parser"))).toBe(false);
-    for (const id of [2, 3, 4]) expect(rowOf(frame, id)).toContain("Todo");
+    for (const id of [2, 3, 4]) expect(rowOf(frame, id)).toContain("To do");
   });
 
   test("with 2 depending on 1, editing ticket 1 shows ticket 2 unavailable with the reason, and it cannot be picked", async () => {
@@ -130,7 +130,7 @@ describe("picking dependencies", () => {
     const frame = await form.openPicker();
     expect(rowOf(frame, 2)).toMatch(/Draw the board +depends on #1$/);
     expect(rowOf(frame, 3)).toMatch(/Test the store +depends on #1 via #2$/);
-    expect(rowOf(frame, 4)).toMatch(/Ship it +Todo$/);
+    expect(rowOf(frame, 4)).toMatch(/Ship it +To do$/);
 
     const refused = await form.toggle("2");
     expect(pickerOf(refused).title).toContain("(0 picked)");
@@ -162,7 +162,7 @@ describe("picking dependencies", () => {
   });
 
   test("the filter 12 puts ticket 12 first, ahead of ids that start with 12", async () => {
-    const loaded = await ticketsProject(spread(125, ["Todo"]));
+    const loaded = await ticketsProject(spread(125, ["To do"]));
     await moveTicket(loaded.handle, 12, "bottom");
     expect(await loaded.app.actions.refresh()).toBe(true);
     const form = await formOn(loaded, 1, { height: 40 });
@@ -180,7 +180,9 @@ describe("picking dependencies", () => {
     await form.toDependsOn();
     await form.openPicker();
     const frame = await form.type("board");
-    expect(pickerOf(frame).rows).toEqual([expect.stringMatching(/^› □ #2 +Draw the board +Todo$/)]);
+    expect(pickerOf(frame).rows).toEqual([
+      expect.stringMatching(/^› □ #2 +Draw the board +To do$/),
+    ]);
   });
 
   test("a new ticket can depend on tickets, and is created with them", async () => {

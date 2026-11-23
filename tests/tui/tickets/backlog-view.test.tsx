@@ -27,7 +27,7 @@ afterEach(closeHandles);
 /** Eight tickets, five of them in Backlog, the others between and after them. */
 const MIXED = spread(8, [
   "Backlog",
-  "Todo",
+  "To do",
   "Backlog",
   "Backlog",
   "Done",
@@ -89,7 +89,7 @@ describe("the backlog view", () => {
   test("lists the Backlog tickets in rank order, each with its id, title, tags and assignee", async () => {
     const tickets: NewTicket[] = [
       { title: "Ticket 1", status: "Backlog", tags: ["tui", "perf"], assignee: "ada" },
-      { title: "Ticket 2", status: "Todo" },
+      { title: "Ticket 2", status: "To do" },
       { title: "Ticket 3", status: "Backlog" },
     ];
     const { ids, setup } = await backlogPage(tickets);
@@ -102,7 +102,7 @@ describe("the backlog view", () => {
   });
 
   test("an empty backlog says so", async () => {
-    const { setup } = await backlogPage(spread(2, ["Todo"]));
+    const { setup } = await backlogPage(spread(2, ["To do"]));
     expect(setup.captureCharFrame()).toContain(BACKLOG_EMPTY);
   });
 
@@ -198,7 +198,7 @@ describe("the backlog view", () => {
   test("with the selection outside the backlog, a move takes the ticket under the cursor and selects it", async () => {
     const loaded = await backlogPage(MIXED);
     const { app, ids, setup, move } = loaded;
-    // Ticket 2 is in Todo: the cursor is on the next backlog ticket in rank order, Ticket 3.
+    // Ticket 2 is in To do: the cursor is on the next backlog ticket in rank order, Ticket 3.
     const shown = await step(setup, () => app.actions.selectTicket(ids[1] ?? -1));
     expect(cursorRow(shown)).toContain("Ticket 3");
     const frame = await move("down");
@@ -286,7 +286,7 @@ describe("the backlog view", () => {
   test("read-only, a move is refused and the selection stays; one with nothing to do shows no notice", async () => {
     const loaded = await backlogPage(MIXED);
     const { app, ids, press, setup } = loaded;
-    // Ticket 2 is in Todo: the backlog's cursor is on Ticket 3.
+    // Ticket 2 is in To do: the backlog's cursor is on Ticket 3.
     await step(setup, () => app.actions.selectTicket(ids[1] ?? -1));
     stampDatabase(loaded.fixture.databasePath, SCHEMA_VERSION + 1);
     await press("ARROW_DOWN", { shift: true });
@@ -343,7 +343,7 @@ describe("the backlog view", () => {
     expect(frame).toContain(`#${loaded.ids[2]} Ticket 3`);
     expect(loaded.app.getState().screens.at(-1)?.ticketId).toBe(loaded.ids[2] ?? -1);
 
-    const empty = await backlogPage(spread(2, ["Todo"]));
+    const empty = await backlogPage(spread(2, ["To do"]));
     await empty.enter();
     expect(empty.app.getState().notice).toBeNull();
     expect(selectedId(empty.app)).toBeNull();
@@ -351,7 +351,7 @@ describe("the backlog view", () => {
   });
 
   test("a backlog of one ticket: no move writes anything", async () => {
-    const loaded = await backlogPage(spread(3, ["Todo", "Backlog", "Done"]));
+    const loaded = await backlogPage(spread(3, ["To do", "Backlog", "Done"]));
     const { app, ids, press, settled } = loaded;
     const path = loaded.fixture.databasePath;
     const hash = databaseHash(path);
@@ -368,7 +368,7 @@ describe("the backlog view", () => {
   test("a ticket moved out of Backlog elsewhere: the move places it by rank, with no crash", async () => {
     const loaded = await backlogPage(MIXED);
     const { app, ids, move } = loaded;
-    await runElsewhere(loaded, ["ticket", "update", String(ids[0]), "--status", "Todo"]);
+    await runElsewhere(loaded, ["ticket", "update", String(ids[0]), "--status", "To do"]);
     const frame = await move("down");
     expect(app.getState().notice).toBeNull();
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));

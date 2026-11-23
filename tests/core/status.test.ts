@@ -28,16 +28,15 @@ test("a status category is one of the four", () => {
   for (const other of ["someday", "Backlog", ""]) expect(isStatusCategory(other)).toBe(false);
 });
 
-test("a new project's statuses: Backlog is fixed and Todo is the starting status", () => {
+test("a new project's statuses: Backlog is fixed and To do is the starting status", () => {
   expect(DEFAULT_STATUSES.map((s) => [s.name, s.category])).toEqual([
     ["Backlog", "backlog"],
-    ["Todo", "unstarted"],
+    ["To do", "unstarted"],
     ["In progress", "started"],
     ["Done", "complete"],
-    ["Won't do", "complete"],
   ]);
   expect(DEFAULT_STATUSES.filter((s) => s.isFixed).map((s) => s.name)).toEqual(["Backlog"]);
-  expect(DEFAULT_STATUSES.filter((s) => s.isStarting).map((s) => s.name)).toEqual(["Todo"]);
+  expect(DEFAULT_STATUSES.filter((s) => s.isStarting).map((s) => s.name)).toEqual(["To do"]);
 });
 
 describe("a status's category", () => {

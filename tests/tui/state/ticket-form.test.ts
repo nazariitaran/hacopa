@@ -22,7 +22,7 @@ const TICKET: TicketRecord = {
   id: 4,
   title: "Fix it",
   description: null,
-  status: "Todo",
+  status: "To do",
   category: "unstarted",
   tags: ["ui", "Web"],
   assignee: "ana",
@@ -41,7 +41,7 @@ describe("the form's fields", () => {
     expect(ticketFields(TICKET, [])).toEqual({
       title: "Fix it",
       description: "",
-      status: "Todo",
+      status: "To do",
       tags: "ui, Web",
       assignee: "ana",
       dependsOn: [],
@@ -55,7 +55,7 @@ describe("the form's fields", () => {
     expect(ticketFields(undefined, statuses)).toEqual({
       title: "",
       description: "",
-      status: "Todo",
+      status: "To do",
       tags: "",
       assignee: "",
       dependsOn: [],
@@ -72,7 +72,7 @@ describe("the form's fields", () => {
     expect(newTicketOf({ ...fields({}), description: "", assignee: "" })).toEqual({
       title: "Fix it",
       description: null,
-      status: "Todo",
+      status: "To do",
       tags: ["ui", "Web"],
       assignee: null,
       dependsOn: [],

@@ -7,10 +7,9 @@ import type { StoreFactory } from "./index.ts";
 
 const NEW_PROJECT_STATUSES: Omit<StatusRecord, "id">[] = [
   { name: "Backlog", category: "backlog", position: 0, isStarting: false, isFixed: true },
-  { name: "Todo", category: "unstarted", position: 1, isStarting: true, isFixed: false },
+  { name: "To do", category: "unstarted", position: 1, isStarting: true, isFixed: false },
   { name: "In progress", category: "started", position: 2, isStarting: false, isFixed: false },
   { name: "Done", category: "complete", position: 3, isStarting: false, isFixed: false },
-  { name: "Won't do", category: "complete", position: 4, isStarting: false, isFixed: false },
 ];
 
 const NAMES = NEW_PROJECT_STATUSES.map((s) => s.name);
@@ -42,7 +41,7 @@ const unknown = (name: string): Refusal => [
 export function statusContract(factory: StoreFactory): void {
   describe("statuses", () => {
     describe("a new project", () => {
-      test("lists Backlog, Todo, In progress, Done and Won't do, with Todo as the starting status", async () => {
+      test("lists Backlog, To do, In progress and Done, with To do as the starting status", async () => {
         await withNewStore(factory, async (store) => {
           expect(withoutIds(await store.listStatuses())).toEqual(NEW_PROJECT_STATUSES);
         });
@@ -51,7 +50,7 @@ export function statusContract(factory: StoreFactory): void {
       test("gives each status its own id", async () => {
         await withNewStore(factory, async (store) => {
           const statusIds = (await store.listStatuses()).map((s) => s.id);
-          expect(new Set(statusIds).size).toBe(5);
+          expect(new Set(statusIds).size).toBe(4);
         });
       });
 
@@ -75,7 +74,7 @@ export function statusContract(factory: StoreFactory): void {
             id: added.id,
             name: "Review",
             category: "started",
-            position: 5,
+            position: 4,
             isStarting: false,
             isFixed: false,
           });
@@ -157,15 +156,9 @@ export function statusContract(factory: StoreFactory): void {
       test("keeps the id, the category, the position and the flag", async () => {
         await withNewStore(factory, async (store) => {
           const before = await store.listStatuses();
-          const renamed = await store.renameStatus("Todo", "Next");
+          const renamed = await store.renameStatus("To do", "Next");
           expect(renamed).toEqual({ ...before[1], name: "Next" } as StatusRecord);
-          expect(await names(store)).toEqual([
-            "Backlog",
-            "Next",
-            "In progress",
-            "Done",
-            "Won't do",
-          ]);
+          expect(await names(store)).toEqual(["Backlog", "Next", "In progress", "Done"]);
         });
       });
 
@@ -177,13 +170,13 @@ export function statusContract(factory: StoreFactory): void {
 
       test("to a name that differs only in case keeps the new spelling", async () => {
         await withNewStore(factory, async (store) => {
-          expect((await store.renameStatus("Todo", "TODO")).name).toBe("TODO");
+          expect((await store.renameStatus("To do", "TO DO")).name).toBe("TO DO");
         });
       });
 
       test("to another status's name fails with name-taken, ignoring case", async () => {
         await withNewStore(factory, async (store) => {
-          const error = await rejectionOf(store.renameStatus("Todo", "done"));
+          const error = await rejectionOf(store.renameStatus("To do", "done"));
           expect(error.code).toBe("name-taken");
           expect(await names(store)).toEqual(NAMES);
         });
@@ -200,7 +193,7 @@ export function statusContract(factory: StoreFactory): void {
       test("to a blank name, or one with a control character, is refused", async () => {
         await withNewStore(factory, async (store) => {
           for (const name of BAD_NAMES) {
-            const error = await rejectionOf(store.renameStatus("Todo", name));
+            const error = await rejectionOf(store.renameStatus("To do", name));
             expect([name, error.code, error.details]).toEqual([
               name,
               "validation",
@@ -222,13 +215,12 @@ export function statusContract(factory: StoreFactory): void {
     describe("moving", () => {
       test("before another status renumbers the order from 0", async () => {
         await withNewStore(factory, async (store) => {
-          const after = await store.moveStatus("Done", "before", "Todo");
+          const after = await store.moveStatus("Done", "before", "To do");
           expect(after.map((s) => [s.name, s.position])).toEqual([
             ["Backlog", 0],
             ["Done", 1],
-            ["Todo", 2],
+            ["To do", 2],
             ["In progress", 3],
-            ["Won't do", 4],
           ]);
           expect(await store.listStatuses()).toEqual(after);
         });
@@ -236,33 +228,21 @@ export function statusContract(factory: StoreFactory): void {
 
       test("after another status, finding both by name ignoring case", async () => {
         await withNewStore(factory, async (store) => {
-          await store.moveStatus("todo", "after", "WON'T DO");
-          expect(await names(store)).toEqual([
-            "Backlog",
-            "In progress",
-            "Done",
-            "Won't do",
-            "Todo",
-          ]);
+          await store.moveStatus("to do", "after", "DONE");
+          expect(await names(store)).toEqual(["Backlog", "In progress", "Done", "To do"]);
         });
       });
 
       test("Backlog can move", async () => {
         await withNewStore(factory, async (store) => {
-          await store.moveStatus("Backlog", "after", "Done");
-          expect(await names(store)).toEqual([
-            "Todo",
-            "In progress",
-            "Done",
-            "Backlog",
-            "Won't do",
-          ]);
+          await store.moveStatus("Backlog", "after", "In progress");
+          expect(await names(store)).toEqual(["To do", "In progress", "Backlog", "Done"]);
         });
       });
 
       test("lasts when the project is opened again", async () => {
         const [project, order] = await withNewStore(factory, async (store, project) => {
-          return [project, await store.moveStatus("Done", "before", "Todo")] as const;
+          return [project, await store.moveStatus("Done", "before", "To do")] as const;
         });
         await withOpenedStore(factory, project.id, async (store) => {
           expect(await store.listStatuses()).toEqual(order);
@@ -272,11 +252,11 @@ export function statusContract(factory: StoreFactory): void {
       test("against itself or a missing status is refused and changes nothing", async () => {
         await withNewStore(factory, async (store) => {
           const before = await store.listStatuses();
-          const self = await rejectionOf(store.moveStatus("Todo", "before", "todo"));
+          const self = await rejectionOf(store.moveStatus("To do", "before", "to do"));
           expect([self.code, self.details.rule]).toEqual(["validation", "same-status"]);
-          const missing = await rejectionOf(store.moveStatus("Todo", "after", "Review"));
+          const missing = await rejectionOf(store.moveStatus("To do", "after", "Review"));
           expect([missing.code, missing.details]).toEqual(unknown("Review"));
-          const gone = await rejectionOf(store.moveStatus("Review", "after", "Todo"));
+          const gone = await rejectionOf(store.moveStatus("Review", "after", "To do"));
           expect([gone.code, gone.details]).toEqual(notFound("Review"));
           expect(await store.listStatuses()).toEqual(before);
         });
@@ -294,8 +274,8 @@ export function statusContract(factory: StoreFactory): void {
 
       test("setting the status that has it keeps it", async () => {
         await withNewStore(factory, async (store) => {
-          await store.setStartingStatus("Todo");
-          expect(await starting(store)).toEqual(["Todo"]);
+          await store.setStartingStatus("To do");
+          expect(await starting(store)).toEqual(["To do"]);
         });
       });
 
@@ -309,11 +289,11 @@ export function statusContract(factory: StoreFactory): void {
         });
       });
 
-      test("a status that does not exist is refused and Todo keeps the flag", async () => {
+      test("a status that does not exist is refused and To do keeps the flag", async () => {
         await withNewStore(factory, async (store) => {
           const error = await rejectionOf(store.setStartingStatus("Review"));
           expect([error.code, error.details]).toEqual(notFound("Review"));
-          expect(await starting(store)).toEqual(["Todo"]);
+          expect(await starting(store)).toEqual(["To do"]);
         });
       });
     });
@@ -331,17 +311,16 @@ export function statusContract(factory: StoreFactory): void {
           const after = await store.listStatuses();
           expect(after.map((s) => [s.name, s.position])).toEqual([
             ["Backlog", 0],
-            ["Todo", 1],
+            ["To do", 1],
             ["Done", 2],
-            ["Won't do", 3],
           ]);
         });
       });
 
       test("moves its tickets to the status the caller names, ignoring case", async () => {
         await withNewStore(factory, async (store) => {
-          const removal = await store.removeStatus("in progress", NOW, "TODO");
-          expect([removal.removed.name, removal.movedTo.name]).toEqual(["In progress", "Todo"]);
+          const removal = await store.removeStatus("in progress", NOW, "TO DO");
+          expect([removal.removed.name, removal.movedTo.name]).toEqual(["In progress", "To do"]);
         });
       });
 
@@ -350,14 +329,14 @@ export function statusContract(factory: StoreFactory): void {
           return [project, (await store.removeStatus("In progress", NOW)).removed.id] as const;
         });
         await withOpenedStore(factory, project.id, async (store) => {
-          expect(await names(store)).toEqual(["Backlog", "Todo", "Done", "Won't do"]);
+          expect(await names(store)).toEqual(["Backlog", "To do", "Done"]);
           expect((await store.addStatus("In progress", "started")).id).not.toBe(removed);
         });
       });
 
       test("Backlog is refused", async () => {
         await withNewStore(factory, async (store) => {
-          for (const moveTo of [undefined, "Todo"]) {
+          for (const moveTo of [undefined, "To do"]) {
             const error = await rejectionOf(store.removeStatus("Backlog", NOW, moveTo));
             expect([error.code, error.details.rule]).toEqual(["validation", "fixed-status"]);
           }
@@ -367,12 +346,12 @@ export function statusContract(factory: StoreFactory): void {
 
       test("the starting status is refused until another one is set", async () => {
         await withNewStore(factory, async (store) => {
-          const error = await rejectionOf(store.removeStatus("Todo", NOW));
+          const error = await rejectionOf(store.removeStatus("To do", NOW));
           expect([error.code, error.details.rule]).toEqual(["validation", "starting-status"]);
           expect(await names(store)).toEqual(NAMES);
           await store.setStartingStatus("Done");
-          expect((await store.removeStatus("Todo", NOW)).removed.name).toBe("Todo");
-          expect(await names(store)).not.toContain("Todo");
+          expect((await store.removeStatus("To do", NOW)).removed.name).toBe("To do");
+          expect(await names(store)).not.toContain("To do");
         });
       });
 
