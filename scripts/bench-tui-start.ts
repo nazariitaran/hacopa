@@ -4,6 +4,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createProject } from "../src/service/projects.ts";
 import { median, runPty, timeOf } from "../tests/tui/pty.ts";
 
 const REPO = join(import.meta.dir, "..");
@@ -11,27 +12,30 @@ const runs = Number(process.argv[2] ?? 10);
 // hacopa's first frame comes within this much of the one-line app's.
 const BUDGET_MS = 100;
 
-const APPS = [
-  {
-    name: "one-line",
-    argv: [process.execPath, "spikes/opentui-0.9.2/one-line.tsx"],
-    text: "one-line",
-  },
-  { name: "hacopa", argv: [process.execPath, "src/main.ts"], text: "hacopa" },
-];
-
 const home = mkdtempSync(join(tmpdir(), "hacopa-bench-"));
 const env: Record<string, string> = {};
 for (const [key, value] of Object.entries(process.env)) {
   if (value !== undefined && key !== "DEV") env[key] = value;
 }
 env.HACOPA_HOME = home;
+// hacopa runs in a folder that opens a project, so it starts on its startup page.
+const work = mkdtempSync(join(tmpdir(), "hacopa-bench-work-"));
+await createProject({ cwd: work, env: { HACOPA_HOME: home }, name: "bench" });
+
+const APPS = [
+  {
+    name: "one-line",
+    argv: [process.execPath, join(REPO, "spikes/opentui-0.9.2/one-line.tsx")],
+    text: "one-line",
+  },
+  { name: "hacopa", argv: [process.execPath, join(REPO, "src/main.ts")], text: "hacopa" },
+];
 
 async function firstFrame(app: (typeof APPS)[number], kittyReplies: boolean): Promise<number> {
   const run = await runPty({
     argv: app.argv,
     env,
-    cwd: REPO,
+    cwd: app.name === "hacopa" ? work : REPO,
     kittyReplies,
     actions: [{ after: app.text, delay: 50, run: (session) => session.write("\x03") }],
   });
@@ -65,5 +69,6 @@ try {
   console.log(`\nbudget ${met ? "met" : "missed"}`);
 } finally {
   rmSync(home, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true });
 }
 process.exitCode = met ? 0 : 1;

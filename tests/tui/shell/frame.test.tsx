@@ -70,17 +70,18 @@ describe("the shell frame", () => {
     });
   }
 
-  test("with no project and no screen, the header has the tabs only and the page area is empty", async () => {
+  test("with no project and no screen, the header and the page area are empty", async () => {
     const { setup } = await mountApp(mount, { renderer: { width: 40, height: 8 } });
     const lines = setup.captureCharFrame().split("\n");
-    expect(lines[1]).toMatch(/^│ {2}Tickets {3}Docs +│$/);
+    expect(lines[1]).toMatch(/^│ +│$/);
     expect(lines[2]).toMatch(/^│ +│$/);
   });
 });
 
 describe("the header", () => {
   test("selects the tab of the page on show; a click on a tab opens its page", async () => {
-    const { setup, app } = await mountApp(mount, { renderer: { width: 40, height: 8 } });
+    const { app } = await loadedApp(0);
+    const { setup } = await mountApp(mount, { app, renderer: { width: 40, height: 8 } });
     await step(setup, () => app.actions.pushScreen("tickets"));
     const spans = setup.captureSpans();
     expect(colourOf(spans, "Tickets")).toEqual({
@@ -96,12 +97,26 @@ describe("the header", () => {
     expect(colourOf(setup.captureSpans(), "Docs")?.bg).toBe(DARK.colours.selection);
   });
 
-  test("the page commands open each page", async () => {
-    const { setup, app, keymap } = await mountApp(mount);
+  test("the page commands open each page, from a page or from under an overlay", async () => {
+    const { app } = await loadedApp(0);
+    const { setup, keymap } = await mountApp(mount, { app });
+    const kinds = () => app.getState().screens.map((screen) => screen.kind);
     await step(setup, () => keymap.dispatchCommand("page.docs"));
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(kinds()).toEqual(["docs"]);
     await step(setup, () => keymap.dispatchCommand("page.tickets"));
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(kinds()).toEqual(["tickets"]);
+    await step(setup, () => app.actions.pushScreen("dialog"));
+    await step(setup, () => keymap.dispatchCommand("page.docs"));
+    expect(kinds()).toEqual(["docs"]);
+  });
+
+  test("with no project open there are no tabs, and the page commands leave the start page", async () => {
+    const { setup, app, keymap } = await mountApp(mount, { renderer: { width: 60, height: 20 } });
+    await step(setup, () => app.actions.showStart());
+    const frame = await step(setup, () => keymap.dispatchCommand("page.docs"));
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(frame.split("\n")[1]).toMatch(/^│ +│$/);
+    expect(frame).not.toContain("Tickets");
   });
 });
 

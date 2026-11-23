@@ -8,6 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createProject } from "../../src/service/projects.ts";
+import { git, listTree, workFolder } from "../workspace.ts";
 import {
   cellsWritten,
   type PtyOptions,
@@ -42,25 +44,41 @@ function send(kitty: boolean, data: string): NonNullable<PtyOptions["actions"]> 
   return [{ after: ready(kitty), delay: 50, run: (session) => session.write(data) }];
 }
 
+function newHome(): string {
+  const base = process.env.HACOPA_HOME;
+  if (base === undefined) throw new Error("tests/preload.ts sets HACOPA_HOME");
+  return mkdtempSync(join(base, "tui-"));
+}
+
+/** A folder that opens the project `name` in the data folder. */
+async function registeredFolder(home: string, name = "demo"): Promise<string> {
+  const cwd = workFolder(name);
+  await createProject({ cwd, env: { HACOPA_HOME: home }, name });
+  return cwd;
+}
+
+/** Runs hacopa with `args`, in a folder that opens a project unless `cwd` is given. */
 async function runTui(options: {
   kitty: boolean;
   env?: Record<string, string>;
   actions?: PtyOptions["actions"];
   before?: (home: string) => void;
+  home?: string;
+  cwd?: string;
+  args?: string[];
 }): Promise<TuiRun> {
-  const base = process.env.HACOPA_HOME;
-  if (base === undefined) throw new Error("tests/preload.ts sets HACOPA_HOME");
-  const home = mkdtempSync(join(base, "tui-"));
+  const home = options.home ?? newHome();
   options.before?.(home);
+  const cwd = options.cwd ?? (await registeredFolder(home));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "DEV") env[key] = value;
   }
   env.HACOPA_HOME = home;
   const run = await runPty({
-    argv: [process.execPath, MAIN],
+    argv: [process.execPath, MAIN, ...(options.args ?? [])],
     env: { ...env, ...options.env },
-    cwd: REPO,
+    cwd,
     kittyReplies: options.kitty,
     ...(options.actions === undefined ? {} : { actions: options.actions }),
   });
@@ -326,13 +344,209 @@ describe("the entry point", () => {
     TIMEOUT,
   );
 
-  test("with no command and a stdout that is not a terminal, prints help", () => {
+  test("with no command and a stdout that is not a terminal, prints help and exits 2", () => {
     const result = Bun.spawnSync([process.execPath, MAIN], {
       env: { ...process.env },
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(2);
     expect(result.stdout.toString()).toStartWith("hacopa ");
   });
+
+  for (const args of [["--project", "nope"], ["--project=nope"]]) {
+    test(
+      `hacopa ${args.join(" ")} exits 1, lists the project names and writes no terminal control sequence`,
+      async () => {
+        const home = newHome();
+        await registeredFolder(home, "alpha");
+        const run = await runTui({
+          kitty: true,
+          home,
+          cwd: await registeredFolder(home, "beta"),
+          args,
+        });
+        expect(run.exitCode).toBe(1);
+        expect(run.output).not.toContain("\x1b");
+        expect(run.output.split(/\r?\n/).filter((line) => line !== "")).toEqual([
+          'hacopa: no project is named "nope"; the projects: alpha, beta',
+        ]);
+        expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 1, code: "not-found" }]);
+        const logText = run.logFiles.map((file) => readFileSync(file, "utf8")).join("");
+        expect(logText).not.toBe("");
+        for (const name of ["nope", "alpha", "beta"]) expect(logText).not.toContain(name);
+      },
+      TIMEOUT,
+    );
+  }
+
+  test(
+    "in a working directory that was removed, prints one line and exits 1 before touching the terminal",
+    async () => {
+      const home = newHome();
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined && key !== "DEV") env[key] = value;
+      }
+      env.HACOPA_HOME = home;
+      const gone = workFolder("gone");
+      const removeThenRun = 'cd "$1" && rmdir "$1" && exec "$2" "$3"';
+      const run = await runPty({
+        argv: ["/bin/sh", "-c", removeThenRun, "sh", gone, process.execPath, MAIN],
+        env,
+        cwd: REPO,
+        kittyReplies: true,
+      });
+      expect(existsSync(gone)).toBe(false);
+      expect(run.exitCode).toBe(1);
+      expect(run.output).not.toContain("\x1b");
+      const printed = run.output.split(/\r?\n/).filter((line) => line !== "");
+      expect(printed).toHaveLength(1);
+      expect(printed[0]).toStartWith("hacopa: an unexpected error stopped the app; see ");
+    },
+    TIMEOUT,
+  );
+
+  /** Runs hacopa under a pty, so stdout is a terminal, with output lines as the terminal got them. */
+  async function underPty(args: string[]) {
+    const run = await runTui({ kitty: false, cwd: workFolder("repo"), args });
+    return { exitCode: run.exitCode, text: run.output.replace(/\r\n/g, "\n") };
+  }
+
+  function helpText(): string {
+    return Bun.spawnSync([process.execPath, MAIN, "--help"], {
+      env: { ...process.env },
+      stdout: "pipe",
+    }).stdout.toString();
+  }
+
+  test(
+    "hacopa --project with no value goes to the CLI: one usage line, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project"]);
+      expect(exitCode).toBe(2);
+      expect(text).toBe('hacopa: the flag "--project" needs a value; see "hacopa --help"\n');
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "hacopa --project= goes to the CLI: the help, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project="]);
+      expect(exitCode).toBe(2);
+      expect(text).toBe(helpText());
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "hacopa --project alpha --debug goes to the CLI: the help and its call line, exit 2",
+    async () => {
+      const { exitCode, text } = await underPty(["--project", "alpha", "--debug"]);
+      expect(exitCode).toBe(2);
+      const help = helpText();
+      expect(text).toStartWith(help);
+      const rest = text
+        .slice(help.length)
+        .split("\n")
+        .filter((line) => line !== "");
+      expect(rest).toHaveLength(1);
+      expect(JSON.parse(rest[0] ?? "")).toMatchObject({
+        front: "cli",
+        event: "cli.call",
+        command: "help",
+        exitCode: 2,
+        code: "usage",
+      });
+    },
+    TIMEOUT,
+  );
+
+  test("hacopa --project alpha with a stdout that is not a terminal goes to the CLI: the help, exit 2", () => {
+    const result = Bun.spawnSync([process.execPath, MAIN, "--project", "alpha"], {
+      env: { ...process.env },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout.toString()).toBe(helpText());
+    expect(result.stderr.toString()).toBe("");
+  });
+
+  test(
+    "--project with a known name opens that project from a folder that opens none",
+    async () => {
+      const home = newHome();
+      await registeredFolder(home, "alpha");
+      const run = await runTui({
+        kitty: true,
+        home,
+        cwd: workFolder("elsewhere"),
+        args: ["--project", "alpha"],
+        actions: send(true, CTRL_C),
+      });
+      expect(run.exitCode).toBe(0);
+      expect(stripSequences(run.output)).toContain("alpha");
+      expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 0 }]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("start-up", () => {
+  /** Every file in the data folder but the logs. */
+  function dataFiles(home: string): string[] {
+    return listTree(home).filter((path) => path !== "logs" && !path.startsWith("logs/"));
+  }
+
+  test(
+    "quit and start again: the startup page opens, the data folder's files stay the same, and git sees no change in the working directory",
+    async () => {
+      const home = newHome();
+      const cwd = workFolder("repo");
+      git(cwd, "init", "--quiet");
+      git(cwd, "commit", "--quiet", "--allow-empty", "--message", "first");
+      await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });
+      const before = dataFiles(home);
+      const quitOnBoard: PtyOptions["actions"] = [
+        { after: [...ready(true), "Board"], delay: 50, run: (s) => s.write(CTRL_C) },
+      ];
+      for (const round of [1, 2]) {
+        const run = await runTui({ kitty: true, home, cwd, actions: quitOnBoard });
+        expect([round, run.exitCode]).toEqual([round, 0]);
+        expect(stripSequences(run.output)).toContain("Board");
+        expect(dataFiles(home)).toEqual(before);
+        expect(git(cwd, "status", "--porcelain")).toBe("");
+      }
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "in a folder with no project, the start page shows; leaving the form and quitting exits 0 and creates nothing",
+    async () => {
+      const home = newHome();
+      const run = await runTui({
+        kitty: true,
+        home,
+        cwd: workFolder("repo"),
+        actions: [
+          {
+            after: [...ready(true), "Create"],
+            delay: 50,
+            run: async (session) => {
+              session.write("\x1b");
+              await untilQuiet(session, { from: session.outputLength() });
+              session.write("q");
+            },
+          },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      expectRestored(run, true);
+      expect(dataFiles(home)).toEqual([]);
+    },
+    TIMEOUT,
+  );
 });

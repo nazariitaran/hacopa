@@ -1,6 +1,8 @@
 import type { CliRenderer } from "@opentui/core";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
+import { START_COMMANDS } from "../start/commands.ts";
+import type { ScreenKind } from "../state/app-state.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
 import type { CommandSpec } from "./registry.ts";
 
@@ -14,6 +16,15 @@ export function repaintAll(renderer: CliRenderer): void {
   if (width === 0 || height === 0) return;
   renderer.resize(width, height === 1 ? height + 1 : height - 1);
   renderer.resize(width, height);
+}
+
+/** Opens a page of the open project; with none open, as on the start page, there is no page to show. */
+function showPage(kind: ScreenKind): CommandSpec["run"] {
+  return (context) => {
+    const app = context.app();
+    if (app === undefined || app.getState().project === null) return false;
+    app.actions.showPage(kind);
+  };
 }
 
 /** Every command of the app; a later one adds its entry here. */
@@ -50,14 +61,14 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Tickets",
     layer: "global",
     keys: [],
-    run: (context) => context.app()?.actions.showPage("tickets"),
+    run: showPage("tickets"),
   },
   {
     id: "page.docs",
     title: "Docs",
     layer: "global",
     keys: [],
-    run: (context) => context.app()?.actions.showPage("docs"),
+    run: showPage("docs"),
   },
   // With a selection on the screen, ctrl+c copies it instead of quitting.
   {
@@ -71,5 +82,6 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   { id: "field.cut", title: "Cut", layer: "field:text", keys: ["mod+x"], run: cutSelection },
   { id: "field.paste", title: "Paste", layer: "field:text", keys: ["mod+v"], run: pasteIntoField },
   ...WIDGET_COMMANDS,
+  ...START_COMMANDS,
   ...SETTINGS_COMMANDS,
 ];

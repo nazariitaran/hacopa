@@ -12,18 +12,34 @@ import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
-import type { ProjectHandle } from "../../service/projects.ts";
+import {
+  createProject,
+  defaultNameFor,
+  linkFolder,
+  listProjects,
+  openProject,
+  type Project,
+  type ProjectHandle,
+} from "../../service/projects.ts";
 import { checkProjectSchema } from "../../service/schema.ts";
 import { listProjectSettings, setProjectSetting } from "../../service/settings.ts";
 import { listStatuses, setStartingStatus } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 
-export type ScreenKind = "tickets" | "docs" | "dialog" | "settings";
+export type ScreenKind = "tickets" | "docs" | "start" | "dialog" | "settings";
 
 export interface Screen {
   readonly id: number;
   readonly kind: ScreenKind;
+}
+
+/** What the start page offers a folder that opens no project. */
+export interface StartChoices {
+  /** The name a project created here gets unless another is given. */
+  readonly defaultName: string;
+  /** The registered projects' names, which the folder can be linked to. */
+  readonly projects: readonly string[];
 }
 
 /** An error notice is drawn in the theme's error colour. */
@@ -56,6 +72,8 @@ export interface AppState {
   readonly theme: Theme;
   /** The icon set the user setting names. */
   readonly icons: Icons;
+  /** Set when the start page is shown. */
+  readonly start: StartChoices | null;
   /** The user settings the look was read from; the defaults when `settings.json` does not read. */
   readonly user: UserSettings;
   /** The full path of `settings.json`. */
@@ -68,6 +86,20 @@ export interface AppActions {
    * leaves the open project as it was.
    */
   load(project: ProjectHandle): Promise<boolean>;
+  /**
+   * Opens the project, loads it and shows its startup page; the project open before it is closed.
+   * False when it did not open or load; the notice says why, and its handle is closed.
+   */
+  open(project: Project): Promise<boolean>;
+  /** Reads what the start page offers and shows it. */
+  showStart(): void;
+  /**
+   * Creates a project for the working directory, as `hacopa init` does, and opens it. A refusal
+   * comes back as the message for the name field; any other failure is the notice.
+   */
+  createProject(name: string): Promise<string | undefined>;
+  /** Links the working directory to the named project, as `hacopa init --link` does, and opens it. */
+  linkProject(name: string): Promise<boolean>;
   /**
    * Reads everything the state holds again, the user settings included. False when the project's
    * read failed; with no project open it reads only the theme and the icons, and is false when the
@@ -116,6 +148,15 @@ export const NO_PROJECT_NOTICE = "no project is open";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+const NO_CHOICES: StartChoices = { defaultName: "", projects: [] };
+
+/** A handle no longer used; a failure to close it changes nothing the app shows. */
+async function closeQuietly(handle: ProjectHandle): Promise<void> {
+  try {
+    await handle.close();
+  } catch {}
+}
+
 type Appearance = Pick<AppState, "theme" | "icons" | "user">;
 
 function isNewerSchema(error: HacopaError): boolean {
@@ -133,8 +174,27 @@ function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): 
   return typeof name === "string" ? name : handle.name;
 }
 
-export function createAppStore(options: { readonly log: Logger; readonly env: Env }): AppStore {
-  const { log, env } = options;
+/** The page the project setting `startupPage` names: `board` is on the Tickets page. */
+function startupPage(project: ProjectState): ScreenKind {
+  const page = project.settings.find((entry) => entry.key === "startupPage")?.value;
+  return page === "docs" ? "docs" : "tickets";
+}
+
+/** A refusal of the name or the folder, worded for the name field. */
+function nameFieldMessage(error: HacopaError): string {
+  const { name } = error.details;
+  return error.code === "name-taken" && typeof name === "string"
+    ? `a project named "${name}" exists; choose another name`
+    : error.message;
+}
+
+export function createAppStore(options: {
+  readonly log: Logger;
+  readonly env: Env;
+  /** The working directory, which the start page creates or links a project for. */
+  readonly cwd?: string;
+}): AppStore {
+  const { log, env, cwd = process.cwd() } = options;
   // The theme or settings problem the last read found, so a refresh does not show it again.
   let appearanceProblem: string | null = null;
   let readOnlyNotice: string | null = null;
@@ -209,6 +269,7 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     screens: [],
     readOnly: false,
     noticeKind: "info",
+    start: null,
     settingsFile: userSettingsFile(env),
     ...appearance(null, null).look,
   };
@@ -266,6 +327,26 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
     });
   }
 
+  /** Reads the project into the state; run it inside `queued()`. */
+  async function loadNow(handle: ProjectHandle): Promise<boolean> {
+    const previous = state.project?.handle;
+    log.setProject(handle.id);
+    try {
+      const project = await read(handle);
+      if (previous === handle) {
+        set({ project, ...appearance(project, state.notice).look });
+      } else {
+        readOnlyNotice = null;
+        set({ project, readOnly: false, ...appearance(project, state.notice).look });
+      }
+      return true;
+    } catch (error) {
+      fail(error, handle);
+      log.setProject(previous?.id ?? null);
+      return false;
+    }
+  }
+
   /**
    * Logs a refused or failed settings write and gives its message for the field. A stamp mismatch
    * of the open project also turns the state read-only, as any write's does.
@@ -309,24 +390,68 @@ export function createAppStore(options: { readonly log: Logger; readonly env: En
 
   const actions: AppActions = {
     load(handle) {
+      return queued(() => loadNow(handle));
+    },
+    open(project) {
       return queued(async () => {
         const previous = state.project?.handle;
-        log.setProject(handle.id);
+        log.setProject(project.id);
+        let handle: ProjectHandle;
         try {
-          const project = await read(handle);
-          if (previous === handle) {
-            set({ project, ...appearance(project, state.notice).look });
-          } else {
-            readOnlyNotice = null;
-            set({ project, readOnly: false, ...appearance(project, state.notice).look });
-          }
-          return true;
+          handle = await openProject(project, env);
         } catch (error) {
-          fail(error, handle);
+          fail(error);
           log.setProject(previous?.id ?? null);
           return false;
         }
+        if (!(await loadNow(handle))) {
+          await closeQuietly(handle);
+          return false;
+        }
+        if (previous !== undefined && previous !== handle) await closeQuietly(previous);
+        const opened = state.project;
+        set({ start: null });
+        if (opened !== null) actions.showPage(startupPage(opened));
+        return true;
       });
+    },
+    showStart() {
+      let start = NO_CHOICES;
+      try {
+        start = {
+          defaultName: defaultNameFor(cwd),
+          projects: listProjects(env).map((project) => project.name),
+        };
+      } catch (error) {
+        fail(error);
+      }
+      set({ start });
+      actions.showPage("start");
+    },
+    async createProject(name) {
+      let created: Project;
+      try {
+        created = (await queued(() => createProject({ cwd, env, name }))).project;
+      } catch (error) {
+        if (!(error instanceof HacopaError)) {
+          fail(error);
+          return undefined;
+        }
+        log.logError("tui.error", error);
+        return nameFieldMessage(error);
+      }
+      await actions.open(created);
+      return undefined;
+    },
+    async linkProject(name) {
+      let linked: Project;
+      try {
+        linked = (await queued(async () => linkFolder({ cwd, env, project: name }))).project;
+      } catch (error) {
+        fail(error);
+        return false;
+      }
+      return actions.open(linked);
     },
     refresh() {
       return queued(async () => {
