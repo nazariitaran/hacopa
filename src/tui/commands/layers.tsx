@@ -20,6 +20,12 @@ export const LAYER_PRIORITY: Record<LayerKind, number> = {
   field: 30,
 };
 
+/**
+ * A field layer active while focus is anywhere inside its target, such as a form's: it ranks below
+ * the focused widget's own layer, so that widget takes a key first and can pass it on.
+ */
+export const WITHIN_PRIORITY = 25;
+
 interface Commands {
   readonly registry: CommandRegistry;
   readonly context: CommandContext;
@@ -58,6 +64,8 @@ export interface LayerOptions {
 export interface FieldLayerOptions extends LayerOptions {
   /** The field; the layer's keys run only while it has focus. */
   readonly target: { current: Renderable | null };
+  /** The keys run while focus is on the target or anything inside it. */
+  readonly within?: boolean;
 }
 
 function both(a: ReactiveMatcher, b: ReactiveMatcher | undefined): ReactiveMatcher {
@@ -83,11 +91,11 @@ export function useCommandLayer(
 ): void;
 export function useCommandLayer(
   layer: LayerId,
-  options: LayerOptions & { readonly target?: FieldLayerOptions["target"] } = {},
+  options: LayerOptions & Partial<Pick<FieldLayerOptions, "target" | "within">> = {},
 ): void {
   const { registry, context } = useCommands();
   const renderer = useRenderer();
-  const { active, target } = options;
+  const { active, target, within = false } = options;
   if (layerKind(layer) === "field" && target === undefined) {
     throw new Error(`the command layer ${layer} has no target field`);
   }
@@ -96,10 +104,13 @@ export function useCommandLayer(
     const specs = registry.inLayer(layer);
     // A field's own keys live in its field layer; every other layer leaves typed keys to the field.
     const enabled = kind === "field" ? active : both(noFieldFocused(renderer), active);
+    const field = kind === "field";
     return {
-      priority: LAYER_PRIORITY[kind],
+      priority: field && within ? WITHIN_PRIORITY : LAYER_PRIORITY[kind],
       ...(enabled === undefined ? {} : { enabled }),
-      ...(kind === "field" ? { targetRef: target, targetMode: "focus" as const } : {}),
+      ...(field
+        ? { targetRef: target, targetMode: within ? ("focus-within" as const) : ("focus" as const) }
+        : {}),
       commands: specs.map((spec) => ({
         name: spec.id,
         title: spec.title,
@@ -110,7 +121,7 @@ export function useCommandLayer(
         registry.keysOf(spec.id).map((key) => ({ key, cmd: spec.id })),
       ),
     };
-  }, [registry, context, renderer, layer, active, target]);
+  }, [registry, context, renderer, layer, active, target, within]);
 }
 
 function GlobalLayer() {

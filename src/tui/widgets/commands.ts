@@ -1,5 +1,6 @@
 import type { CliRenderer, Renderable } from "@opentui/core";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
+import { type Controls, createControls } from "./controls.ts";
 
 export type RowMove = "up" | "down" | "page-up" | "page-down" | "first" | "last";
 
@@ -29,6 +30,31 @@ function focusedRows(renderer: CliRenderer): RowsControl | undefined {
 export const ROWS_LAYER = "field:rows" satisfies LayerId;
 /** The tree's own keys, over the row keys. */
 export const TREE_LAYER = "field:tree" satisfies LayerId;
+export const CHECKBOX_LAYER = "field:checkbox" satisfies LayerId;
+export const BUTTON_LAYER = "field:button" satisfies LayerId;
+export const TABS_LAYER = "field:tabs" satisfies LayerId;
+/** A closed select's keys. */
+export const SELECT_LAYER = "field:select" satisfies LayerId;
+/** An open select's keys, over the row keys of its list. */
+export const SELECT_LIST_LAYER = "field:select-list" satisfies LayerId;
+/** Active while focus is anywhere in the form, below the focused field's own keys. */
+export const FORM_LAYER = "field:form" satisfies LayerId;
+/** Active while focus is anywhere in the dialog, below the focused button's own keys. */
+export const DIALOG_LAYER = "field:dialog" satisfies LayerId;
+
+/** Returns false when there was nothing to do, so the key goes on. */
+type Act = () => boolean;
+export type Step = 1 | -1;
+
+export const CHECKBOXES: Controls<{ toggle(): void }> = createControls();
+export const BUTTONS: Controls<{ press(): void }> = createControls();
+export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
+export const SELECTS: Controls<{ open(): void }> = createControls();
+export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
+export const FORMS: Controls<{ move(step: Step): void; submit(): void; cancel(): void }> =
+  createControls();
+export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
+  createControls();
 
 function onRows(run: (control: RowsControl) => void): (context: CommandContext) => void {
   return (context) => {
@@ -39,6 +65,28 @@ function onRows(run: (control: RowsControl) => void): (context: CommandContext) 
 
 function rowMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
   return { id, title, layer: ROWS_LAYER, keys: [key], run: onRows((rows) => rows.move(to)) };
+}
+
+/** Runs on the control of the focused widget, or of the nearest one around it. */
+function on<C>(
+  kind: Controls<C>,
+  run: (control: C) => unknown,
+): (context: CommandContext) => boolean | undefined {
+  return (context) => {
+    const control = kind.nearest(context.renderer);
+    if (control === undefined) return false;
+    return run(control) === false ? false : undefined;
+  };
+}
+
+function command(
+  id: string,
+  title: string,
+  layer: LayerId,
+  keys: readonly string[],
+  run: CommandSpec["run"],
+): CommandSpec {
+  return { id, title, layer, keys, run };
 }
 
 export const WIDGET_COMMANDS: readonly CommandSpec[] = [
@@ -62,4 +110,109 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     keys: ["left"],
     run: onRows((rows) => rows.close()),
   },
+  command(
+    "checkbox.toggle",
+    "Toggle",
+    CHECKBOX_LAYER,
+    ["space", "return"],
+    on(CHECKBOXES, (box) => box.toggle()),
+  ),
+  command(
+    "button.press",
+    "Press",
+    BUTTON_LAYER,
+    ["return", "space"],
+    on(BUTTONS, (button) => button.press()),
+  ),
+  command(
+    "tabs.previous",
+    "Previous tab",
+    TABS_LAYER,
+    ["left"],
+    on(TABS, (tabs) => tabs.move(-1)),
+  ),
+  command(
+    "tabs.next",
+    "Next tab",
+    TABS_LAYER,
+    ["right"],
+    on(TABS, (tabs) => tabs.move(1)),
+  ),
+  command(
+    "select.open",
+    "Open",
+    SELECT_LAYER,
+    ["return", "space"],
+    on(SELECTS, (select) => select.open()),
+  ),
+  command(
+    "select.choose",
+    "Choose",
+    SELECT_LIST_LAYER,
+    ["return"],
+    on(SELECT_LISTS, (list) => list.choose()),
+  ),
+  command(
+    "select.close",
+    "Close",
+    SELECT_LIST_LAYER,
+    ["escape"],
+    on(SELECT_LISTS, (list) => list.close()),
+  ),
+  command(
+    "form.next",
+    "Next field",
+    FORM_LAYER,
+    ["tab"],
+    on(FORMS, (form) => form.move(1)),
+  ),
+  command(
+    "form.previous",
+    "Previous field",
+    FORM_LAYER,
+    ["shift+tab"],
+    on(FORMS, (form) => form.move(-1)),
+  ),
+  command(
+    "form.submit",
+    "Save",
+    FORM_LAYER,
+    ["mod+s"],
+    on(FORMS, (form) => form.submit()),
+  ),
+  command(
+    "form.cancel",
+    "Cancel",
+    FORM_LAYER,
+    ["escape"],
+    on(FORMS, (form) => form.cancel()),
+  ),
+  command(
+    "dialog.next",
+    "Next button",
+    DIALOG_LAYER,
+    ["tab", "right"],
+    on(DIALOGS, (dialog) => dialog.move(1)),
+  ),
+  command(
+    "dialog.previous",
+    "Previous button",
+    DIALOG_LAYER,
+    ["shift+tab", "left"],
+    on(DIALOGS, (dialog) => dialog.move(-1)),
+  ),
+  command(
+    "dialog.accept",
+    "Accept",
+    DIALOG_LAYER,
+    ["return"],
+    on(DIALOGS, (dialog) => dialog.accept()),
+  ),
+  command(
+    "dialog.cancel",
+    "Cancel",
+    DIALOG_LAYER,
+    ["escape"],
+    on(DIALOGS, (dialog) => dialog.cancel()),
+  ),
 ];

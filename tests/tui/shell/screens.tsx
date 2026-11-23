@@ -3,8 +3,12 @@ import { useState } from "react";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import { LAYER_PRIORITY } from "../../../src/tui/commands/layers.tsx";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
-import { useScreen } from "../../../src/tui/shell/screen-stack.tsx";
-import type { ScreenDefinition, ScreenSet } from "../../../src/tui/shell/screens.tsx";
+import { useScreen } from "../../../src/tui/shell/screen-place.tsx";
+import {
+  APP_SCREENS,
+  type ScreenDefinition,
+  type ScreenSet,
+} from "../../../src/tui/shell/screens.tsx";
 import { useColours } from "../../../src/tui/theme.tsx";
 
 export const LIST_ROWS = 40;
@@ -121,18 +125,35 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
 /** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
+const { dialog } = APP_SCREENS;
+
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
+  dialog,
 };
-export const LIST_THEN_DIALOG: ScreenSet = { tickets: page(ListScreen, "page:list"), docs: DIALOG };
+export const LIST_THEN_DIALOG: ScreenSet = {
+  tickets: page(ListScreen, "page:list"),
+  docs: DIALOG,
+  dialog,
+};
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
+  dialog,
 };
-export const FILL_THEN_DIALOG: ScreenSet = { tickets: page(FillPage, "page:fill"), docs: DIALOG };
-export const TALL_THEN_DIALOG: ScreenSet = { tickets: page(TallPage, "page:tall"), docs: DIALOG };
+export const FILL_THEN_DIALOG: ScreenSet = {
+  tickets: page(FillPage, "page:fill"),
+  docs: DIALOG,
+  dialog,
+};
+export const TALL_THEN_DIALOG: ScreenSet = {
+  tickets: page(TallPage, "page:tall"),
+  docs: DIALOG,
+  dialog,
+};
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
+  dialog,
 };

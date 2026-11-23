@@ -16,8 +16,8 @@ import { type CommandSpec, createCommandRegistry } from "../src/tui/commands/reg
 import { systemClipboard } from "../src/tui/editing/clipboard.ts";
 import { RootFrame } from "../src/tui/root-frame.tsx";
 import { AppSlotProvider, createAppSlot } from "../src/tui/shell/app-slot.tsx";
-import { useScreen } from "../src/tui/shell/screen-stack.tsx";
-import type { ScreenSet } from "../src/tui/shell/screens.tsx";
+import { useScreen } from "../src/tui/shell/screen-place.tsx";
+import { APP_SCREENS, type ScreenSet } from "../src/tui/shell/screens.tsx";
 import { createAppStore } from "../src/tui/state/app-state.ts";
 import {
   createLookStore,
@@ -72,6 +72,7 @@ function MiddleOverlay() {
 const SCREENS: ScreenSet = {
   tickets: { title: "Page", layer: "page:demo", tab: true, Component: RowsPage },
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
+  dialog: APP_SCREENS.dialog,
 };
 
 const renderer = await createCliRenderer({

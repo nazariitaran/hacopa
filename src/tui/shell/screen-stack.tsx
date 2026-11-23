@@ -1,27 +1,11 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { reactiveMatcherFromStore } from "@opentui/keymap/react";
-import { createContext, useContext, useMemo } from "react";
+import { useMemo } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import type { AppState, AppStore, Screen } from "../state/app-state.ts";
 import { useAppState, useAppStore } from "./app-slot.tsx";
+import { ScreenContext } from "./screen-place.tsx";
 import { isOverlay, type ScreenDefinition, type ScreenSet } from "./screens.tsx";
-
-/** Where a screen stands on the stack. */
-export interface ScreenPlace {
-  readonly screen: Screen;
-  /** Whether it is on top, so it takes the keys and may hold focus. */
-  readonly isTop: boolean;
-  /** True while it is on top, for the `enabled` check of bindings of its own. */
-  readonly active: ReactiveMatcher;
-}
-
-const ScreenContext = createContext<ScreenPlace | null>(null);
-
-export function useScreen(): ScreenPlace {
-  const place = useContext(ScreenContext);
-  if (place === null) throw new Error("useScreen() is called outside a screen of the stack");
-  return place;
-}
 
 function whileState(app: AppStore, test: (state: AppState) => boolean): ReactiveMatcher {
   return reactiveMatcherFromStore(app.subscribe, app.getState, test);
