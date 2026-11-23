@@ -35,6 +35,13 @@ import { createTicket, listTickets, moveTicket, updateTicket } from "../../servi
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import {
+  TICKET_TABLE_START,
+  type TicketTableSort,
+  type TicketTableState,
+  tableRows,
+  tableSelection,
+} from "./ticket-table.ts";
+import {
   selectionAfter,
   TICKETS_PAGE_START,
   type TicketsPageState,
@@ -107,6 +114,8 @@ export interface AppState {
   readonly settingsFile: string;
   /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
   readonly ticketsPage: TicketsPageState;
+  /** The table view's sort and filter; they last until hacopa quits. */
+  readonly ticketTable: TicketTableState;
 }
 
 export interface AppActions {
@@ -161,6 +170,11 @@ export interface AppActions {
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
+
+  // The table view's sort and filter.
+  /** `null` is rank order. */
+  sortTicketTable(sort: TicketTableSort | null): void;
+  filterTicketTable(filter: string): void;
 
   // The settings screen's writes. Each resolves to the message of a refused or failed write, which
   // the screen shows under its field, or to undefined once the value is saved.
@@ -281,6 +295,11 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   return { screens, notice: deletedNotice(ids), noticeKind: "info" };
 }
 
+/** The table view's rows of the project under the sort and filter, with every ticket. */
+function tableOf(project: ProjectState, table: TicketTableState) {
+  return { rows: tableRows(project.tickets, project.statuses, table), tickets: project.tickets };
+}
+
 export function createAppStore(options: {
   readonly log: Logger;
   readonly env: Env;
@@ -367,18 +386,31 @@ export function createAppStore(options: {
     start: null,
     settingsFile: userSettingsFile(env),
     ticketsPage: TICKETS_PAGE_START,
+    ticketTable: TICKET_TABLE_START,
     ...appearance(null, null).look,
   };
 
   /**
    * The patch that makes `project` the state's: the selection stays on its ticket, or moves on when
-   * that ticket is gone; another project starts the Tickets page afresh.
+   * that ticket is gone, or, on the table, when the filter no longer shows it; another project
+   * starts the Tickets page and the table afresh.
    */
-  function withProject(project: ProjectState): Pick<AppState, "project" | "ticketsPage"> {
+  function withProject(
+    project: ProjectState,
+  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable"> {
     const before = state.project;
-    const page = before?.handle === project.handle ? state.ticketsPage : TICKETS_PAGE_START;
-    const selected = selectionAfter(before?.tickets ?? [], project.tickets, page.selected);
-    return { project, ticketsPage: selected === page.selected ? page : { ...page, selected } };
+    const same = before?.handle === project.handle;
+    const page = same ? state.ticketsPage : TICKETS_PAGE_START;
+    const table = same ? state.ticketTable : TICKET_TABLE_START;
+    let selected = selectionAfter(before?.tickets ?? [], project.tickets, page.selected);
+    if (before !== null && same && page.view === "table" && selected === page.selected) {
+      selected = tableSelection(tableOf(before, table), tableOf(project, table), selected);
+    }
+    return {
+      project,
+      ticketsPage: selected === page.selected ? page : { ...page, selected },
+      ticketTable: table,
+    };
   }
 
   /**
@@ -635,6 +667,28 @@ export function createAppStore(options: {
       if (state.notice !== null) set({ notice: null, noticeKind: "info" });
     },
     showError: fail,
+
+    sortTicketTable(sort) {
+      set({ ticketTable: { ...state.ticketTable, sort } });
+    },
+    filterTicketTable(filter) {
+      if (state.ticketTable.filter === filter) return;
+      const table = { ...state.ticketTable, filter };
+      const project = state.project;
+      const page = state.ticketsPage;
+      const selected =
+        project === null
+          ? page.selected
+          : tableSelection(
+              tableOf(project, state.ticketTable),
+              tableOf(project, table),
+              page.selected,
+            );
+      set({
+        ticketTable: table,
+        ...(selected === page.selected ? {} : { ticketsPage: { ...page, selected } }),
+      });
+    },
 
     setUserSetting(key, value) {
       return queued(async () => {

@@ -564,6 +564,8 @@ bump, run `bun test tests/opentui` and update the notes.
   layer `page:ticket`: `ticket.next-part` (`tab`), `ticket.open-dependency` (`return`),
   `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`);
   see "The ticket detail".
+- The table view's commands, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, layers
+  `field:ticket-table` and `field:ticket-filter`: see "Table view".
 - The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
   `field:backlog`: `backlog.move-up` (`shift+up`), `backlog.move-down` (`shift+down`),
   `backlog.move-top` (`shift+home`) and `backlog.move-bottom` (`shift+end`); see "The backlog view".
@@ -775,7 +777,8 @@ bump, run `bun test tests/opentui` and update the notes.
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
   the user settings the look was read from (the defaults when `settings.json` does not read), and
   `settingsFile` the full path of `settings.json`. `ticketsPage` holds the Tickets page's view and
-  selected ticket; see "The Tickets page". A later slice is a
+  selected ticket; see "The Tickets page". `ticketTable` holds the table view's sort and filter; see
+  "Table view". A later slice is a
   new field with its own actions.
 - The state holds no copy of the data beside the service's: a write action calls the service and puts
   the record the service returns into the state. Service calls run one at a time, so a read cannot
@@ -881,7 +884,8 @@ bump, run `bun test tests/opentui` and update the notes.
   The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
   the terminal leaves the notice line, the footer and the border alone.
   Nothing about a screen is written to disk, and nothing to the app state but the Tickets page's
-  view and selection and the ticket a detail shows. `showPage()` drops the screens over the page, and a page of another kind
+  view and selection, the table view's sort and filter and the ticket a detail shows.
+  `showPage()` drops the screens over the page, and a page of another kind
   starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
   `useScreen()` (`src/tui/shell/screen-place.tsx`) gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
@@ -1014,6 +1018,50 @@ bump, run `bun test tests/opentui` and update the notes.
   nothing with the database file's hash; `backlog-speed.test.tsx` times a move with 4,000 tickets
   in the backlog, key to frame, within 50 ms, the median of 100 runs.
   `tests/tui/state/ticket-moves.test.ts` covers `placeInList()` and `placeTicket()`.
+
+#### Table view
+
+- `table-view.tsx`: every ticket as a row of the kit's `Table`, under one row with the filter field
+  and the count (`12 of 40 tickets` while the filter hides some, else `40 tickets`). The columns are
+  `#` (the id, right-aligned), Title, Status (its category's icon and the name, in the category's
+  colour), Tags (comma-separated), Assignee and Updated (local time to the minute,
+  `2026-11-23 14:05`). Title and Tags are flexible; the others are as wide as their content needs,
+  the assignee at most 16 cells, and at least their header with the 2-cell sort mark.
+- The sort and the filter are the app state's `ticketTable`: `{ sort, filter }`, the sort a column
+  and a direction or `null` for rank order. `sortTicketTable(sort)` and `filterTicketTable(text)`
+  set them. They last while the project stays open, through a view switch, another page and a
+  refresh; loading another project starts them afresh. Neither is written to disk.
+- `src/tui/state/ticket-table.ts` holds the pure parts: `tableRows(tickets, statuses, table)` (the
+  sorted rows the filter matches, kept per tickets array), `tableSelection`, `sortTickets`,
+  `filterTickets`, `sortByColumn`, `nextSort`, `reverseSort`, `shortLocalTime` and `tableCount`.
+- Sort: status by the statuses' order, id by number, updated by time, title, tags and assignee
+  ignoring case (`foldName`). A ticket with no tags or no assignee comes last either way round; ties
+  keep rank order. A click on a column's header sorts by it, ascending, or descending for Updated;
+  a click on the sorted column turns it round. The sorted column's header shows the sort mark; rank
+  order shows none.
+- Filter: each word of the text, ignoring case, must be part of the title, a tag or the assignee; a
+  word never matches across two of them. When the rows change and the ticket the cursor was on is
+  still a ticket but no longer a row, the selection moves to the first row shown
+  (`tableSelection()`). The state applies it when `filterTicketTable()` runs, and while the table is
+  the view on show, whenever it puts the project's tickets in, as on a refresh; a deleted ticket's
+  successor stays `selectionAfter()`'s. With no row shown the view reports `null` and the selection
+  stays.
+- The cursor is `cursorTicket()` over the rows shown. The view owns which of its two parts has
+  focus, the table first; a click on either gives it focus.
+- Keys, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, reaching the view through
+  `TICKET_TABLES`: in `field:ticket-table`, a focus-within layer on the table, below its row keys,
+  `ticket-table.filter` (`/`) focuses the field, `ticket-table.clear-filter` (`escape`) clears the
+  filter and passes the key on when it is empty, `ticket-table.next-sort` (`o`) sorts by the next
+  column in turn, from rank order through the columns and back to rank order, and
+  `ticket-table.reverse-sort` (`shift+o`) turns the sort round. In `field:ticket-filter`, a
+  focus-within layer on the field: `ticket-filter.leave` (`escape`) gives focus back to the table
+  and keeps the filter, and `ticket-filter.up` and `ticket-filter.down` (`up`, `down`) move the
+  table's cursor. `enter` in the field gives focus back to the table too.
+- Tests: `tests/tui/state/ticket-table.test.ts` runs the pure parts with no renderer;
+  `tests/tui/tickets/table-view.test.tsx` the view, against the CLI where the order matters; and
+  `table-speed.test.tsx` times the view on the 4,000-ticket fixture: the first frame within 100 ms, a
+  cursor move within 16 ms and a filter keystroke within 30 ms, key to frame, medians of 100 runs,
+  each keystroke to a filter that is not empty.
 
 ### The ticket detail
 
