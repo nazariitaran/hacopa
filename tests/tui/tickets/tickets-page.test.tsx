@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { RunContext } from "../../../src/tui/commands/registry.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
-import { viewTickets } from "../../../src/tui/state/tickets.ts";
+import { type TicketView, viewTickets } from "../../../src/tui/state/tickets.ts";
 import { TICKETS_COMMANDS } from "../../../src/tui/tickets/commands.ts";
 import { useShownTicket } from "../../../src/tui/tickets/shown.ts";
 import {
@@ -19,7 +19,7 @@ import { lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   cliRankOrder,
-  mountTickets,
+  mountTickets as mountTicketsPage,
   rankOrder,
   runElsewhere,
   selectedId,
@@ -89,6 +89,29 @@ const TEST_SCREENS: ScreenSet = {
   ...APP_SCREENS,
   tickets: { ...APP_SCREENS.tickets, Component: () => <TicketsPageOf views={TEST_VIEWS} /> },
 };
+
+function placeholder(view: TicketView, name: string) {
+  return (props: TicketViewProps) => (
+    <ViewPlaceholder {...props} name={name} list={viewTickets(view, props.tickets)} />
+  );
+}
+
+/** Every view a placeholder, whose line and rows the page's checks read. */
+const PLACEHOLDER_VIEWS: TicketViewDefinitions = {
+  board: { label: "Board", View: placeholder("board", "Board") },
+  table: { label: "Table", View: placeholder("table", "Table") },
+  backlog: { label: "Backlog", View: placeholder("backlog", "Backlog") },
+};
+
+const PLACEHOLDER_SCREENS: ScreenSet = {
+  ...APP_SCREENS,
+  tickets: { ...APP_SCREENS.tickets, Component: () => <TicketsPageOf views={PLACEHOLDER_VIEWS} /> },
+};
+
+/** The page over placeholder views, unless the test gives screens of its own. */
+function mountTickets(...[mount, loaded, options = {}]: Parameters<typeof mountTicketsPage>) {
+  return mountTicketsPage(mount, loaded, { screens: PLACEHOLDER_SCREENS, ...options });
+}
 
 describe("the Tickets page", () => {
   test("the startup page board opens it on the Board view, its views as tabs", async () => {

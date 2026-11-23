@@ -31,8 +31,9 @@ import {
   renameStatus,
   setStartingStatus,
 } from "../../service/statuses.ts";
-import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
+import { createTicket, listTickets, moveTicket, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import {
   selectionAfter,
   TICKETS_PAGE_START,
@@ -178,6 +179,21 @@ export interface AppActions {
   moveStatusBy(id: number, step: 1 | -1): Promise<readonly StatusRecord[] | undefined>;
   /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
   removeStatus(name: string, moveTo?: string): Promise<StatusRemoval | undefined>;
+
+  // Reordering tickets.
+  /**
+   * Moves the ticket within the list `within` gives of the tickets in rank order (all of them unless
+   * given), as the list stands when its turn in the queue comes, so moves made in a row each see the
+   * one before. A ticket already at that end writes nothing. Either way the ticket becomes the
+   * selection, and its record comes back: the one the service returned, its etag and `updated`
+   * kept, or the one held. A move that is refused or fails, or of a ticket the list does not hold,
+   * leaves the selection alone and resolves to undefined.
+   */
+  moveTicket(
+    id: number,
+    move: TicketMove,
+    within?: (tickets: readonly TicketRecord[]) => readonly TicketRecord[],
+  ): Promise<TicketRecord | undefined>;
 }
 
 export interface AppStore {
@@ -694,6 +710,44 @@ export function createAppStore(options: {
         (project, { statuses, tickets }) => ({ ...project, statuses, tickets }),
       );
       return result?.removal;
+    },
+
+    moveTicket(id, move, within = (tickets) => tickets) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        const list = within(project.tickets);
+        const held = list.find((ticket) => ticket.id === id);
+        if (held === undefined) return undefined;
+        // Checked before the read-only state: a move with nothing to do is no write.
+        const place = placeInList(list, id, move);
+        if (place === undefined) {
+          actions.selectTicket(id);
+          return held;
+        }
+        if (readOnlyNotice !== null) {
+          set({ notice: readOnlyNotice, noticeKind: "error" });
+          return undefined;
+        }
+        try {
+          await checkProjectSchema(project.handle);
+          const moved = await moveTicket(project.handle, id, place);
+          const current = state.project;
+          if (current?.handle === project.handle) {
+            set({
+              project: { ...current, tickets: placeTicket(current.tickets, moved, place) },
+              ticketsPage: { ...state.ticketsPage, selected: id },
+            });
+          }
+          return moved;
+        } catch (error) {
+          fail(error, project.handle);
+          return undefined;
+        }
+      });
     },
   };
 
