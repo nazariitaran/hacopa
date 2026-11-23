@@ -560,6 +560,10 @@ bump, run `bun test tests/opentui` and update the notes.
   `page:tickets`: `tickets.next-view` (`]`), `tickets.previous-view` (`[`), `tickets.view-board`
   (`1`), `tickets.view-table` (`2`), `tickets.view-backlog` (`3`) and `tickets.open` (`return`); see
   "The Tickets page".
+- The ticket detail's commands, `TICKET_DETAIL_COMMANDS` in `src/tui/tickets/detail-commands.ts`,
+  layer `page:ticket`: `ticket.next-part` (`tab`), `ticket.open-dependency` (`return`),
+  `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`);
+  see "The ticket detail".
 - The table view's commands, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, layers
   `field:ticket-table` and `field:ticket-filter`: see "Table view".
 - The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
@@ -706,6 +710,12 @@ bump, run `bun test tests/opentui` and update the notes.
   move the cursor, `palette.choose` (`return`) calls `onChoose` with the item under it, and
   `palette.close` (`escape`) calls `onCancel`. No palette command takes `left`, `right`, `home` or
   `end`, so they reach the field.
+- `ScrollText` (`scroll-text.tsx`): `text` drawn with `Text`, wrapped, in OpenTUI's scrollbox,
+  which holds the scroll position, so a covered screen keeps it; with a `title` it has a border as
+  the row widgets do. It ties a `RowsControl` to its box and registers `field:rows` there, so the
+  row keys scroll it while it has focus: `up` and `down` a line, `pageup` and `pagedown` the
+  viewport's height, `home` and `end` to either end. The wheel scrolls it under the pointer, with or
+  without focus; a click asks for focus.
 - Tests: one file per widget in `tests/tui/widgets/`; `focusedButton()` in `helpers.tsx` reads the
   focused button's label from the frame, and `hintsOf()` the footer's hints. `tests/tui/shell/dialogs.test.tsx` runs the dialogs over a
   page.
@@ -761,7 +771,7 @@ bump, run `bun test tests/opentui` and update the notes.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
   the tickets in rank order), what the start page offers (`start`: the default name and the
   registered projects' names, or `null`), the screen stack (`screens`, each with an `id` and a `kind`, the top
-  last), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
+  last; a ticket's detail also has its `ticketId`), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
   `error` for a failed or refused action and a settings or theme problem, else `info`), `readOnly`,
   and the look: `theme`
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
@@ -782,8 +792,15 @@ bump, run `bun test tests/opentui` and update the notes.
   never a colour of their own. `LookProvider` reads a `LookStore`: from the first frame it holds
   `startLook()`, and once the app state opens it follows the state's look (`follow(app)`). A theme
   change re-renders every component that reads it and hands the renderer the new background.
-- The stack's actions: `pushScreen`, `replaceScreen` (the top one), `popScreen`, and `showPage`,
-  which leaves one page: the bottom one, with its state, when it is of that kind, else a new one.
+- The stack's actions: `pushScreen`, `replaceScreen` (the top one), `popScreen`, `pushTicket(id)`
+  (a ticket's detail), and `showPage`, which leaves one page: the bottom one, with its state, when it
+  is of that kind, else a new one. `pushScreen`, `replaceScreen` and `showPage` take a
+  `PlainScreenKind`, every kind but `ticket`, so a detail always names its ticket.
+- Every change that puts the project into the state closes the details of tickets it no longer
+  holds, wherever they stand on the stack, with the notice `ticket N was deleted` (`tickets N, M
+  were deleted` for several); the screens around them stay. An error notice that the same change
+  brings, such as a `settings.json` that does not read on a refresh, stays instead. Another project
+  closes every detail, with no notice.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -867,7 +884,8 @@ bump, run `bun test tests/opentui` and update the notes.
   The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
   the terminal leaves the notice line, the footer and the border alone.
   Nothing about a screen is written to disk, and nothing to the app state but the Tickets page's
-  view and selection and the table view's sort and filter. `showPage()` drops the screens over the page, and a page of another kind
+  view and selection, the table view's sort and filter and the ticket a detail shows.
+  `showPage()` drops the screens over the page, and a page of another kind
   starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
   `useScreen()` (`src/tui/shell/screen-place.tsx`) gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
@@ -889,7 +907,8 @@ bump, run `bun test tests/opentui` and update the notes.
   the host listens to the app state only while a dialog is open. A dialog that leaves the stack
   any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
   dialog for the screen's id.
-- The pages: `tickets` draws the Tickets page and `docs` the placeholder `Docs`, until milestone 4.
+- The pages: `tickets` draws the Tickets page and `docs` the placeholder `Docs`, until milestone 4;
+  `ticket` draws a ticket's detail and has no header tab.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
@@ -972,9 +991,8 @@ bump, run `bun test tests/opentui` and update the notes.
   array, which the state replaces on every change. Names match with `foldName`.
 - `tickets.next-view` and `tickets.previous-view` step through the views and wrap; `1`, `2` and `3`
   go to a view; a click on a view's tab shows it. `tickets.open` acts on the ticket the view on
-  show reports under its cursor (`shownTicket()`): it selects it and the notice says the ticket
-  detail is not available yet (`openTicket()`). With none it returns `false` and its `available`
-  check is false.
+  show reports under its cursor (`shownTicket()`): it selects it and pushes its detail
+  (`openTicket()`). With none it returns `false` and its `available` check is false.
 - Tests: `tests/tui/state/tickets.test.ts` runs the selectors with no renderer, on records of its own
   and on the 4,000-ticket fixture; `tickets-load-speed.test.ts` times `load()` of the fixture with
   2,000 dependencies into a new state, within 50 ms, the median of 100 runs.
@@ -1053,6 +1071,35 @@ bump, run `bun test tests/opentui` and update the notes.
   `table-speed.test.tsx` times the view on the 4,000-ticket fixture: the first frame within 100 ms, a
   cursor move within 16 ms and a filter keystroke within 30 ms, key to frame, medians of 100 runs,
   each keystroke to a filter that is not empty.
+
+### The ticket detail
+
+- `src/tui/tickets/ticket-detail.tsx`, the page `ticket` (layer `page:ticket`), shows the ticket
+  its screen's `ticketId` names, read from the app state on each change, so a refresh shows its new
+  values. `openTicket(app, id)` selects the ticket and pushes its detail (`pushTicket()`): from the
+  Tickets page and from a detail's dependency, so details stack and `escape` (`screen.back`) goes
+  back through them, each at its scroll position and focus.
+- Its parts, top to bottom: `#id title`, then the status in its category's colour with its icon,
+  the tags, the assignee (`none` for either when empty), created and updated in local time
+  (`localDateTime()` in `src/core/local-time.ts`, `2026-11-23 14:05`); the description in a
+  `ScrollText` titled `Description`, `No description` when it has none; the `Depends on` list, a
+  `List` of at most 6 rows before it scrolls, each with the id, the title and the status in its
+  colour, or `#N unknown ticket` for an id the state does not hold. A detail whose ticket is gone
+  is closed by the state (see "App state"); one whose dependency is gone stays.
+- Focus: the description first; `ticket.next-part` (`tab`) moves between it and the dependency
+  list; a click on either focuses it. When the dependencies are all gone, focus goes back to the
+  description and stays there when one comes again. `ticket.open-dependency` (`return`) opens the
+  dependency under the list's cursor while the list has focus. Each one's `available` check is
+  false while it could not act (no dependencies; the list without focus, or its cursor on a ticket
+  the state does not hold), and its run returns `false` then. Both reach the detail through
+  `TICKET_DETAILS` (`detail-commands.ts`), a `Controls` tied to its box. `detailTicket(app)` gives
+  the ticket of the detail on top, for commands that act on it.
+- `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, and
+  `backspace`, which the delete key of a Mac keyboard sends) show an info notice that they are not
+  available yet, and return `true`.
+- Tests: `tests/tui/tickets/ticket-detail.test.tsx` through `mountTickets()`, with outside changes
+  from `runElsewhere()`; `tests/tui/state/ticket-details.test.ts` covers the stack without a
+  renderer; `tests/tui/widgets/scroll-text.test.tsx` the widget.
 
 ### The start page
 

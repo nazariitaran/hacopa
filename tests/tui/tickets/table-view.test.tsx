@@ -253,6 +253,7 @@ describe("the filter", () => {
     expect(footerOf(left)).toContain("Filter tickets");
     await enter();
     expect(app.getState().notice).toBeNull();
+    expect(app.getState().screens).toHaveLength(1);
 
     await press("/");
     const cleared = await type("\b\b\b");
@@ -366,7 +367,8 @@ describe("the filter", () => {
     await enter();
     expect(app.getState().notice).toBeNull();
     const opened = await enter();
-    expect(opened).toContain(`ticket ${ids[3]} is selected`);
+    expect(opened).toContain(`#${ids[3]} Ticket 4`);
+    expect(app.getState().screens.at(-1)?.ticketId).toBe(ids[3] ?? -1);
   });
 
   test("a click on the field focuses it, and a click on a row gives focus back to the table", async () => {

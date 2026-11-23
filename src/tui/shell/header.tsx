@@ -1,4 +1,4 @@
-import type { ScreenKind } from "../state/app-state.ts";
+import type { PlainScreenKind, ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { oneLine } from "../widgets/cut.ts";
 import { Line } from "../widgets/text.tsx";
@@ -18,7 +18,9 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const tabs =
     name === undefined
       ? []
-      : (Object.keys(screens) as ScreenKind[]).filter((kind) => screens[kind].tab);
+      : (Object.keys(screens) as ScreenKind[]).filter(
+          (kind): kind is PlainScreenKind => kind !== "ticket" && screens[kind].tab === true,
+        );
   return (
     <box flexDirection="row" flexShrink={0} height={1} gap={1} overflow="hidden">
       {name === undefined ? null : (
