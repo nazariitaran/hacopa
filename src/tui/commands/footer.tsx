@@ -2,10 +2,11 @@ import { CliRenderEvents, type KeyEvent, type Renderable } from "@opentui/core";
 import type { ActiveBinding, CommandEntry, HostPlatform, KeyStrokeInput } from "@opentui/keymap";
 import { useKeymap } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
-import { useLayoutEffect, useMemo, useReducer } from "react";
+import { useLayoutEffect, useMemo, useReducer, useSyncExternalStore } from "react";
 import { useAppState } from "../shell/app-slot.tsx";
 import { useColours } from "../theme.tsx";
 import { PartsLine } from "../widgets/text.tsx";
+import { availabilityVersion, subscribeAvailability } from "./availability.ts";
 import { formatKey, formatKeyGroup } from "./key-format.ts";
 import type { AppKeymap } from "./keymap.ts";
 import { LAYER_PRIORITY, useCommandContext } from "./layers.tsx";
@@ -75,8 +76,14 @@ export interface ActiveCommand {
   readonly footer: FooterSpec | undefined;
 }
 
-/** The commands of the active layers, the top layer first, each with the keys no higher layer took. */
-export function activeCommands(keymap: AppKeymap): ActiveCommand[] {
+/**
+ * The commands of the active layers, the top layer first, each with the keys no higher layer took.
+ * A command that is not `available` takes no key from a lower one: its run passes the key on.
+ */
+export function activeCommands(
+  keymap: AppKeymap,
+  available: (id: string) => boolean = () => true,
+): ActiveCommand[] {
   // The priority its layer was registered with: a focus-within layer ranks below the other fields.
   const priority = (entry: AppEntry) => {
     const { layer, priority: registered } = entry.command;
@@ -103,6 +110,7 @@ export function activeCommands(keymap: AppKeymap): ActiveCommand[] {
         layer: typeof layer === "string" ? (layer as LayerId) : undefined,
         footer: footer as FooterSpec | undefined,
       });
+    if (!available(name)) continue;
     for (const binding of entry.bindings) taken.add(matchOf(binding));
   }
   return commands;
@@ -125,7 +133,8 @@ const KEEP: Readonly<Record<HintPlace, number>> = { move: 3, action: 2, global: 
 
 interface Shown {
   readonly place: HintPlace;
-  readonly keep: number;
+  /** A group keeps its most kept member's. */
+  keep: number;
   readonly group: string | undefined;
   readonly title: string;
   readonly sequences: Sequence[];
@@ -149,7 +158,7 @@ export function footerHints(
   available: (id: string) => boolean = () => true,
 ): FooterHint[] {
   const platform = keymap.getHostMetadata().platform;
-  const commands = activeCommands(keymap).flatMap((command, index) => {
+  const commands = activeCommands(keymap, available).flatMap((command, index) => {
     const { footer, sequences, layer } = command;
     const [sequence] = sequences;
     if (footer === "hide" || sequence === undefined || !available(command.id)) return [];
@@ -169,12 +178,13 @@ export function footerHints(
   for (const { command, sequence, place } of commands) {
     const footer = command.footer === "hide" ? undefined : command.footer;
     const group = footer?.group;
+    const keep = footer?.essential === true ? KEEP.move : KEEP[place];
     const joined = group === undefined ? undefined : groups.get(`${place}:${group}`);
     if (joined !== undefined) {
       joined.sequences.push(sequence);
+      joined.keep = Math.max(joined.keep, keep);
       continue;
     }
-    const keep = footer?.essential === true ? KEEP.move : KEEP[place];
     const title = footer?.title ?? command.title;
     const hint = { place, keep, group, title, sequences: [sequence] };
     if (group !== undefined) groups.set(`${place}:${group}`, hint);
@@ -207,9 +217,10 @@ export function Footer() {
   const context = useCommandContext();
   const colours = useColours();
   const version = useKeymapVersion(keymap);
-  // What a command's `available` check reads can change with the app state.
+  // What a command's `available` check reads can change with the app state, or in a view.
   const state = useAppState();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version and state stand for what the checks read.
+  const reported = useSyncExternalStore(subscribeAvailability, availabilityVersion);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version, state and reported stand for what the checks read.
   const parts = useMemo(() => {
     const specs = new Map(context.registry.commands.map((spec) => [spec.id, spec]));
     const available = (id: string) => specs.get(id)?.available?.(context) !== false;
@@ -217,7 +228,7 @@ export function Footer() {
       text: `${key} ${title}`,
       keep,
     }));
-  }, [keymap, context, version, state]);
+  }, [keymap, context, version, state, reported]);
   return (
     <box flexShrink={0} height={1}>
       <PartsLine parts={parts} fg={colours.mutedText} />

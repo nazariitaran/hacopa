@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore } from "../state/app-state.ts";
@@ -31,7 +32,8 @@ export function useShownTicket(report: ShownTicket): void {
     return () => {
       if (byScreen.get(screen.id) === shown) byScreen.delete(screen.id);
     };
-  }, [app, screen.id, latest]);
+  }, [app, screen.id, latest]); // The commands' checks read the report, which changes after the footer has drawn.
+  useAvailabilityReport(report());
 }
 
 /** The ticket under the cursor of the view on show of the top Tickets page, if any. */

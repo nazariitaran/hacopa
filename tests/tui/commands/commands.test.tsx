@@ -3,6 +3,8 @@ import type { CliRenderer } from "@opentui/core";
 import { useBindings } from "@opentui/keymap/react";
 import { useState } from "react";
 import { repaintAll } from "../../../src/tui/commands/app-commands.ts";
+import { footerHints } from "../../../src/tui/commands/footer.tsx";
+import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { mountPerTest, step } from "../render.ts";
 import { footerOf, mountApp } from "./harness.tsx";
 
@@ -155,6 +157,35 @@ describe("the footer", () => {
     expect(footerOf(await step(reported.setup))).toBe("cmd+s Save");
     const unreported = await mountApp(mount, { host: { platform: "macos" }, commands });
     expect(footerOf(await step(unreported.setup))).toBe("ctrl+s Save");
+  });
+
+  test("a group with an essential command is kept as long as the essential hints", async () => {
+    const commands: CommandSpec[] = [
+      {
+        id: "test.first",
+        title: "First",
+        layer: "global",
+        keys: ["a"],
+        footer: { group: "pair", title: "Pair" },
+        run: () => {},
+      },
+      {
+        id: "test.second",
+        title: "Second",
+        layer: "global",
+        keys: ["b"],
+        footer: { group: "pair", title: "Pair", essential: true },
+        run: () => {},
+      },
+    ];
+    const { setup, keymap } = await mountApp(mount, { commands, renderer: { width: 12 } });
+    const frame = await step(setup);
+    expect(footerHints(keymap).find((hint) => hint.title === "Pair")).toEqual({
+      key: "ab",
+      title: "Pair",
+      keep: 3,
+    });
+    expect(footerOf(frame)).toBe("ab Pair");
   });
 
   test("ranks each layer by the priority it was registered with, not by its kind", async () => {

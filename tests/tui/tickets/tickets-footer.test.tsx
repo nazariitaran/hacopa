@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { footerOf } from "../commands/harness.tsx";
-import { mountPerTest } from "../render.ts";
+import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
-import { BOARD_STATUSES, mountTickets, spread, ticketsProject } from "./helpers.tsx";
+import {
+  BOARD_STATUSES,
+  mountTickets,
+  runElsewhere,
+  spread,
+  ticketsProject,
+  until,
+} from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -51,7 +58,7 @@ describe("the Tickets page's footer", () => {
   });
 
   test("shows the table's reverse once it is sorted, and its clear once it is filtered", async () => {
-    const loaded = await ticketsProject(spread(3, ["Todo"]));
+    const loaded = await ticketsProject(spread(3, ["To do"]));
     const { setup, press, pressEscape } = await mountTickets(mount, loaded, {
       view: "table",
       width: 120,
@@ -66,5 +73,67 @@ describe("the Tickets page's footer", () => {
     expect(footerOf(await pressEscape())).toStartWith(
       "↑↓ Move  / Filter  esc Clear filter  o Sort  ⇧o Reverse  n New",
     );
+  });
+
+  test("follows the board's cursor onto an empty column and back", async () => {
+    const loaded = await ticketsProject(spread(2, ["To do"]));
+    const { setup, arrow } = await mountTickets(mount, loaded, { width: 120 });
+    expect(footerOf(setup.captureCharFrame())).toContain("e Edit  s Status  del Delete");
+    const parked = footerOf(await arrow("right"));
+    expect(parked).toStartWith("↑↓←→ Move  n New  [] View");
+    expect(parked).not.toContain("Edit");
+    expect(footerOf(await arrow("left"))).toContain("e Edit  s Status  del Delete");
+  });
+
+  test("drops the ticket actions once the board's last ticket is deleted", async () => {
+    const loaded = await ticketsProject(spread(1, ["To do"]));
+    const { setup, press, enter } = await mountTickets(mount, loaded, { width: 120 });
+    await press("DELETE");
+    await enter();
+    const frame = await until(setup, () => loaded.app.getState().project?.tickets.length === 0);
+    expect(footerOf(frame)).toStartWith("↑↓←→ Move  n New  [] View");
+    expect(footerOf(frame)).not.toContain("Edit");
+  });
+
+  test("brings the ticket actions back when the table's filter that showed no row is cleared", async () => {
+    const loaded = await ticketsProject(spread(3, ["To do"]));
+    const { setup, press, pressEscape } = await mountTickets(mount, loaded, {
+      view: "table",
+      width: 120,
+    });
+    await press("/");
+    for (const letter of "zzz") await press(letter);
+    const empty = footerOf(await pressEscape());
+    expect(empty).toStartWith("↑↓ Move  / Filter  esc Clear filter  o Sort  n New  ? Help");
+    expect(footerOf(await pressEscape())).toStartWith(
+      "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete",
+    );
+  });
+
+  test("passes the key of a command that cannot act to the one below: esc Back on an unfiltered table", async () => {
+    const loaded = await ticketsProject(spread(3, ["To do"]));
+    const { setup } = await mountTickets(mount, loaded, { view: "table", width: 140 });
+    const frame = await step(setup, () => loaded.app.actions.pushScreen("tickets"));
+    expect(footerOf(frame)).toContain("esc Back");
+    expect(footerOf(frame)).not.toContain("Clear filter");
+  });
+
+  test("follows the detail's dependency cursor between a ticket the state holds and one it does not", async () => {
+    const loaded = await ticketsProject([{ title: "Base" }, { title: "Top", dependsOn: [1] }]);
+    const { setup, arrow, enter } = await mountTickets(mount, loaded, {
+      view: "table",
+      width: 140,
+    });
+    await step(setup, () => loaded.app.actions.selectTicket(2));
+    await enter();
+    await runElsewhere(loaded, ["ticket", "create", "--title", "Elsewhere"]);
+    await runElsewhere(loaded, ["ticket", "update", "2", "--add-dep", "3"]);
+    await step(setup, async () => {
+      await loaded.app.actions.updateTicket(2, { assignee: "cy" });
+    });
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(footerOf(setup.captureCharFrame())).toContain("enter Open dependency");
+    expect(footerOf(await arrow("down"))).not.toContain("Open dependency");
+    expect(footerOf(await arrow("up"))).toContain("enter Open dependency");
   });
 });

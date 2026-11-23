@@ -28,14 +28,16 @@ const UNLISTED: ReadonlySet<LayerId> = new Set<LayerId>([
  * `available`. The palette and help read them as they open, before they cover the screen.
  */
 export function availableCommands(context: RunContext): AvailableCommand[] {
+  const specs = new Map(context.registry.commands.map((spec) => [spec.id, spec]));
+  const available = (id: string) => specs.get(id)?.available?.(context) !== false;
   const active = new Map<string, { keys: readonly string[]; priority: number }>();
-  for (const { id, keys, priority } of activeCommands(context.keymap)) {
+  for (const { id, keys, priority } of activeCommands(context.keymap, available)) {
     if (!active.has(id)) active.set(id, { keys, priority });
   }
   return context.registry.commands.flatMap((spec) => {
     const found = active.get(spec.id);
     if (found === undefined || UNLISTED.has(spec.layer)) return [];
-    return spec.available?.(context) === false ? [] : [{ spec, ...found }];
+    return available(spec.id) ? [{ spec, ...found }] : [];
   });
 }
 

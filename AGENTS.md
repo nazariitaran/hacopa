@@ -597,14 +597,20 @@ bump, run `bun test tests/opentui` and update the notes.
   `priority` field, so a focus-within layer comes after the focused widget's. It passes over a
   `super` binding where the terminal does not report the command key, and always for `r` and `k`,
   which Rex, tmux and Terminal.app keep. It leaves out a command whose `available` check is false,
-  read again on every change of the app state, so it sits inside `AppSlotProvider`.
+  read again on every change of the app state, so it sits inside `AppSlotProvider`, and on every
+  notice of `src/tui/commands/availability.ts`: a view whose checks read its own React state calls
+  `useAvailabilityReport(value)`, which notifies from a layout effect when the value changes, and
+  `useShownTicket` reports the ticket it gives that way. A command that is not available takes no
+  key from a lower layer, in the footer, help and the palette, since its run passes the key on; a
+  hidden one takes its keys still.
 - A spec's `footer` (`FooterSpec` in `registry.ts`) says how the footer shows it: `"hide"` leaves it
   out (page up, page down, home and end; help and the palette list them still), else `place`
   (`move`, `action` unless given, `view`), `group`, `title` (a shorter one for the footer), `order`
   and `essential`. The hints go by place, the moves first, then the actions, then the view keys,
   then every global command's; within a place the top layer first, then by `order`, then the
   registry's order. The commands of one group in one place are one hint where the first would be:
-  their first keys through `formatKeyGroup()` and the first one's title. `FOOTER_MOVE` is the move
+  their first keys through `formatKeyGroup()` and the first one's title, kept as long as its most
+  kept member. `FOOTER_MOVE` is the move
   group (`↑↓←→ Move`): `rows.up` and `rows.down`, `tree.open` and `tree.close`, the board's arrows,
   the palette's up and down and the table filter's. The backlog's and the status list's `shift+up`
   and `shift+down` are the group `reorder` (`⇧↑↓ Reorder`).
