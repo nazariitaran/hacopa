@@ -44,7 +44,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data | nothing outside `core`; no file, database, network or OpenTUI module |
+| `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data, match ranking | nothing outside `core`; no file, database, network or OpenTUI module |
 | `src/log` | the diagnostic logger | `core` |
 | `src/store` | the async provider interface, the SQLite provider, the registry, settings files, paths | `core` |
 | `src/service` | every mutation; the only caller of `store` | `core`, `store`, `log` |
@@ -489,9 +489,10 @@ bump, run `bun test tests/opentui` and update the notes.
 ### Commands
 
 - Every action is a command in `APP_COMMANDS` in `src/tui/commands/app-commands.ts`: an id, a title, a
-  layer, its default keys and a `run` handler that gets the `CommandContext` (the renderer, `app()`,
-  which is undefined until the state opens, `quit()` and the `clipboard`) and the key that ran it,
-  when a key did. A handler returns `false`
+  layer, its default keys and a `run` handler that gets the `RunContext`, which is the
+  `CommandContext` (the renderer, `app()`, which is undefined until the state opens, `quit()` and
+  the `clipboard`) with the `keymap` and the `registry` that `CommandsProvider` adds, and the key
+  that ran it, when a key did. A handler returns `false`
   when it had nothing to do, so the key goes on to the next binding. Add your own entries and change
   no one else's. An id is dotted lower-case words (`app.refresh`); it is what `keyBindings` names, so it
   never changes.
@@ -531,6 +532,8 @@ bump, run `bun test tests/opentui` and update the notes.
   on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
   first; `stack` outranks only `global`.
 - `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
+- `palette.open` (`mod+k`, so `ctrl+k` too) opens the command palette and `help.open` (`?`) opens
+  help, or closes it when help is on top; both are global. See "Help and palette".
 - `selection.copy` (layer `page:selection`, `mod+c`): copies the screen's selection, and is active
   only while there is one, so `ctrl+c` copies then and quits otherwise. Its run returns `false` when
   the selection is empty, and the key goes on to `app.quit`.
@@ -538,7 +541,8 @@ bump, run `bun test tests/opentui` and update the notes.
   too): see "Editing keys and clipboard". In a focused field `ctrl+c` never quits: the global layer is
   off there.
 - The footer (`src/tui/commands/footer.tsx`), one `Line` in the theme's muted text colour, shows one key per command of the active layers, top layer
-  first, skipping a key a higher layer took. A layer ranks by the priority it was registered with,
+  first, skipping a key a higher layer took (`activeCommands()` gives each command with every key
+  that runs it, `footerHints()` the first). A layer ranks by the priority it was registered with,
   which each command carries in its `priority` field, so a focus-within layer comes after the
   focused widget's. It passes over a `super` binding where the terminal does
   not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
@@ -574,7 +578,8 @@ bump, run `bun test tests/opentui` and update the notes.
   come back after a filter do not scroll it, and a viewport that grows has no blank rows below the
   last row. A new height scrolls to a cursor that was in view before it.
 - Colours: the cursor row `selection` while the widget has focus and `surface` when not, the cursor
-  mark `focus` (`mutedText` without focus), the border and title `focus` with focus, else `border`
+  mark `focus` (`mutedText` without focus); `drawFocused` draws the cursor as with focus while focus
+  is elsewhere, as in the palette, whose field keeps it; the border and title `focus` with focus, else `border`
   and `accent`, the header `mutedText` and the sorted column `accent`, a tree's marks `mutedText`, the
   scrollbar `mutedText` on `surface`.
 - Keys are the commands in `WIDGET_COMMANDS` (`src/tui/widgets/commands.ts`, part of
@@ -650,6 +655,14 @@ bump, run `bun test tests/opentui` and update the notes.
   `enter` in the list or confirm answers the option under the cursor, cancel and `escape` undefined.
 - A `Dialog` with no buttons, and a `Form` with no fields and no buttons, throw when drawn: they
   could never take focus.
+- `Palette` (`palette.tsx`): a `TextField` over a `List` that its text filters and ranks with
+  `rankMatches()`, the items' `texts` given best first; it owns the filter and the cursor, which a
+  new filter puts on the best match. The field keeps focus and the list draws its cursor with
+  `drawFocused`. Its keys are a `focus-within` layer, `field:palette`: `palette.up`,
+  `palette.down`, `palette.page-up` and `palette.page-down` (`up`, `down`, `pageup`, `pagedown`)
+  move the cursor, `palette.choose` (`return`) calls `onChoose` with the item under it, and
+  `palette.close` (`escape`) calls `onCancel`. No palette command takes `left`, `right`, `home` or
+  `end`, so they reach the field.
 - Tests: one file per widget in `tests/tui/widgets/`; `focusedButton()` in `helpers.tsx` reads the
   focused button's label from the frame, and `hintsOf()` the footer's hints. `tests/tui/shell/dialogs.test.tsx` runs the dialogs over a
   page.
@@ -788,6 +801,31 @@ bump, run `bun test tests/opentui` and update the notes.
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
 
+### Help and palette
+
+- Both read the keymap and the registry; neither has a list of its own. `availableCommands()`
+  (`src/tui/commands/available.ts`) gives the commands of the active layers, a focused widget's
+  field layers left out, in the registry's order, each with every key that runs it now. It is read
+  as the screen opens, before it covers the screen below: that screen's layer, `stack` when there
+  is a screen to go back to, `global`, and `page:selection` while there is a selection.
+- `openPalette()` and `toggleHelp()` (`src/tui/shell/command-lists.ts`) push a screen of the kind
+  `palette` (layer `overlay:palette`) or `help` (`overlay:help`). The app state holds only the
+  screen; the commands it lists are held beside it, by screen id.
+- The command palette (`command-palette.tsx`) is the kit's `Palette` titled "Commands", matching a
+  command's title, then its id, each row with its first key. It never lists `palette.open`.
+  `enter` closes it, then runs the chosen command's handler with the `RunContext`, so the command
+  acts on the screen that was under it; a handler that returns `false` leaves nothing more. Its
+  field has focus, so every layer but the field layers is off and a typed letter runs no command.
+- Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first
+  (`byLayer()`), then each command with all its keys. A heading is `layerTitle()`: `General` for
+  `global`, `Screens` for `stack`, else the layer's name capitalised with its hyphens as spaces.
+  `escape` closes it through `screen.back`, and `?` again through `help.open`.
+- The ranking is `rankMatches(query, items, texts)` in `src/core/match.ts`, pure and ignoring case:
+  every term of the query (split at white space) must match one of an item's texts; a prefix ranks
+  over a word start (after white space, `-`, `_`, `/`, `.` or `:`), a word start over a substring,
+  a substring over letters in order, and closer letters over looser ones. A match in an earlier
+  text outranks any match in a later one. Ties keep the given order.
+
 ### TUI tests
 
 - A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
@@ -807,7 +845,10 @@ bump, run `bun test tests/opentui` and update the notes.
   one focused field with a family; `settle()` lets a copy or paste finish.
 - `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
   that fills the area, a dialog) and screen sets that draw `tickets` and `docs` with them, each with
-  the app's `dialog`.
+  the app's `dialog`, `palette` and `help`. `tests/tui/shell/command-lists.tsx` mounts the app over a
+  page whose list has focus and a page with commands of its own (`mountPages()`), and reads a
+  bordered box's rows (`boxRows()`). `palette-speed.test.tsx` times a filter keystroke over 500
+  commands, key to frame, within 16 ms, the median of 100 runs.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
