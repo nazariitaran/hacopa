@@ -51,6 +51,9 @@ export type ScreenKind =
   | "help"
   | "ticket";
 
+/** The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`. */
+export type PlainScreenKind = Exclude<ScreenKind, "ticket">;
+
 export interface Screen {
   readonly id: number;
   readonly kind: ScreenKind;
@@ -139,9 +142,9 @@ export interface AppActions {
     change: TicketChange,
     ifEtag?: string,
   ): Promise<TicketRecord | undefined>;
-  pushScreen(kind: ScreenKind): Screen;
+  pushScreen(kind: PlainScreenKind): Screen;
   /** Replaces the top screen, or pushes one onto an empty stack. */
-  replaceScreen(kind: ScreenKind): Screen;
+  replaceScreen(kind: PlainScreenKind): Screen;
   popScreen(): void;
   /** Pushes the detail of a ticket. */
   pushTicket(id: number): Screen;
@@ -149,7 +152,7 @@ export interface AppActions {
    * Makes the page the only screen. A page of that kind at the bottom of the stack stays, with its
    * state, and the screens over it close; any other stack gives way to a new page.
    */
-  showPage(kind: ScreenKind): void;
+  showPage(kind: PlainScreenKind): void;
   showNotice(text: string, kind?: NoticeKind): void;
   /** Shows the view on the Tickets page; the selection stays. */
   showTicketsView(view: TicketView): void;
@@ -236,7 +239,7 @@ function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): 
 }
 
 /** The page the project setting `startupPage` names: `board` is on the Tickets page. */
-function startupPage(project: ProjectState): ScreenKind {
+function startupPage(project: ProjectState): PlainScreenKind {
   const page = project.settings.find((entry) => entry.key === "startupPage")?.value;
   return page === "docs" ? "docs" : "tickets";
 }
@@ -257,12 +260,13 @@ function deletedNotice(ids: readonly number[]): string {
 
 /**
  * Closes the details of tickets the project no longer holds, wherever they stand on the stack, and
- * says which tickets were deleted. Another project closes every detail, with no notice.
+ * says which tickets were deleted, unless the same change brought an error notice of its own.
+ * Another project closes every detail, with no notice.
  */
-function withoutGoneDetails(before: ProjectState | null, next: AppState): Partial<AppState> {
+function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
   if (!next.screens.some((screen) => screen.kind === "ticket")) return {};
   const held = new Set(next.project?.tickets.map((ticket) => ticket.id));
-  const sameProject = before !== null && before.handle === next.project?.handle;
+  const sameProject = before.project !== null && before.project.handle === next.project?.handle;
   const gone = next.screens.filter(
     (screen) =>
       screen.kind === "ticket" &&
@@ -270,8 +274,10 @@ function withoutGoneDetails(before: ProjectState | null, next: AppState): Partia
   );
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
-  if (!sameProject) return { screens };
-  const ids = [...new Set(gone.map((screen) => screen.ticketId ?? 0))].sort((a, b) => a - b);
+  const ids = [...new Set(gone.flatMap((screen) => screen.ticketId ?? []))].sort((a, b) => a - b);
+  const newError =
+    next.noticeKind === "error" && next.notice !== null && next.notice !== before.notice;
+  if (!sameProject || ids.length === 0 || newError) return { screens };
   return { screens, notice: deletedNotice(ids), noticeKind: "info" };
 }
 
@@ -291,7 +297,7 @@ export function createAppStore(options: {
   let queue: Promise<unknown> = Promise.resolve();
 
   function set(patch: Partial<AppState>): void {
-    const before = state.project;
+    const before = state;
     state = { ...state, ...patch };
     if (patch.project !== undefined) state = { ...state, ...withoutGoneDetails(before, state) };
     for (const listener of [...listeners]) listener();

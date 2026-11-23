@@ -374,13 +374,128 @@ describe("commands", () => {
     expect(loaded.app.getState().project?.tickets).toHaveLength(3);
   });
 
-  test("help lists the detail's commands with their keys", async () => {
+  test("backspace deletes too, as the delete key of a Mac keyboard sends it", async () => {
     const loaded = await chain();
-    const { press } = await openDetail(loaded, 3, 60);
-    const help = await press("?");
+    const { press } = await openDetail(loaded, 3, 40);
+    expect(
+      lineWith(await press("BACKSPACE"), "deleting ticket 3 is not available yet"),
+    ).toBeDefined();
+    expect(topTicket(loaded)).toBe(3);
+  });
+
+  test("help lists the detail's commands that can act now, each with its keys", async () => {
+    const loaded = await chain();
+    const { press, pressTab, pressEscape } = await openDetail(loaded, 3, 60);
+    let help = await press("?");
     expect(help).toContain("Ticket");
-    for (const title of ["Next part", "Open dependency", "Edit", "Change status", "Delete"]) {
-      expect(help).toContain(title);
-    }
+    for (const title of ["Next part", "Edit", "Change status"]) expect(help).toContain(title);
+    expect(lineWith(help, "Delete")).toContain("backspace");
+    // The description has focus, so there is no dependency to open.
+    expect(help).not.toContain("Open dependency");
+    await pressEscape();
+    await pressTab();
+    help = await press("?");
+    expect(help).toContain("Open dependency");
+  });
+
+  test("with no dependencies, help leaves out the next part and opening a dependency", async () => {
+    const loaded = await chain();
+    const { press } = await openDetail(loaded, 1, 60);
+    const help = await press("?");
+    expect(help).toContain("Change status");
+    expect(help).not.toContain("Next part");
+    expect(help).not.toContain("Open dependency");
+  });
+
+  test("with the cursor on a dependency the state does not hold, help leaves out opening it", async () => {
+    const loaded = await ticketsProject([{ title: "Base" }, { title: "Top", dependsOn: [1] }]);
+    const { setup, pressTab, press } = await openDetail(loaded, 2, 60);
+    await runElsewhere(loaded, ["ticket", "create", "--title", "Elsewhere"]);
+    await runElsewhere(loaded, ["ticket", "update", "2", "--depends-on", "3"]);
+    await step(setup, async () => {
+      await loaded.app.actions.updateTicket(2, { assignee: "cy" });
+    });
+    await pressTab();
+    const help = await press("?");
+    expect(help).toContain("Next part");
+    expect(help).not.toContain("Open dependency");
+  });
+});
+
+describe("more of the layout", () => {
+  test("a long single-line description wraps over several rows with nothing cut, and scrolls", async () => {
+    const words = Array.from({ length: 400 }, (_, i) => `w${String(i + 1).padStart(3, "0")}`);
+    const loaded = await ticketsProject([{ title: "Wide", description: words.join(" ") }]);
+    const { frame, press } = await openDetail(loaded, loaded.ids[0] ?? -1);
+    const shown = (text: string) =>
+      [...text.matchAll(/w(\d{3})/g)].map((match) => Number(match[1]));
+    const first = shown(frame);
+    expect(first[0]).toBe(1);
+    expect(first.length).toBeGreaterThan(40);
+    expect(first).toEqual(first.map((_, i) => i + 1));
+    expect(rowOf(frame, "w040")).toBeGreaterThan(rowOf(frame, "w001"));
+    const body = lines(frame).filter((line) => /w\d{3}/.test(line));
+    expect(body.length).toBeGreaterThan(2);
+    expect(body.join("\n")).not.toContain("…");
+    const end = shown(await press("END"));
+    expect(end.at(-1)).toBe(400);
+    expect(end[0]).toBeGreaterThan(1);
+    expect(end).toEqual(end.map((_, i) => (end[0] ?? 0) + i));
+  });
+
+  test("each dependency row draws its status in its category's colour", async () => {
+    const loaded = await chain();
+    const { frame, setup } = await openDetail(loaded, 3);
+    const theme = loaded.app.getState().theme;
+    const spans = setup.captureSpans();
+    const colourOf = (row: string, status: string) => {
+      const cells = cellColours(spans, rowOf(frame, row));
+      const text = cells.map((cell) => cell.char).join("");
+      const at = text.lastIndexOf(status);
+      return new Set(cells.slice(at, at + status.length).map((cell) => cell.fg));
+    };
+    expect(colourOf("#2 Other", "Done")).toEqual(new Set([theme.colours.statusComplete]));
+    expect(colourOf("#1 Base", "Todo")).toEqual(new Set([theme.colours.statusUnstarted]));
+  });
+
+  test("more than 6 dependencies: the list shows 6 rows and scrolls", async () => {
+    const loaded = await ticketsProject([
+      ...spread(8, ["Todo"]),
+      { title: "Many", dependsOn: [1, 2, 3, 4, 5, 6, 7, 8] },
+    ]);
+    expect(loaded.ids.at(-1)).toBe(9);
+    const { frame, pressTab, press } = await openDetail(loaded, 9);
+    const title = rowOf(frame, "Depends on");
+    const rows = lines(frame).slice(title + 1, title + 8);
+    expect(rows.slice(0, 6).every((line) => line.includes("Ticket"))).toBe(true);
+    expect(rows[6]).toContain("└");
+    expect(frame).toContain("#6 Ticket 6");
+    expect(frame).not.toContain("#7 Ticket 7");
+    await pressTab();
+    const end = await press("END");
+    expect(end).toContain("#8 Ticket 8");
+    expect(end).not.toContain("#1 Ticket 1");
+  });
+
+  test("a click on the description takes focus back from the list", async () => {
+    const loaded = await chain();
+    const { frame, pressTab, arrow, setup } = await openDetail(loaded, 3);
+    await pressTab();
+    expect(topLine(await arrow("down"))).toBe(1);
+    await step(setup, () => setup.mockMouse.click(10, rowOf(frame, "line 001")));
+    expect(topLine(await arrow("down"))).toBe(2);
+  });
+
+  test("a list that loses every dependency gives focus to the description for good", async () => {
+    const loaded = await chain();
+    const { pressTab, arrow, refresh } = await openDetail(loaded, 3);
+    await pressTab();
+    await runElsewhere(loaded, ["ticket", "update", "3", "--depends-on", ""]);
+    await refresh();
+    expect(topLine(await arrow("down"))).toBe(2);
+    await runElsewhere(loaded, ["ticket", "update", "3", "--depends-on", "1"]);
+    const frame = await refresh();
+    expect(frame).toContain("#1 Base");
+    expect(topLine(await arrow("down"))).toBe(3);
   });
 });

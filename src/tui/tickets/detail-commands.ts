@@ -6,10 +6,14 @@ export const TICKET_LAYER = "page:ticket" satisfies LayerId;
 
 /** What the detail's own commands do, tied to its box. */
 export interface TicketDetailControl {
-  /** Moves focus between the description and the dependencies; false with no dependencies. */
-  nextPart(): boolean;
-  /** Opens the dependency under the cursor; false unless the list has focus and it is a ticket. */
-  openDependency(): boolean;
+  /** Whether the ticket has dependencies, so focus has a part to move to. */
+  hasDependencies(): boolean;
+  /** Moves focus between the description and the dependencies. */
+  nextPart(): void;
+  /** The dependency under the list's cursor while the list has focus, when the state holds it. */
+  dependencyToOpen(): number | undefined;
+  /** Opens a ticket's detail on top. */
+  open(id: number): void;
 }
 
 export const TICKET_DETAILS: Controls<TicketDetailControl> = createControls();
@@ -20,11 +24,8 @@ export function detailTicket(app: AppStore): number | undefined {
   return top?.kind === "ticket" ? top.ticketId : undefined;
 }
 
-function onDetail(run: (control: TicketDetailControl) => boolean) {
-  return (context: CommandContext): boolean => {
-    const detail = TICKET_DETAILS.nearest(context.renderer);
-    return detail === undefined ? false : run(detail);
-  };
+function detailOf(context: CommandContext): TicketDetailControl | undefined {
+  return TICKET_DETAILS.nearest(context.renderer);
 }
 
 /** A command whose work comes later: it says so for the ticket on show. */
@@ -44,14 +45,25 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     title: "Next part",
     layer: TICKET_LAYER,
     keys: ["tab"],
-    run: onDetail((detail) => detail.nextPart()),
+    available: (context) => detailOf(context)?.hasDependencies() === true,
+    run(context) {
+      const detail = detailOf(context);
+      if (detail === undefined || !detail.hasDependencies()) return false;
+      detail.nextPart();
+    },
   },
   {
     id: "ticket.open-dependency",
     title: "Open dependency",
     layer: TICKET_LAYER,
     keys: ["return"],
-    run: onDetail((detail) => detail.openDependency()),
+    available: (context) => detailOf(context)?.dependencyToOpen() !== undefined,
+    run(context) {
+      const detail = detailOf(context);
+      const id = detail?.dependencyToOpen();
+      if (detail === undefined || id === undefined) return false;
+      detail.open(id);
+    },
   },
   { id: "ticket.edit", title: "Edit", layer: TICKET_LAYER, keys: ["e"], run: notYet("editing") },
   {
@@ -65,7 +77,8 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     id: "ticket.delete",
     title: "Delete",
     layer: TICKET_LAYER,
-    keys: ["delete"],
+    // The delete key of a Mac keyboard sends backspace.
+    keys: ["delete", "backspace"],
     run: notYet("deleting"),
   },
 ];

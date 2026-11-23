@@ -71,26 +71,25 @@ function Detail(props: {
     id,
     ticket: ticketOf(tickets, id),
   }));
+  // With no dependencies left the list cannot hold focus, and it does not take it back when one
+  // comes again.
+  if (dependencies.length === 0 && part !== "description") setPart("description");
   const shownPart: Part = dependencies.length === 0 ? "description" : part;
   const shownCursor = dependencies.some((row) => row.id === cursor) ? cursor : dependencies[0]?.id;
   const latest = useLatest({ dependencies, part: shownPart, cursor: shownCursor });
 
   const control = useMemo<TicketDetailControl>(
     () => ({
+      hasDependencies: () => latest.current.dependencies.length > 0,
       nextPart() {
-        const { dependencies: rows, part: from } = latest.current;
-        if (rows.length === 0) return false;
-        setPart(from === "description" ? "dependencies" : "description");
-        return true;
+        setPart(latest.current.part === "description" ? "dependencies" : "description");
       },
-      openDependency() {
+      dependencyToOpen() {
         const { dependencies: rows, part: from, cursor: at } = latest.current;
-        if (from !== "dependencies") return false;
-        const row = rows.find((each) => each.id === at);
-        if (row?.ticket === undefined) return false;
-        openTicket(app, row.id);
-        return true;
+        if (from !== "dependencies") return undefined;
+        return rows.find((each) => each.id === at)?.ticket?.id;
       },
+      open: (id) => openTicket(app, id),
     }),
     [app, latest],
   );

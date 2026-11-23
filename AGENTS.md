@@ -562,8 +562,8 @@ bump, run `bun test tests/opentui` and update the notes.
   "The Tickets page".
 - The ticket detail's commands, `TICKET_DETAIL_COMMANDS` in `src/tui/tickets/detail-commands.ts`,
   layer `page:ticket`: `ticket.next-part` (`tab`), `ticket.open-dependency` (`return`),
-  `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`); see "The
-  ticket detail".
+  `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`);
+  see "The ticket detail".
 - The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
   `field:backlog`: `backlog.move-up` (`shift+up`), `backlog.move-down` (`shift+down`),
   `backlog.move-top` (`shift+home`) and `backlog.move-bottom` (`shift+end`); see "The backlog view".
@@ -791,11 +791,13 @@ bump, run `bun test tests/opentui` and update the notes.
   change re-renders every component that reads it and hands the renderer the new background.
 - The stack's actions: `pushScreen`, `replaceScreen` (the top one), `popScreen`, `pushTicket(id)`
   (a ticket's detail), and `showPage`, which leaves one page: the bottom one, with its state, when it
-  is of that kind, else a new one.
+  is of that kind, else a new one. `pushScreen`, `replaceScreen` and `showPage` take a
+  `PlainScreenKind`, every kind but `ticket`, so a detail always names its ticket.
 - Every change that puts the project into the state closes the details of tickets it no longer
   holds, wherever they stand on the stack, with the notice `ticket N was deleted` (`tickets N, M
-  were deleted` for several); the screens around them stay. Another project closes every detail,
-  with no notice.
+  were deleted` for several); the screens around them stay. An error notice that the same change
+  brings, such as a `settings.json` that does not read on a refresh, stays instead. Another project
+  closes every detail, with no notice.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -1028,13 +1030,16 @@ bump, run `bun test tests/opentui` and update the notes.
   colour, or `#N unknown ticket` for an id the state does not hold. A detail whose ticket is gone
   is closed by the state (see "App state"); one whose dependency is gone stays.
 - Focus: the description first; `ticket.next-part` (`tab`) moves between it and the dependency
-  list, and does nothing with no dependencies; a click on either focuses it.
-  `ticket.open-dependency` (`return`) opens the dependency under the list's cursor while the list
-  has focus, unless the state does not hold it. Both reach the detail through `TICKET_DETAILS`
-  (`detail-commands.ts`), a `Controls` tied to its box. `detailTicket(app)` gives the ticket of the
-  detail on top, for commands that act on it.
-- `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`) show an info
-  notice that they are not available yet, and return `true`.
+  list; a click on either focuses it. When the dependencies are all gone, focus goes back to the
+  description and stays there when one comes again. `ticket.open-dependency` (`return`) opens the
+  dependency under the list's cursor while the list has focus. Each one's `available` check is
+  false while it could not act (no dependencies; the list without focus, or its cursor on a ticket
+  the state does not hold), and its run returns `false` then. Both reach the detail through
+  `TICKET_DETAILS` (`detail-commands.ts`), a `Controls` tied to its box. `detailTicket(app)` gives
+  the ticket of the detail on top, for commands that act on it.
+- `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, and
+  `backspace`, which the delete key of a Mac keyboard sends) show an info notice that they are not
+  available yet, and return `true`.
 - Tests: `tests/tui/tickets/ticket-detail.test.tsx` through `mountTickets()`, with outside changes
   from `runElsewhere()`; `tests/tui/state/ticket-details.test.ts` covers the stack without a
   renderer; `tests/tui/widgets/scroll-text.test.tsx` the widget.

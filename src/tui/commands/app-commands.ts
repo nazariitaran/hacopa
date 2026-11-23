@@ -4,7 +4,7 @@ import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
 import { START_COMMANDS } from "../start/commands.ts";
-import type { ScreenKind } from "../state/app-state.ts";
+import type { PlainScreenKind } from "../state/app-state.ts";
 import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
 import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
@@ -30,7 +30,7 @@ function hasProject(context: CommandContext): boolean {
 }
 
 /** Opens a page of the open project. */
-function showPage(kind: ScreenKind): CommandSpec["run"] {
+function showPage(kind: PlainScreenKind): CommandSpec["run"] {
   return (context) => {
     if (!hasProject(context)) return false;
     context.app()?.actions.showPage(kind);
