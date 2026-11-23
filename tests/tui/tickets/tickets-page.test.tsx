@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { RunContext } from "../../../src/tui/commands/registry.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
-import { viewTickets } from "../../../src/tui/state/tickets.ts";
+import { type TicketView, viewTickets } from "../../../src/tui/state/tickets.ts";
 import { TICKETS_COMMANDS } from "../../../src/tui/tickets/commands.ts";
 import { useShownTicket } from "../../../src/tui/tickets/shown.ts";
 import {
@@ -19,7 +19,7 @@ import { lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   cliRankOrder,
-  mountTickets,
+  mountTickets as mountTicketsPage,
   rankOrder,
   runElsewhere,
   selectedId,
@@ -43,14 +43,6 @@ function cursorRow(frame: string): string {
 function viewLine(frame: string): string {
   return lineWith(frame, " tickets; selected: ");
 }
-
-/** The board's header row. */
-function boardLine(frame: string): string {
-  return lineWith(frame, "○ Todo");
-}
-
-/** The board's first column over MIXED: Todo, with one ticket. */
-const MIXED_BOARD = /○ Todo +1 /;
 
 /** Runs `tickets.open` as a key would, with no key. */
 function runOpen(app: ReturnType<typeof createAppStore>): unknown {
@@ -98,6 +90,29 @@ const TEST_SCREENS: ScreenSet = {
   tickets: { ...APP_SCREENS.tickets, Component: () => <TicketsPageOf views={TEST_VIEWS} /> },
 };
 
+function placeholder(view: TicketView, name: string) {
+  return (props: TicketViewProps) => (
+    <ViewPlaceholder {...props} name={name} list={viewTickets(view, props.tickets)} />
+  );
+}
+
+/** Every view a placeholder, whose line and rows the page's checks read. */
+const PLACEHOLDER_VIEWS: TicketViewDefinitions = {
+  board: { label: "Board", View: placeholder("board", "Board") },
+  table: { label: "Table", View: placeholder("table", "Table") },
+  backlog: { label: "Backlog", View: placeholder("backlog", "Backlog") },
+};
+
+const PLACEHOLDER_SCREENS: ScreenSet = {
+  ...APP_SCREENS,
+  tickets: { ...APP_SCREENS.tickets, Component: () => <TicketsPageOf views={PLACEHOLDER_VIEWS} /> },
+};
+
+/** The page over placeholder views, unless the test gives screens of its own. */
+function mountTickets(...[mount, loaded, options = {}]: Parameters<typeof mountTicketsPage>) {
+  return mountTicketsPage(mount, loaded, { screens: PLACEHOLDER_SCREENS, ...options });
+}
+
 describe("the Tickets page", () => {
   test("the startup page board opens it on the Board view, its views as tabs", async () => {
     const loaded = await ticketsProject(MIXED);
@@ -107,13 +122,16 @@ describe("the Tickets page", () => {
       expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(
         true,
       );
-      const { setup } = await mountApp(mount, { app, followLook: true });
+      const { setup } = await mountApp(mount, {
+        app,
+        followLook: true,
+        screens: PLACEHOLDER_SCREENS,
+      });
       const frame = setup.captureCharFrame();
       expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
       expect(viewOf(app)).toBe("board");
       expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
-      expect(boardLine(frame)).toMatch(MIXED_BOARD);
-      expect(selectedId(app)).toBeNull();
+      expect(viewLine(frame)).toContain("Board: 4 tickets; selected: none");
     } finally {
       await app.getState().project?.handle.close();
     }
@@ -123,11 +141,11 @@ describe("the Tickets page", () => {
     const loaded = await ticketsProject(MIXED);
     const { press, setup } = await mountTickets(mount, loaded);
     const { app } = loaded;
-    expect(boardLine(setup.captureCharFrame())).toMatch(MIXED_BOARD);
+    expect(viewLine(setup.captureCharFrame())).toContain("Board: 4 tickets");
     expect(viewLine(await press("2"))).toContain("Table: 6 tickets");
     expect(viewLine(await press("3"))).toContain("Backlog: 2 tickets");
     expect(viewOf(app)).toBe("backlog");
-    expect(boardLine(await press("1"))).toMatch(MIXED_BOARD);
+    expect(viewLine(await press("1"))).toContain("Board: 4 tickets");
 
     const forward: string[] = [];
     for (let turn = 0; turn < 3; turn++) {
@@ -149,7 +167,7 @@ describe("the Tickets page", () => {
     expect(viewLine(await click("Table"))).toContain("Table: 6 tickets");
     expect(viewOf(loaded.app)).toBe("table");
     expect(viewLine(await click("Backlog"))).toContain("Backlog: 2 tickets");
-    expect(boardLine(await click("Board"))).toMatch(MIXED_BOARD);
+    expect(viewLine(await click("Board"))).toContain("Board: 4 tickets");
     expect(viewOf(loaded.app)).toBe("board");
   });
 
@@ -273,7 +291,7 @@ describe("the selection", () => {
     const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
     const frame = await press("1");
-    expect(cursorRow(frame)).toContain(`› #${ids[1]} Ticket 2`);
+    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
     expect(selectedId(app)).toBe(ids[2] ?? -1);
   });
 
