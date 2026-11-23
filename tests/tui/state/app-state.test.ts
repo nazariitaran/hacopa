@@ -47,6 +47,7 @@ describe("the app state", () => {
       start: null,
       user: USER_SETTING_DEFAULTS,
       settingsFile: join(home, "settings.json"),
+      ticketsPage: { view: "board", selected: null },
     });
   });
 

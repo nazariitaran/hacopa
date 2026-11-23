@@ -33,6 +33,12 @@ import {
 } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import {
+  selectionAfter,
+  TICKETS_PAGE_START,
+  type TicketsPageState,
+  type TicketView,
+} from "./tickets.ts";
 
 export type ScreenKind = "tickets" | "docs" | "start" | "dialog" | "settings" | "palette" | "help";
 
@@ -85,6 +91,8 @@ export interface AppState {
   readonly user: UserSettings;
   /** The full path of `settings.json`. */
   readonly settingsFile: string;
+  /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
+  readonly ticketsPage: TicketsPageState;
 }
 
 export interface AppActions {
@@ -130,6 +138,10 @@ export interface AppActions {
    */
   showPage(kind: ScreenKind): void;
   showNotice(text: string, kind?: NoticeKind): void;
+  /** Shows the view on the Tickets page; the selection stays. */
+  showTicketsView(view: TicketView): void;
+  /** Selects a ticket by id, shared by every view; `null` selects none. */
+  selectTicket(id: number | null): void;
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
@@ -292,8 +304,20 @@ export function createAppStore(options: {
     noticeKind: "info",
     start: null,
     settingsFile: userSettingsFile(env),
+    ticketsPage: TICKETS_PAGE_START,
     ...appearance(null, null).look,
   };
+
+  /**
+   * The patch that makes `project` the state's: the selection stays on its ticket, or moves on when
+   * that ticket is gone; another project starts the Tickets page afresh.
+   */
+  function withProject(project: ProjectState): Pick<AppState, "project" | "ticketsPage"> {
+    const before = state.project;
+    const page = before?.handle === project.handle ? state.ticketsPage : TICKETS_PAGE_START;
+    const selected = selectionAfter(before?.tickets ?? [], project.tickets, page.selected);
+    return { project, ticketsPage: selected === page.selected ? page : { ...page, selected } };
+  }
 
   /**
    * Shows the error and logs it. A stamp mismatch of the open project, named by `handle`, turns the
@@ -339,7 +363,7 @@ export function createAppStore(options: {
         await checkProjectSchema(project.handle);
         const result = await work(project.handle);
         const current = state.project;
-        if (current?.handle === project.handle) set({ project: apply(current, result) });
+        if (current?.handle === project.handle) set(withProject(apply(current, result)));
         return result;
       } catch (error) {
         fail(error, project.handle);
@@ -355,10 +379,14 @@ export function createAppStore(options: {
     try {
       const project = await read(handle);
       if (previous === handle) {
-        set({ project, ...appearance(project, state.notice).look });
+        set({ ...withProject(project), ...appearance(project, state.notice).look });
       } else {
         readOnlyNotice = null;
-        set({ project, readOnly: false, ...appearance(project, state.notice).look });
+        set({
+          ...withProject(project),
+          readOnly: false,
+          ...appearance(project, state.notice).look,
+        });
       }
       return true;
     } catch (error) {
@@ -396,7 +424,7 @@ export function createAppStore(options: {
         const current = state.project;
         if (current?.handle === project.handle) {
           const next = apply(current, result);
-          set({ project: next, ...appearance(next, state.notice).look });
+          set({ ...withProject(next), ...appearance(next, state.notice).look });
         }
         return undefined;
       } catch (error) {
@@ -484,7 +512,7 @@ export function createAppStore(options: {
         }
         try {
           const project = await read(handle);
-          set({ project, ...appearance(project, state.notice).look });
+          set({ ...withProject(project), ...appearance(project, state.notice).look });
           return true;
         } catch (error) {
           fail(error, handle);
@@ -527,6 +555,14 @@ export function createAppStore(options: {
     },
     showNotice(text, kind = "info") {
       set({ notice: text, noticeKind: kind });
+    },
+    showTicketsView(view) {
+      if (state.ticketsPage.view !== view) set({ ticketsPage: { ...state.ticketsPage, view } });
+    },
+    selectTicket(id) {
+      if (state.ticketsPage.selected !== id) {
+        set({ ticketsPage: { ...state.ticketsPage, selected: id } });
+      }
     },
     clearNotice() {
       if (state.notice !== null) set({ notice: null, noticeKind: "info" });
