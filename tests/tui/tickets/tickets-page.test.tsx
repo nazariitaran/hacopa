@@ -44,6 +44,14 @@ function viewLine(frame: string): string {
   return lineWith(frame, " tickets; selected: ");
 }
 
+/** The board's header row. */
+function boardLine(frame: string): string {
+  return lineWith(frame, "○ Todo");
+}
+
+/** The board's first column over MIXED: Todo, with one ticket. */
+const MIXED_BOARD = /○ Todo +1 /;
+
 /** Runs `tickets.open` as a key would, with no key. */
 function runOpen(app: ReturnType<typeof createAppStore>): unknown {
   const open = TICKETS_COMMANDS.find((spec) => spec.id === "tickets.open");
@@ -104,7 +112,8 @@ describe("the Tickets page", () => {
       expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
       expect(viewOf(app)).toBe("board");
       expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
-      expect(viewLine(frame)).toContain("Board: 4 tickets; selected: none");
+      expect(boardLine(frame)).toMatch(MIXED_BOARD);
+      expect(selectedId(app)).toBeNull();
     } finally {
       await app.getState().project?.handle.close();
     }
@@ -114,11 +123,11 @@ describe("the Tickets page", () => {
     const loaded = await ticketsProject(MIXED);
     const { press, setup } = await mountTickets(mount, loaded);
     const { app } = loaded;
-    expect(viewLine(setup.captureCharFrame())).toContain("Board: 4 tickets");
+    expect(boardLine(setup.captureCharFrame())).toMatch(MIXED_BOARD);
     expect(viewLine(await press("2"))).toContain("Table: 6 tickets");
     expect(viewLine(await press("3"))).toContain("Backlog: 2 tickets");
     expect(viewOf(app)).toBe("backlog");
-    expect(viewLine(await press("1"))).toContain("Board: 4 tickets");
+    expect(boardLine(await press("1"))).toMatch(MIXED_BOARD);
 
     const forward: string[] = [];
     for (let turn = 0; turn < 3; turn++) {
@@ -140,7 +149,7 @@ describe("the Tickets page", () => {
     expect(viewLine(await click("Table"))).toContain("Table: 6 tickets");
     expect(viewOf(loaded.app)).toBe("table");
     expect(viewLine(await click("Backlog"))).toContain("Backlog: 2 tickets");
-    expect(viewLine(await click("Board"))).toContain("Board: 4 tickets");
+    expect(boardLine(await click("Board"))).toMatch(MIXED_BOARD);
     expect(viewOf(loaded.app)).toBe("board");
   });
 
@@ -264,7 +273,7 @@ describe("the selection", () => {
     const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
     const frame = await press("1");
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
+    expect(cursorRow(frame)).toContain(`› #${ids[1]} Ticket 2`);
     expect(selectedId(app)).toBe(ids[2] ?? -1);
   });
 

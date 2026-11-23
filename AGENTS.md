@@ -375,7 +375,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF. `STATUS_ICONS` maps a
-  status category to its icon.
+  status category to its icon. `moreLeft` and `moreRight` mark content hidden at a side.
 
 ## OpenTUI
 
@@ -560,6 +560,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `page:tickets`: `tickets.next-view` (`]`), `tickets.previous-view` (`[`), `tickets.view-board`
   (`1`), `tickets.view-table` (`2`), `tickets.view-backlog` (`3`) and `tickets.open` (`return`); see
   "The Tickets page".
+- The board's commands, `BOARD_COMMANDS` in `src/tui/tickets/board-commands.ts`, layer
+  `field:board`: `board.up`, `board.down`, `board.left`, `board.right`, `board.page-up`,
+  `board.page-down`, `board.first` and `board.last`; see "The board view".
 - `app.settings` (global, `,`): pushes the settings page, unless it is on top already. It and
   `settings.next` and `settings.previous` are `SETTINGS_COMMANDS` in `src/tui/settings/commands.ts`;
   see "The settings screen".
@@ -959,6 +962,44 @@ bump, run `bun test tests/opentui` and update the notes.
   `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
   `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.
   `tests/tui/tickets/tickets-page.test.tsx` covers the page.
+
+### The board view
+
+- `src/tui/tickets/board-view.tsx`: one column per status outside the backlog category, in status
+  order, each holding its tickets as cards in rank order (`boardColumns()` in `board-layout.ts`,
+  kept per tickets array and statuses). A column's header is the category's icon and the status
+  name in the category's colour (`STATUS_ICONS`, `STATUS_TOKENS`) and the count in `mutedText`. A
+  card is two lines: `#id` in `mutedText` and the title, then the tags, comma-separated, and
+  `@assignee` at the right, both in `mutedText`. An empty column says `No tickets`. Every text is
+  the kit's `Line`, cut with `…`.
+- Columns are `flexGrow: 1, flexBasis: 0`, 1 cell apart, at least `COLUMN_MIN_WIDTH` (24) cells
+  wide. When they do not all fit, as many as fit are shown with a 1-cell mark at each side,
+  `moreLeft` or `moreRight` from the icons where columns are hidden, and the board scrolls sideways
+  as little as it takes to keep the cursor's column in view. The width and height are read from
+  the board's last layout; before the first one the width is the screen's less the root frame's
+  border and padding. A new width redraws only when it changes how many columns fit; a new height
+  scrolls the cursor's column to show its card.
+- Only the columns and the cards on screen are drawn: from each column's first card shown, at
+  most a screen's height of cards, the rest clipped. Each column scrolls on its own; a cursor move
+  scrolls its column as little as it takes, and the wheel scrolls the column under it and leaves
+  the cursor. A sideways wheel, or a click on a side mark, scrolls the columns.
+- The cursor is the selection: it sits on `cursorTicket()` of the board's tickets, so after a
+  refresh it stays on its ticket in whatever column it now is, or follows `selectionAfter()`.
+  Every move calls `onSelect`. It can also rest on an empty column, which shows the cursor on its
+  `No tickets` line and reports `null` to `useShownTicket`; that lasts while the column stays empty
+  and the selection stays what it was.
+- Keys are `BOARD_COMMANDS` (`src/tui/tickets/board-commands.ts`), layer `field:board` on the
+  board's box, which takes focus: `board.up` and `board.down` (`up`, `down`), `board.page-up` and
+  `board.page-down` (`pageup`, `pagedown`, by the cards that fit), `board.first` and `board.last`
+  (`home`, `end`) move within the column; `board.left` and `board.right` (`left`, `right`) move to
+  the next column, onto the card at the same height on screen, else its last card, else onto the
+  empty column. Each returns `false` when there is nothing to do. They reach the board through
+  `BOARDS`, a `Controls`.
+- Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
+  `onOpen`; a click on an empty column puts the cursor there.
+- Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
+  (`columnsOf()`); `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture
+  within 100 ms and a cursor move, key to frame, within 16 ms, medians of 100 runs.
 
 ### The start page
 
