@@ -17,7 +17,9 @@ import { BOARD_LAYER, BOARDS, type BoardControl } from "./board-commands.ts";
 import {
   type BoardColumns,
   boardColumns,
+  CARD_GAP,
   CARD_HEIGHT,
+  COLUMN_CHROME,
   COLUMN_GAP,
   cardsTall,
   clampFirst,
@@ -31,9 +33,6 @@ import { useShownTicket } from "./shown.ts";
 import type { TicketViewProps } from "./view.ts";
 
 const EMPTY_COLUMN = "No tickets";
-const GUTTER = 2;
-/** The column's header line, over its cards. */
-const HEADER_HEIGHT = 1;
 /** The root frame's border on each side and its left padding. */
 const SHELL_SIDES = 3;
 
@@ -124,7 +123,7 @@ export function BoardView(props: TicketViewProps) {
   // less the shell's border and padding, which a wrong guess costs one more frame, and no height.
   const body = useRef<BoxRenderable | null>(null);
   const [, relayout] = useReducer((count: number) => count + 1, 0);
-  const layoutTall = useCallback(() => cardsTall((body.current?.height ?? 0) - HEADER_HEIGHT), []);
+  const layoutTall = useCallback(() => cardsTall((body.current?.height ?? 0) - COLUMN_CHROME), []);
   const laidOut = body.current !== null && body.current.width > 0 ? body.current : undefined;
   const width = laidOut?.width ?? Math.max(0, screenWidth - SHELL_SIDES);
   const tall = layoutTall();
@@ -251,7 +250,7 @@ export function BoardView(props: TicketViewProps) {
         relayout();
         return;
       }
-      const height = cardsTall(this.height - HEADER_HEIGHT);
+      const height = cardsTall(this.height - COLUMN_CHROME);
       const group = now.columns[at.column];
       const fitted = (from: ReadonlyMap<number, number>) => {
         const clamped = clampTops(from, now.columns, height);
@@ -271,44 +270,44 @@ export function BoardView(props: TicketViewProps) {
 
   const lit = focused;
   const cursorBackground = lit ? colours.selection : colours.surface;
-  const markColour = lit ? colours.focus : colours.mutedText;
+  const cursorBorder = lit ? colours.focus : colours.mutedText;
   // Cards past the column's bottom are clipped, so a screen's height of them is always enough, and
   // a taller screen draws more before the board is laid out again.
-  const most = Math.ceil(screenHeight / CARD_HEIGHT);
+  const most = Math.ceil(screenHeight / (CARD_HEIGHT + CARD_GAP));
 
   const card = (ticket: TicketRecord, here: boolean): ReactNode => {
-    const details = ticket.tags.join(", ");
+    const tags = ticket.tags.map((tag) => `#${tag}`).join(" ");
     const assignee = ticket.assignee === null ? "" : `@${ticket.assignee}`;
     const id = `#${ticket.id}`;
     return (
       <box
         key={ticket.id}
-        flexDirection="row"
+        border
+        borderColor={here ? cursorBorder : colours.border}
+        flexDirection="column"
         height={CARD_HEIGHT}
         flexShrink={0}
+        paddingX={1}
         {...given({ backgroundColor: here ? cursorBackground : undefined })}
         onMouseDown={() => onCard(ticket.id)}
       >
-        <Line width={GUTTER} fg={markColour}>
-          {here ? icons.cursor : ""}
-        </Line>
-        <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
-          <box flexDirection="row" height={1} columnGap={1}>
-            <Line width={lineWidth(id)} fg={colours.mutedText}>
-              {id}
+        <box flexDirection="row" height={1} columnGap={1}>
+          <Line width={lineWidth(id)} fg={colours.mutedText}>
+            {id}
+          </Line>
+          <Line grow bold>
+            {ticket.title}
+          </Line>
+        </box>
+        <box flexDirection="row" height={1} columnGap={1}>
+          <Line grow fg={colours.accent}>
+            {tags}
+          </Line>
+          {assignee !== "" && (
+            <Line width={lineWidth(assignee)} shrink fg={colours.focus}>
+              {assignee}
             </Line>
-            <Line grow>{ticket.title}</Line>
-          </box>
-          <box flexDirection="row" height={1} columnGap={1}>
-            <Line grow fg={colours.mutedText}>
-              {details}
-            </Line>
-            {assignee !== "" && (
-              <Line width={lineWidth(assignee)} shrink fg={colours.mutedText}>
-                {assignee}
-              </Line>
-            )}
-          </box>
+          )}
         </box>
       </box>
     );
@@ -330,6 +329,8 @@ export function BoardView(props: TicketViewProps) {
     return (
       <box
         key={status.id}
+        border
+        borderColor={here && lit ? colours.focus : colours.border}
         flexDirection="column"
         flexGrow={1}
         flexBasis={0}
@@ -338,28 +339,26 @@ export function BoardView(props: TicketViewProps) {
         onMouseDown={() => onColumnDown(group)}
         onMouseScroll={(event: MouseEvent) => onWheel(group, event)}
       >
-        <box flexDirection="row" height={1} flexShrink={0} columnGap={1}>
+        <box flexDirection="row" height={1} flexShrink={0} columnGap={1} paddingX={1}>
           <Line width={1} fg={tone}>
             {icons[STATUS_ICONS[status.category]]}
           </Line>
           <Line grow bold fg={tone}>
-            {status.name}
+            {status.name.toUpperCase()}
           </Line>
           <Line width={lineWidth(count)} fg={colours.mutedText}>
             {count}
           </Line>
         </box>
-        <box flexDirection="column" flexGrow={1} flexBasis={0} overflow="hidden">
+        <box flexDirection="column" flexGrow={1} flexBasis={0} rowGap={CARD_GAP} overflow="hidden">
           {group.tickets.length === 0 ? (
             <box
               flexDirection="row"
               height={1}
               flexShrink={0}
+              paddingX={1}
               {...given({ backgroundColor: parkedHere ? cursorBackground : undefined })}
             >
-              <Line width={GUTTER} fg={markColour}>
-                {parkedHere ? icons.cursor : ""}
-              </Line>
               <Line grow fg={colours.mutedText}>
                 {EMPTY_COLUMN}
               </Line>
@@ -377,6 +376,7 @@ export function BoardView(props: TicketViewProps) {
       width={SIDE_MARK}
       flexShrink={0}
       flexDirection="column"
+      paddingTop={1}
       onMouseDown={() => scrollSideways(side)}
     >
       <Line width={SIDE_MARK} fg={colours.mutedText}>

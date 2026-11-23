@@ -9,7 +9,7 @@ import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
 import { median } from "../pty.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, loadedApp } from "../state/helpers.ts";
-import { mountTickets, selectedId } from "./helpers.tsx";
+import { boardCursor, mountTickets, selectedId } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -56,7 +56,7 @@ test("on the 4,000-ticket fixture the board draws its first frame and moves its 
     await act(async () => show(true));
     await setup.renderOnce();
     firstFrames.push(performance.now() - started);
-    expect(setup.captureCharFrame()).toContain("○ Todo");
+    expect(setup.captureCharFrame()).toContain("○ TODO");
     await step(setup, () => show(false));
   }
 
@@ -77,7 +77,7 @@ test("on the 4,000-ticket fixture the board draws its first frame and moves its 
   }
   const reached = column[(start?.card ?? 0) + RUNS]?.id ?? -1;
   expect(selectedId(app)).toBe(reached);
-  expect(setup.captureCharFrame()).toContain(`› #${reached} `);
+  expect(boardCursor(setup)).toBe(reached);
 
   const report = (values: number[]) =>
     `median ${median(values).toFixed(2)} ms, min ${Math.min(...values).toFixed(2)} ms, max ${Math.max(...values).toFixed(2)} ms`;

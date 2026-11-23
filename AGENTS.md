@@ -1061,11 +1061,19 @@ bump, run `bun test tests/opentui` and update the notes.
 
 - `src/tui/tickets/board-view.tsx`: one column per status outside the backlog category, in status
   order, each holding its tickets as cards in rank order (`boardColumns()` in `board-layout.ts`,
-  kept per tickets array and statuses). A column's header is the category's icon and the status
-  name in the category's colour (`STATUS_ICONS`, `STATUS_TOKENS`) and the count in `mutedText`. A
-  card is two lines: `#id` in `mutedText` and the title, then the tags, comma-separated, and
-  `@assignee` at the right, both in `mutedText`. An empty column says `No tickets`. Every text is
-  the kit's `Line`, cut with `…`.
+  kept per tickets array and statuses). Each column is a bordered panel: its header line holds the
+  category's icon and the status name in capitals, bold, in the category's colour (`STATUS_ICONS`,
+  `STATUS_TOKENS`), and the count at the right in `mutedText`. An empty column says `No tickets`
+  inside its panel.
+- A card is its own bordered box, `CARD_HEIGHT` (4) lines: a border, `#id` in `mutedText` and the
+  title in bold, the tags as `#tag #other` in `accent` and `@assignee` at the right in `focus`, a
+  border. It has a cell of padding at each side and `CARD_GAP` (1) blank line below it. Either
+  part of the second line is left out when empty, so every card is as tall. No description shows.
+  Every text is the kit's `Line`, cut with `…`; the boxes are plain `<box>` borders.
+- Colours: a card's border is `border` on the background. The cursor's card is `selection` with a
+  `focus` border while the board has focus, else `surface` with a `mutedText` border; a parked
+  cursor tints its `No tickets` line the same way. The cursor's column has a `focus` border while
+  the board has focus; every other column has `border`. There is no cursor mark.
 - Columns are `flexGrow: 1, flexBasis: 0`, 1 cell apart, at least `COLUMN_MIN_WIDTH` (24) cells
   wide. When they do not all fit, as many as fit are shown with a 1-cell mark at each side,
   `moreLeft` or `moreRight` from the icons where columns are hidden, and the board scrolls sideways
@@ -1076,14 +1084,15 @@ bump, run `bun test tests/opentui` and update the notes.
   every column's first card within it, so a taller board shows no blank rows, and scrolls the
   cursor's column to show its card.
 - Only the columns and the cards on screen are drawn: from each column's first card shown, at
-  most the screen's height of cards, the rest clipped. Each column scrolls on its own; a cursor
+  most the screen's height of cards, the rest clipped. The cards that fit are counted whole, from
+  the column's height less its borders and header (`COLUMN_CHROME`). Each column scrolls on its own; a cursor
   move scrolls its column as little as it takes, and the wheel scrolls the column under it and
   leaves the cursor. A sideways wheel, or a click on a side mark, scrolls the columns. Each
   column's first card is stored clamped to its cards, so a column that shrinks and grows again
   stays where it was drawn, and every change to it is made from the latest stored value.
 - The cursor is the selection: it sits on `cursorTicket()` of the board's tickets, so after a
   refresh it stays on its ticket in whatever column it now is, or follows `selectionAfter()`.
-  Every move calls `onSelect`. It can also rest on an empty column, which shows the cursor on its
+  Every move calls `onSelect`. It can also rest on an empty column, which tints its
   `No tickets` line and reports `null` to `useShownTicket`; that lasts while the column stays empty,
   its status is there and the selection stays what it was, and is dropped as soon as one of them
   changes.
@@ -1098,7 +1107,9 @@ bump, run `bun test tests/opentui` and update the notes.
 - Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
   `onOpen`; a click on an empty column puts the cursor there.
 - Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
-  (`columnsOf()`) and resizes as the app sees it, React first, then the layout (`resize()`);
+  (`columnsOf()` in `helpers.tsx`), the cursor from its tint (`boardCursor()`, `parkedCell()`),
+  and resizes as the app sees it, React first, then the layout (`resize()`); it holds the board's
+  text at 80 and 120 columns;
   `board-speed.test.tsx` times the board's first frame on the 4,000-ticket fixture, each over a
   new copy of the tickets array so no cache is warm, within 100 ms and a cursor move, key to frame,
   within 16 ms, medians of 100 runs.

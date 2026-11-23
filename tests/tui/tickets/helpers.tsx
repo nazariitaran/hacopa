@@ -1,6 +1,9 @@
 import { expect } from "bun:test";
 import { join } from "node:path";
+import { rgbToHex } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import type { Theme } from "../../../src/core/themes/tokens.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
@@ -10,7 +13,7 @@ import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { columnOf, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 type Mount = Parameters<typeof mountApp>[0];
 
@@ -90,6 +93,63 @@ export async function cliJson(loaded: LoadedApp, args: readonly string[]): Promi
 export async function cliRankOrder(loaded: LoadedApp): Promise<number[]> {
   const listed = (await cliJson(loaded, ["ticket", "list"])) as TicketRecord[];
   return listed.map((ticket) => ticket.id);
+}
+
+/** A status's name as a board column's header shows it. */
+export function heading(name: string): string {
+  return name.toUpperCase();
+}
+
+/**
+ * The ids on the board cards under each named column, top to bottom, as drawn: a column runs from
+ * its header's icon to the next column's.
+ */
+export function columnsOf(frame: string, names: readonly string[]): number[][] {
+  const all = lines(frame);
+  const titles = names.map((name) => ` ${heading(name)}`);
+  const row = all.findIndex((line) => titles.every((title) => line.includes(title)));
+  if (row < 0) throw new Error(`no header row holds ${titles.join(",")}:\n${frame}`);
+  const header = all[row] ?? "";
+  const starts = titles.map((title) => columnOf(header, title) - 1);
+  return names.map((_, index) =>
+    all.slice(row + 1).flatMap((line) => {
+      const cells = [...line].slice(starts[index], starts[index + 1]).join("");
+      return [...cells.matchAll(/#(\d+) /g)].map((match) => Number(match[1]));
+    }),
+  );
+}
+
+/** The board's cursor tints its card or empty column: `selection` with focus, `surface` without. */
+function onCursor(bg: string, theme: Theme): boolean {
+  return bg === theme.colours.selection || bg === theme.colours.surface;
+}
+
+/** The id on the board card under the cursor, read from its tint, or null when no card has it. */
+export function boardCursor(setup: Mounted, theme: Theme = DARK): number | null {
+  for (const line of setup.captureSpans().lines) {
+    for (const span of line.spans) {
+      const id = /^#(\d+)$/.exec(span.text)?.[1];
+      if (id !== undefined && onCursor(rgbToHex(span.bg), theme)) return Number(id);
+    }
+  }
+  return null;
+}
+
+/** Where the board's cursor rests on an empty column: its `No tickets` line's row and column. */
+export function parkedCell(
+  setup: Mounted,
+  theme: Theme = DARK,
+): { row: number; column: number } | null {
+  for (const [row, line] of setup.captureSpans().lines.entries()) {
+    let column = 0;
+    for (const span of line.spans) {
+      if (span.text.includes("No tickets") && onCursor(rgbToHex(span.bg), theme)) {
+        return { row, column: column + Bun.stringWidth(span.text.split("No tickets")[0] ?? "") };
+      }
+      column += span.width;
+    }
+  }
+  return null;
 }
 
 /** Draws frames until the check holds: a service call ends after the key that starts it. */
