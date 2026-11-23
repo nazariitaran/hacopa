@@ -7,6 +7,7 @@ import { columnOf, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx"
 import {
   boxRows,
   kinds,
+  listedKeys,
   mountPages,
   mountStatusList,
   mountThemeSelect,
@@ -171,6 +172,35 @@ describe("help", () => {
       "shift+home  Move ticket to the top",
       "shift+end  Move ticket to the bottom",
     ]);
+  });
+
+  test("with the ticket table focused, lists its filter and sort commands, reverse once it is sorted", async () => {
+    const loaded = await ticketsProject(spread(3, ["Todo"]));
+    const page = await mountTickets(mount, loaded, { view: "table", height: 50 });
+    const unsorted = boxRows(await openHelp(page.setup), "Help");
+    const table = unsorted.indexOf("Ticket table");
+    expect(table).toBeGreaterThan(0);
+    expect(unsorted.slice(table + 1, table + 3)).toEqual([
+      "/  Filter tickets",
+      "o  Sort by next column",
+    ]);
+    expect(unsorted.some((row) => /Reverse sort|Clear filter/.test(row))).toBe(false);
+    await openHelp(page.setup);
+    await page.press("o");
+    const sorted = boxRows(await openHelp(page.setup), "Help");
+    expect(sorted.slice(table + 1, table + 4)).toEqual([
+      "/  Filter tickets",
+      "o  Sort by next column",
+      "shift+o  Reverse sort",
+    ]);
+    await openHelp(page.setup);
+    await page.press("k", { ctrl: true });
+    expect(kinds(page)).toEqual(["tickets", "palette"]);
+    expect(listedKeys(page.app)).toMatchObject({
+      "ticket-table.filter": ["/"],
+      "ticket-table.next-sort": ["o"],
+      "ticket-table.reverse-sort": ["shift+o"],
+    });
   });
 
   test("it and the palette draw only the theme's colours", async () => {
