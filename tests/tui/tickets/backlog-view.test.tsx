@@ -333,21 +333,21 @@ describe("the backlog view", () => {
       setup.mockInput.pressEnter();
     });
     expect(selectedId(app)).toBe(ids[2] ?? -1);
-    expect(app.getState().notice).toBe(
-      `ticket ${ids[2]} is selected; the ticket detail is not available yet`,
-    );
+    expect(app.getState().screens.at(-1)?.ticketId).toBe(ids[2] ?? -1);
   });
 
   test("enter opens the ticket under the cursor; on an empty backlog it does nothing", async () => {
     const loaded = await backlogPage(MIXED);
     await loaded.arrow("down");
     const frame = await loaded.enter();
-    expect(frame).toContain(`ticket ${loaded.ids[2]} is selected`);
+    expect(frame).toContain(`#${loaded.ids[2]} Ticket 3`);
+    expect(loaded.app.getState().screens.at(-1)?.ticketId).toBe(loaded.ids[2] ?? -1);
 
     const empty = await backlogPage(spread(2, ["Todo"]));
     await empty.enter();
     expect(empty.app.getState().notice).toBeNull();
     expect(selectedId(empty.app)).toBeNull();
+    expect(empty.app.getState().screens).toHaveLength(1);
   });
 
   test("a backlog of one ticket: no move writes anything", async () => {

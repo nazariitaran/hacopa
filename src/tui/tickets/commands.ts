@@ -5,10 +5,10 @@ import { shownTicket } from "./shown.ts";
 
 export const TICKETS_LAYER = "page:tickets" satisfies LayerId;
 
-/** Opens a ticket: selects it and says the detail is not there yet. */
+/** Opens a ticket: selects it and pushes its detail. */
 export function openTicket(app: AppStore, id: number): void {
   app.actions.selectTicket(id);
-  app.actions.showNotice(`ticket ${id} is selected; the ticket detail is not available yet`);
+  app.actions.pushTicket(id);
 }
 
 function withProject(context: CommandContext): AppStore | undefined {

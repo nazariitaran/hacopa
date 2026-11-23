@@ -350,6 +350,15 @@ describe("the board with the mouse", () => {
     expect(opened).toEqual([3]);
   });
 
+  test("in the app, a second click on a card opens its detail", async () => {
+    const loaded = await ticketsProject(spread(4, BOARD_STATUSES));
+    const { app, click } = await mountTickets(mount, loaded, { width: 120 });
+    await click("#3 Ticket 3");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    await click("#3 Ticket 3");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "ticket"]);
+  });
+
   test("the wheel scrolls the column under it and leaves the cursor", async () => {
     const loaded = await ticketsProject([
       ...spread(30, ["Todo"]),

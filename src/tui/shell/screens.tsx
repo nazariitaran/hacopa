@@ -4,6 +4,7 @@ import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
+import { TicketDetail } from "../tickets/ticket-detail.tsx";
 import { TicketsPage } from "../tickets/tickets-page.tsx";
 import { Text } from "../widgets/text.tsx";
 import { CommandPaletteScreen } from "./command-palette.tsx";
@@ -52,4 +53,5 @@ export const APP_SCREENS: ScreenSet = {
   palette: { title: "Commands", layer: "overlay:palette", Component: CommandPaletteScreen },
   help: { title: "Help", layer: "overlay:help", Component: HelpScreen },
   settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
+  ticket: { title: "Ticket", layer: "page:ticket", Component: TicketDetail },
 };
