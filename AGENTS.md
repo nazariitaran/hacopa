@@ -30,7 +30,7 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
-| `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `q` or `ctrl+c` quits; it reads and writes no file |
+| `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
 
 ## Dependencies
 
@@ -503,7 +503,9 @@ bump, run `bun test tests/opentui` and update the notes.
   page, stack, global. Every layer but a field layer is off while a field has focus
   (`renderer.currentFocusedEditor`), so typed letters reach the field; a key that must work in a
   field goes in that field's layer. A field layer must be given the field's ref, and is active only
-  while it has focus. A page or overlay that is not on top passes `active`, a reactive matcher that
+  while it has focus; given `within: true` it is active while focus is on the target or anything
+  inside it (`focus-within`), and ranks below the other field layers (`WITHIN_PRIORITY`), so the
+  focused widget takes a key first and can pass it on. A page or overlay that is not on top passes `active`, a reactive matcher that
   is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
   builds, plus `registerModBindings` and the `layer` command field, over a host whose platform and
@@ -547,7 +549,8 @@ bump, run `bun test tests/opentui` and update the notes.
   it, its line breaks and tabs made spaces. In a row a `Line` needs `width` (with `shrink` it may
   give up cells) or `grow`; in a column it takes the column's width. Both strip escape sequences from
   every string with `core/sanitize`.
-- `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle` and `oneLine`. Widths
+- `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle`, `oneLine` and
+  `lineWidth` (the cells a `Line` takes for a text). Widths
   are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a box
   title wider than the box less 4 cells; `fitTitle` shortens it to fit.
 - The kit's own Core renderables, in `renderables.ts`, registered with `extend()` when it is
@@ -591,8 +594,57 @@ bump, run `bun test tests/opentui` and update the notes.
   narrow pane.
 - Mouse: a click on a row moves the cursor there, a click anywhere asks for focus, the wheel scrolls,
   a click on a tree's mark opens or closes it, and a click on a sortable header asks for a sort.
+- The other widgets take `FocusProps` (`controls.ts`): `focused`, `onFocusRequest` and `active`. The
+  caller owns focus and the value; a click asks for focus and never relies on the renderer's, which
+  runs with `autoFocus: false`. Each widget ties its actions to the box that takes focus with
+  `useControl()`, and its commands find them with `nearest()`: the focused renderable's control, or
+  the nearest box around it that has one. A command with nothing to do returns `false`.
+- `Checkbox` (`checkbox.tsx`): a mark (`checkboxOn`, `checkboxOff` from the icons) and a label;
+  `checkbox.toggle` (`space`, `return`, layer `field:checkbox`) and a click toggle it. `Button`
+  (`button.tsx`): `[ label ]`, on `selection` with focus and `surface` without; `button.press`
+  (`return`, `space`, `field:button`) and a click press it.
+- `Tabs` (`tabs.tsx`): a row of tabs over the body of the one on show, `selected` and `onSelect` the
+  caller's. `tabs.previous` and `tabs.next` (`left`, `right`, `field:tabs`) stop at the ends and
+  pass the key on; a click on a tab selects it. The body is keyed by the tab, so a switch mounts it
+  afresh. Each tab keeps its width; the last one is cut with `…` and those past the row are clipped.
+- `TextField` and `TextArea` (`text-field.tsx`): OpenTUI's `<input>` and `<textarea>` with
+  `useTextField`, the value the caller's (`value`, `onChange`), a `placeholder` in `mutedText`, text
+  on `surface`. `onSubmit` is `enter` in a `TextField`. A text area is given a value through
+  `setText()` only when it differs from its text, and reports only a change of it.
+- `Select` (`select.tsx`): the chosen option on one line. `select.open` (`return`, `space`,
+  `field:select`) or a click opens a list of at most `SELECT_ROWS` rows under it; `select.choose`
+  (`return`) or a click on an option chooses and closes, `select.close` (`escape`, both in
+  `field:select-list`) and losing focus close it unchanged. The list is an absolute box with the
+  `surface` background and `zIndex`, drawn over what is below without moving it; `zIndex` orders a
+  box among its siblings only (row W3), so the select raises itself while open, and a box that holds
+  it raises itself too (the form raises its focused field).
+- `Form` (`form.tsx`): fields in order (`text`, `textarea`, `select`, `checkbox`), each under its
+  label with its message below it in `error`, then the buttons when `submitLabel` or `cancelLabel`
+  is given. The values are the caller's (`values`, `onChange`). It owns which field has focus,
+  `focused` says whether it holds focus at all, and a click on a field focuses it there and calls
+  `onFocusRequest`. Its keys are a `focus-within` layer on its box, `field:form`: `form.next` and
+  `form.previous` (`tab`, `shift+tab`) walk the fields and buttons and wrap, and `tab` leaves a text
+  area; `form.submit` (`mod+s`) and `enter` in a `TextField` call `onSubmit(values, changed)`;
+  `form.cancel` (`escape`) calls `onCancel(changed)`. A focused widget's own key comes first, so
+  `escape` in an open select closes the list. `changed` compares the values with those the form was
+  mounted with (`formChanged()`); a form opened again on other values, as after a reload, gets a
+  new `key`. A
+  field's message goes once the field changes and shows again after the next submit if the caller
+  still gives it; messages that say something new move focus to the first field that has one.
+- `Dialog` (`dialog.tsx`): a box with a title, a body (wrapping `Text`), optional content and any
+  number of buttons in a row, centred in its area on `surface` with a `focus` border. Its keys are a
+  `focus-within` layer, `field:dialog`: `dialog.next` (`tab`, `right`) and `dialog.previous`
+  (`shift+tab`, `left`) move focus between the content and the buttons and wrap, `dialog.cancel`
+  (`escape`) calls `onCancel`, and `dialog.accept` (`return`) calls `onAccept` when the content has
+  focus; `enter` on a button is the button's. The first button has focus, or `initialButton`, or the
+  content when there is one. `ConfirmDialog`: confirm and cancel buttons, answering true or false.
+  `ChoiceDialog`: a `List` of options with `initial` under the cursor, then confirm and cancel;
+  `enter` in the list or confirm answers the option under the cursor, cancel and `escape` undefined.
+- Tests: one file per widget in `tests/tui/widgets/`; `focusedButton()` in `helpers.tsx` reads the
+  focused button's label from the frame. `tests/tui/shell/dialogs.test.tsx` runs the dialogs over a
+  page.
 - Tests are in `tests/tui/widgets/`. `inKit()` mounts with the look and the app's commands. The
-  gallery's widgets, each focused in turn, pass the colour walk in every theme. `table-speed.test.tsx`
+  gallery's widgets, each focused in turn (the select open), pass the colour walk in every theme. `table-speed.test.tsx`
   times a 4,000-row table: the first frame within 50 ms and a cursor move, key to frame, within
   16 ms, medians of 100 runs. `gallery-pty.test.ts` checks under a pty that the bytes written for a
   title holding OSC 52 and colour sequences hold neither.
@@ -708,10 +760,19 @@ bump, run `bun test tests/opentui` and update the notes.
   Nothing about a screen is written to the app state or to disk. `showPage()` drops the screens over
   the page, and a page of another kind starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
-  `useScreen()` gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
+  `useScreen()` (`src/tui/shell/screen-place.tsx`) gives a screen its place: `screen`, `isTop` and `active`, the matcher to pass as
   `enabled` to bindings of its own. A screen gives a field focus only while `isTop`, so a covered
   screen holds no focus. A `useKeyboard` listener is no layer: in a covered screen it still sees
   every key, so it acts only while its screen is on top.
+- Dialogs (`src/tui/shell/dialogs.tsx`): `confirm(app, spec)` resolves true or false, `choose(app,
+  spec)` the chosen option's value or undefined, and `ask(app, spec)` the pressed button's key or
+  undefined, for a dialog with any buttons. Each pushes a screen of the kind `dialog` (layer
+  `overlay:dialog`), so the page under it takes no keys, and its focused widget gets focus back when
+  the dialog closes, since a screen gives focus only while `isTop`. The app state holds only the
+  screen; what the dialog shows and its promise are held by a host beside the state, one per
+  `AppStore`, by screen id. An answer takes the dialog off the stack. A dialog that leaves the stack
+  any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
+  dialog for the screen's id.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
@@ -721,7 +782,8 @@ bump, run `bun test tests/opentui` and update the notes.
 - A themed component mounts inside `withLook()` from `tests/tui/render.ts`, dark by default.
   `tests/tui/theme.test.tsx` walks a frame's cells: each background and each glyph's colour is a token
   of the theme.
-- `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` off and an
+- `tests/tui/render.ts`: `mountPerTest()` wraps `testRender()` with `exitOnCtrlC` and `autoFocus` off,
+  as the app runs, and an
   in-memory clipboard (`memoryClipboard({ remote, failing })`: `createClipboard()` over a fake host
   and terminal, with the `AppClipboard` over them, what the host holds, how often it was read, a
   way to hold reads, and what the terminal was sent), and disposes every renderer after its test; `step()` runs a change in `act()`
@@ -733,7 +795,8 @@ bump, run `bun test tests/opentui` and update the notes.
   refresh, and `clipboard` is the clipboard the commands use. `tests/tui/editing/fields.tsx` mounts
   one focused field with a family; `settle()` lets a copy or paste finish.
 - `tests/tui/shell/screens.tsx` holds test screens (a scrolled list with a cursor, a field, a page
-  that fills the area, a dialog) and screen sets that draw the two kinds with them.
+  that fills the area, a dialog) and screen sets that draw `tickets` and `docs` with them, each with
+  the app's `dialog`.
   `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and

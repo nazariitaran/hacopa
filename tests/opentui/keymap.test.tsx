@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { CliRenderer, InputRenderable, KeyEvent, Renderable } from "@opentui/core";
+import type {
+  BoxRenderable,
+  CliRenderer,
+  InputRenderable,
+  KeyEvent,
+  Renderable,
+} from "@opentui/core";
 import { type HostMetadata, Keymap } from "@opentui/keymap";
 import { registerDefaultKeys, registerModBindings } from "@opentui/keymap/addons";
 import { createDefaultOpenTuiKeymap, createOpenTuiKeymapHost } from "@opentui/keymap/opentui";
@@ -136,7 +142,57 @@ describe("keymap layers and a focused input", () => {
     await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
     expect(ran).toEqual(["save"]);
   });
+
+  test("a focus-within layer is active while focus is anywhere inside its target, under a focus layer of higher priority", async () => {
+    const ran: string[] = [];
+    const focus: { set: (focused: number) => void } = { set: () => {} };
+    const setup = await mount(
+      <WithKeymap>
+        <WithinForm ran={ran} focus={focus} />
+      </WithKeymap>,
+    );
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => focus.set(1));
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => focus.set(2));
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(ran).toEqual(["form tab", "form enter", "form tab", "field enter"]);
+  });
 });
+
+/** Two inputs inside a form box, and one outside it; the second input binds enter itself. */
+function WithinForm({ ran, focus }: { ran: string[]; focus: { set: (focused: number) => void } }) {
+  const [focused, setFocused] = useState(0);
+  focus.set = setFocused;
+  const form = useRef<BoxRenderable | null>(null);
+  const second = useRef<InputRenderable | null>(null);
+  useBindings(() => ({
+    targetRef: form,
+    targetMode: "focus-within",
+    priority: 25,
+    bindings: [
+      { key: "tab", cmd: () => void ran.push("form tab") },
+      { key: "return", cmd: () => void ran.push("form enter") },
+    ],
+  }));
+  useBindings(() => ({
+    targetRef: second,
+    targetMode: "focus",
+    priority: 30,
+    bindings: [{ key: "return", cmd: () => void ran.push("field enter") }],
+  }));
+  return (
+    <box>
+      <box ref={form}>
+        <input focused={focused === 0} />
+        <input ref={second} focused={focused === 1} />
+      </box>
+      <input focused={focused === 2} />
+    </box>
+  );
+}
 
 function keymapOn(renderer: CliRenderer, metadata: HostMetadata): Keymap<Renderable, KeyEvent> {
   const host = createOpenTuiKeymapHost(renderer);
