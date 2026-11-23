@@ -18,6 +18,7 @@ import { rendererColours } from "../../../src/tui/theme.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import { type RowKey, ScrollBar } from "../../../src/tui/widgets/rows.tsx";
 import { Line, Span, Text } from "../../../src/tui/widgets/text.tsx";
+import { Tree } from "../../../src/tui/widgets/tree.tsx";
 import { freshHome } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
@@ -191,25 +192,51 @@ describe("keys", () => {
     expect(seen).toEqual(["0b", "1a", "1b"]);
   });
 
-  test("the footer lists the focused widget's keys over the global ones", async () => {
-    const { setup } = await mountApp(mount, {
-      renderer: { width: 140, height: 12 },
-      children: (
-        <box height={4}>
-          <List
-            items={["a"]}
-            itemKey={(item) => item}
-            cursor={undefined}
-            onCursorChange={() => {}}
-            focused
-          />
-        </box>
-      ),
+  for (const width of [80, 120]) {
+    test(`at ${width} columns, the footer shows the focused list's moves as one hint, then the global keys`, async () => {
+      const { setup } = await mountApp(mount, {
+        renderer: { width, height: 12 },
+        children: (
+          <box height={4}>
+            <List
+              items={["a"]}
+              itemKey={(item) => item}
+              cursor={undefined}
+              onCursorChange={() => {}}
+              focused
+            />
+          </box>
+        ),
+      });
+      expect(footerOf(await step(setup))).toBe(
+        "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+      );
     });
-    expect(footerOf(await step(setup))).toBe(
-      "up Up  down Down  pageup Page up  pagedown Page down  home First  end Last  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settings",
-    );
-  });
+
+    test(`at ${width} columns, the footer shows the focused tree's moves, open and close included, as one hint`, async () => {
+      const { setup } = await mountApp(mount, {
+        renderer: { width, height: 12 },
+        children: (
+          <box height={4}>
+            <Tree
+              nodes={[
+                { key: "a", depth: 0, label: "a" },
+                { key: "b", depth: 1, label: "b" },
+              ]}
+              open={new Set()}
+              onOpenChange={() => {}}
+              cursor={undefined}
+              onCursorChange={() => {}}
+              focused
+            />
+          </box>
+        ),
+      });
+      expect(footerOf(await step(setup))).toBe(
+        "↑↓←→ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+      );
+    });
+  }
 
   test("a widget whose screen is not on top takes no keys", async () => {
     const seen: RowKey[] = [];

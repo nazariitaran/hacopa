@@ -48,6 +48,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Quit",
     layer: "global",
     keys: ["q", "ctrl+c"],
+    footer: { order: 3 },
     run: (context) => context.quit(),
   },
   {
@@ -55,13 +56,28 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Refresh",
     layer: "global",
     keys: ["mod+r"],
+    footer: { order: 4 },
     run(context) {
       repaintAll(context.renderer);
       void context.app()?.actions.refresh();
     },
   },
-  { id: PALETTE_OPEN, title: "Commands", layer: "global", keys: ["mod+k"], run: openPalette },
-  { id: "help.open", title: "Help", layer: "global", keys: ["?"], run: toggleHelp },
+  {
+    id: PALETTE_OPEN,
+    title: "Commands",
+    layer: "global",
+    keys: ["mod+k"],
+    footer: { order: 2 },
+    run: openPalette,
+  },
+  {
+    id: "help.open",
+    title: "Help",
+    layer: "global",
+    keys: ["?"],
+    footer: { order: 1, essential: true },
+    run: toggleHelp,
+  },
   {
     id: "screen.back",
     title: "Back",

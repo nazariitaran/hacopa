@@ -126,7 +126,7 @@ describe("opening the settings", () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app, { renderer: { width: 140, height: 40 } });
     expect(footerOf(settings.frame)).toStartWith(
-      "left Previous tab  right Next tab  tab Next part  shift+tab Previous part  escape Back",
+      "← Previous tab  → Next tab  tab Next part  ⇧tab Previous part  esc Back",
     );
   });
 });

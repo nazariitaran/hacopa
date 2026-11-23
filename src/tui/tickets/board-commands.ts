@@ -1,4 +1,9 @@
-import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
+import {
+  type CommandContext,
+  type CommandSpec,
+  FOOTER_MOVE,
+  type LayerId,
+} from "../commands/registry.ts";
 import type { RowMove } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
@@ -23,7 +28,16 @@ function onBoard(act: (board: BoardControl) => boolean) {
 }
 
 function command(id: string, title: string, key: string, act: (board: BoardControl) => boolean) {
-  return { id, title, layer: BOARD_LAYER, keys: [key], run: onBoard(act) } satisfies CommandSpec;
+  // The arrows share the footer's move hint; a page, the first and the last card show none.
+  const arrow = ["up", "down", "left", "right"].includes(key);
+  return {
+    id,
+    title,
+    layer: BOARD_LAYER,
+    keys: [key],
+    footer: arrow ? FOOTER_MOVE : "hide",
+    run: onBoard(act),
+  } satisfies CommandSpec;
 }
 
 export const BOARD_COMMANDS: readonly CommandSpec[] = [

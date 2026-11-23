@@ -50,3 +50,35 @@ export function fitTitle(title: string, width: number): string {
 export function lineWidth(text: string): number {
   return Bun.stringWidth(oneLine(text));
 }
+
+/** A stretch of a line that can be left out when the line is too narrow. */
+export interface LinePart {
+  readonly text: string;
+  /** A part with a lower one is left out first. */
+  readonly keep: number;
+}
+
+/**
+ * The parts joined by `gap` spaces, in their order, as many as fit `width`: taken by `keep`, highest
+ * first, an earlier part before a later one with the same, each that still fits. The first taken is
+ * always there, cut with `…` when it alone is too wide.
+ */
+export function fitParts(parts: readonly LinePart[], width: number, gap = 2): string {
+  const cells = parts.map((part) => Bun.stringWidth(oneLine(part.text)));
+  const byKeep = parts
+    .map((part, index) => ({ keep: part.keep, index }))
+    .sort((a, b) => b.keep - a.keep || a.index - b.index);
+  const taken = new Set<number>();
+  let used = 0;
+  for (const { index } of byKeep) {
+    const needed = (taken.size === 0 ? 0 : gap) + (cells[index] ?? 0);
+    if (taken.size > 0 && used + needed > width) continue;
+    taken.add(index);
+    used += needed;
+  }
+  const text = parts
+    .filter((_, index) => taken.has(index))
+    .map((part) => oneLine(part.text))
+    .join(" ".repeat(gap));
+  return cut(text, width);
+}

@@ -61,6 +61,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     title: "Edit",
     layer: TICKET_LAYER,
     keys: ["e"],
+    footer: { title: "Edit" },
     run(context) {
       const app = context.app();
       const id = app === undefined ? undefined : detailTicket(app);
@@ -73,6 +74,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     title: "Change status",
     layer: TICKET_LAYER,
     keys: ["s"],
+    footer: { title: "Status" },
     ...onTicket(detailTicket, changeStatus),
   },
   {
@@ -81,6 +83,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_LAYER,
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
+    footer: { title: "Delete" },
     ...onTicket(detailTicket, deleteWithConfirm),
   },
 ];

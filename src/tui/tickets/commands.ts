@@ -32,6 +32,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Next view",
     layer: TICKETS_LAYER,
     keys: ["]"],
+    footer: { place: "view", group: "step", title: "View", order: 2 },
     run: showView((now) => stepView(now, 1)),
   },
   {
@@ -39,6 +40,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Previous view",
     layer: TICKETS_LAYER,
     keys: ["["],
+    footer: { place: "view", group: "step", title: "View", order: 1 },
     run: showView((now) => stepView(now, -1)),
   },
   {
@@ -46,6 +48,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Board view",
     layer: TICKETS_LAYER,
     keys: ["1"],
+    footer: { place: "view", title: "Board", order: 3 },
     run: showView("board"),
   },
   {
@@ -53,6 +56,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Table view",
     layer: TICKETS_LAYER,
     keys: ["2"],
+    footer: { place: "view", title: "Table", order: 4 },
     run: showView("table"),
   },
   {
@@ -60,6 +64,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Backlog view",
     layer: TICKETS_LAYER,
     keys: ["3"],
+    footer: { place: "view", title: "Backlog", order: 5 },
     run: showView("backlog"),
   },
   {
@@ -67,6 +72,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Open ticket",
     layer: TICKETS_LAYER,
     keys: ["return"],
+    footer: { title: "Open", order: 5 },
     available(context) {
       const app = context.app();
       return app !== undefined && shownTicket(app) !== undefined;

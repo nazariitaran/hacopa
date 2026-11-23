@@ -64,7 +64,7 @@ describe("the shell frame", () => {
       expect(lines.slice(3, height - 4).every((line) => line.startsWith("│ │"))).toBe(true);
       expect(lines.join("\n")).toContain("dialog 2");
       expect(lines[height - 3]).toMatch(/^│ a notice +│$/);
-      expect(footerOf(lines.join("\n"))).toContain("escape Back");
+      expect(footerOf(lines.join("\n"))).toContain("esc Back");
       expect(lines[height - 2]).toContain("q Quit");
       expect(lines[height - 1]).toStartWith("└");
     });

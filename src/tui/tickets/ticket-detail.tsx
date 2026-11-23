@@ -5,6 +5,7 @@ import { STATUS_ICONS } from "../../core/icons.ts";
 import { localDateTime } from "../../core/local-time.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore } from "../state/app-state.ts";
@@ -94,6 +95,11 @@ function Detail(props: {
     [app, latest],
   );
   useControl(TICKET_DETAILS, page, control);
+  const openable =
+    shownPart === "dependencies"
+      ? dependencies.find((each) => each.id === shownCursor)?.ticket?.id
+      : undefined;
+  useAvailabilityReport(`${dependencies.length > 0} ${openable}`);
 
   const statusColour = colours[STATUS_TOKENS[ticket.category]];
   const label = (text: string) => <Span fg={colours.mutedText}>{text.padEnd(LABEL)}</Span>;

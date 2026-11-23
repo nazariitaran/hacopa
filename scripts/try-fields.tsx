@@ -17,6 +17,7 @@ import { type AppClipboard, systemClipboard } from "../src/tui/editing/clipboard
 import { EditingKeysProvider, useTextField } from "../src/tui/editing/field.tsx";
 import { type EditingFamily, editingFamily } from "../src/tui/editing/keys.ts";
 import { SelectionClipboard } from "../src/tui/editing/selection.tsx";
+import { AppSlotProvider, createAppSlot } from "../src/tui/shell/app-slot.tsx";
 import { createLookStore, LookProvider, rendererColours, useColours } from "../src/tui/theme.tsx";
 
 const arg = process.argv[2];
@@ -139,12 +140,14 @@ function start(renderer: CliRenderer) {
   createRoot(renderer).render(
     <KeymapProvider keymap={keymap}>
       <LookProvider store={createLookStore(look, renderer)}>
-        <CommandsProvider registry={registry} context={context}>
-          <EditingKeysProvider family={family}>
-            <SelectionClipboard />
-            <Screen />
-          </EditingKeysProvider>
-        </CommandsProvider>
+        <AppSlotProvider slot={createAppSlot()}>
+          <CommandsProvider registry={registry} context={context}>
+            <EditingKeysProvider family={family}>
+              <SelectionClipboard />
+              <Screen />
+            </EditingKeysProvider>
+          </CommandsProvider>
+        </AppSlotProvider>
       </LookProvider>
     </KeymapProvider>,
   );

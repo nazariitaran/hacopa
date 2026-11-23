@@ -44,6 +44,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Move status up",
     layer: STATUS_LIST_LAYER,
     keys: ["shift+up"],
+    footer: { group: "reorder", title: "Reorder" },
     run: onList((list) => list.move(-1)),
   },
   {
@@ -51,6 +52,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Move status down",
     layer: STATUS_LIST_LAYER,
     keys: ["shift+down"],
+    footer: { group: "reorder", title: "Reorder" },
     run: onList((list) => list.move(1)),
   },
   {

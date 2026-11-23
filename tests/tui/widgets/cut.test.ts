@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cut, fit, fitTitle, oneLine } from "../../../src/tui/widgets/cut.ts";
+import { cut, fit, fitParts, fitTitle, oneLine } from "../../../src/tui/widgets/cut.ts";
 
 describe("cut", () => {
   test("leaves text that fits", () => {
@@ -46,5 +46,46 @@ describe("one line", () => {
     expect(fitTitle("A title that is far too long", 12)).toBe("A title…");
     expect(fitTitle("Fits", 12)).toBe("Fits");
     expect(fitTitle("x\x1b]52;c;aGk=\x07y", 12)).toBe("xy");
+  });
+});
+
+describe("fitParts", () => {
+  const parts = [
+    { text: "a1", keep: 2 },
+    { text: "b1", keep: 1 },
+    { text: "c1", keep: 0 },
+    { text: "a2", keep: 2 },
+  ];
+
+  test("keeps every part, two spaces apart, when they fit", () => {
+    expect(fitParts(parts, 14)).toBe("a1  b1  c1  a2");
+  });
+
+  test("leaves out the lowest keep first, keeping the order of the rest", () => {
+    expect(fitParts(parts, 13)).toBe("a1  b1  a2");
+    expect(fitParts(parts, 9)).toBe("a1  a2");
+  });
+
+  test("takes a later part with a lower keep where a wider one did not fit", () => {
+    const wide = [
+      { text: "aa", keep: 2 },
+      { text: "wide one", keep: 1 },
+      { text: "b", keep: 1 },
+    ];
+    expect(fitParts(wide, 6)).toBe("aa  b");
+  });
+
+  test("cuts the first part taken when it alone is too wide, and strips escape sequences", () => {
+    expect(
+      fitParts(
+        [
+          { text: "abcdef", keep: 0 },
+          { text: "x", keep: 1 },
+        ],
+        3,
+      ),
+    ).toBe("x");
+    expect(fitParts([{ text: "abcdef", keep: 1 }], 4)).toBe("abc…");
+    expect(fitParts([{ text: "\x1b[31mred\x1b[0m", keep: 1 }], 10)).toBe("red");
   });
 });

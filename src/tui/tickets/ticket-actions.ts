@@ -105,6 +105,7 @@ export const TICKET_ACTION_COMMANDS: readonly CommandSpec[] = [
     title: "Change status",
     layer: TICKETS_LAYER,
     keys: ["s"],
+    footer: { title: "Status", order: 3 },
     ...onTicket(shownTicket, changeStatus),
   },
   {
@@ -113,6 +114,7 @@ export const TICKET_ACTION_COMMANDS: readonly CommandSpec[] = [
     layer: TICKETS_LAYER,
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
+    footer: { title: "Delete", order: 4 },
     ...onTicket(shownTicket, deleteWithConfirm),
   },
 ];

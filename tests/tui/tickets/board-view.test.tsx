@@ -867,12 +867,12 @@ describe("the board in help and the palette", () => {
     const help = boxRows(await press("?"), "Help");
     expect(help.slice(0, 9)).toEqual([
       "› Board",
-      "up  Card up",
-      "down  Card down",
-      "left  Column left",
-      "right  Column right",
-      "pageup  Page up",
-      "pagedown  Page down",
+      "↑  Card up",
+      "↓  Card down",
+      "←  Column left",
+      "→  Column right",
+      "pgup  Page up",
+      "pgdn  Page down",
       "home  First card",
       "end  Last card",
     ]);

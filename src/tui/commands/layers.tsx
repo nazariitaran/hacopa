@@ -123,6 +123,7 @@ export function useCommandLayer(
         title: spec.title,
         layer,
         priority,
+        ...(spec.footer === undefined ? {} : { footer: spec.footer }),
         run: ({ event }: { readonly event?: KeyEvent }) =>
           spec.run(context, event) === false ? false : undefined,
       })),

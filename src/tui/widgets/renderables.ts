@@ -7,10 +7,12 @@ import {
   TextRenderable,
 } from "@opentui/core";
 import { extend } from "@opentui/react";
-import { type Align, fit, fitTitle, oneLine } from "./cut.ts";
+import { type Align, fit, fitParts, fitTitle, type LinePart, oneLine } from "./cut.ts";
 
 export interface KitLineOptions extends TextOptions {
   text?: string;
+  /** In place of `text`: as many of the parts as fit, by `keep` (`fitParts`). */
+  parts?: readonly LinePart[] | undefined;
   align?: Align;
 }
 
@@ -20,12 +22,14 @@ export interface KitLineOptions extends TextOptions {
  */
 export class KitLineRenderable extends TextRenderable {
   private full: string;
+  private partList: readonly LinePart[] | undefined;
   private alignment: Align;
   private shown: string;
 
-  constructor(ctx: RenderContext, { text, align, ...options }: KitLineOptions) {
+  constructor(ctx: RenderContext, { text, parts, align, ...options }: KitLineOptions) {
     super(ctx, { wrapMode: "none", ...options });
     this.full = oneLine(text ?? "");
+    this.partList = parts;
     this.alignment = align ?? "left";
     this.shown = "";
     this.refit();
@@ -35,6 +39,11 @@ export class KitLineRenderable extends TextRenderable {
     const next = oneLine(value);
     if (next === this.full) return;
     this.full = next;
+    this.refit();
+  }
+
+  set parts(value: readonly LinePart[] | undefined) {
+    this.partList = value;
     this.refit();
   }
 
@@ -51,7 +60,8 @@ export class KitLineRenderable extends TextRenderable {
   }
 
   private refit(): void {
-    const next = fit(this.full, this.width, this.alignment);
+    const text = this.partList === undefined ? this.full : fitParts(this.partList, this.width);
+    const next = fit(text, this.width, this.alignment);
     if (next === this.shown) return;
     this.shown = next;
     this.content = next;

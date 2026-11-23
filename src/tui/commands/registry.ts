@@ -24,12 +24,45 @@ export interface RunContext extends CommandContext {
   readonly registry: CommandRegistry;
 }
 
+/**
+ * Where a command's footer hint goes: the cursor moves first, then the actions, then the keys that
+ * switch the view. A global command's hint goes after them all, whatever its place.
+ */
+export type FooterPlace = "move" | "action" | "view";
+
+/** How the footer shows a command: `hide` leaves it out; help and the palette list it still. */
+export type FooterSpec =
+  | "hide"
+  | {
+      /** `action` unless given. */
+      readonly place?: FooterPlace;
+      /**
+       * The commands of one group in one place show as one hint, where the first of them would: their
+       * keys together, then the first one's title.
+       */
+      readonly group?: string;
+      /** The hint's title, shorter than the command's. */
+      readonly title?: string;
+      /** Its order among the hints of its layer, lower first; 0 unless given. */
+      readonly order?: number;
+      /**
+       * Left out last, with the moves, when the footer is too narrow: help's hint, since help lists
+       * every key the footer leaves out.
+       */
+      readonly essential?: boolean;
+    };
+
+/** A key that only moves a cursor: all of them show as one hint, `↑↓←→ Move`. */
+export const FOOTER_MOVE: FooterSpec = { place: "move", group: "move", title: "Move" };
+
 export interface CommandSpec {
   readonly id: string;
   readonly title: string;
   readonly layer: LayerId;
   /** The default keys. A `mod+` key on a letter is bound with `ctrl+` too. */
   readonly keys: readonly string[];
+  /** How the footer shows it; its first key and its title, among the actions, unless given. */
+  readonly footer?: FooterSpec;
   /**
    * False while it could do nothing however it is run, as a page command with no project open: the
    * palette and help leave it out then.

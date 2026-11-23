@@ -3,6 +3,8 @@ import type { CliRenderer } from "@opentui/core";
 import { useBindings } from "@opentui/keymap/react";
 import { useState } from "react";
 import { repaintAll } from "../../../src/tui/commands/app-commands.ts";
+import { footerHints } from "../../../src/tui/commands/footer.tsx";
+import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { mountPerTest, step } from "../render.ts";
 import { footerOf, mountApp } from "./harness.tsx";
 
@@ -135,9 +137,11 @@ describe("the footer", () => {
       test(`shows ctrl+r for refresh on ${platform} ${kitty ? "with" : "without"} the Kitty keyboard protocol`, async () => {
         const { setup } = await mountApp(mount, {
           host: { platform, super: kitty ? "supported" : "unknown" },
-          renderer: { kittyKeyboard: kitty },
+          renderer: { kittyKeyboard: kitty, width: 80 },
         });
-        expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  ctrl+k Comma…");
+        expect(footerOf(await step(setup))).toBe(
+          "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+        );
       });
     }
   }
@@ -150,9 +154,38 @@ describe("the footer", () => {
       host: { platform: "macos", super: "supported" },
       commands,
     });
-    expect(footerOf(await step(reported.setup))).toBe("super+s Save");
+    expect(footerOf(await step(reported.setup))).toBe("cmd+s Save");
     const unreported = await mountApp(mount, { host: { platform: "macos" }, commands });
     expect(footerOf(await step(unreported.setup))).toBe("ctrl+s Save");
+  });
+
+  test("a group with an essential command is kept as long as the essential hints", async () => {
+    const commands: CommandSpec[] = [
+      {
+        id: "test.first",
+        title: "First",
+        layer: "global",
+        keys: ["a"],
+        footer: { group: "pair", title: "Pair" },
+        run: () => {},
+      },
+      {
+        id: "test.second",
+        title: "Second",
+        layer: "global",
+        keys: ["b"],
+        footer: { group: "pair", title: "Pair", essential: true },
+        run: () => {},
+      },
+    ];
+    const { setup, keymap } = await mountApp(mount, { commands, renderer: { width: 12 } });
+    const frame = await step(setup);
+    expect(footerHints(keymap).find((hint) => hint.title === "Pair")).toEqual({
+      key: "ab",
+      title: "Pair",
+      keep: 3,
+    });
+    expect(footerOf(frame)).toBe("ab Pair");
   });
 
   test("ranks each layer by the priority it was registered with, not by its kind", async () => {
@@ -161,7 +194,7 @@ describe("the footer", () => {
       children: <RankedLayers />,
     });
     expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settin…",
+      "b Higher  a Lower  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
     );
   });
 });
@@ -188,7 +221,7 @@ describe("rebinding in settings.json", () => {
       setup.mockInput.pressCtrlC();
     });
     expect(ran).toEqual([]);
-    expect(footerOf(frame)).toBe("x Quit  ctrl+r Refresh  ctrl+k Comma…");
+    expect(footerOf(frame)).toBe("? Help  ctrl+k Commands  x Quit");
     await step(setup, () => setup.mockInput.pressKey("x"));
     expect(ran).toEqual(["quit"]);
     expect(logLines()).toEqual([]);

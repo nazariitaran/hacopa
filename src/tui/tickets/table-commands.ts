@@ -1,4 +1,9 @@
-import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
+import {
+  type CommandContext,
+  type CommandSpec,
+  FOOTER_MOVE,
+  type LayerId,
+} from "../commands/registry.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
@@ -43,6 +48,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     title: "Filter tickets",
     layer: TICKET_TABLE_LAYER,
     keys: ["/"],
+    footer: { title: "Filter" },
     run: onTable((table) => table.focusFilter()),
   },
   {
@@ -58,6 +64,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     title: "Sort by next column",
     layer: TICKET_TABLE_LAYER,
     keys: ["o"],
+    footer: { title: "Sort" },
     run: onTable((table) => table.nextSort()),
   },
   {
@@ -65,6 +72,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     title: "Reverse sort",
     layer: TICKET_TABLE_LAYER,
     keys: ["shift+o"],
+    footer: { title: "Reverse" },
     available: tableHas((table) => table.hasSort()),
     run: onTable((table) => table.reverseSort()),
   },
@@ -80,6 +88,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     title: "Previous ticket",
     layer: TICKET_FILTER_LAYER,
     keys: ["up"],
+    footer: FOOTER_MOVE,
     run: onTable((table) => table.move(-1)),
   },
   {
@@ -87,6 +96,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     title: "Next ticket",
     layer: TICKET_FILTER_LAYER,
     keys: ["down"],
+    footer: FOOTER_MOVE,
     run: onTable((table) => table.move(1)),
   },
 ];

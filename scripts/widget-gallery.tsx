@@ -18,6 +18,7 @@ import { createKeymap } from "../src/tui/commands/keymap.ts";
 import { CommandsProvider, useCommandLayer } from "../src/tui/commands/layers.tsx";
 import { type CommandSpec, createCommandRegistry } from "../src/tui/commands/registry.ts";
 import { systemClipboard } from "../src/tui/editing/clipboard.ts";
+import { AppSlotProvider, createAppSlot } from "../src/tui/shell/app-slot.tsx";
 import { createLookStore, LookProvider, rendererColours, useColours } from "../src/tui/theme.tsx";
 import { Button } from "../src/tui/widgets/button.tsx";
 import { Checkbox } from "../src/tui/widgets/checkbox.tsx";
@@ -435,9 +436,11 @@ async function main(argv: readonly string[]): Promise<void> {
   createRoot(renderer).render(
     <KeymapProvider keymap={keymap}>
       <LookProvider store={createLookStore(look, renderer)}>
-        <CommandsProvider registry={registry} context={context}>
-          <Gallery focus={focus} />
-        </CommandsProvider>
+        <AppSlotProvider slot={createAppSlot()}>
+          <CommandsProvider registry={registry} context={context}>
+            <Gallery focus={focus} />
+          </CommandsProvider>
+        </AppSlotProvider>
       </LookProvider>
     </KeymapProvider>,
   );

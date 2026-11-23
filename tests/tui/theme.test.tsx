@@ -187,7 +187,7 @@ describe("the first frame", () => {
         "the empty area": { bg: colours.background },
         "the frame's border": { char: "┌", fg: colours.border, bg: colours.background },
         "the frame's title": { char: "h", fg: colours.accent, bg: colours.background },
-        "a footer key": { char: "u", fg: colours.mutedText, bg: colours.background },
+        "a footer key": { char: "↑", fg: colours.mutedText, bg: colours.background },
         "the focused list's border": { char: "┌", fg: colours.focus, bg: colours.background },
         "the cursor mark": { char: "›", fg: colours.focus, bg: colours.selection },
         "the cursor row's text": { char: "o", fg: colours.text, bg: colours.selection },

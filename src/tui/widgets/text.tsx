@@ -2,7 +2,7 @@ import { TextAttributes } from "@opentui/core";
 import { cloneElement, Fragment, isValidElement, type ReactNode } from "react";
 import { sanitize } from "../../core/sanitize.ts";
 import { useColours } from "../theme.tsx";
-import type { Align } from "./cut.ts";
+import type { Align, LinePart } from "./cut.ts";
 import { given } from "./given.ts";
 import "./renderables.ts";
 
@@ -127,4 +127,19 @@ export function Line(props: LineProps) {
       {...layout}
     />
   );
+}
+
+export interface PartsLineProps {
+  readonly parts: readonly LinePart[];
+  /** The theme's text colour unless given. */
+  readonly fg?: string;
+}
+
+/**
+ * One line of parts two spaces apart, taking its column's width: as many as fit, by `keep`, highest
+ * first (`fitParts`), at every layout.
+ */
+export function PartsLine({ parts, fg }: PartsLineProps) {
+  const colours = useColours();
+  return <kit-line parts={parts} fg={fg ?? colours.text} height={1} />;
 }

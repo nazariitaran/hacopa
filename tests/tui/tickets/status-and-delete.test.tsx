@@ -300,7 +300,7 @@ describe("delete", () => {
     const page = await ticketsPage(spread(1, ["To do"]), { height: 60 });
     const help = await page.press("?");
     expect(lineWith(help, "Change status")).toContain("s");
-    expect(lineWith(help, "Delete ticket")).toContain("delete, backspace");
+    expect(lineWith(help, "Delete ticket")).toContain("del, ⌫");
   });
 
   test("with no ticket under the cursor neither command opens a dialog, and help lists neither", async () => {

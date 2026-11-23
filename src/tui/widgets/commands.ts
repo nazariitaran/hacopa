@@ -1,5 +1,11 @@
 import type { CliRenderer, KeyEvent, Renderable } from "@opentui/core";
-import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
+import {
+  type CommandContext,
+  type CommandSpec,
+  FOOTER_MOVE,
+  type FooterSpec,
+  type LayerId,
+} from "../commands/registry.ts";
 import { type Controls, createControls } from "./controls.ts";
 
 export type RowMove = "up" | "down" | "page-up" | "page-down" | "first" | "last";
@@ -76,8 +82,20 @@ function onRows(run: (control: RowsControl) => void): (context: CommandContext) 
   };
 }
 
+/** Up and down share the footer's move hint; a page, the first and the last row show none. */
+function moveFooter(to: RowMove): FooterSpec {
+  return to === "up" || to === "down" ? FOOTER_MOVE : "hide";
+}
+
 function rowMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
-  return { id, title, layer: ROWS_LAYER, keys: [key], run: onRows((rows) => rows.move(to)) };
+  return {
+    id,
+    title,
+    layer: ROWS_LAYER,
+    keys: [key],
+    footer: moveFooter(to),
+    run: onRows((rows) => rows.move(to)),
+  };
 }
 
 /** Runs on the control of the focused widget, or of the nearest one around it. */
@@ -107,13 +125,16 @@ function moveInDialog(step: Step) {
 }
 
 function paletteMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
-  return command(
-    id,
-    title,
-    PALETTE_LAYER,
-    [key],
-    on(PALETTES, (palette) => palette.move(to)),
-  );
+  return {
+    ...command(
+      id,
+      title,
+      PALETTE_LAYER,
+      [key],
+      on(PALETTES, (palette) => palette.move(to)),
+    ),
+    footer: moveFooter(to),
+  };
 }
 
 function command(
@@ -138,6 +159,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     title: "Open",
     layer: TREE_LAYER,
     keys: ["right"],
+    footer: FOOTER_MOVE,
     run: onRows((rows) => rows.open()),
   },
   {
@@ -145,6 +167,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     title: "Close",
     layer: TREE_LAYER,
     keys: ["left"],
+    footer: FOOTER_MOVE,
     run: onRows((rows) => rows.close()),
   },
   command(
