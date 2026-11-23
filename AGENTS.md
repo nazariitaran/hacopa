@@ -567,6 +567,9 @@ bump, run `bun test tests/opentui` and update the notes.
   layer `page:ticket`: `ticket.next-part` (`tab`), `ticket.open-dependency` (`return`),
   `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, `backspace`);
   see "The ticket detail".
+- The ticket form's commands, `TICKET_FORM_COMMANDS` in `src/tui/tickets/form-commands.ts`, layer
+  `page:tickets`, so in every view: `tickets.new` (`n`) and `tickets.edit` (`e`); see "The ticket
+  form".
 - The table view's commands, `TICKET_TABLE_COMMANDS` in `src/tui/tickets/table-commands.ts`, layers
   `field:ticket-table` and `field:ticket-filter`: see "Table view".
 - The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
@@ -774,7 +777,7 @@ bump, run `bun test tests/opentui` and update the notes.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
   the tickets in rank order), what the start page offers (`start`: the default name and the
   registered projects' names, or `null`), the screen stack (`screens`, each with an `id` and a `kind`, the top
-  last; a ticket's detail also has its `ticketId`), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
+  last; a ticket's detail, and the form editing a ticket, also has its `ticketId`), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
   `error` for a failed or refused action and a settings or theme problem, else `info`), `readOnly`,
   and the look: `theme`
   (the project's theme, else the user's, else dark) and `icons` (the user's icon set). `user` holds
@@ -838,6 +841,13 @@ bump, run `bun test tests/opentui` and update the notes.
   the selection, in the same change as the order, and its record comes back. A refused or failed
   move, or one of a ticket the list does not hold, leaves the selection alone and resolves to
   undefined.
+- The ticket form's actions: `pushTicketForm(id?)` pushes the form, on the ticket or on a new one;
+  `closeScreen(id)` takes a screen off the stack wherever it stands; `readTicket(id)` reads the
+  ticket through the service and puts it into the state. `saveNewTicket(ticket)` and
+  `saveTicket(id, change, ifEtag)` are writes whose `validation` or `conflict` refusal resolves to
+  `{ refused }` for the form, logged as `tui.error` with no notice; any other failure is the notice
+  and resolves to undefined, and a saved record resolves to `{ saved }`. A new ticket goes at the
+  end of the tickets and becomes the selection in the same change.
 - `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
   start page creates or links a project for.
 - `open(project)` runs in the queue like every service call: it opens the project through the
@@ -887,7 +897,8 @@ bump, run `bun test tests/opentui` and update the notes.
   The page area and each screen clip what they draw (`overflow="hidden"`), so a screen too big for
   the terminal leaves the notice line, the footer and the border alone.
   Nothing about a screen is written to disk, and nothing to the app state but the Tickets page's
-  view and selection, the table view's sort and filter and the ticket a detail shows.
+  view and selection, the table view's sort and filter and the ticket a detail shows or a form
+  edits.
   `showPage()` drops the screens over the page, and a page of another kind
   starts fresh.
 - Each screen's layer is registered by the stack and is active only while the screen is on top.
@@ -911,7 +922,7 @@ bump, run `bun test tests/opentui` and update the notes.
   any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
   dialog for the screen's id.
 - The pages: `tickets` draws the Tickets page and `docs` the placeholder `Docs`, until milestone 4;
-  `ticket` draws a ticket's detail and has no header tab.
+  `ticket` draws a ticket's detail and `ticket-form` the ticket form; neither has a header tab.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
@@ -1145,12 +1156,49 @@ bump, run `bun test tests/opentui` and update the notes.
   the state does not hold), and its run returns `false` then. Both reach the detail through
   `TICKET_DETAILS` (`detail-commands.ts`), a `Controls` tied to its box. `detailTicket(app)` gives
   the ticket of the detail on top, for commands that act on it.
-- `ticket.edit` (`e`), `ticket.change-status` (`s`) and `ticket.delete` (`delete`, and
-  `backspace`, which the delete key of a Mac keyboard sends) show an info notice that they are not
-  available yet, and return `true`.
+- `ticket.edit` (`e`) opens the ticket form on the detail's ticket; see "The ticket form".
+  `ticket.change-status` (`s`) and `ticket.delete` (`delete`, and `backspace`, which the delete key
+  of a Mac keyboard sends) show an info notice that they are not available yet, and return `true`.
 - Tests: `tests/tui/tickets/ticket-detail.test.tsx` through `mountTickets()`, with outside changes
   from `runElsewhere()`; `tests/tui/state/ticket-details.test.ts` covers the stack without a
   renderer; `tests/tui/widgets/scroll-text.test.tsx` the widget.
+
+### The ticket form
+
+- `src/tui/tickets/ticket-form.tsx`, the page `ticket-form` (layer `page:ticket-form`, which binds
+  no key, so every letter types into the fields), is one form for a new ticket and for an edit.
+  `openTicketForm(app, id?)` (`form-commands.ts`) pushes it: `tickets.new` with no ticket, and
+  `tickets.edit` and the detail's `ticket.edit` on the ticket under the cursor or on show, which
+  becomes the selection. Like the detail it carries only the ticket's id.
+- It is the kit's `Form`: Title (`TextField`), Description (`TextArea`), Status (`Select` over the
+  statuses in order), Tags (`TextField`, separated by commas) and Assignee (`TextField`), then the
+  Save and Cancel buttons. A new ticket opens empty on the project's starting status. An edit opens
+  on the ticket as the state held it then, read once: the record it saves against, whatever a
+  refresh brings meanwhile.
+- The pure parts are `src/tui/state/ticket-form.ts`: `ticketFields`, `parseTags` (each tag
+  trimmed, the empty ones dropped, a repeat ignoring case dropped with the first spelling kept),
+  `newTicketOf`, `ticketChangeOf` (only the fields that differ from the loaded record; tags compared
+  as sets ignoring case; an empty description or assignee clears it) and `refusedField`, which maps
+  a refusal's rule to its field (`ticket-title`, `unknown-status`, `tag-name`, `assignee`).
+- Save: `enter` in a one-line field, `mod+s` (so `ctrl+s`) or the Save button. A blank title is
+  checked with `checkTitle` before any service call and shows under the field. A create runs
+  `saveNewTicket()`: the ticket goes at the end, becomes the selection, the form closes and the
+  notice says `ticket N created`. An edit with no change closes and writes nothing; otherwise it runs
+  `saveTicket()` with the changed fields and the loaded etag, then closes with `ticket N saved`. One
+  save runs at a time.
+- A refusal shows under its field and writes nothing; one no field shows is the notice. A
+  `conflict` opens `ask()` titled `Ticket changed`, with Overwrite, Reload and Keep editing (focused
+  first). Overwrite reads the ticket again and saves the form's values against its new etag; Reload
+  reads it again and opens the form afresh on its values (a new `key`), the edits gone; Keep editing
+  writes nothing. Any other failure, such as a ticket deleted elsewhere, is the notice, and the form
+  stays with its values.
+- `escape` is the form's `form.cancel`, a `focus-within` layer that outranks `screen.back`: an
+  unchanged form closes; a changed one asks `Discard the changes?` with `confirm()` (Discard, Keep
+  editing), and Keep editing goes back with focus where it was. A cancel while a save runs does
+  nothing.
+- Tests: `tests/tui/tickets/ticket-form.test.tsx` through `mountTickets()`, against
+  `hacopa ticket show --json` run in-process and outside changes from `runElsewhere()`;
+  `tests/tui/state/ticket-form.test.ts` runs the pure parts and the actions without a renderer.
 
 ### The start page
 
