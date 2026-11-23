@@ -40,6 +40,11 @@ function useCommands(): Commands {
   return commands;
 }
 
+/** Every command with the keys it has, the user's bindings applied. */
+export function useCommandRegistry(): CommandRegistry {
+  return useCommands().registry;
+}
+
 /** What the commands' handlers reach, for a component that acts as one. */
 export function useCommandContext(): CommandContext {
   return useCommands().context;

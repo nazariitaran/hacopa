@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { ICONS } from "../../../src/core/icons.ts";
+import { USER_SETTING_DEFAULTS } from "../../../src/core/settings.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
+import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
+import { listProjectSettings } from "../../../src/service/settings.ts";
+import { listStatuses } from "../../../src/service/statuses.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
+import { listUserSettings } from "../../../src/service/user-settings.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import {
   createAppStore,
@@ -30,7 +35,8 @@ function emptyApp(home = freshHome()) {
 
 describe("the app state", () => {
   test("starts with no project, no screen, no notice, writable, the dark theme and Unicode icons", () => {
-    expect(emptyApp().getState()).toEqual({
+    const home = freshHome();
+    expect(emptyApp(home).getState()).toEqual({
       project: null,
       screens: [],
       notice: null,
@@ -39,6 +45,8 @@ describe("the app state", () => {
       theme: DARK,
       icons: ICONS.unicode,
       start: null,
+      user: USER_SETTING_DEFAULTS,
+      settingsFile: join(home, "settings.json"),
     });
   });
 
@@ -331,5 +339,64 @@ describe("refresh", () => {
     const created = app.actions.createTicket({ title: "During a refresh" });
     await Promise.all([refreshed, created]);
     expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
+  });
+});
+
+describe("settings writes", () => {
+  test("a user setting is saved, and the user settings and the look follow it", async () => {
+    const { app, fixture } = await loadedApp();
+    expect(await app.actions.setUserSetting("theme", "light")).toBeUndefined();
+    expect(await app.actions.setUserSetting("icons", "nerd-font")).toBeUndefined();
+    expect(app.getState()).toMatchObject({
+      theme: LIGHT,
+      icons: ICONS["nerd-font"],
+      user: { theme: "light", icons: "nerd-font" },
+    });
+    expect(listUserSettings(fixture.env).filter((entry) => !entry.isDefault)).toHaveLength(2);
+  });
+
+  test("a refused value gives back its message, logs its code, writes nothing and leaves the notice", async () => {
+    const { app, fixture, logText } = await loadedApp();
+    expect(await app.actions.setUserSetting("logLevel", "loud")).toBe(
+      "logLevel is one of error, warn, info, debug",
+    );
+    expect(app.getState().notice).toBeNull();
+    expect(existsSync(join(fixture.env.HACOPA_HOME, "settings.json"))).toBe(false);
+    expect(logLines(logText())).toMatchObject([
+      { level: "error", event: "tui.error", code: "validation" },
+    ]);
+  });
+
+  test("a project setting is saved into the loaded settings; the project's theme applies at once", async () => {
+    const { app, handle } = await loadedApp();
+    expect(await app.actions.setProjectSetting({ key: "theme", value: "monokai" })).toBeUndefined();
+    expect(await app.actions.setProjectSetting({ key: "name", value: "renamed" })).toBeUndefined();
+    expect(app.getState().theme.name).toBe("monokai");
+    expect(app.getState().project?.name).toBe("renamed");
+    expect(app.getState().project?.settings).toEqual(await listProjectSettings(handle));
+  });
+
+  test("the starting status moves, in the database and in the loaded statuses", async () => {
+    const { app, handle } = await loadedApp();
+    expect(await app.actions.setStartingStatus("Done")).toBeUndefined();
+    expect(app.getState().project?.statuses).toEqual(await listStatuses(handle));
+    const starting = app.getState().project?.statuses.filter((status) => status.isStarting);
+    expect(starting?.map((status) => status.name)).toEqual(["Done"]);
+  });
+
+  test("a newer database refuses a project setting with the restart notice and turns read-only", async () => {
+    const { app, fixture } = await loadedApp();
+    stampDatabase(fixture.databasePath, SCHEMA_VERSION + 1);
+    const hash = databaseHash(fixture.databasePath);
+    expect(await app.actions.setProjectSetting({ key: "startupPage", value: "docs" })).toBe(
+      RESTART_NOTICE,
+    );
+    expect(app.getState().readOnly).toBe(true);
+    expect(await app.actions.setStartingStatus("Done")).toBe(RESTART_NOTICE);
+    expect(databaseHash(fixture.databasePath)).toBe(hash);
+  });
+
+  test("with no project open a project setting is refused", async () => {
+    expect(await emptyApp().actions.setStartingStatus("Done")).toBe(NO_PROJECT_NOTICE);
   });
 });

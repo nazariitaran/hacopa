@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
 import { Button } from "./button.tsx";
@@ -42,8 +42,9 @@ export interface FormProps {
   readonly onChange: (key: string, value: FormValue) => void;
   /**
    * A message under each field that has one; an empty one is none. A field's message goes once the
-   * field changes, until the next submit. Messages that say something new, and the first messages
-   * given after a submit, move focus to the first field that has one.
+   * field changes, until the next submit or until the caller gives the field another message.
+   * Messages that say something new, and the first messages given after a submit, move focus to the
+   * first field that has one.
    */
   readonly messages?: Readonly<Record<string, string>>;
   /** `mod+s` in any field, `enter` in a one-line field, or the submit button. */
@@ -58,6 +59,18 @@ export interface FormProps {
   /** A click on a field focuses it within the form, and asks the caller for focus. */
   readonly onFocusRequest?: () => void;
   readonly active?: ReactiveMatcher;
+  /** Focus left the field: by a key, a click on another field, or the form losing focus. */
+  readonly onFieldLeave?: (key: string) => void;
+  /**
+   * Given, `tab` on the last stop and `shift+tab` on the first hand focus back to the caller with
+   * the step instead of wrapping, so the form can be one part of a page.
+   */
+  readonly onPassFocus?: (step: Step) => void;
+  /**
+   * Where focus lands when the form takes it again: the first stop for 1, the last for -1. Unset,
+   * it returns to the stop it had, or to the one a click chose.
+   */
+  readonly entry?: Step;
 }
 
 /** The value a field shows when the values leave it out. */
@@ -110,10 +123,25 @@ export function Form(props: FormProps) {
   const target = useRef<BoxRenderable | null>(null);
   const [opened] = useState(values);
   const stops = stopsOf(props);
-  const [at, setAt] = useState(0);
+  const [at, setShownAt] = useState(0);
+  // The stop a key handler moves from, which two keys between frames must both see.
+  const atNow = useRef(0);
+  const setAt = useCallback((index: number) => {
+    atNow.current = index;
+    setShownAt(index);
+  }, []);
   const current = Math.min(at, stops.length - 1);
   // The fields changed since the last submit, whose messages are hidden.
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+
+  // Focus that comes back lands where `entry` says, before any frame shows the old stop.
+  const [hadFocus, setHadFocus] = useState(focused);
+  if (focused !== hadFocus) {
+    setHadFocus(focused);
+    if (focused && props.entry !== undefined) {
+      setAt(props.entry === 1 ? 0 : Math.max(0, stops.length - 1));
+    }
+  }
 
   const latest = useLatest({ props, stops, opened });
   // Set by a submit until the messages it brings back arrive.
@@ -121,8 +149,13 @@ export function Form(props: FormProps) {
   const control = useMemo(
     () => ({
       move(step: Step) {
-        const count = latest.current.stops.length;
-        if (count > 0) setAt((from) => (Math.min(from, count - 1) + step + count) % count);
+        const { stops: all, props: now } = latest.current;
+        const count = all.length;
+        if (count === 0) return;
+        const from = Math.min(atNow.current, count - 1);
+        const to = from + step;
+        if (now.onPassFocus !== undefined && (to < 0 || to >= count)) now.onPassFocus(step);
+        else setAt((to + count) % count);
       },
       submit() {
         const { props: now, opened: first } = latest.current;
@@ -135,10 +168,20 @@ export function Form(props: FormProps) {
         now.onCancel(formChanged(now.fields, first, now.values));
       },
     }),
-    [latest],
+    [latest, setAt],
   );
   useControl(FORMS, target, control);
   useCommandLayer(FORM_LAYER, { target, within: true, ...given({ active }) });
+
+  const stop = stops[current];
+  const focusedField =
+    focused && stop !== undefined && "field" in stop ? stop.field.key : undefined;
+  const lastFocusedField = useRef(focusedField);
+  useLayoutEffect(() => {
+    const left = lastFocusedField.current;
+    lastFocusedField.current = focusedField;
+    if (left !== undefined && left !== focusedField) latest.current.props.onFieldLeave?.(left);
+  }, [focusedField, latest]);
 
   // What the messages say, by field key: a caller that builds the object on every render, or a field
   // that comes or goes, moves no focus.
@@ -148,7 +191,19 @@ export function Form(props: FormProps) {
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
   const lastSaid = useRef("[]");
+  const lastMessages = useRef(NO_MESSAGES);
   useLayoutEffect(() => {
+    const before = lastMessages.current;
+    lastMessages.current = messages;
+    const renewed = fields
+      .map((field) => field.key)
+      .filter((key) => {
+        const message = messageOf(messages, key);
+        return message !== undefined && message !== messageOf(before, key);
+      });
+    if (renewed.length > 0) {
+      setEdited((was) => new Set([...was].filter((key) => !renewed.includes(key))));
+    }
     const isNew = said !== lastSaid.current;
     lastSaid.current = said;
     const answersSubmit = submitted.current;
@@ -156,7 +211,7 @@ export function Form(props: FormProps) {
     if (!isNew && !answersSubmit) return;
     const first = fields.findIndex((field) => messageOf(messages, field.key) !== undefined);
     if (first >= 0) setAt(first);
-  }, [messages, said, fields]);
+  }, [messages, said, fields, setAt]);
 
   const focusStop = (index: number) => {
     setAt(index);

@@ -44,7 +44,7 @@ describe("the root frame", () => {
     const { setup } = await mountApp(mount);
     const frame = setup.captureCharFrame();
     expect(frame).toContain("hacopa");
-    expect(footerOf(frame)).toBe("q Quit  ctrl+r Refresh");
+    expect(footerOf(frame)).toBe("q Quit  ctrl+r Refresh  , Settings");
   });
 });
 

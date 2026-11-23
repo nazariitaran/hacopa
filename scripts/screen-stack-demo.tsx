@@ -74,6 +74,7 @@ const SCREENS: ScreenSet = {
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
   start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
+  settings: APP_SCREENS.settings,
 };
 
 const renderer = await createCliRenderer({

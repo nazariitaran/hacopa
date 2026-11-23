@@ -1,5 +1,6 @@
 import type { CliRenderer } from "@opentui/core";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
+import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { START_COMMANDS } from "../start/commands.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
@@ -82,4 +83,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   { id: "field.paste", title: "Paste", layer: "field:text", keys: ["mod+v"], run: pasteIntoField },
   ...WIDGET_COMMANDS,
   ...START_COMMANDS,
+  ...SETTINGS_COMMANDS,
 ];

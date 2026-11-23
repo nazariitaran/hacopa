@@ -1,8 +1,10 @@
 import { HacopaError } from "../../core/errors.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
 import {
+  type ProjectSettingChange,
   type SettingEntry,
   USER_SETTING_DEFAULTS,
+  type UserSettingKey,
   type UserSettings,
 } from "../../core/settings.ts";
 import type { StatusRecord } from "../../core/status.ts";
@@ -20,12 +22,12 @@ import {
   type ProjectHandle,
 } from "../../service/projects.ts";
 import { checkProjectSchema } from "../../service/schema.ts";
-import { listProjectSettings } from "../../service/settings.ts";
-import { listStatuses } from "../../service/statuses.ts";
+import { listProjectSettings, setProjectSetting } from "../../service/settings.ts";
+import { listStatuses, setStartingStatus } from "../../service/statuses.ts";
 import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
-import { userSettings } from "../../service/user-settings.ts";
+import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 
-export type ScreenKind = "tickets" | "docs" | "start" | "dialog";
+export type ScreenKind = "tickets" | "docs" | "start" | "dialog" | "settings";
 
 export interface Screen {
   readonly id: number;
@@ -72,6 +74,10 @@ export interface AppState {
   readonly icons: Icons;
   /** Set when the start page is shown. */
   readonly start: StartChoices | null;
+  /** The user settings the look was read from; the defaults when `settings.json` does not read. */
+  readonly user: UserSettings;
+  /** The full path of `settings.json`. */
+  readonly settingsFile: string;
 }
 
 export interface AppActions {
@@ -120,6 +126,13 @@ export interface AppActions {
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
+
+  // The settings screen's writes. Each resolves to the message of a refused or failed write, which
+  // the screen shows under its field, or to undefined once the value is saved.
+  /** `undefined` removes the key, so its default applies. */
+  setUserSetting(key: UserSettingKey, value: unknown): Promise<string | undefined>;
+  setProjectSetting(change: ProjectSettingChange): Promise<string | undefined>;
+  setStartingStatus(name: string): Promise<string | undefined>;
 }
 
 export interface AppStore {
@@ -144,7 +157,7 @@ async function closeQuietly(handle: ProjectHandle): Promise<void> {
   } catch {}
 }
 
-type Appearance = Pick<AppState, "theme" | "icons">;
+type Appearance = Pick<AppState, "theme" | "icons" | "user">;
 
 function isNewerSchema(error: HacopaError): boolean {
   const { found, expected } = error.details;
@@ -244,6 +257,7 @@ export function createAppStore(options: {
     const look = {
       theme: applied.theme,
       icons: ICONS[user.icons],
+      user,
       notice,
       ...(noticeKind === undefined ? {} : { noticeKind }),
     };
@@ -256,6 +270,7 @@ export function createAppStore(options: {
     readOnly: false,
     noticeKind: "info",
     start: null,
+    settingsFile: userSettingsFile(env),
     ...appearance(null, null).look,
   };
 
@@ -330,6 +345,43 @@ export function createAppStore(options: {
       log.setProject(previous?.id ?? null);
       return false;
     }
+  }
+
+  /**
+   * Logs a refused or failed settings write and gives its message for the field. A stamp mismatch
+   * of the open project also turns the state read-only, as any write's does.
+   */
+  function refusal(error: unknown, handle?: ProjectHandle): string {
+    if (handle !== undefined && error instanceof HacopaError && error.code === "schema-version") {
+      fail(error, handle);
+      return state.notice ?? error.message;
+    }
+    log.logError("tui.error", error);
+    return noticeOf(error);
+  }
+
+  /** `write`, with a refusal given back for the field rather than shown as the notice. */
+  function settingWrite<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    apply: (project: ProjectState, result: T) => ProjectState,
+  ): Promise<string | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) return NO_PROJECT_NOTICE;
+      if (readOnlyNotice !== null) return readOnlyNotice;
+      try {
+        await checkProjectSchema(project.handle);
+        const result = await work(project.handle);
+        const current = state.project;
+        if (current?.handle === project.handle) {
+          const next = apply(current, result);
+          set({ project: next, ...appearance(next, state.notice).look });
+        }
+        return undefined;
+      } catch (error) {
+        return refusal(error, project.handle);
+      }
+    });
   }
 
   function screen(kind: ScreenKind): Screen {
@@ -459,6 +511,40 @@ export function createAppStore(options: {
       if (state.notice !== null) set({ notice: null, noticeKind: "info" });
     },
     showError: fail,
+
+    setUserSetting(key, value) {
+      return queued(async () => {
+        try {
+          setUserSetting(env, key, value);
+        } catch (error) {
+          return refusal(error);
+        }
+        set(appearance(state.project, state.notice).look);
+        return undefined;
+      });
+    },
+    setProjectSetting(change) {
+      return settingWrite(
+        (handle) => setProjectSetting(handle, change, env),
+        (project, entry) => ({
+          ...project,
+          name: change.key === "name" ? change.value : project.name,
+          settings: project.settings.map((each) => (each.key === entry.key ? entry : each)),
+        }),
+      );
+    },
+    setStartingStatus(name) {
+      return settingWrite(
+        (handle) => setStartingStatus(handle, name),
+        (project, starting) => ({
+          ...project,
+          statuses: project.statuses.map((status) => ({
+            ...status,
+            isStarting: status.id === starting.id,
+          })),
+        }),
+      );
+    },
   };
 
   return {

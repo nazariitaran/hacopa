@@ -32,8 +32,15 @@ import { RootFrame } from "../../../src/tui/root-frame.tsx";
 import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/shell/app-slot.tsx";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
+import { createLookStore, LookProvider } from "../../../src/tui/theme.tsx";
 import { freshHome } from "../../workspace.ts";
-import { type MemoryClipboard, type Mounted, memoryClipboard, withLook } from "../render.ts";
+import {
+  DARK_LOOK,
+  type MemoryClipboard,
+  type Mounted,
+  memoryClipboard,
+  withLook,
+} from "../render.ts";
 
 export interface Harness {
   setup: Mounted;
@@ -62,6 +69,8 @@ export interface HarnessOptions {
   clipboard?: MemoryClipboard;
   /** The text fields' editing keys; mac unless given. */
   editingKeys?: EditingFamily;
+  /** The look follows the app state, as in the app; the dark look stays otherwise. */
+  followLook?: boolean;
   children?: ReactNode;
 }
 
@@ -176,16 +185,23 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   };
 
   const slot = createAppSlot(app);
+  const root = (
+    <Root
+      build={build}
+      family={options.editingKeys ?? "mac"}
+      slot={slot}
+      {...(options.screens === undefined ? {} : { screens: options.screens })}
+    >
+      {options.children}
+    </Root>
+  );
+  const looks = createLookStore(DARK_LOOK, { setBackgroundColor() {} });
+  if (options.followLook === true) looks.follow(app);
   const setup = await mount(
-    withLook(
-      <Root
-        build={build}
-        family={options.editingKeys ?? "mac"}
-        slot={slot}
-        {...(options.screens === undefined ? {} : { screens: options.screens })}
-      >
-        {options.children}
-      </Root>,
+    options.followLook === true ? (
+      <LookProvider store={looks}>{root}</LookProvider>
+    ) : (
+      withLook(root)
     ),
     options.renderer,
   );
