@@ -24,6 +24,7 @@ export const TICKET_FORM_COMMANDS: readonly CommandSpec[] = [
     title: "New ticket",
     layer: TICKETS_LAYER,
     keys: ["n"],
+    footer: { title: "New", order: 1 },
     available: (context) => withProject(context) !== undefined,
     run(context) {
       const app = withProject(context);
@@ -36,6 +37,7 @@ export const TICKET_FORM_COMMANDS: readonly CommandSpec[] = [
     title: "Edit ticket",
     layer: TICKETS_LAYER,
     keys: ["e"],
+    footer: { title: "Edit", order: 2 },
     available(context) {
       const app = context.app();
       return app !== undefined && shownTicket(app) !== undefined;

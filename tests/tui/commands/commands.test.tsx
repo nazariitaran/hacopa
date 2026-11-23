@@ -135,9 +135,11 @@ describe("the footer", () => {
       test(`shows ctrl+r for refresh on ${platform} ${kitty ? "with" : "without"} the Kitty keyboard protocol`, async () => {
         const { setup } = await mountApp(mount, {
           host: { platform, super: kitty ? "supported" : "unknown" },
-          renderer: { kittyKeyboard: kitty },
+          renderer: { kittyKeyboard: kitty, width: 80 },
         });
-        expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  ctrl+k Comma…");
+        expect(footerOf(await step(setup))).toBe(
+          "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+        );
       });
     }
   }
@@ -150,7 +152,7 @@ describe("the footer", () => {
       host: { platform: "macos", super: "supported" },
       commands,
     });
-    expect(footerOf(await step(reported.setup))).toBe("super+s Save");
+    expect(footerOf(await step(reported.setup))).toBe("cmd+s Save");
     const unreported = await mountApp(mount, { host: { platform: "macos" }, commands });
     expect(footerOf(await step(unreported.setup))).toBe("ctrl+s Save");
   });
@@ -161,7 +163,7 @@ describe("the footer", () => {
       children: <RankedLayers />,
     });
     expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settin…",
+      "b Higher  a Lower  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
     );
   });
 });
@@ -188,7 +190,7 @@ describe("rebinding in settings.json", () => {
       setup.mockInput.pressCtrlC();
     });
     expect(ran).toEqual([]);
-    expect(footerOf(frame)).toBe("x Quit  ctrl+r Refresh  ctrl+k Comma…");
+    expect(footerOf(frame)).toBe("? Help  ctrl+k Commands  x Quit");
     await step(setup, () => setup.mockInput.pressKey("x"));
     expect(ran).toEqual(["quit"]);
     expect(logLines()).toEqual([]);

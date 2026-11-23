@@ -296,13 +296,16 @@ describe("layers", () => {
   test("a page layer takes a key from the global one, in the footer too", async () => {
     const { setup, registry, ran } = await mountApp(mount, {
       commands: LAYERED,
+      renderer: { width: 60 },
       children: <Page />,
     });
     expect(registry.problems).toEqual([]);
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual(["test.page"]);
     expect(ran).toEqual([]);
-    expect(footerOf(setup.captureCharFrame())).toBe("q Page  ctrl+c Quit  ctrl+r Refresh …");
+    expect(footerOf(setup.captureCharFrame())).toBe(
+      "q Page  ? Help  ctrl+k Commands  ctrl+c Quit  , Settings",
+    );
   });
 
   test("a layer that is not on top gives its keys back and leaves the footer", async () => {
@@ -312,7 +315,7 @@ describe("layers", () => {
       children: <Page active={active} />,
     });
     await step(setup, () => active.set(false));
-    expect(footerOf(await step(setup))).toBe("q Quit  ctrl+r Refresh  ctrl+k Comma…");
+    expect(footerOf(await step(setup))).toBe("? Help  ctrl+k Commands  q Quit");
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual([]);
     expect(ran).toEqual(["quit"]);
@@ -338,7 +341,7 @@ describe("layers", () => {
     expect(handled).toEqual(["test.overlay"]);
     expect(ran).toEqual([]);
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "q Overlay  ctrl+c Quit  ctrl+r Refresh  ctrl+k Commands …",
+      "q Overlay  ? Help  ctrl+k Commands  ctrl+c Quit",
     );
   });
 
@@ -365,7 +368,7 @@ describe("layers", () => {
     });
     await step(focused.setup, () => focused.setup.mockInput.pressKey("s", { ctrl: true }));
     expect(handled).toEqual(["test.save"]);
-    expect(footerOf(focused.setup.captureCharFrame())).toBe("ctrl+s Save  escape Cancel");
+    expect(footerOf(focused.setup.captureCharFrame())).toBe("ctrl+s Save  esc Cancel");
 
     handled = [];
     const blurred = await mountApp(mount, {

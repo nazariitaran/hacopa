@@ -26,6 +26,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     title: "Move ticket up",
     layer: BACKLOG_LAYER,
     keys: ["shift+up"],
+    footer: { group: "reorder", title: "Reorder" },
     run: moveBy("up"),
   },
   {
@@ -33,6 +34,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     title: "Move ticket down",
     layer: BACKLOG_LAYER,
     keys: ["shift+down"],
+    footer: { group: "reorder", title: "Reorder" },
     run: moveBy("down"),
   },
   {
@@ -40,6 +42,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     title: "Move ticket to the top",
     layer: BACKLOG_LAYER,
     keys: ["shift+home"],
+    footer: "hide",
     run: moveBy("top"),
   },
   {
@@ -47,6 +50,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     title: "Move ticket to the bottom",
     layer: BACKLOG_LAYER,
     keys: ["shift+end"],
+    footer: "hide",
     run: moveBy("bottom"),
   },
 ];

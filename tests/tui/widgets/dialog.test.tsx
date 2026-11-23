@@ -196,8 +196,8 @@ describe("a dialog's keys", () => {
     expect(hintsOf(keymap).slice(0, 4)).toEqual([
       "enter Press",
       "tab Next button",
-      "shift+tab Previous button",
-      "escape Cancel",
+      "⇧tab Previous button",
+      "esc Cancel",
     ]);
   });
 

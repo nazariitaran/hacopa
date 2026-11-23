@@ -191,15 +191,12 @@ describe("the palette", () => {
     expect(ran).toEqual([]);
     expect(lineWith(frame, "q?")).toContain("q?");
     expect(hintsOf(keymap)).toEqual([
+      "↑↓ Move",
       "ctrl+c Copy",
       "ctrl+x Cut",
       "ctrl+v Paste",
-      "up Up",
-      "down Down",
-      "pageup Page up",
-      "pagedown Page down",
       "enter Choose",
-      "escape Close",
+      "esc Close",
     ]);
   });
 });

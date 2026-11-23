@@ -142,11 +142,11 @@ describe("the list", () => {
     const statuses = await openStatuses(loaded, { width: 400, height: 50 });
     const footer = footerOf(statuses.frame);
     for (const hint of [
+      "↑↓ Move",
       "a Add status",
       "r Rename status",
-      "shift+up Move status up",
-      "shift+down Move status down",
-      "delete Remove status",
+      "⇧↑↓ Reorder",
+      "del Remove status",
       "s Start new tickets here",
     ]) {
       expect(footer).toContain(hint);

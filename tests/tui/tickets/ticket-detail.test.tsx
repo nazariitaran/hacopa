@@ -378,10 +378,10 @@ describe("commands", () => {
     let help = await press("?");
     // The focused description's row keys come first, under their own heading.
     expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "  Ticket  "));
-    expect(lineWith(help, "pagedown")).toContain("Page down");
+    expect(lineWith(help, "pgdn")).toContain("Page down");
     expect(help).toContain("Ticket");
     for (const title of ["Next part", "Edit", "Change status"]) expect(help).toContain(title);
-    expect(lineWith(help, "Delete")).toContain("backspace");
+    expect(lineWith(help, "Delete")).toContain("del, ⌫");
     // The description has focus, so there is no dependency to open.
     expect(help).not.toContain("Open dependency");
     await pressEscape();

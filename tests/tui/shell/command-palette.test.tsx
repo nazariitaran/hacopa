@@ -58,7 +58,7 @@ describe("the command palette", () => {
     for (const host of [{}, { platform: "macos", super: "supported" } as const]) {
       const { setup } = await mountApp(mount, { host, renderer: { width: 80, height: 10 } });
       expect(footerOf(setup.captureCharFrame())).toBe(
-        "q Quit  ctrl+r Refresh  ctrl+k Commands  ? Help  , Settings",
+        "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
       );
     }
   });
@@ -86,7 +86,7 @@ describe("the command palette", () => {
     await step(setup, () => clock.advance(20));
     await step(setup, () => app.actions.pushScreen("docs"));
     rows = boxRows(await openPalette(setup), "Commands");
-    expect(rows).toContain("Back  escape");
+    expect(rows).toContain("Back  esc");
     expect(rows).toContain("Go elsewhere  g");
     expect(rows.some((row) => row.includes("Mark"))).toBe(false);
   });
@@ -108,12 +108,12 @@ describe("the command palette", () => {
     await step(setup, () => app.actions.pushScreen("docs"));
     await openPalette(setup);
     let frame = await step(setup, () => setup.mockInput.typeText("e"));
-    const back = boxRows(frame, "Commands").indexOf("Back  escape");
+    const back = boxRows(frame, "Commands").indexOf("Back  esc");
     expect(back).toBeGreaterThan(1);
     for (let row = 1; row < back; row++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
-    expect(boxRows(frame, "Commands")[back]).toBe("› Back  escape");
+    expect(boxRows(frame, "Commands")[back]).toBe("› Back  esc");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(kinds(harness)).toEqual(["tickets"]);
   });
@@ -205,8 +205,8 @@ describe("the command palette", () => {
     expect(listedKeys(harness.app)).toMatchObject({
       "select.open": ["enter", "space"],
       "form.next": ["tab"],
-      "form.previous": ["shift+tab"],
-      "form.cancel": ["escape"],
+      "form.previous": ["⇧tab"],
+      "form.cancel": ["esc"],
       "settings.next": [],
       "settings.previous": [],
       "screen.back": [],
@@ -223,7 +223,7 @@ describe("the command palette", () => {
     expect(listedKeys(app)).toMatchObject({
       "button.press": ["enter", "space"],
       "dialog.accept": [],
-      "dialog.cancel": ["escape"],
+      "dialog.cancel": ["esc"],
     });
   });
 

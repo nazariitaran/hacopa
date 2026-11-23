@@ -522,8 +522,8 @@ bump, run `bun test tests/opentui` and update the notes.
   focused widget takes a key first and can pass it on. A page or overlay that is not on top passes `active`, a reactive matcher that
   is false then.
 - The keymap is `createKeymap()` in `src/tui/commands/keymap.ts`: what `createDefaultOpenTuiKeymap`
-  builds, plus `registerModBindings` and the `layer` and `priority` command fields, over a host whose
-  platform and command-key support a test can set. A default or user key `mod+<letter>` is also bound to
+  builds, plus `registerModBindings` and the `layer`, `priority` and `footer` command fields, over a
+  host whose platform and command-key support a test can set. A default or user key `mod+<letter>` is also bound to
   `ctrl+<letter>` (`shift+mod+k` with `shift+ctrl+k`); a key that already has `ctrl` gets none.
 - The keymap is the registry: `keymap.getCommandEntries()` lists the registered commands with their
   bindings, and help, the footer and the palette read it. `useCommandRegistry()` in `layers.tsx`
@@ -584,12 +584,35 @@ bump, run `bun test tests/opentui` and update the notes.
 - `field.copy`, `field.cut`, `field.paste` (layer `field:text`, `mod+c`, `mod+x`, `mod+v`, so `ctrl+`
   too): see "Editing keys and clipboard". In a focused field `ctrl+c` never quits: the global layer is
   off there.
-- The footer (`src/tui/commands/footer.tsx`), one `Line` in the theme's muted text colour, shows one key per command of the active layers, top layer
-  first, skipping a key a higher layer took (`activeCommands()` gives each command with every key
-  that runs it, `footerHints()` the first). A layer ranks by the priority it was registered with,
-  which each command carries in its `priority` field, so a focus-within layer comes after the
-  focused widget's. It passes over a `super` binding where the terminal does
-  not report the command key, and always for `r` and `k`, which Rex, tmux and Terminal.app keep.
+- Keys are shown, in the footer, help and the palette, by `formatKey()` in
+  `src/tui/commands/key-format.ts`: the arrows `↑ ↓ ← →`, `enter`, `esc`, `del`, `⌫` (backspace),
+  `pgup`, `pgdn`, any other key by its name; the modifiers `ctrl+`, `alt+` (meta), `cmd+` on macOS
+  and `super+` elsewhere, then `⇧` next to the key: `ctrl+r`, `⇧tab`, `ctrl+⇧k`.
+  `formatKeyGroup()` writes several keys as one: one-cell keys with the same modifiers run together,
+  arrows in the order up, down, left, right (`↑↓←→`, `⇧↑↓`); others are separated by `/`.
+- The footer (`src/tui/commands/footer.tsx`), one `PartsLine` in the theme's muted text colour,
+  shows one hint per command of the active layers, skipping a key a higher layer took
+  (`activeCommands()` gives each command with every key that runs it, `footerHints()` the hints).
+  A layer ranks by the priority it was registered with, which each command carries in its
+  `priority` field, so a focus-within layer comes after the focused widget's. It passes over a
+  `super` binding where the terminal does not report the command key, and always for `r` and `k`,
+  which Rex, tmux and Terminal.app keep. It leaves out a command whose `available` check is false,
+  read again on every change of the app state, so it sits inside `AppSlotProvider`.
+- A spec's `footer` (`FooterSpec` in `registry.ts`) says how the footer shows it: `"hide"` leaves it
+  out (page up, page down, home and end; help and the palette list them still), else `place`
+  (`move`, `action` unless given, `view`), `group`, `title` (a shorter one for the footer), `order`
+  and `essential`. The hints go by place, the moves first, then the actions, then the view keys,
+  then every global command's; within a place the top layer first, then by `order`, then the
+  registry's order. The commands of one group in one place are one hint where the first would be:
+  their first keys through `formatKeyGroup()` and the first one's title. `FOOTER_MOVE` is the move
+  group (`↑↓←→ Move`): `rows.up` and `rows.down`, `tree.open` and `tree.close`, the board's arrows,
+  the palette's up and down and the table filter's. The backlog's and the status list's `shift+up`
+  and `shift+down` are the group `reorder` (`⇧↑↓ Reorder`).
+- What does not fit is left out a whole hint at a time (`fitParts()`): the moves and the `essential`
+  hints (`? Help`) stay longest, then the actions, then the global keys; the view keys go first.
+  Within one of those an earlier hint stays longer, and a later one is shown where it still fits.
+  On the Tickets page at 80 columns the board's footer is
+  `↑↓←→ Move  n New  e Edit  s Status  del Delete  enter Open  ? Help  q Quit`.
 
 ### Widget kit
 
@@ -600,8 +623,12 @@ bump, run `bun test tests/opentui` and update the notes.
   it, its line breaks and tabs made spaces. In a row a `Line` needs `width` (with `shrink` it may
   give up cells) or `grow`; in a column it takes the column's width. Both strip escape sequences from
   every string with `core/sanitize`.
-- `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle`, `oneLine` and
-  `lineWidth` (the cells a `Line` takes for a text). Widths
+- `PartsLine` is a `Line` of parts two spaces apart, each with a `keep`: at every layout it shows as
+  many as fit (`fitParts()`), taken by `keep`, highest first, an earlier part before a later one with
+  the same, each that still fits, in their order; the first taken is cut with `…` when it alone is
+  too wide.
+- `cut.ts`: `cut`, `fit` (cut, then padded to the width by `align`), `fitTitle`, `oneLine`,
+  `fitParts` and `lineWidth` (the cells a `Line` takes for a text). Widths
   are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a box
   title wider than the box less 4 cells; `fitTitle` shortens it to fit.
 - The kit's own Core renderables, in `renderables.ts`, registered with `extend()` when it is
@@ -969,8 +996,8 @@ bump, run `bun test tests/opentui` and update the notes.
   after the effects.
 - Help (`help.tsx`) is a focused `List` titled "Help": a heading per layer, the top layer first by
   registered priority (`byLayer()`), so the focused widget's layer comes before a `focus-within`
-  one around it, then each command with all its keys. It lists the row, tree and board moves
-  too. A
+  one around it, then each command with all its keys, in the forms of `formatKey()`. It lists the
+  row, tree and board moves too, page up, page down, home and end included. A
   heading is `layerTitle()`: `General` for `global`, `Screens` for `stack`, else the layer's name
   capitalised with its hyphens as spaces (`field:statuses` is `Statuses`, `field:rows` `Rows`).
   `escape` closes it through `screen.back`, and `?` again through `help.open`.
@@ -1094,7 +1121,8 @@ bump, run `bun test tests/opentui` and update the notes.
   the next column, onto the card at the same height on screen, else its last card, else onto the
   empty column. The height is kept to the cards shown, so a cursor that the wheel took off screen
   lands on a card in view. Each returns `false` when there is nothing to do. They reach the board
-  through `BOARDS`, a `Controls`. Help lists them under `Board`; the palette leaves them out.
+  through `BOARDS`, a `Controls`. Help lists them under `Board`; the palette leaves them out; the
+  footer shows the arrows as `↑↓←→ Move` and none of the others.
 - Mouse: a click on a card selects it, and a click on the selected card under the cursor calls
   `onOpen`; a click on an empty column puts the cursor there.
 - Tests: `tests/tui/tickets/board-view.test.tsx` reads each column's cards from the frame
@@ -1381,7 +1409,8 @@ bump, run `bun test tests/opentui` and update the notes.
   gives a `RunContext` for a test that runs a handler (`runContext()`). `palette-speed.test.tsx` times a filter keystroke with 500
   listed commands, key to frame, within 16 ms, the median of 100 runs, each to a query that is not
   empty.
-  `footerOf()` reads the footer line from a frame. A test that presses `esc` passes a `ManualClock`
+  `footerOf()` reads the footer line from a frame. `tests/tui/tickets/tickets-footer.test.tsx` holds
+  the Tickets page's footer in each view at 80 and 120 columns. A test that presses `esc` passes a `ManualClock`
   and advances it 20 ms.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty, records every byte with its time, and
   can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI never

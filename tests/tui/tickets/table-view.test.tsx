@@ -250,7 +250,7 @@ describe("the filter", () => {
 
     const left = await pressEscape();
     expect(app.getState().ticketTable.filter).toBe("zzz");
-    expect(footerOf(left)).toContain("Filter tickets");
+    expect(footerOf(left)).toContain("/ Filter");
     await enter();
     expect(app.getState().notice).toBeNull();
     expect(app.getState().screens).toHaveLength(1);

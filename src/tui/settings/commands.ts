@@ -25,7 +25,14 @@ function movePart(step: Step) {
 }
 
 export const SETTINGS_COMMANDS: readonly CommandSpec[] = [
-  { id: "app.settings", title: "Settings", layer: "global", keys: [","], run: openSettings },
+  {
+    id: "app.settings",
+    title: "Settings",
+    layer: "global",
+    keys: [","],
+    footer: { order: 5 },
+    run: openSettings,
+  },
   {
     id: "settings.next",
     title: "Next part",

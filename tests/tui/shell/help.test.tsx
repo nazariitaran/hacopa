@@ -42,7 +42,7 @@ describe("help", () => {
       "h  Go elsewhere",
       "Idle",
       "Screens",
-      "escape  Back",
+      "esc  Back",
       "General",
       "q, ctrl+c  Quit",
       "ctrl+g  Refresh",
@@ -116,10 +116,10 @@ describe("help", () => {
       "General",
     ]);
     expect(rows.slice(1, 7)).toEqual([
-      "up  Up",
-      "down  Down",
-      "pageup  Page up",
-      "pagedown  Page down",
+      "↑  Up",
+      "↓  Down",
+      "pgup  Page up",
+      "pgdn  Page down",
       "home  First",
       "end  Last",
     ]);
@@ -127,9 +127,9 @@ describe("help", () => {
     expect(rows.slice(statuses + 1, statuses + 7)).toEqual([
       "a  Add status",
       "r  Rename status",
-      "shift+up  Move status up",
-      "shift+down  Move status down",
-      "delete, backspace  Remove status",
+      "⇧↑  Move status up",
+      "⇧↓  Move status down",
+      "del, ⌫  Remove status",
       "s  Start new tickets here",
     ]);
   });
@@ -143,9 +143,9 @@ describe("help", () => {
       "enter, space  Open",
       "Form",
       "tab  Next field",
-      "shift+tab  Previous field",
+      "⇧tab  Previous field",
       "ctrl+s  Save",
-      "escape  Cancel",
+      "esc  Cancel",
       "Settings",
       "Next part",
     ]);
@@ -157,7 +157,7 @@ describe("help", () => {
     const rows = boxRows(await openHelp(harness.setup), "Help");
     const tree = rows.indexOf("Tree");
     expect(tree).toBeGreaterThan(0);
-    expect(rows.slice(tree + 1, tree + 3)).toEqual(["right  Open", "left  Close"]);
+    expect(rows.slice(tree + 1, tree + 3)).toEqual(["→  Open", "←  Close"]);
   });
 
   test("with the backlog focused, lists its moves under Backlog", async () => {
@@ -167,10 +167,10 @@ describe("help", () => {
     const backlog = rows.indexOf("Backlog");
     expect(backlog).toBeGreaterThan(0);
     expect(rows.slice(backlog + 1, backlog + 5)).toEqual([
-      "shift+up  Move ticket up",
-      "shift+down  Move ticket down",
-      "shift+home  Move ticket to the top",
-      "shift+end  Move ticket to the bottom",
+      "⇧↑  Move ticket up",
+      "⇧↓  Move ticket down",
+      "⇧home  Move ticket to the top",
+      "⇧end  Move ticket to the bottom",
     ]);
   });
 
@@ -191,7 +191,7 @@ describe("help", () => {
     expect(sorted.slice(table + 1, table + 4)).toEqual([
       "/  Filter tickets",
       "o  Sort by next column",
-      "shift+o  Reverse sort",
+      "⇧o  Reverse sort",
     ]);
     await openHelp(page.setup);
     await page.press("k", { ctrl: true });
@@ -199,7 +199,7 @@ describe("help", () => {
     expect(listedKeys(page.app)).toMatchObject({
       "ticket-table.filter": ["/"],
       "ticket-table.next-sort": ["o"],
-      "ticket-table.reverse-sort": ["shift+o"],
+      "ticket-table.reverse-sort": ["⇧o"],
     });
   });
 
