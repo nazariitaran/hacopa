@@ -387,6 +387,9 @@ describe("commands", () => {
     const loaded = await chain();
     const { press, pressTab, pressEscape } = await openDetail(loaded, 3, 60);
     let help = await press("?");
+    // The focused description's row keys come first, under their own heading.
+    expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "  Ticket  "));
+    expect(lineWith(help, "pagedown")).toContain("Page down");
     expect(help).toContain("Ticket");
     for (const title of ["Next part", "Edit", "Change status"]) expect(help).toContain(title);
     expect(lineWith(help, "Delete")).toContain("backspace");
@@ -396,6 +399,7 @@ describe("commands", () => {
     await pressTab();
     help = await press("?");
     expect(help).toContain("Open dependency");
+    expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "Open dependency"));
   });
 
   test("with no dependencies, help leaves out the next part and opening a dependency", async () => {
