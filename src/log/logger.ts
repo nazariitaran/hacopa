@@ -41,7 +41,7 @@ export interface Logger {
   warn(event: EventName, fields?: Fields): void;
   info(event: EventName, fields?: Fields): void;
   debug(event: EventName, fields?: Fields): void;
-  /** Writes the stack. Only a HacopaError keeps its message: any other's may hold content. */
+  /** Writes the name and stack frames, never the message, and a HacopaError's code. */
   logError(event: EventName, error: unknown, fields?: Fields): void;
   /** Writes captured `console.*` output, the one way other free text enters the log. */
   logConsole(level: Level, text: string): void;
@@ -132,8 +132,8 @@ export function createLogger(options: LoggerOptions): Logger {
     debug: (event, fields = {}) => write("debug", event, fields),
     logError(event, error, fields = {}) {
       if (!(error instanceof Error)) return write("error", event, { ...fields, stack: null });
-      const own = error instanceof HacopaError ? { code: error.code, stack: error.stack } : {};
-      write("error", event, { ...fields, stack: redactedStack(error), ...own });
+      const code = error instanceof HacopaError ? { code: error.code } : {};
+      write("error", event, { ...fields, stack: redactedStack(error), ...code });
     },
     logConsole: (level, text) => write(level, "console.output", { text }),
     setProject(id) {

@@ -23,11 +23,11 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 | `bun run test` | `bun test` over `tests/` |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, below |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
-| `bun src/main.ts` | runs hacopa from this checkout; with no command, in a terminal, it opens the TUI |
+| `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
 | `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order and dependencies to a JSON file of mode `0600`; run it with the build that made the database |
 | `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag or dependency rules |
-| `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, against the one-line OpenTUI app; outside `bun run check` |
+| `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
 | `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
@@ -87,8 +87,9 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
 - A field holds a number, a boolean, `null`, an `ErrorCode`, a `CommandName` (from `commandName()`:
   a CLI command's words separated by single spaces, or a TUI command's dotted id, never both), a `ProjectId` or a `SignalName`. A plain string does not type-check, so content and argument values cannot reach
   the log through a field. Free text enters only through `logError()` (an error's stack) and
-  `logConsole()` (captured `console.*` output). `logError()` keeps a `HacopaError`'s message, which
-  is built from ids; any other error is written as its name and stack frames, never its message.
+  `logConsole()` (captured `console.*` output). `logError()` writes an error's name and stack frames
+  (`redactedStack()`), never its message, which can hold a name, a path or an argument value; a
+  `HacopaError` adds its `code`.
 - A line that cannot be written is dropped; no log call throws.
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
   never today's file. It does work only if this process created a day's file. The caller runs it
@@ -146,6 +147,8 @@ A terminal project tracker: a CLI for people and agents, and a TUI. The design i
   argument is required. A flag marked `body` reads all of stdin when given `-`; one body per call.
 - The global flags `--project`, `--json`, `--debug`, `--help` and `--version` stand anywhere on the
   line. A command's flags cannot reuse their names.
+- A line with no command and no `--help` or `--version` prints the help to stdout and exits 2; its
+  `cli.call` line has the command `help` and the code `usage`.
 - A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
   prints `value` as one JSON document, with every control character escaped. Otherwise it prints
   `text` (or the value as indented JSON) through `core/sanitize`.
@@ -453,9 +456,17 @@ bump, run `bun test tests/opentui` and update the notes.
 
 ## TUI
 
-- `src/main.ts` opens the TUI when there is no argument and `process.stdout.isTTY`; otherwise the
-  CLI runs, and with no command it prints help. It deletes `DEV` from the environment, then loads
-  `src/tui/main.tsx` with `import()` and calls `runTui()`.
+- `src/main.ts` opens the TUI when `process.stdout.isTTY` and the arguments are none, or only
+  `--project <name>` (or `--project=<name>`) with a name; any other line, and any line without a
+  terminal, runs the CLI. It deletes `DEV` from the environment, then loads `src/tui/main.tsx` with
+  `import()` and calls `runTui()` with the name.
+- Before it touches the terminal, `runTui()` looks the project up (`lookUpProject()`, over
+  `resolveProject`): `--project`, else the working directory. Reading the working directory is part
+  of the lookup, so a removed one ends there too, as an unexpected error. `no-project` is no failure: the app
+  opens on the start page. Any other failure, such as an unknown `--project`, writes one
+  `hacopa: <message>` line through `core/sanitize` to stderr (the names listed), logs `tui.exit` with
+  `exitCode` and `code` (never the message, which holds the typed name) and exits with
+  `exitCodeOf()`, before any byte reaches the terminal.
 - `runTui()` creates the logger with the front end `tui`, sends `console.*` to the log
   (`src/tui/console.ts`), installs the signal and error handlers, writes the title save and
   `\e[?1049h`, then creates the renderer. If the renderer fails to start, or `destroy()` or
@@ -474,7 +485,8 @@ bump, run `bun test tests/opentui` and update the notes.
   - A crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
     start): `tui.crash` with the stack, then one stderr line `hacopa: an unexpected error stopped the
     app; see <log file>`, exit 1.
-- Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode` and `signal` when there was one;
+- Log lines: `tui.start`; `tui.exit` with `durationMs`, `exitCode`, and `signal` or, for a failed
+  lookup, `code` when there was one;
   `tui.crash`; `tui.error` for a failed app state action, with `code` for a `HacopaError`;
   `console.output` for `console.*` and the keymap's `warning` and `error` events
   (`logKeymapDiagnostics()`). An error passed to the console keeps its name and frames, never its
@@ -531,7 +543,9 @@ bump, run `bun test tests/opentui` and update the notes.
   and turns on only while it holds more than one screen. It pops the top screen, and does nothing
   on the last one however it is run. A field, overlay or page layer that binds `escape` takes it
   first; `stack` outranks only `global`.
-- `page.tickets` and `page.docs` run `showPage()`; they have no default keys.
+- `page.tickets` and `page.docs` run `showPage()`; they have no default keys. With no project open,
+  as on the start page, they return `false`.
+- `start.next-part` (`tab`) and `start.link` (`return`), layer `page:start`: see "The start page".
 - The status list's commands, `STATUS_COMMANDS` in `src/tui/settings/status-commands.ts`, layer
   `field:statuses`: `statuses.add` (`a`), `statuses.rename` (`r`), `statuses.move-up`
   (`shift+up`), `statuses.move-down` (`shift+down`), `statuses.remove` (`delete`, `backspace`)
@@ -719,7 +733,8 @@ bump, run `bun test tests/opentui` and update the notes.
   it with `useSyncExternalStore(app.subscribe, app.getState)`. A key handler or command reads
   `app.getState()` at the moment it runs, never a value from its render.
 - It holds the open project (`project`: the handle, the name, the project settings, the statuses and
-  the tickets in rank order), the screen stack (`screens`, each with an `id` and a `kind`, the top
+  the tickets in rank order), what the start page offers (`start`: the default name and the
+  registered projects' names, or `null`), the screen stack (`screens`, each with an `id` and a `kind`, the top
   last), the notice line (`notice`, one string or `null`; the next one replaces it; `noticeKind` is
   `error` for a failed or refused action and a settings or theme problem, else `info`), `readOnly`,
   and the look: `theme`
@@ -751,7 +766,7 @@ bump, run `bun test tests/opentui` and update the notes.
   newer database, the upgrade message).
 - `load()` sets the log's project while it runs, and gives back the open project's id if it fails.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
-  shows its message and logs its `code`; any other error shows a notice that points to the log file
+  shows its message and logs its `code`, never the message; any other error shows a notice that points to the log file
   and logs only its name and frames. A write that fails or is refused returns `undefined`.
 - The settings writes are the exception: `setUserSetting(key, value)` (`undefined` clears the key),
   `setProjectSetting(change)` and `setStartingStatus(name)` resolve to the refusal's message, which
@@ -763,12 +778,28 @@ bump, run `bun test tests/opentui` and update the notes.
   settings writes do; `moveStatus` and `removeStatus` are writes like the others and resolve to the
   service's result. A rename reads the tickets again, since they name their status; a removal reads
   the statuses and the tickets again.
-- `openAppState()` in `src/tui/main.tsx` runs after the first frame: it imports the state and the
-  project service, loads the working directory's project when one resolves and shows an open error as
-  the notice. No project leaves the state empty. The log names the project from its resolution, and
-  names none again if it does not open. A handle that does not load is closed at once; the loaded
-  one is closed after `renderer.closed`, before the exit, or at once when an ending came while it
-  loaded.
+- `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
+  start page creates or links a project for.
+- `open(project)` runs in the queue like every service call: it opens the project through the
+  service, loads it (the same step as `load()`) and shows its startup page with `showPage()`: the
+  project setting `startupPage` `docs` shows Docs, `board` the Tickets page. It sets the log's project
+  inside the queue and gives back the previous one if the open fails; a handle that does not load is
+  closed at once. Once the new project has loaded, the one open before it is closed and `start` is
+  `null`. An open or load failure is the notice and leaves the stack as it was.
+- `showStart()` reads the default name (`defaultNameFor()` in `service/projects.ts`, the name
+  `createProject` gives) and the projects into `start`, and shows the page `start`.
+  `createProject(name)` and `linkProject(name)` call the service's `createProject` and `linkFolder`
+  (what `hacopa init` and `hacopa init --link` call, so a linked worktree's root registers the main
+  checkout), then `open()` the project. A `HacopaError` from the create comes back as the message for
+  the name field (`name-taken` worded without the CLI's `--name`) and is logged, with no notice; any
+  other failure of either is the notice.
+- `openAppState(place, project, log)` in `src/tui/main.tsx` runs after the first frame with what the
+  lookup found: it imports the state, then `open()`s the project, or with none `showStart()`s. The
+  loaded project's handle is closed after `renderer.closed`, before the exit, or at once when an
+  ending came while it loaded.
+- `tests/tui/start/start-page.test.tsx` starts as `runTui()` does, the lookup then `openAppState()`,
+  drawn with `mountApp()`; `tests/tui/open-app-state.test.ts` and `tests/tui/state/start.test.ts`
+  cover the same without a renderer.
 - Tests: `tests/tui/state/` runs the state with no renderer, against fixture projects in a data
   folder of the test's own (`helpers.ts`), and in headless renders.
 
@@ -781,9 +812,9 @@ bump, run `bun test tests/opentui` and update the notes.
   the first frame and filled once the state opens. `useAppState()` gives the state, re-read on each
   change, or undefined until then; `useAppStore()` gives the store for its actions. The commands'
   `app()` reads the same slot.
-- The header (`src/tui/shell/header.tsx`) shows the project's name and a tab per page that has
+- The header (`src/tui/shell/header.tsx`) shows the open project's name and a tab per page that has
   `tab: true`; the tab of the page on show is drawn on the selection colour, and a click on a tab
-  runs `showPage()`. The name, the tabs and the notice are the kit's `Line`s: a name too long for the
+  runs `showPage()`. With no project open it shows neither. The name, the tabs and the notice are the kit's `Line`s: a name too long for the
   row gives up cells to the tabs and ends in `…`, and so does a long notice.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to its definition: a title, its
   command layer and its component. A `page:` layer makes it a page, drawn over the whole page area;
@@ -815,9 +846,31 @@ bump, run `bun test tests/opentui` and update the notes.
   the host listens to the app state only while a dialog is open. A dialog that leaves the stack
   any other way, as when `showPage()` drops it, answers as cancelled. `DialogScreen` draws the kit's
   dialog for the screen's id.
+- The pages: `tickets` draws the placeholder `Board` and `docs` the placeholder `Docs`, until
+  milestones 3 and 4.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command (`src/tui/commands/notice-keys.ts`), so a notice that command shows stays. A key
   typed into a field clears it too.
+
+### The start page
+
+- `src/tui/start/start-page.tsx`, the page `start` (layer `page:start`), is the only screen while no
+  project is open after a lookup that found none. It reads `start` from the state: a `Form` with the
+  name field, filled with the default name, and a `Create` button; then a `List` of the registered
+  projects (titled `Projects`) and a `Link` button, or a line saying there are none.
+- The page owns which part has focus: the form (first), the list, the button, or none, when the
+  page's own box holds focus. `escape` in the form (`form.cancel`) moves to the list, or to none when
+  there are no projects, so `q` and `ctrl+c` quit; in the name field they do not. `start.next-part`
+  (`tab`) moves from the list to the button to the form; inside the form `tab` stays the form's. A
+  click on a part focuses it.
+- Enter in the field, `ctrl+s` or the button submits the form: `createProject()`, and a refusal shows
+  under the field. `start.link` (`return` while the list has focus) and the `Link` button link the
+  folder to the project under the cursor. One create or link runs at a time. Both commands reach the
+  page through `START_PAGES` (`src/tui/start/commands.ts`), a `Controls` tied to the page's box.
+- After either, the state opens the project and `showPage()` replaces the start page with its
+  startup page.
+- Once no field has focus, `app.settings` (`,`) pushes the settings page over the start page; its
+  Project tab says no project is open, and `escape` goes back to the start page as it was.
 
 ### The settings screen
 
@@ -888,7 +941,8 @@ bump, run `bun test tests/opentui` and update the notes.
   holds every text in its `after`; `session.outputLength()` marks where it ran, and `untilQuiet()` waits for the output to settle. `cellsWritten()`
   follows cursor moves and printed characters to tell which cells a stretch of output writes.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty in `bun test`, each run with its own
-  `HACOPA_HOME` inside the test run's. It waits for the word `hacopa` as the first frame: the first
+  `HACOPA_HOME` inside the test run's, in a folder registered there to the project `demo` unless the
+  test gives another. It waits for the word `hacopa` as the first frame: the first
   frame can arrive as changes to a blank one, so text with spaces is not one run of bytes. In a
   Kitty-protocol terminal it also waits for the protocol push (`\e[>5u`) before it sends a key or a
   signal.

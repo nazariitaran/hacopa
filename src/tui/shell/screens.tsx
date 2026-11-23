@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { layerKind } from "../commands/registry.ts";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
+import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { Text } from "../widgets/text.tsx";
@@ -35,7 +36,7 @@ export const APP_SCREENS: ScreenSet = {
     title: "Tickets",
     layer: "page:tickets",
     tab: true,
-    Component: () => <Placeholder title="Tickets" />,
+    Component: () => <Placeholder title="Board" />,
   },
   docs: {
     title: "Docs",
@@ -43,6 +44,7 @@ export const APP_SCREENS: ScreenSet = {
     tab: true,
     Component: () => <Placeholder title="Docs" />,
   },
+  start: { title: "Start", layer: "page:start", Component: StartPage },
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
   settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
 };
