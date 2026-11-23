@@ -1,6 +1,7 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
+import { changeStatus, deleteWithConfirm, onTicket } from "./ticket-actions.ts";
 
 export const TICKET_LAYER = "page:ticket" satisfies LayerId;
 
@@ -71,7 +72,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     title: "Change status",
     layer: TICKET_LAYER,
     keys: ["s"],
-    run: notYet("changing the status of"),
+    ...onTicket(detailTicket, changeStatus),
   },
   {
     id: "ticket.delete",
@@ -79,6 +80,6 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_LAYER,
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
-    run: notYet("deleting"),
+    ...onTicket(detailTicket, deleteWithConfirm),
   },
 ];

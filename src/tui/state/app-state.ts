@@ -7,10 +7,10 @@ import {
   type UserSettingKey,
   type UserSettings,
 } from "../../core/settings.ts";
-import type { StatusRecord, StatusRemoval } from "../../core/status.ts";
+import { type StatusRecord, type StatusRemoval, sameStatusName } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
-import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
+import type { NewTicket, TicketChange, TicketDeletion, TicketRecord } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
 import {
   createProject,
@@ -31,9 +31,17 @@ import {
   renameStatus,
   setStartingStatus,
 } from "../../service/statuses.ts";
-import { createTicket, listTickets, moveTicket, updateTicket } from "../../service/tickets.ts";
+import {
+  createTicket,
+  deleteTicket,
+  getTicket,
+  listTickets,
+  moveTicket,
+  updateTicket,
+} from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
+import { selectionAfterChange } from "./ticket-selection.ts";
 import {
   TICKET_TABLE_START,
   type TicketTableSort,
@@ -211,6 +219,20 @@ export interface AppActions {
     move: TicketMove,
     within?: (tickets: readonly TicketRecord[]) => readonly TicketRecord[],
   ): Promise<TicketRecord | undefined>;
+
+  // Status change and delete. Each leaves the ticket acted on selected while the view on show lists
+  // it, else hands the selection on (`selectionAfterChange()`).
+  /**
+   * Puts the ticket in the status, with the etag the state holds. The status it is in already
+   * writes nothing. A ticket changed elsewhere is read again and keeps its status: the notice says
+   * so, and it resolves to undefined.
+   */
+  changeTicketStatus(id: number, status: string): Promise<TicketRecord | undefined>;
+  /**
+   * Deletes the ticket, reads the tickets again and closes every detail of it; the notice says how
+   * many tickets lost a dependency.
+   */
+  deleteTicket(id: number): Promise<TicketDeletion | undefined>;
 }
 
 export interface AppStore {
@@ -270,6 +292,17 @@ function deletedNotice(ids: readonly number[]): string {
   return ids.length === 1
     ? `ticket ${ids[0]} was deleted`
     : `tickets ${ids.join(", ")} were deleted`;
+}
+
+function deletionNotice(deletion: TicketDeletion): string {
+  const lost = deletion.changedTicketIds.length;
+  const deleted = `ticket ${deletion.deleted.id} deleted`;
+  if (lost === 0) return deleted;
+  return `${deleted}; ${lost} ${lost === 1 ? "ticket" : "tickets"} lost a dependency`;
+}
+
+function statusConflictNotice(id: number): string {
+  return `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`;
 }
 
 /**
@@ -438,10 +471,14 @@ export function createAppStore(options: {
     return { handle, name: projectName(handle, settings), settings, statuses, tickets };
   }
 
-  /** Checks the stamp, runs the service call and puts its result in the state with `apply`. */
+  /**
+   * Checks the stamp, runs the service call and puts its result in the state with `apply`, in the
+   * same change as what `also` gives, which reads the state as it was before.
+   */
   function write<T>(
     work: (handle: ProjectHandle) => Promise<T>,
     apply: (project: ProjectState, result: T) => ProjectState,
+    also?: (project: ProjectState, result: T) => Partial<AppState>,
   ): Promise<T | undefined> {
     return queued(async () => {
       const project = state.project;
@@ -457,7 +494,10 @@ export function createAppStore(options: {
         await checkProjectSchema(project.handle);
         const result = await work(project.handle);
         const current = state.project;
-        if (current?.handle === project.handle) set(withProject(apply(current, result)));
+        if (current?.handle === project.handle) {
+          const next = apply(current, result);
+          set({ ...withProject(next), ...also?.(next, result) });
+        }
         return result;
       } catch (error) {
         fail(error, project.handle);
@@ -525,6 +565,14 @@ export function createAppStore(options: {
         return refusal(error, project.handle);
       }
     });
+  }
+
+  /** The selection once the ticket acted on has changed or gone; see `selectionAfterChange()`. */
+  function selectionPatch(next: ProjectState, id: number): Pick<AppState, "ticketsPage"> {
+    const page = state.ticketsPage;
+    const before = state.project ?? next;
+    const selected = selectionAfterChange(page.view, state.ticketTable, before, next, id);
+    return { ticketsPage: { ...page, selected } };
   }
 
   function screen(kind: ScreenKind): Screen {
@@ -808,6 +856,59 @@ export function createAppStore(options: {
           return undefined;
         }
       });
+    },
+
+    async changeTicketStatus(id, status) {
+      const held = state.project?.tickets.find((ticket) => ticket.id === id);
+      if (held !== undefined && sameStatusName(held.status, status)) {
+        actions.selectTicket(id);
+        return held;
+      }
+      let conflict = false;
+      const changed = await write(
+        async (handle) => {
+          const etag = state.project?.tickets.find((ticket) => ticket.id === id)?.etag;
+          try {
+            return await updateTicket(handle, id, { status }, etag);
+          } catch (error) {
+            if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
+            log.logError("tui.error", error);
+            conflict = true;
+            return getTicket(handle, id);
+          }
+        },
+        (project, ticket) => ({
+          ...project,
+          tickets: project.tickets.map((each) => (each.id === ticket.id ? ticket : each)),
+        }),
+        (project, ticket) => ({
+          ...selectionPatch(project, id),
+          ...(conflict
+            ? { notice: statusConflictNotice(id), noticeKind: "error" }
+            : { notice: `ticket ${id} is now in ${ticket.status}`, noticeKind: "info" }),
+        }),
+      );
+      return conflict ? undefined : changed;
+    },
+    async deleteTicket(id) {
+      // The service names the tickets that lost the dependency, so the tickets are read again.
+      const result = await write(
+        async (handle) => ({
+          deletion: await deleteTicket(handle, id),
+          tickets: await listTickets(handle),
+        }),
+        (project, { tickets }) => ({ ...project, tickets }),
+        (project, { deletion }) => ({
+          ...selectionPatch(project, id),
+          // Closed here rather than by the change itself, so the notice is this one.
+          screens: state.screens.filter(
+            (screen) => screen.kind !== "ticket" || screen.ticketId !== id,
+          ),
+          notice: deletionNotice(deletion),
+          noticeKind: "info",
+        }),
+      );
+      return result?.deletion;
     },
   };
 
