@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { HacopaError } from "../../../src/core/errors.ts";
+import type { TicketRecord } from "../../../src/core/ticket.ts";
+import { updateTicket } from "../../../src/service/tickets.ts";
+import {
+  isEmptyChange,
+  newTicketOf,
+  parseTags,
+  refusedField,
+  type TicketFields,
+  ticketChangeOf,
+  ticketFields,
+} from "../../../src/tui/state/ticket-form.ts";
+import { closeHandles, loadedApp } from "./helpers.ts";
+
+afterEach(closeHandles);
+
+const TICKET: TicketRecord = {
+  id: 4,
+  title: "Fix it",
+  description: null,
+  status: "Todo",
+  category: "unstarted",
+  tags: ["ui", "Web"],
+  assignee: "ana",
+  dependsOn: [],
+  created: "2026-11-23T10:00:00.000Z",
+  updated: "2026-11-23T10:00:00.000Z",
+  etag: "abc123",
+};
+
+function fields(change: Partial<TicketFields>): TicketFields {
+  return { ...ticketFields(TICKET, []), ...change };
+}
+
+describe("the form's fields", () => {
+  test("a ticket's values, with no description as empty and the tags joined", () => {
+    expect(ticketFields(TICKET, [])).toEqual({
+      title: "Fix it",
+      description: "",
+      status: "Todo",
+      tags: "ui, Web",
+      assignee: "ana",
+    });
+  });
+
+  test("a new ticket starts empty in the starting status", async () => {
+    const { app } = await loadedApp(0);
+    const statuses = app.getState().project?.statuses ?? [];
+    expect(ticketFields(undefined, statuses)).toEqual({
+      title: "",
+      description: "",
+      status: "Todo",
+      tags: "",
+      assignee: "",
+    });
+  });
+
+  test("tags are trimmed, empties dropped and repeats dropped ignoring case, the first spelling kept", () => {
+    expect(parseTags(" ui, Web,, UI ,web , api ")).toEqual(["ui", "Web", "api"]);
+    expect(parseTags("")).toEqual([]);
+    expect(parseTags(" , ")).toEqual([]);
+  });
+
+  test("a new ticket's empty description and assignee are none", () => {
+    expect(newTicketOf({ ...fields({}), description: "", assignee: "" })).toEqual({
+      title: "Fix it",
+      description: null,
+      status: "Todo",
+      tags: ["ui", "Web"],
+      assignee: null,
+    });
+  });
+});
+
+describe("the change an edit sends", () => {
+  test("nothing for unchanged values, the tags in another order or case included", () => {
+    expect(isEmptyChange(ticketChangeOf(TICKET, fields({})))).toBe(true);
+    expect(isEmptyChange(ticketChangeOf(TICKET, fields({ tags: "web, UI," })))).toBe(true);
+  });
+
+  test("only the fields that changed; an empty description or assignee clears it", () => {
+    expect(ticketChangeOf(TICKET, fields({ title: "New", assignee: "" }))).toEqual({
+      title: "New",
+      assignee: null,
+    });
+    expect(ticketChangeOf(TICKET, fields({ description: "Text", tags: "ui" }))).toEqual({
+      description: "Text",
+      tags: ["ui"],
+    });
+    expect(ticketChangeOf({ ...TICKET, description: "Was" }, fields({}))).toEqual({
+      description: null,
+    });
+    expect(ticketChangeOf(TICKET, fields({ status: "Done" }))).toEqual({ status: "Done" });
+  });
+
+  test("a refusal names its field by its rule", () => {
+    const refusal = (rule: string) => new HacopaError("validation", "no", { rule });
+    expect(refusedField(refusal("ticket-title"))).toBe("title");
+    expect(refusedField(refusal("unknown-status"))).toBe("status");
+    expect(refusedField(refusal("tag-name"))).toBe("tags");
+    expect(refusedField(refusal("assignee"))).toBe("assignee");
+    expect(refusedField(refusal("cycle"))).toBeUndefined();
+    expect(refusedField(new HacopaError("conflict", "no"))).toBeUndefined();
+  });
+});
+
+describe("the form's writes", () => {
+  test("a new ticket goes at the end and becomes the selection", async () => {
+    const { app } = await loadedApp(2);
+    const result = await app.actions.saveNewTicket({ title: "Third" });
+    if (result === undefined || !("saved" in result)) throw new Error("not saved");
+    const { tickets } = app.getState().project ?? { tickets: [] };
+    expect(tickets.at(-1)).toEqual(result.saved);
+    expect(app.getState().ticketsPage.selected).toBe(result.saved.id);
+  });
+
+  test("a refusal comes back with no notice and nothing written", async () => {
+    const { app } = await loadedApp(1);
+    const result = await app.actions.saveNewTicket({ title: "x", status: "Nowhere" });
+    expect(result !== undefined && "refused" in result && refusedField(result.refused)).toBe(
+      "status",
+    );
+    expect(app.getState().notice).toBeNull();
+    expect(app.getState().project?.tickets).toHaveLength(1);
+  });
+
+  test("an edit against an old etag is a conflict; reading the ticket again puts it in the state", async () => {
+    const { app, handle } = await loadedApp(1);
+    const [held] = app.getState().project?.tickets ?? [];
+    if (held === undefined) throw new Error("no ticket");
+    const elsewhere = await updateTicket(handle, held.id, { title: "X" });
+    const result = await app.actions.saveTicket(held.id, { assignee: "ana" }, held.etag);
+    expect(result !== undefined && "refused" in result && result.refused.code).toBe("conflict");
+    expect(app.getState().project?.tickets[0]).toEqual(held);
+
+    expect(await app.actions.readTicket(held.id)).toEqual(elsewhere);
+    expect(app.getState().project?.tickets[0]).toEqual(elsewhere);
+    const saved = await app.actions.saveTicket(held.id, { assignee: "ana" }, elsewhere.etag);
+    expect(saved !== undefined && "saved" in saved && saved.saved.assignee).toBe("ana");
+    expect(app.getState().project?.tickets[0]?.assignee).toBe("ana");
+  });
+
+  test("the form's screen carries the ticket it edits, and closes wherever it stands", async () => {
+    const { app } = await loadedApp(1);
+    app.actions.showPage("tickets");
+    const form = app.actions.pushTicketForm(1);
+    expect(form).toMatchObject({ kind: "ticket-form", ticketId: 1 });
+    expect(app.actions.pushTicketForm().ticketId).toBeUndefined();
+    app.actions.closeScreen(form.id);
+    expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, undefined]);
+  });
+});

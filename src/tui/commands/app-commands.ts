@@ -9,6 +9,7 @@ import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
 import { BOARD_COMMANDS } from "../tickets/board-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
 import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
+import { TICKET_FORM_COMMANDS } from "../tickets/form-commands.ts";
 import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
 import { TICKET_ACTION_COMMANDS } from "../tickets/ticket-actions.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
@@ -108,4 +109,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...TICKET_TABLE_COMMANDS,
   ...BACKLOG_COMMANDS,
   ...TICKET_ACTION_COMMANDS,
+  ...TICKET_FORM_COMMANDS,
 ];

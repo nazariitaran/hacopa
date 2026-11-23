@@ -361,14 +361,6 @@ describe("after a refresh", () => {
 });
 
 describe("commands", () => {
-  test("edit says it comes later, and leaves the detail open", async () => {
-    const loaded = await chain();
-    const { press } = await openDetail(loaded, 3, 40);
-    expect(lineWith(await press("e"), "editing ticket 3 is not available yet")).toBeDefined();
-    expect(topTicket(loaded)).toBe(3);
-    expect(loaded.app.getState().project?.tickets).toHaveLength(3);
-  });
-
   test("delete and backspace, which the delete key of a Mac keyboard sends, ask to delete the ticket", async () => {
     const loaded = await chain();
     const { press, pressEscape } = await openDetail(loaded, 3, 40);
