@@ -31,8 +31,9 @@ import {
   renameStatus,
   setStartingStatus,
 } from "../../service/statuses.ts";
-import { createTicket, listTickets, updateTicket } from "../../service/tickets.ts";
+import { createTicket, listTickets, moveTicket, updateTicket } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import {
   selectionAfter,
   TICKETS_PAGE_START,
@@ -166,6 +167,19 @@ export interface AppActions {
   moveStatusBy(id: number, step: 1 | -1): Promise<readonly StatusRecord[] | undefined>;
   /** Moves the status's tickets to `moveTo`, or to Backlog when it is not given. */
   removeStatus(name: string, moveTo?: string): Promise<StatusRemoval | undefined>;
+
+  // Reordering tickets.
+  /**
+   * Moves the ticket within the list `within` gives of the tickets in rank order (all of them unless
+   * given), as the list stands when the write runs, so moves made in a row each see the one before.
+   * A ticket at that end of the list, or one the list does not hold, stays and writes nothing, and
+   * the result is undefined. The moved ticket's record comes back, its etag and `updated` kept.
+   */
+  moveTicket(
+    id: number,
+    move: TicketMove,
+    within?: (tickets: readonly TicketRecord[]) => readonly TicketRecord[],
+  ): Promise<TicketRecord | undefined>;
 }
 
 export interface AppStore {
@@ -649,6 +663,21 @@ export function createAppStore(options: {
         (project, { statuses, tickets }) => ({ ...project, statuses, tickets }),
       );
       return result?.removal;
+    },
+
+    async moveTicket(id, move, within = (tickets) => tickets) {
+      const result = await write(
+        async (handle) => {
+          const place = placeInList(within(state.project?.tickets ?? []), id, move);
+          if (place === undefined) return undefined;
+          return { place, moved: await moveTicket(handle, id, place) };
+        },
+        (project, result) =>
+          result === undefined
+            ? project
+            : { ...project, tickets: placeTicket(project.tickets, result.moved, result.place) },
+      );
+      return result?.moved;
     },
   };
 

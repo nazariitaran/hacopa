@@ -560,6 +560,9 @@ bump, run `bun test tests/opentui` and update the notes.
   `page:tickets`: `tickets.next-view` (`]`), `tickets.previous-view` (`[`), `tickets.view-board`
   (`1`), `tickets.view-table` (`2`), `tickets.view-backlog` (`3`) and `tickets.open` (`return`); see
   "The Tickets page".
+- The backlog view's commands, `BACKLOG_COMMANDS` in `src/tui/tickets/backlog-commands.ts`, layer
+  `field:backlog`: `backlog.move-up` (`shift+up`), `backlog.move-down` (`shift+down`),
+  `backlog.move-top` (`shift+home`) and `backlog.move-bottom` (`shift+end`); see "The backlog view".
 - `app.settings` (global, `,`): pushes the settings page, unless it is on top already. It and
   `settings.next` and `settings.previous` are `SETTINGS_COMMANDS` in `src/tui/settings/commands.ts`;
   see "The settings screen".
@@ -801,6 +804,13 @@ bump, run `bun test tests/opentui` and update the notes.
   resolve to the service's result. `moveStatusBy` finds the neighbour when its turn in the queue
   comes, so moves sent in a row each see the one before. A rename reads the tickets again, since
   they name their status; a removal reads the statuses and the tickets again.
+- `moveTicket(id, move, within)` moves a ticket `up`, `down`, to the `top` or the `bottom` of the
+  list `within` gives of the tickets in rank order (all of them unless given). It finds the place
+  when its turn in the queue comes (`placeInList()` in `src/tui/state/ticket-moves.ts`: before the
+  ticket above or the list's first, after the ticket below or the list's last), so moves sent in a
+  row each see the one before. A ticket already at that end, or not in the list, writes nothing and
+  resolves to undefined. Otherwise it is one service `moveTicket` call, and `placeTicket()` puts the
+  returned record at its new place in the state's tickets, every other ticket where it was.
 - `createAppStore()` takes the working directory as `cwd` (`process.cwd()` unless given), which the
   start page creates or links a project for.
 - `open(project)` runs in the queue like every service call: it opens the project through the
@@ -958,7 +968,27 @@ bump, run `bun test tests/opentui` and update the notes.
   with key, click and refresh helpers, and a screen set of the test's own), `selectedId()`, `selectedTicket()`, `viewOf()`,
   `rankOrder()`, `runElsewhere()` (hacopa in a process of its own on the same data folder),
   `cliJson()` and `cliRankOrder()` (the CLI in-process, for "the CLI agrees") and `until()`.
-  `tests/tui/tickets/tickets-page.test.tsx` covers the page.
+  `tests/tui/tickets/tickets-page.test.tsx` covers the page, over placeholder views.
+
+#### The backlog view
+
+- `src/tui/tickets/backlog-view.tsx`: the tickets in the Backlog status (`viewTickets("backlog")`),
+  in rank order, on the kit's `Table` with the columns id, title, tags and assignee, unsorted and
+  with no header click. An empty backlog says so (`BACKLOG_EMPTY`).
+- Its commands are a `focus-within` layer on the box around the table, `field:backlog`, below the
+  table's row keys, reaching the view through `BACKLOG_VIEWS` (`backlog-commands.ts`). Each acts on
+  the ticket under the cursor, read from the app state when it runs, selects it, so the cursor
+  stays on it, and runs the state's `moveTicket()` within the backlog: one service call, the list
+  drawn from the result.
+- Up and down are within the backlog: up places the ticket before the previous Backlog ticket, down
+  after the next one. Top places it before the first Backlog ticket and bottom after the last, so
+  tickets of other statuses keep their places in the rank order. A ticket already at that end
+  writes nothing, and the command returns `false`.
+- Tests: `tests/tui/tickets/backlog-view.test.tsx` compares each move with
+  `hacopa ticket list --status Backlog --json` run in-process, and checks a move that writes
+  nothing with the database file's hash; `backlog-speed.test.tsx` times a move with 4,000 tickets
+  in the backlog, key to frame, within 50 ms, the median of 100 runs.
+  `tests/tui/state/ticket-moves.test.ts` covers `placeInList()` and `placeTicket()`.
 
 ### The start page
 
