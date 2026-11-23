@@ -6,8 +6,10 @@ import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
 import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
+  boardCursor,
   cliJson,
   cliRankOrder,
+  columnsOf,
   mountTickets,
   rankOrder,
   selectedId,
@@ -21,25 +23,6 @@ afterEach(closeHandles);
 
 /** The default statuses, in order: the picker lists them so. */
 const STATUSES = ["Backlog", "To do", "In progress", "Done"];
-
-/** The ids on the cards under each named board header, top to bottom. */
-function columnsOf(frame: string, names: readonly string[]): number[][] {
-  const all = lines(frame);
-  const row = all.findIndex((line) => names.every((name) => line.includes(` ${name}`)));
-  const header = all[row] ?? "";
-  const starts = names.map((name) => columnOf(header, ` ${name}`) - 1);
-  return names.map((_, index) =>
-    all.slice(row + 1).flatMap((line) => {
-      const cells = [...line].slice(starts[index], starts[index + 1]).join("");
-      return [...cells.matchAll(/#(\d+)/g)].map((match) => Number(match[1]));
-    }),
-  );
-}
-
-/** The id on the board card under the cursor. */
-function boardCursor(frame: string): number {
-  return Number(/› #(\d+)/.exec(lineWith(frame, "› #"))?.[1]);
-}
 
 async function cliTicket(loaded: LoadedApp, id: number): Promise<TicketRecord> {
   return (await cliJson(loaded, ["ticket", "show", String(id)])) as TicketRecord;
@@ -88,7 +71,7 @@ describe("change status", () => {
     await arrow("down");
     const frame = await changeStatus(id, "In progress");
     expect(columnsOf(frame, ["To do", "In progress"])).toEqual([[first, third], [id]]);
-    expect(boardCursor(frame)).toBe(id);
+    expect(boardCursor(page.setup)).toBe(id);
     expect(selectedId(page.app)).toBe(id);
     expect((await cliTicket(page, id)).status).toBe("In progress");
     expect(frame).toContain(`ticket ${id} is now in In progress`);
@@ -234,8 +217,12 @@ describe("delete", () => {
     const page = await ticketsPage([{ title: "Shared", status: "To do" }, ...dependents], {
       height: 50,
     });
-    const dialog = await page.pressDelete();
-    // The board's cards show beside the dialog, so its own lines start at its border.
+    const frame = await page.pressDelete();
+    // The board's cards show around the dialog, so its own lines are read from its left border on.
+    const left = columnOf(lineWith(frame, "┌─Delete ticket"), "┌─Delete ticket");
+    const dialog = lines(frame)
+      .map((line) => [...line].slice(left).join(""))
+      .join("\n");
     expect(lineWith(dialog, "│ #2 Dependent 1")).toContain("with a long …");
     expect(dialog).toContain("│ #9 Dependent 8");
     expect(dialog).not.toContain("│ #10 Dependent 9");
@@ -252,15 +239,15 @@ describe("delete", () => {
     const frame = await confirmDelete();
     expect(columnsOf(frame, ["To do", "In progress", "Done"])).toEqual([[first], [], [last]]);
     expect(selectedId(app)).toBe(last);
-    expect(boardCursor(frame)).toBe(last);
+    expect(boardCursor(page.setup)).toBe(last);
   });
 
   test("the only ticket of the board: no ticket is selected", async () => {
     const page = await ticketsPage(spread(1, ["To do"]));
     await page.pressDelete();
-    const frame = await page.confirmDelete();
+    await page.confirmDelete();
     expect(selectedId(page.app)).toBeNull();
-    expect(frame).not.toContain("› #");
+    expect(boardCursor(page.setup)).toBeNull();
     expect(await cliRankOrder(page)).toEqual([]);
   });
 
