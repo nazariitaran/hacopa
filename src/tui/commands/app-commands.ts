@@ -7,6 +7,7 @@ import { START_COMMANDS } from "../start/commands.ts";
 import type { ScreenKind } from "../state/app-state.ts";
 import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
+import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
 import type { CommandContext, CommandSpec } from "./registry.ts";
 
@@ -99,5 +100,6 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...SETTINGS_COMMANDS,
   ...STATUS_COMMANDS,
   ...TICKETS_COMMANDS,
+  ...TICKET_TABLE_COMMANDS,
   ...BACKLOG_COMMANDS,
 ];
