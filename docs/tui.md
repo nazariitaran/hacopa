@@ -20,9 +20,10 @@ the keys; this file holds the mechanics behind them.
   for it and destroys it at once. `startLook(env)` reads the user's theme and icons before anything
   is written, so the renderer is created with that theme's background.
 - The tree, outermost first: the error boundary, `KeymapProvider`, `LookProvider`,
-  `AppSlotProvider`, `CommandsProvider`, `EditingKeysProvider`, `SelectionClipboard`, the root frame.
-- Every way out ends in one place, after `renderer.closed`: it closes the project and the
-  clipboard, restores the title, writes `tui.exit` and exits. Quit exits 0, a signal `128 + n`, and a
+  `AppSlotProvider`, `CommandsProvider`, `EditingKeysProvider`, `HighlighterProvider`,
+  `SelectionClipboard`, the root frame.
+- Every way out ends in one place, after `renderer.closed`: it closes the project, the clipboard
+  and the code highlighter, restores the title, writes `tui.exit` and exits. Quit exits 0, a signal `128 + n`, and a
   crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
   start) logs `tui.crash` with the stack, prints one stderr line pointing to the log file and exits 1.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only (`src/tui/test-crash.tsx`).
@@ -311,3 +312,21 @@ the keys; this file holds the mechanics behind them.
 - The reader's commands' `available` checks read its model, so the model calls
   `notifyAvailability()` when what they would answer changes: a stop comes on or off screen, or
   another takes focus.
+- Code colours: a fence whose language `codeFiletype()` (`src/core/syntax.ts`) maps to a grammar
+  OpenTUI bundles is coloured; any other fence, an unnamed one and an indented block draw plain, and
+  the client is never asked for them. The layout takes the colours as an input, `code(filetype,
+  text)`, with the text as `codeText()` gives it (sanitized, tabs made spaces); it paints the spans in
+  `syntax*` tokens, with each run's segment and column as plain code has them. A block past
+  `MOST_HIGHLIGHTED_CHARS` draws plain.
+- The model answers `code` from the `CodeHighlighter` (`highlighter.ts`, given through
+  `HighlighterProvider`) and asks it for each block it had no colours for, each text once per page;
+  it keeps the answers for the page it shows, so the highlighter's own store, which holds the latest
+  texts for other readers, cannot drop them. When any come it lays the page out again once, unless
+  the reader has gone or shows another page by then. The first frame draws code plain.
+- The highlighter makes its client at the first request, after the first frame, and `runTui()`
+  disposes it after `renderer.closed`, waiting for the client's destroy. Each request and the
+  destroy wait at most `HIGHLIGHT_TIMEOUT_MS`. A request that fails leaves its block plain and
+  writes one `tui.highlight-failed` line; one that times out, or a client that cannot be made, also
+  stops the highlighter, and every later block stays plain. A request the stop cuts short logs
+  nothing. Tests pass `createHighlighter()` a client of their own: a spy, a gate, or one that never
+  answers.

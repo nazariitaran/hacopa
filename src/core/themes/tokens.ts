@@ -18,6 +18,18 @@ export const COLOUR_TOKENS = [
   "error",
   "warning",
   "success",
+  "syntaxKeyword",
+  "syntaxString",
+  "syntaxEscape",
+  "syntaxComment",
+  "syntaxNumber",
+  "syntaxFunction",
+  "syntaxType",
+  "syntaxProperty",
+  "syntaxOperator",
+  "syntaxPunctuation",
+  "syntaxHeading",
+  "syntaxLink",
 ] as const;
 export type ColourToken = (typeof COLOUR_TOKENS)[number];
 

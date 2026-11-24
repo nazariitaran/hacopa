@@ -1,5 +1,5 @@
 import { HacopaError } from "../errors.ts";
-import type { ColourToken, Theme } from "./tokens.ts";
+import { COLOUR_TOKENS, type ColourToken, type Theme } from "./tokens.ts";
 
 export interface ContrastPair {
   readonly fg: ColourToken;
@@ -23,10 +23,14 @@ const COLOURED: readonly ColourToken[] = [
   "statusComplete",
 ];
 
+/** The colours of highlighted code, which is drawn on `surface` only. */
+const SYNTAX: readonly ColourToken[] = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
+
 /** The pairs the contrast check measures, with the WCAG ratio each needs. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
   ...BACKGROUNDS.flatMap((bg) => COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
+  ...SYNTAX.map((fg): ContrastPair => ({ fg, bg: "surface", minimum: 3 })),
 ];
 
 function channel(value: number): number {

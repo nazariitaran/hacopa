@@ -17,4 +17,16 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   error: "#f85149", // fgColor-danger
   warning: "#db6d28", // fgColor-severe
   success: "#3fb950", // fgColor-success
+  syntaxKeyword: "#ff7b72", // prettylights-syntax-keyword
+  syntaxString: "#a5d6ff", // prettylights-syntax-string
+  syntaxEscape: "#7ee787", // prettylights-syntax-string-regexp
+  syntaxComment: "#9198a1", // prettylights-syntax-comment
+  syntaxNumber: "#79c0ff", // prettylights-syntax-constant
+  syntaxFunction: "#d2a8ff", // prettylights-syntax-entity
+  syntaxType: "#ffa657", // prettylights-syntax-variable
+  syntaxProperty: "#79c0ff", // prettylights-syntax-constant
+  syntaxOperator: "#ff7b72", // prettylights-syntax-keyword
+  syntaxPunctuation: "#f0f6fc", // fgColor-default
+  syntaxHeading: "#1f6feb", // prettylights-syntax-markup-heading
+  syntaxLink: "#a5d6ff", // prettylights-syntax-string
 });

@@ -11,6 +11,7 @@ import type { KitBoxRenderable } from "../renderables.ts";
 import { wheelRows } from "../rows.tsx";
 import { Line } from "../text.tsx";
 import { READER_LAYER, READERS, type ReaderControl } from "./commands.ts";
+import { useHighlighter } from "./highlighter-context.tsx";
 import "./page-line.ts";
 import { type ReaderInput, ReaderModel } from "./reader-model.ts";
 import type { BlockViews, MarkdownStops, ReaderData } from "./runs.ts";
@@ -57,6 +58,7 @@ export function Reader(props: ReaderProps) {
   const { title, body, focused = false, active } = props;
   const colours = useColours();
   const icons = useIcons();
+  const highlighter = useHighlighter();
   const { height: screenHeight } = useTerminalDimensions();
   const target = useRef<KitBoxRenderable | null>(null);
   const viewport = useRef<BoxRenderable | null>(null);
@@ -78,6 +80,7 @@ export function Reader(props: ReaderProps) {
     focused,
     entry: props.entry,
     reading: body === undefined,
+    highlighter,
   };
   const [model] = useState(
     () => new ReaderModel(input, () => target.current?.requestRender(), notifyAvailability),
@@ -89,6 +92,7 @@ export function Reader(props: ReaderProps) {
     model.setBar(bar.current);
     return () => {
       model.setBar(null);
+      model.dispose();
       // The footer stops offering the reader's keys once it is gone.
       notifyAvailability();
     };

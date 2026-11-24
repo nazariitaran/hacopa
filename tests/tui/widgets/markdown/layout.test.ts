@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
+import { syntaxSpans } from "../../../../src/core/syntax.ts";
+import { MOST_HIGHLIGHTED_CHARS } from "../../../../src/tui/widgets/markdown/layout.ts";
 import {
   type BlockViews,
   cells,
@@ -414,5 +416,66 @@ describe("every line fits its width", () => {
         }
       }
     }
+  });
+});
+
+describe("code colours", () => {
+  const SOURCE = "```ts\nconst a = 1; // one\n\tlet b;\n```";
+  const SPANS = syntaxSpans([
+    [0, 5, "keyword"],
+    [10, 11, "number"],
+    [13, 19, "comment"],
+    [24, 27, "keyword"],
+  ]);
+
+  test("a fence in a bundled grammar is asked for once, with its text, tabs made spaces", () => {
+    const asked: [string, string][] = [];
+    laidOut(
+      `${SOURCE}\n\n\`\`\`python\nx = 1\n\`\`\`\n\n\`\`\`\nplain\n\`\`\`\n\n    indented`,
+      40,
+      {
+        code: (filetype, text) => {
+          asked.push([filetype, text]);
+          return undefined;
+        },
+      },
+    );
+    expect(asked).toEqual([["typescript", "const a = 1; // one\n    let b;"]]);
+  });
+
+  test("the spans paint the code's runs in their tokens on surface; the rest stays text", () => {
+    const layout = laidOut(SOURCE, 40, { code: () => SPANS });
+    expect(texts(layout)).toEqual([" ts", " const a = 1; // one", "     let b;"]);
+    expect(stylesOf(layout, "const")).toEqual(["syntaxKeyword on surface"]);
+    expect(stylesOf(layout, "a =")).toEqual(["text on surface"]);
+    expect(stylesOf(layout, "1")).toEqual(["syntaxNumber on surface"]);
+    expect(stylesOf(layout, "// one")).toEqual(["syntaxComment on surface"]);
+    expect(stylesOf(layout, "let")).toEqual(["syntaxKeyword on surface"]);
+  });
+
+  test("each run keeps its segment and its column in the line, as plain code does", () => {
+    const plain = laidOut(SOURCE, 12);
+    const coloured = laidOut(SOURCE, 12, { code: () => SPANS });
+    expect(texts(coloured)).toEqual(texts(plain));
+    const cellsOf = (layout: typeof plain) =>
+      layout.lines.flatMap((line) =>
+        Array.from({ length: runsWidth(line.runs) }, (_, column) => segmentAt(line.runs, column)),
+      );
+    expect(cellsOf(coloured)).toEqual(cellsOf(plain));
+  });
+
+  test("a block with no colours yet, or past the most the highlighter is given, draws plain", () => {
+    expect(describeLayout(laidOut(SOURCE, 40, { code: () => undefined }))).toBe(
+      describeLayout(laidOut(SOURCE, 40)),
+    );
+    const long = `\`\`\`ts\n${"x".repeat(MOST_HIGHLIGHTED_CHARS + 1)}\n\`\`\``;
+    let asked = 0;
+    laidOut(long, 40, {
+      code: () => {
+        asked++;
+        return SPANS;
+      },
+    });
+    expect(asked).toBe(0);
   });
 });

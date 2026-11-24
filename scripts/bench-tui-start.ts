@@ -1,14 +1,20 @@
 // Time from launch to first frame, under a pty: hacopa against a one-line OpenTUI app, interleaved,
 // in a terminal that answers no query and in one that answers like a Kitty terminal.
-// Usage: bun scripts/bench-tui-start.ts [runs]
+// Usage: bun scripts/bench-tui-start.ts [runs] [docs-code]
+// With docs-code, hacopa's project starts on the Docs page, whose first page holds a TypeScript
+// code block, and the time to that page's code is shown too.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createProject } from "../src/service/projects.ts";
+import { createPage } from "../src/service/pages.ts";
+import { createProject, openProject } from "../src/service/projects.ts";
+import { setProjectSetting } from "../src/service/settings.ts";
 import { median, runPty, timeOf } from "../tests/tui/pty.ts";
 
 const REPO = join(import.meta.dir, "..");
-const runs = Number(process.argv[2] ?? 10);
+const args = process.argv.slice(2);
+const docsCode = args.includes("docs-code");
+const runs = Number(args.find((arg) => arg !== "docs-code") ?? 10);
 // hacopa's first frame comes within this much of the one-line app's.
 const BUDGET_MS = 100;
 
@@ -20,7 +26,28 @@ for (const [key, value] of Object.entries(process.env)) {
 env.HACOPA_HOME = home;
 // hacopa runs in a folder that opens a project, so it starts on its startup page.
 const work = mkdtempSync(join(tmpdir(), "hacopa-bench-work-"));
-await createProject({ cwd: work, env: { HACOPA_HOME: home }, name: "bench" });
+const { project } = await createProject({ cwd: work, env: { HACOPA_HOME: home }, name: "bench" });
+// The word the page's code block shows, which no other part of the first screen holds.
+const CODE_WORD = "linesOfPage";
+if (docsCode) {
+  const handle = await openProject(project, { HACOPA_HOME: home });
+  await setProjectSetting(handle, { key: "startupPage", value: "docs" }, { HACOPA_HOME: home });
+  const body = [
+    "# Code",
+    "",
+    "```ts",
+    'import { readFile } from "node:fs/promises";',
+    "",
+    "// Counts the lines of a page.",
+    `export async function ${CODE_WORD}(path: string): Promise<number> {`,
+    '  const text = await readFile(path, "utf8");',
+    '  return text.split("\\n").length;',
+    "}",
+    "```",
+  ].join("\n");
+  await createPage(handle, { name: "Code", body });
+  await handle.close();
+}
 
 const APPS = [
   {
@@ -31,36 +58,53 @@ const APPS = [
   { name: "hacopa", argv: [process.execPath, join(REPO, "src/main.ts")], text: "hacopa" },
 ];
 
-async function firstFrame(app: (typeof APPS)[number], kittyReplies: boolean): Promise<number> {
+/** Times from launch to the first frame and, on the Docs page, to the page's code. */
+async function firstFrame(
+  app: (typeof APPS)[number],
+  kittyReplies: boolean,
+): Promise<{ frame: number; code: number }> {
+  const waitsForCode = docsCode && app.name === "hacopa";
+  const after = waitsForCode ? CODE_WORD : app.text;
   const run = await runPty({
     argv: app.argv,
     env,
     cwd: app.name === "hacopa" ? work : REPO,
     kittyReplies,
-    actions: [{ after: app.text, delay: 50, run: (session) => session.write("\x03") }],
+    actions: [{ after, delay: 50, run: (session) => session.write("\x03") }],
   });
   const at = timeOf(run, app.text);
-  if (run.exitCode !== 0 || Number.isNaN(at)) {
+  const code = waitsForCode ? timeOf(run, CODE_WORD) : Number.NaN;
+  if (run.exitCode !== 0 || Number.isNaN(at) || (waitsForCode && Number.isNaN(code))) {
     throw new Error(`${app.name} exited ${run.exitCode} ${run.signalCode}, first frame ${at}`);
   }
-  return at;
+  return { frame: at, code };
 }
 
 const f = (n: number) => n.toFixed(1).padStart(6);
 let met = true;
 try {
-  console.log(`bun ${Bun.version}, ${process.platform} ${process.arch}, ${runs} runs each`);
+  const mode = docsCode ? ", hacopa on the Docs page with a TypeScript block" : "";
+  console.log(`bun ${Bun.version}, ${process.platform} ${process.arch}, ${runs} runs each${mode}`);
   for (const kittyReplies of [false, true]) {
     const kind = kittyReplies ? "answers like a Kitty terminal" : "answers no query";
     for (const app of APPS) await firstFrame(app, kittyReplies);
     const times = new Map(APPS.map((app) => [app.name, [] as number[]]));
+    const codeTimes: number[] = [];
     for (let i = 0; i < runs; i++) {
-      for (const app of APPS) times.get(app.name)?.push(await firstFrame(app, kittyReplies));
+      for (const app of APPS) {
+        const { frame, code } = await firstFrame(app, kittyReplies);
+        times.get(app.name)?.push(frame);
+        if (!Number.isNaN(code)) codeTimes.push(code);
+      }
     }
     console.log(`\nterminal ${kind}: first frame`);
     for (const [name, values] of times) {
       const stats = `median ${f(median(values))}  min ${f(Math.min(...values))}  max ${f(Math.max(...values))}`;
       console.log(`  ${name.padEnd(9)} ${stats} ms`);
+    }
+    if (codeTimes.length > 0) {
+      const stats = `median ${f(median(codeTimes))}  min ${f(Math.min(...codeTimes))}  max ${f(Math.max(...codeTimes))}`;
+      console.log(`  ${"code".padEnd(9)} ${stats} ms (hacopa's page with its code block)`);
     }
     const gap = median(times.get("hacopa") ?? []) - median(times.get("one-line") ?? []);
     met &&= gap <= BUDGET_MS;

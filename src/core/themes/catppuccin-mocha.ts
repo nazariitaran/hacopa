@@ -17,4 +17,16 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   error: "#f38ba8", // red
   warning: "#fab387", // peach
   success: "#a6e3a1", // green
+  syntaxKeyword: "#cba6f7", // mauve
+  syntaxString: "#a6e3a1", // green
+  syntaxEscape: "#f5c2e7", // pink
+  syntaxComment: "#9399b2", // overlay 2
+  syntaxNumber: "#fab387", // peach
+  syntaxFunction: "#89b4fa", // blue
+  syntaxType: "#f9e2af", // yellow
+  syntaxProperty: "#b4befe", // lavender
+  syntaxOperator: "#89dceb", // sky
+  syntaxPunctuation: "#9399b2", // overlay 2
+  syntaxHeading: "#f38ba8", // red
+  syntaxLink: "#f5e0dc", // rosewater
 });

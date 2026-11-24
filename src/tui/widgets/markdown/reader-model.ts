@@ -1,7 +1,9 @@
 import type { Icons } from "../../../core/icons.ts";
 import type { ParsedPage } from "../../../core/markdown/segments.ts";
+import type { CodeFiletype, SyntaxSpan } from "../../../core/syntax.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
+import type { CodeHighlighter, CodeRequest } from "./highlighter.ts";
 import { type LayoutOptions, layoutPage } from "./layout.ts";
 import type {
   BlockViews,
@@ -44,6 +46,8 @@ export interface ReaderInput {
   readonly entry?: Step | undefined;
   /** The body has not been read yet: an entry waits for it. */
   readonly reading?: boolean | undefined;
+  /** Colours the code blocks; without it they draw plain. */
+  readonly highlighter?: CodeHighlighter | undefined;
 }
 
 /** The scrollbar's part the model sets. */
@@ -64,6 +68,13 @@ const KEPT_WIDTHS = 4;
 export class ReaderModel {
   private input: ReaderInput;
   private readonly values = new Map<string, unknown>();
+  /**
+   * The colours of the shown page's code blocks by filetype and text, kept here so the
+   * highlighter's own store cannot drop them; null while asked for, and for a block left plain.
+   * Each text is asked for once per page.
+   */
+  private code = new Map<string, readonly SyntaxSpan[] | null>();
+  private disposed = false;
   private readonly layouts = new Map<number, PageLayout>();
   private lineStarts: number[] | undefined;
   private width = 0;
@@ -117,6 +128,7 @@ export class ReaderModel {
     const was = this.input;
     this.input = next;
     if (was.source !== next.source) this.lineStarts = undefined;
+    if (was.page !== next.page || was.highlighter !== next.highlighter) this.code = new Map();
     const layoutChanged =
       was.page !== next.page ||
       was.message !== next.message ||
@@ -124,7 +136,8 @@ export class ReaderModel {
       was.views !== next.views ||
       was.markdownStops !== next.markdownStops ||
       was.data !== next.data ||
-      was.readOnly !== next.readOnly;
+      was.readOnly !== next.readOnly ||
+      was.highlighter !== next.highlighter;
     if (!next.focused) this.entering = null;
     else if (!was.focused && next.entry !== undefined) this.entering = next.entry;
     if (layoutChanged) this.relayout();
@@ -360,7 +373,7 @@ export class ReaderModel {
   }
 
   private layOut(width: number): PageLayout {
-    const { message, icons, views, markdownStops, data, readOnly, page } = this.input;
+    const { message, icons, views, markdownStops, data, readOnly, page, highlighter } = this.input;
     if (message !== undefined) {
       return {
         width,
@@ -378,7 +391,50 @@ export class ReaderModel {
       ...(data === undefined ? {} : { data }),
       ...(readOnly === undefined ? {} : { readOnly }),
     };
-    return layoutPage(page, options);
+    if (highlighter === undefined) return layoutPage(page, options);
+    const known = this.code;
+    const wanted: CodeRequest[] = [];
+    const code = (filetype: CodeFiletype, text: string) => {
+      const key = `${filetype}\n${text}`;
+      if (known.has(key)) return known.get(key) ?? undefined;
+      const spans = highlighter.colours(filetype, text);
+      known.set(key, spans ?? null);
+      if (spans === undefined) wanted.push({ filetype, text });
+      return spans;
+    };
+    const laid = layoutPage(page, { ...options, code });
+    if (wanted.length > 0) this.highlight(highlighter, wanted, known);
+    return laid;
+  }
+
+  /**
+   * Asks for the colours of the code blocks without them, and lays the page out again once they
+   * come, while the reader still shows the page it asked for.
+   */
+  private highlight(
+    highlighter: CodeHighlighter,
+    wanted: readonly CodeRequest[],
+    known: Map<string, readonly SyntaxSpan[] | null>,
+  ): void {
+    highlighter.request(wanted).then(
+      (answers) => {
+        let came = false;
+        for (const [index, { filetype, text }] of wanted.entries()) {
+          const spans = answers[index];
+          if (spans === undefined) continue;
+          known.set(`${filetype}\n${text}`, spans);
+          came = true;
+        }
+        if (came && !this.disposed && this.code === known) this.relayout();
+      },
+      // The highlighter never rejects; were it to, the page stays as it is.
+      () => {},
+    );
+  }
+
+  /** The reader is gone: an answer that comes later lays nothing out. */
+  dispose(): void {
+    this.disposed = true;
   }
 
   private sourceLine(line: number): string {

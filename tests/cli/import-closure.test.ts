@@ -39,6 +39,12 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
 
 const parserModules = (modules: string[]) => modules.filter((path) => path.startsWith(PARSER));
 
+/** OpenTUI, whose Tree-sitter client is in its core, web-tree-sitter, and hacopa's highlighter. */
+const HIGHLIGHTING =
+  /\/node_modules\/(@opentui|web-tree-sitter)\/|\/src\/tui\/(highlighting\.ts|widgets\/markdown\/highlighter)/;
+const highlightingModules = (modules: string[]) =>
+  modules.filter((path) => HIGHLIGHTING.test(path));
+
 describe("the CLI does not load the markdown parser", () => {
   test("the recorder sees the parser in a process that loads it", async () => {
     const modules = await loadedModules([join(REPO, "tests/core/markdown/hostile-one.ts"), "0"]);
@@ -49,12 +55,14 @@ describe("the CLI does not load the markdown parser", () => {
     const modules = await loadedModules([MAIN, "--version"]);
     expect(modules).toContain(MAIN);
     expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
   });
 
   test("hacopa ticket list", async () => {
     const modules = await loadedModules([MAIN, "ticket", "list", "--project", fixture.name]);
     expect(modules).toContain(join(REPO, "src/cli/commands.ts"));
     expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
   });
 
   // In order, each against the state the one before it left.
@@ -76,5 +84,15 @@ describe("the CLI does not load the markdown parser", () => {
     const handler = line[0] === "page" ? "src/cli/pages.ts" : "src/cli/folders.ts";
     expect(modules).toContain(join(REPO, handler));
     expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
+  });
+});
+
+// Each command above also loads neither the Tree-sitter client nor web-tree-sitter.
+describe("the Tree-sitter client and web-tree-sitter", () => {
+  test("the recorder sees OpenTUI, which holds the client, in a process that loads the TUI's highlighter", async () => {
+    const modules = await loadedModules([join(REPO, "src/tui/highlighting.ts")]);
+    expect(modules).toContain(join(REPO, "src/tui/widgets/markdown/highlighter.ts"));
+    expect(modules.some((path) => path.includes("/node_modules/@opentui/core/"))).toBe(true);
   });
 });

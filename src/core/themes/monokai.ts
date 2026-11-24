@@ -17,4 +17,16 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   error: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   warning: "#fd971f", // orange
   success: "#a6e22e", // green
+  syntaxKeyword: "#fa5792", // pink (#f92672) lightened to meet the contrast check
+  syntaxString: "#e6db74", // yellow
+  syntaxEscape: "#ae81ff", // purple
+  syntaxComment: "#98947f", // comment (#75715e) lightened to meet the contrast check
+  syntaxNumber: "#ae81ff", // purple
+  syntaxFunction: "#a6e22e", // green
+  syntaxType: "#66d9ef", // blue
+  syntaxProperty: "#fd971f", // orange
+  syntaxOperator: "#fa5792", // pink (#f92672) lightened to meet the contrast check
+  syntaxPunctuation: "#f8f8f2", // foreground
+  syntaxHeading: "#fd971f", // orange
+  syntaxLink: "#66d9ef", // blue
 });

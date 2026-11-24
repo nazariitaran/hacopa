@@ -10,6 +10,7 @@ import {
   projectFolder,
   registryPath,
   settingsPath,
+  treeSitterFolder,
 } from "../../src/store/paths.ts";
 
 const id = Bun.randomUUIDv7();
@@ -69,6 +70,7 @@ describe("builders", () => {
     expect(registryPath(env)).toBe(`${home}/registry.json`);
     expect(settingsPath(env)).toBe(`${home}/settings.json`);
     expect(logFolder(env)).toBe(`${home}/logs`);
+    expect(treeSitterFolder(env)).toBe(`${home}/tree-sitter`);
     expect(projectFolder(id, env)).toBe(`${home}/projects/${id}`);
     expect(projectDatabasePath(id, env)).toBe(`${home}/projects/${id}/project.db`);
   });
@@ -80,6 +82,7 @@ describe("builders", () => {
       registryPath(),
       settingsPath(),
       logFolder(),
+      treeSitterFolder(),
       projectFolder(id),
       projectDatabasePath(id),
     ];

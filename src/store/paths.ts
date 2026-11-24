@@ -42,6 +42,11 @@ export function logFolder(env: Env = process.env): string {
   return inside(dataFolder(env), "logs");
 }
 
+/** Where the TUI's Tree-sitter client keeps what it writes: its data path is this folder. */
+export function treeSitterFolder(env: Env = process.env): string {
+  return inside(dataFolder(env), "tree-sitter");
+}
+
 export function projectFolder(id: string, env: Env = process.env): string {
   if (!isProjectId(id)) {
     throw new HacopaError("validation", "not a project id", { rule: "project-id" });

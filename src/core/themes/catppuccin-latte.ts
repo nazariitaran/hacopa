@@ -17,4 +17,16 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   error: "#d20f39", // red
   warning: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
   success: "#358524", // green (#40a02b) darkened to meet the contrast check
+  syntaxKeyword: "#8839ef", // mauve
+  syntaxString: "#358524", // green (#40a02b) darkened to meet the contrast check
+  syntaxEscape: "#e243b8", // pink (#ea76cb) darkened to meet the contrast check
+  syntaxComment: "#7c7f93", // overlay 2
+  syntaxNumber: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
+  syntaxFunction: "#1e66f5", // blue
+  syntaxType: "#a36715", // yellow (#df8e1d) darkened to meet the contrast check
+  syntaxProperty: "#637afd", // lavender (#7287fd) darkened to meet the contrast check
+  syntaxOperator: "#038ec4", // sky (#04a5e5) darkened to meet the contrast check
+  syntaxPunctuation: "#7c7f93", // overlay 2
+  syntaxHeading: "#d20f39", // red
+  syntaxLink: "#d1654d", // rosewater (#dc8a78) darkened to meet the contrast check
 });

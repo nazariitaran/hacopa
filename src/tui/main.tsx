@@ -23,11 +23,14 @@ import { EditingKeysProvider } from "./editing/field.tsx";
 import { userEditingFamily } from "./editing/keys.ts";
 import { SelectionClipboard } from "./editing/selection.tsx";
 import { ErrorBoundary } from "./error-boundary.tsx";
+import { appHighlighter } from "./highlighting.ts";
 import { RootFrame } from "./root-frame.tsx";
 import { AppSlotProvider, createAppSlot } from "./shell/app-slot.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
 import { createLookStore, LookProvider, rendererColours, startLook } from "./theme.tsx";
+import type { CodeHighlighter } from "./widgets/markdown/highlighter.ts";
+import { HighlighterProvider } from "./widgets/markdown/highlighter-context.tsx";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -142,6 +145,13 @@ async function closeClipboard(clipboard: AppClipboard | undefined): Promise<void
   } catch {}
 }
 
+/** Stops the Tree-sitter client when a code block started it; its own wait has a timeout. */
+async function closeHighlighter(highlighter: CodeHighlighter | undefined): Promise<void> {
+  try {
+    await highlighter?.dispose();
+  } catch {}
+}
+
 /**
  * Runs the TUI until it quits, is signalled or crashes; each way ends the process. A project that
  * cannot be looked up ends it before anything reaches the terminal.
@@ -168,6 +178,7 @@ export async function runTui(
   let ending: Ending | undefined;
   let exiting = false;
   let clipboard: AppClipboard | undefined;
+  let highlighter: CodeHighlighter | undefined;
   const slot = createAppSlot();
 
   function exit(final: Ending): never {
@@ -243,9 +254,11 @@ export async function runTui(
 
   renderer.closed.then(
     () =>
-      Promise.all([closeProject(slot.get()), closeClipboard(clipboard)]).then(() =>
-        exit(ending ?? QUIT),
-      ),
+      Promise.all([
+        closeProject(slot.get()),
+        closeClipboard(clipboard),
+        closeHighlighter(highlighter),
+      ]).then(() => exit(ending ?? QUIT)),
     (error: unknown) => {
       log.logError("tui.crash", error);
       exitWithoutRenderer(CRASH);
@@ -273,7 +286,10 @@ export async function runTui(
       clipboard,
     };
     const family = userEditingFamily(env);
+    const firstFrame = Promise.withResolvers<void>();
+    highlighter = appHighlighter(env, { ready: firstFrame.promise, log });
     active.once("frame", () => {
+      firstFrame.resolve();
       log.prune();
       openAppState(place, project, log).then(async (opened) => {
         if (ending !== undefined) return closeProject(opened);
@@ -290,8 +306,10 @@ export async function runTui(
             <AppSlotProvider slot={slot}>
               <CommandsProvider registry={registry} context={commandContext}>
                 <EditingKeysProvider family={family}>
-                  <SelectionClipboard />
-                  <RootFrame />
+                  <HighlighterProvider highlighter={highlighter}>
+                    <SelectionClipboard />
+                    <RootFrame />
+                  </HighlighterProvider>
                 </EditingKeysProvider>
                 {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
               </CommandsProvider>

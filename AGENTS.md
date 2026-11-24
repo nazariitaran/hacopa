@@ -35,7 +35,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order, dependencies, folders and pages to a JSON file of mode `0600`; run it with the build that made the database |
 | `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag, dependency, folder or page rules; takes a dump of format 1, made before folders and pages, as a project with none |
-| `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; outside `bun run check` |
+| `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; with `docs-code` the project starts on the Docs page, whose first page holds a TypeScript block, and the time to that block is shown too; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
 | `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `p` shows the markdown reader's pages in turn and back, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
@@ -120,6 +120,11 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
   read the app state when they run, never from a React closure. Stored content reaches the screen
   only through the widget kit. Nothing about the interface is written to disk, and nothing refreshes
   on its own: no polling, timer or file watcher.
+- Tree-sitter: the one client is `treeSitterClient()` in `src/tui/widgets/markdown/highlighter.ts`
+  (data path `treeSitterFolder()`, OpenTUI's worker named). Never call `getTreeSitterClient()`,
+  `addFiletypeParser()` or `addDefaultParsers()`, never ask for a filetype outside `CODE_FILETYPES`,
+  and never draw `<code>`: without a client it makes OpenTUI's default one, which writes to
+  `~/.local/share/opentui`.
 - After an OpenTUI bump, run `bun test tests/opentui` and update `docs/opentui-notes.md`.
 
 ## Where to read more

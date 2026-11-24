@@ -409,9 +409,13 @@ const keyListenersStayInCommands: Rule = {
 
 const WIDGET_KIT = "src/tui/widgets/";
 
-/** OpenTUI's text element and its inline nodes, and the kit's own line: each draws strings. */
+/**
+ * OpenTUI's text element and its inline nodes, its code element, and the kit's own line: each draws
+ * strings.
+ */
 const TEXT_ELEMENTS = new Set([
   "text",
+  "code",
   "span",
   "b",
   "strong",
@@ -764,12 +768,20 @@ describe("fixtures", () => {
       `src/tui/frame.tsx draws a raw <text>; ${rule}`,
       `src/tui/frame.tsx passes content to <markdown>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <b>; ${rule}`,
+      `src/tui/screens/board.tsx draws a raw <code>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-line>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-page-line>; ${rule}`,
-      `src/tui/screens/board.tsx passes content to <code>; ${rule}`,
       `src/tui/screens/quotes.tsx draws OpenTUI's <markdown>; ${markdown}`,
-      `src/tui/screens/quotes.tsx passes content to <code>; ${rule}`,
+      `src/tui/screens/quotes.tsx draws a raw <code>; ${rule}`,
       `src/tui/screens/quotes.tsx passes content to <markdown>; ${rule}`,
+    ]);
+  });
+
+  test("OpenTUI's code element outside the widget kit, with or without content", () => {
+    const rule =
+      "text reaches the screen through the widget kit in src/tui/widgets/, which strips escape sequences [text only in the widget kit]";
+    expect(checkAll(scanTree(join(FIXTURES, "code-outside-kit")))).toEqual([
+      `src/tui/docs/snippet.tsx draws a raw <code>; ${rule}`,
     ]);
   });
 

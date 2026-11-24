@@ -92,7 +92,7 @@ describe("each theme", () => {
 
 describe("the high-contrast themes", () => {
   for (const name of ["high-contrast-dark", "high-contrast-light"]) {
-    test(`${name}: text at least 7 and the other colours at least 4.5, on background, surface and selection`, () => {
+    test(`${name}: text at least 7 and the other colours at least 4.5, on background, surface and selection, and the syntax colours on surface`, () => {
       const theme = findTheme(name);
       if (theme === undefined) throw new Error(`no theme ${name}`);
       const low = measureContrast(theme)
@@ -146,7 +146,7 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text at 4.5 and the other colours at 3, each on background, surface and selection", () => {
+  test("measures text at 4.5 and the other colours at 3, each on background, surface and selection, and the syntax colours at 3 on surface", () => {
     const coloured = [
       "mutedText",
       "accent",
@@ -163,6 +163,9 @@ describe("the contrast check", () => {
     expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
       ...backgrounds.map((bg) => `text/${bg}>=4.5`),
       ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
+      ...COLOUR_TOKENS.filter((token) => token.startsWith("syntax")).map(
+        (fg) => `${fg}/surface>=3`,
+      ),
     ]);
   });
 

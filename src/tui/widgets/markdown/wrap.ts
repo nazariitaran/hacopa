@@ -1,6 +1,6 @@
 // Inline text wrapped at word boundaries by display width. Pure.
 import type { Inline } from "../../../core/markdown/segments.ts";
-import { graphemesOf, type Run, type RunStyle } from "./runs.ts";
+import { cells, graphemesOf, type Run, type RunStyle } from "./runs.ts";
 
 /** How a token draws inside a block whose text has `base`. */
 export function tokenStyle(token: Inline, base: RunStyle): RunStyle {
@@ -234,5 +234,23 @@ export function wrapChars(
 ): Run[][] {
   const wrapper = new Wrapper(Math.max(1, width), segment);
   wrapper.long(text.replace(/\t/g, "    "), style, 0);
+  return wrapper.end();
+}
+
+/**
+ * A line of stretches in their own styles, cut between graphemes at `width` cells, as `wrapChars()`
+ * cuts one; its text has no tab. Each run's column counts from the line's start.
+ */
+export function wrapPieces(
+  pieces: readonly { readonly text: string; readonly style: RunStyle }[],
+  width: number,
+  segment: string | undefined,
+): Run[][] {
+  const wrapper = new Wrapper(Math.max(1, width), segment);
+  let column = 0;
+  for (const piece of pieces) {
+    wrapper.long(piece.text, piece.style, column);
+    column += cells(piece.text);
+  }
   return wrapper.end();
 }

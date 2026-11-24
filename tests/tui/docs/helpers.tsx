@@ -8,6 +8,7 @@ import type { ProjectHandle } from "../../../src/service/projects.ts";
 import { setProjectSetting } from "../../../src/service/settings.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
+import type { CodeHighlighter } from "../../../src/tui/widgets/markdown/highlighter.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
@@ -82,7 +83,13 @@ export function stateDocs(app: AppStore): { folders: unknown; pages: unknown } {
 export async function mountDocs(
   mount: Mount,
   loaded: LoadedApp,
-  options: { width?: number; height?: number; screens?: ScreenSet; page?: "docs" | "none" } = {},
+  options: {
+    width?: number;
+    height?: number;
+    screens?: ScreenSet;
+    page?: "docs" | "none";
+    highlighter?: CodeHighlighter;
+  } = {},
 ) {
   const { app } = loaded;
   const clock = new ManualClock();
@@ -92,6 +99,7 @@ export async function mountDocs(
     followLook: true,
     renderer: { clock, width: options.width ?? 100, height: options.height ?? 30 },
     ...(options.screens === undefined ? {} : { screens: options.screens }),
+    ...(options.highlighter === undefined ? {} : { highlighter: options.highlighter }),
   });
   const { setup } = harness;
   // The command layers register in an effect; the next frame has them.

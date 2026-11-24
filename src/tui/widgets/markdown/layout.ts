@@ -1,6 +1,7 @@
 // A parsed page and a width give the page's lines of runs. Pure: no OpenTUI or React.
 import type { Icons } from "../../../core/icons.ts";
 import type {
+  CodeBlock,
   MarkdownNode,
   PageBlock,
   PageNode,
@@ -8,6 +9,8 @@ import type {
   TextBlock,
 } from "../../../core/markdown/segments.ts";
 import { sanitize } from "../../../core/sanitize.ts";
+import { type CodeFiletype, codeFiletype, type SyntaxSpan } from "../../../core/syntax.ts";
+import type { ColourToken } from "../../../core/themes/tokens.ts";
 import {
   type BlockViews,
   cutRuns,
@@ -26,7 +29,20 @@ import {
 } from "./runs.ts";
 import { tableLines } from "./table.ts";
 import { BLOCK_VIEWS, MARKDOWN_STOPS } from "./views.ts";
-import { wrapChars, wrapTokens } from "./wrap.ts";
+import { wrapChars, wrapPieces, wrapTokens } from "./wrap.ts";
+
+/**
+ * The colours of a code block's text, or none while it has none: the block draws plain. It is
+ * asked only for a fence in a grammar hacopa highlights, with the block's text as `codeText()`
+ * gives it.
+ */
+export type CodeColours = (
+  filetype: CodeFiletype,
+  text: string,
+) => readonly SyntaxSpan[] | undefined;
+
+/** A longer code block draws plain: the highlighter is not asked for it. */
+export const MOST_HIGHLIGHTED_CHARS = 100_000;
 
 export interface LayoutOptions {
   readonly width: number;
@@ -41,6 +57,8 @@ export interface LayoutOptions {
   readonly readOnly?: boolean;
   /** A page line as written, 0-based; a one-line block with no view draws its own. */
   readonly sourceLine?: (line: number) => string;
+  /** No code block is coloured unless given. */
+  readonly code?: CodeColours;
 }
 
 const TEXT: RunStyle = { fg: "text" };
@@ -50,6 +68,65 @@ const BAR: RunStyle = { fg: "mutedText" };
 const RULE: RunStyle = { fg: "border" };
 const CODE: RunStyle = { fg: "text", bg: "surface" };
 const CODE_LABEL: RunStyle = { fg: "mutedText", bg: "surface" };
+/** One style object per token, so the wrapper joins neighbouring runs of one colour. */
+const CODE_STYLES = new Map<ColourToken, RunStyle>();
+
+function codeStyle(token: ColourToken): RunStyle {
+  let style = CODE_STYLES.get(token);
+  if (style === undefined) {
+    style = { fg: token, bg: "surface" };
+    CODE_STYLES.set(token, style);
+  }
+  return style;
+}
+
+/** A code block's lines as drawn and as the highlighter is given them: tabs made 4 spaces. */
+export function codeLines(block: CodeBlock): string[] {
+  return block.lines.map((line) => line.replace(/\t/g, "    "));
+}
+
+/** A code block's text as the highlighter is given it. */
+export function codeText(block: CodeBlock): string {
+  return codeLines(block).join("\n");
+}
+
+/** The colours of a fenced block in a grammar hacopa highlights, once they came. */
+function blockColours(block: CodeBlock, code: CodeColours | undefined) {
+  if (code === undefined || !block.fenced) return undefined;
+  const filetype = codeFiletype(block.lang);
+  if (filetype === undefined) return undefined;
+  const text = codeText(block);
+  return text.length > MOST_HIGHLIGHTED_CHARS ? undefined : code(filetype, text);
+}
+
+/** A line of code cut into stretches by the spans; `next` is the first span not yet passed. */
+function linePieces(
+  line: string,
+  start: number,
+  spans: readonly SyntaxSpan[],
+  next: { at: number },
+): { text: string; style: RunStyle }[] {
+  const end = start + line.length;
+  const pieces: { text: string; style: RunStyle }[] = [];
+  let at = start;
+  while (next.at < spans.length) {
+    const span = spans[next.at];
+    if (span === undefined || span.start >= end) break;
+    if (span.end <= at) {
+      next.at++;
+      continue;
+    }
+    const from = Math.max(at, span.start);
+    const to = Math.min(end, span.end);
+    if (from > at) pieces.push({ text: line.slice(at - start, from - start), style: CODE });
+    pieces.push({ text: line.slice(from - start, to - start), style: codeStyle(span.token) });
+    at = to;
+    if (span.end <= end) next.at++;
+    else break;
+  }
+  if (at < end) pieces.push({ text: line.slice(at - start), style: CODE });
+  return pieces;
+}
 const CHECKED: RunStyle = { fg: "accent" };
 const BULLETS = ["•", "◦", "▪"];
 const BAR_TEXT = "│ ";
@@ -125,6 +202,7 @@ interface Out {
   readonly stops: Stop[];
   readonly hooks: MarkdownStops;
   readonly context: ViewContext;
+  readonly code: CodeColours | undefined;
 }
 
 /** One markdown block's lines, after the lead its list depth and quote level give. */
@@ -167,8 +245,18 @@ function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): 
         const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true);
         out.push({ runs: [...before, ...pad, ...padRuns(label, room - padding, CODE)] });
       }
-      for (const [part, line] of block.lines.entries()) {
-        for (const runs of wrapChars(line, CODE, inner, `${key}:${part}`)) {
+      const spans = blockColours(block, into.code);
+      const lines = spans === undefined ? block.lines : codeLines(block);
+      const next = { at: 0 };
+      let start = 0;
+      for (const [part, line] of lines.entries()) {
+        const segment = `${key}:${part}`;
+        const wrapped =
+          spans === undefined
+            ? wrapChars(line, CODE, inner, segment)
+            : wrapPieces(linePieces(line, start, spans, next), inner, segment);
+        start += line.length + 1;
+        for (const runs of wrapped) {
           out.push({ runs: [...before, ...pad, ...padRuns(runs, room - padding, CODE)] });
         }
       }
@@ -213,8 +301,13 @@ function apart(previous: PageBlock, block: PageBlock, frames: readonly Frame[]):
 }
 
 /** A run of markdown: a blank line between blocks, none between two items of one list. */
-function markdownLaid(node: MarkdownNode, context: ViewContext, hooks: MarkdownStops): Laid {
-  const into: Out = { lines: [], stops: [], hooks, context };
+function markdownLaid(
+  node: MarkdownNode,
+  context: ViewContext,
+  hooks: MarkdownStops,
+  code: CodeColours | undefined,
+): Laid {
+  const into: Out = { lines: [], stops: [], hooks, context, code };
   const frames: Frame[] = [];
   let previous: PageBlock | undefined;
   for (const [index, block] of node.blocks.entries()) {
@@ -235,8 +328,9 @@ function nodeLaid(
   context: ViewContext,
   views: BlockViews,
   hooks: MarkdownStops,
+  code: CodeColours | undefined,
 ): Laid {
-  if (node.kind === "markdown") return markdownLaid(node, context, hooks);
+  if (node.kind === "markdown") return markdownLaid(node, context, hooks, code);
   const view = views[node.name];
   if (view !== undefined) return view.layout(node, context);
   if (node.kind === "container") return context.nodes(node.children, context.width);
@@ -253,11 +347,12 @@ function nodesLaid(
   context: ViewContext,
   views: BlockViews,
   hooks: MarkdownStops,
+  code: CodeColours | undefined,
 ): Laid {
   const lines: PageLine[] = [];
   const stops: Stop[] = [];
   for (const node of nodes) {
-    const laid = nodeLaid(node, context, views, hooks);
+    const laid = nodeLaid(node, context, views, hooks, code);
     if (laid.lines.length === 0) continue;
     if (lines.length > 0) lines.push({ runs: [] });
     const at = lines.length;
@@ -282,8 +377,8 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     data,
     readOnly: options.readOnly === true,
     nodes: (nodes, nodesWidth) =>
-      nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), views, hooks),
+      nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), views, hooks, options.code),
     sourceLine,
   });
-  return { width, ...nodesLaid(page.nodes, contextAt(width), views, hooks) };
+  return { width, ...nodesLaid(page.nodes, contextAt(width), views, hooks, options.code) };
 }

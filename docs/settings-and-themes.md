@@ -39,7 +39,14 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   with a comment naming the original.
 - `checkContrast(theme)` (`contrast.ts`) measures each pair in `CONTRAST_PAIRS` on the background,
   the surface and the selection, since the widgets draw the cursor row on `selection` with focus and
-  on `surface` without.
+  on `surface` without. The `syntax*` tokens colour code blocks, which are drawn on `surface` only,
+  so they are measured there alone.
+- The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
+  functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
+  markdown's headings and links. A theme from a published palette takes them from its syntax colours
+  where it has them (Primer's `prettylights-syntax-*`), else from the palette's usual editor roles.
+  Every capture name of the bundled grammars reaches a token through `CAPTURE_TOKENS` in
+  `src/core/syntax.ts`, its own entry or its parent's; a new capture name or token goes there.
 - The widget gallery's frame in every theme is snapshotted (`gallery-themes.test.tsx`); a change to
   the gallery or a theme changes it, and `bun test --update-snapshots` writes the new one, which a
   person reviews.

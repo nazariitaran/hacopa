@@ -21,6 +21,16 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `registry.json` and `settings.json` are replaced with `writeFileAtomically` in
   `src/store/atomic-file.ts`: a temporary file in the same folder, then a rename.
 
+## The data folder
+
+- Every path in it comes from a builder in `src/store/paths.ts`, which refuses one that leaves it.
+- `tree-sitter/` (`treeSitterFolder()`) is the data path of the TUI's Tree-sitter client, which the
+  TUI reaches through `src/service/tree-sitter.ts`. The client puts its own `tree-sitter/` in its
+  data path, so what it creates is `tree-sitter/tree-sitter/languages` and
+  `tree-sitter/tree-sitter/queries`, both empty: it reads the bundled grammars where OpenTUI keeps
+  them. Giving it the folder itself keeps all it writes there whatever it adds later. OpenTUI's own
+  default, `~/.local/share/opentui`, is never used.
+
 ## Writes and concurrency
 
 - Every write goes through `writeTransaction` in `src/store/sqlite/database.ts`, which starts with
