@@ -39,6 +39,8 @@ export class Node {
   page: string | null = null;
   /** a wiki link to a ticket: its id */
   ticket: number | null = null;
+  /** a wiki link with text of its own, after a `|` */
+  label = false;
   /** a text node holding delimiter or bracket characters: never merged into */
   delim = false;
   parent: Node | null = null;
@@ -570,6 +572,7 @@ export class InlineParser {
         const ticket = TICKET_TARGET.test(target) ? Number(target.slice(1)) : 0;
         if (isTicketId(ticket)) link.ticket = ticket;
         else link.page = target;
+        link.label = bar >= 0;
         append(link, new Node("text", shown));
         append(this.root, link);
         this.pos = j + 2;

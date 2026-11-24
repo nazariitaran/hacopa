@@ -72,13 +72,14 @@ left over are the title.
 | Image | `![alt *x*](p.png)` | one token: the alt text, `image` = src (no picture) |
 | Raw inline HTML | `<span>` | plain text, as written |
 | Hard break, soft break | two spaces or `\` at a line end; a newline | `"\n"`; `" "` |
-| Wiki link to a page | `[[Page]]`, `[[Page\|text]]` | `page`: the name; the text shown is the name or `text` |
-| Wiki link to a ticket | `[[#12]]`, `[[#12\|text]]` | `ticket`: the id; the text shown is `#12` or `text` |
+| Wiki link to a page | `[[Page]]`, `[[Page\|text]]` | `page`: the name; the text shown is the name or `text`, with `label` |
+| Wiki link to a ticket | `[[#12]]`, `[[#12\|text]]` | `ticket`: the id; the text shown is the target as written or `text`, with `label` |
 
 - What lies between `[[` and `]]` holds at most 1,024 characters, no newline and no `[`. The target
   and the text are trimmed once escape sequences are stripped; when either is blank the link is text.
   A target of `#` and a valid ticket id links the ticket; any other target is a page name, so
-  `[[#x]]` names a page that cannot exist. A bare `#12` is text.
+  `[[#x]]` names a page that cannot exist. A bare `#12` is text. Each wiki link is a token of its
+  own: two side by side are never merged.
 - A wiki link is a link: inside a standard link's text it leaves that link as text, as a link inside
   a link does in CommonMark. An autolink inside a link's text is nested in it, as commonmark.js and
   micromark do.

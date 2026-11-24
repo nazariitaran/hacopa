@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { AppStore, PageBody, PageSave, ProjectState } from "../state/app-state.ts";
 import type { ReaderData } from "../widgets/markdown/runs.ts";
+import { readerLinks } from "./reader-links.ts";
 
 declare module "../widgets/markdown/runs.ts" {
   /** What a page's reader hands its block views and stops. */
@@ -34,6 +35,7 @@ export function usePageData(app: AppStore, project: ProjectState, pageId: number
       body,
       save: (text: string | null) => app.actions.savePageBody(pageId, text, body()?.etag ?? ""),
       tick: (taskLine: number) => app.actions.tickTask(pageId, taskLine, body()?.etag ?? ""),
+      ...readerLinks(app),
     };
   }, [app, project, pageId]);
 }

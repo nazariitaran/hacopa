@@ -1,7 +1,7 @@
 // A GFM table on lines: one line a row, each cell cut with `…` to its column. Pure.
 import type { Cell, TableBlock } from "../../../core/markdown/segments.ts";
 import { cutRuns, padRuns, type Run, type RunStyle, runsWidth } from "./runs.ts";
-import { tokenStyle } from "./wrap.ts";
+import { type TokenLooks, tokenStyle } from "./wrap.ts";
 
 const BORDER: RunStyle = { fg: "border" };
 const PLAIN: RunStyle = { fg: "text" };
@@ -9,15 +9,26 @@ const HEADER: RunStyle = { fg: "text", bold: true };
 const SEPARATOR = " │ ";
 const SEPARATOR_CELLS = 3;
 
+/** What a header cell's text is drawn on, in a block whose text has `base`. */
+export function headerBase(base: RunStyle): RunStyle {
+  return { ...base, ...HEADER, fg: base.fg };
+}
+
 /** The cell's text on one line: its tokens as runs, line breaks as spaces. */
-function cellRuns(cell: Cell | undefined, base: RunStyle, segment: string): Run[] {
+function cellRuns(
+  cell: Cell | undefined,
+  base: RunStyle,
+  segment: string,
+  looks: TokenLooks | undefined,
+): Run[] {
   const runs: Run[] = [];
   let column = 0;
   for (const token of cell?.tokens ?? []) {
     const text = token.text.replace(/[\n\t]/g, " ");
-    if (text.length > 0) {
-      runs.push({ text, style: tokenStyle(token, base), segment, column });
-    }
+    const look = looks?.get(token);
+    const style = look?.style ?? tokenStyle(token, base);
+    if (text.length > 0) runs.push({ text, style, segment, column });
+    if (look?.after !== undefined) runs.push({ text: look.after, style });
     column += Bun.stringWidth(token.text);
   }
   return runs;
@@ -50,8 +61,9 @@ function aligned(
   runs: Run[],
   width: number,
   align: "left" | "center" | "right" | undefined,
+  base: RunStyle,
 ): Run[] {
-  const shown = cutRuns(runs, width, true);
+  const shown = cutRuns(runs, width, true, base);
   const gap = Math.max(0, width - runsWidth(shown));
   if (gap === 0) return shown;
   const pad = (cells: number): Run[] =>
@@ -67,16 +79,24 @@ function aligned(
 /**
  * The table's lines at `width` cells: the header in bold, a rule under it, then a line a row. `key`
  * is the block's segment key prefix: a cell's segment is `<key>:<row>.<column>`, the header row 0.
+ * `looks` gives tokens drawn in place of `tokenStyle()`, with what they add.
  */
-export function tableLines(table: TableBlock, base: RunStyle, width: number, key: string): Run[][] {
+export function tableLines(
+  table: TableBlock,
+  base: RunStyle,
+  width: number,
+  key: string,
+  looks?: TokenLooks,
+): Run[][] {
   const rows = [table.header, ...table.rows];
   let columns = table.header.length;
   for (const row of table.rows) columns = Math.max(columns, row.length);
   const fits = Math.max(1, Math.floor((width + SEPARATOR_CELLS) / (1 + SEPARATOR_CELLS)));
   const count = Math.min(columns, fits);
+  const header = headerBase(base);
   const runs = rows.map((row, r) =>
     Array.from({ length: count }, (_, c) =>
-      cellRuns(row[c], r === 0 ? { ...base, ...HEADER, fg: base.fg } : base, `${key}:${r}.${c}`),
+      cellRuns(row[c], r === 0 ? header : base, `${key}:${r}.${c}`, looks),
     ),
   );
   const natural = Array.from({ length: count }, () => 0);
@@ -84,17 +104,17 @@ export function tableLines(table: TableBlock, base: RunStyle, width: number, key
     for (const [c, cell] of row.entries()) natural[c] = Math.max(natural[c] ?? 0, runsWidth(cell));
   }
   const widths = columnWidths(natural, width);
-  const line = (cellsOf: Run[][]): Run[] => {
+  const line = (cellsOf: Run[][], style: RunStyle): Run[] => {
     const out: Run[] = [];
     for (const [c, cells] of widths.entries()) {
       if (c > 0) out.push({ text: SEPARATOR, style: BORDER });
-      out.push(...aligned(cellsOf[c] ?? [], cells, table.align[c]));
+      out.push(...aligned(cellsOf[c] ?? [], cells, table.align[c], style));
     }
     return out;
   };
   const rule: Run[] = [
     { text: widths.map((cells) => "─".repeat(cells)).join("─┼─"), style: BORDER },
   ];
-  const [header = [], ...body] = runs;
-  return [line(header), rule, ...body.map(line)];
+  const [head = [], ...body] = runs;
+  return [line(head, header), rule, ...body.map((row) => line(row, base))];
 }

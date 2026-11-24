@@ -337,6 +337,23 @@ describe("wiki links", () => {
     expect(tokens("[[#12|the parser]] first")).toBe("{ticket=12|the parser} first");
   });
 
+  test("a link with a | has a label, even one that reads as its target", () => {
+    const [segment] = segmentsOf(parsePage("[[#12|#12]] [[#012]] [[A|b]] [[A]]"));
+    const links = (segment?.tokens ?? []).filter((token) => token.text.trim() !== "");
+    expect(links).toEqual([
+      { text: "#12", ticket: 12, label: true },
+      { text: "#012", ticket: 12 },
+      { text: "b", page: "A", label: true },
+      { text: "A", page: "A" },
+    ]);
+  });
+
+  test("wiki links side by side are tokens of their own", () => {
+    expect(tokens("[[Old]][[Old]] [[#12]][[#12]]")).toBe(
+      "{page=Old|Old}{page=Old|Old} {ticket=12|#12}{ticket=12|#12}",
+    );
+  });
+
   test("a # target that is no ticket id is a page name", () => {
     expect(tokens("[[#0]] [[#x1]] [[#99999999999999999999]]")).toBe(
       "{page=#0|#0} {page=#x1|#x1} {page=#99999999999999999999|#99999999999999999999}",
@@ -356,7 +373,7 @@ describe("wiki links", () => {
   test("between [[ and ]] up to 1,024 characters make a link, and 1,025 are text", () => {
     const at = (n: number) => `[[${"a".repeat(n - 2)}|b]]`;
     expect(segmentsOf(parsePage(at(1024)))[0]?.tokens).toEqual([
-      { text: "b", page: "a".repeat(1022) },
+      { text: "b", page: "a".repeat(1022), label: true },
     ]);
     expect(segmentsOf(parsePage(at(1025)))[0]?.tokens).toEqual([{ text: at(1025) }]);
   });

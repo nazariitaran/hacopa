@@ -3,6 +3,7 @@
 import type { Icons } from "../../../core/icons.ts";
 import type {
   ContainerNode,
+  Inline,
   OneLineNode,
   PageNode,
   TextBlock,
@@ -57,7 +58,39 @@ export interface Stop {
   /** The columns it covers on each of its lines, `to` excluded. */
   readonly from: number;
   readonly to: number;
+  /**
+   * The columns it covers on each line from its first, for a stop whose columns differ from line to
+   * line, as a link that wraps; `from` and `to` then span them all.
+   */
+  readonly spans?: readonly StopSpan[];
   readonly actions: StopActions;
+}
+
+export interface StopSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The columns a stop covers on a page line it holds. */
+export function stopColumns(stop: Stop, line: number): StopSpan {
+  return stop.spans?.[line - stop.line] ?? stop;
+}
+
+/**
+ * The stop moved right by `shift(line)` cells, `line` counted as the stop's are: a stop with spans
+ * moves each of its lines by its own shift, any other by its first line's.
+ */
+export function shiftedStop(stop: Stop, shift: (line: number) => number): Stop {
+  const by = shift(stop.line);
+  const moved = { ...stop, from: stop.from + by, to: stop.to + by };
+  if (stop.spans === undefined) return moved;
+  const spans = stop.spans.map((span, index) => {
+    const each = shift(stop.line + index);
+    return { from: span.from + each, to: span.to + each };
+  });
+  const from = Math.min(...spans.map((span) => span.from));
+  const to = Math.max(...spans.map((span) => span.to));
+  return { ...moved, from, to, spans };
 }
 
 /** A stretch of the page: its lines, and its stops with lines counted from its first. */
@@ -120,6 +153,21 @@ export interface TaskItem {
 export interface MarkdownStops {
   /** A task item's stop covers its box and its text. */
   readonly task?: (item: TaskItem, context: ViewContext) => StopActions | undefined;
+  /**
+   * A wiki link, `[[Name]]` or `[[#12]]`, as an inline token with `page` or `ticket`: how it draws,
+   * and its stop, which covers its text on every line it wraps to. None draws it in `accent`, with
+   * no stop.
+   */
+  readonly link?: (link: Inline, context: ViewContext) => LinkLook | undefined;
+}
+
+/** How a wiki link draws: its colour, what follows its own text as part of it, and its stop. */
+export interface LinkLook {
+  readonly fg: ColourToken;
+  /** One line of text drawn after the link's own, such as a ticket's title; it has no segment. */
+  readonly after?: string;
+  /** None for no stop. */
+  readonly actions?: StopActions;
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -166,13 +214,22 @@ export function segmentAt(
   return undefined;
 }
 
-/** The runs cut to `width` cells, never inside a grapheme; with `ellipsis`, the last cell is `…`. */
-export function cutRuns(runs: readonly Run[], width: number, ellipsis = false): Run[] {
+/**
+ * The runs cut to `width` cells, never inside a grapheme; with `ellipsis`, the last cell is `…`, in
+ * the style of the run it cuts when some of that run shows, else in `plain`, so the `…` never
+ * extends a run, such as a link, that ended before the cut.
+ */
+export function cutRuns(
+  runs: readonly Run[],
+  width: number,
+  ellipsis = false,
+  plain: RunStyle = { fg: "text" },
+): Run[] {
   if (runsWidth(runs) <= width) return [...runs];
   const room = ellipsis ? width - 1 : width;
   const out: Run[] = [];
   let used = 0;
-  let last: RunStyle | undefined;
+  let cut: RunStyle | undefined;
   for (const run of runs) {
     const free = room - used;
     if (free <= 0) break;
@@ -180,7 +237,6 @@ export function cutRuns(runs: readonly Run[], width: number, ellipsis = false): 
     if (width <= free) {
       out.push(run);
       used += width;
-      last = run.style;
       continue;
     }
     let kept = "";
@@ -190,9 +246,11 @@ export function cutRuns(runs: readonly Run[], width: number, ellipsis = false): 
       kept += grapheme.text;
       keptCells += grapheme.cells;
     }
-    if (kept.length > 0) out.push({ ...run, text: kept });
+    if (kept.length > 0) {
+      out.push({ ...run, text: kept });
+      cut = run.style;
+    }
     used += keptCells;
-    last = run.style;
     break;
   }
   if (ellipsis && width > 0) {
@@ -204,9 +262,9 @@ export function cutRuns(runs: readonly Run[], width: number, ellipsis = false): 
         break;
       }
       out.pop();
+      if (end.style === cut) cut = undefined;
     }
-    const style = last ?? runs[0]?.style ?? { fg: "text" };
-    out.push({ text: "…", style });
+    out.push({ text: "…", style: cut ?? plain });
   }
   return out;
 }
@@ -261,10 +319,9 @@ export function prefixed(laid: Laid, first: readonly Run[], rest: readonly Run[]
   const lines = laid.lines.map((line, index) => ({
     runs: [...(index === 0 ? first : rest), ...line.runs],
   }));
-  const stops = laid.stops.map((stop) => {
-    const shift = stop.line === 0 ? firstWidth : restWidth;
-    return { ...stop, from: stop.from + shift, to: stop.to + shift };
-  });
+  const stops = laid.stops.map((stop) =>
+    shiftedStop(stop, (line) => (line === 0 ? firstWidth : restWidth)),
+  );
   return { lines, stops };
 }
 

@@ -5,15 +5,16 @@ import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
 import type { CodeHighlighter, CodeRequest } from "./highlighter.ts";
 import { type LayoutOptions, layoutPage } from "./layout.ts";
-import type {
-  BlockViews,
-  MarkdownStops,
-  PageLayout,
-  PageLine,
-  ReaderData,
-  Stop,
-  StopAction,
-  ViewState,
+import {
+  type BlockViews,
+  type MarkdownStops,
+  type PageLayout,
+  type PageLine,
+  type ReaderData,
+  type Stop,
+  type StopAction,
+  stopColumns,
+  type ViewState,
 } from "./runs.ts";
 
 /** A line of the reader on screen, which the model fills. */
@@ -217,7 +218,8 @@ export class ReaderModel {
     if (laid === undefined || line === undefined) return undefined;
     const stop = this.focusedStop(laid);
     if (stop !== undefined && index >= stop.line && index < stop.line + stop.height) {
-      return { index, line, highlight: { from: stop.from, to: stop.to } };
+      const { from, to } = stopColumns(stop, index);
+      return { index, line, highlight: { from, to } };
     }
     return { index, line };
   }
@@ -312,13 +314,12 @@ export class ReaderModel {
     if (laid === undefined || row < 0 || column < 0 || column >= this.width) return false;
     if (this.height > 0 && row >= this.height) return false;
     const line = this.top + row;
-    const stop = laid.stops.find(
-      (each) =>
-        line >= each.line &&
-        line < each.line + each.height &&
-        column >= each.from &&
-        column < each.to,
-    );
+    // A stop inside another, as a link in a task item, comes after it and takes the click.
+    const stop = laid.stops.findLast((each) => {
+      if (line < each.line || line >= each.line + each.height) return false;
+      const { from, to } = stopColumns(each, line);
+      return column >= from && column < to;
+    });
     if (stop === undefined) return false;
     this.focusStop(stop);
     const click = stop.actions.click;

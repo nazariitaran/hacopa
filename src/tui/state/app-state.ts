@@ -3,6 +3,7 @@ import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
+import { sameName } from "../../core/names.ts";
 import {
   type PageDeletion,
   type PageRecord,
@@ -41,6 +42,7 @@ import {
   getPage,
   listPages,
   movePage,
+  readAllPages,
   renamePage,
   writePageBody,
 } from "../../service/pages.ts";
@@ -81,6 +83,7 @@ import {
   revealing,
   shownRow,
 } from "./docs.ts";
+import { brokenLinks } from "./page-links.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
 import {
@@ -445,6 +448,12 @@ function deletedPagesNotice(names: readonly string[]): string {
   return names.length === 1
     ? `page "${names[0]}" was deleted`
     : `${names.length} pages were deleted`;
+}
+
+function brokenLinksNotice(count: number): string {
+  return count === 1
+    ? "page renamed; 1 link points nowhere"
+    : `page renamed; ${count} links point nowhere`;
 }
 
 function folderDeletionNotice(deletion: FolderDeletion): string {
@@ -1335,11 +1344,32 @@ export function createAppStore(options: {
         (_, folder) => ({ select: { kind: "folder", id: folder.id } }),
       );
     },
-    renamePage(id, name) {
-      return docsNaming(
-        (handle) => renamePage(handle, id, name),
-        (_, page) => ({ body: bodyOf(page) }),
+    async renamePage(id, name) {
+      let failure: { error: unknown; handle: ProjectHandle } | undefined;
+      const refused = await docsNaming(
+        async (handle) => {
+          // The name the store holds now, which a rename elsewhere may have changed.
+          const before = (await getPage(handle, id)).name;
+          const page = await renamePage(handle, id, name);
+          let broken = 0;
+          // The rename has been written: a count that fails only loses its notice.
+          try {
+            if (!sameName(before, page.name)) {
+              broken = brokenLinks(await readAllPages(handle), before);
+            }
+          } catch (error) {
+            failure = { error, handle };
+          }
+          return { page, broken };
+        },
+        (_, { page, broken }) => ({
+          body: bodyOf(page),
+          ...(broken === 0 ? {} : { notice: brokenLinksNotice(broken) }),
+        }),
       );
+      // A refused rename has been reported already, and its failure may be the count's own.
+      if (failure !== undefined && refused === undefined) fail(failure.error, failure.handle);
+      return refused;
     },
     renameFolder(id, name) {
       return docsNaming((handle) => renameFolder(handle, id, name));

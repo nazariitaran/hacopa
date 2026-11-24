@@ -1,4 +1,5 @@
 import { LAYOUT_VIEWS } from "./layout-blocks.ts";
+import { linkLook } from "./links.ts";
 import type { BlockViews, MarkdownStops } from "./runs.ts";
 import { taskStop } from "./tasks.ts";
 
@@ -9,4 +10,4 @@ import { taskStop } from "./tasks.ts";
 export const BLOCK_VIEWS: BlockViews = { ...LAYOUT_VIEWS };
 
 /** The stops on the markdown the layout draws itself, one hook a kind; with none, no stop. */
-export const MARKDOWN_STOPS: MarkdownStops = { task: taskStop };
+export const MARKDOWN_STOPS: MarkdownStops = { task: taskStop, link: linkLook };

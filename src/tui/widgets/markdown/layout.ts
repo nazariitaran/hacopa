@@ -2,6 +2,7 @@
 import type { Icons } from "../../../core/icons.ts";
 import type {
   CodeBlock,
+  Inline,
   MarkdownNode,
   PageBlock,
   PageNode,
@@ -13,6 +14,7 @@ import { type CodeFiletype, codeFiletype, type SyntaxSpan } from "../../../core/
 import type { ColourToken } from "../../../core/themes/tokens.ts";
 import {
   type BlockViews,
+  cells,
   cutRuns,
   type Laid,
   type MarkdownStops,
@@ -24,12 +26,14 @@ import {
   type RunStyle,
   runsWidth,
   type Stop,
+  type StopActions,
+  type StopSpan,
   type ViewContext,
   type ViewState,
 } from "./runs.ts";
-import { tableLines } from "./table.ts";
+import { headerBase, tableLines } from "./table.ts";
 import { BLOCK_VIEWS, MARKDOWN_STOPS } from "./views.ts";
-import { wrapChars, wrapPieces, wrapTokens } from "./wrap.ts";
+import { type TokenLooks, tokenStyle, wrapChars, wrapPieces, wrapTokens } from "./wrap.ts";
 
 /**
  * The colours of a code block's text, or none while it has none: the block draws plain. It is
@@ -214,11 +218,17 @@ function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): 
   const base = block.quote > 0 ? MUTED : TEXT;
   switch (block.kind) {
     case "heading":
-      withLead(wrapTokens(block.tokens, HEADING, room, `${key}:0`), before, before, out);
+    case "paragraph": {
+      const style = block.kind === "heading" ? HEADING : base;
+      const links = holdsLink(block.tokens)
+        ? linkPlan([{ tokens: block.tokens, base: style, key }], into)
+        : undefined;
+      const text = wrapTokens(block.tokens, style, room, `${key}:0`, links?.looks);
+      const first = out.length;
+      withLead(text, before, before, out);
+      linkStops(text, links, first, runsWidth(before), into);
       return;
-    case "paragraph":
-      withLead(wrapTokens(block.tokens, base, room, `${key}:0`), before, before, out);
-      return;
+    }
     case "item": {
       const mark = itemMark(block, icons);
       const markCells = Math.min(runsWidth(mark), Math.max(0, room - 1));
@@ -229,11 +239,15 @@ function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): 
         cells: markCells,
         ordered: block.ordered === true,
       };
-      const text = wrapTokens(block.tokens, base, room - markCells, `${key}:0`);
+      const links = holdsLink(block.tokens)
+        ? linkPlan([{ tokens: block.tokens, base, key }], into)
+        : undefined;
+      const text = wrapTokens(block.tokens, base, room - markCells, `${key}:0`, links?.looks);
       const hang: Run[] = markCells > 0 ? [{ text: " ".repeat(markCells), style: TEXT }] : [];
       const first = out.length;
       withLead(text, [...before, ...shownMark], [...before, ...hang], out);
       taskStop(block, `${key}:task`, first, runsWidth(before), into);
+      linkStops(text, links, first, runsWidth(before) + markCells, into);
       return;
     }
     case "code": {
@@ -270,9 +284,27 @@ function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): 
     case "hr":
       out.push({ runs: [...before, { text: "─".repeat(room), style: RULE }] });
       return;
-    case "table":
-      withLead(tableLines(block, base, room, key), before, before, out);
+    case "table": {
+      const rows = [block.header, ...block.rows];
+      const linked = rows.some((row) => row.some((cell) => holdsLink(cell.tokens)));
+      const links = linked
+        ? linkPlan(
+            rows.flatMap((row, r) =>
+              row.map((cell, c) => ({
+                tokens: cell.tokens,
+                base: r === 0 ? headerBase(base) : base,
+                key: `${key}:${r}.${c}`,
+              })),
+            ),
+            into,
+          )
+        : undefined;
+      const text = tableLines(block, base, room, key, links?.looks);
+      const first = out.length;
+      withLead(text, before, before, out);
+      linkStops(text, links, first, runsWidth(before), into);
       return;
+    }
   }
 }
 
@@ -287,6 +319,101 @@ function taskStop(block: TextBlock, key: string, first: number, from: number, in
     to = Math.max(to, runsWidth(into.lines[line]?.runs ?? []));
   }
   into.stops.push({ key, line: first, height: into.lines.length - first, from, to, actions });
+}
+
+/** How a block's wiki links draw, and the stop each style stands for. */
+interface LinkPlan {
+  readonly looks: TokenLooks;
+  /** None when no link has a stop. */
+  readonly stops:
+    | ReadonlyMap<RunStyle, { readonly key: string; readonly actions: StopActions }>
+    | undefined;
+}
+
+function holdsLink(tokens: readonly Inline[]): boolean {
+  for (const token of tokens) {
+    if (token.page !== undefined || token.ticket !== undefined) return true;
+  }
+  return false;
+}
+
+/**
+ * The looks the link hook gives the wiki links among the tokens, each in a style of its own so its
+ * runs can be found after wrapping; none when there is no hook or no link.
+ */
+function linkPlan(
+  groups: readonly { tokens: readonly Inline[]; base: RunStyle; key: string }[],
+  into: Out,
+): LinkPlan | undefined {
+  const hook = into.hooks.link;
+  if (hook === undefined) return undefined;
+  let looks: Map<Inline, { style: RunStyle; after?: string }> | undefined;
+  let stops: Map<RunStyle, { key: string; actions: StopActions }> | undefined;
+  for (const { tokens, base, key } of groups) {
+    for (const [index, token] of tokens.entries()) {
+      if (token.page === undefined && token.ticket === undefined) continue;
+      const look = hook(token, into.context);
+      if (look === undefined) continue;
+      const style: RunStyle = { ...tokenStyle(token, base), fg: look.fg };
+      looks ??= new Map();
+      looks.set(token, look.after === undefined ? { style } : { style, after: look.after });
+      if (look.actions !== undefined) {
+        stops ??= new Map();
+        stops.set(style, { key: `${key}:link:${index}`, actions: look.actions });
+      }
+    }
+  }
+  return looks === undefined ? undefined : { looks, stops };
+}
+
+/**
+ * A stop for each link of the plan on the block's lines, before the lead; `first` is the page line
+ * of their first and `shift` the cells of the lead. A link that wraps is one stop over its lines.
+ */
+function linkStops(
+  lines: readonly Run[][],
+  plan: LinkPlan | undefined,
+  first: number,
+  shift: number,
+  into: Out,
+): void {
+  const stops = plan?.stops;
+  if (stops === undefined) return;
+  const found = new Map<RunStyle, { line: number; spans: StopSpan[] }>();
+  for (const [index, runs] of lines.entries()) {
+    let at = shift;
+    for (const run of runs) {
+      const width = cells(run.text);
+      if (stops.has(run.style)) {
+        let link = found.get(run.style);
+        if (link === undefined) {
+          link = { line: index, spans: [] };
+          found.set(run.style, link);
+        }
+        const offset = index - link.line;
+        const span = link.spans[offset];
+        link.spans[offset] =
+          span === undefined ? { from: at, to: at + width } : { from: span.from, to: at + width };
+      }
+      at += width;
+    }
+  }
+  for (const [style, { line, spans }] of found) {
+    const stop = stops.get(style);
+    if (stop === undefined) continue;
+    const shown = Array.from({ length: spans.length }, (_, n) => spans[n] ?? { from: 0, to: 0 });
+    const from = Math.min(...shown.map((span) => span.from));
+    const to = Math.max(...shown.map((span) => span.to));
+    into.stops.push({
+      key: stop.key,
+      line: first + line,
+      height: shown.length,
+      from,
+      to,
+      ...(shown.length > 1 ? { spans: shown } : {}),
+      actions: stop.actions,
+    });
+  }
 }
 
 /**

@@ -39,6 +39,8 @@ export interface Inline {
   page?: string;
   /** A wiki link to a ticket: the ticket's id. */
   ticket?: number;
+  /** A wiki link with text of its own, `[[Name|text]]`. */
+  label?: true;
 }
 
 interface BlockBase {
@@ -254,8 +256,9 @@ export function plainText(node: Node): string {
 }
 
 function linkStyle(n: Node, style: Style): Style {
-  if (n.page !== null) return { ...style, page: sanitize(n.page) };
-  if (n.ticket !== null) return { ...style, ticket: n.ticket };
+  const label: Style = n.label ? { label: true } : {};
+  if (n.page !== null) return { ...style, page: sanitize(n.page), ...label };
+  if (n.ticket !== null) return { ...style, ticket: n.ticket, ...label };
   const next: Style = { ...style, href: sanitize(n.href) };
   if (n.title) next.title = sanitize(n.title).replace(/\n/g, " ");
   return next;
@@ -268,7 +271,9 @@ export function inlineTokens(root: Node | null): Inline[] {
   const push = (value: string, style: Style): void => {
     if (value.length === 0) return;
     const last = tokens.at(-1);
-    if (last && sameStyle(last, style)) last.text += value;
+    // Each wiki link is a token of its own, so links side by side stay apart.
+    const wiki = style.page !== undefined || style.ticket !== undefined;
+    if (last && !wiki && sameStyle(last, style)) last.text += value;
     else tokens.push({ text: value, ...style });
   };
   const stack: { node: Node | null; style: Style }[] = [{ node: root.first, style: {} }];

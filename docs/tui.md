@@ -250,6 +250,12 @@ the keys; this file holds the mechanics behind them.
   after, once. It saves against that body's etag, and then against the one each save returns; a
   refresh never replaces its text. Unlike a `doc` view, it stays on the stack when its page is gone,
   so the typed text is kept and the save says why it failed.
+- A page rename counts the links it left pointing nowhere in its own queued turn: the old name is
+  the one the store holds just before the write, not the state's, and one `readAllPages()` read
+  gives the bodies: links in any body, the renamed page's included, that name the old name when no
+  page has it now. Only a body holding `[[` is parsed, and a rename that only changes case reads
+  nothing. With none the rename adds no notice; when the count fails the rename stays written and
+  the failure is the notice, unless the rename was refused.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
   `src/tui/state/doc-editor.ts`, the one call the page checker replaces: the parser's problems, then
   what `checkBlocks()` finds against the block specs.
@@ -274,6 +280,21 @@ the keys; this file holds the mechanics behind them.
 - The markdown the layout draws itself takes stops through `MARKDOWN_STOPS` (`views.ts`), one hook a
   kind: `task` gives a task item's stop its actions, or none for no stop; the stop covers the box
   and the item's text. A task that adds a kind adds its hook there.
+- `link` gives a wiki link's colour, the text it draws after its own (a ticket's title, which belongs
+  to no segment) and its stop's actions. The layout gives each link token a style object of its own
+  and finds the link's cells on the block's finished lines by that object, so a link that wraps, or
+  is cut in a table cell, is still one stop; one that wraps has `spans`, its columns on each line.
+  `cutRuns()` gives the `…` the style of the run it cuts only when some of that run shows, so a
+  link's stop never takes in a `…` that cuts the text after it.
+  A view that moves stops sideways uses `shiftedStop()`, which moves each line of a stop with
+  `spans` by its own shift.
+- A stop inside another, as a link in a task item, comes after it: `tab` reaches the task first, and
+  a click goes to the last stop that covers the cell.
+- A link's look reads `context.data.project`, through name and id maps built once per list, so a
+  reader given no project draws its links in `accent` with no stop. Its actions call
+  `ReaderData.openPage` and `openTicket` (`src/tui/docs/reader-links.ts`), which find the target in
+  the state as they run and push the `doc` screen or the ticket's detail over the top screen, or
+  say in the notice that it is gone. Any reader that opens links is given the same two.
 - What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
   keyed by block id; `set()` lays the page out again.
 - A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.

@@ -13,6 +13,7 @@ import {
   type RunStyle,
   runsWidth,
   type Stop,
+  shiftedStop,
   stacked,
   type ViewContext,
 } from "./runs.ts";
@@ -277,7 +278,7 @@ function beside(parts: readonly Laid[], width: number, gap: number): Laid {
   }
   const stops = parts.flatMap((part, index) => {
     const shift = index * (width + gap);
-    return part.stops.map((stop) => ({ ...stop, from: stop.from + shift, to: stop.to + shift }));
+    return part.stops.map((stop) => shiftedStop(stop, () => shift));
   });
   return { lines, stops };
 }
