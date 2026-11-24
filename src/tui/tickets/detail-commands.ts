@@ -1,5 +1,6 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
+import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { openTicketForm } from "./form-commands.ts";
 import { changeStatus, deleteWithConfirm, onTicket } from "./ticket-actions.ts";
@@ -10,8 +11,11 @@ export const TICKET_LAYER = "page:ticket" satisfies LayerId;
 export interface TicketDetailControl {
   /** Whether the ticket has dependencies, so focus has a part to move to. */
   hasDependencies(): boolean;
-  /** Moves focus between the description and the dependencies. */
-  nextPart(): void;
+  /**
+   * Moves focus between the description and the dependencies; focus that `tab` (1) or `shift+tab`
+   * (-1) brings to the description lands on its first or last stop on screen.
+   */
+  nextPart(step: Step): void;
   /** The dependency under the list's cursor while the list has focus, when the state holds it. */
   dependencyToOpen(): number | undefined;
   /** Opens a ticket's detail on top. */
@@ -35,12 +39,12 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     id: "ticket.next-part",
     title: "Next part",
     layer: TICKET_LAYER,
-    keys: ["tab"],
+    keys: ["tab", "shift+tab"],
     available: (context) => detailOf(context)?.hasDependencies() === true,
-    run(context) {
+    run(context, key) {
       const detail = detailOf(context);
       if (detail === undefined || !detail.hasDependencies()) return false;
-      detail.nextPart();
+      detail.nextPart(key?.shift === true ? -1 : 1);
     },
   },
   {

@@ -225,6 +225,14 @@ the keys; this file holds the mechanics behind them.
   user moves.
 - Views draw only what is on screen, so a 4,000-ticket project stays fast; the `*-speed` tests
   enforce the budgets.
+- The ticket detail draws the description with a `readOnly` reader. Its `ReaderData` comes from
+  `useDescriptionData()` (`src/tui/tickets/description-data.ts`): the app store, the state's project
+  and the link openers of `readerLinks()`, and nothing that writes (no `pageId`, `body`, `save` or
+  `tick`), so a block that needs those must draw without them in a description.
+- In the detail, the reader's `tab` and `shift+tab` walk its stops and pass the key on past the last
+  or the first; `ticket.next-part` then moves focus to the dependency list, and from the list back
+  to the description with the reader's `entry` set by the key's step, as `docs.switch-part` does.
+  With no dependencies the key goes nowhere.
 
 ## The Docs page
 

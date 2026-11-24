@@ -125,6 +125,29 @@ describe("page links", () => {
     expect(kinds(loaded)).toEqual(["docs"]);
   });
 
+  test("a link inside a closed expander is no focus stop until the expander opens", async () => {
+    const loaded = await docsProject({
+      pages: [
+        { name: "Guide", body: "::: details More\nInside [[Setup]]\n:::\n\nAfter [[setup]]" },
+        { name: "Setup" },
+      ],
+    });
+    const { setup, tab, enter, press } = await mountDocs(mount, loaded);
+    const selection = DARK.colours.selection;
+    expect(setup.captureCharFrame()).not.toContain("Inside");
+    await tab();
+    expect(cellOf(setup, "▸ More")?.bg).toBe(selection);
+    await tab();
+    expect(cellOf(setup, "setup")?.bg).toBe(selection);
+    await press("TAB", { shift: true });
+    expect(cellOf(setup, "▸ More")?.bg).toBe(selection);
+    await enter();
+    const frame = await tab();
+    const row = rowOf(frame, "Inside Setup");
+    const column = columnOf(lines(frame)[row] ?? "", "Setup");
+    expect(cellColours(setup.captureSpans(), row)[column]?.bg).toBe(selection);
+  });
+
   test("a doc screen whose page another process deletes closes on refresh; its links then point nowhere", async () => {
     const loaded = await docsProject({
       pages: [

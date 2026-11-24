@@ -1,11 +1,28 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { localDateTime } from "../../../src/core/local-time.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
+import { createTicket } from "../../../src/service/tickets.ts";
+import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
-import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { cellColours, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
-import { mountTickets, runElsewhere, selectedId, spread, ticketsProject } from "./helpers.tsx";
+import { createDocs, type DocsSpec, pageNamed } from "../docs/helpers.tsx";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
+import {
+  cellColours,
+  columnOf,
+  lines,
+  lineWith,
+  rowOf,
+  strayColours,
+} from "../widgets/helpers.tsx";
+import {
+  mountTickets,
+  runElsewhere,
+  selectedId,
+  spread,
+  ticketsProject,
+  until,
+} from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -32,9 +49,9 @@ async function createWithCli(
   return JSON.parse(result.stdout) as TicketRecord;
 }
 
-/** `count` numbered lines, `line 001` up. */
+/** A list of `count` numbered items, `line 001` up, one row each. */
 function numbered(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${String(i + 1).padStart(3, "0")}`).join(
+  return Array.from({ length: count }, (_, i) => `- line ${String(i + 1).padStart(3, "0")}`).join(
     "\n",
   );
 }
@@ -412,6 +429,220 @@ describe("commands", () => {
     const help = await press("?");
     expect(help).toContain("Next part");
     expect(help).not.toContain("Open dependency");
+  });
+});
+
+describe("the description as markdown", () => {
+  /** Ticket 1 `Fix the login`, ticket 2 `Spec` with the description given, and the pages given. */
+  async function described(description: string, pages: DocsSpec["pages"] = []) {
+    const loaded = await loadedApp(0, async (handle) => {
+      await createTicket(handle, { title: "Fix the login" });
+      await createTicket(handle, { title: "Spec", description });
+      await createDocs(handle, { pages });
+    });
+    return loaded;
+  }
+
+  /** The colours of the first cell of `text` on the first line that holds it. */
+  function cellOf(setup: Mounted, text: string) {
+    const frame = setup.captureCharFrame();
+    const row = rowOf(frame, text);
+    return cellColours(setup.captureSpans(), row)[columnOf(lines(frame)[row] ?? "", text)];
+  }
+
+  /** The frame's rows from the one holding `first` to the one holding `last`. */
+  function rowsBetween(frame: string, first: string, last: string): string[] {
+    return lines(frame).slice(rowOf(frame, first), rowOf(frame, last) + 1);
+  }
+
+  const MARKDOWN = [
+    "# Plan",
+    "",
+    "- one",
+    "- two",
+    "",
+    "```ts",
+    "const a = 1;",
+    "```",
+    "",
+    "See [[setup]] and [[#1]].",
+  ].join("\n");
+
+  test("a heading, a list, a code block, a page link and a ticket link draw as a page does, and both links open", async () => {
+    const loaded = await described(MARKDOWN, [
+      { name: "Setup", body: "Setup steps" },
+      { name: "Same", body: MARKDOWN },
+    ]);
+    const { app } = loaded;
+    const { frame, setup, pressTab, enter, pressEscape } = await openDetail(loaded, 2);
+    const shown = rowsBetween(frame, "Plan", "See setup");
+    expect(shown.join("\n")).toContain("const a = 1;");
+    expect(lineWith(frame, "See setup")).toContain("See setup and #1 Fix the login.");
+    expect(cellOf(setup, "setup and")?.fg).toBe(app.getState().theme.colours.accent);
+
+    await step(setup, () => app.actions.pushDoc(pageNamed(app, "Same").id));
+    const page = await until(setup, () => setup.captureCharFrame().includes("See setup"));
+    expect(rowsBetween(page, "Plan", "See setup")).toEqual(shown);
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(2);
+
+    await pressTab();
+    expect(cellOf(setup, "setup and")?.bg).toBe(app.getState().theme.colours.selection);
+    await enter();
+    expect(app.getState().screens.at(-1)).toEqual(
+      expect.objectContaining({ kind: "doc", pageId: pageNamed(app, "Setup").id }),
+    );
+    await until(setup, () => setup.captureCharFrame().includes("Setup steps"));
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(2);
+    expect(cellOf(setup, "setup and")?.bg).toBe(app.getState().theme.colours.selection);
+
+    await pressTab();
+    await enter();
+    expect(topTicket(loaded)).toBe(1);
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(2);
+    expect(cellOf(setup, "#1 Fix")?.bg).toBe(app.getState().theme.colours.selection);
+  });
+
+  test("a checkbox draws and does not tick by key or click, and the database is untouched", async () => {
+    const description = "- [ ] Task one\n- [x] Task two";
+    const loaded = await described(description);
+    const database = projectDatabasePath(loaded.fixture.id, loaded.fixture.env);
+    const { frame, pressTab, press, enter, click, refresh } = await openDetail(loaded, 2);
+    expect(frame).toContain("□ Task one");
+    const before = databaseHash(database);
+    await pressTab();
+    await enter();
+    await press(" ");
+    await click("□ Task one");
+    await enter();
+    expect(await refresh()).toContain("□ Task one");
+    expect(databaseHash(database)).toBe(before);
+    expect(loaded.app.getState().project?.tickets[1]?.description).toBe(description);
+  });
+
+  test("a description with problems draws, and the detail says how many", async () => {
+    const loaded = await described(
+      "::: callout tone=loud\nFirst body\n:::\n\n::: callout tone=quiet\nSecond body\n:::",
+    );
+    const { frame } = await openDetail(loaded, 2);
+    expect(frame).toContain("First body");
+    expect(frame).toContain("Second body");
+    expect(lineWith(frame, "Description")).toContain("▲ 2 problems");
+  });
+
+  test("a link inside a closed expander is no focus stop until the expander opens", async () => {
+    const loaded = await described("::: details More\nInside [[#1]]\n:::\n\nAfter [[setup]]", [
+      { name: "Setup" },
+    ]);
+    const { app } = loaded;
+    const { frame, setup, pressTab, enter } = await openDetail(loaded, 2);
+    const selection = app.getState().theme.colours.selection;
+    expect(frame).not.toContain("Inside");
+    await pressTab();
+    expect(cellOf(setup, "▸ More")?.bg).toBe(selection);
+    await pressTab();
+    expect(cellOf(setup, "setup")?.bg).toBe(selection);
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    expect(cellOf(setup, "▸ More")?.bg).toBe(selection);
+    await enter();
+    await pressTab();
+    expect(cellOf(setup, "#1 Fix")?.bg).toBe(selection);
+  });
+
+  test("tab walks the description's stops, then the dependencies, then back to the first stop; shift+tab from the list to the last", async () => {
+    const loaded = await loadedApp(0, async (handle) => {
+      await createTicket(handle, { title: "Base" });
+      await createTicket(handle, {
+        title: "Top",
+        description: "[[#1]] then [[#9]]",
+        dependsOn: [1],
+      });
+    });
+    const { app } = loaded;
+    const { setup, pressTab, arrow, enter } = await openDetail(loaded, 2);
+    const selection = app.getState().theme.colours.selection;
+    await pressTab();
+    expect(cellOf(setup, "#1 Base then")?.bg).toBe(selection);
+    await pressTab();
+    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    await pressTab();
+    // The list has focus: enter opens the dependency, and the description shows no stop.
+    expect(cellOf(setup, "#9")?.bg).not.toBe(selection);
+    await pressTab();
+    expect(cellOf(setup, "#1 Base then")?.bg).toBe(selection);
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    await arrow("down");
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    await pressTab();
+    await enter();
+    expect(topTicket(loaded)).toBe(1);
+  });
+
+  test("two keys with no frame between them each see the part the one before moved to", async () => {
+    const loaded = await loadedApp(0, async (handle) => {
+      await createTicket(handle, { title: "Base" });
+      await createTicket(handle, { title: "Top", description: "See [[#9]]", dependsOn: [1] });
+    });
+    const { app } = loaded;
+    const { setup, pressTab, pressEscape } = await openDetail(loaded, 2);
+    await pressTab();
+    expect(cellOf(setup, "#9")?.bg).toBe(app.getState().theme.colours.selection);
+    // Past the last stop to the list, then enter at once: the dependency opens.
+    await step(setup, () => {
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+    });
+    expect(topTicket(loaded)).toBe(1);
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(2);
+    // From the list, two tabs at once come back to it.
+    await step(setup, () => {
+      setup.mockInput.pressTab();
+      setup.mockInput.pressTab();
+    });
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(topTicket(loaded)).toBe(1);
+  });
+
+  test("with no dependencies, tab past the last stop keeps focus in the description and opens nothing", async () => {
+    const loaded = await described("[[#1]] and [[#9]]");
+    const { app } = loaded;
+    const { setup, pressTab } = await openDetail(loaded, 2);
+    const selection = app.getState().theme.colours.selection;
+    await pressTab();
+    await pressTab();
+    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    const screens = app.getState().screens;
+    await pressTab();
+    expect(app.getState().screens).toBe(screens);
+    expect(app.getState().notice).toBeNull();
+    await pressTab();
+    expect(cellOf(setup, "#1 Fix")?.bg).toBe(selection);
+  });
+
+  test("scroll a long description to a link, open it, escape: the detail is back at its scroll and stop", async () => {
+    const items = (from: number, count: number) =>
+      Array.from({ length: count }, (_, n) => `- Item ${from + n}`).join("\n");
+    const loaded = await described(`${items(1, 40)}\n\nGo to [[setup]] now.\n\n${items(41, 20)}`, [
+      { name: "Setup", body: "Setup steps" },
+    ]);
+    const { app } = loaded;
+    const { setup, arrow, pressTab, enter, pressEscape } = await openDetail(loaded, 2);
+    for (let n = 0; n < 35; n++) await arrow("down");
+    await pressTab();
+    expect(cellOf(setup, "setup now")?.bg).toBe(app.getState().theme.colours.selection);
+    const scrolled = setup.captureCharFrame();
+    expect(scrolled).not.toContain("Item 1 ");
+    await enter();
+    await until(setup, () => setup.captureCharFrame().includes("Setup steps"));
+    expect(app.getState().screens.at(-1)?.kind).toBe("doc");
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(2);
+    expect(setup.captureCharFrame()).toBe(scrolled);
+    expect(cellOf(setup, "setup now")?.bg).toBe(app.getState().theme.colours.selection);
   });
 });
 
