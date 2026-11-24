@@ -2,9 +2,10 @@
 
 import { Database } from "bun:sqlite";
 import { expect } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
+import { type ErrorCode, exitCodeOf } from "../../src/core/errors.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { freshHome, registryOf, workFolder } from "../workspace.ts";
 import { type Result, run as runWith } from "./harness.ts";
@@ -39,10 +40,25 @@ export async function newerSchemaProject(): Promise<Place> {
   return place;
 }
 
-export function databaseOf(home: string): Database {
+function databasePathOf(home: string): string {
   const [project] = registryOf(home).projects;
   if (project === undefined) throw new Error("no project");
-  return new Database(projectDatabasePath(project.id, { HACOPA_HOME: home }));
+  return projectDatabasePath(project.id, { HACOPA_HOME: home });
+}
+
+export function databaseOf(home: string): Database {
+  return new Database(databasePathOf(home));
+}
+
+/** The project's database file and its write-ahead log. */
+export function databaseHash(home: string): string {
+  const path = databasePathOf(home);
+  const hasher = new Bun.CryptoHasher("sha256");
+  for (const file of [path, `${path}-wal`]) {
+    hasher.update(file);
+    if (existsSync(file)) hasher.update(readFileSync(file));
+  }
+  return hasher.digest("hex");
 }
 
 /** One JSON document: a single line that parses. */
@@ -127,6 +143,31 @@ export async function expectErrorRow(
   expect(human.exitCode).toBe(exit);
   expect(human.stdout).toBe("");
   expect(human.stderr).toMatch(/^hacopa: [^\n]+\n$/);
+}
+
+/**
+ * Runs the call and checks how it ended: `null` is success, else the error code it failed with. With
+ * `--json` the code is read from the error document; `--debug` mirrors log lines around it.
+ */
+export async function expectOutcome(
+  argv: readonly string[],
+  code: ErrorCode | null,
+  place: Place,
+  stdin?: string,
+): Promise<void> {
+  const result = await run(argv, place, stdin);
+  const failure = code === null ? undefined : code;
+  const reported = argv.includes("--json")
+    ? result.stderr
+        .split("\n")
+        .filter((line) => line.startsWith('{"error":'))
+        .map((line) => (JSON.parse(line) as { error: { code: string } }).error.code)
+    : [];
+  expect({ argv, exitCode: result.exitCode, code: reported[0] }).toEqual({
+    argv,
+    exitCode: failure === undefined ? 0 : exitCodeOf(failure),
+    code: argv.includes("--json") ? failure : undefined,
+  });
 }
 
 /** Every log line written in the data folder, joined. */

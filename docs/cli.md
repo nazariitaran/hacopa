@@ -69,14 +69,19 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
   comes from `exitCodeOf`.
 - A malformed argument (an `<id>` that is not a positive whole number, for one) is `usage`, and the
-  message does not echo it. A status or tag that a command addresses and that does not exist is
-  `not-found`; a status named by a flag, and an unknown dependency or move target, is `validation`.
+  message does not echo it. A status, tag, page or folder that a command addresses and that does
+  not exist is `not-found`; a status or folder named by a flag, and an unknown dependency or move
+  target, is `validation`. A page name or folder path no page or folder could have is one that does
+  not exist, not a rule broken; only a new name is checked against the name rules, in the spec's
+  `check`, so a bad one fails before the project opens or stdin is read.
 - Each command's JSON and human-readable output has an inline snapshot in its test file, and every
   error path is a row of that file's error table (`tests/cli/project-calls.ts` holds what they share).
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
   commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
   working directory. A test-only command never takes a shipped command's name.
   `tests/workspace.ts` makes data folders, work folders and git repositories with a linked worktree.
+  An agent session test runs its lines under `bash` with `jq` through `runSession` in
+  `tests/cli/shell-session.ts`, against the CLI of this checkout and a temporary data folder.
 
 ## CLI startup budget
 

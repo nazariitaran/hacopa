@@ -56,4 +56,25 @@ describe("the CLI does not load the markdown parser", () => {
     expect(modules).toContain(join(REPO, "src/cli/commands.ts"));
     expect(parserModules(modules)).toEqual([]);
   });
+
+  // In order, each against the state the one before it left.
+  test.each<string[]>([
+    ["folder", "create", "guides/setup"],
+    ["page", "create", "Install", "--folder", "guides", "--body", "-"],
+    ["page", "list", "--folder", "guides"],
+    ["page", "show", "Install"],
+    ["page", "update", "Install", "--body", "# Install"],
+    ["page", "rename", "Install", "Setup"],
+    ["page", "move", "Setup", "--folder", "guides/setup"],
+    ["folder", "list"],
+    ["folder", "rename", "guides/setup", "linux"],
+    ["folder", "move", "guides/linux", "--folder", ""],
+    ["page", "delete", "Setup"],
+    ["folder", "delete", "guides"],
+  ])("hacopa %s %s", async (...line: string[]) => {
+    const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
+    const handler = line[0] === "page" ? "src/cli/pages.ts" : "src/cli/folders.ts";
+    expect(modules).toContain(join(REPO, handler));
+    expect(parserModules(modules)).toEqual([]);
+  });
 });

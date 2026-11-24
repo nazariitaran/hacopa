@@ -10,6 +10,16 @@ const DEPENDS_ON_FLAG: FlagSpec = {
 const STATUS_ARG: ArgSpec = { name: "name", summary: "the status's name" };
 const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 
+const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
+const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
+
+const FOLDER_FLAG: FlagSpec = {
+  name: "folder",
+  kind: "string",
+  value: "path",
+  summary: 'the folder it goes to; "" is the top level',
+};
+
 const SCOPE_FLAG: FlagSpec = {
   name: "scope",
   kind: "string",
@@ -252,6 +262,121 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [TAG_ARG],
     run: async (call) => (await import("./tags.ts")).tagDelete(call),
+  },
+  {
+    name: "page list",
+    summary: "list the pages in tree order, without their bodies",
+    needsProject: true,
+    flags: [
+      {
+        name: "folder",
+        kind: "string",
+        value: "path",
+        summary: "keep the pages in this folder and the folders below it",
+      },
+    ],
+    run: async (call) => (await import("./pages.ts")).pageList(call),
+  },
+  {
+    name: "page show",
+    summary: "show a page with its body",
+    needsProject: true,
+    args: [PAGE_ARG],
+    run: async (call) => (await import("./pages.ts")).pageShow(call),
+  },
+  {
+    name: "page create",
+    summary: "create a page, empty unless --body gives its body",
+    needsProject: true,
+    args: [{ name: "name", summary: "the page's name, unique in the project" }],
+    flags: [
+      { ...FOLDER_FLAG, summary: 'the folder it goes in; "" or none is the top level' },
+      { name: "body", kind: "string", summary: "the body", body: true },
+    ],
+    check: async (line) => (await import("./pages.ts")).checkNewPageName(line, "name"),
+    run: async (call) => (await import("./pages.ts")).pageCreate(call),
+  },
+  {
+    name: "page update",
+    summary: "replace a page's whole body",
+    needsProject: true,
+    args: [PAGE_ARG],
+    flags: [
+      {
+        name: "body",
+        kind: "string",
+        summary: 'the new body; "" empties it',
+        body: true,
+        required: true,
+      },
+      {
+        name: "if-etag",
+        kind: "string",
+        value: "etag",
+        summary: "fail with conflict unless the page still has this etag",
+      },
+    ],
+    run: async (call) => (await import("./pages.ts")).pageUpdate(call),
+  },
+  {
+    name: "page rename",
+    summary: "rename a page; links to the old name are left as they are",
+    needsProject: true,
+    args: [PAGE_ARG, { name: "new name", summary: "its new name" }],
+    check: async (line) => (await import("./pages.ts")).checkNewPageName(line, "new name"),
+    run: async (call) => (await import("./pages.ts")).pageRename(call),
+  },
+  {
+    name: "page move",
+    summary: "move a page to another folder",
+    needsProject: true,
+    args: [PAGE_ARG],
+    flags: [{ ...FOLDER_FLAG, required: true }],
+    run: async (call) => (await import("./pages.ts")).pageMove(call),
+  },
+  {
+    name: "page delete",
+    summary: "delete a page",
+    needsProject: true,
+    args: [PAGE_ARG],
+    run: async (call) => (await import("./pages.ts")).pageDelete(call),
+  },
+  {
+    name: "folder list",
+    summary: "list the folders in tree order, with how many pages are directly in each",
+    needsProject: true,
+    run: async (call) => (await import("./folders.ts")).folderList(call),
+  },
+  {
+    name: "folder create",
+    summary: "create a folder, and every folder of its path that does not exist yet",
+    needsProject: true,
+    args: [{ name: "path", summary: "the folder's path, as in guides/setup" }],
+    check: async (line) => (await import("./folders.ts")).checkFolderCreate(line),
+    run: async (call) => (await import("./folders.ts")).folderCreate(call),
+  },
+  {
+    name: "folder rename",
+    summary: "rename a folder; what it holds stays in it",
+    needsProject: true,
+    args: [FOLDER_ARG, { name: "new name", summary: "its new name, without a path" }],
+    check: async (line) => (await import("./folders.ts")).checkFolderRename(line),
+    run: async (call) => (await import("./folders.ts")).folderRename(call),
+  },
+  {
+    name: "folder move",
+    summary: "move a folder, with everything in it, into another folder",
+    needsProject: true,
+    args: [FOLDER_ARG],
+    flags: [{ ...FOLDER_FLAG, required: true }],
+    run: async (call) => (await import("./folders.ts")).folderMove(call),
+  },
+  {
+    name: "folder delete",
+    summary: "delete a folder, the folders below it and every page in them",
+    needsProject: true,
+    args: [FOLDER_ARG],
+    run: async (call) => (await import("./folders.ts")).folderDelete(call),
   },
   {
     name: "settings list",
