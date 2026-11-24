@@ -172,12 +172,13 @@ describe("the tree's commands", () => {
   test("new page and new folder create in the selected folder and select what they made", async () => {
     const loaded = await docsProject(GUIDES);
     const { app } = loaded;
-    const { press, type, enter, setup } = await mountDocs(mount, loaded);
+    const { press, type, enter, pressEscape, setup } = await mountDocs(mount, loaded);
     await press("n");
     expect(setup.captureCharFrame()).toContain("In Guides/Deep");
     await type("Notes");
     await enter();
-    const made = await until(setup, () => app.getState().project?.pages.length === 4);
+    await until(setup, () => app.getState().screens.at(-1)?.kind === "doc-editor");
+    const made = await pressEscape();
     expect(pageNamed(app, "Notes").folder).toBe("Guides/Deep");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Notes").id });
     expect(cursorRow(made)).toContain("≡ Notes");

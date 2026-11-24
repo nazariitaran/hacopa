@@ -35,20 +35,37 @@ function question(what: string, name: string): string {
   return `${what} "${cut(oneLine(name), room)}"?`;
 }
 
-/** Asks for a name and creates a page in the selected folder, or beside the selected page. */
+/**
+ * Asks for a name and creates a page in the selected folder, or beside the selected page, then
+ * opens the new page in the editor over the screen it was asked from, if that screen is still on
+ * top of the same project.
+ */
 export async function newPage(app: AppStore): Promise<void> {
-  const { project, docsPage } = app.getState();
+  const { project, docsPage, screens } = app.getState();
   if (project === null) return;
+  const from = screens.at(-1)?.id;
   const folder = folderAt(project, docsPage.selected);
-  await askForm(app, {
+  let created: number | undefined;
+  const submitted = await askForm(app, {
     title: "New page",
     body: placeLine(folder),
     fields: [NAME_FIELD],
     values: { name: "" },
     submitLabel: "Create",
-    submit: async (values) =>
-      nameRefused(await app.actions.createPage(String(values.name), folder?.id ?? null)),
+    submit: async (values) => {
+      const result = await app.actions.createPage(String(values.name), folder?.id ?? null);
+      if ("refused" in result) return nameRefused(result.refused);
+      created = result.created.id;
+      return undefined;
+    },
   });
+  if (submitted === undefined || created === undefined) return;
+  const now = app.getState();
+  const still =
+    now.project?.handle === project.handle &&
+    now.screens.at(-1)?.id === from &&
+    pageOf(now.project, created) !== undefined;
+  if (still) app.actions.pushDocEditor(created);
 }
 
 /** Asks for a name and creates a folder in the selected folder, or beside the selected page. */

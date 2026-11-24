@@ -106,6 +106,10 @@ the keys; this file holds the mechanics behind them.
   command takes `left`, `right`, `home` or `end`, so they reach the field.
 - `TextArea` is given a value through `setText()` only when it differs from its text, and reports
   only a change of it.
+- `TextEditor` holds its own text: it is given the text it opens with, and its text is read only on
+  save and close, so a key costs the same on the 1 MB page as on a short one. Nothing reads it on
+  each key. A text area shows escape sequences as plain characters (row W4), so an editor's text is
+  never stripped: it saves what it was given.
 - Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
   their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
 
@@ -142,7 +146,8 @@ the keys; this file holds the mechanics behind them.
   ticket or status move) finds it when its turn in the queue comes, so actions sent in a row each
   see the one before.
 - It holds the open project, what the start page offers, the screen stack (each screen with an `id`
-  and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view a `pageId`), the
+  and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
+  `pageId`), the
   notice line, `readOnly`, the look, the Tickets page's view and selection, the table's sort and
   filter, and the Docs page's selection and closed folders. Nothing about the interface is written
   to disk.
@@ -156,8 +161,9 @@ the keys; this file holds the mechanics behind them.
   shows its message and logs its `code`, never the message; any other error shows a notice that
   points to the log file. A write that fails or is refused returns `undefined`. The exceptions are
   the settings writes and the ticket form's saves, which resolve to the refusal's message (or
-  `{ refused }`) for the screen to show under its field; those are logged as `tui.error` with no
-  notice.
+  `{ refused }`) for the screen to show under its field, and the page editor's save, which
+  resolves to `{ refused }` on a `conflict` for the editor to ask about; those are logged as
+  `tui.error` with no notice.
 - Every change that puts the project into the state closes the details of tickets and the views
   of pages (`doc` screens) it no longer holds, wherever they stand on the stack, with the notice
   `ticket N was deleted` or `page "Name" was deleted`. Loading another project closes every detail
@@ -235,3 +241,9 @@ the keys; this file holds the mechanics behind them.
   `checkFolderName()` first, and the parent's path is read by its id in the same queued call.
 - The tree draws only the rows on screen; `docs-speed.test.tsx` enforces the budgets on the
   1,000-page fixture.
+- The editor (`doc-editor`) takes the body the state holds when it opens, or the first one read
+  after, once. It saves against that body's etag, and then against the one each save returns; a
+  refresh never replaces its text. Unlike a `doc` view, it stays on the stack when its page is gone,
+  so the typed text is kept and the save says why it failed.
+- The save's notice counts the problems with `pageProblems()` in `src/tui/state/doc-editor.ts`, the
+  one call the page checker replaces.

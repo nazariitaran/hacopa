@@ -134,6 +134,7 @@ const {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
@@ -147,6 +148,7 @@ export const LIST_THEN_PAGE: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };
 export const LIST_THEN_DIALOG: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -159,6 +161,7 @@ export const LIST_THEN_DIALOG: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
@@ -171,6 +174,7 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };
 export const FILL_THEN_DIALOG: ScreenSet = {
   tickets: page(FillPage, "page:fill"),
@@ -183,6 +187,7 @@ export const FILL_THEN_DIALOG: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };
 export const TALL_THEN_DIALOG: ScreenSet = {
   tickets: page(TallPage, "page:tall"),
@@ -195,6 +200,7 @@ export const TALL_THEN_DIALOG: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
@@ -207,4 +213,5 @@ export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   ticket,
   "ticket-form": ticketForm,
   doc,
+  "doc-editor": docEditor,
 };

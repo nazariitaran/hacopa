@@ -171,3 +171,22 @@ test("a click puts focus on a textarea and the wheel scrolls a scrollbox", async
   await setup.renderOnce();
   expect((scrollbox as ScrollBoxRenderable | null)?.scrollTop).toBeGreaterThan(0);
 });
+
+test("a textarea draws control characters in caret notation and keeps them in its text", async () => {
+  const value = "a\u001b]52;c;aGk=\u0007b\u0000c";
+  let textarea: TextareaRenderable | null = null;
+  const setup = await mount(
+    <textarea
+      ref={(r: TextareaRenderable | null) => {
+        textarea = r;
+      }}
+      width={30}
+      height={1}
+      initialValue={value}
+    />,
+  );
+  const [line] = setup.captureCharFrame().split("\n");
+  expect(line).toStartWith("a^[]52;c;aGk=^Gb^@c");
+  expect(line).not.toContain("\u001b");
+  expect((textarea as TextareaRenderable | null)?.plainText).toBe(value);
+});

@@ -53,6 +53,8 @@ export const PICKER_FIELD_LAYER = "field:picker" satisfies LayerId;
 export const PALETTE_LAYER = "field:palette" satisfies LayerId;
 /** A palette's toggle, registered only by a palette that picks several items. */
 export const PALETTE_TOGGLE_LAYER = "field:palette-toggle" satisfies LayerId;
+/** A text editor's save and close, over its editing keys. */
+export const TEXT_EDITOR_LAYER = "field:text-editor" satisfies LayerId;
 
 /** Returns false when there was nothing to do, so the key goes on. */
 type Act = () => boolean;
@@ -74,6 +76,7 @@ export const PALETTES: Controls<{
   cancel(): void;
 }> = createControls();
 export const PICKER_FIELDS: Controls<{ open(): void }> = createControls();
+export const TEXT_EDITORS: Controls<{ save(): void; close(): void }> = createControls();
 
 function onRows(run: (control: RowsControl) => void): (context: CommandContext) => void {
   return (context) => {
@@ -301,5 +304,19 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     PALETTE_LAYER,
     ["escape"],
     on(PALETTES, (palette) => palette.cancel()),
+  ),
+  command(
+    "editor.save",
+    "Save",
+    TEXT_EDITOR_LAYER,
+    ["mod+s"],
+    on(TEXT_EDITORS, (editor) => editor.save()),
+  ),
+  command(
+    "editor.close",
+    "Close",
+    TEXT_EDITOR_LAYER,
+    ["escape"],
+    on(TEXT_EDITORS, (editor) => editor.close()),
   ),
 ];

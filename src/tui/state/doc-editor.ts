@@ -1,0 +1,25 @@
+import { type Problem, parsePage } from "../../core/markdown/segments.ts";
+
+/** The problems a saved page's notice counts. */
+export function pageProblems(body: string): readonly Problem[] {
+  return parsePage(body).problems;
+}
+
+/** The editor's text for a stored body; an empty page is empty text. */
+export function editorText(body: string | null): string {
+  return body ?? "";
+}
+
+/** The body the editor's text stores; empty text is an empty page. */
+export function storedText(text: string): string | null {
+  return text === "" ? null : text;
+}
+
+/** `page "Name" saved; 2 problems, the first on line 4`. */
+export function savedNotice(name: string, problems: readonly Problem[]): string {
+  const saved = `page "${name}" saved`;
+  if (problems.length === 0) return `${saved}; no problems`;
+  const first = problems.reduce((least, problem) => Math.min(least, problem.line), Infinity);
+  if (problems.length === 1) return `${saved}; 1 problem, on line ${first}`;
+  return `${saved}; ${problems.length} problems, the first on line ${first}`;
+}

@@ -2,7 +2,12 @@ import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
-import type { PageDeletion, PageRecord, PageSummary } from "../../core/page.ts";
+import {
+  type PageDeletion,
+  type PageRecord,
+  type PageSummary,
+  pageNotFound,
+} from "../../core/page.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -36,6 +41,7 @@ import {
   listPages,
   movePage,
   renamePage,
+  writePageBody,
 } from "../../service/pages.ts";
 import {
   createProject,
@@ -100,20 +106,21 @@ export type ScreenKind =
   | "help"
   | "ticket"
   | "ticket-form"
-  | "doc";
+  | "doc"
+  | "doc-editor";
 
 /**
- * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()` and a
- * page's view from `pushDoc()`.
+ * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's
+ * view from `pushDoc()` and its editor from `pushDocEditor()`.
  */
-export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc">;
+export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc" | "doc-editor">;
 
 export interface Screen {
   readonly id: number;
   readonly kind: ScreenKind;
   /** The ticket a `ticket` screen, a ticket's detail, shows, or a `ticket-form` screen edits. */
   readonly ticketId?: number;
-  /** The page a `doc` screen shows. */
+  /** The page a `doc` screen shows, or a `doc-editor` screen edits. */
   readonly pageId?: number;
 }
 
@@ -313,8 +320,8 @@ export interface AppActions {
   /** Pushes a page's view, and reads its body through the service. */
   pushDoc(id: number): Screen;
   // Create and rename resolve to the refusal's message, for the name field, or to undefined once
-  // saved.
-  createPage(name: string, folder: number | null): Promise<string | undefined>;
+  // saved; a page's create resolves to the page it made instead.
+  createPage(name: string, folder: number | null): Promise<PageCreation>;
   createFolder(name: string, parent: number | null): Promise<string | undefined>;
   renamePage(id: number, name: string): Promise<string | undefined>;
   renameFolder(id: number, name: string): Promise<string | undefined>;
@@ -324,10 +331,26 @@ export interface AppActions {
   deletePage(id: number): Promise<PageDeletion | undefined>;
   /** Deletes the folder with the folders and pages below it. */
   deleteFolder(id: number): Promise<FolderDeletion | undefined>;
+
+  // The page editor. Its save resolves to the saved page, or to a `conflict` refusal, which the
+  // editor asks about; any other failure is the notice and resolves to undefined. A page deleted
+  // elsewhere leaves its editor open.
+  /** Pushes the page's editor, and reads its body through the service when the state lacks it. */
+  pushDocEditor(id: number): Screen;
+  /** Writes the whole body if the page's etag is still `ifEtag`; the state keeps what it returns. */
+  savePageBody(id: number, body: string | null, ifEtag: string): Promise<PageSave | undefined>;
+  /** Reads the page, the folders and the pages again through the service, and gives back the page. */
+  readPage(id: number): Promise<PageRecord | undefined>;
 }
 
 /** What a ticket form's write came to. */
 export type TicketSave = { readonly saved: TicketRecord } | { readonly refused: HacopaError };
+
+/** What a page's create came to: the page, or the refusal's message for the name field. */
+export type PageCreation = { readonly created: PageRecord } | { readonly refused: string };
+
+/** What a page editor's save came to. */
+export type PageSave = { readonly saved: PageRecord } | { readonly refused: HacopaError };
 
 export interface AppStore {
   getState(): AppState;
@@ -1264,14 +1287,21 @@ export function createAppStore(options: {
       void showBody(id);
       return top;
     },
-    createPage(name, folder) {
-      return docsNaming(
-        (handle) => createPage(handle, { name, folder: folder ?? "" }),
+    async createPage(name, folder) {
+      let created: PageRecord | undefined;
+      const refused = await docsNaming(
+        async (handle) => {
+          created = await createPage(handle, { name, folder: folder ?? "" });
+          return created;
+        },
         (_, page) => ({
           select: { kind: "page", id: page.id },
           body: bodyOf(page),
         }),
       );
+      if (refused !== undefined) return { refused };
+      // A create that resolves with no refusal has made its page.
+      return created === undefined ? { refused: NO_PROJECT_NOTICE } : { created };
     },
     createFolder(name, parent) {
       return docsNaming(
@@ -1317,6 +1347,73 @@ export function createAppStore(options: {
         (handle) => deleteFolder(handle, id),
         (_, deletion) => ({ notice: folderDeletionNotice(deletion) }),
       );
+    },
+
+    pushDocEditor(id) {
+      const top: Screen = { ...screen("doc-editor"), pageId: id };
+      set({ screens: [...state.screens, top] });
+      if (state.project?.bodies.has(id) !== true) void showBody(id);
+      return top;
+    },
+    savePageBody(id, body, ifEtag) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        if (readOnlyNotice !== null) {
+          set({ notice: readOnlyNotice, noticeKind: "error" });
+          return undefined;
+        }
+        try {
+          const saved = await docsNow(
+            project.handle,
+            (handle) => writePageBody(handle, id, body, ifEtag),
+            (_, page) => ({ body: bodyOf(page) }),
+          );
+          return { saved };
+        } catch (error) {
+          if (error instanceof HacopaError && error.code === "conflict") {
+            log.logError("tui.error", error);
+            return { refused: error };
+          }
+          fail(error, project.handle);
+          return undefined;
+        }
+      });
+    },
+    readPage(id) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        try {
+          // A page deleted elsewhere is gone from the lists too, which close its views, before the
+          // read fails.
+          let missing: HacopaError | undefined;
+          const page = await docsNow(
+            project.handle,
+            async (handle) => {
+              try {
+                return await getPage(handle, id);
+              } catch (error) {
+                if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+                missing = error;
+                return undefined;
+              }
+            },
+            (_, read) => (read === undefined ? {} : { body: bodyOf(read) }),
+          );
+          if (page === undefined) throw missing ?? pageNotFound(id);
+          return page;
+        } catch (error) {
+          fail(error, project.handle);
+          return undefined;
+        }
+      });
     },
 
     changeTicketStatus(id, status) {

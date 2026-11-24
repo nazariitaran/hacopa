@@ -21,7 +21,7 @@ export interface TextAreaProps extends FieldProps {
   readonly height?: number;
 }
 
-function fieldColours(colours: ThemeColours) {
+export function fieldColours(colours: ThemeColours) {
   return {
     textColor: colours.text,
     focusedTextColor: colours.text,

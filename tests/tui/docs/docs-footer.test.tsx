@@ -8,8 +8,8 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 const FOOTERS: Record<80 | 120, string> = {
-  80: "↑↓←→ Move  n New  ⇧n Folder  r Rename  m Move  del Delete  enter Open  ? Help",
-  120: "↑↓←→ Move  n New  ⇧n Folder  r Rename  m Move  del Delete  enter Open  tab Switch  ? Help  ctrl+k Commands  q Quit",
+  80: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  ? Help",
+  120: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  enter Open  tab Switch  ? Help  ctrl+k Commands",
 };
 
 const SAMPLE = { folders: ["Guides"], pages: [{ name: "Setup", folder: "Guides", body: "Body" }] };
@@ -36,7 +36,7 @@ describe("the Docs page's footer", () => {
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     await tab();
     expect(footerOf(setup.captureCharFrame())).toStartWith(
-      "↑↓ Move  n New  ⇧n Folder  r Rename  m Move  del Delete  tab Switch",
+      "↑↓ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  tab Switch",
     );
   });
 
@@ -45,7 +45,7 @@ describe("the Docs page's footer", () => {
     const { setup, arrow } = await mountDocs(mount, loaded, { width: 71 });
     await arrow("down");
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  ⇧n Folder  r Rename  m Move  del Delete  ? Help",
+      "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  ? Help",
     );
   });
 });
