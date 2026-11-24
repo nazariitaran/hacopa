@@ -197,7 +197,13 @@ describe("the blocks", () => {
   });
 
   test("a block with no view draws what it holds; a one-line block its line, in mutedText", () => {
-    const layout = laidOut("::: callout tone=tip Title\ninside\n:::\n\n::progress status=done", 40);
+    const layout = laidOut(
+      "::: callout tone=tip Title\ninside\n:::\n\n::progress status=done",
+      40,
+      {
+        views: {},
+      },
+    );
     expect(texts(layout)).toEqual(["inside", "", "::progress status=done"]);
     expect(stylesOf(layout, "::progress status=done")).toEqual(["mutedText"]);
   });

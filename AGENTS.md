@@ -38,7 +38,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
-| `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `p` shows the markdown reader's page and back, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
+| `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `p` shows the markdown reader's pages in turn and back, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
 
 ## Dependencies
 

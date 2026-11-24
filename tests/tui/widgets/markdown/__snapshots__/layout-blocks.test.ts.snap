@@ -1,0 +1,147 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`each layout block at 80 and 40 columns tabs at 80 columns 1`] = `
+"   0 ◆ Summary   Checklist   Third
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Third"
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 The summary, long enough to wrap at forty columns and still more.
+       text: "The summary, long enough to wrap at forty columns and still more.""
+`;
+
+exports[`each layout block at 80 and 40 columns tabs at 40 columns 1`] = `
+"   0 ◆ Summary   Checklist   Third
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Third"
+   1 ────────────────────────────────────────
+       border: "────────────────────────────────────────"
+   2 The summary, long enough to wrap at
+       text: "The summary, long enough to wrap at"
+   3 forty columns and still more.
+       text: "forty columns and still more.""
+`;
+
+exports[`each layout block at 80 and 40 columns details at 80 columns 1`] = `
+"   0 ▸ Why a rehearsal?
+       accent: "▸"
+       text bold: "Why a rehearsal?"
+   1 
+   2 ▾ Open from the start
+       accent: "▾"
+       text bold: "Open from the start"
+   3   Its body shows, under the title.
+       text: "Its body shows, under the title.""
+`;
+
+exports[`each layout block at 80 and 40 columns details at 40 columns 1`] = `
+"   0 ▸ Why a rehearsal?
+       accent: "▸"
+       text bold: "Why a rehearsal?"
+   1 
+   2 ▾ Open from the start
+       accent: "▾"
+       text bold: "Open from the start"
+   3   Its body shows, under the title.
+       text: "Its body shows, under the title.""
+`;
+
+exports[`each layout block at 80 and 40 columns callouts at 80 columns 1`] = `
+"   0 ┃ ℹ Note
+       accent: "┃ "
+       accent: "ℹ"
+       text bold: "Note"
+   1 ┃ A note, titled by its tone.
+       accent: "┃ "
+       text: "A note, titled by its tone."
+   2 
+   3 ┃ ★ Try this
+       success: "┃ "
+       success: "★"
+       text bold: "Try this"
+   4 ┃ Tip body.
+       success: "┃ "
+       text: "Tip body."
+   5 
+   6 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+   7 ┃ Nothing ships on Friday.
+       warning: "┃ "
+       text: "Nothing ships on Friday."
+   8 
+   9 ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  10 ┃ The importer drops rows.
+       error: "┃ "
+       text: "The importer drops rows.""
+`;
+
+exports[`each layout block at 80 and 40 columns callouts at 40 columns 1`] = `
+"   0 ┃ ℹ Note
+       accent: "┃ "
+       accent: "ℹ"
+       text bold: "Note"
+   1 ┃ A note, titled by its tone.
+       accent: "┃ "
+       text: "A note, titled by its tone."
+   2 
+   3 ┃ ★ Try this
+       success: "┃ "
+       success: "★"
+       text bold: "Try this"
+   4 ┃ Tip body.
+       success: "┃ "
+       text: "Tip body."
+   5 
+   6 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+   7 ┃ Nothing ships on Friday.
+       warning: "┃ "
+       text: "Nothing ships on Friday."
+   8 
+   9 ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  10 ┃ The importer drops rows.
+       error: "┃ "
+       text: "The importer drops rows.""
+`;
+
+exports[`each layout block at 80 and 40 columns columns at 80 columns 1`] = `
+"   0 Goals                                   Not in scope
+       accent bold: "Goals"
+       accent bold: "Not in scope"
+   1 
+   2 • One ledger for every market           • The mobile client
+       mutedText: "• "
+       text: "One ledger for every market"
+       mutedText: "• "
+       text: "The mobile client""
+`;
+
+exports[`each layout block at 80 and 40 columns columns at 40 columns 1`] = `
+"   0 Goals
+       accent bold: "Goals"
+   1 
+   2 • One ledger for every market
+       mutedText: "• "
+       text: "One ledger for every market"
+   3 
+   4 Not in scope
+       accent bold: "Not in scope"
+   5 
+   6 • The mobile client
+       mutedText: "• "
+       text: "The mobile client""
+`;

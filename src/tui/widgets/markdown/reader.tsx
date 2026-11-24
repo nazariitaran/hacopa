@@ -30,6 +30,8 @@ export interface ReaderProps extends FocusProps {
   readonly markdownStops?: MarkdownStops;
   /** What the block views and the stops draw from; the same object until it changes. */
   readonly data?: Partial<ReaderData>;
+  /** Draws the page and writes nothing to it: a task's box does not tick. */
+  readonly readOnly?: boolean;
 }
 
 export const EMPTY_PAGE = "This page is empty";
@@ -67,6 +69,7 @@ export function Reader(props: ReaderProps) {
     views: props.views,
     markdownStops: props.markdownStops,
     data: props.data,
+    readOnly: props.readOnly,
     focused,
   };
   const [model] = useState(

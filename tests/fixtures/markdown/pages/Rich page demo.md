@@ -11,7 +11,7 @@ A rich page: markdown plus blocks. Press **tab** to move between the widgets, or
 ::: tab Summary
 The release moves billing to the new ledger and retires the legacy importer.
 
-::: callout warning Freeze
+::: callout tone=warning Freeze
 The code freeze starts on Friday. Only fixes for release blockers go in after that.
 :::
 
@@ -54,12 +54,12 @@ The last rollback took four hours because nobody had run the script against prod
 ::: details Risks open=yes
 ::meter value=6 max=10 Confidence in the date
 
-::: callout danger Data loss
+::: callout tone=danger Data loss
 The importer drops rows with a missing currency. This must be fixed before the freeze.
 :::
 :::
 
-::: callout tip Comments
+::: callout tone=tip Comments
 Select any text with the mouse (or press **v**) and press **c** to comment, exactly as on a markdown page.
 A thread on text in a closed tab or expander opens it when you jump to the thread.
 :::

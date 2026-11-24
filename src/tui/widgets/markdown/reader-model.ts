@@ -38,6 +38,7 @@ export interface ReaderInput {
   readonly views?: BlockViews | undefined;
   readonly markdownStops?: MarkdownStops | undefined;
   readonly data?: Partial<ReaderData> | undefined;
+  readonly readOnly?: boolean | undefined;
   readonly focused: boolean;
 }
 
@@ -114,7 +115,8 @@ export class ReaderModel {
       was.icons !== next.icons ||
       was.views !== next.views ||
       was.markdownStops !== next.markdownStops ||
-      was.data !== next.data;
+      was.data !== next.data ||
+      was.readOnly !== next.readOnly;
     if (layoutChanged) this.relayout();
     else if (was.colours !== next.colours || was.focused !== next.focused) this.refresh();
   }
@@ -324,7 +326,7 @@ export class ReaderModel {
   }
 
   private layOut(width: number): PageLayout {
-    const { message, icons, views, markdownStops, data, page } = this.input;
+    const { message, icons, views, markdownStops, data, readOnly, page } = this.input;
     if (message !== undefined) {
       return {
         width,
@@ -340,6 +342,7 @@ export class ReaderModel {
       ...(views === undefined ? {} : { views }),
       ...(markdownStops === undefined ? {} : { markdownStops }),
       ...(data === undefined ? {} : { data }),
+      ...(readOnly === undefined ? {} : { readOnly }),
     };
     return layoutPage(page, options);
   }

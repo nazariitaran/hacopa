@@ -21,6 +21,10 @@ export const ICON_NAMES = [
   "moreRight",
   "folder",
   "page",
+  "note",
+  "tip",
+  "danger",
+  "openTab",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -50,6 +54,10 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   moreRight: ["nf-fa-angles_right", ""],
   folder: ["nf-cod-folder", ""],
   page: ["nf-cod-file", ""],
+  note: ["nf-cod-info", ""],
+  tip: ["nf-cod-lightbulb", ""],
+  danger: ["nf-cod-error", ""],
+  openTab: ["nf-cod-circle_filled", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -80,6 +88,10 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     moreRight: "»",
     folder: "■",
     page: "≡",
+    note: "ℹ",
+    tip: "★",
+    danger: "✖",
+    openTab: "◆",
   },
   "nerd-font": nerdFont(1),
 };

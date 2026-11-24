@@ -1,7 +1,7 @@
 // Shows the widget kit in a named theme, for checking it by hand in each terminal.
 // Usage: bun scripts/widget-gallery.tsx [theme] [unicode|nerd-font]
-// Tab moves focus between the widgets, a click focuses one; p shows the markdown reader's page and
-// back; q or ctrl+c quits. Inside the form and the dialog, tab moves between their own parts and
+// Tab moves focus between the widgets, a click focuses one; p shows the markdown reader's pages in
+// turn and back; q or ctrl+c quits. Inside the form and the dialog, tab moves between their own parts and
 // escape leaves them. It reads no settings and writes no file; the form's text fields copy and
 // paste through the system clipboard.
 import { writeSync } from "node:fs";
@@ -188,16 +188,56 @@ export const MARKDOWN_SAMPLE = [
   "",
   "![An image draws its alt text](picture.png)",
   "",
-  "::: callout tone=tip A block with no view",
-  "draws what it holds.",
-  ":::",
-  "",
   "::progress status=Done",
   "",
   ":::",
 ].join("\n");
 
-export const GALLERY_PAGES = ["widgets", "markdown"] as const;
+/** Every layout block, each callout tone among them. */
+export const BLOCKS_SAMPLE = [
+  "::: tabs",
+  "::: tab Summary",
+  "The open tab's body, under the row of tabs.",
+  ":::",
+  "::: tab Checklist",
+  "- [x] A ticked task",
+  ":::",
+  ":::",
+  "",
+  "::: details A closed expander",
+  "Hidden until it opens.",
+  ":::",
+  "",
+  "::: details An open expander open=yes",
+  "Its body, under its title.",
+  ":::",
+  "",
+  "::: callout A note",
+  "The default tone.",
+  ":::",
+  "",
+  "::: callout tone=tip",
+  "A tip, titled by its tone.",
+  ":::",
+  "",
+  "::: callout tone=warning A warning",
+  ":::",
+  "",
+  "::: callout tone=danger A danger",
+  ":::",
+  "",
+  "::: columns",
+  "::: column",
+  "Two columns side by side, as wide as each other.",
+  ":::",
+  "::: column",
+  "- [x] A ticked task",
+  "- [ ] An open task",
+  ":::",
+  ":::",
+].join("\n");
+
+export const GALLERY_PAGES = ["widgets", "markdown", "blocks"] as const;
 export type GalleryPage = (typeof GALLERY_PAGES)[number];
 
 /** Which page of the gallery shows, outside React so a command can switch it. */
@@ -384,12 +424,12 @@ function FormsRow({ focus, focused }: { focus: GalleryFocus; focused: GalleryWid
   );
 }
 
-/** The reader over the page of every block it draws. */
-function MarkdownPage() {
+/** The reader over a page of the blocks it draws. */
+function ReaderPage(props: { readonly title: string; readonly body: string }) {
   const colours = useColours();
   return (
     <box flexDirection="column" flexGrow={1} backgroundColor={colours.background}>
-      <Reader title="Markdown: p shows the widgets" body={MARKDOWN_SAMPLE} focused />
+      <Reader title={props.title} body={props.body} focused />
       <Footer />
     </box>
   );
@@ -399,7 +439,17 @@ export function Gallery(props: { focus: GalleryFocus; pages?: GalleryPageStore }
   useCommandLayer("page:gallery");
   const pages = useMemo(() => props.pages ?? createGalleryPage(), [props.pages]);
   const page = useSyncExternalStore(pages.subscribe, pages.get);
-  return page === "markdown" ? <MarkdownPage /> : <WidgetsPage focus={props.focus} />;
+  if (page === "markdown") {
+    return (
+      <ReaderPage key={page} title="Markdown: p shows the layout blocks" body={MARKDOWN_SAMPLE} />
+    );
+  }
+  if (page === "blocks") {
+    return (
+      <ReaderPage key={page} title="Layout blocks: p shows the widgets" body={BLOCKS_SAMPLE} />
+    );
+  }
+  return <WidgetsPage focus={props.focus} />;
 }
 
 function WidgetsPage({ focus }: { focus: GalleryFocus }) {

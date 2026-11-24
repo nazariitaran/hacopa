@@ -37,6 +37,8 @@ export interface LayoutOptions {
   readonly markdownStops?: MarkdownStops;
   readonly state?: ViewState;
   readonly data?: Partial<ReaderData>;
+  /** False unless given. */
+  readonly readOnly?: boolean;
   /** A page line as written, 0-based; a one-line block with no view draws its own. */
   readonly sourceLine?: (line: number) => string;
 }
@@ -278,6 +280,7 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     icons: options.icons,
     state,
     data,
+    readOnly: options.readOnly === true,
     nodes: (nodes, nodesWidth) =>
       nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), views, hooks),
     sourceLine,

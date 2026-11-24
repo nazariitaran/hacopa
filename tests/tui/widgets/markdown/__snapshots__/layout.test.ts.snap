@@ -45,10 +45,10 @@ exports[`the sample pages Rich page syntax.md at 80 columns 1`] = `
        text on surface: " "
        text on surface: "  ::: details <title>       an expander; open=yes starts it open"
        text on surface: "               "
-  13    ::: callout <tone> <title>   tone: note, tip, warning, danger                
+  13    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger         
        text on surface: " "
-       text on surface: "  ::: callout <tone> <title>   tone: note, tip, warning, danger"
-       text on surface: "                "
+       text on surface: "  ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger"
+       text on surface: "         "
   14    ::: columns               holds only "::: column" blocks                     
        text on surface: " "
        text on surface: "  ::: columns               holds only \\"::: column\\" blocks"
@@ -219,10 +219,10 @@ exports[`the sample pages Rich page syntax.md at 120 columns 1`] = `
        text on surface: " "
        text on surface: "  ::: details <title>       an expander; open=yes starts it open"
        text on surface: "                                                       "
-  12    ::: callout <tone> <title>   tone: note, tip, warning, danger                                                        
+  12    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger                                                 
        text on surface: " "
-       text on surface: "  ::: callout <tone> <title>   tone: note, tip, warning, danger"
-       text on surface: "                                                        "
+       text on surface: "  ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger"
+       text on surface: "                                                 "
   13    ::: columns               holds only "::: column" blocks                                                             
        text on surface: " "
        text on surface: "  ::: columns               holds only \\"::: column\\" blocks"
@@ -330,119 +330,78 @@ exports[`the sample pages Rich page showcase.md at 80 columns 1`] = `
    7 ::progress Release progress
        mutedText: "::progress Release progress"
    8 
-   9 The release moves billing to the new ledger and retires the legacy importer.
+   9 ◆ Summary   Checklist   Work   Plan   Flow   Picture
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+       mutedText: "Plan"
+       mutedText: "Flow"
+       mutedText: "Picture"
+  10 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+  11 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
-  10 
-  11 The code freeze starts on Friday. Only fixes for release blockers go in after
+  12 
+  13 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  14 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
+       warning: "┃ "
        text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
-  12 that.
+  15 ┃ that.
+       warning: "┃ "
        text: "that."
-  13 
-  14 Goals
+  16 
+  17 Goals                                   Not in scope
        accent bold: "Goals"
-  15 
-  16 • One ledger for every market
+       accent bold: "Not in scope"
+  18 
+  19 • One ledger for every market           • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
-  17 • Imports under five minutes
-       mutedText: "• "
-       text: "Imports under five minutes"
-  18 
-  19 Not in scope
-       accent bold: "Not in scope"
-  20 
-  21 • The mobile client
        mutedText: "• "
        text: "The mobile client"
-  22 • Price changes
+  20 • Imports under five minutes            • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  23 
-  24 Tick these as they are done; a tick is saved to the page.
-       text: "Tick these as they are done; a tick is saved to the page."
-  25 
-  26 ▣ Draft the migration plan
-       accent: "▣"
-       text: "Draft the migration plan"
-  27 □ Rehearse the rollback on staging
-       mutedText: "□"
-       text: "Rehearse the rollback on staging"
-  28 □ Tell support about the freeze
-       mutedText: "□"
-       text: "Tell support about the freeze"
-  29 
-  30 The last rollback took four hours because nobody had run the script against
-       text: "The last rollback took four hours because nobody had run the script against"
-  31 production-sized data.
-       text: "production-sized data."
-  32 
-  33  sh                                                                             
-       text on surface: " "
-       mutedText on surface: "sh"
-       text on surface: "                                                                             "
-  34  ./rollback.sh --dry-run --dataset=large                                        
-       text on surface: " "
-       text on surface: "./rollback.sh --dry-run --dataset=large"
-       text on surface: "                                        "
-  35 
-  36 ::ticket-table sort=status All work
-       mutedText: "::ticket-table sort=status All work"
-  37 
-  38 ::ticket-list status=in-progress In progress now
-       mutedText: "::ticket-list status=in-progress In progress now"
-  39 
-  40 ::plan The release plan
-       text: "::plan The release plan"
-  41 
-  42  mermaid                                                                        
-       text on surface: " "
-       mutedText on surface: "mermaid"
-       text on surface: "                                                                        "
-  43  flowchart TD                                                                   
-       text on surface: " "
-       text on surface: "flowchart TD"
-       text on surface: "                                                                   "
-  44    freeze[Code freeze] --> rehearse[Rehearse rollback]                          
-       text on surface: " "
-       text on surface: "  freeze[Code freeze] --> rehearse[Rehearse rollback]"
-       text on surface: "                          "
-  45    rehearse --> ok{Clean?}                                                      
-       text on surface: " "
-       text on surface: "  rehearse --> ok{Clean?}"
-       text on surface: "                                                      "
-  46    ok -->|yes| ship[Ship 2.0]                                                   
-       text on surface: " "
-       text on surface: "  ok -->|yes| ship[Ship 2.0]"
-       text on surface: "                                                   "
-  47    ok -->|no| fix[Fix and repeat]                                               
-       text on surface: " "
-       text on surface: "  ok -->|no| fix[Fix and repeat]"
-       text on surface: "                                               "
-  48    fix --> rehearse                                                             
-       text on surface: " "
-       text on surface: "  fix --> rehearse"
-       text on surface: "                                                             "
-  49 
-  50 Import minutes per day: before (grey) and after (green)
-       mutedText italic: "Import minutes per day: before (grey) and after (green)"
-  51 
-  52 ::meter value=6 max=10 Confidence in the date
+  21 
+  22 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  23   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
-  53 
-  54 The importer drops rows with a missing currency. This must be fixed before the
-       text: "The importer drops rows with a missing currency. This must be fixed before the"
-  55 freeze.
-       text: "freeze."
-  56 
-  57 Select any text with the mouse (or press v) and press c to comment, exactly as
+  24   
+  25   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  26   ┃ The importer drops rows with a missing currency. This must be fixed before
+       error: "┃ "
+       text: "The importer drops rows with a missing currency. This must be fixed before"
+  27   ┃ the freeze.
+       error: "┃ "
+       text: "the freeze."
+  28 
+  29 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  30 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as
+       success: "┃ "
        text: "Select any text with the mouse (or press "
        text bold: "v"
        text: ") and press "
        text bold: "c"
        text: " to comment, exactly as"
-  58 on a markdown page. A thread on text in a closed tab or expander opens it when
+  31 ┃ on a markdown page. A thread on text in a closed tab or expander opens it when
+       success: "┃ "
        text: "on a markdown page. A thread on text in a closed tab or expander opens it when"
-  59 you jump to the thread.
+  32 ┃ you jump to the thread.
+       success: "┃ "
        text: "you jump to the thread.""
 `;
 
@@ -462,112 +421,70 @@ exports[`the sample pages Rich page showcase.md at 120 columns 1`] = `
    6 ::progress Release progress
        mutedText: "::progress Release progress"
    7 
-   8 The release moves billing to the new ledger and retires the legacy importer.
+   8 ◆ Summary   Checklist   Work   Plan   Flow   Picture
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+       mutedText: "Plan"
+       mutedText: "Flow"
+       mutedText: "Picture"
+   9 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+  10 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
-   9 
-  10 The code freeze starts on Friday. Only fixes for release blockers go in after that.
-       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
   11 
-  12 Goals
+  12 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  13 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
+       warning: "┃ "
+       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
+  14 
+  15 Goals                                                       Not in scope
        accent bold: "Goals"
-  13 
-  14 • One ledger for every market
+       accent bold: "Not in scope"
+  16 
+  17 • One ledger for every market                               • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
-  15 • Imports under five minutes
-       mutedText: "• "
-       text: "Imports under five minutes"
-  16 
-  17 Not in scope
-       accent bold: "Not in scope"
-  18 
-  19 • The mobile client
        mutedText: "• "
        text: "The mobile client"
-  20 • Price changes
+  18 • Imports under five minutes                                • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  21 
-  22 Tick these as they are done; a tick is saved to the page.
-       text: "Tick these as they are done; a tick is saved to the page."
-  23 
-  24 ▣ Draft the migration plan
-       accent: "▣"
-       text: "Draft the migration plan"
-  25 □ Rehearse the rollback on staging
-       mutedText: "□"
-       text: "Rehearse the rollback on staging"
-  26 □ Tell support about the freeze
-       mutedText: "□"
-       text: "Tell support about the freeze"
-  27 
-  28 The last rollback took four hours because nobody had run the script against production-sized data.
-       text: "The last rollback took four hours because nobody had run the script against production-sized data."
-  29 
-  30  sh                                                                                                                     
-       text on surface: " "
-       mutedText on surface: "sh"
-       text on surface: "                                                                                                                     "
-  31  ./rollback.sh --dry-run --dataset=large                                                                                
-       text on surface: " "
-       text on surface: "./rollback.sh --dry-run --dataset=large"
-       text on surface: "                                                                                "
-  32 
-  33 ::ticket-table sort=status All work
-       mutedText: "::ticket-table sort=status All work"
-  34 
-  35 ::ticket-list status=in-progress In progress now
-       mutedText: "::ticket-list status=in-progress In progress now"
-  36 
-  37 ::plan The release plan
-       text: "::plan The release plan"
-  38 
-  39  mermaid                                                                                                                
-       text on surface: " "
-       mutedText on surface: "mermaid"
-       text on surface: "                                                                                                                "
-  40  flowchart TD                                                                                                           
-       text on surface: " "
-       text on surface: "flowchart TD"
-       text on surface: "                                                                                                           "
-  41    freeze[Code freeze] --> rehearse[Rehearse rollback]                                                                  
-       text on surface: " "
-       text on surface: "  freeze[Code freeze] --> rehearse[Rehearse rollback]"
-       text on surface: "                                                                  "
-  42    rehearse --> ok{Clean?}                                                                                              
-       text on surface: " "
-       text on surface: "  rehearse --> ok{Clean?}"
-       text on surface: "                                                                                              "
-  43    ok -->|yes| ship[Ship 2.0]                                                                                           
-       text on surface: " "
-       text on surface: "  ok -->|yes| ship[Ship 2.0]"
-       text on surface: "                                                                                           "
-  44    ok -->|no| fix[Fix and repeat]                                                                                       
-       text on surface: " "
-       text on surface: "  ok -->|no| fix[Fix and repeat]"
-       text on surface: "                                                                                       "
-  45    fix --> rehearse                                                                                                     
-       text on surface: " "
-       text on surface: "  fix --> rehearse"
-       text on surface: "                                                                                                     "
-  46 
-  47 Import minutes per day: before (grey) and after (green)
-       mutedText italic: "Import minutes per day: before (grey) and after (green)"
-  48 
-  49 ::meter value=6 max=10 Confidence in the date
+  19 
+  20 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  21   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
-  50 
-  51 The importer drops rows with a missing currency. This must be fixed before the freeze.
+  22   
+  23   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  24   ┃ The importer drops rows with a missing currency. This must be fixed before the freeze.
+       error: "┃ "
        text: "The importer drops rows with a missing currency. This must be fixed before the freeze."
-  52 
-  53 Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in a
+  25 
+  26 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  27 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in
+       success: "┃ "
        text: "Select any text with the mouse (or press "
        text bold: "v"
        text: ") and press "
        text bold: "c"
-       text: " to comment, exactly as on a markdown page. A thread on text in a"
-  54 closed tab or expander opens it when you jump to the thread.
-       text: "closed tab or expander opens it when you jump to the thread.""
+       text: " to comment, exactly as on a markdown page. A thread on text in"
+  28 ┃ a closed tab or expander opens it when you jump to the thread.
+       success: "┃ "
+       text: "a closed tab or expander opens it when you jump to the thread.""
 `;
 
 exports[`the sample pages Rollback plan.md at 80 columns 1`] = `
@@ -626,84 +543,75 @@ exports[`the sample pages Rich page demo.md at 80 columns 1`] = `
    5 ::progress Release progress
        mutedText: "::progress Release progress"
    6 
-   7 The release moves billing to the new ledger and retires the legacy importer.
+   7 ◆ Summary   Checklist   Work
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+   8 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   9 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
-   8 
-   9 The code freeze starts on Friday. Only fixes for release blockers go in after
+  10 
+  11 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  12 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
+       warning: "┃ "
        text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
-  10 that.
+  13 ┃ that.
+       warning: "┃ "
        text: "that."
-  11 
-  12 Goals
+  14 
+  15 Goals                                   Not in scope
        accent bold: "Goals"
-  13 
-  14 • One ledger for every market
+       accent bold: "Not in scope"
+  16 
+  17 • One ledger for every market           • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
-  15 • Imports under five minutes
-       mutedText: "• "
-       text: "Imports under five minutes"
-  16 
-  17 Not in scope
-       accent bold: "Not in scope"
-  18 
-  19 • The mobile client
        mutedText: "• "
        text: "The mobile client"
-  20 • Price changes
+  18 • Imports under five minutes            • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  21 
-  22 Tick these as they are done; a tick is saved to the page.
-       text: "Tick these as they are done; a tick is saved to the page."
-  23 
-  24 ▣ Draft the migration plan
-       accent: "▣"
-       text: "Draft the migration plan"
-  25 □ Rehearse the rollback on staging
-       mutedText: "□"
-       text: "Rehearse the rollback on staging"
-  26 □ Tell support about the freeze
-       mutedText: "□"
-       text: "Tell support about the freeze"
-  27 
-  28 The last rollback took four hours because nobody had run the script against
-       text: "The last rollback took four hours because nobody had run the script against"
-  29 production-sized data.
-       text: "production-sized data."
-  30 
-  31  sh                                                                             
-       text on surface: " "
-       mutedText on surface: "sh"
-       text on surface: "                                                                             "
-  32  ./rollback.sh --dry-run --dataset=large                                        
-       text on surface: " "
-       text on surface: "./rollback.sh --dry-run --dataset=large"
-       text on surface: "                                        "
-  33 
-  34 ::ticket-list status=in-progress In progress now
-       mutedText: "::ticket-list status=in-progress In progress now"
-  35 
-  36 ::ticket-list status=todo limit=5 Up next
-       mutedText: "::ticket-list status=todo limit=5 Up next"
-  37 
-  38 ::meter value=6 max=10 Confidence in the date
+  19 
+  20 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  21   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
-  39 
-  40 The importer drops rows with a missing currency. This must be fixed before the
-       text: "The importer drops rows with a missing currency. This must be fixed before the"
-  41 freeze.
-       text: "freeze."
-  42 
-  43 Select any text with the mouse (or press v) and press c to comment, exactly as
+  22   
+  23   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  24   ┃ The importer drops rows with a missing currency. This must be fixed before
+       error: "┃ "
+       text: "The importer drops rows with a missing currency. This must be fixed before"
+  25   ┃ the freeze.
+       error: "┃ "
+       text: "the freeze."
+  26 
+  27 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  28 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as
+       success: "┃ "
        text: "Select any text with the mouse (or press "
        text bold: "v"
        text: ") and press "
        text bold: "c"
        text: " to comment, exactly as"
-  44 on a markdown page. A thread on text in a closed tab or expander opens it when
+  29 ┃ on a markdown page. A thread on text in a closed tab or expander opens it when
+       success: "┃ "
        text: "on a markdown page. A thread on text in a closed tab or expander opens it when"
-  45 you jump to the thread.
+  30 ┃ you jump to the thread.
+       success: "┃ "
        text: "you jump to the thread.""
 `;
 
@@ -719,77 +627,67 @@ exports[`the sample pages Rich page demo.md at 120 columns 1`] = `
    4 ::progress Release progress
        mutedText: "::progress Release progress"
    5 
-   6 The release moves billing to the new ledger and retires the legacy importer.
+   6 ◆ Summary   Checklist   Work
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+   7 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   8 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
-   7 
-   8 The code freeze starts on Friday. Only fixes for release blockers go in after that.
-       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
    9 
-  10 Goals
+  10 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  11 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
+       warning: "┃ "
+       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
+  12 
+  13 Goals                                                       Not in scope
        accent bold: "Goals"
-  11 
-  12 • One ledger for every market
+       accent bold: "Not in scope"
+  14 
+  15 • One ledger for every market                               • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
-  13 • Imports under five minutes
-       mutedText: "• "
-       text: "Imports under five minutes"
-  14 
-  15 Not in scope
-       accent bold: "Not in scope"
-  16 
-  17 • The mobile client
        mutedText: "• "
        text: "The mobile client"
-  18 • Price changes
+  16 • Imports under five minutes                                • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  19 
-  20 Tick these as they are done; a tick is saved to the page.
-       text: "Tick these as they are done; a tick is saved to the page."
-  21 
-  22 ▣ Draft the migration plan
-       accent: "▣"
-       text: "Draft the migration plan"
-  23 □ Rehearse the rollback on staging
-       mutedText: "□"
-       text: "Rehearse the rollback on staging"
-  24 □ Tell support about the freeze
-       mutedText: "□"
-       text: "Tell support about the freeze"
-  25 
-  26 The last rollback took four hours because nobody had run the script against production-sized data.
-       text: "The last rollback took four hours because nobody had run the script against production-sized data."
-  27 
-  28  sh                                                                                                                     
-       text on surface: " "
-       mutedText on surface: "sh"
-       text on surface: "                                                                                                                     "
-  29  ./rollback.sh --dry-run --dataset=large                                                                                
-       text on surface: " "
-       text on surface: "./rollback.sh --dry-run --dataset=large"
-       text on surface: "                                                                                "
-  30 
-  31 ::ticket-list status=in-progress In progress now
-       mutedText: "::ticket-list status=in-progress In progress now"
-  32 
-  33 ::ticket-list status=todo limit=5 Up next
-       mutedText: "::ticket-list status=todo limit=5 Up next"
-  34 
-  35 ::meter value=6 max=10 Confidence in the date
+  17 
+  18 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  19   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
-  36 
-  37 The importer drops rows with a missing currency. This must be fixed before the freeze.
+  20   
+  21   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  22   ┃ The importer drops rows with a missing currency. This must be fixed before the freeze.
+       error: "┃ "
        text: "The importer drops rows with a missing currency. This must be fixed before the freeze."
-  38 
-  39 Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in a
+  23 
+  24 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  25 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in
+       success: "┃ "
        text: "Select any text with the mouse (or press "
        text bold: "v"
        text: ") and press "
        text bold: "c"
-       text: " to comment, exactly as on a markdown page. A thread on text in a"
-  40 closed tab or expander opens it when you jump to the thread.
-       text: "closed tab or expander opens it when you jump to the thread.""
+       text: " to comment, exactly as on a markdown page. A thread on text in"
+  26 ┃ a closed tab or expander opens it when you jump to the thread.
+       success: "┃ "
+       text: "a closed tab or expander opens it when you jump to the thread.""
 `;
 
 exports[`the sample pages Architecture.md at 80 columns 1`] = `

@@ -2,6 +2,7 @@ import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
+import { toggleTask } from "../../core/markdown/segments.ts";
 import {
   type PageDeletion,
   type PageRecord,
@@ -341,6 +342,14 @@ export interface AppActions {
   savePageBody(id: number, body: string | null, ifEtag: string): Promise<PageSave | undefined>;
   /** Reads the page, the folders and the pages again through the service, and gives back the page. */
   readPage(id: number): Promise<PageRecord | undefined>;
+  /**
+   * Ticks or unticks the task whose box is on `taskLine`, 0-based, in the body with the etag `seen`,
+   * the one on screen when the user ticked. When its turn comes it writes the body the state holds
+   * against that body's etag, if that body is `seen` or came from it by ticks alone; otherwise it
+   * writes nothing. A conflict writes nothing, reads the page again and says so in the notice; it
+   * resolves to undefined, as a failure or a skipped tick does.
+   */
+  tickTask(id: number, taskLine: number, seen: string): Promise<PageRecord | undefined>;
 }
 
 /** What a ticket form's write came to. */
@@ -418,6 +427,11 @@ function deletionNotice(deletion: TicketDeletion): string {
   return `${deleted}; ${lost} ${lost === 1 ? "ticket" : "tickets"} lost a dependency`;
 }
 
+function tickConflictNotice(name: string | undefined): string {
+  const page = name === undefined ? "the page" : `page "${name}"`;
+  return `${page} changed elsewhere and was read again; nothing was ticked`;
+}
+
 function statusConflictNotice(id: number): string {
   return `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`;
 }
@@ -493,6 +507,12 @@ export function createAppStore(options: {
   const listeners = new Set<() => void>();
   // Service calls run one at a time, so a slow read cannot land after a later write and undo it.
   let queue: Promise<unknown> = Promise.resolve();
+  /**
+   * A body's etag written by a tick, to the etag of the body the ticks began from. A tick moves no
+   * line, so a tick on a body a user saw still lands on the line they saw after ticks before it.
+   */
+  const tickedFrom = new Map<string, string>();
+  const tickRoot = (etag: string) => tickedFrom.get(etag) ?? etag;
 
   function set(patch: Partial<AppState>): void {
     const before = state;
@@ -1413,6 +1433,52 @@ export function createAppStore(options: {
           fail(error, project.handle);
           return undefined;
         }
+      });
+    },
+    tickTask(id, taskLine, seen) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        if (readOnlyNotice !== null) {
+          set({ notice: readOnlyNotice, noticeKind: "error" });
+          return undefined;
+        }
+        const held = project.bodies.get(id);
+        if (held === undefined || held.body === null) return undefined;
+        const name = () => pageOf(state.project ?? project, id)?.name;
+        // The page was read again since the tick, so its line may hold another task.
+        if (tickRoot(held.etag) !== tickRoot(seen)) {
+          set({ notice: tickConflictNotice(name()), noticeKind: "error" });
+          return undefined;
+        }
+        const ticked = toggleTask(held.body, taskLine);
+        if (ticked === held.body) return undefined;
+        const keep = (_: DocsData, page: PageRecord) => ({ body: bodyOf(page) });
+        try {
+          const page = await docsNow(
+            project.handle,
+            (handle) => writePageBody(handle, id, ticked, held.etag),
+            keep,
+          );
+          tickedFrom.set(page.etag, tickRoot(held.etag));
+          return page;
+        } catch (error) {
+          if (!(error instanceof HacopaError) || error.code !== "conflict") {
+            fail(error, project.handle);
+            return undefined;
+          }
+          log.logError("tui.error", error);
+        }
+        try {
+          await docsNow(project.handle, (handle) => getPage(handle, id), keep);
+          set({ notice: tickConflictNotice(name()), noticeKind: "error" });
+        } catch (error) {
+          fail(error, project.handle);
+        }
+        return undefined;
       });
     },
 

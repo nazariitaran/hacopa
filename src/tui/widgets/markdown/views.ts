@@ -1,10 +1,12 @@
+import { LAYOUT_VIEWS } from "./layout-blocks.ts";
 import type { BlockViews, MarkdownStops } from "./runs.ts";
+import { taskStop } from "./tasks.ts";
 
 /**
  * How each `:::` and `::` block draws, by name, one entry a block. A block with no entry draws its
  * children, or its line as written in `mutedText`.
  */
-export const BLOCK_VIEWS: BlockViews = {};
+export const BLOCK_VIEWS: BlockViews = { ...LAYOUT_VIEWS };
 
 /** The stops on the markdown the layout draws itself, one hook a kind; with none, no stop. */
-export const MARKDOWN_STOPS: MarkdownStops = {};
+export const MARKDOWN_STOPS: MarkdownStops = { task: taskStop };

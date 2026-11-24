@@ -11,7 +11,7 @@ Containers open with "::: <type> [key=value ...] [title]" and close with a bare 
 
   ::: tabs                  holds only "::: tab <title>" blocks
   ::: details <title>       an expander; open=yes starts it open
-  ::: callout <tone> <title>   tone: note, tip, warning, danger
+  ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger
   ::: columns               holds only "::: column" blocks
 
 Widgets take one line: "::<type> [key=value ...] [title]".

@@ -99,7 +99,9 @@ left over are the title.
 
 ## Problems
 
-Each problem carries its 1-based line, a rule and a message.
+Each problem carries its 1-based line, a rule and a message. `parsePage()` gives the parser's;
+`checkBlocks()` (`block-check.ts`) gives what the block specs, `BLOCK_SPECS` in `block-specs.ts`,
+refuse in a parsed page. The reader draws what it can of a refused block.
 
 | Rule | When |
 |---|---|
@@ -109,6 +111,9 @@ Each problem carries its 1-based line, a rule and a message.
 | `unclosed-fence` | a code fence still open at the end of the page |
 | `unclosed-html` | an HTML comment, `<?`, `<!X`, CDATA or `<pre>`/`<script>`/`<style>`/`<textarea>` block still open at the end |
 | `too-deep` | quotes and list items nested past 100 on one line, or `:::` blocks past 32; the rest is text |
+| `unknown-attribute` | a block's `key=value` with a key its spec does not take |
+| `bad-value` | an attribute's value its spec does not allow, such as `tone=loud` |
+| `misplaced-block` | a block or markdown inside a block whose spec does not hold it, such as text in `tabs`, or a block outside the block its spec needs, such as a `tab` outside `tabs` |
 
 ## Deviations from the specs
 

@@ -33,6 +33,7 @@ export function usePageData(app: AppStore, project: ProjectState, pageId: number
       pageId,
       body,
       save: (text: string | null) => app.actions.savePageBody(pageId, text, body()?.etag ?? ""),
+      tick: (taskLine: number) => app.actions.tickTask(pageId, taskLine, body()?.etag ?? ""),
     };
   }, [app, project, pageId]);
 }

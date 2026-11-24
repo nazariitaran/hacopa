@@ -60,22 +60,27 @@ describe("the widget gallery", () => {
   }
 });
 
-describe("the gallery's markdown page", () => {
-  for (const theme of THEMES) {
-    test(`in the ${theme.name} theme, every colour a token of the theme`, async () => {
-      const look = { theme, icons: ICONS.unicode };
-      const gallery = (
-        <Gallery focus={createGalleryFocus("list")} pages={createGalleryPage("markdown")} />
-      );
-      const setup = await mount(inKit(gallery, look), {
-        width: 100,
-        height: 46,
-        ...rendererColours(look),
+for (const [page, title] of [
+  ["markdown", "markdown page"],
+  ["blocks", "layout blocks page"],
+] as const) {
+  describe(`the gallery's ${title}`, () => {
+    for (const theme of THEMES) {
+      test(`in the ${theme.name} theme, every colour a token of the theme`, async () => {
+        const look = { theme, icons: ICONS.unicode };
+        const gallery = (
+          <Gallery focus={createGalleryFocus("list")} pages={createGalleryPage(page)} />
+        );
+        const setup = await mount(inKit(gallery, look), {
+          width: 100,
+          height: 46,
+          ...rendererColours(look),
+        });
+        await step(setup);
+        const frame = setup.captureSpans();
+        expect(strayColours(frame, theme)).toEqual([]);
+        expect(describeFrame(frame, theme)).toMatchSnapshot();
       });
-      await step(setup);
-      const frame = setup.captureSpans();
-      expect(strayColours(frame, theme)).toEqual([]);
-      expect(describeFrame(frame, theme)).toMatchSnapshot();
-    });
-  }
-});
+    }
+  });
+}

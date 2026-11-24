@@ -23,12 +23,33 @@ export interface BlockSpec {
    * nothing.
    */
   readonly holds?: readonly string[];
+  /** The blocks it may stand in, by name; with none, anywhere. */
+  readonly within?: readonly string[];
 }
 
 /** The name `holds` gives markdown between blocks. */
 export const MARKDOWN_CONTENT = "markdown";
 
-export const BLOCK_SPECS: readonly BlockSpec[] = [];
+/** A callout's tones, the first the default. */
+export const CALLOUT_TONES = ["note", "tip", "warning", "danger"] as const;
+export type CalloutTone = (typeof CALLOUT_TONES)[number];
+
+export const BLOCK_SPECS: readonly BlockSpec[] = [
+  { name: "tabs", kind: "container", attributes: [], holds: ["tab"] },
+  { name: "tab", kind: "container", attributes: [], within: ["tabs"] },
+  {
+    name: "details",
+    kind: "container",
+    attributes: [{ name: "open", value: "yes|no", values: ["yes", "no"] }],
+  },
+  {
+    name: "callout",
+    kind: "container",
+    attributes: [{ name: "tone", value: CALLOUT_TONES.join("|"), values: CALLOUT_TONES }],
+  },
+  { name: "columns", kind: "container", attributes: [], holds: ["column"] },
+  { name: "column", kind: "container", attributes: [], within: ["columns"] },
+];
 
 /** The spec of the block with this name. */
 export function blockSpec(name: string): BlockSpec | undefined {

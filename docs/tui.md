@@ -246,7 +246,8 @@ the keys; this file holds the mechanics behind them.
   refresh never replaces its text. Unlike a `doc` view, it stays on the stack when its page is gone,
   so the typed text is kept and the save says why it failed.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
-  `src/tui/state/doc-editor.ts`, the one call the page checker replaces.
+  `src/tui/state/doc-editor.ts`, the one call the page checker replaces: the parser's problems, then
+  what `checkBlocks()` finds against the block specs.
 
 ## The reader
 
@@ -270,6 +271,16 @@ the keys; this file holds the mechanics behind them.
   and the item's text. A task that adds a kind adds its hook there.
 - What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
   keyed by block id; `set()` lays the page out again.
+- A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.
+  A view that hides content keeps to this, and a later stop that must reach hidden content opens
+  its block through `context.state`.
+- `context.readOnly` is the reader's `readOnly`, as a ticket's description sets it: a stop that
+  writes the page is left out there, as the task hook leaves out the task's stop.
+- A tick goes through `ReaderData.tick` to the app state's `tickTask()` with the etag of the body on
+  screen as the key runs. In its turn in the queue it toggles the body the state holds and writes
+  against that body's etag, so ticks in a row each see the one before; a body read again since, by
+  a conflict or a refresh, is not the one the user ticked, and the tick writes nothing. A conflict
+  writes nothing and reads the page again.
 - `context.data` is the page's `ReaderData`: on the Docs page and the `doc` screen, `PageView` gives
   it from `usePageData()` (`src/tui/docs/reader-data.ts`): the app store, the project the page was
   laid out from (its handle, tickets, statuses and pages), the page's id, `body()` with the body and

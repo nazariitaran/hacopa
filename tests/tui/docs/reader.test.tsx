@@ -1,16 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { toggleTask } from "../../../src/core/markdown/segments.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
-import type {
-  BlockView,
-  BlockViews,
-  MarkdownStops,
-} from "../../../src/tui/widgets/markdown/runs.ts";
-import { BLOCK_VIEWS, MARKDOWN_STOPS } from "../../../src/tui/widgets/markdown/views.ts";
+import type { BlockView, BlockViews } from "../../../src/tui/widgets/markdown/runs.ts";
+import { BLOCK_VIEWS } from "../../../src/tui/widgets/markdown/views.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
-import { cliJson, until } from "../tickets/helpers.tsx";
+import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
 import { docsProject, mountDocs, pageNamed, selectedDoc } from "./helpers.tsx";
 
@@ -25,17 +20,6 @@ function readerRows(frame: string): string[] {
     .filter((line) => line.includes("││"))
     .map((line) => line.slice(line.indexOf("││") + 2).replace(/[│ ]+$/, ""));
 }
-
-/** A `::: callout <title>` whose title line is a stop that `enter` acts on, the test's own block. */
-const CALLOUT: BlockView = {
-  layout(node) {
-    const to = 2 + Bun.stringWidth(node.title);
-    return {
-      lines: [{ runs: [{ text: `> ${node.title}`, style: { fg: "accent" } }] }],
-      stops: [{ key: node.id, line: 0, height: 1, from: 0, to, actions: { act: () => true } }],
-    };
-  },
-};
 
 /** A `::progress`, the test's own, that counts the project's pages from the reader's data. */
 const PAGE_COUNT: BlockView = {
@@ -56,15 +40,15 @@ function stopBackground(setup: Mounted, text: string): string | undefined {
   return cellColours(setup.captureSpans(), row)[column]?.bg;
 }
 
-// Each test registers its own blocks as a block's task would, by adding entries, and removes them.
+// A test registers a block of its own as a block's task would, by adding an entry, and puts back
+// what the table held.
 const views = BLOCK_VIEWS as { [name: string]: BlockView | undefined } & BlockViews;
-const markdownStops = MARKDOWN_STOPS as { -readonly [K in keyof MarkdownStops]: MarkdownStops[K] };
+const progress = views.progress;
 
 describe("the reader on the Docs page", () => {
   afterEach(() => {
-    delete views.callout;
-    delete views.progress;
-    delete markdownStops.task;
+    if (progress === undefined) delete views.progress;
+    else views.progress = progress;
   });
 
   test("draws the selected page from its markdown, under its name", async () => {
@@ -99,29 +83,27 @@ describe("the reader on the Docs page", () => {
   });
 
   test("tab walks the reader's stops on screen, then focus goes back to the tree", async () => {
-    views.callout = CALLOUT;
-    const body = "::: callout One\n:::\n\n::: callout Two\n:::";
+    const body = "::: details One\n:::\n\n::: details Two\n:::";
     const loaded = await docsProject({ pages: [{ name: "A stops", body }, { name: "B next" }] });
     const { app, setup, tab, arrow } = await mountDocs(mount, loaded);
     const stops = { kind: "page" as const, id: pageNamed(app, "A stops").id };
     await tab();
     await tab();
-    expect(stopBackground(setup, "> One")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.selection);
     await tab();
-    expect(stopBackground(setup, "> One")).toBe(DARK.colours.background);
-    expect(stopBackground(setup, "> Two")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.background);
+    expect(stopBackground(setup, "▸ Two")).toBe(DARK.colours.selection);
     // Still on the page: the tree has not moved.
     await arrow("down");
     expect(selectedDoc(app)).toEqual(stops);
     await tab();
-    expect(stopBackground(setup, "> Two")).toBe(DARK.colours.background);
+    expect(stopBackground(setup, "▸ Two")).toBe(DARK.colours.background);
     await arrow("down");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "B next").id });
   });
 
   test("the footer follows the reader's stops as they come on screen and take focus", async () => {
-    views.callout = CALLOUT;
-    const body = "Some text first.\n\n::: callout One\n:::\n\n::: callout Two\n:::";
+    const body = "Some text first.\n\n::: details One\n:::\n\n::: details Two\n:::";
     const loaded = await docsProject({ pages: [{ name: "A stops", body }] });
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     const footer = () => footerOf(setup.captureCharFrame());
@@ -141,16 +123,8 @@ describe("the reader on the Docs page", () => {
     expect(footer()).toContain("tab Switch");
   });
 
-  test("a block view reads the app's data, and a task item becomes a stop that writes the page", async () => {
+  test("a block view reads the app's data, and a task item is a stop that ticks the page", async () => {
     views.progress = PAGE_COUNT;
-    markdownStops.task = (item, context) => ({
-      act: () => {
-        const { body, save } = context.data;
-        const source = body?.()?.body;
-        if (save === undefined || source === undefined || source === null) return false;
-        void save(toggleTask(source, item.taskLine));
-      },
-    });
     const body = "::progress\n\n- [ ] Ship it\n- plain item";
     const loaded = await docsProject({ pages: [{ name: "A tasks", body }, { name: "B other" }] });
     const { app, setup, tab, enter } = await mountDocs(mount, loaded);
@@ -198,5 +172,146 @@ describe("the reader on the Docs page", () => {
     const frame = await until(setup, () => setup.captureCharFrame().includes("New words"));
     expect(frame).not.toContain("Old words");
     expect(frame).not.toContain("## New");
+  });
+});
+
+const CHECKS = [
+  "# Release",
+  "",
+  "::: tabs",
+  "::: tab Notes",
+  "Nothing yet.",
+  ":::",
+  "::: tab Checks",
+  "> Before the release:",
+  ">",
+  "> - [x] Draft the plan",
+  "> - [ ] Rehearse the rollback",
+  ":::",
+  ":::",
+].join("\n");
+
+interface ShownPage {
+  readonly body: string;
+  readonly etag: string;
+}
+
+describe("ticking a task on the Docs page", () => {
+  /** The app over the page, with the reader's focus on the second task of the Checks tab. */
+  async function onSecondTask() {
+    const loaded = await docsProject({ pages: [{ name: "Release", body: CHECKS }] });
+    const mounted = await mountDocs(mount, loaded);
+    const { tab, arrow } = mounted;
+    await tab();
+    await tab();
+    expect(footerOf(mounted.setup.captureCharFrame())).toContain("Switch tab");
+    await arrow("right");
+    await tab();
+    await tab();
+    expect(stopBackground(mounted.setup, "□ Rehearse")).toBe(DARK.colours.selection);
+    return { loaded, ...mounted };
+  }
+
+  test("a task in a list in a quote in a tab ticks: the body changes in that line alone", async () => {
+    const { loaded, app, setup, enter } = await onSecondTask();
+    const before = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    await enter();
+    const page = pageNamed(app, "Release");
+    await until(setup, () => app.getState().project?.bodies.get(page.id)?.etag !== before.etag);
+    const after = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    const old = before.body.split("\n");
+    const changed = after.body.split("\n");
+    expect(changed.length).toBe(old.length);
+    expect(changed.flatMap((line, index) => (line === old[index] ? [] : [index]))).toEqual([10]);
+    expect(changed[10]).toBe("> - [x] Rehearse the rollback");
+    expect(after.etag).not.toBe(before.etag);
+    expect(readerRows(setup.captureCharFrame())).toContain("│ ▣ Rehearse the rollback");
+    // The tab and the stop are where they were.
+    expect(stopBackground(setup, "▣ Rehearse")).toBe(DARK.colours.selection);
+  });
+
+  test("after another process updates the page, a tick writes nothing and shows its body", async () => {
+    const { loaded, app, setup, press } = await onSecondTask();
+    const elsewhere = CHECKS.replace("Before the release:", "Changed elsewhere:");
+    await runElsewhere(loaded, ["page", "update", "Release", "--body", elsewhere]);
+    const written = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    await press(" ");
+    const frame = await until(setup, () => app.getState().notice !== null);
+    expect(app.getState().notice).toBe(
+      'page "Release" changed elsewhere and was read again; nothing was ticked',
+    );
+    const after = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    expect(after).toEqual(written);
+    expect(readerRows(frame)).toContain("│ Changed elsewhere:");
+    expect(readerRows(frame)).toContain("│ □ Rehearse the rollback");
+    const page = pageNamed(app, "Release");
+    expect(app.getState().project?.bodies.get(page.id)).toEqual({
+      etag: written.etag,
+      body: elsewhere,
+    });
+  });
+
+  test("two ticks sent back to back each land: both lines change", async () => {
+    const { loaded, app, setup } = await onSecondTask();
+    const page = pageNamed(app, "Release");
+    const seen = app.getState().project?.bodies.get(page.id)?.etag ?? "";
+    const first = app.actions.tickTask(page.id, 9, seen);
+    const second = app.actions.tickTask(page.id, 10, seen);
+    await step(setup, async () => {
+      await Promise.all([first, second]);
+    });
+    const after = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    const lines = after.body.split("\n");
+    expect(lines.slice(9, 11)).toEqual(["> - [ ] Draft the plan", "> - [x] Rehearse the rollback"]);
+    expect(app.getState().project?.bodies.get(page.id)).toEqual({
+      etag: after.etag,
+      body: after.body,
+    });
+    expect(app.getState().notice).toBeNull();
+  });
+
+  test("a tick queued behind one that conflicts writes nothing to the body read again", async () => {
+    const { loaded, app, setup } = await onSecondTask();
+    const page = pageNamed(app, "Release");
+    const elsewhere = CHECKS.replace("Draft the plan", "Ship it").replace(
+      "[ ] Rehearse the rollback",
+      "[ ] Tell support",
+    );
+    await runElsewhere(loaded, ["page", "update", "Release", "--body", elsewhere]);
+    const written = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    const seen = app.getState().project?.bodies.get(page.id)?.etag ?? "";
+    const first = app.actions.tickTask(page.id, 9, seen);
+    const second = app.actions.tickTask(page.id, 10, seen);
+    await step(setup, async () => {
+      await Promise.all([first, second]);
+    });
+    expect(await first).toBeUndefined();
+    expect(await second).toBeUndefined();
+    expect(await cliJson(loaded, ["page", "show", "Release"])).toEqual(written);
+    expect(app.getState().project?.bodies.get(page.id)).toEqual({
+      etag: written.etag,
+      body: elsewhere,
+    });
+    expect(app.getState().notice).toBe(
+      'page "Release" changed elsewhere and was read again; nothing was ticked',
+    );
+    // A tick on the body now on screen writes.
+    await step(setup, () => app.actions.tickTask(page.id, 10, written.etag));
+    const ticked = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
+    expect(ticked.body.split("\n")[10]).toBe("> - [x] Tell support");
+  });
+
+  test("a click on a task ticks it", async () => {
+    const loaded = await docsProject({ pages: [{ name: "Tasks", body: "- [ ] Click me" }] });
+    const { app, setup, click } = await mountDocs(mount, loaded);
+    const page = pageNamed(app, "Tasks");
+    await click("Click me");
+    await until(
+      setup,
+      () => app.getState().project?.bodies.get(page.id)?.body === "- [x] Click me",
+    );
+    const shown = (await cliJson(loaded, ["page", "show", "Tasks"])) as ShownPage;
+    expect(shown.body).toBe("- [x] Click me");
+    expect(readerRows(setup.captureCharFrame())).toContain("▣ Click me");
   });
 });
