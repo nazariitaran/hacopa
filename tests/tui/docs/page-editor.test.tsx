@@ -337,6 +337,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
     await editor.enter();
     await until(editor.setup, () => topKind(loaded) === "doc-editor" && editor.text() === "Theirs");
     expect(await shown(loaded, "Setup")).toEqual(stored);
+    expect(loaded.app.getState().notice).toBe('page "Setup" reloaded; your changes were dropped');
     await editor.type("New ");
     await editor.save();
     await editor.noticed("saved");

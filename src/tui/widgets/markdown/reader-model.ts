@@ -40,6 +40,10 @@ export interface ReaderInput {
   readonly data?: Partial<ReaderData> | undefined;
   readonly readOnly?: boolean | undefined;
   readonly focused: boolean;
+  /** Where focus lands as the reader takes it: the first stop on screen for 1, the last for -1. */
+  readonly entry?: Step | undefined;
+  /** The body has not been read yet: an entry waits for it. */
+  readonly reading?: boolean | undefined;
 }
 
 /** The scrollbar's part the model sets. */
@@ -66,6 +70,8 @@ export class ReaderModel {
   private height = 0;
   private top = 0;
   private stopKey: string | null = null;
+  /** The entry focus came in with, until the page is laid out with its body to take it. */
+  private entering: Step | null = null;
   private readonly slots = new Set<LineSlot>();
   private bar: ScrollBarSlot | null = null;
   private readonly onChange: () => void;
@@ -83,6 +89,8 @@ export class ReaderModel {
     onAvailability: () => void = () => {},
   ) {
     this.input = input;
+    // A reader that mounts with focus, as when one key selects a page and the next moves to it.
+    this.entering = input.focused ? (input.entry ?? null) : null;
     this.onChange = onChange;
     this.onAvailability = onAvailability;
     this.state = {
@@ -117,8 +125,30 @@ export class ReaderModel {
       was.markdownStops !== next.markdownStops ||
       was.data !== next.data ||
       was.readOnly !== next.readOnly;
+    if (!next.focused) this.entering = null;
+    else if (!was.focused && next.entry !== undefined) this.entering = next.entry;
     if (layoutChanged) this.relayout();
     else if (was.colours !== next.colours || was.focused !== next.focused) this.refresh();
+    this.enterWhenReady();
+  }
+
+  /**
+   * Takes the entry focus came in with once the page is laid out with its body: the first (1) or
+   * last (-1) stop on screen takes focus, and with none on screen no stop has it.
+   */
+  private enterWhenReady(): void {
+    const step = this.entering;
+    if (step === null || !this.input.focused || this.input.reading === true) return;
+    const laid = this.layout();
+    if (laid === undefined || this.height <= 0) return;
+    this.entering = null;
+    const shown = this.stopsOnScreen(laid);
+    const target = step === 1 ? shown[0] : shown.at(-1);
+    if (target !== undefined) this.focusStop(target);
+    else if (this.stopKey !== null) {
+      this.stopKey = null;
+      this.refresh();
+    }
   }
 
   attach(slot: LineSlot): () => void {
@@ -137,6 +167,7 @@ export class ReaderModel {
     this.width = width;
     this.top = this.clamped(this.top);
     this.refresh();
+    this.enterWhenReady();
   }
 
   setHeight(height: number): void {
@@ -144,6 +175,7 @@ export class ReaderModel {
     this.height = height;
     this.top = this.clamped(this.top);
     this.refresh();
+    this.enterWhenReady();
   }
 
   /** The page laid out at the slots' width, once they have one. */
@@ -229,6 +261,7 @@ export class ReaderModel {
 
   /** Moves focus to the next or previous stop on screen; past the last, none has it. */
   walk(step: Step): boolean {
+    this.entering = null;
     const target = this.walkTarget(step);
     if (target === undefined) {
       if (this.stopKey !== null) {
@@ -261,6 +294,7 @@ export class ReaderModel {
 
   /** A click on a cell of the viewport: the stop under it takes focus and the click. */
   click(row: number, column: number): boolean {
+    this.entering = null;
     const laid = this.layout();
     if (laid === undefined || row < 0 || column < 0 || column >= this.width) return false;
     if (this.height > 0 && row >= this.height) return false;

@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { footerOf } from "../commands/harness.tsx";
-import { mountPerTest } from "../render.ts";
+import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { docsProject, mountDocs } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-const FOOTERS: Record<80 | 120, string> = {
+const FOOTERS: Record<60 | 80 | 120, string> = {
+  60: "↑↓←→ Move  enter Open  e Edit  n New  ⇧n Folder  ? Help",
   80: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  ? Help",
   120: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  enter Open  tab Switch  ? Help  ctrl+k Commands",
 };
@@ -15,7 +16,7 @@ const FOOTERS: Record<80 | 120, string> = {
 const SAMPLE = { folders: ["Guides"], pages: [{ name: "Setup", folder: "Guides", body: "Body" }] };
 
 describe("the Docs page's footer", () => {
-  for (const width of [80, 120] as const) {
+  for (const width of [60, 80, 120] as const) {
     test(`at ${width} columns: the moves as one hint, then the tree's commands and the global keys`, async () => {
       const loaded = await docsProject(SAMPLE);
       const { setup } = await mountDocs(mount, loaded, { width });
@@ -45,7 +46,35 @@ describe("the Docs page's footer", () => {
     const { setup, arrow } = await mountDocs(mount, loaded, { width: 71 });
     await arrow("down");
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  ? Help",
+      "↑↓←→ Move  enter Open  e Edit  n New  ⇧n Folder  r Rename  ? Help",
     );
+  });
+
+  test("at every width a cell stays blank before the frame's border, and each hint shows whole", async () => {
+    const body = "- [ ] Write notes\n- [x] Tag the build";
+    const loaded = await docsProject({ pages: [{ name: "Release", body }] });
+    const { setup, tab } = await mountDocs(mount, loaded, { width: 130 });
+    const footerLine = () => {
+      const all = setup.captureCharFrame().split("\n");
+      return all[all.findLastIndex((line) => line.startsWith("└")) - 1] ?? "";
+    };
+    const check = async (widths: readonly number[]) => {
+      for (const width of widths) {
+        await step(setup, () => setup.renderer.resize(width, 30));
+        await step(setup);
+        const line = footerLine();
+        expect(`${width}: ${line.slice(-2)}`).toBe(`${width}:  │`);
+        expect(footerOf(setup.captureCharFrame())).not.toContain("…");
+      }
+    };
+    const wide = Array.from({ length: 59 }, (_, n) => 130 - n);
+    await tab();
+    expect(footerOf(setup.captureCharFrame())).toContain("enter Act");
+    await check(wide);
+    await step(setup, () => setup.renderer.resize(130, 30));
+    await tab();
+    await tab();
+    expect(footerOf(setup.captureCharFrame())).toContain("tab Switch");
+    await check([...wide, ...Array.from({ length: 42 }, (_, n) => 71 - n)]);
   });
 });

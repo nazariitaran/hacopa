@@ -15,9 +15,13 @@ type HelpRow =
   | { readonly key: string; readonly heading: string }
   | { readonly key: string; readonly keys: string; readonly title: string };
 
-/** A heading per layer, the top layer first, then its commands with every key that runs each. */
+/**
+ * A heading per layer, the top layer first, then its commands with every key that runs each. A
+ * command whose every key a higher layer took is left out: no key runs it from here, and the palette
+ * still lists it.
+ */
 export function helpRows(commands: readonly AvailableCommand[]): HelpRow[] {
-  return byLayer(commands).flatMap((group) => [
+  return byLayer(commands.filter((command) => !command.keysTaken)).flatMap((group) => [
     { key: `layer ${group.layer}`, heading: group.title },
     ...group.commands.map(({ spec, keys }) => ({
       key: spec.id,

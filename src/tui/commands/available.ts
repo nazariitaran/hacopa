@@ -6,6 +6,8 @@ import type { CommandSpec, LayerId, RunContext } from "./registry.ts";
 export interface AvailableCommand {
   readonly spec: CommandSpec;
   readonly keys: readonly string[];
+  /** It has keys, and a higher layer took every one, so no key runs it now. */
+  readonly keysTaken: boolean;
   /** The priority its layer was registered with: help puts a higher one first. */
   readonly priority: number;
 }
@@ -30,9 +32,12 @@ const UNLISTED: ReadonlySet<LayerId> = new Set<LayerId>([
 export function availableCommands(context: RunContext): AvailableCommand[] {
   const specs = new Map(context.registry.commands.map((spec) => [spec.id, spec]));
   const available = (id: string) => specs.get(id)?.available?.(context) !== false;
-  const active = new Map<string, { keys: readonly string[]; priority: number }>();
-  for (const { id, keys, priority } of activeCommands(context.keymap, available)) {
-    if (!active.has(id)) active.set(id, { keys, priority });
+  const active = new Map<
+    string,
+    { keys: readonly string[]; keysTaken: boolean; priority: number }
+  >();
+  for (const { id, keys, keysTaken, priority } of activeCommands(context.keymap, available)) {
+    if (!active.has(id)) active.set(id, { keys, keysTaken, priority });
   }
   return context.registry.commands.flatMap((spec) => {
     const found = active.get(spec.id);

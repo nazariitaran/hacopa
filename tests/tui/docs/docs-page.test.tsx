@@ -94,6 +94,17 @@ describe("the Docs page at start", () => {
       /│ │No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +││$/,
     );
   });
+  test("an empty folder's pane says how to make a page in it", async () => {
+    const loaded = await docsProject({ folders: ["Empty"], pages: [{ name: "Top" }] });
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded, { width: 100, height: 16 });
+    await step(setup, () =>
+      app.actions.selectDoc({ kind: "folder", id: folderNamed(app, "Empty").id }),
+    );
+    expect(lineWith(setup.captureCharFrame(), "An empty folder")).toMatch(
+      /││An empty folder: n makes a page in it +││$/,
+    );
+  });
 });
 
 describe("the tree", () => {

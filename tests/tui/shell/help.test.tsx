@@ -134,7 +134,7 @@ describe("help", () => {
     ]);
   });
 
-  test("with the Theme select focused, lists the form's keys and the page's and the stack's commands without them", async () => {
+  test("with the Theme select focused, lists the form's keys and leaves out the commands whose keys the form took", async () => {
     const harness = await mountThemeSelect(mount);
     const rows = boxRows(await openHelp(harness.setup), "Help");
     expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
@@ -146,10 +146,12 @@ describe("help", () => {
       "⇧tab  Previous field",
       "ctrl+s  Save",
       "esc  Cancel",
-      "Settings",
-      "Next part",
+      "General",
+      "q, ctrl+c  Quit",
     ]);
-    expect(rows.slice(9, 12)).toEqual(["Previous part", "Screens", "Back"]);
+    for (const title of ["Next part", "Previous part", "Back"]) {
+      expect(rows.some((row) => row.endsWith(title))).toBe(false);
+    }
   });
 
   test("with a tree focused, lists its open and close under Tree", async () => {

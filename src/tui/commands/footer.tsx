@@ -10,7 +10,13 @@ import { availabilityVersion, subscribeAvailability } from "./availability.ts";
 import { formatKey, formatKeyGroup } from "./key-format.ts";
 import type { AppKeymap } from "./keymap.ts";
 import { LAYER_PRIORITY, useCommandContext } from "./layers.tsx";
-import { type FooterPlace, type FooterSpec, type LayerId, layerKind } from "./registry.ts";
+import {
+  type CommandContext,
+  type FooterPlace,
+  type FooterSpec,
+  type LayerId,
+  layerKind,
+} from "./registry.ts";
 
 type AppEntry = CommandEntry<Renderable, KeyEvent>;
 
@@ -70,6 +76,8 @@ export interface ActiveCommand {
   readonly keys: readonly string[];
   /** The key sequence of each of `keys`. */
   readonly sequences: readonly Sequence[];
+  /** It has keys, and a higher layer took every one, so no key runs it now. */
+  readonly keysTaken: boolean;
   /** The priority its layer was registered with. */
   readonly priority: number;
   readonly layer: LayerId | undefined;
@@ -106,6 +114,8 @@ export function activeCommands(
         title,
         keys: shown.map(({ key }) => key),
         sequences: shown.map(({ sequence }) => sequence),
+        keysTaken:
+          shown.length === 0 && entry.bindings.some((binding) => binding.sequence.length > 0),
         priority: priority(entry),
         layer: typeof layer === "string" ? (layer as LayerId) : undefined,
         footer: footer as FooterSpec | undefined,
@@ -150,12 +160,14 @@ function hintKey(sequences: readonly Sequence[], platform: HostPlatform): string
 
 /**
  * The footer's hints: the moves, the actions, the view keys, then the global keys; within each the
- * top layer first, then by the commands' `order`. A command's first key is its hint, and a group's
- * commands share one; a hidden command, one with no key and one that is not `available` show none.
+ * top layer first, then by the commands' `order`, an order that is a function read with `context`.
+ * A command's first key is its hint, and a group's commands share one; a hidden command, one with no
+ * key and one that is not `available` show none.
  */
 export function footerHints(
   keymap: AppKeymap,
   available: (id: string) => boolean = () => true,
+  context?: CommandContext,
 ): FooterHint[] {
   const platform = keymap.getHostMetadata().platform;
   const commands = activeCommands(keymap, available).flatMap((command, index) => {
@@ -163,7 +175,8 @@ export function footerHints(
     const [sequence] = sequences;
     if (footer === "hide" || sequence === undefined || !available(command.id)) return [];
     const place: HintPlace = layer === "global" ? "global" : (footer?.place ?? "action");
-    const order = footer?.order ?? 0;
+    const given = footer?.order ?? 0;
+    const order = typeof given === "number" ? given : context === undefined ? 0 : given(context);
     return [{ command, sequence, place, order, index }];
   });
   commands.sort(
@@ -224,13 +237,14 @@ export function Footer() {
   const parts = useMemo(() => {
     const specs = new Map(context.registry.commands.map((spec) => [spec.id, spec]));
     const available = (id: string) => specs.get(id)?.available?.(context) !== false;
-    return footerHints(keymap, available).map(({ key, title, keep }) => ({
+    return footerHints(keymap, available, context).map(({ key, title, keep }) => ({
       text: `${key} ${title}`,
       keep,
     }));
   }, [keymap, context, version, state, reported]);
   return (
-    <box flexShrink={0} height={1}>
+    // The frame pads only its left side, so this cell keeps the last hint off the right border.
+    <box flexShrink={0} height={1} paddingRight={1}>
       <PartsLine parts={parts} fg={colours.mutedText} />
     </box>
   );

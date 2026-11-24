@@ -334,6 +334,27 @@ describe("focus stops", () => {
     expect(backgroundAt(setup, "+ First")).toBe(DARK.colours.surface);
   });
 
+  test("focus that comes in with an entry before the body is read takes the first stop once it is", async () => {
+    const { setup, show } = await mountEntering({ focused: false, body: undefined });
+    await step(setup, () => show({ focused: true }));
+    await step(setup, () => show({ body: STOPS }));
+    await step(setup);
+    expect(backgroundAt(setup, "+ First")).toBe(DARK.colours.selection);
+  });
+
+  test("focus that comes in with an entry and no stop on screen leaves no stop focused", async () => {
+    const body = ["::: callout First", ":::", "", items(20)].join("\n");
+    const { setup, show } = await mountEntering({ focused: true, body });
+    await step(setup);
+    expect(backgroundAt(setup, "+ First")).toBe(DARK.colours.selection);
+    await step(setup, () => setup.mockInput.pressKey("END"));
+    expect(setup.captureCharFrame()).not.toContain("First");
+    await step(setup, () => show({ focused: false }));
+    await step(setup, () => show({ focused: true }));
+    await step(setup, () => setup.mockInput.pressKey("HOME"));
+    expect(backgroundAt(setup, "+ First")).toBe(DARK.colours.background);
+  });
+
   test("enter does nothing on a focused stop scrolled off the screen", async () => {
     const { setup, press } = await mountReader({ body: STOPS, views: views() });
     await press("TAB");
@@ -366,6 +387,41 @@ describe("selections", () => {
     expect(text.slice(at?.column ?? 0, (at?.column ?? 0) + 5)).toBe("words");
   });
 });
+
+interface Shown {
+  readonly focused: boolean;
+  readonly body: string | undefined;
+}
+
+interface ShownStore {
+  get(): Shown;
+  subscribe(listener: () => void): () => void;
+}
+
+function Entering({ store }: { store: ShownStore }) {
+  const now = useSyncExternalStore(store.subscribe, store.get);
+  return <Reader title="A page" body={now.body} views={views()} focused={now.focused} entry={1} />;
+}
+
+/** A reader given `entry` 1, whose focus and body a test changes from outside React. */
+async function mountEntering(initial: Shown) {
+  let shown = initial;
+  const listeners = new Set<() => void>();
+  const show = (next: Partial<Shown>) => {
+    shown = { ...shown, ...next };
+    for (const listener of listeners) listener();
+  };
+  const store: ShownStore = {
+    get: () => shown,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const setup = await mount(inKit(<Entering store={store} />), SIZE);
+  await step(setup);
+  return { setup, show };
+}
 
 /** Whether a reader has focus, outside React, so a test can take it away. */
 function focusStore() {

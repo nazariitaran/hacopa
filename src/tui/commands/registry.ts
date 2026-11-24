@@ -43,8 +43,11 @@ export type FooterSpec =
       readonly group?: string;
       /** The hint's title, shorter than the command's. */
       readonly title?: string;
-      /** Its order among the hints of its layer, lower first; 0 unless given. */
-      readonly order?: number;
+      /**
+       * Its order among the hints of its layer, lower first; 0 unless given. A function reads what
+       * the order depends on when the footer is drawn, as a layout that gives a key another job.
+       */
+      readonly order?: number | ((context: CommandContext) => number);
       /**
        * Left out last, with the moves, when the footer is too narrow: help's hint, since help lists
        * every key the footer leaves out.

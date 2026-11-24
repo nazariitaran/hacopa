@@ -21,8 +21,8 @@ const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
     120: "↑↓←→ Move  n New  e Edit  s Status  del Delete  enter Open  [] View  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
   },
   backlog: {
-    80: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  del Delete  enter Open  ? Help",
-    120: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  del Delete  enter Open  ? Help  ctrl+k Commands  q Quit  , Settings",
+    80: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  enter Open  ? Help  q Quit",
+    120: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  enter Open  del Delete  ? Help  ctrl+k Commands  q Quit  , Settings",
   },
   table: {
     80: "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete  ? Help",
@@ -53,7 +53,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject([]);
     const { setup } = await mountTickets(mount, loaded, { width: 80 });
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+      "↑↓←→ Move  n New  [] View  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
     );
   });
 

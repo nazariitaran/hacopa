@@ -1,7 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer, useTerminalDimensions } from "@opentui/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocSelection, DocTreeRow } from "../../core/doc-tree.ts";
 import type { Icons } from "../../core/icons.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
@@ -11,6 +11,7 @@ import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import { type DocsPageState, docRows, folderOf, pageOf, rowKey } from "../state/docs.ts";
 import { useColours, useIcons } from "../theme.tsx";
+import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
 import type { RowKey } from "../widgets/rows.tsx";
 import { ScrollText } from "../widgets/scroll-text.tsx";
@@ -52,8 +53,15 @@ function selectionOfKey(key: RowKey): DocSelection | null {
   return text.startsWith("f") ? { kind: "folder", id } : { kind: "page", id };
 }
 
-/** How to make the first page, with the keys the user has: short for the tree, long beside it. */
-function useCreateHint(): { readonly short: string; readonly long: string } {
+/**
+ * How to make the first page, with the keys the user has: short for the tree, long beside it; and
+ * how to make one in an empty folder.
+ */
+function useCreateHint(): {
+  readonly short: string;
+  readonly long: string;
+  readonly folder: string;
+} {
   const page = useKeyHint("docs.new-page");
   const folder = useKeyHint("docs.new-folder");
   const parts = [
@@ -63,6 +71,7 @@ function useCreateHint(): { readonly short: string; readonly long: string } {
   return {
     short: page === undefined ? "No pages yet" : `No pages: ${page} makes one`,
     long: parts.length === 0 ? "No pages yet" : `No pages yet: ${parts.join(", ")}`,
+    folder: page === undefined ? "An empty folder" : `An empty folder: ${page} makes a page in it`,
   };
 }
 
@@ -102,17 +111,26 @@ function Docs(props: {
     setShownPart(next);
   }, []);
   const shownPart: Part = narrow ? "tree" : part;
+  // Where focus lands in the page when a key brings it there.
+  const [entry, setEntry] = useState<Step | undefined>(undefined);
 
   const control = useMemo<DocsPageControl>(() => {
     const narrowNow = () => renderer.width < NARROW_BELOW;
     return {
       narrow: narrowNow,
       pageFocused: () => !narrowNow() && partNow.current === "page",
-      switchPart() {
-        setPart(partNow.current === "page" ? "tree" : "page");
+      switchPart(step) {
+        const next = partNow.current === "page" ? "tree" : "page";
+        setEntry(next === "page" ? step : undefined);
+        setPart(next);
       },
     };
   }, [renderer, setPart]);
+  const pageFocused = isTop && shownPart === "page";
+  // Once the page holds focus, a later return (as from a screen pushed over this one) keeps its stop.
+  useLayoutEffect(() => {
+    if (pageFocused && entry !== undefined) setEntry(undefined);
+  }, [pageFocused, entry]);
   useControl(DOCS_PAGES, box, control);
   useAvailabilityReport(`${narrow} ${shownPart}`);
 
@@ -166,9 +184,13 @@ function Docs(props: {
             app={app}
             project={project}
             selected={page.selected}
-            hint={hint.long}
-            focused={isTop && shownPart === "page"}
-            onFocusRequest={() => setPart("page")}
+            hint={hint}
+            focused={pageFocused}
+            entry={entry}
+            onFocusRequest={() => {
+              setEntry(undefined);
+              setPart("page");
+            }}
             active={active}
           />
         </box>
@@ -182,17 +204,18 @@ function Beside(props: {
   app: AppStore;
   project: ProjectState;
   selected: DocSelection | null;
-  hint: string;
+  hint: ReturnType<typeof useCreateHint>;
   focused: boolean;
+  entry: Step | undefined;
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { app, project, selected, hint, ...focus } = props;
+  const { app, project, selected, hint, entry, ...focus } = props;
   const colours = useColours();
   if (selected?.kind === "page") {
     const shown = pageOf(project, selected.id);
     if (shown !== undefined) {
-      return <PageView app={app} project={project} page={shown} {...focus} />;
+      return <PageView app={app} project={project} page={shown} entry={entry} {...focus} />;
     }
   }
   const folder = selected?.kind === "folder" ? folderOf(project, selected.id) : undefined;
@@ -200,11 +223,13 @@ function Beside(props: {
     const row = docRows(project).find(
       (each) => each.kind === "folder" && each.folder.id === folder.id,
     );
-    const inside =
-      row?.kind !== "folder" || row.folderCount + row.pageCount === 0
-        ? "An empty folder"
-        : `${count(row.folderCount, "folder")} and ${count(row.pageCount, "page")}`;
-    const text = project.pages.length === 0 ? `${inside}\n\n${hint}` : inside;
+    const empty = row?.kind !== "folder" || row.folderCount + row.pageCount === 0;
+    // An empty folder's own line says how to make a page, so the project's hint would repeat it.
+    const text = empty
+      ? hint.folder
+      : `${count(row.folderCount, "folder")} and ${count(row.pageCount, "page")}${
+          project.pages.length === 0 ? `\n\n${hint.long}` : ""
+        }`;
     return (
       <ScrollText
         key={`folder ${folder.id}`}
@@ -215,5 +240,5 @@ function Beside(props: {
       />
     );
   }
-  return <ScrollText key="none" title="Docs" text={hint} fg={colours.mutedText} {...focus} />;
+  return <ScrollText key="none" title="Docs" text={hint.long} fg={colours.mutedText} {...focus} />;
 }

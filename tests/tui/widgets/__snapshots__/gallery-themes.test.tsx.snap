@@ -371,7 +371,8 @@ exports[`the widget gallery in the dark theme 1`] = `
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the light theme 1`] = `
@@ -745,7 +746,8 @@ exports[`the widget gallery in the light theme 1`] = `
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the catppuccin-latte theme 1`] = `
@@ -1119,7 +1121,8 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
@@ -1493,7 +1496,8 @@ exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the github-dark theme 1`] = `
@@ -1867,7 +1871,8 @@ exports[`the widget gallery in the github-dark theme 1`] = `
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the github-light theme 1`] = `
@@ -2241,7 +2246,8 @@ exports[`the widget gallery in the github-light theme 1`] = `
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the high-contrast-dark theme 1`] = `
@@ -2562,7 +2568,8 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the high-contrast-light theme 1`] = `
@@ -2936,7 +2943,8 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
 38 Nothing here                                                                                        
      mutedText on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the widget gallery in the monokai theme 1`] = `
@@ -3310,7 +3318,8 @@ exports[`the widget gallery in the monokai theme 1`] = `
 38 Nothing here                                                                                        
      mutedText|statusBacklog on background: "Nothing here                                                                                        "
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the dark theme, every colour a token of the theme 1`] = `
@@ -3560,7 +3569,8 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the light theme, every colour a token of the theme 1`] = `
@@ -3810,7 +3820,8 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the catppuccin-latte theme, every colour a token of the theme 1`] = `
@@ -4060,7 +4071,8 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour a token of the theme 1`] = `
@@ -4310,7 +4322,8 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the github-dark theme, every colour a token of the theme 1`] = `
@@ -4560,7 +4573,8 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the github-light theme, every colour a token of the theme 1`] = `
@@ -4810,7 +4824,8 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the high-contrast-dark theme, every colour a token of the theme 1`] = `
@@ -5049,7 +5064,8 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the high-contrast-light theme, every colour a token of the theme 1`] = `
@@ -5299,7 +5315,8 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's markdown page in the monokai theme, every colour a token of the theme 1`] = `
@@ -5549,7 +5566,8 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
-     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the dark theme, every colour a token of the theme 1`] = `
@@ -5780,7 +5798,8 @@ exports[`the gallery's layout blocks page in the dark theme, every colour a toke
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the light theme, every colour a token of the theme 1`] = `
@@ -6011,7 +6030,8 @@ exports[`the gallery's layout blocks page in the light theme, every colour a tok
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the catppuccin-latte theme, every colour a token of the theme 1`] = `
@@ -6242,7 +6262,8 @@ exports[`the gallery's layout blocks page in the catppuccin-latte theme, every c
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the catppuccin-mocha theme, every colour a token of the theme 1`] = `
@@ -6473,7 +6494,8 @@ exports[`the gallery's layout blocks page in the catppuccin-mocha theme, every c
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the github-dark theme, every colour a token of the theme 1`] = `
@@ -6704,7 +6726,8 @@ exports[`the gallery's layout blocks page in the github-dark theme, every colour
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the github-light theme, every colour a token of the theme 1`] = `
@@ -6935,7 +6958,8 @@ exports[`the gallery's layout blocks page in the github-light theme, every colou
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the high-contrast-dark theme, every colour a token of the theme 1`] = `
@@ -7160,7 +7184,8 @@ exports[`the gallery's layout blocks page in the high-contrast-dark theme, every
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the high-contrast-light theme, every colour a token of the theme 1`] = `
@@ -7391,7 +7416,8 @@ exports[`the gallery's layout blocks page in the high-contrast-light theme, ever
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;
 
 exports[`the gallery's layout blocks page in the monokai theme, every colour a token of the theme 1`] = `
@@ -7622,5 +7648,6 @@ exports[`the gallery's layout blocks page in the monokai theme, every colour a t
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
 45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      ""
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
 `;

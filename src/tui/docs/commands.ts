@@ -2,6 +2,7 @@ import type { DocSelection } from "../../core/doc-tree.ts";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { docRows, holds } from "../state/docs.ts";
+import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { deleteWithConfirm, moveToFolder, newFolder, newPage, rename } from "./doc-actions.ts";
 
@@ -13,8 +14,11 @@ export interface DocsPageControl {
   narrow(): boolean;
   /** Whether the page beside the tree has focus. */
   pageFocused(): boolean;
-  /** Moves focus between the tree and the page beside it. */
-  switchPart(): void;
+  /**
+   * Moves focus between the tree and the page beside it; focus that `tab` (1) or `shift+tab` (-1)
+   * brings to the page lands on its first or last stop on screen.
+   */
+  switchPart(step?: Step): void;
 }
 
 export const DOCS_PAGES: Controls<DocsPageControl> = createControls();
@@ -137,7 +141,8 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     title: "Open",
     layer: DOCS_LAYER,
     keys: ["return"],
-    footer: { title: "Open", order: 6 },
+    // On a narrow page enter is the one key that opens a page, so its hint comes first there.
+    footer: { title: "Open", order: (context) => (docsPageOf(context)?.narrow() ? -1 : 6) },
     available: (context) => openAction(context) !== undefined,
     run(context) {
       const act = openAction(context);
@@ -149,13 +154,13 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     id: "docs.switch-part",
     title: "Switch between the tree and the page",
     layer: DOCS_LAYER,
-    keys: ["tab"],
+    keys: ["tab", "shift+tab"],
     footer: { title: "Switch", order: 7 },
     available: (context) => docsPageOf(context)?.narrow() === false,
-    run(context) {
+    run(context, key) {
       const page = docsPageOf(context);
       if (page === undefined || page.narrow()) return false;
-      page.switchPart();
+      page.switchPart(key?.shift === true ? -1 : 1);
     },
   },
 ];

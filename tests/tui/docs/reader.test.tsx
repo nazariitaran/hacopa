@@ -4,6 +4,7 @@ import type { BlockView, BlockViews } from "../../../src/tui/widgets/markdown/ru
 import { BLOCK_VIEWS } from "../../../src/tui/widgets/markdown/views.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles } from "../state/helpers.ts";
 import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
@@ -88,7 +89,6 @@ describe("the reader on the Docs page", () => {
     const { app, setup, tab, arrow } = await mountDocs(mount, loaded);
     const stops = { kind: "page" as const, id: pageNamed(app, "A stops").id };
     await tab();
-    await tab();
     expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.selection);
     await tab();
     expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.background);
@@ -108,9 +108,6 @@ describe("the reader on the Docs page", () => {
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     const footer = () => footerOf(setup.captureCharFrame());
     expect(footer()).toContain("tab Switch");
-    await tab();
-    expect(footer()).toContain("tab Next");
-    expect(footer()).not.toContain("enter Act");
     await tab();
     expect(footer()).toContain("tab Next");
     expect(footer()).toContain("enter Act");
@@ -134,7 +131,6 @@ describe("the reader on the Docs page", () => {
       "□ Ship it",
       "• plain item",
     ]);
-    await tab();
     await tab();
     expect(stopBackground(setup, "□ Ship it")).toBe(DARK.colours.selection);
     // The plain item is no stop: tab passes on, past the task.
@@ -175,6 +171,135 @@ describe("the reader on the Docs page", () => {
   });
 });
 
+describe("focus between the tree and the reader's stops", () => {
+  const STOPS =
+    "Some text first.\n\n::: details One\n:::\n\n::: details Two\n:::\n\n::: details Three\n:::";
+  const PAGES = { pages: [{ name: "A stops", body: STOPS }, { name: "B next" }] };
+  const focusedOn = (setup: Mounted, text: string) =>
+    stopBackground(setup, text) === DARK.colours.selection;
+
+  test("the tab that moves focus into the page lands on its first stop on screen", async () => {
+    const loaded = await docsProject(PAGES);
+    const { setup, tab } = await mountDocs(mount, loaded);
+    await tab();
+    expect(focusedOn(setup, "▸ One")).toBe(true);
+    await tab();
+    expect(focusedOn(setup, "▸ One")).toBe(false);
+    expect(focusedOn(setup, "▸ Two")).toBe(true);
+  });
+
+  test("shift+tab from the tree moves focus into the page on its last stop on screen", async () => {
+    const loaded = await docsProject(PAGES);
+    const { setup, press } = await mountDocs(mount, loaded);
+    await press("TAB", { shift: true });
+    expect(focusedOn(setup, "▸ Three")).toBe(true);
+    expect(focusedOn(setup, "▸ One")).toBe(false);
+  });
+
+  test("shift+tab walks the stops back, and on the first it gives focus back to the tree", async () => {
+    const loaded = await docsProject(PAGES);
+    const { app, setup, tab, press, click, arrow } = await mountDocs(mount, loaded);
+    await click("Some text first.");
+    await tab();
+    await tab();
+    expect(focusedOn(setup, "▸ Two")).toBe(true);
+    await press("TAB", { shift: true });
+    expect(focusedOn(setup, "▸ One")).toBe(true);
+    await press("TAB", { shift: true });
+    for (const name of ["▸ One", "▸ Two", "▸ Three"]) expect(focusedOn(setup, name)).toBe(false);
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "B next").id });
+  });
+
+  test("help lists the switch with the key that does it from where it opened, or leaves it out", async () => {
+    const loaded = await docsProject(PAGES);
+    const { setup, tab, press, click } = await mountDocs(mount, loaded, { height: 40 });
+    const SWITCH = "Switch between the tree and the page";
+    const help = async () => {
+      const rows = boxRows(await press("?"), "Help");
+      await press("?");
+      return rows.filter((row) => row.endsWith(SWITCH));
+    };
+    expect(await help()).toEqual([`tab, ⇧tab  ${SWITCH}`]);
+    await click("Some text first.");
+    await tab();
+    expect(focusedOn(setup, "▸ One")).toBe(true);
+    expect(await help()).toEqual([`⇧tab  ${SWITCH}`]);
+    await tab();
+    expect(focusedOn(setup, "▸ Two")).toBe(true);
+    expect(await help()).toEqual([]);
+    await tab();
+    expect(focusedOn(setup, "▸ Three")).toBe(true);
+    expect(await help()).toEqual([`tab  ${SWITCH}`]);
+  });
+
+  test("a stop keeps focus while help covers the page and after it closes", async () => {
+    const loaded = await docsProject(PAGES);
+    const { app, setup, tab, press } = await mountDocs(mount, loaded);
+    await tab();
+    await tab();
+    expect(focusedOn(setup, "▸ Two")).toBe(true);
+    await press("?");
+    expect(app.getState().screens.at(-1)?.kind).toBe("help");
+    await press("?");
+    expect(app.getState().screens.at(-1)?.kind).toBe("docs");
+    expect(focusedOn(setup, "▸ Two")).toBe(true);
+    expect(focusedOn(setup, "▸ One")).toBe(false);
+  });
+
+  test("in a scrolled page, tab and shift+tab from the tree land on the first and last stop on screen", async () => {
+    const filler = Array.from({ length: 10 }, (_, n) => `Filler ${n + 1}.`).join("\n\n");
+    const body = [
+      "::: details Above\n:::",
+      filler,
+      "::: details Mid one\n:::",
+      "::: details Mid two\n:::",
+      filler,
+      "::: details Below\n:::",
+    ].join("\n\n");
+    const loaded = await docsProject({ pages: [{ name: "Long", body }] });
+    const { setup, tab, press } = await mountDocs(mount, loaded, { height: 16 });
+    const frame = () => setup.captureCharFrame();
+    const at = lines(frame()).findIndex((line) => line.includes("▸ Above"));
+    const column = columnOf(lines(frame())[at] ?? "", "▸ Above");
+    for (let n = 0; n < 60 && !frame().includes("▸ Mid two"); n++) {
+      await step(setup, () => setup.mockMouse.scroll(column, at, "down"));
+    }
+    expect(frame()).toContain("▸ Mid one");
+    expect(frame()).not.toContain("▸ Above");
+    expect(frame()).not.toContain("▸ Below");
+    await tab();
+    expect(focusedOn(setup, "▸ Mid one")).toBe(true);
+    await press("TAB", { shift: true });
+    expect(focusedOn(setup, "▸ Mid one")).toBe(false);
+    await press("TAB", { shift: true });
+    expect(focusedOn(setup, "▸ Mid two")).toBe(true);
+    expect(frame()).not.toContain("▸ Above");
+    expect(frame()).not.toContain("▸ Below");
+  });
+
+  test("a tab that comes before the page's body is read lands on its first stop once it is", async () => {
+    const loaded = await docsProject({
+      pages: [
+        { name: "A plain", body: "Plain" },
+        { name: "B stops", body: STOPS },
+      ],
+    });
+    const { app, setup } = await mountDocs(mount, loaded);
+    const stops = pageNamed(app, "B stops");
+    let read: unknown = "not looked";
+    await step(setup, () => {
+      setup.mockInput.pressArrow("down");
+      setup.mockInput.pressTab();
+      read = app.getState().project?.bodies.get(stops.id);
+    });
+    expect(read).toBeUndefined();
+    await until(setup, () => setup.captureCharFrame().includes("▸ One"));
+    await step(setup);
+    expect(focusedOn(setup, "▸ One")).toBe(true);
+  });
+});
+
 const CHECKS = [
   "# Release",
   "",
@@ -202,7 +327,6 @@ describe("ticking a task on the Docs page", () => {
     const loaded = await docsProject({ pages: [{ name: "Release", body: CHECKS }] });
     const mounted = await mountDocs(mount, loaded);
     const { tab, arrow } = mounted;
-    await tab();
     await tab();
     expect(footerOf(mounted.setup.captureCharFrame())).toContain("Switch tab");
     await arrow("right");

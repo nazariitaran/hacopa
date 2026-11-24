@@ -26,6 +26,11 @@ export function storedText(text: string): string | null {
   return text === "" ? null : text;
 }
 
+/** What the editor says when a reload replaced its text with the page's. */
+export function reloadedNotice(name: string): string {
+  return `page "${name}" reloaded; your changes were dropped`;
+}
+
 /** `page "Name" saved; 2 problems, the first on line 4`. */
 export function savedNotice(name: string, problems: readonly PageProblem[]): string {
   const saved = `page "${name}" saved`;

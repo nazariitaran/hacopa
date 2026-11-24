@@ -68,6 +68,8 @@ the keys; this file holds the mechanics behind them.
   and a spec's `footer` field says how. What does not fit is left out a whole hint at a time
   (`fitParts()`); the moves and the `essential` hints stay longest. The footer's text in each view
   at 80 and 120 columns is pinned by `tests/tui/tickets/tickets-footer.test.tsx`.
+- A `footer.order` given as a function is read with the command context on each footer draw, so
+  what it reads must notify the footer as an `available` check's does.
 - A user's key strings are shown by `formatKey()` in `src/tui/commands/key-format.ts`.
 
 ## Widget kit
@@ -208,6 +210,8 @@ the keys; this file holds the mechanics behind them.
   keeps focus until the renderer destroys it, which comes after the effects.
 - Help and the palette list the commands of the layers active as the screen opens, before it covers
   the screen below; the `UNLISTED` layers (the palette's, help's and `field:text`) are left out.
+  Help also leaves out a command whose every key a higher layer took, since no key runs it from
+  there; the palette lists it still, as it runs a command without its key.
 
 ## The Tickets page
 
@@ -295,10 +299,15 @@ the keys; this file holds the mechanics behind them.
   Marks, bars and padding have no segment. A new block keeps this for every run of page text.
 - A stop is a `Stop` in the layout: a stable `key`, its lines and columns in display cells, and
   `actions` by name. `tab` and `shift+tab` (`reader.next-stop`, `reader.previous-stop`) walk the
-  stops on screen and return `false` past the last, so the key goes on; `enter` runs `act`, a click
-  inside the page's rows `click` with where it landed. A focused stop scrolled off screen keeps
-  focus but takes no key until it is back on screen. A block that needs another key adds a command
-  made with `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
+  stops on screen and return `false` past the first or the last, so the key goes on, and the Docs
+  page's `docs.switch-part` takes both to the tree. The reader's `entry` (1 or -1) puts focus on its
+  first or last stop on screen as it takes focus, or none when none is on screen. The model holds it
+  until the page is laid out with its body, since a key can move focus to a page not yet read; a
+  walk, a click or losing focus drops it. The Docs page gives the step of the `tab` or `shift+tab`
+  that moved focus to the page. `enter` runs `act`, a click inside the page's rows
+  `click` with where it landed. A focused stop scrolled off screen keeps focus but takes no key
+  until it is back on screen. A block that needs another key adds a command made with
+  `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
 - The reader's commands' `available` checks read its model, so the model calls
   `notifyAvailability()` when what they would answer changes: a stop comes on or off screen, or
   another takes focus.

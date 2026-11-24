@@ -4,7 +4,13 @@ import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, PageBody } from "../state/app-state.ts";
-import { editorText, pageProblems, savedNotice, storedText } from "../state/doc-editor.ts";
+import {
+  editorText,
+  pageProblems,
+  reloadedNotice,
+  savedNotice,
+  storedText,
+} from "../state/doc-editor.ts";
 import { pageOf } from "../state/docs.ts";
 import { useColours } from "../theme.tsx";
 import { Line } from "../widgets/text.tsx";
@@ -77,9 +83,10 @@ function PageEditor(props: {
   const close = () => app.actions.closeScreen(screenId);
   const unchanged = (text: string) => text === editorText(record.current.body);
 
-  const reload = (fresh: PageBody) => {
+  const reload = (fresh: PageBody, name: string) => {
     record.current = fresh;
     setOpening((was) => ({ text: editorText(fresh.body), generation: was.generation + 1 }));
+    app.actions.showNotice(reloadedNotice(name));
   };
 
   const save = async (text: string, base: PageBody): Promise<void> => {
@@ -101,7 +108,7 @@ function PageEditor(props: {
     const read = await app.actions.readPage(pageId);
     if (read === undefined) return;
     const fresh = { etag: read.etag, body: read.body };
-    if (answer === "reload") return reload(fresh);
+    if (answer === "reload") return reload(fresh, read.name);
     // The record moves on only once the overwrite lands: until then the text is unsaved.
     return save(text, fresh);
   };

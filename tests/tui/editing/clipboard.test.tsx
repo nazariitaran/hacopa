@@ -189,7 +189,10 @@ describe("ctrl+c in a field", () => {
   });
 
   test("shows copy, cut and paste in the footer while the field has focus", async () => {
-    const { setup } = await mountApp(mount, { children: <Draft /> });
+    const { setup } = await mountApp(mount, {
+      children: <Draft />,
+      renderer: { width: 60, height: 10 },
+    });
     expect(footerOf(await step(setup))).toBe("ctrl+c Copy  ctrl+x Cut  ctrl+v Paste");
   });
 });

@@ -5,7 +5,7 @@ import { type ParsedPage, parsePage } from "../../../core/markdown/segments.ts";
 import { notifyAvailability } from "../../commands/availability.ts";
 import { useCommandLayer } from "../../commands/layers.tsx";
 import { useColours, useIcons } from "../../theme.tsx";
-import { ROWS_LAYER, type RowsControl, registerRows } from "../commands.ts";
+import { ROWS_LAYER, type RowsControl, registerRows, type Step } from "../commands.ts";
 import { type FocusProps, useLatest } from "../controls.ts";
 import type { KitBoxRenderable } from "../renderables.ts";
 import { wheelRows } from "../rows.tsx";
@@ -32,6 +32,11 @@ export interface ReaderProps extends FocusProps {
   readonly data?: Partial<ReaderData>;
   /** Draws the page and writes nothing to it: a task's box does not tick. */
   readonly readOnly?: boolean;
+  /**
+   * Where focus lands when the reader takes it: the first stop on screen for 1, the last for -1.
+   * Unset, the stop that had it keeps it.
+   */
+  readonly entry?: Step;
 }
 
 export const EMPTY_PAGE = "This page is empty";
@@ -71,6 +76,8 @@ export function Reader(props: ReaderProps) {
     data: props.data,
     readOnly: props.readOnly,
     focused,
+    entry: props.entry,
+    reading: body === undefined,
   };
   const [model] = useState(
     () => new ReaderModel(input, () => target.current?.requestRender(), notifyAvailability),
