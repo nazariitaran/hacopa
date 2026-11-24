@@ -26,6 +26,11 @@
     "@biomejs/biome": "2.6.8",
     "@types/bun": "1.4.4",
     "@types/react": "19.3.0",
+    "commonmark": "0.31.2",
+    "commonmark-spec": "0.31.2",
+    "entities": "4.5.0",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0",
     "typescript": "7.0.2"
   },
   "trustedDependencies": []

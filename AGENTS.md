@@ -31,6 +31,8 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
 | `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
+| `bun scripts/fuzz-markdown.ts [rounds]` | the full differential fuzz of the markdown parser against commonmark.js and micromark, `rounds` CommonMark pages per seed (100,000 by default); exits 1 on a difference the deviation list does not explain; outside `bun run check` |
+| `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, tickets, order, dependencies, folders and pages to a JSON file of mode `0600`; run it with the build that made the database |
 | `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, id, rank, etag, dependency, folder or page rules; takes a dump of format 1, made before folders and pages, as a project with none |
 | `bun scripts/bench-tui-start.ts [runs]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; outside `bun run check` |
@@ -42,6 +44,8 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 
 - Every version in `package.json` is exact, and `bun.lock` is committed.
 - `trustedDependencies` stays empty, so no dependency runs an install script.
+- `devDependencies` serve tests and scripts only, such as the reference markdown parsers; no file in
+  `src/` imports one. The architecture test checks it.
 - `bunfig.toml` turns off peer installs: `@opentui/react` lists `ws` and `react-devtools-core` as
   peers for React DevTools, which opens a WebSocket. A peer that hacopa needs is added to
   `package.json` by name.
@@ -50,7 +54,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data, match ranking | nothing outside `core`; no file, database, network or OpenTUI module |
+| `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data, match ranking, the markdown parser | nothing outside `core`; no file, database, network or OpenTUI module |
 | `src/log` | the diagnostic logger | `core` |
 | `src/store` | the async provider interface, the SQLite provider, the registry, settings files, paths | `core` |
 | `src/service` | every mutation; the only caller of `store` | `core`, `store`, `log` |
@@ -130,4 +134,5 @@ Read the file before you change the area. Its sections refer to each other by na
 | What OpenTUI 0.9.2 does and how hacopa runs it | `docs/opentui.md`, `docs/opentui-notes.md` |
 | TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page | `docs/tui.md` |
 | Writing TUI tests: renderers, keys, the pty, the harnesses | `docs/tui-tests.md` |
+| The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | The design and the work plan | `docs/v0.1-approach.md`, `docs/v0.1-plan.md` |

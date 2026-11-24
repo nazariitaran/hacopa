@@ -26,7 +26,7 @@ Section 4 of the approach doc gives the verdict of every row below, the cell pai
 | App shell | `index.tsx`, `app.tsx` | 1,355 | Rewrite | `tui` | M2-1 to M2-5, M2-13 | One component holds every screen's state and key handling; no command registry or screen stack. |
 | Views | `components/` without the three below | 2,441 | Rewrite | `tui` | M2-8 to M2-10, M3-2 to M3-8; steps 4.2, 4.4, 4.6 | Built without a widget kit, on the prototype's item model. |
 | Page block views | `rich/` | 1,364 | Rewrite | `tui` | step 4.7; plan block 7.6 | Built on the prototype's block model and parser. |
-| Markdown parser | `lib/markdown.ts` | 486 | Rewrite | `core` | step 4.3 | The rewrite is `spikes/markdown-parser/` in this repository. |
+| Markdown parser | `lib/markdown.ts` | 486 | Rewrite | `core` | step 4.3 | The rewrite is `src/core/markdown/`. |
 | Plan layout | `lib/plan.ts` | 237 | Port | `core` | steps 7.4, 7.5 | Pure, no OpenTUI, file or store import; small domain edits. |
 | Cell painter | `spike-cells/plan-cells.ts`, `canvas.ts` | 509 | Port | `core` (geometry, routing), `tui` (painting, canvas) | step 7.4 | Geometry and routing are pure; only the painter and canvas touch OpenTUI, and 0.9.2 gives the canvas what it needs (D1). |
 | Plan view | `spike-cells/PlanCellsView.tsx` | 195 | Rewrite | `tui` | steps 7.4, 7.5 | A spike screen wired into the prototype's app. |
@@ -232,7 +232,7 @@ Behaviours worth a test:
 
 - Edits:
   - `Segment` and `InlineToken` become the parser's `Segment` and `Inline`
-    (`spikes/markdown-parser/src/segments.ts`), and its `segmentsOf(page)` replaces `segmentsOf`,
+    (`src/core/markdown/segments.ts`), and its `segmentsOf(page)` replaces `segmentsOf`,
     `richSegments` and `pageSegments`. The new model also has item, cell and html segments;
   - `normalizeThread`, `normalizeEntry` and `nextThreadId` go, since threads are database rows;
   - thread ids and times follow the comment rows of milestone 5.
@@ -270,7 +270,7 @@ Behaviours worth a test:
 
 ### Markdown parser
 
-The rewrite is `spikes/markdown-parser/`. The ten cases of `markdown.test.ts` are covered by the spec
+The rewrite is `src/core/markdown/`. The ten cases of `markdown.test.ts` are covered by the spec
 examples. Nothing else is carried.
 
 ### Page block model

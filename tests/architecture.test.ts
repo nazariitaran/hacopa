@@ -544,6 +544,31 @@ const colourLiteralsInThemes: Rule = {
   },
 };
 
+/** The packages only tests and scripts use, such as the reference markdown parsers. */
+const TEST_ONLY_PACKAGES: readonly string[] = Object.keys(
+  JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8")).devDependencies ?? {},
+);
+
+const noTestOnlyPackage: Rule = {
+  name: "no test-only package",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      for (const { specifier } of file.imports) {
+        const target = resolve(files, file.path, specifier);
+        if (target.kind === "package" && TEST_ONLY_PACKAGES.includes(target.name)) {
+          violations.push({
+            rule: this.name,
+            file: file.path,
+            message: `imports "${specifier}"; ${target.name} is a devDependency, for tests and scripts only`,
+          });
+        }
+      }
+    }
+    return violations;
+  },
+};
+
 const RULES: Rule[] = [
   layerTable,
   cliLoadsNoTui,
@@ -555,6 +580,7 @@ const RULES: Rule[] = [
   keyListenersStayInCommands,
   colourLiteralsInThemes,
   textOnlyInKit,
+  noTestOnlyPackage,
 ];
 
 function report(violations: Violation[]): string[] {
@@ -704,6 +730,16 @@ describe("fixtures", () => {
   test("a node:http import", () => {
     expect(checkAll(scanTree(join(FIXTURES, "network-import")))).toEqual([
       'src/store/sync.ts imports "node:http"; hacopa opens no network connection [no network module]',
+    ]);
+  });
+
+  test("a test-only package in the markdown parser, and a file outside core", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "test-package-in-src"))).sort()).toEqual([
+      'src/core/markdown/reference.ts imports "../../store/paths.ts": reaches store; core may import nothing outside core [layer table]',
+      'src/core/markdown/reference.ts imports "commonmark": core may not import the package commonmark [layer table]',
+      'src/core/markdown/reference.ts imports "commonmark"; commonmark is a devDependency, for tests and scripts only [no test-only package]',
+      'src/tui/compare.ts imports "micromark": tui may not import the package micromark [layer table]',
+      'src/tui/compare.ts imports "micromark"; micromark is a devDependency, for tests and scripts only [no test-only package]',
     ]);
   });
 });
