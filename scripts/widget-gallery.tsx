@@ -1,8 +1,9 @@
 // Shows the widget kit in a named theme, for checking it by hand in each terminal.
 // Usage: bun scripts/widget-gallery.tsx [theme] [unicode|nerd-font]
-// Tab moves focus between the widgets, a click focuses one; q or ctrl+c quits. Inside the form and
-// the dialog, tab moves between their own parts and escape leaves them. It reads no settings and
-// writes no file; the form's text fields copy and paste through the system clipboard.
+// Tab moves focus between the widgets, a click focuses one; p shows the markdown reader's page and
+// back; q or ctrl+c quits. Inside the form and the dialog, tab moves between their own parts and
+// escape leaves them. It reads no settings and writes no file; the form's text fields copy and
+// paste through the system clipboard.
 import { writeSync } from "node:fs";
 import { createCliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
@@ -25,6 +26,7 @@ import { Checkbox } from "../src/tui/widgets/checkbox.tsx";
 import { Dialog } from "../src/tui/widgets/dialog.tsx";
 import { Form, type FormField, type FormValues } from "../src/tui/widgets/form.tsx";
 import { List } from "../src/tui/widgets/list.tsx";
+import { Reader } from "../src/tui/widgets/markdown/reader.tsx";
 import type { RowKey } from "../src/tui/widgets/rows.tsx";
 import { Select } from "../src/tui/widgets/select.tsx";
 import { type Column, Table, type TableSort } from "../src/tui/widgets/table.tsx";
@@ -150,6 +152,77 @@ export const DIALOG_BUTTONS = [
   { key: "keep", label: "Keep editing" },
 ];
 
+/** Every block the reader draws, stored content with escape sequences among them. */
+export const MARKDOWN_SAMPLE = [
+  "# The reader: every block it draws",
+  "",
+  "A paragraph with **bold**, *italic*, ~~struck~~ and `code` text, a [link](https://example.com)",
+  "and a wiki link to [[Another page]]. 日本語のテキストも幅で折り返します 👩‍💻 and café.",
+  "A \x1b]52;c;aGFja2Vk\x07hostile \x1b[31mred\x1b[0m stretch draws plain.",
+  "",
+  "## Lists",
+  "",
+  "- A bullet",
+  "  - nested once",
+  "    - nested twice",
+  "1. First",
+  "2. Second",
+  "- [x] A ticked task",
+  "- [ ] An open task",
+  "",
+  "> A quote behind a bar,",
+  "> with a second line.",
+  "",
+  "```ts",
+  "const answer = 42;",
+  "```",
+  "",
+  "| Left | Centre | Right |",
+  "|:-----|:------:|------:|",
+  "| a | 日本語 | 1 |",
+  "| a cell long enough to be cut at the end | 👩‍💻 | 22 |",
+  "",
+  "---",
+  "",
+  '<div class="raw">Raw HTML stays text</div>',
+  "",
+  "![An image draws its alt text](picture.png)",
+  "",
+  "::: callout tone=tip A block with no view",
+  "draws what it holds.",
+  ":::",
+  "",
+  "::progress status=Done",
+  "",
+  ":::",
+].join("\n");
+
+export const GALLERY_PAGES = ["widgets", "markdown"] as const;
+export type GalleryPage = (typeof GALLERY_PAGES)[number];
+
+/** Which page of the gallery shows, outside React so a command can switch it. */
+export interface GalleryPageStore {
+  get(): GalleryPage;
+  next(): void;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createGalleryPage(initial: GalleryPage = "widgets"): GalleryPageStore {
+  let page = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => page,
+    next() {
+      page = GALLERY_PAGES[(GALLERY_PAGES.indexOf(page) + 1) % GALLERY_PAGES.length] as GalleryPage;
+      for (const listener of [...listeners]) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
 export const WIDGETS = [
   "list",
   "tree",
@@ -189,7 +262,7 @@ export function createGalleryFocus(initial: GalleryWidget = "list"): GalleryFocu
   };
 }
 
-export function galleryCommands(focus: GalleryFocus): CommandSpec[] {
+export function galleryCommands(focus: GalleryFocus, pages?: GalleryPageStore): CommandSpec[] {
   return [
     {
       id: "gallery.next-widget",
@@ -197,6 +270,13 @@ export function galleryCommands(focus: GalleryFocus): CommandSpec[] {
       layer: "page:gallery",
       keys: ["tab"],
       run: () => focus.next(),
+    },
+    {
+      id: "gallery.next-page",
+      title: "Next page",
+      layer: "page:gallery",
+      keys: ["p"],
+      run: () => pages?.next(),
     },
   ];
 }
@@ -304,8 +384,25 @@ function FormsRow({ focus, focused }: { focus: GalleryFocus; focused: GalleryWid
   );
 }
 
-export function Gallery({ focus }: { focus: GalleryFocus }) {
+/** The reader over the page of every block it draws. */
+function MarkdownPage() {
+  const colours = useColours();
+  return (
+    <box flexDirection="column" flexGrow={1} backgroundColor={colours.background}>
+      <Reader title="Markdown: p shows the widgets" body={MARKDOWN_SAMPLE} focused />
+      <Footer />
+    </box>
+  );
+}
+
+export function Gallery(props: { focus: GalleryFocus; pages?: GalleryPageStore }) {
   useCommandLayer("page:gallery");
+  const pages = useMemo(() => props.pages ?? createGalleryPage(), [props.pages]);
+  const page = useSyncExternalStore(pages.subscribe, pages.get);
+  return page === "markdown" ? <MarkdownPage /> : <WidgetsPage focus={props.focus} />;
+}
+
+function WidgetsPage({ focus }: { focus: GalleryFocus }) {
   const colours = useColours();
   const focused = useSyncExternalStore(focus.subscribe, focus.get);
   const [listCursor, setListCursor] = useState<RowKey | undefined>(undefined);
@@ -421,9 +518,10 @@ async function main(argv: readonly string[]): Promise<void> {
     process.exit(0);
   });
   const focus = createGalleryFocus();
+  const pages = createGalleryPage();
   const keymap = createKeymap(renderer);
   const registry = createCommandRegistry({
-    commands: [...APP_COMMANDS, ...galleryCommands(focus)],
+    commands: [...APP_COMMANDS, ...galleryCommands(focus, pages)],
     keyBindings: {},
     keymap,
   });
@@ -438,7 +536,7 @@ async function main(argv: readonly string[]): Promise<void> {
       <LookProvider store={createLookStore(look, renderer)}>
         <AppSlotProvider slot={createAppSlot()}>
           <CommandsProvider registry={registry} context={context}>
-            <Gallery focus={focus} />
+            <Gallery focus={focus} pages={pages} />
           </CommandsProvider>
         </AppSlotProvider>
       </LookProvider>

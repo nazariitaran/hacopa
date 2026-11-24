@@ -410,7 +410,18 @@ const keyListenersStayInCommands: Rule = {
 const WIDGET_KIT = "src/tui/widgets/";
 
 /** OpenTUI's text element and its inline nodes, and the kit's own line: each draws strings. */
-const TEXT_ELEMENTS = new Set(["text", "span", "b", "strong", "i", "em", "u", "a", "kit-line"]);
+const TEXT_ELEMENTS = new Set([
+  "text",
+  "span",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "a",
+  "kit-line",
+  "kit-page-line",
+]);
 /** An element made from a tag name, as JSX transpiles to or as `createElement` makes it. */
 const ELEMENT_CALL = /\b(?:jsx\w*|createElement)\s*\(\s*(["'`])([a-z][\w-]*)\1\s*,\s*/g;
 
@@ -505,6 +516,34 @@ const textOnlyInKit: Rule = {
   },
 };
 
+/** OpenTUI's markdown renderable, by its element or its class, which `extend()` could register. */
+const MARKDOWN_RENDERABLE = /\bMarkdownRenderable\b/;
+
+const noMarkdownElement: Rule = {
+  name: "no OpenTUI markdown element",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (!/\.[jt]sx?$/.test(file.path)) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));
+      const found = new Set<string>();
+      for (const match of code.matchAll(ELEMENT_CALL)) {
+        if (match[2] === "markdown") found.add("draws OpenTUI's <markdown>");
+      }
+      if (MARKDOWN_RENDERABLE.test(code)) found.add("uses MarkdownRenderable");
+      for (const what of found) {
+        violations.push({
+          rule: this.name,
+          file: file.path,
+          message: `${what}; pages are drawn by the reader in ${WIDGET_KIT}markdown/`,
+        });
+      }
+    }
+    return violations;
+  },
+};
+
 const THEMES = "src/core/themes/";
 
 /** OpenTUI's colour names, which `fg`, `bg` and the `*Color` props take as well as hex. */
@@ -580,6 +619,7 @@ const RULES: Rule[] = [
   keyListenersStayInCommands,
   colourLiteralsInThemes,
   textOnlyInKit,
+  noMarkdownElement,
   noTestOnlyPackage,
 ];
 
@@ -591,6 +631,8 @@ function checkAll(files: FileMap): string[] {
   return RULES.flatMap((rule) => report(rule.check(files)));
 }
 
+const MARKDOWN_RULE =
+  "pages are drawn by the reader in src/tui/widgets/markdown/ [no OpenTUI markdown element]";
 const REPO = join(import.meta.dir, "..");
 const FIXTURES = join(import.meta.dir, "fixtures/architecture");
 
@@ -713,17 +755,29 @@ describe("fixtures", () => {
   });
 
   test("text drawn outside the widget kit, through JSX, createElement or a content prop, past quotes and templates but not a spread", () => {
+    const markdown = MARKDOWN_RULE;
     const rule =
       "text reaches the screen through the widget kit in src/tui/widgets/, which strips escape sequences [text only in the widget kit]";
     expect(checkAll(scanTree(join(FIXTURES, "text-outside-kit"))).sort()).toEqual([
+      `src/tui/frame.tsx draws OpenTUI's <markdown>; ${markdown}`,
       `src/tui/frame.tsx draws a raw <span>; ${rule}`,
       `src/tui/frame.tsx draws a raw <text>; ${rule}`,
       `src/tui/frame.tsx passes content to <markdown>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <b>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-line>; ${rule}`,
+      `src/tui/screens/board.tsx draws a raw <kit-page-line>; ${rule}`,
       `src/tui/screens/board.tsx passes content to <code>; ${rule}`,
+      `src/tui/screens/quotes.tsx draws OpenTUI's <markdown>; ${markdown}`,
       `src/tui/screens/quotes.tsx passes content to <code>; ${rule}`,
       `src/tui/screens/quotes.tsx passes content to <markdown>; ${rule}`,
+    ]);
+  });
+
+  test("OpenTUI's markdown element or class anywhere, the widget kit included", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "markdown-element"))).sort()).toEqual([
+      `src/tui/docs/view.ts draws OpenTUI's <markdown>; ${MARKDOWN_RULE}`,
+      `src/tui/widgets/markdown/extended.ts uses MarkdownRenderable; ${MARKDOWN_RULE}`,
+      `src/tui/widgets/page.tsx draws OpenTUI's <markdown>; ${MARKDOWN_RULE}`,
     ]);
   });
 

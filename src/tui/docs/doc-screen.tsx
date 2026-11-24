@@ -1,4 +1,4 @@
-import { useAppState } from "../shell/app-slot.tsx";
+import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import { pageOf } from "../state/docs.ts";
 import { PageView } from "./page-view.tsx";
@@ -11,17 +11,19 @@ const KEEP_FOCUS = () => {};
  * body. A view whose page is gone is closed by the state.
  */
 export function DocScreen() {
+  const app = useAppStore();
   const state = useAppState();
   const { screen, isTop, active } = useScreen();
   const project = state?.project ?? null;
   const page =
     project === null || screen.pageId === undefined ? undefined : pageOf(project, screen.pageId);
-  if (project === null || page === undefined) return null;
+  if (app === undefined || project === null || page === undefined) return null;
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
       <PageView
+        app={app}
+        project={project}
         page={page}
-        body={project.bodies.get(page.id)}
         focused={isTop}
         onFocusRequest={KEEP_FOCUS}
         active={active}

@@ -92,7 +92,8 @@ function clampTop(top: number, count: number, height: number | undefined): numbe
   return Math.max(0, Math.min(top, most));
 }
 
-function wheelRows(event: MouseEvent): number {
+/** The rows a wheel event scrolls, up negative. */
+export function wheelRows(event: MouseEvent): number {
   const scroll = event.scroll;
   if (scroll === undefined) return 0;
   const rows = Math.max(1, Math.round(scroll.delta));

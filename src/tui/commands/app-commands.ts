@@ -15,6 +15,7 @@ import { TICKET_FORM_COMMANDS } from "../tickets/form-commands.ts";
 import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
 import { TICKET_ACTION_COMMANDS } from "../tickets/ticket-actions.ts";
 import { WIDGET_COMMANDS } from "../widgets/commands.ts";
+import { READER_COMMANDS } from "../widgets/markdown/commands.ts";
 import type { CommandContext, CommandSpec } from "./registry.ts";
 
 /**
@@ -118,6 +119,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   { id: "field.cut", title: "Cut", layer: "field:text", keys: ["mod+x"], run: cutSelection },
   { id: "field.paste", title: "Paste", layer: "field:text", keys: ["mod+v"], run: pasteIntoField },
   ...WIDGET_COMMANDS,
+  ...READER_COMMANDS,
   ...START_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATUS_COMMANDS,

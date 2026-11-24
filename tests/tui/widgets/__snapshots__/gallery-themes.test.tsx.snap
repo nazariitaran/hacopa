@@ -3312,3 +3312,2250 @@ exports[`the widget gallery in the monokai theme 1`] = `
 39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
 `;
+
+exports[`the gallery's markdown page in the dark theme, every colour a token of the theme 1`] = `
+"dark (dark)
+  background #16181d
+  surface #20232a
+  border #4a505e
+  text #d9dde4
+  mutedText #8b93a1
+  accent #5fb0de
+  focus #b39cf0
+  selection #2d4766
+  statusBacklog #8b93a1
+  statusUnstarted #78a6de
+  statusStarted #e0b25c
+  statusComplete #72bd84
+  error #ee7b7b
+  warning #e6a257
+  success #72bd84
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent on background: "link"
+     text on background: " and a wiki link to "
+     accent on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText|statusBacklog on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText|statusBacklog on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the light theme, every colour a token of the theme 1`] = `
+"light (light)
+  background #fbfaf7
+  surface #efede8
+  border #b5b0a6
+  text #22252b
+  mutedText #656b76
+  accent #1d6cae
+  focus #7449c4
+  selection #cddff2
+  statusBacklog #6a707b
+  statusUnstarted #2e68b0
+  statusStarted #9a5f00
+  statusComplete #2c7a3d
+  error #bf3636
+  warning #975f00
+  success #2c7a3d
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent on background: "link"
+     text on background: " and a wiki link to "
+     accent on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the catppuccin-latte theme, every colour a token of the theme 1`] = `
+"catppuccin-latte (light)
+  background #eff1f5
+  surface #e6e9ef
+  border #9ca0b0
+  text #4c4f69
+  mutedText #6c6f85
+  accent #1e66f5
+  focus #8839ef
+  selection #ccd0da
+  statusBacklog #6c6f85
+  statusUnstarted #1e66f5
+  statusStarted #a36715
+  statusComplete #358524
+  error #d20f39
+  warning #ca4b01
+  success #358524
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText|statusBacklog on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText|statusBacklog on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour a token of the theme 1`] = `
+"catppuccin-mocha (dark)
+  background #1e1e2e
+  surface #313244
+  border #6c7086
+  text #cdd6f4
+  mutedText #a6adc8
+  accent #89b4fa
+  focus #cba6f7
+  selection #45475a
+  statusBacklog #9399b2
+  statusUnstarted #89b4fa
+  statusStarted #f9e2af
+  statusComplete #a6e3a1
+  error #f38ba8
+  warning #fab387
+  success #a6e3a1
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the github-dark theme, every colour a token of the theme 1`] = `
+"github-dark (dark)
+  background #0d1117
+  surface #151b23
+  border #3d444d
+  text #f0f6fc
+  mutedText #9198a1
+  accent #4493f8
+  focus #ab7df8
+  selection #2a313c
+  statusBacklog #9198a1
+  statusUnstarted #4493f8
+  statusStarted #d29922
+  statusComplete #3fb950
+  error #f85149
+  warning #db6d28
+  success #3fb950
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText|statusBacklog on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText|statusBacklog on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the github-light theme, every colour a token of the theme 1`] = `
+"github-light (light)
+  background #ffffff
+  surface #f6f8fa
+  border #d1d9e0
+  text #1f2328
+  mutedText #59636e
+  accent #0969da
+  focus #8250df
+  selection #ddf4ff
+  statusBacklog #59636e
+  statusUnstarted #0969da
+  statusStarted #9a6700
+  statusComplete #1a7f37
+  error #d1242f
+  warning #bc4c00
+  success #1a7f37
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText|statusBacklog on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText|statusBacklog on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the high-contrast-dark theme, every colour a token of the theme 1`] = `
+"high-contrast-dark (dark)
+  background #000000
+  surface #1c1c1c
+  border #a6a6a6
+  text #ffffff
+  mutedText #c4c4c4
+  accent #4fc3ff
+  focus #ff8cf5
+  selection #00335e
+  statusBacklog #bdbdbd
+  statusUnstarted #7ab8ff
+  statusStarted #ffd33d
+  statusComplete #5eea8a
+  error #ff7070
+  warning #ffa64d
+  success #5eea8a
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent on background: "link"
+     text on background: " and a wiki link to "
+     accent on background: "Another page"
+     text on background: ". 日本 "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText on background: "• "
+     text on background: "A bullet                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText on background: "◦ "
+     text on background: "nested once                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText on background: "▪ "
+     text on background: "nested twice                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText on background: "1. "
+     text on background: "First                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText on background: "2. "
+     text on background: "Second                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent on background: "▣"
+     text on background: " A ticked task                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText on background: "□"
+     text on background: " An open task                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds.                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the high-contrast-light theme, every colour a token of the theme 1`] = `
+"high-contrast-light (light)
+  background #ffffff
+  surface #ebebeb
+  border #595959
+  text #000000
+  mutedText #4d4d4d
+  accent #0050b3
+  focus #8a00b8
+  selection #c4ddff
+  statusBacklog #575757
+  statusUnstarted #0050b3
+  statusStarted #7a5200
+  statusComplete #0f6b26
+  error #b00020
+  warning #a33f00
+  success #0f6b26
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;
+
+exports[`the gallery's markdown page in the monokai theme, every colour a token of the theme 1`] = `
+"monokai (dark)
+  background #272822
+  surface #3e3d32
+  border #75715e
+  text #f8f8f2
+  mutedText #98947f
+  accent #66d9ef
+  focus #ae81ff
+  selection #49483e
+  statusBacklog #98947f
+  statusUnstarted #66d9ef
+  statusStarted #e6db74
+  statusComplete #a6e22e
+  error #fa5792
+  warning #fd971f
+  success #a6e22e
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Markdown: p shows the widgets                                                          ▲ 1 problem│
+     focus on background: "│Markdown: p shows the widgets                                                        "
+     on background: "  "
+     warning on background: "▲ 1 problem"
+     focus on background: "│"
+ 2 │The reader: every block it draws                                                                  │
+     focus on background: "│"
+     accent|statusUnstarted on background: "The reader: every block it draws"
+     on background: "                                                                  "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日本 │
+     focus on background: "│"
+     text on background: "A paragraph with bold, italic, struck and "
+     text on surface: "code"
+     text on background: " text, a "
+     accent|statusUnstarted on background: "link"
+     text on background: " and a wiki link to "
+     accent|statusUnstarted on background: "Another page"
+     text on background: ". 日本"
+     on background: " "
+     focus on background: "│"
+ 5 │語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                    │
+     focus on background: "│"
+     text on background: "語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
+     on background: "                    "
+     focus on background: "│"
+ 6 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 7 │Lists                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Lists"
+     on background: "                                                                                             "
+     focus on background: "│"
+ 8 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 9 │• A bullet                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "• "
+     text on background: "A bullet"
+     on background: "                                                                                        "
+     focus on background: "│"
+10 │  ◦ nested once                                                                                   │
+     focus on background: "│"
+     on background: "  "
+     mutedText|statusBacklog on background: "◦ "
+     text on background: "nested once"
+     on background: "                                                                                   "
+     focus on background: "│"
+11 │    ▪ nested twice                                                                                │
+     focus on background: "│"
+     on background: "    "
+     mutedText|statusBacklog on background: "▪ "
+     text on background: "nested twice"
+     on background: "                                                                                "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │1. First                                                                                          │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "1. "
+     text on background: "First"
+     on background: "                                                                                          "
+     focus on background: "│"
+14 │2. Second                                                                                         │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "2. "
+     text on background: "Second"
+     on background: "                                                                                         "
+     focus on background: "│"
+15 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+16 │▣ A ticked task                                                                                   │
+     focus on background: "│"
+     accent|statusUnstarted on background: "▣"
+     text on background: " A ticked task"
+     on background: "                                                                                   "
+     focus on background: "│"
+17 │□ An open task                                                                                    │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "□"
+     text on background: " An open task"
+     on background: "                                                                                    "
+     focus on background: "│"
+18 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+19 ││ A quote behind a bar, with a second line.                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "│ A quote behind a bar, with a second line."
+     on background: "                                                       "
+     focus on background: "│"
+20 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+21 │ ts                                                                                               │
+     focus on background: "│"
+     on surface: " "
+     mutedText|statusBacklog on surface: "ts"
+     on surface: "                                                                                              "
+     on background: " "
+     focus on background: "│"
+22 │ const answer = 42;                                                                               │
+     focus on background: "│"
+     text on surface: " const answer = 42;                                                                              "
+     on background: " "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │Left                                    │ Centre │ Right                                          │
+     focus on background: "│"
+     text on background: "Left"
+     on background: "                                   "
+     border on background: " │ "
+     text on background: "Centre"
+     border on background: " │ "
+     text on background: "Right"
+     on background: "                                          "
+     focus on background: "│"
+25 │────────────────────────────────────────┼────────┼──────                                          │
+     focus on background: "│"
+     border on background: "────────────────────────────────────────┼────────┼──────"
+     on background: "                                          "
+     focus on background: "│"
+26 │a                                       │ 日本語 │     1                                          │
+     focus on background: "│"
+     text on background: "a                                      "
+     border on background: " │ "
+     text on background: "日本語"
+     border on background: " │ "
+     text on background: "    1"
+     on background: "                                          "
+     focus on background: "│"
+27 │a cell long enough to be cut at the end │   👩‍💻   │    22                                          │
+     focus on background: "│"
+     text on background: "a cell long enough to be cut at the end"
+     border on background: " │ "
+     text on background: "  👩‍💻  "
+     border on background: " │ "
+     text on background: "   22"
+     on background: "                                          "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │<div class="raw">Raw HTML stays text</div>                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
+     on background: "                                                        "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │An image draws its alt text                                                                       │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "An image draws its alt text"
+     on background: "                                                                       "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │draws what it holds.                                                                              │
+     focus on background: "│"
+     text on background: "draws what it holds."
+     on background: "                                                                              "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │::progress status=Done                                                                            │
+     focus on background: "│"
+     mutedText|statusBacklog on background: "::progress status=Done"
+     on background: "                                                                            "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+     mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                ""
+`;

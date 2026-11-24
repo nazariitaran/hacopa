@@ -1,0 +1,412 @@
+import { describe, expect, test } from "bun:test";
+import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
+import {
+  type BlockViews,
+  cells,
+  cutRuns,
+  type Laid,
+  prefixed,
+  runsWidth,
+  segmentAt,
+  sliceRuns,
+  stacked,
+} from "../../../../src/tui/widgets/markdown/runs.ts";
+import { SAMPLES } from "../../../fixtures/markdown/samples.ts";
+import { describeLayout, laidOut, lineText, stylesOf, texts } from "./helpers.ts";
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The text between two display columns, as a selection's columns name it. */
+function columns(text: string, from: number, to: number): string {
+  let at = 0;
+  let out = "";
+  for (const { segment } of graphemes.segment(text)) {
+    const width = Bun.stringWidth(segment);
+    if (at >= from && at + width <= to) out += segment;
+    at += width;
+  }
+  return out;
+}
+
+/** The display columns at which `char` stands on a line. */
+function columnsOf(line: string, char: string): number[] {
+  const out: number[] = [];
+  let at = 0;
+  for (const { segment } of graphemes.segment(line)) {
+    if (segment === char) out.push(at);
+    at += Bun.stringWidth(segment);
+  }
+  return out;
+}
+
+describe("the blocks", () => {
+  test("a heading is bold in accent, its inline styles kept", () => {
+    const layout = laidOut("# Plan *now*", 40);
+    expect(texts(layout)).toEqual(["Plan now"]);
+    expect(stylesOf(layout, "Plan")).toEqual(["accent bold"]);
+    expect(stylesOf(layout, "now")).toEqual(["accent bold italic"]);
+  });
+
+  test("a paragraph wraps at word boundaries; a word wider than the line is cut", () => {
+    expect(texts(laidOut("one two three four five six", 10))).toEqual([
+      "one two",
+      "three four",
+      "five six",
+    ]);
+    expect(texts(laidOut("abcdefghij and more", 4))).toEqual(["abcd", "efgh", "ij", "and", "more"]);
+    expect(texts(laidOut("**bold**ness stays one word", 9))).toEqual([
+      "boldness",
+      "stays one",
+      "word",
+    ]);
+    expect(texts(laidOut("a hard  \nbreak", 40))).toEqual(["a hard", "break"]);
+  });
+
+  test("bold, italic, strikethrough and code spans; a link in accent, underlined", () => {
+    const layout = laidOut("**b** *i* ~~s~~ `c` [l](https://x.y) ![alt](p.png)", 60);
+    expect(texts(layout)).toEqual(["b i s c l alt"]);
+    expect(stylesOf(layout, "b")).toEqual(["text bold"]);
+    expect(stylesOf(layout, "i")).toEqual(["text italic"]);
+    expect(stylesOf(layout, "s")).toEqual(["text strike"]);
+    expect(stylesOf(layout, "c")).toEqual(["text on surface"]);
+    expect(stylesOf(layout, "l")).toEqual(["accent underline"]);
+    expect(stylesOf(layout, "alt")).toEqual(["mutedText italic"]);
+  });
+
+  test("bullet and numbered lists nest by indent; a wrapped item hangs under its text", () => {
+    const source = "- a\n  - b\n    - c\n- d\n\n1. one\n2. two\n   - under\n\n- a long item text";
+    expect(texts(laidOut(source, 24))).toEqual([
+      "• a",
+      "  ◦ b",
+      "    ▪ c",
+      "• d",
+      "",
+      "1. one",
+      "2. two",
+      "   ◦ under",
+      "",
+      "• a long item text",
+    ]);
+    expect(texts(laidOut("- a long item text", 10))).toEqual(["• a long", "  item", "  text"]);
+    expect(stylesOf(laidOut("- a", 10), "•")).toEqual(["mutedText"]);
+  });
+
+  test("a list in a quote and a list outside it are two lists", () => {
+    expect(texts(laidOut("> - a\n\n- b", 20))).toEqual(["│ • a", "", "• b"]);
+    expect(texts(laidOut("- a\n\n> - b", 20))).toEqual(["• a", "", "│ • b"]);
+  });
+
+  test("the task hook makes a task item a stop, over its box and its text", () => {
+    const seen: number[] = [];
+    const layout = laidOut(
+      "Intro.\n\n- plain\n- [ ] first task\n  - [x] nested and long enough to wrap",
+      20,
+      {
+        markdownStops: {
+          task: (item) => {
+            seen.push(item.taskLine);
+            return item.checked ? { act: () => true } : {};
+          },
+        },
+      },
+    );
+    expect(texts(layout)).toEqual([
+      "Intro.",
+      "",
+      "• plain",
+      "□ first task",
+      "  ▣ nested and long",
+      "    enough to wrap",
+    ]);
+    expect(seen).toEqual([3, 4]);
+    expect(layout.stops.map(({ actions, ...stop }) => stop)).toEqual([
+      { key: "0:2:task", line: 3, height: 1, from: 0, to: 12 },
+      { key: "0:3:task", line: 4, height: 2, from: 2, to: 19 },
+    ]);
+    expect(laidOut("- [ ] t", 20, { markdownStops: { task: () => undefined } }).stops).toEqual([]);
+  });
+
+  test("task items draw the checkbox icons", () => {
+    const layout = laidOut("- [x] done\n- [ ] open\n1. [ ] numbered", 20);
+    expect(texts(layout)).toEqual(["▣ done", "□ open", "", "1. □ numbered"]);
+    expect(stylesOf(layout, "▣")).toEqual(["accent"]);
+    expect(stylesOf(layout, "□")).toEqual(["mutedText", "mutedText"]);
+  });
+
+  test("a quote is behind a bar in mutedText, a quote in an item under the item's text", () => {
+    const layout = laidOut("> quoted\n>\n> more\n> > deep", 20);
+    expect(texts(layout)).toEqual(["│ quoted", "│", "│ more", "│", "│ │ deep"]);
+    expect(stylesOf(layout, "│")).toEqual(Array(4).fill("mutedText"));
+    expect(stylesOf(layout, "│ │")).toEqual(["mutedText"]);
+    expect(stylesOf(layout, "quoted")).toEqual(["mutedText"]);
+    expect(texts(laidOut("- item\n\n  > inner", 20))).toEqual(["• item", "", "  │ inner"]);
+    expect(texts(laidOut("> - a\n>   - b", 20))).toEqual(["│ • a", "│   ◦ b"]);
+  });
+
+  test("a code block is on surface, its language named, its lines cut to fit", () => {
+    const layout = laidOut("```ts\nconst a = 1;\n\nlong line of code\n```\n\n```\nplain\n```", 14);
+    expect(layout.lines.map(lineText)).toEqual([
+      " ts           ",
+      " const a = 1; ",
+      "              ",
+      " long line of ",
+      "  code        ",
+      "",
+      " plain        ",
+    ]);
+    expect(stylesOf(layout, "ts")).toEqual(["mutedText on surface"]);
+    expect(stylesOf(layout, "const a = 1;")).toEqual(["text on surface"]);
+    for (const line of layout.lines) {
+      for (const run of line.runs) expect(run.style.bg).toBe("surface");
+    }
+  });
+
+  test("a table keeps its alignment, the header in bold, and cuts its cells with …", () => {
+    const source = "| L | C | R |\n|:--|:-:|--:|\n| a | b | c |\n| long | x | yy |";
+    expect(texts(laidOut(source, 40))).toEqual([
+      "L    │ C │  R",
+      "─────┼───┼───",
+      "a    │ b │  c",
+      "long │ x │ yy",
+    ]);
+    const layout = laidOut(source, 40);
+    expect(stylesOf(layout, "L")).toEqual(["text bold"]);
+    expect(stylesOf(layout, "│")).toEqual(Array(6).fill("border"));
+    expect(texts(laidOut("| a | b |\n|---|---|\n| a very long cell | x |", 12))).toEqual([
+      "a        │ b",
+      "─────────┼──",
+      "a very…  │ x",
+    ]);
+  });
+
+  test("a thematic break is a line in border; raw HTML is text", () => {
+    const layout = laidOut("a\n\n---\n\n<div>raw *html*</div>\n\nb", 10);
+    expect(texts(layout)).toEqual([
+      "a",
+      "",
+      "──────────",
+      "",
+      "<div>raw *",
+      "html*</div",
+      ">",
+      "",
+      "b",
+    ]);
+    expect(stylesOf(layout, "──────────")).toEqual(["border"]);
+    expect(stylesOf(layout, "<div>raw *")).toEqual(["mutedText"]);
+  });
+
+  test("a block with no view draws what it holds; a one-line block its line, in mutedText", () => {
+    const layout = laidOut("::: callout tone=tip Title\ninside\n:::\n\n::progress status=done", 40);
+    expect(texts(layout)).toEqual(["inside", "", "::progress status=done"]);
+    expect(stylesOf(layout, "::progress status=done")).toEqual(["mutedText"]);
+  });
+
+  test("a view from the table draws its block, and its stops move with the lines above", () => {
+    const views: BlockViews = {
+      callout: {
+        layout(node, context) {
+          const title: Laid = {
+            lines: [{ runs: [{ text: node.title, style: { fg: "accent" } }] }],
+            stops: [{ key: node.id, line: 0, height: 1, from: 0, to: 5, actions: {} }],
+          };
+          const body = context.nodes(node.kind === "container" ? node.children : [], 10);
+          return prefixed(stacked([title, body]), [{ text: "┃ ", style: { fg: "accent" } }]);
+        },
+      },
+    };
+    const layout = laidOut("Before.\n\n::: callout Title\none two three\n:::", 40, { views });
+    expect(texts(layout)).toEqual(["Before.", "", "┃ Title", "┃ one two", "┃ three"]);
+    expect(layout.stops).toEqual([{ key: "1", line: 2, height: 1, from: 2, to: 7, actions: {} }]);
+  });
+});
+
+describe("display width", () => {
+  test("CJK text and emoji wrap within the width", () => {
+    const source = "日本語のテキストはスペースなしで折り返されます 👩‍💻👩‍💻👩‍💻 and café";
+    for (const width of [5, 10, 17]) {
+      const layout = laidOut(source, width);
+      for (const line of layout.lines) expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
+      expect(texts(layout).join("").replace(/ /g, "")).toBe(source.replace(/ /g, ""));
+    }
+  });
+
+  test("a table that holds CJK and emoji keeps its columns aligned", () => {
+    const source = [
+      "| Name | 名前 | Mood |",
+      "|---|:-:|--:|",
+      "| ascii | 日本語テキスト | 👩‍💻 |",
+      "| 👩‍💻👩‍💻 | x | plain |",
+      "| café | 本 | 日本 |",
+    ].join("\n");
+    for (const width of [80, 24]) {
+      const lines = texts(laidOut(source, width));
+      const bars = columnsOf(lines[0] ?? "", "│");
+      expect(bars).toHaveLength(2);
+      for (const line of [lines[0], ...lines.slice(2)])
+        expect(columnsOf(line ?? "", "│")).toEqual(bars);
+      expect(columnsOf(lines[1] ?? "", "┼")).toEqual(bars);
+      for (const line of lines) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(width);
+    }
+  });
+});
+
+describe("stored content", () => {
+  test("escape sequences in a heading, a paragraph, a code block, a table cell and a link's text draw as plain characters", () => {
+    const red = "\x1b[31m";
+    const reset = "\x1b[0m";
+    const osc = "\x1b]52;c;aGk=\x07";
+    const source = [
+      `# A ${red}red${reset} heading${osc}`,
+      "",
+      `A ${osc}paragraph with ${red}colour${reset}.`,
+      "",
+      "```",
+      `code ${red}here${reset}${osc}`,
+      "```",
+      "",
+      "| cell |",
+      "|---|",
+      `| ${red}in${reset} a ${osc}cell |`,
+      "",
+      // An ESC sequence holds a bracket, which would end the link's text, so these are the 8-bit forms.
+      "[link \x9b31mtext\x9b0m\x9d52;c;aGk=\x9c](https://x.y)",
+    ].join("\n");
+    const layout = laidOut(source, 60);
+    const all = layout.lines.flatMap((line) => line.runs.map((run) => run.text)).join("\n");
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters.
+    expect(all).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
+    expect(stylesOf(layout, "link text")).toEqual(["accent underline"]);
+    expect(texts(layout)).toEqual(
+      [
+        "A red heading",
+        "",
+        "A paragraph with colour.",
+        "",
+        ` code here${" ".repeat(49)}`,
+        "",
+        "cell",
+        "─────────",
+        "in a cell",
+        "",
+        "link text",
+      ].map((line) => line.trimEnd()),
+    );
+  });
+});
+
+describe("segments", () => {
+  test("each run carries its segment's key and the column in its text where it starts", () => {
+    for (const { name, text } of SAMPLES) {
+      const page = parsePage(text);
+      const segments = new Map(segmentsOf(page).map((segment) => [segment.key, segment.text]));
+      const lines = text.split("\n");
+      const layout = laidOut(text, 80);
+      let checked = 0;
+      for (const line of layout.lines) {
+        for (const run of line.runs) {
+          if (run.segment === undefined || run.column === undefined) continue;
+          const segment = segments.get(run.segment);
+          expect({ name, key: run.segment, known: segment !== undefined }).toEqual({
+            name,
+            key: run.segment,
+            known: true,
+          });
+          if (segment === undefined || segment.includes("\t")) continue;
+          // A space between words is drawn as one, whatever the text holds.
+          const shown = columns(segment, run.column, run.column + cells(run.text));
+          if (run.text.trim() === "") expect(shown.trim()).toBe("");
+          else expect({ name, text: shown }).toEqual({ name, text: run.text });
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+      expect(lines.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("segmentAt gives the segment and column under a cell of a line", () => {
+    const layout = laidOut("> some **bold** text", 40);
+    const line = layout.lines[0];
+    if (line === undefined) throw new Error("no line");
+    expect(lineText(line)).toBe("│ some bold text");
+    expect(segmentAt(line.runs, 0)).toBeUndefined();
+    expect(segmentAt(line.runs, 2)).toEqual({ segment: "0:0:0", column: 0 });
+    expect(segmentAt(line.runs, 8)).toEqual({ segment: "0:0:0", column: 6 });
+    expect(segmentAt(line.runs, 40)).toBeUndefined();
+    expect(segmentAt(line.runs, -1)).toBeUndefined();
+  });
+
+  test("slices that meet hold every grapheme once, a wide one across the edge on its starting side", () => {
+    const runs = [{ text: "a日本b", style: { fg: "text" as const } }];
+    const parts = [sliceRuns(runs, 0, 2), sliceRuns(runs, 2, 5), sliceRuns(runs, 5, 99)];
+    expect(parts.map((part) => part.map((run) => run.text).join(""))).toEqual(["a日", "本", "b"]);
+  });
+
+  test("a cut with … drops every space before it, across runs", () => {
+    const style = { fg: "text" as const };
+    const runs = [
+      { text: "ab  ", style },
+      { text: "   ", style },
+      { text: "cdef", style },
+    ];
+    expect(cutRuns(runs, 8, true).map((run) => run.text)).toEqual(["ab", "…"]);
+  });
+});
+
+// The report page runs to thousands of lines: its snapshot holds its start, its line count and a
+// hash of the whole layout, which any change to it changes.
+const LARGE = "poc-projecttui report.md";
+const LARGE_SHOWN = 80;
+
+describe("the sample pages", () => {
+  for (const { name, text } of SAMPLES) {
+    for (const width of [80, 120]) {
+      test(`${name} at ${width} columns`, () => {
+        const layout = laidOut(text, width);
+        for (const line of layout.lines) expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
+        const described = describeLayout(layout);
+        if (name !== LARGE) {
+          expect(described).toMatchSnapshot();
+          return;
+        }
+        const start = describeLayout({ ...layout, lines: layout.lines.slice(0, LARGE_SHOWN) });
+        const hash = Bun.hash(described).toString(16);
+        expect(`${layout.lines.length} lines, hash ${hash}\n${start}`).toMatchSnapshot();
+      });
+    }
+  }
+});
+
+describe("every line fits its width", () => {
+  test("on the sample pages at 20 and 40 columns", () => {
+    for (const { text } of SAMPLES) {
+      for (const width of [20, 40]) {
+        for (const line of laidOut(text, width).lines) {
+          expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  });
+
+  test("at the narrowest widths, every block included", () => {
+    const blocks = [
+      "# 日本語 heading",
+      "A paragraph of 日本語 and 👩‍💻 words.",
+      "- [ ] a task\n  1. nested 日本",
+      "> > quoted 語",
+      "```ts\ncode 日本\n```",
+      "| 日本 | b |\n|---|--:|\n| 👩‍💻 | longer |",
+      "---",
+      "<div>日本</div>",
+      "::progress status=日本",
+    ].join("\n\n");
+    for (const source of [blocks, ...SAMPLES.map((sample) => sample.text)]) {
+      for (let width = 1; width <= 6; width++) {
+        for (const line of laidOut(source, width).lines) {
+          expect({ width, cells: runsWidth(line.runs) <= width }).toEqual({ width, cells: true });
+        }
+      }
+    }
+  });
+});

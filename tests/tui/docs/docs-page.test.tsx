@@ -78,7 +78,7 @@ describe("the Docs page at start", () => {
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
     expect(cursorRow(frame)).toContain("Inner");
-    expect(frame).toContain("┌─Inner");
+    expect(frame).toContain("││Inner ");
     expect(frame).toContain("Deep inside");
     await app.getState().project?.handle.close();
   });
@@ -252,7 +252,7 @@ describe("the tree's commands", () => {
       () => app.getState().project?.pages.some((p) => p.name === "Core") === true,
     );
     expect(selectedDoc(app)).toEqual({ kind: "page", id: inner.id });
-    expect(renamed).toContain("┌─Core");
+    expect(renamed).toContain("││Core ");
     await expectCliAgrees(loaded);
 
     await arrow("up");
@@ -360,7 +360,7 @@ describe("the tree's commands", () => {
   });
 
   test("tab moves focus between the tree and the page beside it", async () => {
-    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n");
+    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n\n");
     const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });
     const { tab, arrow, app, setup } = await mountDocs(mount, loaded, { height: 16 });
     const long = { kind: "page" as const, id: pageNamed(app, "Long").id };
@@ -422,7 +422,7 @@ describe("outside changes", () => {
     );
     const frame = await refresh();
     expect(frame).toContain("≡ a red name!");
-    expect(frame).toContain("┌─a red name!");
+    expect(frame).toContain("││a red name! ");
     expect(frame).toContain("red and copied");
     expect(frame).not.toContain("\x1b");
     expect(frame).not.toContain("52;c");
@@ -443,7 +443,7 @@ describe("the narrow layout", () => {
     expect(await tab()).toBe(frame);
     const opened = await enter();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
-    expect(opened).toContain("┌─Inner");
+    expect(opened).toContain("│Inner ");
     expect(opened).toContain("Deep inside");
     await pressEscape();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
@@ -562,7 +562,7 @@ describe("focus and enter", () => {
   });
 
   test("enter on a page in the wide layout moves focus to the page beside the tree", async () => {
-    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n");
+    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n\n");
     const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });
     const { app } = loaded;
     const { enter, arrow } = await mountDocs(mount, loaded, { height: 16 });

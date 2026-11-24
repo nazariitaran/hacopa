@@ -163,6 +163,7 @@ function Docs(props: {
       {narrow ? null : (
         <box flexDirection="column" flexGrow={1} flexBasis={0}>
           <Beside
+            app={app}
             project={project}
             selected={page.selected}
             hint={hint.long}
@@ -178,6 +179,7 @@ function Docs(props: {
 
 /** What shows beside the tree: the selected page, what a selected folder holds, or how to start. */
 function Beside(props: {
+  app: AppStore;
   project: ProjectState;
   selected: DocSelection | null;
   hint: string;
@@ -185,12 +187,12 @@ function Beside(props: {
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { project, selected, hint, ...focus } = props;
+  const { app, project, selected, hint, ...focus } = props;
   const colours = useColours();
   if (selected?.kind === "page") {
     const shown = pageOf(project, selected.id);
     if (shown !== undefined) {
-      return <PageView page={shown} body={project.bodies.get(shown.id)} {...focus} />;
+      return <PageView app={app} project={project} page={shown} {...focus} />;
     }
   }
   const folder = selected?.kind === "folder" ? folderOf(project, selected.id) : undefined;

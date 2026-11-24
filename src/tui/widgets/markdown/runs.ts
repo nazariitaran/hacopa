@@ -1,0 +1,279 @@
+// The reader's page as lines of runs, and what a block view is given and gives back. Pure: no
+// OpenTUI or React, so the layout is tested without a renderer.
+import type { Icons } from "../../../core/icons.ts";
+import type {
+  ContainerNode,
+  OneLineNode,
+  PageNode,
+  TextBlock,
+} from "../../../core/markdown/segments.ts";
+import type { ColourToken } from "../../../core/themes/tokens.ts";
+
+/** How a run is drawn: a theme token for its colour, and on what. */
+export interface RunStyle {
+  readonly fg: ColourToken;
+  readonly bg?: ColourToken;
+  readonly bold?: true;
+  readonly italic?: true;
+  readonly underline?: true;
+  readonly strike?: true;
+}
+
+export interface Run {
+  /** One line's worth: no line break, no tab, no escape sequence. */
+  readonly text: string;
+  readonly style: RunStyle;
+  /**
+   * The key of the segment (`segmentsOf()`) its text belongs to, and the display column in that
+   * segment's text where the run starts. Marks, bars and padding have none.
+   */
+  readonly segment?: string;
+  readonly column?: number;
+}
+
+export interface PageLine {
+  readonly runs: readonly Run[];
+}
+
+/** What a key does to a stop; `false` when it had nothing to do, so the key goes on. */
+export type StopAction = (at?: { readonly line: number; readonly column: number }) => unknown;
+
+/**
+ * What the keys do on a stop, by action name: `act` is `enter`, `click` a click inside it, given
+ * where it landed in the stop. A command added with `stopCommand()` runs the action it names.
+ */
+export interface StopActions {
+  readonly act?: StopAction;
+  readonly click?: StopAction;
+  readonly [action: string]: StopAction | undefined;
+}
+
+/** A place `tab` stops at: the cells it covers, from its first line. */
+export interface Stop {
+  /** Unique on the page and the same in every layout of it, so focus finds it again. */
+  readonly key: string;
+  readonly line: number;
+  readonly height: number;
+  /** The columns it covers on each of its lines, `to` excluded. */
+  readonly from: number;
+  readonly to: number;
+  readonly actions: StopActions;
+}
+
+/** A stretch of the page: its lines, and its stops with lines counted from its first. */
+export interface Laid {
+  readonly lines: PageLine[];
+  readonly stops: Stop[];
+}
+
+export interface PageLayout extends Laid {
+  readonly width: number;
+}
+
+/** What a reader keeps beside the parsed page while it stays mounted, by key: open tabs and the like. */
+export interface ViewState {
+  get<T>(key: string, initial: T): T;
+  /** Lays the page out again. */
+  set(key: string, value: unknown): void;
+}
+
+/**
+ * What the reader's caller hands its block views, such as the project's tickets. A block that needs
+ * something adds it here by declaration merging, in its own file. The reader lays the page out again
+ * when it is given another object, so the caller keeps the same one while nothing in it changes.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: blocks add their fields by declaration merging.
+export interface ReaderData {}
+
+export interface ViewContext {
+  readonly width: number;
+  readonly icons: Icons;
+  readonly state: ViewState;
+  readonly data: Partial<ReaderData>;
+  /** Nodes laid out as the page lays out its own, such as a block's children, at a width. */
+  nodes(nodes: readonly PageNode[], width: number): Laid;
+  /** A page line as written, 0-based, its escape sequences stripped. */
+  sourceLine(line: number): string;
+}
+
+/** How one `:::` or `::` block draws: lines of runs at the context's width. */
+export interface BlockView {
+  layout(node: ContainerNode | OneLineNode, context: ViewContext): Laid;
+}
+
+export type BlockViews = { readonly [name: string]: BlockView | undefined };
+
+/** A task item of the page's markdown: `- [ ]` or `- [x]`. */
+export interface TaskItem {
+  readonly block: TextBlock;
+  readonly checked: boolean;
+  /** The 0-based page line that holds its box, as `toggleTask()` takes it. */
+  readonly taskLine: number;
+}
+
+/**
+ * Where the markdown layout asks for stops on the markdown it draws itself, by what it draws. A hook
+ * gives the stop's actions, or none for no stop.
+ */
+export interface MarkdownStops {
+  /** A task item's stop covers its box and its text. */
+  readonly task?: (item: TaskItem, context: ViewContext) => StopActions | undefined;
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+
+/** Display cells of text with no line break or tab. */
+export function cells(text: string): number {
+  return PRINTABLE_ASCII.test(text) ? text.length : Bun.stringWidth(text);
+}
+
+/** The graphemes of a text with their cells; printable ASCII is split by character. */
+export function graphemesOf(text: string): { text: string; cells: number }[] {
+  if (PRINTABLE_ASCII.test(text)) return [...text].map((char) => ({ text: char, cells: 1 }));
+  return [...graphemes.segment(text)].map(({ segment }) => ({
+    text: segment,
+    cells: Bun.stringWidth(segment),
+  }));
+}
+
+export function runsWidth(runs: readonly Run[]): number {
+  let width = 0;
+  for (const run of runs) width += cells(run.text);
+  return width;
+}
+
+/**
+ * The segment and the column in its text under a cell of a drawn line, as a selection's columns on
+ * the line give it; none on a mark, a bar or padding. Inside a run, a cell is a column of its segment.
+ */
+export function segmentAt(
+  runs: readonly Run[],
+  column: number,
+): { readonly segment: string; readonly column: number } | undefined {
+  if (column < 0) return undefined;
+  let at = 0;
+  for (const run of runs) {
+    const width = cells(run.text);
+    if (column < at + width) {
+      if (run.segment === undefined || run.column === undefined) return undefined;
+      return { segment: run.segment, column: run.column + column - at };
+    }
+    at += width;
+  }
+  return undefined;
+}
+
+/** The runs cut to `width` cells, never inside a grapheme; with `ellipsis`, the last cell is `…`. */
+export function cutRuns(runs: readonly Run[], width: number, ellipsis = false): Run[] {
+  if (runsWidth(runs) <= width) return [...runs];
+  const room = ellipsis ? width - 1 : width;
+  const out: Run[] = [];
+  let used = 0;
+  let last: RunStyle | undefined;
+  for (const run of runs) {
+    const free = room - used;
+    if (free <= 0) break;
+    const width = cells(run.text);
+    if (width <= free) {
+      out.push(run);
+      used += width;
+      last = run.style;
+      continue;
+    }
+    let kept = "";
+    let keptCells = 0;
+    for (const grapheme of graphemesOf(run.text)) {
+      if (keptCells + grapheme.cells > free) break;
+      kept += grapheme.text;
+      keptCells += grapheme.cells;
+    }
+    if (kept.length > 0) out.push({ ...run, text: kept });
+    used += keptCells;
+    last = run.style;
+    break;
+  }
+  if (ellipsis && width > 0) {
+    // A word cut at its end reads better than a space before the `…`.
+    for (let end = out.at(-1); end?.text.endsWith(" "); end = out.at(-1)) {
+      const trimmed = end.text.trimEnd();
+      if (trimmed.length > 0) {
+        out[out.length - 1] = { ...end, text: trimmed };
+        break;
+      }
+      out.pop();
+    }
+    const style = last ?? runs[0]?.style ?? { fg: "text" };
+    out.push({ text: "…", style });
+  }
+  return out;
+}
+
+/**
+ * The graphemes of the runs that start from cell `from` up to `to`, `to` excluded, so slices that
+ * meet hold every grapheme once: a wide one across the boundary is in the slice it starts in.
+ */
+export function sliceRuns(runs: readonly Run[], from: number, to: number): Run[] {
+  const out: Run[] = [];
+  let at = 0;
+  for (const run of runs) {
+    const start = at;
+    at += cells(run.text);
+    if (at <= from) continue;
+    if (start >= to) break;
+    if (start >= from && at <= to) {
+      out.push(run);
+      continue;
+    }
+    let text = "";
+    let offset = -1;
+    let position = start;
+    for (const grapheme of graphemesOf(run.text)) {
+      if (position >= from && position < to) {
+        if (offset < 0) offset = position - start;
+        text += grapheme.text;
+      }
+      position += grapheme.cells;
+    }
+    if (text.length === 0) continue;
+    out.push(
+      run.column === undefined ? { ...run, text } : { ...run, text, column: run.column + offset },
+    );
+  }
+  return out;
+}
+
+/** The runs padded with blank cells in `style` to `width`. */
+export function padRuns(runs: readonly Run[], width: number, style: RunStyle): Run[] {
+  const gap = width - runsWidth(runs);
+  return gap > 0 ? [...runs, { text: " ".repeat(gap), style }] : [...runs];
+}
+
+/**
+ * Lines with runs put before each, as an indent, a bar or a mark: `first` before the first line,
+ * `rest` before the others. The stops move right by the width put before them.
+ */
+export function prefixed(laid: Laid, first: readonly Run[], rest: readonly Run[] = first): Laid {
+  const firstWidth = runsWidth(first);
+  const restWidth = runsWidth(rest);
+  const lines = laid.lines.map((line, index) => ({
+    runs: [...(index === 0 ? first : rest), ...line.runs],
+  }));
+  const stops = laid.stops.map((stop) => {
+    const shift = stop.line === 0 ? firstWidth : restWidth;
+    return { ...stop, from: stop.from + shift, to: stop.to + shift };
+  });
+  return { lines, stops };
+}
+
+/** Stretches of the page one below the other, each stop moved down by the lines above it. */
+export function stacked(parts: readonly Laid[]): Laid {
+  const lines: PageLine[] = [];
+  const stops: Stop[] = [];
+  for (const part of parts) {
+    const at = lines.length;
+    for (const stop of part.stops) stops.push(at === 0 ? stop : { ...stop, line: stop.line + at });
+    for (const line of part.lines) lines.push(line);
+  }
+  return { lines, stops };
+}

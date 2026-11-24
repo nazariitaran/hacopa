@@ -1,27 +1,34 @@
+import type { ParsedPage } from "../../core/markdown/segments.ts";
 import type { PageSummary } from "../../core/page.ts";
-import type { PageBody } from "../state/app-state.ts";
-import { useColours } from "../theme.tsx";
+import type { AppStore, PageBody, ProjectState } from "../state/app-state.ts";
+import { problemsOf } from "../state/doc-editor.ts";
 import type { FocusProps } from "../widgets/controls.ts";
-import { ScrollText } from "../widgets/scroll-text.tsx";
+import { Reader } from "../widgets/markdown/reader.tsx";
+import { usePageData } from "./reader-data.ts";
 
-export const EMPTY_PAGE = "This page is empty";
+const countProblems = (page: ParsedPage) => problemsOf(page).length;
 
 /**
- * A page's body as written, under its name. Until the body has been read the view is blank; each
- * page gets a view of its own, so it opens scrolled to the top.
+ * A page's body in the reader, under its name. Until the body has been read the reader is blank;
+ * each page gets a reader of its own, so it opens scrolled to the top.
  */
 export function PageView(
-  props: FocusProps & { readonly page: PageSummary; readonly body: PageBody | undefined },
+  props: FocusProps & {
+    readonly app: AppStore;
+    readonly project: ProjectState;
+    readonly page: PageSummary;
+  },
 ) {
-  const { page, body, ...focus } = props;
-  const colours = useColours();
-  const text = body === undefined ? "" : (body.body ?? EMPTY_PAGE);
+  const { app, project, page, ...focus } = props;
+  const body: PageBody | undefined = project.bodies.get(page.id);
+  const data = usePageData(app, project, page.id);
   return (
-    <ScrollText
+    <Reader
       key={page.id}
       title={page.name}
-      text={text}
-      {...(body !== undefined && body.body === null ? { fg: colours.mutedText } : {})}
+      body={body === undefined ? undefined : body.body}
+      problems={countProblems}
+      data={data}
       {...focus}
     />
   );

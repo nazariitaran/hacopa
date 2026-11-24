@@ -245,5 +245,49 @@ the keys; this file holds the mechanics behind them.
   after, once. It saves against that body's etag, and then against the one each save returns; a
   refresh never replaces its text. Unlike a `doc` view, it stays on the stack when its page is gone,
   so the typed text is kept and the save says why it failed.
-- The save's notice counts the problems with `pageProblems()` in `src/tui/state/doc-editor.ts`, the
-  one call the page checker replaces.
+- The save's notice and the reader's line above the page count the problems with `problemsOf()` in
+  `src/tui/state/doc-editor.ts`, the one call the page checker replaces.
+
+## The reader
+
+- `src/tui/widgets/markdown/` draws a page; OpenTUI's `<markdown>` is never used, which the
+  architecture test checks. `layout.ts` is pure: a parsed page and a width give lines of runs, each
+  run text with a `RunStyle` of theme tokens. The `Reader` parses its `body` once per body and keeps
+  the layout per width, so a scroll lays nothing out. The scrollbar's column is kept while the bar
+  hides, so the page's width never waits on it.
+- The reader's state is its `ReaderModel`, outside React: the first line on screen, the focused stop
+  and the blocks' `ViewState`. Its rows are `kit-page-line` renderables, one a terminal row, that
+  draw the model's line for their row on every layout and every model change; a scroll or a resize
+  renders nothing in React. A hidden reader's zero width is ignored, so a covered reader comes back
+  as it was. A new page wants a new reader: `PageView` keys it by page id.
+- A `:::` or `::` block is one entry in `BLOCK_SPECS` (`src/core/markdown/block-specs.ts`) and one
+  in `BLOCK_VIEWS` (`views.ts`), by name; no other file names it. A view's `layout(node, context)`
+  returns lines and stops, its stop lines counted from its own first line; `context.nodes()` lays
+  out its children, and `prefixed()` and `stacked()` put lines before or below others and move
+  their stops. A block with no view draws its children, or its line as written.
+- The markdown the layout draws itself takes stops through `MARKDOWN_STOPS` (`views.ts`), one hook a
+  kind: `task` gives a task item's stop its actions, or none for no stop; the stop covers the box
+  and the item's text. A task that adds a kind adds its hook there.
+- What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
+  keyed by block id; `set()` lays the page out again.
+- `context.data` is the page's `ReaderData`: on the Docs page and the `doc` screen, `PageView` gives
+  it from `usePageData()` (`src/tui/docs/reader-data.ts`): the app store, the project the page was
+  laid out from (its handle, tickets, statuses and pages), the page's id, `body()` with the body and
+  etag the state holds now, and `save(body)`, which writes through the service against that etag
+  and puts the saved body in the state. It is a new object only when the state's project is, so a
+  write or a refresh lays the page out again. A stop's action reads the state when it runs, never a
+  value from the layout. A block that needs something more adds its field to `ReaderData` by
+  declaration merging, in its own file, and to `usePageData()`.
+- A run that draws a segment's text has the segment's key (as `segmentsOf()` gives it) and the
+  column in that segment's text where it starts; inside a run a cell is a column. A drawn row's
+  `runs` and `segmentAt()` turn a selection's columns on the row back into a segment and a column.
+  Marks, bars and padding have no segment. A new block keeps this for every run of page text.
+- A stop is a `Stop` in the layout: a stable `key`, its lines and columns in display cells, and
+  `actions` by name. `tab` and `shift+tab` (`reader.next-stop`, `reader.previous-stop`) walk the
+  stops on screen and return `false` past the last, so the key goes on; `enter` runs `act`, a click
+  inside the page's rows `click` with where it landed. A focused stop scrolled off screen keeps
+  focus but takes no key until it is back on screen. A block that needs another key adds a command
+  made with `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
+- The reader's commands' `available` checks read its model, so the model calls
+  `notifyAvailability()` when what they would answer changes: a stop comes on or off screen, or
+  another takes focus.

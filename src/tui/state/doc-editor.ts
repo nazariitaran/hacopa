@@ -1,8 +1,13 @@
-import { type Problem, parsePage } from "../../core/markdown/segments.ts";
+import { type ParsedPage, type Problem, parsePage } from "../../core/markdown/segments.ts";
+
+/** A parsed page's problems, which the reader's line above the page and the save notice count. */
+export function problemsOf(page: ParsedPage): readonly Problem[] {
+  return page.problems;
+}
 
 /** The problems a saved page's notice counts. */
 export function pageProblems(body: string): readonly Problem[] {
-  return parsePage(body).problems;
+  return problemsOf(parsePage(body));
 }
 
 /** The editor's text for a stored body; an empty page is empty text. */

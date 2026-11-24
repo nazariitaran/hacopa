@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { type CapturedFrame, rgbToHex } from "@opentui/core";
-import { createGalleryFocus, Gallery } from "../../../scripts/widget-gallery.tsx";
+import {
+  createGalleryFocus,
+  createGalleryPage,
+  Gallery,
+} from "../../../scripts/widget-gallery.tsx";
 import { ICONS } from "../../../src/core/icons.ts";
 import { THEMES } from "../../../src/core/themes/registry.ts";
 import { COLOUR_TOKENS, type Theme } from "../../../src/core/themes/tokens.ts";
 import { rendererColours } from "../../../src/tui/theme.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { inKit } from "./helpers.tsx";
+import { inKit, strayColours } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -52,6 +56,26 @@ describe("the widget gallery", () => {
       });
       await step(setup);
       expect(describeFrame(setup.captureSpans(), theme)).toMatchSnapshot();
+    });
+  }
+});
+
+describe("the gallery's markdown page", () => {
+  for (const theme of THEMES) {
+    test(`in the ${theme.name} theme, every colour a token of the theme`, async () => {
+      const look = { theme, icons: ICONS.unicode };
+      const gallery = (
+        <Gallery focus={createGalleryFocus("list")} pages={createGalleryPage("markdown")} />
+      );
+      const setup = await mount(inKit(gallery, look), {
+        width: 100,
+        height: 46,
+        ...rendererColours(look),
+      });
+      await step(setup);
+      const frame = setup.captureSpans();
+      expect(strayColours(frame, theme)).toEqual([]);
+      expect(describeFrame(frame, theme)).toMatchSnapshot();
     });
   }
 });
