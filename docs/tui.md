@@ -142,9 +142,10 @@ the keys; this file holds the mechanics behind them.
   ticket or status move) finds it when its turn in the queue comes, so actions sent in a row each
   see the one before.
 - It holds the open project, what the start page offers, the screen stack (each screen with an `id`
-  and a `kind`; a ticket's detail and form also have a `ticketId`), the notice line, `readOnly`, the
-  look, and the Tickets page's view and selection and the table's sort and filter. Nothing about
-  the interface is written to disk.
+  and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view a `pageId`), the
+  notice line, `readOnly`, the look, the Tickets page's view and selection, the table's sort and
+  filter, and the Docs page's selection and closed folders. Nothing about the interface is written
+  to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -157,9 +158,10 @@ the keys; this file holds the mechanics behind them.
   the settings writes and the ticket form's saves, which resolve to the refusal's message (or
   `{ refused }`) for the screen to show under its field; those are logged as `tui.error` with no
   notice.
-- Every change that puts the project into the state closes the details of tickets it no longer
-  holds, wherever they stand on the stack, with the notice `ticket N was deleted`. Loading another
-  project closes every detail, with no notice.
+- Every change that puts the project into the state closes the details of tickets and the views
+  of pages (`doc` screens) it no longer holds, wherever they stand on the stack, with the notice
+  `ticket N was deleted` or `page "Name" was deleted`. Loading another project closes every detail
+  and view, with no notice.
 - The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no
   theme has gives dark and a notice; a settings file that does not read gives the defaults and its
   message as the notice. A problem is shown and logged once, not again on a refresh while it lasts.
@@ -212,3 +214,24 @@ the keys; this file holds the mechanics behind them.
   user moves.
 - Views draw only what is on screen, so a 4,000-ticket project stays fast; the `*-speed` tests
   enforce the budgets.
+
+## The Docs page
+
+- The selection and the closed folders are the app state's `docsPage`; they last while the project
+  stays open, through another page and a refresh. Every folder not in `closed` is open, so a new
+  folder starts open. Neither is written to disk.
+- The selection is always a row the tree shows, or null when it shows none. Every change that puts
+  the folders and pages into the state goes through `docsPageAfter()` (`src/tui/state/docs.ts`): a
+  row a closed folder hides is shown on that folder, and a row that is gone hands the selection to
+  the next row the tree showed, else the previous one. A row a write makes or moves becomes the
+  selection, and the folders above it open.
+- The state holds the folders and the pages without bodies; a write reads both lists again, since a
+  move or a delete changes paths and counts. A body is read through the service when its page is
+  shown (`selectDoc()`, `pushDoc()`) and again on refresh, and is skipped when the page is no longer
+  on show by its turn in the queue. Only the bodies on show are kept, and a write keeps the body and
+  etag it returns, so a later write checks the right etag. A component never reads a body itself.
+- Folder and page ids overlap, so the tree's keys are `f<id>` and `p<id>`.
+- A folder is created by its path, which `createFolder` splits at `/`: the name is checked with
+  `checkFolderName()` first, and the parent's path is read by its id in the same queued call.
+- The tree draws only the rows on screen; `docs-speed.test.tsx` enforces the budgets on the
+  1,000-page fixture.

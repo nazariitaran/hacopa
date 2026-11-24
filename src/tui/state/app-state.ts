@@ -1,5 +1,8 @@
+import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
+import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
+import type { PageDeletion, PageRecord, PageSummary } from "../../core/page.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -18,6 +21,22 @@ import {
   ticketNotFound,
 } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
+import {
+  createFolder,
+  deleteFolder,
+  getFolder,
+  listFolders,
+  moveFolder,
+  renameFolder,
+} from "../../service/folders.ts";
+import {
+  createPage,
+  deletePage,
+  getPage,
+  listPages,
+  movePage,
+  renamePage,
+} from "../../service/pages.ts";
 import {
   createProject,
   defaultNameFor,
@@ -46,6 +65,15 @@ import {
   updateTicket,
 } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import {
+  DOCS_PAGE_START,
+  type DocsData,
+  type DocsPageState,
+  docsPageAfter,
+  pageOf,
+  revealing,
+  shownRow,
+} from "./docs.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
 import {
@@ -71,16 +99,29 @@ export type ScreenKind =
   | "palette"
   | "help"
   | "ticket"
-  | "ticket-form";
+  | "ticket-form"
+  | "doc";
 
-/** The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`. */
-export type PlainScreenKind = Exclude<ScreenKind, "ticket">;
+/**
+ * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()` and a
+ * page's view from `pushDoc()`.
+ */
+export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc">;
 
 export interface Screen {
   readonly id: number;
   readonly kind: ScreenKind;
   /** The ticket a `ticket` screen, a ticket's detail, shows, or a `ticket-form` screen edits. */
   readonly ticketId?: number;
+  /** The page a `doc` screen shows. */
+  readonly pageId?: number;
+}
+
+/** A page's body as the service last read it. */
+export interface PageBody {
+  readonly etag: string;
+  /** Null when the page is empty. */
+  readonly body: string | null;
 }
 
 /** What the start page offers a folder that opens no project. */
@@ -103,6 +144,12 @@ export interface ProjectState {
   readonly statuses: readonly StatusRecord[];
   /** In rank order. */
   readonly tickets: readonly TicketRecord[];
+  /** In tree order. */
+  readonly folders: readonly FolderRecord[];
+  /** In tree order, without their bodies. */
+  readonly pages: readonly PageSummary[];
+  /** The bodies of the pages on show, by page id, read when each is shown and on refresh. */
+  readonly bodies: ReadonlyMap<number, PageBody>;
 }
 
 export interface AppState {
@@ -131,6 +178,8 @@ export interface AppState {
   readonly ticketsPage: TicketsPageState;
   /** The table view's sort and filter; they last until hacopa quits. */
   readonly ticketTable: TicketTableState;
+  /** The Docs page's selection and closed folders; loading another project starts them afresh. */
+  readonly docsPage: DocsPageState;
 }
 
 export interface AppActions {
@@ -254,6 +303,27 @@ export interface AppActions {
   saveNewTicket(ticket: NewTicket): Promise<TicketSave | undefined>;
   /** Changes the ticket if its etag is still `ifEtag`. */
   saveTicket(id: number, change: TicketChange, ifEtag: string): Promise<TicketSave | undefined>;
+
+  // The Docs page. A new page or folder becomes the selection, and a moved one stays it, with the
+  // folders that hold it opened so the tree shows it.
+  /** Selects a row of the tree, and reads a page's body through the service. */
+  selectDoc(selection: DocSelection | null): void;
+  /** Opens or closes a folder; a selection that closing hides moves to the folder. */
+  setFolderOpen(id: number, open: boolean): void;
+  /** Pushes a page's view, and reads its body through the service. */
+  pushDoc(id: number): Screen;
+  // Create and rename resolve to the refusal's message, for the name field, or to undefined once
+  // saved.
+  createPage(name: string, folder: number | null): Promise<string | undefined>;
+  createFolder(name: string, parent: number | null): Promise<string | undefined>;
+  renamePage(id: number, name: string): Promise<string | undefined>;
+  renameFolder(id: number, name: string): Promise<string | undefined>;
+  /** `null` is the top level. */
+  movePage(id: number, folder: number | null): Promise<PageRecord | undefined>;
+  moveFolder(id: number, target: number | null): Promise<FolderRecord | undefined>;
+  deletePage(id: number): Promise<PageDeletion | undefined>;
+  /** Deletes the folder with the folders and pages below it. */
+  deleteFolder(id: number): Promise<FolderDeletion | undefined>;
 }
 
 /** What a ticket form's write came to. */
@@ -329,26 +399,56 @@ function statusConflictNotice(id: number): string {
   return `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`;
 }
 
+/** A written page's body, as the state keeps it. */
+function bodyOf(page: PageRecord): { readonly id: number } & PageBody {
+  return { id: page.id, etag: page.etag, body: page.body };
+}
+
+function deletedPagesNotice(names: readonly string[]): string {
+  return names.length === 1
+    ? `page "${names[0]}" was deleted`
+    : `${names.length} pages were deleted`;
+}
+
+function folderDeletionNotice(deletion: FolderDeletion): string {
+  const { folders, pages } = deletion;
+  const deleted = `folder "${deletion.deleted.name}" deleted`;
+  if (folders.length === 0 && pages.length === 0) return deleted;
+  const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+  return `${deleted} with ${count(folders.length, "folder")} and ${count(pages.length, "page")}`;
+}
+
 /**
- * Closes the details of tickets the project no longer holds, wherever they stand on the stack, and
- * says which tickets were deleted, unless the same change brought a notice of its own.
- * Another project closes every detail, with no notice.
+ * Closes the details of tickets and the views of pages the project no longer holds, wherever they
+ * stand on the stack, and says which were deleted, unless the same change brought a notice of its
+ * own. Another project closes every detail and view, with no notice.
  */
 function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
-  if (!next.screens.some((screen) => screen.kind === "ticket")) return {};
-  const held = new Set(next.project?.tickets.map((ticket) => ticket.id));
+  if (!next.screens.some((screen) => screen.kind === "ticket" || screen.kind === "doc")) return {};
+  const tickets = new Set(next.project?.tickets.map((ticket) => ticket.id));
+  const pages = new Set(next.project?.pages.map((page) => page.id));
   const sameProject = before.project !== null && before.project.handle === next.project?.handle;
-  const gone = next.screens.filter(
-    (screen) =>
-      screen.kind === "ticket" &&
-      (!sameProject || screen.ticketId === undefined || !held.has(screen.ticketId)),
-  );
+  const goneTicket = (screen: Screen) =>
+    screen.kind === "ticket" &&
+    (!sameProject || screen.ticketId === undefined || !tickets.has(screen.ticketId));
+  const gonePage = (screen: Screen) =>
+    screen.kind === "doc" &&
+    (!sameProject || screen.pageId === undefined || !pages.has(screen.pageId));
+  const gone = next.screens.filter((screen) => goneTicket(screen) || gonePage(screen));
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
   const ids = [...new Set(gone.flatMap((screen) => screen.ticketId ?? []))].sort((a, b) => a - b);
+  const pageIds = new Set(gone.flatMap((screen) => screen.pageId ?? []));
+  const names = (before.project?.pages ?? [])
+    .filter((page) => pageIds.has(page.id))
+    .map((page) => page.name);
+  const notices = [
+    ...(ids.length === 0 ? [] : [deletedNotice(ids)]),
+    ...(names.length === 0 ? [] : [deletedPagesNotice(names)]),
+  ];
   const newNotice = next.notice !== null && next.notice !== before.notice;
-  if (!sameProject || ids.length === 0 || newNotice) return { screens };
-  return { screens, notice: deletedNotice(ids), noticeKind: "info" };
+  if (!sameProject || notices.length === 0 || newNotice) return { screens };
+  return { screens, notice: notices.join("; "), noticeKind: "info" };
 }
 
 /** The table view's rows of the project under the sort and filter, with every ticket. */
@@ -443,6 +543,7 @@ export function createAppStore(options: {
     settingsFile: userSettingsFile(env),
     ticketsPage: TICKETS_PAGE_START,
     ticketTable: TICKET_TABLE_START,
+    docsPage: DOCS_PAGE_START,
     ...appearance(null, null).look,
   };
 
@@ -453,7 +554,7 @@ export function createAppStore(options: {
    */
   function withProject(
     project: ProjectState,
-  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable"> {
+  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable" | "docsPage"> {
     const before = state.project;
     const same = before?.handle === project.handle;
     const page = same ? state.ticketsPage : TICKETS_PAGE_START;
@@ -462,10 +563,15 @@ export function createAppStore(options: {
     if (before !== null && same && page.view === "table" && selected === page.selected) {
       selected = tableSelection(tableOf(before, table), tableOf(project, table), selected);
     }
+    const docsPage =
+      before !== null && same
+        ? docsPageAfter(before, project, state.docsPage)
+        : docsPageAfter(project, project, DOCS_PAGE_START);
     return {
       project,
       ticketsPage: selected === page.selected ? page : { ...page, selected },
       ticketTable: table,
+      docsPage,
     };
   }
 
@@ -486,12 +592,160 @@ export function createAppStore(options: {
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
     await checkProjectSchema(handle);
-    const [settings, statuses, tickets] = await Promise.all([
+    const [settings, statuses, tickets, folders, pages] = await Promise.all([
       listProjectSettings(handle),
       listStatuses(handle),
       listTickets(handle),
+      listFolders(handle),
+      listPages(handle),
     ]);
-    return { handle, name: projectName(handle, settings), settings, statuses, tickets };
+    const name = projectName(handle, settings);
+    return { handle, name, settings, statuses, tickets, folders, pages, bodies: new Map() };
+  }
+
+  /** The pages on show: the tree's selected page and every page's view on the stack. */
+  function pagesOnShow(selected: DocSelection | null, views = true): Set<number> {
+    const ids = new Set(views ? state.screens.flatMap((screen) => screen.pageId ?? []) : []);
+    if (selected?.kind === "page") ids.add(selected.id);
+    return ids;
+  }
+
+  /** The project with the bodies of the pages on show; one deleted since the list was read is left out. */
+  async function withBodies(
+    project: ProjectState,
+    selected: DocSelection | null,
+  ): Promise<ProjectState> {
+    const bodies = new Map<number, PageBody>();
+    const views = state.project?.handle === project.handle;
+    for (const id of views ? pagesOnShow(selected) : pagesOnShow(selected, false)) {
+      if (pageOf(project, id) === undefined) continue;
+      try {
+        const page = await getPage(project.handle, id);
+        bodies.set(id, { etag: page.etag, body: page.body });
+      } catch (error) {
+        if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+      }
+    }
+    return { ...project, bodies };
+  }
+
+  /** `read`, with the bodies of the pages that will be on show once it is the state's. */
+  async function readShown(handle: ProjectHandle): Promise<ProjectState> {
+    const project = await read(handle);
+    return withBodies(project, withProject(project).docsPage.selected);
+  }
+
+  /** Reads the page's body through the service in its turn, keeping only the bodies on show. */
+  function showBody(id: number): Promise<void> {
+    // A page the user has moved on from by the time its turn comes is neither read nor kept.
+    const onShow = () => pagesOnShow(state.docsPage.selected);
+    return queued(async () => {
+      const project = state.project;
+      if (project === null || pageOf(project, id) === undefined || !onShow().has(id)) return;
+      try {
+        await checkProjectSchema(project.handle);
+        const page = await getPage(project.handle, id);
+        const current = state.project;
+        const shown = onShow();
+        if (current?.handle !== project.handle || !shown.has(id)) return;
+        const bodies = new Map([...current.bodies].filter(([each]) => shown.has(each)));
+        bodies.set(id, { etag: page.etag, body: page.body });
+        set({ project: { ...current, bodies } });
+      } catch (error) {
+        fail(error, project.handle);
+      }
+    });
+  }
+
+  interface DocsOutcome {
+    /** The row that becomes the selection; the folders that hold it open. */
+    readonly select?: DocSelection;
+    readonly notice?: string;
+    /** The page as the write returned it, whose body and etag the state then holds. */
+    readonly body?: { readonly id: number } & PageBody;
+  }
+
+  /**
+   * Runs a write to the folders or pages and reads them all again. The selection follows
+   * `docsPageAfter()` unless the outcome names one. Run it inside `queued()`.
+   */
+  async function docsNow<T>(
+    handle: ProjectHandle,
+    work: (handle: ProjectHandle) => Promise<T>,
+    outcome: (data: DocsData, result: T) => DocsOutcome,
+  ): Promise<T> {
+    await checkProjectSchema(handle);
+    const result = await work(handle);
+    const [folders, pages] = await Promise.all([listFolders(handle), listPages(handle)]);
+    const current = state.project;
+    if (current?.handle !== handle) return result;
+    const data = { folders, pages };
+    const { select, notice, body } = outcome(data, result);
+    const written =
+      body === undefined
+        ? current.bodies
+        : new Map([...current.bodies, [body.id, { etag: body.etag, body: body.body }]]);
+    const next = { ...current, folders, pages, bodies: written };
+    const patch = withProject(next);
+    const docsPage =
+      select === undefined
+        ? patch.docsPage
+        : { selected: select, closed: revealing(data, patch.docsPage.closed, select) };
+    const onShow = pagesOnShow(docsPage.selected);
+    const bodies = new Map(
+      [...written].filter(([id]) => onShow.has(id) && pageOf(data, id) !== undefined),
+    );
+    set({
+      ...patch,
+      project: { ...next, bodies },
+      docsPage,
+      ...(notice === undefined ? {} : { notice, noticeKind: "info" as const }),
+    });
+    const shown = docsPage.selected;
+    if (shown?.kind === "page" && !bodies.has(shown.id)) void showBody(shown.id);
+    return result;
+  }
+
+  /** A docs write whose refusal comes back as the message for the name field. */
+  function docsNaming<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    outcome: (data: DocsData, result: T) => DocsOutcome = () => ({}),
+  ): Promise<string | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) return NO_PROJECT_NOTICE;
+      if (readOnlyNotice !== null) return readOnlyNotice;
+      try {
+        await docsNow(project.handle, work, outcome);
+        return undefined;
+      } catch (error) {
+        return refusal(error, project.handle);
+      }
+    });
+  }
+
+  /** A docs write whose failure is the notice. */
+  function docsWrite<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    outcome: (data: DocsData, result: T) => DocsOutcome = () => ({}),
+  ): Promise<T | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) {
+        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+        return undefined;
+      }
+      if (readOnlyNotice !== null) {
+        set({ notice: readOnlyNotice, noticeKind: "error" });
+        return undefined;
+      }
+      try {
+        return await docsNow(project.handle, work, outcome);
+      } catch (error) {
+        fail(error, project.handle);
+        return undefined;
+      }
+    });
   }
 
   /**
@@ -541,7 +795,7 @@ export function createAppStore(options: {
     const previous = state.project?.handle;
     log.setProject(handle.id);
     try {
-      const project = await read(handle);
+      const project = await readShown(handle);
       if (previous === handle) {
         set({ ...withProject(project), ...appearance(project, state.notice).look });
       } else {
@@ -733,7 +987,7 @@ export function createAppStore(options: {
           return read;
         }
         try {
-          const project = await read(handle);
+          const project = await readShown(handle);
           set({ ...withProject(project), ...appearance(project, state.notice).look });
           return true;
         } catch (error) {
@@ -986,6 +1240,83 @@ export function createAppStore(options: {
     },
     saveTicket(id, change, ifEtag) {
       return ticketSave((handle) => updateTicket(handle, id, change, ifEtag), withTicket, false);
+    },
+
+    selectDoc(selection) {
+      const page = state.docsPage;
+      if (sameSelection(page.selected, selection)) return;
+      set({ docsPage: { ...page, selected: selection } });
+      if (selection?.kind === "page") void showBody(selection.id);
+    },
+    setFolderOpen(id, open) {
+      const project = state.project;
+      const page = state.docsPage;
+      if (project === null || page.closed.has(id) !== open) return;
+      const closed = new Set(page.closed);
+      if (open) closed.delete(id);
+      else closed.add(id);
+      const selected = page.selected === null ? null : shownRow(project, closed, page.selected);
+      set({ docsPage: { selected, closed } });
+    },
+    pushDoc(id) {
+      const top: Screen = { ...screen("doc"), pageId: id };
+      set({ screens: [...state.screens, top] });
+      void showBody(id);
+      return top;
+    },
+    createPage(name, folder) {
+      return docsNaming(
+        (handle) => createPage(handle, { name, folder: folder ?? "" }),
+        (_, page) => ({
+          select: { kind: "page", id: page.id },
+          body: bodyOf(page),
+        }),
+      );
+    },
+    createFolder(name, parent) {
+      return docsNaming(
+        async (handle) => {
+          // A name holding `/` would make a path of several folders.
+          checkFolderName(name);
+          if (parent === null) return createFolder(handle, name);
+          const above = await getFolder(handle, parent);
+          return createFolder(handle, `${above.path}/${name}`);
+        },
+        (_, folder) => ({ select: { kind: "folder", id: folder.id } }),
+      );
+    },
+    renamePage(id, name) {
+      return docsNaming(
+        (handle) => renamePage(handle, id, name),
+        (_, page) => ({ body: bodyOf(page) }),
+      );
+    },
+    renameFolder(id, name) {
+      return docsNaming((handle) => renameFolder(handle, id, name));
+    },
+    movePage(id, folder) {
+      return docsWrite(
+        (handle) => movePage(handle, id, folder ?? ""),
+        (_, page) => ({ select: { kind: "page", id }, body: bodyOf(page) }),
+      );
+    },
+    moveFolder(id, target) {
+      return docsWrite(
+        (handle) => moveFolder(handle, id, target ?? ""),
+        () => ({ select: { kind: "folder", id } }),
+      );
+    },
+    deletePage(id) {
+      return docsWrite(
+        (handle) => deletePage(handle, id),
+        (_, { deleted }) => ({ notice: `page "${deleted.name}" deleted` }),
+      );
+    },
+    deleteFolder(id) {
+      return docsWrite(
+        (handle) => deleteFolder(handle, id),
+        (_, deletion) => ({ notice: folderDeletionNotice(deletion) }),
+      );
     },
 
     changeTicketStatus(id, status) {

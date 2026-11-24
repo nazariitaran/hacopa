@@ -1,0 +1,630 @@
+import { Database } from "bun:sqlite";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { createLogger } from "../../../src/log/logger.ts";
+import { createAppStore } from "../../../src/tui/state/app-state.ts";
+import { mountApp } from "../commands/harness.tsx";
+import { mountPerTest, step } from "../render.ts";
+import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
+import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
+import { lines, lineWith } from "../widgets/helpers.tsx";
+import {
+  cliDocs,
+  docsProject,
+  folderNamed,
+  mountDocs,
+  pageNamed,
+  selectedDoc,
+  stateDocs,
+} from "./helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+const GUIDES = {
+  folders: ["Guides/Deep", "Archive"],
+  pages: [
+    { name: "Top", body: "The top page" },
+    { name: "Setup", folder: "Guides", body: "How to set up" },
+    { name: "Inner", folder: "Guides/Deep", body: "Deep inside" },
+  ],
+};
+
+/** The tree's rows, each its indent and its name, read from the tree's box. */
+function treeRows(frame: string): string[] {
+  const all = lines(frame);
+  const top = all.findIndex((line) => line.includes("┌─Pages"));
+  const rows: string[] = [];
+  for (const line of all.slice(top + 1)) {
+    const inside = /│ │(.*?)│/.exec(line)?.[1];
+    if (inside === undefined || line.includes("└")) break;
+    const text = inside.slice(2).trimEnd();
+    if (text !== "") rows.push(text);
+  }
+  return rows;
+}
+
+/** The tree's row under the cursor. */
+function cursorRow(frame: string): string {
+  return lineWith(frame, "│›");
+}
+
+async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
+  expect(await cliDocs(loaded)).toEqual(stateDocs(loaded.app));
+}
+
+function rename(loaded: LoadedApp, table: "page" | "folder", id: number, name: string): void {
+  const db = new Database(loaded.fixture.databasePath);
+  try {
+    db.run(`UPDATE ${table} SET name = ? WHERE id = ?`, [name, id]);
+  } finally {
+    db.close();
+  }
+}
+
+describe("the Docs page at start", () => {
+  test("with the startup page docs, opens on the first page in tree order, shown beside the tree", async () => {
+    const loaded = await docsProject({ ...GUIDES, startOnDocs: true });
+    const { fixture } = loaded;
+    const log = createLogger({
+      folder: mkdtempSync(join(fixture.env.HACOPA_HOME, "log-")),
+      front: "tui",
+    });
+    const app = createAppStore({ log, env: fixture.env });
+    expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(true);
+    const { setup } = await mountApp(mount, { app, renderer: { width: 100, height: 20 } });
+    const frame = await step(setup);
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    expect(cursorRow(frame)).toContain("Inner");
+    expect(frame).toContain("┌─Inner");
+    expect(frame).toContain("Deep inside");
+    await app.getState().project?.handle.close();
+  });
+
+  test("in a project with no pages, the tree and the page beside it say how to create one", async () => {
+    const loaded = await docsProject();
+    const { setup } = await mountDocs(mount, loaded, { width: 100, height: 16 });
+    const frame = setup.captureCharFrame();
+    expect(selectedDoc(loaded.app)).toBeNull();
+    expect(lineWith(frame, "┌─Pages")).toContain("┌─Docs");
+    const first = lineWith(frame, "No pages");
+    expect(first).toMatch(
+      /│ │No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +││$/,
+    );
+  });
+});
+
+describe("the tree", () => {
+  test("lists folders before pages at each level, each by name ignoring case, and an empty folder", async () => {
+    const loaded = await docsProject({
+      folders: ["Banana", "Ärger", "apple/Inner"],
+      pages: [
+        { name: "Ärger page" },
+        { name: "apple page" },
+        { name: "Banana page" },
+        { name: "Inside", folder: "apple" },
+      ],
+    });
+    const { setup } = await mountDocs(mount, loaded);
+    expect(treeRows(setup.captureCharFrame())).toEqual([
+      "▾ ■ apple",
+      "    ■ Inner",
+      "    ≡ Inside",
+      "  ■ Banana",
+      "  ■ Ärger",
+      "  ≡ apple page",
+      "  ≡ Banana page",
+      "  ≡ Ärger page",
+    ]);
+  });
+
+  test("left and right close and open a folder, and so does a click on its mark", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { arrow, click, setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    await arrow("up");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides/Deep").id });
+    await arrow("up");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    expect(treeRows(await arrow("left"))).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    expect(app.getState().docsPage.closed).toEqual(new Set([guides.id]));
+    expect(treeRows(await arrow("right"))).toHaveLength(6);
+    await click("▾ ■ Guides");
+    expect(treeRows(setup.captureCharFrame())).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    await click("▸ ■ Guides");
+    expect(treeRows(setup.captureCharFrame())).toHaveLength(6);
+  });
+
+  test("closed folders last through the Tickets page and a refresh, and not into another project", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { arrow, click, refresh, setup } = await mountDocs(mount, loaded);
+    await arrow("up");
+    await arrow("up");
+    await arrow("left");
+    const closed = ["  ■ Archive", "▸ ■ Guides", "  ≡ Top"];
+    await click("Tickets");
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(treeRows(await click("Docs"))).toEqual(closed);
+    expect(treeRows(await refresh())).toEqual(closed);
+
+    const other = await docsProject(GUIDES);
+    await step(setup, () => app.actions.load(other.handle));
+    expect(app.getState().docsPage.closed.size).toBe(0);
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+  });
+
+  test("a selection inside a folder closed elsewhere moves to that folder", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    const frame = await step(setup, () => app.actions.setFolderOpen(guides.id, false));
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    expect(cursorRow(frame)).toContain("▸ ■ Guides");
+  });
+});
+
+describe("the tree's commands", () => {
+  test("new page and new folder create in the selected folder and select what they made", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, type, enter, setup } = await mountDocs(mount, loaded);
+    await press("n");
+    expect(setup.captureCharFrame()).toContain("In Guides/Deep");
+    await type("Notes");
+    await enter();
+    const made = await until(setup, () => app.getState().project?.pages.length === 4);
+    expect(pageNamed(app, "Notes").folder).toBe("Guides/Deep");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Notes").id });
+    expect(cursorRow(made)).toContain("≡ Notes");
+    expect(made).toContain("This page is empty");
+    await expectCliAgrees(loaded);
+
+    await press("n", { shift: true });
+    await type("Sub");
+    await enter();
+    const folder = await until(setup, () => app.getState().project?.folders.length === 4);
+    expect(folderNamed(app, "Guides/Deep/Sub").pages).toBe(0);
+    expect(selectedDoc(app)).toEqual({
+      kind: "folder",
+      id: folderNamed(app, "Guides/Deep/Sub").id,
+    });
+    expect(cursorRow(folder)).toContain("■ Sub");
+    await expectCliAgrees(loaded);
+  });
+
+  test("a new folder in a closed folder opens it, so the tree shows the new one", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, type, enter, setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    await step(setup, () => app.actions.setFolderOpen(guides.id, false));
+    await press("n", { shift: true });
+    expect(setup.captureCharFrame()).toContain("In Guides");
+    await type("Fresh");
+    await enter();
+    const frame = await until(setup, () => app.getState().project?.folders.length === 4);
+    expect(app.getState().docsPage.closed.has(guides.id)).toBe(false);
+    expect(cursorRow(frame)).toContain("■ Fresh");
+  });
+
+  test("a taken name, or one a folder cannot have, shows under the field and writes nothing", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const path = loaded.fixture.databasePath;
+    const { press, type, enter, pressEscape, setup } = await mountDocs(mount, loaded);
+    const hash = databaseHash(path);
+    await press("n");
+    await type("setup");
+    await enter();
+    const taken = await until(setup, () => setup.captureCharFrame().includes("already named"));
+    expect(taken).toContain('a page is already named "Setup"');
+    expect(app.getState().screens.at(-1)?.kind).toBe("dialog");
+    await pressEscape();
+
+    await press("n", { shift: true });
+    await type("a/b");
+    await enter();
+    const refused = await until(setup, () => setup.captureCharFrame().includes("cannot contain"));
+    expect(refused).toContain("a folder name cannot contain /, |, [ or ]");
+    await pressEscape();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(databaseHash(path)).toBe(hash);
+    await expectCliAgrees(loaded);
+  });
+
+  test("rename renames the selected page or folder, and a taken name is refused", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, type, enter, arrow, pressEscape, setup } = await mountDocs(mount, loaded);
+    const inner = pageNamed(app, "Inner");
+    await press("r");
+    for (let n = 0; n < 5; n++) await press("BACKSPACE");
+    await type("Core");
+    await enter();
+    const renamed = await until(
+      setup,
+      () => app.getState().project?.pages.some((p) => p.name === "Core") === true,
+    );
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: inner.id });
+    expect(renamed).toContain("┌─Core");
+    await expectCliAgrees(loaded);
+
+    await arrow("up");
+    await press("r");
+    for (let n = 0; n < 4; n++) await press("BACKSPACE");
+    await type("Low");
+    await enter();
+    await until(
+      setup,
+      () => app.getState().project?.folders.some((f) => f.path === "Guides/Low") === true,
+    );
+    await expectCliAgrees(loaded);
+
+    await arrow("up");
+    await press("r");
+    for (let n = 0; n < 6; n++) await press("BACKSPACE");
+    await type("archive");
+    await enter();
+    const taken = await until(setup, () => setup.captureCharFrame().includes("already has"));
+    expect(taken).toContain('a folder already has the path "Archive"');
+    await pressEscape();
+    expect(folderNamed(app, "Guides").name).toBe("Guides");
+  });
+
+  test("move offers the top level first and marks the current folder; a folder's own subtree is left out", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, enter, arrow, pressEscape, setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    await arrow("up");
+    await arrow("up");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    const offered = await press("m");
+    expect(offered).toContain("Top level (current)");
+    expect(offered).toContain("Archive");
+    expect(offered).not.toContain("Guides/Deep");
+    await pressEscape();
+
+    await arrow("down");
+    await arrow("down");
+    const page = await press("m");
+    expect(lines(page).findIndex((line) => line.includes("Top level"))).toBeLessThan(
+      lines(page).findIndex((line) => line.includes("Guides/Deep (current)")),
+    );
+    await arrow("up");
+    await arrow("up");
+    await enter();
+    const moved = await until(setup, () => pageNamed(app, "Inner").folder === "Archive");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    expect(cursorRow(moved)).toContain("≡ Inner");
+    await expectCliAgrees(loaded);
+
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    await press("m");
+    await arrow("down");
+    await enter();
+    await until(setup, () => folderNamed(app, "Archive/Guides").id === guides.id);
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    await expectCliAgrees(loaded);
+  });
+
+  test("delete confirms; a folder's dialog counts what goes with it, and the next row is selected", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, enter, arrow, setup } = await mountDocs(mount, loaded);
+    await press("DELETE");
+    expect(setup.captureCharFrame()).toContain('Delete page "Inner"?');
+    await enter();
+    const gone = await until(setup, () => app.getState().project?.pages.length === 2);
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
+    expect(gone).toContain('page "Inner" deleted');
+    await expectCliAgrees(loaded);
+
+    await arrow("up");
+    await arrow("up");
+    const asked = await press("DELETE");
+    expect(asked).toContain('Delete folder "Guides"?');
+    expect(asked).toContain("The 1 folder and 1 page in it are deleted");
+    await enter();
+    const after = await until(setup, () => app.getState().project?.folders.length === 1);
+    expect(after).toContain('folder "Guides" deleted with 1 folder and 1 page');
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Top").id });
+    await expectCliAgrees(loaded);
+
+    await arrow("up");
+    expect(await press("DELETE")).toContain("It is empty.");
+  });
+
+  test("cancelling a delete leaves the database file as it was", async () => {
+    const loaded = await docsProject(GUIDES);
+    const path = loaded.fixture.databasePath;
+    const { press, pressEscape, arrow, app, setup } = await mountDocs(mount, loaded);
+    const hash = databaseHash(path);
+    await press("DELETE");
+    await pressEscape();
+    await arrow("up");
+    await press("DELETE");
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    await step(setup, () => app.actions.refresh());
+    expect(databaseHash(path)).toBe(hash);
+    expect(app.getState().project?.pages).toHaveLength(3);
+  });
+
+  test("tab moves focus between the tree and the page beside it", async () => {
+    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n");
+    const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });
+    const { tab, arrow, app, setup } = await mountDocs(mount, loaded, { height: 16 });
+    const long = { kind: "page" as const, id: pageNamed(app, "Long").id };
+    expect(setup.captureCharFrame()).toContain("││line 1 ");
+    await tab();
+    const scrolled = await arrow("down");
+    expect(scrolled).not.toContain("││line 1 ");
+    expect(scrolled).toContain("││line 2 ");
+    expect(selectedDoc(app)).toEqual(long);
+    await tab();
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Next").id });
+  });
+});
+
+describe("outside changes", () => {
+  test("another process deletes the selected page: after a refresh the next row is selected", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { refresh } = await mountDocs(mount, loaded);
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    await runElsewhere(loaded, ["page", "delete", "Inner"]);
+    const frame = await refresh();
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
+    expect(cursorRow(frame)).toContain("≡ Setup");
+    expect(frame).toContain("How to set up");
+  });
+
+  test("another process creates a page: after a refresh it is in the tree and the selection stays", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { refresh } = await mountDocs(mount, loaded);
+    const before = selectedDoc(app);
+    await runElsewhere(loaded, ["page", "create", "Aaa", "--folder", "Guides/Deep"]);
+    const frame = await refresh();
+    expect(treeRows(frame)).toContain("      ≡ Aaa");
+    expect(selectedDoc(app)).toEqual(before);
+    expect(cursorRow(frame)).toContain("≡ Inner");
+  });
+
+  test("a refresh reads the shown page's body again", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { refresh } = await mountDocs(mount, loaded);
+    await runElsewhere(loaded, ["page", "update", "Inner", "--body", "Written elsewhere"]);
+    expect(await refresh()).toContain("Written elsewhere");
+  });
+
+  test("a page name and a body holding escape sequences draw as plain characters", async () => {
+    const loaded = await docsProject({
+      pages: [{ name: "Plain", body: "\x1b[31mred\x1b[0m and \x1b]52;c;aGk=\x07copied" }],
+    });
+    const { app } = loaded;
+    const { refresh } = await mountDocs(mount, loaded);
+    rename(
+      loaded,
+      "page",
+      pageNamed(app, "Plain").id,
+      "a \x1b[31mred\x1b[0m name\x1b]52;c;aGk=\x07!",
+    );
+    const frame = await refresh();
+    expect(frame).toContain("≡ a red name!");
+    expect(frame).toContain("┌─a red name!");
+    expect(frame).toContain("red and copied");
+    expect(frame).not.toContain("\x1b");
+    expect(frame).not.toContain("52;c");
+  });
+});
+
+describe("the narrow layout", () => {
+  test("at 60 columns the tree fills the page, and enter opens the page on a screen of its own", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { enter, pressEscape, tab, setup } = await mountDocs(mount, loaded, {
+      width: 60,
+      height: 16,
+    });
+    const frame = setup.captureCharFrame();
+    expect(lineWith(frame, "┌─Pages")).toMatch(/┌─Pages─+┐│$/);
+    expect(frame).not.toContain("Deep inside");
+    expect(await tab()).toBe(frame);
+    const opened = await enter();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
+    expect(opened).toContain("┌─Inner");
+    expect(opened).toContain("Deep inside");
+    await pressEscape();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+  });
+
+  test("a page's screen closes when a refresh finds the page gone, with a notice", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { enter, refresh } = await mountDocs(mount, loaded, { width: 60, height: 16 });
+    await enter();
+    await runElsewhere(loaded, ["page", "delete", "Inner"]);
+    const frame = await refresh();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(frame).toContain('page "Inner" was deleted');
+  });
+});
+
+/** The etag `hacopa page show <name> --json` gives. */
+async function cliEtag(loaded: LoadedApp, name: string): Promise<string> {
+  return ((await cliJson(loaded, ["page", "show", name])) as { etag: string }).etag;
+}
+
+/** The ids of the pages whose bodies the state holds. */
+function bodyIds(loaded: LoadedApp): number[] {
+  return [...(loaded.app.getState().project?.bodies.keys() ?? [])];
+}
+
+describe("the bodies the state holds", () => {
+  test("a rename or a move of the shown page leaves the state's body with the page's new etag", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    const inner = pageNamed(app, "Inner");
+    const bodyEtag = () => app.getState().project?.bodies.get(inner.id)?.etag;
+    expect(bodyEtag()).toBe(await cliEtag(loaded, "Inner"));
+    await step(setup, () => app.actions.renamePage(inner.id, "Core"));
+    expect(bodyEtag()).not.toBe(inner.etag);
+    expect(bodyEtag()).toBe(await cliEtag(loaded, "Core"));
+    await step(setup, () => app.actions.movePage(inner.id, null));
+    expect(bodyEtag()).toBe(await cliEtag(loaded, "Core"));
+    expect(app.getState().project?.bodies.get(inner.id)?.body).toBe("Deep inside");
+  });
+
+  test("a write keeps only the bodies of the pages on show that still exist", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup, enter } = await mountDocs(mount, loaded, { width: 60 });
+    const inner = pageNamed(app, "Inner");
+    await enter();
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
+    await step(setup, () => app.actions.popScreen());
+    expect(bodyIds(loaded)).toEqual([inner.id]);
+    await step(setup, () => app.actions.createPage("Fresh", null));
+    const fresh = pageNamed(app, "Fresh");
+    expect(bodyIds(loaded)).toEqual([fresh.id]);
+    await step(setup, () => app.actions.deletePage(fresh.id));
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Top").id });
+    await until(setup, () => bodyIds(loaded).length > 0);
+    expect(bodyIds(loaded)).toEqual([pageNamed(app, "Top").id]);
+  });
+
+  test("a page left before its body is read is neither read nor kept", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    const gone = pageNamed(app, "Setup");
+    const guides = folderNamed(app, "Guides");
+    await runElsewhere(loaded, ["page", "delete", "Setup"]);
+    await step(setup, () => {
+      app.actions.selectDoc({ kind: "page", id: gone.id });
+      app.actions.selectDoc({ kind: "folder", id: guides.id });
+    });
+    await step(setup, () => app.actions.refresh());
+    expect(app.getState().notice).toBeNull();
+    expect(bodyIds(loaded)).toEqual([]);
+    expect(loaded.logText()).not.toContain("tui.error");
+  });
+});
+
+describe("focus and enter", () => {
+  test("two tabs with no frame between them come back to the tree", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup, arrow } = await mountDocs(mount, loaded);
+    await step(setup, () => {
+      setup.mockInput.pressTab();
+      setup.mockInput.pressTab();
+    });
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
+  });
+
+  test("tab then enter with no frame between them leaves focus on the page", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup, arrow } = await mountDocs(mount, loaded);
+    await step(setup, () => {
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+    });
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+  });
+
+  test("tab, enter and tab with no frame between them: enter leaves the page focused, tab goes back", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup, arrow } = await mountDocs(mount, loaded);
+    await step(setup, () => {
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+      setup.mockInput.pressTab();
+    });
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
+  });
+
+  test("enter on a page in the wide layout moves focus to the page beside the tree", async () => {
+    const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n");
+    const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });
+    const { app } = loaded;
+    const { enter, arrow } = await mountDocs(mount, loaded, { height: 16 });
+    await enter();
+    const scrolled = await arrow("down");
+    expect(scrolled).toContain("││line 2 ");
+    expect(scrolled).not.toContain("││line 1 ");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Long").id });
+    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+  });
+
+  test("enter on a folder closes and opens it", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { arrow, enter } = await mountDocs(mount, loaded);
+    await arrow("up");
+    await arrow("up");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides").id });
+    expect(treeRows(await enter())).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    expect(treeRows(await enter())).toHaveLength(6);
+  });
+});
+
+describe("the layout", () => {
+  for (const [width, tree] of [
+    [80, 26],
+    [120, 30],
+  ] as const) {
+    test(`at ${width} columns the tree is ${tree} cells wide, at most a third of the page`, async () => {
+      const loaded = await docsProject(GUIDES);
+      const { setup } = await mountDocs(mount, loaded, { width });
+      const top = lineWith(setup.captureCharFrame(), "┌─Pages");
+      expect(/┌─Pages─*┐/.exec(top)?.[0]).toHaveLength(tree);
+    });
+  }
+});
+
+describe("moving into a closed folder", () => {
+  test("opens the folder, and the moved row stays selected", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup, press, arrow, enter } = await mountDocs(mount, loaded);
+    const archive = folderNamed(app, "Archive");
+    const top = { kind: "page" as const, id: pageNamed(app, "Top").id };
+    await step(setup, () => app.actions.selectDoc(top));
+    await step(setup, () => app.actions.setFolderOpen(archive.id, false));
+    await press("m");
+    await arrow("down");
+    await enter();
+    const moved = await until(setup, () => pageNamed(app, "Top").folder === "Archive");
+    expect(app.getState().docsPage.closed.has(archive.id)).toBe(false);
+    expect(selectedDoc(app)).toEqual(top);
+    expect(cursorRow(moved)).toContain("≡ Top");
+
+    const guides = folderNamed(app, "Guides");
+    await step(setup, () => app.actions.selectDoc({ kind: "folder", id: guides.id }));
+    await step(setup, () => app.actions.setFolderOpen(archive.id, false));
+    await press("m");
+    await arrow("down");
+    await enter();
+    const folder = await until(setup, () => folderNamed(app, "Archive/Guides").id === guides.id);
+    expect(app.getState().docsPage.closed.has(archive.id)).toBe(false);
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
+    expect(cursorRow(folder)).toContain("■ Guides");
+  });
+});

@@ -93,7 +93,7 @@ describe("the header", () => {
     const docsAt = setup.captureCharFrame().split("\n")[1]?.indexOf("Docs") ?? -1;
     const frame = await step(setup, () => setup.mockMouse.click(docsAt, 1));
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
-    expect(frame.split("\n")[2]).toContain("Docs");
+    expect(frame.split("\n")[2]).toContain("Pages");
     expect(colourOf(setup.captureSpans(), "Docs")?.bg).toBe(DARK.colours.selection);
   });
 

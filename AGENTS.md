@@ -132,7 +132,7 @@ Read the file before you change the area. Its sections refer to each other by na
 | Database, ids, etags, rank, tags, dependencies, the registry, the data folder | `docs/storage.md` |
 | User and project settings, themes, icons | `docs/settings-and-themes.md` |
 | What OpenTUI 0.9.2 does and how hacopa runs it | `docs/opentui.md`, `docs/opentui-notes.md` |
-| TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page | `docs/tui.md` |
+| TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page, the Docs page | `docs/tui.md` |
 | Writing TUI tests: renderers, keys, the pty, the harnesses | `docs/tui-tests.md` |
 | The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | The design and the work plan | `docs/v0.1-approach.md`, `docs/v0.1-plan.md` |

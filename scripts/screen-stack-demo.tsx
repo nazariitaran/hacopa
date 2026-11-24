@@ -79,6 +79,7 @@ const SCREENS: ScreenSet = {
   settings: APP_SCREENS.settings,
   ticket: APP_SCREENS.ticket,
   "ticket-form": APP_SCREENS["ticket-form"],
+  doc: APP_SCREENS.doc,
 };
 
 const renderer = await createCliRenderer({

@@ -19,6 +19,8 @@ export const ICON_NAMES = [
   "checkboxOff",
   "moreLeft",
   "moreRight",
+  "folder",
+  "page",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -46,6 +48,8 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   checkboxOff: ["nf-cod-primitive_square", ""],
   moreLeft: ["nf-fa-angles_left", ""],
   moreRight: ["nf-fa-angles_right", ""],
+  folder: ["nf-cod-folder", ""],
+  page: ["nf-cod-file", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -74,6 +78,8 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     checkboxOff: "□",
     moreLeft: "«",
     moreRight: "»",
+    folder: "■",
+    page: "≡",
   },
   "nerd-font": nerdFont(1),
 };

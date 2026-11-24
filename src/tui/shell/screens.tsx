@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { layerKind } from "../commands/registry.ts";
+import { DocScreen } from "../docs/doc-screen.tsx";
+import { DocsPage } from "../docs/docs-page.tsx";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
-import { useColours } from "../theme.tsx";
 import { TicketDetail } from "../tickets/ticket-detail.tsx";
 import { TicketFormScreen } from "../tickets/ticket-form.tsx";
 import { TicketsPage } from "../tickets/tickets-page.tsx";
-import { Text } from "../widgets/text.tsx";
 import { CommandPaletteScreen } from "./command-palette.tsx";
 import { DialogScreen } from "./dialogs.tsx";
 import { HelpScreen } from "./help.tsx";
@@ -31,11 +31,6 @@ export function isOverlay(definition: ScreenDefinition): boolean {
   return layerKind(definition.layer) === "overlay";
 }
 
-function Placeholder({ title }: { title: string }) {
-  const colours = useColours();
-  return <Text fg={colours.mutedText}>{title}</Text>;
-}
-
 export const APP_SCREENS: ScreenSet = {
   tickets: {
     title: "Tickets",
@@ -47,7 +42,7 @@ export const APP_SCREENS: ScreenSet = {
     title: "Docs",
     layer: "page:docs",
     tab: true,
-    Component: () => <Placeholder title="Docs" />,
+    Component: DocsPage,
   },
   start: { title: "Start", layer: "page:start", Component: StartPage },
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
@@ -56,4 +51,5 @@ export const APP_SCREENS: ScreenSet = {
   settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
   ticket: { title: "Ticket", layer: "page:ticket", Component: TicketDetail },
   "ticket-form": { title: "Ticket form", layer: "page:ticket-form", Component: TicketFormScreen },
+  doc: { title: "Page", layer: "page:doc", Component: DocScreen },
 };

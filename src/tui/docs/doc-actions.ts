@@ -1,0 +1,161 @@
+import { type DocSelection, isWithin, parentPath } from "../../core/doc-tree.ts";
+import type { FolderRecord } from "../../core/folder.ts";
+import { askForm, choose, confirm } from "../shell/dialogs.tsx";
+import type { AppStore } from "../state/app-state.ts";
+import { docRows, folderAt, folderOf, pageOf } from "../state/docs.ts";
+import { cut, oneLine } from "../widgets/cut.ts";
+import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
+import type { FormField } from "../widgets/form.tsx";
+
+/** The cells of a dialog's body line: the dialog less its border and padding. */
+const BODY_WIDTH = DIALOG_WIDTH - 4;
+
+const NAME_FIELD: FormField = { kind: "text", key: "name", label: "Name" };
+
+/** The value `choose()` gives the top level. */
+const TOP_LEVEL = "";
+
+/** A refusal of the name, shown under its field. */
+function nameRefused(message: string | undefined): Record<string, string> | undefined {
+  return message === undefined ? undefined : { name: message };
+}
+
+function placeLine(folder: FolderRecord | null): string {
+  return folder === null ? "At the top level" : cut(`In ${oneLine(folder.path)}`, BODY_WIDTH);
+}
+
+/** `1 page`, `2 pages`. */
+export function count(n: number, one: string): string {
+  return `${n} ${n === 1 ? one : `${one}s`}`;
+}
+
+/** `What "Name"?`, the name cut so the line fits the dialog. */
+function question(what: string, name: string): string {
+  const room = BODY_WIDTH - Bun.stringWidth(`${what} ""?`);
+  return `${what} "${cut(oneLine(name), room)}"?`;
+}
+
+/** Asks for a name and creates a page in the selected folder, or beside the selected page. */
+export async function newPage(app: AppStore): Promise<void> {
+  const { project, docsPage } = app.getState();
+  if (project === null) return;
+  const folder = folderAt(project, docsPage.selected);
+  await askForm(app, {
+    title: "New page",
+    body: placeLine(folder),
+    fields: [NAME_FIELD],
+    values: { name: "" },
+    submitLabel: "Create",
+    submit: async (values) =>
+      nameRefused(await app.actions.createPage(String(values.name), folder?.id ?? null)),
+  });
+}
+
+/** Asks for a name and creates a folder in the selected folder, or beside the selected page. */
+export async function newFolder(app: AppStore): Promise<void> {
+  const { project, docsPage } = app.getState();
+  if (project === null) return;
+  const folder = folderAt(project, docsPage.selected);
+  await askForm(app, {
+    title: "New folder",
+    body: placeLine(folder),
+    fields: [NAME_FIELD],
+    values: { name: "" },
+    submitLabel: "Create",
+    submit: async (values) =>
+      nameRefused(await app.actions.createFolder(String(values.name), folder?.id ?? null)),
+  });
+}
+
+export async function rename(app: AppStore, row: DocSelection): Promise<void> {
+  const project = app.getState().project;
+  if (project === null) return;
+  const name =
+    row.kind === "page" ? pageOf(project, row.id)?.name : folderOf(project, row.id)?.name;
+  if (name === undefined) return;
+  await askForm(app, {
+    title: row.kind === "page" ? "Rename page" : "Rename folder",
+    fields: [NAME_FIELD],
+    values: { name },
+    submitLabel: "Rename",
+    submit: async (values) => {
+      const next = String(values.name);
+      if (next === name) return undefined;
+      const refused =
+        row.kind === "page"
+          ? await app.actions.renamePage(row.id, next)
+          : await app.actions.renameFolder(row.id, next);
+      return nameRefused(refused);
+    },
+  });
+}
+
+/**
+ * Asks for the folder to move the row to: the top level first, then every folder in tree order, the
+ * one that holds it marked. A folder cannot move into itself or below it, so its own subtree is left
+ * out.
+ */
+export async function moveToFolder(app: AppStore, row: DocSelection): Promise<void> {
+  const project = app.getState().project;
+  if (project === null) return;
+  const moving = row.kind === "folder" ? folderOf(project, row.id) : undefined;
+  const page = row.kind === "page" ? pageOf(project, row.id) : undefined;
+  if (moving === undefined && page === undefined) return;
+  const name = moving?.name ?? page?.name ?? "";
+  const currentPath = moving === undefined ? (page?.folder ?? "") : parentPath(moving.path);
+  const current =
+    project.folders.find((folder) => folder.path === currentPath)?.id.toString() ?? TOP_LEVEL;
+  const mark = (value: string, label: string) => (value === current ? `${label} (current)` : label);
+  const folders = project.folders.filter(
+    (folder) => moving === undefined || !isWithin(folder.path, moving.path),
+  );
+  const chosen = await choose(app, {
+    title: row.kind === "page" ? "Move page" : "Move folder",
+    body: cut(`Move "${oneLine(name)}" to:`, BODY_WIDTH),
+    options: [
+      { value: TOP_LEVEL, label: mark(TOP_LEVEL, "Top level") },
+      ...folders.map((folder) => ({
+        value: folder.id.toString(),
+        label: mark(folder.id.toString(), folder.path),
+      })),
+    ],
+    initial: current,
+    confirmLabel: "Move",
+  });
+  if (chosen === undefined || chosen === current) return;
+  const target = chosen === TOP_LEVEL ? null : Number(chosen);
+  if (row.kind === "page") await app.actions.movePage(row.id, target);
+  else await app.actions.moveFolder(row.id, target);
+}
+
+/** What the delete dialog says; a folder's says how many folders and pages go with it. */
+export function deleteQuestion(app: AppStore, row: DocSelection): string | undefined {
+  const project = app.getState().project;
+  if (project === null) return undefined;
+  if (row.kind === "page") {
+    const page = pageOf(project, row.id);
+    return page === undefined ? undefined : question("Delete page", page.name);
+  }
+  const found = docRows(project).find(
+    (each) => each.kind === "folder" && each.folder.id === row.id,
+  );
+  if (found?.kind !== "folder") return undefined;
+  const asked = question("Delete folder", found.folder.name);
+  if (found.folderCount === 0 && found.pageCount === 0) return `${asked}\n\nIt is empty.`;
+  const inside = `${count(found.folderCount, "folder")} and ${count(found.pageCount, "page")}`;
+  return `${asked}\n\nThe ${inside} in it are deleted with it.`;
+}
+
+/** Asks to delete the row, and deletes it on yes. */
+export async function deleteWithConfirm(app: AppStore, row: DocSelection): Promise<void> {
+  const body = deleteQuestion(app, row);
+  if (body === undefined) return;
+  const sure = await confirm(app, {
+    title: row.kind === "page" ? "Delete page" : "Delete folder",
+    body,
+    confirmLabel: "Delete",
+  });
+  if (!sure) return;
+  if (row.kind === "page") await app.actions.deletePage(row.id);
+  else await app.actions.deleteFolder(row.id);
+}

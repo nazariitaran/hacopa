@@ -232,6 +232,8 @@ describe("icon sets", () => {
       "nf-cod-primitive_square": 0xea72,
       "nf-fa-angles_left": 0xf100,
       "nf-fa-angles_right": 0xf101,
+      "nf-cod-folder": 0xea83,
+      "nf-cod-file": 0xea7b,
     };
     for (const name of ICON_NAMES) {
       const glyph = NERD_FONT_GLYPHS[name];
