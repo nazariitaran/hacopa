@@ -38,10 +38,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 ## Names
 
-- Names (projects, statuses, tags) and the assignee filter ignore case. Every such match is made in
-  code with `sameName` and `foldName` in `src/core/names.ts`, and tags sort with `compareNames`.
-  SQLite's `NOCASE` folds only ASCII letters, so the `NOCASE` unique indexes are a backstop, never
-  the match.
+- Names (projects, statuses, tags, pages, folders) and the assignee filter ignore case. Every such
+  match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags, pages and
+  folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so the `NOCASE`
+  unique indexes are a backstop, never the match.
 - Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
   empty description or assignee is stored as NULL.
 
@@ -72,6 +72,26 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   the ticket itself, an id that is no ticket and a cycle (`details.rule` `self-dependency`,
   `unknown-dependency`, `cycle`). A cycle's `details.path` is the shortest one, from the ticket along
   what each ticket depends on and back: `[2, 1, 2]`.
+
+## Pages and folders
+
+- A page's name is unique in the project and a folder's among its siblings, both ignoring case, and
+  each follows the name rules of `checkPageLikeName` in `src/core/page.ts`, the length counted in
+  code points. Pages and folders are separate namespaces. The unique index on `folder` is on
+  `ifnull(parent_id, 0)`, because a unique index counts NULLs as distinct and would let two
+  top-level folders share a name.
+- A folder is addressed by its path, the names from the top level down joined by `/`, or by its id;
+  `""` is the top level, valid only as the place a page or a folder goes to. `FolderTree` in
+  `src/core/folder.ts` resolves paths, gives tree order and refuses a move into a folder's own
+  subtree. A write that names a folder reads the whole tree in its own write transaction, so the
+  lookup and the cycle check see one moment.
+- The tree sorts by name ignoring case; nothing stores an order. In each folder its folders come
+  first, then its pages.
+- A body write and a rename give the page a new etag and set `updated` as a ticket edit does; the body
+  write checks the etag in the `UPDATE`. A move writes `folder_id` alone, and moving or renaming a
+  folder touches no page row. An empty body is stored as NULL.
+- Deleting a folder deletes the folders and pages below it through `ON DELETE CASCADE`. The delete
+  reads what will go, in the same transaction, to return it.
 
 ## Schema version
 

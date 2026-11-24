@@ -16,6 +16,10 @@
 //   move-to-top <project id>     for each ticket id read from stdin: move it to the top, reply "ok"
 //   add-dependency <project id>  for each "<id> <depends on>" read from stdin: add the dependency,
 //                                reply "ok", or "refused <code> <rule>" when it is refused
+//   pages <project id> <name> <count>
+//                                after "go": create <count> pages, write each a second body, and
+//                                append <count> lines to the page Shared, each against the etag
+//                                it read and again on conflict, reply "ok"
 //
 // A failure replies "error <code> <message>".
 
@@ -25,6 +29,7 @@ import { join, relative } from "node:path";
 import { HacopaError } from "../../../src/core/errors.ts";
 import { isProjectId } from "../../../src/core/ids.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
+import { createPage, getPage, writePageBody } from "../../../src/service/pages.ts";
 import {
   createTicket,
   listTickets,
@@ -208,6 +213,31 @@ async function addEach(id: string): Promise<void> {
   await project.close();
 }
 
+async function writePages(id: string, name: string, count: number): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  for (let n = 0; n < count; n++) {
+    await createPage(project, { name: `${name} ${n}`, body: `${name} ${n} first` });
+  }
+  for (let n = 0; n < count; n++) {
+    await writePageBody(project, `${name} ${n}`, `${name} ${n} second`);
+  }
+  for (let n = 0; n < count; n++) {
+    for (;;) {
+      const shared = await getPage(project, "Shared");
+      try {
+        await writePageBody(project, "Shared", `${shared.body ?? ""}${name} ${n}\n`, shared.etag);
+        break;
+      } catch (error) {
+        if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
+      }
+    }
+  }
+  await project.close();
+  reply("ok");
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -217,6 +247,7 @@ try {
   else if (role === "update-ticket") await updateEach(path);
   else if (role === "move-to-top") await moveEachToTop(path);
   else if (role === "add-dependency") await addEach(path);
+  else if (role === "pages") await writePages(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));

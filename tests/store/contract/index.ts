@@ -1,6 +1,8 @@
 import { describe } from "bun:test";
 import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import { dependencyContract } from "./dependencies.ts";
+import { folderContract } from "./folders.ts";
+import { pageContract } from "./pages.ts";
 import { projectContract } from "./project.ts";
 import { rankContract } from "./rank.ts";
 import { settingsContract } from "./settings.ts";
@@ -26,5 +28,7 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     tagContract(factory);
     dependencyContract(factory);
     rankContract(factory);
+    folderContract(factory);
+    pageContract(factory);
   });
 }

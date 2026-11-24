@@ -1,11 +1,32 @@
 import { describe, expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import {
+  createFolder,
+  deleteFolder,
+  listFolders,
+  moveFolder,
+  renameFolder,
+} from "../../src/service/folders.ts";
+import type { ProjectHandle } from "../../src/service/handle.ts";
+import {
+  createPage,
+  deletePage,
+  movePage,
+  readAllPages,
+  renamePage,
+  writePageBody,
+} from "../../src/service/pages.ts";
+import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { databaseOf, newProject, ok, type Place, run } from "../cli/project-calls.ts";
 import { freshHome, listTree, projectFolders, registryOf, workFolder } from "../workspace.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/dev-reload.ts");
+// `v1-dump.json` is what `dev-reload.ts dump` wrote at format 1, before folders and pages, for the
+// project `build` makes without them; `v1-listings.json` holds that build's ticket, status and tag
+// lists of it.
+const FIXTURES = join(import.meta.dir, "../fixtures/dev-reload");
 
 function reload(args: readonly string[], home: string, cwd: string) {
   const result = Bun.spawnSync([process.execPath, SCRIPT, ...args], {
@@ -56,6 +77,41 @@ async function build(place: Place): Promise<void> {
     [["ticket", "update", "1", "--status", "Done"]],
   ];
   for (const [argv, stdin] of calls) ok(await run([...argv, "--json"], place, stdin));
+  await withHandle(place.home, async (project) => {
+    await createFolder(project, "Guide/Setup/Linux");
+    await createFolder(project, "Notes");
+    await createFolder(project, "Gone/Below");
+    await createPage(project, { name: "Install", folder: "Guide/Setup", body: "# Install\n" });
+    await createPage(project, { name: "Ärger", folder: "Notes", body: "\u001b[31mred\u001b[0m" });
+    await createPage(project, { name: "Empty", folder: "Guide" });
+    await createPage(project, { name: "Dropped", body: "x" });
+    await createPage(project, { name: "Lost", folder: "Gone/Below", body: "y" });
+    await writePageBody(project, "Install", "# Install\n\nSteps.\n");
+    await renamePage(project, "Empty", "Blank");
+    await movePage(project, "Blank", "");
+    await renameFolder(project, "Notes", "Journal");
+    await moveFolder(project, "Guide/Setup/Linux", "Journal");
+    await deletePage(project, "Dropped");
+    await deleteFolder(project, "Gone");
+  });
+}
+
+async function withHandle(home: string, use: (project: ProjectHandle) => Promise<void>) {
+  const env = { HACOPA_HOME: home };
+  const project = await openProject(resolveProject({ cwd: "/", env, project: "demo" }), env);
+  try {
+    await use(project);
+  } finally {
+    await project.close();
+  }
+}
+
+async function pagesOf(home: string): Promise<unknown> {
+  let found: unknown;
+  await withHandle(home, async (project) => {
+    found = [await listFolders(project), await readAllPages(project)];
+  });
+  return found;
 }
 
 async function listings(home: string, project = "demo"): Promise<string[]> {
@@ -75,7 +131,7 @@ async function listings(home: string, project = "demo"): Promise<string[]> {
 }
 
 describe("dev-reload", () => {
-  test("a dump loaded into another data folder lists the same tickets and statuses", async () => {
+  test("a dump loaded into another data folder lists the same tickets, statuses, folders and pages", async () => {
     const source = await newProject();
     await build(source);
     const file = join(workFolder(), "demo.json");
@@ -85,8 +141,8 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(1);
-    expect(data.sequences).toEqual({ status: 7, ticket: 4, tag: 3 });
+    expect(data.version).toBe(2);
+    expect(data.sequences).toEqual({ status: 7, ticket: 4, tag: 3, folder: 6, page: 5 });
 
     const target = freshHome();
     const loaded = reload(["load", file], target, cwd);
@@ -96,6 +152,9 @@ describe("dev-reload", () => {
     const before = await listings(source.home);
     expect(await listings(target)).toEqual(before);
     expect(before[0]).toContain('"Write help"');
+    const pages = await pagesOf(source.home);
+    expect(await pagesOf(target)).toEqual(pages);
+    expect(JSON.stringify(pages)).toContain("Journal/Linux");
 
     // The removed ids stay used: the next status and ticket get the same ids in both.
     for (const home of [source.home, target]) {
@@ -107,6 +166,10 @@ describe("dev-reload", () => {
         ),
       );
       ok(await run(["ticket", "create", "--title", "New", "--json", "--project", "demo"], place));
+      await withHandle(home, async (project) => {
+        expect((await createFolder(project, "Later")).id).toBe(7);
+        expect((await createPage(project, { name: "Later" })).id).toBe(6);
+      });
     }
     const statuses = (home: string) =>
       run(["status", "list", "--json", "--project", "demo"], { home, cwd });
@@ -136,7 +199,27 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1 and 2");
+  });
+
+  test("load takes a dump written before folders and pages, as a project with none", async () => {
+    const target = freshHome();
+    const loaded = reload(["load", join(FIXTURES, "v1-dump.json")], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    const expected = await Bun.file(join(FIXTURES, "v1-listings.json")).json();
+    const [tickets, statuses, tags] = (await listings(target)).map((text) => JSON.parse(text));
+    expect({ tickets, statuses, tags }).toEqual(expected);
+    expect(await pagesOf(target)).toEqual([[], []]);
+    await withHandle(target, async (project) => {
+      expect((await createPage(project, { name: "First" })).id).toBe(1);
+    });
+    const created = ok(
+      await run(["ticket", "create", "--title", "Next", "--json", "--project", "demo"], {
+        home: target,
+        cwd: workFolder(),
+      }),
+    );
+    expect(created).toMatchObject({ id: 5 });
   });
 
   test("load --name gives the loaded project another name", async () => {
@@ -207,6 +290,49 @@ describe("dev-reload", () => {
         (d) => (d.tickets[1].dependsOn = [2]),
         "ticket 2 cannot depend on itself",
       ],
+      [
+        "a folder below itself",
+        (d) => {
+          d.folders[0].parentId = d.folders[1].id;
+        },
+        "folder 1 is below itself",
+      ],
+      [
+        "a folder in a folder the dump lacks",
+        (d) => (d.folders[1].parentId = 99),
+        "folder 2 is in folder 99, which the dump lacks",
+      ],
+      [
+        "two sibling folders named apart only by case",
+        (d) => (d.folders[3].name = "guide"),
+        "folders 1 and 4 have the same name in one folder",
+      ],
+      [
+        "a folder name with a slash",
+        (d) => (d.folders[0].name = "a/b"),
+        "folder 1: a folder name cannot contain /, |, [ or ]",
+      ],
+      [
+        "two pages named apart only by case outside ASCII",
+        (d) => (d.pages[0].name = "ärger"),
+        "pages 1 and 2 have the same name",
+      ],
+      [
+        "a page name starting with #",
+        (d) => (d.pages[0].name = "#1"),
+        "page 1: a page name cannot start with #",
+      ],
+      [
+        "a page in a folder the dump lacks",
+        (d) => (d.pages[0].folderId = 99),
+        "page 1 is in folder 99, which the dump lacks",
+      ],
+      [
+        "an empty page body",
+        (d) => (d.pages[0].body = ""),
+        "page 1 has an empty body rather than null",
+      ],
+      ["a malformed page etag", (d) => (d.pages[0].etag = "x"), "page 1 has a malformed etag"],
       [
         "two tickets with one rank",
         (d) => (d.tickets[1].rank = d.tickets[0].rank),

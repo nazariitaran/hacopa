@@ -69,3 +69,34 @@ CREATE TABLE ticket_dependency (
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX ticket_dependency_by_depends_on ON ticket_dependency (depends_on_id, ticket_id);
+
+-- AUTOINCREMENT keeps a deleted folder's id from being given to a new one. Deleting a folder
+-- deletes the folders below it, and their pages through page.folder_id.
+CREATE TABLE folder (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- NULL at the top level.
+  parent_id INTEGER REFERENCES folder (id) ON DELETE CASCADE,
+  name      TEXT NOT NULL
+) STRICT;
+
+-- A name is unique among its siblings. A unique index counts NULLs as distinct, so the top level,
+-- whose parent is NULL, is indexed as parent 0, which no folder id is.
+CREATE UNIQUE INDEX folder_sibling_name ON folder (ifnull(parent_id, 0), name COLLATE NOCASE);
+CREATE INDEX folder_parent ON folder (parent_id);
+
+-- AUTOINCREMENT keeps a deleted page's id from being given to a new one.
+CREATE TABLE page (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- NULL at the top level.
+  folder_id INTEGER REFERENCES folder (id) ON DELETE CASCADE,
+  -- Unique in the project, whichever folder holds the page, since a link names the page alone.
+  name      TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- NULL when the page is empty.
+  body      TEXT,
+  created   INTEGER NOT NULL,
+  updated   INTEGER NOT NULL,
+  -- Changes with every body write and rename, so a stale write can be refused.
+  etag      TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX page_folder ON page (folder_id);

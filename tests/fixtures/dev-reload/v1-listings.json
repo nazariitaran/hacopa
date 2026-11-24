@@ -1,0 +1,94 @@
+{
+  "tickets": [
+    {
+      "id": 3,
+      "title": "Release",
+      "description": null,
+      "status": "Review",
+      "category": "started",
+      "tags": [],
+      "assignee": null,
+      "dependsOn": [1, 2],
+      "created": "2026-11-24T15:25:58.923Z",
+      "updated": "2026-11-24T15:25:58.923Z",
+      "etag": "BJ7owT"
+    },
+    {
+      "id": 1,
+      "title": "Parse flags",
+      "description": "Two\nlines",
+      "status": "Done",
+      "category": "complete",
+      "tags": ["cli"],
+      "assignee": null,
+      "dependsOn": [],
+      "created": "2026-11-24T15:25:58.876Z",
+      "updated": "2026-11-24T15:25:59.015Z",
+      "etag": "NdZ687"
+    },
+    {
+      "id": 2,
+      "title": "Write help",
+      "description": null,
+      "status": "Review",
+      "category": "started",
+      "tags": ["cli", "Docs"],
+      "assignee": "ada",
+      "dependsOn": [],
+      "created": "2026-11-24T15:25:58.900Z",
+      "updated": "2026-11-24T15:25:58.900Z",
+      "etag": "sCgaqv"
+    }
+  ],
+  "statuses": [
+    {
+      "id": 1,
+      "name": "Backlog",
+      "category": "backlog",
+      "position": 0,
+      "isStarting": false,
+      "isFixed": true
+    },
+    {
+      "id": 2,
+      "name": "Todo",
+      "category": "unstarted",
+      "position": 1,
+      "isStarting": false,
+      "isFixed": false
+    },
+    {
+      "id": 6,
+      "name": "Review",
+      "category": "started",
+      "position": 2,
+      "isStarting": true,
+      "isFixed": false
+    },
+    {
+      "id": 3,
+      "name": "In progress",
+      "category": "started",
+      "position": 3,
+      "isStarting": false,
+      "isFixed": false
+    },
+    {
+      "id": 4,
+      "name": "Done",
+      "category": "complete",
+      "position": 4,
+      "isStarting": false,
+      "isFixed": false
+    },
+    {
+      "id": 5,
+      "name": "Won't do",
+      "category": "complete",
+      "position": 5,
+      "isStarting": false,
+      "isFixed": false
+    }
+  ],
+  "tags": [{ "name": "cli", "tickets": 2 }, { "name": "Docs", "tickets": 1 }]
+}

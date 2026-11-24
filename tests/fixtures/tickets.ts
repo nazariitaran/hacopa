@@ -49,7 +49,7 @@ function canonical(path: string): string {
 }
 
 /** Scripts outside `bun test` use the fixture too, without the preload's guard. */
-function checkNotRealDataFolder(env: { readonly HACOPA_HOME: string }): void {
+export function checkNotRealDataFolder(env: { readonly HACOPA_HOME: string }): void {
   const data = canonical(dataFolder(env));
   const real = canonical(join(homedir(), ".hacopa"));
   const rel = relative(real, data);

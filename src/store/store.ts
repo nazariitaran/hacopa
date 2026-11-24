@@ -1,3 +1,5 @@
+import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
+import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
 import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
 import type { StoredProjectSettings } from "../core/settings.ts";
@@ -102,6 +104,55 @@ export interface Store {
    * is updated at `now`.
    */
   deleteTag(name: string, now: number): Promise<TagDeletion>;
+
+  // Folders and pages. A page is addressed by its id or by its name, ignoring case, and a folder by
+  // its id or its path, each name ignoring case; the place a page or a folder goes to is a folder's
+  // id or path, `""` being the top level. Each is looked up in the write's own transaction. An
+  // addressed page or folder that does not exist is `not-found`; a place that does not exist is
+  // `validation` with the rule `unknown-folder`; a taken name is `name-taken`.
+
+  /** Every folder in tree order: each folder before the folders in it, siblings sorted by name. */
+  listFolders(): Promise<FolderRecord[]>;
+  getFolder(folder: FolderAddress): Promise<FolderRecord>;
+  /** Creates every folder of the path that does not exist yet; a path that exists is `name-taken`. */
+  createFolder(path: string): Promise<FolderRecord>;
+  /** A name another folder in the same folder has, ignoring case, is `name-taken`. */
+  renameFolder(folder: FolderAddress, newName: string): Promise<FolderRecord>;
+  /**
+   * Moves the folder with everything in it. A move into itself or into a folder below it is
+   * `validation` with the rule `folder-cycle`. The pages' etags and times stay.
+   */
+  moveFolder(folder: FolderAddress, target: FolderTarget): Promise<FolderRecord>;
+  /** Deletes the folder, the folders below it and every page in them, and returns what went. */
+  deleteFolder(folder: FolderAddress): Promise<FolderDeletion>;
+
+  /**
+   * The pages without their bodies, in tree order: in each folder the pages of its folders first,
+   * then its own, sorted by name. With `folder`, only those in that folder and below it.
+   */
+  listPages(folder?: FolderTarget): Promise<PageSummary[]>;
+  /** Every page with its body, in tree order, read at one moment. */
+  readAllPages(): Promise<PageRecord[]>;
+  getPage(page: PageAddress): Promise<PageRecord>;
+  /** Created and updated at `now`, at the top level unless it names a folder. */
+  createPage(page: NewPage, now: number): Promise<PageRecord>;
+  /**
+   * Replaces the body and gives the page a new etag, in one statement that checks the etag the
+   * write was based on: `ifEtag` when given, so a page with another etag fails with `conflict`. An
+   * empty body is stored as null. `updated` becomes `now`, or a millisecond after its last value
+   * when that is later.
+   */
+  writePageBody(
+    page: PageAddress,
+    body: string | null,
+    now: number,
+    ifEtag?: string,
+  ): Promise<PageRecord>;
+  /** Gives the page a new etag and update time, as a body write does. */
+  renamePage(page: PageAddress, newName: string, now: number): Promise<PageRecord>;
+  /** Writes only the page's folder: its etag and `updated` stay. */
+  movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord>;
+  deletePage(page: PageAddress): Promise<PageDeletion>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
   // default applies. A write changes its own row and reads no other.

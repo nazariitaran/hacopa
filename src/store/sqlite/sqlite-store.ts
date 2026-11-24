@@ -1,6 +1,19 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { HacopaError } from "../../core/errors.ts";
+import type {
+  FolderAddress,
+  FolderDeletion,
+  FolderRecord,
+  FolderTarget,
+} from "../../core/folder.ts";
+import type {
+  NewPage,
+  PageAddress,
+  PageDeletion,
+  PageRecord,
+  PageSummary,
+} from "../../core/page.ts";
 import {
   checkProjectName,
   checkStartupPage,
@@ -45,6 +58,24 @@ import {
   userVersion,
   writeTransaction,
 } from "./database.ts";
+import {
+  createFolder,
+  deleteFolder,
+  getFolder,
+  listFolders,
+  moveFolder,
+  renameFolder,
+} from "./folders.ts";
+import {
+  createPage,
+  deletePage,
+  getPage,
+  listPages,
+  movePage,
+  readAllPages,
+  renamePage,
+  writePageBody,
+} from "./pages.ts";
 import { readStatuses } from "./status-rows.ts";
 import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
@@ -257,6 +288,67 @@ export class SqliteStore implements Store {
 
   async deleteTag(name: string, now: number): Promise<TagDeletion> {
     return deleteTag(this.#db, name, now, this.#random);
+  }
+
+  async listFolders(): Promise<FolderRecord[]> {
+    return listFolders(this.#db);
+  }
+
+  async getFolder(folder: FolderAddress): Promise<FolderRecord> {
+    return getFolder(this.#db, folder);
+  }
+
+  async createFolder(path: string): Promise<FolderRecord> {
+    return createFolder(this.#db, path);
+  }
+
+  async renameFolder(folder: FolderAddress, newName: string): Promise<FolderRecord> {
+    return renameFolder(this.#db, folder, newName);
+  }
+
+  async moveFolder(folder: FolderAddress, target: FolderTarget): Promise<FolderRecord> {
+    return moveFolder(this.#db, folder, target);
+  }
+
+  async deleteFolder(folder: FolderAddress): Promise<FolderDeletion> {
+    return deleteFolder(this.#db, folder);
+  }
+
+  async listPages(folder?: FolderTarget): Promise<PageSummary[]> {
+    return listPages(this.#db, folder);
+  }
+
+  async readAllPages(): Promise<PageRecord[]> {
+    return readAllPages(this.#db);
+  }
+
+  async getPage(page: PageAddress): Promise<PageRecord> {
+    return getPage(this.#db, page);
+  }
+
+  async createPage(page: NewPage, now: number): Promise<PageRecord> {
+    return createPage(this.#db, page, now, this.#random);
+  }
+
+  async writePageBody(
+    page: PageAddress,
+    body: string | null,
+    now: number,
+    ifEtag?: string,
+  ): Promise<PageRecord> {
+    return writePageBody(this.#db, page, body, now, ifEtag, this.#random);
+  }
+
+  async renamePage(page: PageAddress, newName: string, now: number): Promise<PageRecord> {
+    return renamePage(this.#db, page, newName, now, this.#random);
+  }
+
+  async movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord> {
+    return movePage(this.#db, page, folder);
+  }
+
+  async deletePage(page: PageAddress): Promise<PageDeletion> {
+    return deletePage(this.#db, page);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

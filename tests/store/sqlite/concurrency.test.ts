@@ -184,6 +184,39 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test(`${PROCESSES} processes create pages and write bodies at once: no error and no lost write`, async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      await store.createPage({ name: "Shared" }, Date.now());
+      const count = 25;
+      const writers = Array.from({ length: PROCESSES }, (_, n) =>
+        start(["pages", project.id, `w${n}`, String(count)]),
+      );
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ready"),
+      );
+      for (const writer of writers) writer.send("go");
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ok"),
+      );
+      expect(await Promise.all(writers.map((w) => w.exited()))).toEqual(Array(PROCESSES).fill(0));
+
+      const names = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `w${w} ${n}`),
+      );
+      const pages = await store.readAllPages();
+      const bodies = new Map(pages.map((page) => [page.name, page.body]));
+      expect(pages).toHaveLength(names.length + 1);
+      for (const name of names) expect(bodies.get(name)).toBe(`${name} second`);
+      expect((bodies.get("Shared") ?? "").split("\n").filter(Boolean).sort()).toEqual(
+        [...names].sort(),
+      );
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("two processes update one ticket with the same etag at once: one succeeds, one conflicts", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);

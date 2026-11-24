@@ -1,0 +1,45 @@
+import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
+import { type ProjectHandle, storeOf } from "./handle.ts";
+
+// A folder is addressed by its id or its path, each name compared ignoring case; the place a folder
+// goes to is a folder's id or path, `""` being the top level. The store looks each up in the same
+// transaction as the write.
+
+/** Every folder in tree order, each with the number of pages directly in it. */
+export function listFolders(project: ProjectHandle): Promise<FolderRecord[]> {
+  return storeOf(project).listFolders();
+}
+
+export function getFolder(project: ProjectHandle, folder: FolderAddress): Promise<FolderRecord> {
+  return storeOf(project).getFolder(folder);
+}
+
+/** Creates every folder of the path that does not exist yet, and returns the last one. */
+export function createFolder(project: ProjectHandle, path: string): Promise<FolderRecord> {
+  return storeOf(project).createFolder(path);
+}
+
+export function renameFolder(
+  project: ProjectHandle,
+  folder: FolderAddress,
+  newName: string,
+): Promise<FolderRecord> {
+  return storeOf(project).renameFolder(folder, newName);
+}
+
+/** Moves the folder with everything in it; never into itself or below itself. */
+export function moveFolder(
+  project: ProjectHandle,
+  folder: FolderAddress,
+  target: FolderTarget,
+): Promise<FolderRecord> {
+  return storeOf(project).moveFolder(folder, target);
+}
+
+/** Deletes the folder, the folders below it and every page in them. */
+export function deleteFolder(
+  project: ProjectHandle,
+  folder: FolderAddress,
+): Promise<FolderDeletion> {
+  return storeOf(project).deleteFolder(folder);
+}

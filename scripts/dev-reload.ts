@@ -1,6 +1,8 @@
 // Recreates a project's data across a schema change: `dump` runs with the build that made the
 // database, `load` with the new one. Both read and write the rows with SQL, keeping every id, rank,
-// etag and time, so the new database lists the same tickets and statuses byte for byte.
+// etag and time, so the new database lists the same tickets, statuses, folders and pages byte for
+// byte. `load` also takes a dump of format 1, from the build before folders and pages, as a project
+// with none.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -25,7 +27,10 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkDependencies } from "../src/core/dependencies.ts";
 import { HacopaError } from "../src/core/errors.ts";
+import { checkFolderName, FolderTree } from "../src/core/folder.ts";
 import { isProjectId } from "../src/core/ids.ts";
+import { sameName } from "../src/core/names.ts";
+import { checkPageName } from "../src/core/page.ts";
 import { checkProjectName } from "../src/core/project.ts";
 import { rankParts } from "../src/core/rank.ts";
 import { sanitize } from "../src/core/sanitize.ts";
@@ -38,9 +43,12 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 1;
+export const DUMP_VERSION = 2;
 
-const SEQUENCES = ["status", "ticket", "tag"] as const;
+/** Format 1 has no folders and no pages. */
+const FIRST_VERSION = 1;
+const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
+const SEQUENCES = [...FIRST_SEQUENCES, "folder", "page"] as const;
 type Sequence = (typeof SEQUENCES)[number];
 
 export interface DumpStatus {
@@ -67,6 +75,24 @@ export interface DumpTicket {
   readonly dependsOn: readonly number[];
 }
 
+export interface DumpFolder {
+  readonly id: number;
+  /** Null at the top level. */
+  readonly parentId: number | null;
+  readonly name: string;
+}
+
+export interface DumpPage {
+  readonly id: number;
+  /** Null at the top level. */
+  readonly folderId: number | null;
+  readonly name: string;
+  readonly body: string | null;
+  readonly created: number;
+  readonly updated: number;
+  readonly etag: string;
+}
+
 export interface Dump {
   readonly version: number;
   readonly project: { readonly id: string; readonly name: string };
@@ -77,6 +103,8 @@ export interface Dump {
   readonly statuses: readonly DumpStatus[];
   readonly tags: readonly { readonly id: number; readonly name: string }[];
   readonly tickets: readonly DumpTicket[];
+  readonly folders: readonly DumpFolder[];
+  readonly pages: readonly DumpPage[];
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -101,7 +129,7 @@ function readDump(db: Database): Omit<Dump, "version"> {
     );
   }
 
-  const sequences = { status: 0, ticket: 0, tag: 0 };
+  const sequences = { status: 0, ticket: 0, tag: 0, folder: 0, page: 0 };
   for (const row of db
     .query<{ name: string; seq: number }, []>("SELECT name, seq FROM sqlite_sequence")
     .all()) {
@@ -170,7 +198,27 @@ function readDump(db: Database): Omit<Dump, "version"> {
       dependsOn: dependsOn.get(row.id) ?? [],
     }));
 
-  return { project: { id, name }, settings, sequences, statuses, tags, tickets };
+  const folders = db
+    .query<DumpFolder, []>("SELECT id, parent_id AS parentId, name FROM folder ORDER BY id")
+    .all()
+    .map((row) => ({ id: row.id, parentId: row.parentId, name: row.name }));
+  const pages = db
+    .query<DumpPage, []>(
+      `SELECT id, folder_id AS folderId, name, body, created, updated, etag
+       FROM page ORDER BY id`,
+    )
+    .all()
+    .map((row) => ({
+      id: row.id,
+      folderId: row.folderId,
+      name: row.name,
+      body: row.body,
+      created: row.created,
+      updated: row.updated,
+      etag: row.etag,
+    }));
+
+  return { project: { id, name }, settings, sequences, statuses, tags, tickets, folders, pages };
 }
 
 /** The dump holds the project's content, so only its owner may read it. */
@@ -253,6 +301,7 @@ const isText = (v: unknown) => typeof v === "string";
 const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
 const isFlag = (v: unknown) => typeof v === "boolean";
 const isIds = (v: unknown) => Array.isArray(v) && v.every(isId);
+const isIdOrNull = (v: unknown) => v === null || isId(v);
 
 function checkList(value: unknown, what: string, fields: Record<string, (v: unknown) => boolean>) {
   if (!Array.isArray(value)) throw invalid(`${what} is not a list`);
@@ -267,11 +316,13 @@ function checkList(value: unknown, what: string, fields: Record<string, (v: unkn
 
 export function parseDump(value: unknown): Dump {
   if (!isObject(value)) throw invalid("it is not an object");
-  if (value.version !== DUMP_VERSION) {
+  const version = value.version;
+  if (version !== FIRST_VERSION && version !== DUMP_VERSION) {
     throw invalid(
-      `its version is ${JSON.stringify(value.version)}; this script reads ${DUMP_VERSION}`,
+      `its version is ${JSON.stringify(version)}; this script reads ${FIRST_VERSION} and ${DUMP_VERSION}`,
     );
   }
+  const sequenceNames = version === FIRST_VERSION ? FIRST_SEQUENCES : SEQUENCES;
   const project = value.project;
   if (!isObject(project) || !isText(project.id) || !isText(project.name)) {
     throw invalid("project is not an object with an id and a name");
@@ -283,9 +334,9 @@ export function parseDump(value: unknown): Dump {
   }
   if (
     !isObject(sequences) ||
-    !SEQUENCES.every((name) => isInt(sequences[name]) && (sequences[name] as number) >= 0)
+    !sequenceNames.every((name) => isInt(sequences[name]) && (sequences[name] as number) >= 0)
   ) {
-    throw invalid(`sequences does not hold a number for each of ${SEQUENCES.join(", ")}`);
+    throw invalid(`sequences does not hold a number for each of ${sequenceNames.join(", ")}`);
   }
   checkList(value.statuses, "statuses", {
     id: isId,
@@ -309,14 +360,36 @@ export function parseDump(value: unknown): Dump {
     tagIds: isIds,
     dependsOn: isIds,
   });
-  const data = value as unknown as Dump;
+  if (version === DUMP_VERSION) {
+    checkList(value.folders, "folders", { id: isId, parentId: isIdOrNull, name: isText });
+    checkList(value.pages, "pages", {
+      id: isId,
+      folderId: isIdOrNull,
+      name: isText,
+      body: isTextOrNull,
+      created: isInt,
+      updated: isInt,
+      etag: isText,
+    });
+  }
+  const data = (version === DUMP_VERSION
+    ? value
+    : {
+        ...value,
+        version: DUMP_VERSION,
+        sequences: { ...sequences, folder: 0, page: 0 },
+        folders: [],
+        pages: [],
+      }) as unknown as Dump;
   checkRows(data);
+  checkFolders(data.folders);
+  checkPages(data.pages, data.folders);
   return data;
 }
 
 /**
- * The rules a hand-edited or truncated dump could break and the schema does not enforce. Names are
- * not checked: a dump comes from hacopa itself.
+ * The rules a hand-edited or truncated dump could break and the schema does not enforce. Status, tag
+ * and ticket names are not checked: a dump comes from hacopa itself.
  */
 function checkRows(data: Dump): void {
   const fixed = data.statuses.filter((s) => s.isFixed);
@@ -356,6 +429,70 @@ function checkRows(data: Dump): void {
       if (!(error instanceof HacopaError)) throw error;
       throw invalid(error.message);
     }
+  }
+}
+
+function nameError(check: () => void): string | undefined {
+  try {
+    check();
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof HacopaError)) throw error;
+    return error.message;
+  }
+}
+
+function checkUniqueIds(rows: readonly { readonly id: number }[], what: string): void {
+  const seen = new Set<number>();
+  for (const row of rows) {
+    if (seen.has(row.id)) throw invalid(`two ${what}s have the id ${row.id}`);
+    seen.add(row.id);
+  }
+}
+
+/**
+ * Folder and page names are checked, since their uniqueness ignoring case beyond ASCII is kept only
+ * in code, and the folders must form a tree for their rows to be written parents first.
+ */
+function checkFolders(folders: readonly DumpFolder[]): void {
+  checkUniqueIds(folders, "folder");
+  const ids = new Set(folders.map((f) => f.id));
+  for (const folder of folders) {
+    const problem = nameError(() => checkFolderName(folder.name));
+    if (problem !== undefined) throw invalid(`folder ${folder.id}: ${problem}`);
+    if (folder.parentId !== null && !ids.has(folder.parentId)) {
+      throw invalid(`folder ${folder.id} is in folder ${folder.parentId}, which the dump lacks`);
+    }
+  }
+  const tree = new FolderTree(folders);
+  const reached = new Set(tree.below(null).map((f) => f.id));
+  const looped = folders.find((f) => !reached.has(f.id));
+  if (looped !== undefined) throw invalid(`folder ${looped.id} is below itself`);
+  for (const folder of folders) {
+    const holder = tree.child(folder.parentId, folder.name);
+    if (holder !== undefined && holder.id !== folder.id) {
+      throw invalid(`folders ${holder.id} and ${folder.id} have the same name in one folder`);
+    }
+  }
+}
+
+function checkPages(pages: readonly DumpPage[], folders: readonly DumpFolder[]): void {
+  checkUniqueIds(pages, "page");
+  const folderIds = new Set(folders.map((f) => f.id));
+  const kept: DumpPage[] = [];
+  for (const page of pages) {
+    const problem = nameError(() => checkPageName(page.name));
+    if (problem !== undefined) throw invalid(`page ${page.id}: ${problem}`);
+    const holder = kept.find((p) => sameName(p.name, page.name));
+    if (holder !== undefined) {
+      throw invalid(`pages ${holder.id} and ${page.id} have the same name`);
+    }
+    kept.push(page);
+    if (page.folderId !== null && !folderIds.has(page.folderId)) {
+      throw invalid(`page ${page.id} is in folder ${page.folderId}, which the dump lacks`);
+    }
+    if (page.body === "") throw invalid(`page ${page.id} has an empty body rather than null`);
+    if (!isEtag(page.etag)) throw invalid(`page ${page.id} has a malformed etag`);
   }
 }
 
@@ -401,6 +538,15 @@ function writeRows(db: Database, data: Dump): void {
   for (const t of data.tickets) {
     for (const id of t.tagIds) ticketTag.run(t.id, id);
     for (const id of t.dependsOn) dependency.run(t.id, id);
+  }
+  const folder = db.query("INSERT INTO folder (id, parent_id, name) VALUES (?, ?, ?)");
+  for (const f of new FolderTree(data.folders).below(null)) folder.run(f.id, f.parentId, f.name);
+  const page = db.query(
+    `INSERT INTO page (id, folder_id, name, body, created, updated, etag)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const p of data.pages) {
+    page.run(p.id, p.folderId, p.name, p.body, p.created, p.updated, p.etag);
   }
   const sequence = db.query("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)");
   for (const name of SEQUENCES) {
@@ -498,13 +644,17 @@ async function main(argv: readonly string[]): Promise<void> {
       env,
       ...(project === undefined ? {} : { project }),
     });
-    say(`wrote ${data.tickets.length} tickets of "${data.project.name}" to ${path}`);
+    say(
+      `wrote ${data.tickets.length} tickets and ${data.pages.length} pages of ` +
+        `"${data.project.name}" to ${path}`,
+    );
   } else if (step === "load") {
     if (project !== undefined) usage("load takes --name, not --project");
     const data = readDumpFile(path);
     const loaded = await load(data, { env, ...(name === undefined ? {} : { name }) });
     say(
-      `loaded ${data.tickets.length} tickets into project "${loaded.name}"; ` +
+      `loaded ${data.tickets.length} tickets and ${data.pages.length} pages into project ` +
+        `"${loaded.name}"; ` +
         `run "hacopa init --link ${loaded.name}" in its folder to open it there`,
     );
   } else {
