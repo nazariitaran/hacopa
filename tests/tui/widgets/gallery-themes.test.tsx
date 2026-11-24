@@ -63,6 +63,7 @@ describe("the widget gallery", () => {
 for (const [page, title] of [
   ["markdown", "markdown page"],
   ["blocks", "layout blocks page"],
+  ["ticket-blocks", "ticket blocks page"],
 ] as const) {
   describe(`the gallery's ${title}`, () => {
     for (const theme of THEMES) {

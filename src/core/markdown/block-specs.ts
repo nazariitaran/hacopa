@@ -1,3 +1,5 @@
+import { STATUS_CATEGORIES } from "../status.ts";
+
 /**
  * The `:::` and `::` blocks a page may hold, as the reader, the page checker and the syntax
  * reference read them. A block is one entry of `BLOCK_SPECS`; nothing else names it.
@@ -34,6 +36,28 @@ export const MARKDOWN_CONTENT = "markdown";
 export const CALLOUT_TONES = ["note", "tip", "warning", "danger"] as const;
 export type CalloutTone = (typeof CALLOUT_TONES)[number];
 
+const POSITIVE_INT = /^[1-9][0-9]*$/;
+const isPositiveInt = (value: string): boolean =>
+  POSITIVE_INT.test(value) && Number.isSafeInteger(Number(value));
+
+const TICKET_TABLE_COLUMNS = ["id", "title", "status", "tags", "assignee", "updated"] as const;
+
+const isColumnList = (value: string): boolean =>
+  value.split(",").every((part) => (TICKET_TABLE_COLUMNS as readonly string[]).includes(part));
+
+const TICKET_FILTER_ATTRIBUTES: readonly AttributeSpec[] = [
+  { name: "status", value: "<s>" },
+  { name: "category", value: STATUS_CATEGORIES.join("|"), values: STATUS_CATEGORIES },
+  { name: "tag", value: "<t>" },
+  { name: "assignee", value: "<a>" },
+];
+
+const LIMIT_ATTRIBUTE: AttributeSpec = {
+  name: "limit",
+  value: "<n>",
+  allows: isPositiveInt,
+};
+
 export const BLOCK_SPECS: readonly BlockSpec[] = [
   { name: "tabs", kind: "container", attributes: [], holds: ["tab"] },
   { name: "tab", kind: "container", attributes: [], within: ["tabs"] },
@@ -49,6 +73,27 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   },
   { name: "columns", kind: "container", attributes: [], holds: ["column"] },
   { name: "column", kind: "container", attributes: [], within: ["columns"] },
+  {
+    name: "ticket-list",
+    kind: "one-line",
+    attributes: [...TICKET_FILTER_ATTRIBUTES, LIMIT_ATTRIBUTE],
+  },
+  {
+    name: "ticket-table",
+    kind: "one-line",
+    attributes: [
+      ...TICKET_FILTER_ATTRIBUTES,
+      { name: "columns", value: TICKET_TABLE_COLUMNS.join(","), allows: isColumnList },
+      { name: "sort", value: "<column>", values: TICKET_TABLE_COLUMNS },
+      { name: "desc", value: "yes|no", values: ["yes", "no"] },
+      LIMIT_ATTRIBUTE,
+    ],
+  },
+  {
+    name: "progress",
+    kind: "one-line",
+    attributes: [...TICKET_FILTER_ATTRIBUTES],
+  },
 ];
 
 /** The spec of the block with this name. */

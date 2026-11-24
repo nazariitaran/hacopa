@@ -26,6 +26,7 @@ import {
   isEtag,
   isoTime,
   isTicketId,
+  matchingTickets,
   type NewTicket,
   newEtag,
   type RandomBytes,
@@ -249,40 +250,17 @@ export function getTicket(db: Database, id: number): TicketRecord {
 }
 
 export function listTickets(db: Database, filter: TicketFilter = {}): TicketRecord[] {
-  const category = filter.category === undefined ? undefined : checkCategoryFilter(filter.category);
+  if (filter.category !== undefined) checkCategoryFilter(filter.category);
   // One read transaction, so the tickets and their tags come from the same moment.
   return db.transaction(() => {
-    const where: string[] = [];
-    const params: SQLQueryBindings[] = [];
-    if (filter.status !== undefined) {
-      where.push("t.status_id = ?");
-      params.push(namedStatus(readStatuses(db), filter.status).id);
-    }
-    if (category !== undefined) {
-      where.push("s.category = ?");
-      params.push(category);
-    }
-    if (filter.tag !== undefined) {
-      const name = filter.tag;
-      const tag = readTags(db).find((t) => sameName(t.name, name));
-      if (tag === undefined) return [];
-      where.push(
-        "EXISTS (SELECT 1 FROM ticket_tag tt WHERE tt.ticket_id = t.id AND tt.tag_id = ?)",
-      );
-      params.push(tag.id);
-    }
-    const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
-    const assignee = filter.assignee;
-    const rows = db
-      .query<TicketRow, SQLQueryBindings[]>(`${SELECT_TICKETS} ${clause} ORDER BY t.rank`)
-      .all(...params)
-      .filter(
-        (row) =>
-          assignee === undefined || (row.assignee !== null && sameName(row.assignee, assignee)),
-      );
+    if (filter.status !== undefined) namedStatus(readStatuses(db), filter.status);
+    const rows = db.query<TicketRow, []>(`${SELECT_TICKETS} ORDER BY t.rank`).all();
     const tags = tagsOf(db);
     const dependencies = dependenciesOf(db);
-    return rows.map((row) => toTicket(row, tags, dependencies));
+    return matchingTickets(
+      rows.map((row) => toTicket(row, tags, dependencies)),
+      filter,
+    );
   })();
 }
 

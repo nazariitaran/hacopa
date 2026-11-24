@@ -1,5 +1,5 @@
 import { HacopaError } from "./errors.ts";
-import { checkName, sameName } from "./names.ts";
+import { checkName, foldName, sameName } from "./names.ts";
 import { STATUS_CATEGORIES, type StatusCategory } from "./status.ts";
 import { checkTagName } from "./tag.ts";
 
@@ -187,6 +187,36 @@ export function checkCategoryFilter(category: string): StatusCategory {
     category,
     categories: [...STATUS_CATEGORIES],
   });
+}
+
+/**
+ * The tickets matching every filter given, in the order given. Status, tag and assignee match
+ * ignoring case (`sameName`); category matches its exact name.
+ */
+export function matchingTickets(
+  tickets: readonly TicketRecord[],
+  filter: TicketFilter,
+): TicketRecord[] {
+  const { status, category, tag, assignee } = filter;
+  if (
+    status === undefined &&
+    category === undefined &&
+    tag === undefined &&
+    assignee === undefined
+  ) {
+    return [...tickets];
+  }
+  const wantedStatus = status === undefined ? undefined : foldName(status);
+  const wantedTag = tag === undefined ? undefined : foldName(tag);
+  const wantedAssignee = assignee === undefined ? undefined : foldName(assignee);
+  return tickets.filter(
+    (ticket) =>
+      (wantedStatus === undefined || foldName(ticket.status) === wantedStatus) &&
+      (category === undefined || ticket.category === category) &&
+      (wantedTag === undefined || ticket.tags.some((each) => foldName(each) === wantedTag)) &&
+      (wantedAssignee === undefined ||
+        (ticket.assignee !== null && foldName(ticket.assignee) === wantedAssignee)),
+  );
 }
 
 /** Milliseconds since the epoch, as ISO 8601 in UTC. */

@@ -10,10 +10,11 @@ import { KeymapProvider } from "@opentui/keymap/react";
 import { createRoot } from "@opentui/react";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ICON_SETS, ICONS, type IconSet } from "../src/core/icons.ts";
-import type { StatusCategory } from "../src/core/status.ts";
+import type { StatusCategory, StatusRecord } from "../src/core/status.ts";
 import { type Highlight, syntaxSpans } from "../src/core/syntax.ts";
 import { findTheme, THEME_NAMES } from "../src/core/themes/registry.ts";
 import { STATUS_TOKENS } from "../src/core/themes/tokens.ts";
+import type { TicketRecord } from "../src/core/ticket.ts";
 import { APP_COMMANDS } from "../src/tui/commands/app-commands.ts";
 import { Footer } from "../src/tui/commands/footer.tsx";
 import { createKeymap } from "../src/tui/commands/keymap.ts";
@@ -30,6 +31,7 @@ import { List } from "../src/tui/widgets/list.tsx";
 import type { CodeHighlighter } from "../src/tui/widgets/markdown/highlighter.ts";
 import { HighlighterProvider } from "../src/tui/widgets/markdown/highlighter-context.tsx";
 import { Reader } from "../src/tui/widgets/markdown/reader.tsx";
+import type { ReaderData } from "../src/tui/widgets/markdown/runs.ts";
 import type { RowKey } from "../src/tui/widgets/rows.tsx";
 import { Select } from "../src/tui/widgets/select.tsx";
 import { type Column, Table, type TableSort } from "../src/tui/widgets/table.tsx";
@@ -264,7 +266,111 @@ export const BLOCKS_SAMPLE = [
   ":::",
 ].join("\n");
 
-export const GALLERY_PAGES = ["widgets", "markdown", "blocks"] as const;
+export const TICKET_BLOCKS_SAMPLE = [
+  "## Progress",
+  "",
+  "::progress",
+  "",
+  "## Ticket list",
+  "",
+  "::ticket-list limit=3",
+  "",
+  "## Ticket table",
+  "",
+  "::ticket-table columns=id,title,status,tags,assignee sort=status",
+  "",
+  "## Empty",
+  "",
+  "::ticket-list tag=none",
+].join("\n");
+
+const GALLERY_STATUSES: readonly StatusRecord[] = [
+  { id: 1, name: "Backlog", category: "backlog", position: 0, isStarting: false, isFixed: true },
+  { id: 2, name: "To do", category: "unstarted", position: 1, isStarting: true, isFixed: false },
+  {
+    id: 3,
+    name: "In progress",
+    category: "started",
+    position: 2,
+    isStarting: false,
+    isFixed: false,
+  },
+  { id: 4, name: "Done", category: "complete", position: 3, isStarting: false, isFixed: false },
+];
+
+const GALLERY_TICKETS: readonly TicketRecord[] = [
+  {
+    id: 1,
+    title: "Set up project store",
+    description: null,
+    status: "Done",
+    category: "complete",
+    tags: ["storage"],
+    assignee: "ada",
+    dependsOn: [],
+    created: "2026-11-20T10:00:00.000Z",
+    updated: "2026-11-21T12:00:00.000Z",
+    etag: "AAAAAA",
+  },
+  {
+    id: 2,
+    title: "Draw ticket blocks in pages",
+    description: null,
+    status: "In progress",
+    category: "started",
+    tags: ["docs", "tui"],
+    assignee: "grace",
+    dependsOn: [1],
+    created: "2026-11-21T10:00:00.000Z",
+    updated: "2026-11-22T15:30:00.000Z",
+    etag: "BBBBBB",
+  },
+  {
+    id: 3,
+    title: "Check page links",
+    description: null,
+    status: "To do",
+    category: "unstarted",
+    tags: ["docs"],
+    assignee: null,
+    dependsOn: [2],
+    created: "2026-11-22T09:00:00.000Z",
+    updated: "2026-11-22T09:00:00.000Z",
+    etag: "CCCCCC",
+  },
+  {
+    id: 4,
+    title: "Ship compiled binaries",
+    description: null,
+    status: "Backlog",
+    category: "backlog",
+    tags: ["cli"],
+    assignee: "linus",
+    dependsOn: [],
+    created: "2026-11-23T08:00:00.000Z",
+    updated: "2026-11-23T08:00:00.000Z",
+    etag: "DDDDDD",
+  },
+];
+
+const GALLERY_TICKET_DATA: Partial<ReaderData> = {
+  project: {
+    handle: {
+      id: "01900000-0000-7000-8000-000000000000" as never,
+      name: "demo",
+      close: async () => {},
+    },
+    name: "demo",
+    settings: [],
+    statuses: GALLERY_STATUSES,
+    tickets: GALLERY_TICKETS,
+    folders: [],
+    pages: [],
+    bodies: new Map(),
+  },
+};
+
+export const GALLERY_PAGES = ["widgets", "markdown", "blocks", "ticket-blocks"] as const;
 export type GalleryPage = (typeof GALLERY_PAGES)[number];
 
 /** Which page of the gallery shows, outside React so a command can switch it. */
@@ -452,12 +558,21 @@ function FormsRow({ focus, focused }: { focus: GalleryFocus; focused: GalleryWid
 }
 
 /** The reader over a page of the blocks it draws. */
-function ReaderPage(props: { readonly title: string; readonly body: string }) {
+function ReaderPage(props: {
+  readonly title: string;
+  readonly body: string;
+  readonly data?: Partial<ReaderData>;
+}) {
   const colours = useColours();
   return (
     <box flexDirection="column" flexGrow={1} backgroundColor={colours.background}>
       <HighlighterProvider highlighter={GALLERY_HIGHLIGHTER}>
-        <Reader title={props.title} body={props.body} focused />
+        <Reader
+          title={props.title}
+          body={props.body}
+          {...(props.data === undefined ? {} : { data: props.data })}
+          focused
+        />
       </HighlighterProvider>
       <Footer />
     </box>
@@ -475,7 +590,21 @@ export function Gallery(props: { focus: GalleryFocus; pages?: GalleryPageStore }
   }
   if (page === "blocks") {
     return (
-      <ReaderPage key={page} title="Layout blocks: p shows the widgets" body={BLOCKS_SAMPLE} />
+      <ReaderPage
+        key={page}
+        title="Layout blocks: p shows the ticket blocks"
+        body={BLOCKS_SAMPLE}
+      />
+    );
+  }
+  if (page === "ticket-blocks") {
+    return (
+      <ReaderPage
+        key={page}
+        title="Ticket blocks: p shows the widgets"
+        body={TICKET_BLOCKS_SAMPLE}
+        data={GALLERY_TICKET_DATA}
+      />
     );
   }
   return <WidgetsPage focus={props.focus} />;

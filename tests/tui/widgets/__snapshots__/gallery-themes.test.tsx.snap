@@ -3709,10 +3709,10 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      focus on background: "│"
      on background: "                                                                                                  "
      focus on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus on background: "│"
-     mutedText|statusBacklog|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus on background: "│"
 39 │                                                                                                  │
      focus on background: "│"
@@ -4020,10 +4020,10 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      focus on background: "│"
      on background: "                                                                                                  "
      focus on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus on background: "│"
-     mutedText|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus on background: "│"
 39 │                                                                                                  │
      focus on background: "│"
@@ -4331,10 +4331,10 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      focus|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|syntaxKeyword on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus|syntaxKeyword on background: "│"
-     mutedText|statusBacklog on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|statusBacklog on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxKeyword on background: "│"
 39 │                                                                                                  │
      focus|syntaxKeyword on background: "│"
@@ -4642,10 +4642,10 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      focus|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|syntaxKeyword on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus|syntaxKeyword on background: "│"
-     mutedText on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxKeyword on background: "│"
 39 │                                                                                                  │
      focus|syntaxKeyword on background: "│"
@@ -4942,10 +4942,10 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      focus on background: "│"
      on background: "                                                                                                  "
      focus on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus on background: "│"
-     mutedText|statusBacklog|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus on background: "│"
 39 │                                                                                                  │
      focus on background: "│"
@@ -5242,10 +5242,10 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      focus on background: "│"
      on background: "                                                                                                  "
      focus on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus on background: "│"
-     mutedText|statusBacklog|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus on background: "│"
 39 │                                                                                                  │
      focus on background: "│"
@@ -5542,10 +5542,10 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      focus|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|syntaxKeyword|syntaxOperator on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus|syntaxKeyword|syntaxOperator on background: "│"
-     mutedText|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxKeyword|syntaxOperator on background: "│"
 39 │                                                                                                  │
      focus|syntaxKeyword|syntaxOperator on background: "│"
@@ -5853,10 +5853,10 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      focus|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|syntaxKeyword|syntaxOperator on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus|syntaxKeyword|syntaxOperator on background: "│"
-     mutedText|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxKeyword|syntaxOperator on background: "│"
 39 │                                                                                                  │
      focus|syntaxKeyword|syntaxOperator on background: "│"
@@ -6153,10 +6153,10 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      focus|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|syntaxEscape|syntaxNumber on background: "│"
-38 │::progress status=Done                                                                            │
+38 │No tickets                                                                                        │
      focus|syntaxEscape|syntaxNumber on background: "│"
-     mutedText|statusBacklog|syntaxComment on background: "::progress status=Done"
-     on background: "                                                                            "
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxEscape|syntaxNumber on background: "│"
 39 │                                                                                                  │
      focus|syntaxEscape|syntaxNumber on background: "│"
@@ -6216,8 +6216,8 @@ exports[`the gallery's layout blocks page in the dark theme, every colour a toke
   syntaxLink #78a6de
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus on background: "│"
      accent|syntaxFunction|syntaxHeading on background: "◆"
@@ -6460,8 +6460,8 @@ exports[`the gallery's layout blocks page in the light theme, every colour a tok
   syntaxLink #2e68b0
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus on background: "│"
      accent|syntaxFunction|syntaxHeading on background: "◆"
@@ -6704,8 +6704,8 @@ exports[`the gallery's layout blocks page in the catppuccin-latte theme, every c
   syntaxLink #d1654d
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus|syntaxKeyword on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus|syntaxKeyword on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus|syntaxKeyword on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus|syntaxKeyword on background: "│"
      accent|statusUnstarted|syntaxFunction on background: "◆"
@@ -6948,8 +6948,8 @@ exports[`the gallery's layout blocks page in the catppuccin-mocha theme, every c
   syntaxLink #f5e0dc
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus|syntaxKeyword on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus|syntaxKeyword on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus|syntaxKeyword on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus|syntaxKeyword on background: "│"
      accent|statusUnstarted|syntaxFunction on background: "◆"
@@ -7192,8 +7192,8 @@ exports[`the gallery's layout blocks page in the github-dark theme, every colour
   syntaxLink #a5d6ff
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus on background: "│"
      accent|statusUnstarted on background: "◆"
@@ -7436,8 +7436,8 @@ exports[`the gallery's layout blocks page in the github-light theme, every colou
   syntaxLink #0a3069
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus on background: "│"
      accent|statusUnstarted on background: "◆"
@@ -7680,8 +7680,8 @@ exports[`the gallery's layout blocks page in the high-contrast-dark theme, every
   syntaxLink #7ab8ff
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus|syntaxKeyword|syntaxOperator on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus|syntaxKeyword|syntaxOperator on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus|syntaxKeyword|syntaxOperator on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus|syntaxKeyword|syntaxOperator on background: "│"
      accent|syntaxFunction|syntaxHeading on background: "◆"
@@ -7918,8 +7918,8 @@ exports[`the gallery's layout blocks page in the high-contrast-light theme, ever
   syntaxLink #0050b3
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus|syntaxKeyword|syntaxOperator on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus|syntaxKeyword|syntaxOperator on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus|syntaxKeyword|syntaxOperator on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus|syntaxKeyword|syntaxOperator on background: "│"
      accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "◆"
@@ -8162,8 +8162,8 @@ exports[`the gallery's layout blocks page in the monokai theme, every colour a t
   syntaxLink #66d9ef
  0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
      focus|syntaxEscape|syntaxNumber on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
- 1 │Layout blocks: p shows the widgets                                                                │
-     focus|syntaxEscape|syntaxNumber on background: "│Layout blocks: p shows the widgets                                                                │"
+ 1 │Layout blocks: p shows the ticket blocks                                                          │
+     focus|syntaxEscape|syntaxNumber on background: "│Layout blocks: p shows the ticket blocks                                                          │"
  2 │◆ Summary   Checklist                                                                             │
      focus|syntaxEscape|syntaxNumber on background: "│"
      accent|statusUnstarted|syntaxType|syntaxLink on background: "◆"
@@ -8291,6 +8291,2313 @@ exports[`the gallery's layout blocks page in the monokai theme, every colour a t
 24 │                                                                                                  │
      focus|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+25 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+26 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+27 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+28 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+29 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+30 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+31 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+32 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+33 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+34 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+35 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+36 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+37 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+38 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+39 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+40 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+41 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+42 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+43 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus|syntaxEscape|syntaxNumber on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the dark theme, every colour a token of the theme 1`] = `
+"dark (dark)
+  background #16181d
+  surface #20232a
+  border #4a505e
+  text #d9dde4
+  mutedText #8b93a1
+  accent #5fb0de
+  focus #b39cf0
+  selection #2d4766
+  statusBacklog #8b93a1
+  statusUnstarted #78a6de
+  statusStarted #e0b25c
+  statusComplete #72bd84
+  error #ee7b7b
+  warning #e6a257
+  success #72bd84
+  syntaxKeyword #c792ea
+  syntaxString #9ccc7a
+  syntaxEscape #e3a86b
+  syntaxComment #8b93a1
+  syntaxNumber #e6a257
+  syntaxFunction #5fb0de
+  syntaxType #e0c46c
+  syntaxProperty #78c8d8
+  syntaxOperator #d9a5c6
+  syntaxPunctuation #a3aab6
+  syntaxHeading #5fb0de
+  syntaxLink #78a6de
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Progress"
+     on background: "                                                                                          "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus on background: "│"
+     statusComplete|success on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus on background: "│"
+ 5 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket list"
+     on background: "                                                                                       "
+     focus on background: "│"
+ 7 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus on background: "│"
+     statusComplete|success on background: "●"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#1"
+     text on background: " Set up project store"
+     mutedText|statusBacklog|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus on background: "│"
+     statusStarted on background: "◐"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText|statusBacklog|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus on background: "│"
+     statusUnstarted|syntaxLink on background: "○"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#3"
+     text on background: " Check page links"
+     on background: "                                                                             "
+     focus on background: "│"
+11 │and 1 more                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │Ticket table                                                                                      │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket table"
+     on background: "                                                                                      "
+     focus on background: "│"
+14 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|syntaxFunction|syntaxHeading on background: "Status ↑"
+     on background: "      "
+     mutedText|statusBacklog|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     mutedText|statusBacklog|syntaxComment on background: "◌ Backlog"
+     text on background: "     cli                     linus     "
+     on background: " "
+     focus on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  3"
+     text on background: " Check page links                             "
+     statusUnstarted|syntaxLink on background: "○ To do"
+     text on background: "       docs                              "
+     on background: " "
+     focus on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted on background: "◐ In progress"
+     text on background: " docs, tui               grace     "
+     on background: " "
+     focus on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success on background: "● Done"
+     text on background: "        storage                 ada       "
+     on background: " "
+     focus on background: "│"
+21 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+22 │Empty                                                                                             │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Empty"
+     on background: "                                                                                             "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │No tickets                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus on background: "│"
+25 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+26 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+27 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the light theme, every colour a token of the theme 1`] = `
+"light (light)
+  background #fbfaf7
+  surface #efede8
+  border #b5b0a6
+  text #22252b
+  mutedText #656b76
+  accent #1d6cae
+  focus #7449c4
+  selection #cddff2
+  statusBacklog #6a707b
+  statusUnstarted #2e68b0
+  statusStarted #9a5f00
+  statusComplete #2c7a3d
+  error #bf3636
+  warning #975f00
+  success #2c7a3d
+  syntaxKeyword #8a3fb5
+  syntaxString #3d7a1f
+  syntaxEscape #a24f00
+  syntaxComment #656b76
+  syntaxNumber #975f00
+  syntaxFunction #1d6cae
+  syntaxType #7a5a00
+  syntaxProperty #1f7487
+  syntaxOperator #a03a6a
+  syntaxPunctuation #4d525b
+  syntaxHeading #1d6cae
+  syntaxLink #2e68b0
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Progress"
+     on background: "                                                                                          "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus on background: "│"
+     statusComplete|success on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus on background: "│"
+ 5 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket list"
+     on background: "                                                                                       "
+     focus on background: "│"
+ 7 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus on background: "│"
+     statusComplete|success on background: "●"
+     on background: " "
+     mutedText|syntaxComment on background: "#1"
+     text on background: " Set up project store"
+     mutedText|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus on background: "│"
+     statusStarted on background: "◐"
+     on background: " "
+     mutedText|syntaxComment on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus on background: "│"
+     statusUnstarted|syntaxLink on background: "○"
+     on background: " "
+     mutedText|syntaxComment on background: "#3"
+     text on background: " Check page links"
+     on background: "                                                                             "
+     focus on background: "│"
+11 │and 1 more                                                                                        │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │Ticket table                                                                                      │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket table"
+     on background: "                                                                                      "
+     focus on background: "│"
+14 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|syntaxFunction|syntaxHeading on background: "Status ↑"
+     on background: "      "
+     mutedText|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     statusBacklog on background: "◌ Backlog"
+     text on background: "     cli                     linus     "
+     on background: " "
+     focus on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "  3"
+     text on background: " Check page links                             "
+     statusUnstarted|syntaxLink on background: "○ To do"
+     text on background: "       docs                              "
+     on background: " "
+     focus on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted on background: "◐ In progress"
+     text on background: " docs, tui               grace     "
+     on background: " "
+     focus on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success on background: "● Done"
+     text on background: "        storage                 ada       "
+     on background: " "
+     focus on background: "│"
+21 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+22 │Empty                                                                                             │
+     focus on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Empty"
+     on background: "                                                                                             "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │No tickets                                                                                        │
+     focus on background: "│"
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus on background: "│"
+25 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+26 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+27 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the catppuccin-latte theme, every colour a token of the theme 1`] = `
+"catppuccin-latte (light)
+  background #eff1f5
+  surface #e6e9ef
+  border #9ca0b0
+  text #4c4f69
+  mutedText #6c6f85
+  accent #1e66f5
+  focus #8839ef
+  selection #ccd0da
+  statusBacklog #6c6f85
+  statusUnstarted #1e66f5
+  statusStarted #a36715
+  statusComplete #358524
+  error #d20f39
+  warning #ca4b01
+  success #358524
+  syntaxKeyword #8839ef
+  syntaxString #358524
+  syntaxEscape #e243b8
+  syntaxComment #7c7f93
+  syntaxNumber #ca4b01
+  syntaxFunction #1e66f5
+  syntaxType #a36715
+  syntaxProperty #637afd
+  syntaxOperator #038ec4
+  syntaxPunctuation #7c7f93
+  syntaxHeading #d20f39
+  syntaxLink #d1654d
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus|syntaxKeyword on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus|syntaxKeyword on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Progress"
+     on background: "                                                                                          "
+     focus|syntaxKeyword on background: "│"
+ 3 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus|syntaxKeyword on background: "│"
+     statusComplete|success|syntaxString on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus|syntaxKeyword on background: "│"
+ 5 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Ticket list"
+     on background: "                                                                                       "
+     focus|syntaxKeyword on background: "│"
+ 7 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus|syntaxKeyword on background: "│"
+     statusComplete|success|syntaxString on background: "●"
+     on background: " "
+     mutedText|statusBacklog on background: "#1"
+     text on background: " Set up project store"
+     mutedText|statusBacklog on background: " @ada"
+     on background: "                                                                    "
+     focus|syntaxKeyword on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus|syntaxKeyword on background: "│"
+     statusStarted|syntaxType on background: "◐"
+     on background: " "
+     mutedText|statusBacklog on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText|statusBacklog on background: " @grace"
+     on background: "                                                           "
+     focus|syntaxKeyword on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "○"
+     on background: " "
+     mutedText|statusBacklog on background: "#3"
+     text on background: " Check page links"
+     on background: "                                                                             "
+     focus|syntaxKeyword on background: "│"
+11 │and 1 more                                                                                        │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "and 1 more"
+     on background: "                                                                                        "
+     focus|syntaxKeyword on background: "│"
+12 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+13 │Ticket table                                                                                      │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Ticket table"
+     on background: "                                                                                      "
+     focus|syntaxKeyword on background: "│"
+14 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "  #"
+     on background: " "
+     mutedText|statusBacklog on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted|syntaxFunction on background: "Status ↑"
+     on background: "      "
+     mutedText|statusBacklog on background: "Tags                   "
+     on background: " "
+     mutedText|statusBacklog on background: "Assignee  "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus|syntaxKeyword on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     mutedText|statusBacklog on background: "◌ Backlog"
+     text on background: "     cli                     linus     "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "  3"
+     text on background: " Check page links                             "
+     accent|statusUnstarted|syntaxFunction on background: "○ To do"
+     text on background: "       docs                              "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted|syntaxType on background: "◐ In progress"
+     text on background: " docs, tui               grace     "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success|syntaxString on background: "● Done"
+     text on background: "        storage                 ada       "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+21 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+22 │Empty                                                                                             │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Empty"
+     on background: "                                                                                             "
+     focus|syntaxKeyword on background: "│"
+23 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+24 │No tickets                                                                                        │
+     focus|syntaxKeyword on background: "│"
+     mutedText|statusBacklog on background: "No tickets"
+     on background: "                                                                                        "
+     focus|syntaxKeyword on background: "│"
+25 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+26 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+27 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+28 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+29 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+30 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+31 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+32 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+33 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+34 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+35 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+36 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+37 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+38 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+39 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+40 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+41 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+42 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+43 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the catppuccin-mocha theme, every colour a token of the theme 1`] = `
+"catppuccin-mocha (dark)
+  background #1e1e2e
+  surface #313244
+  border #6c7086
+  text #cdd6f4
+  mutedText #a6adc8
+  accent #89b4fa
+  focus #cba6f7
+  selection #45475a
+  statusBacklog #9399b2
+  statusUnstarted #89b4fa
+  statusStarted #f9e2af
+  statusComplete #a6e3a1
+  error #f38ba8
+  warning #fab387
+  success #a6e3a1
+  syntaxKeyword #cba6f7
+  syntaxString #a6e3a1
+  syntaxEscape #f5c2e7
+  syntaxComment #9399b2
+  syntaxNumber #fab387
+  syntaxFunction #89b4fa
+  syntaxType #f9e2af
+  syntaxProperty #b4befe
+  syntaxOperator #89dceb
+  syntaxPunctuation #9399b2
+  syntaxHeading #f38ba8
+  syntaxLink #f5e0dc
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus|syntaxKeyword on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus|syntaxKeyword on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Progress"
+     on background: "                                                                                          "
+     focus|syntaxKeyword on background: "│"
+ 3 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus|syntaxKeyword on background: "│"
+     statusComplete|success|syntaxString on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus|syntaxKeyword on background: "│"
+ 5 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Ticket list"
+     on background: "                                                                                       "
+     focus|syntaxKeyword on background: "│"
+ 7 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus|syntaxKeyword on background: "│"
+     statusComplete|success|syntaxString on background: "●"
+     on background: " "
+     mutedText on background: "#1"
+     text on background: " Set up project store"
+     mutedText on background: " @ada"
+     on background: "                                                                    "
+     focus|syntaxKeyword on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus|syntaxKeyword on background: "│"
+     statusStarted|syntaxType on background: "◐"
+     on background: " "
+     mutedText on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText on background: " @grace"
+     on background: "                                                           "
+     focus|syntaxKeyword on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "○"
+     on background: " "
+     mutedText on background: "#3"
+     text on background: " Check page links"
+     on background: "                                                                             "
+     focus|syntaxKeyword on background: "│"
+11 │and 1 more                                                                                        │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "and 1 more"
+     on background: "                                                                                        "
+     focus|syntaxKeyword on background: "│"
+12 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+13 │Ticket table                                                                                      │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Ticket table"
+     on background: "                                                                                      "
+     focus|syntaxKeyword on background: "│"
+14 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "  #"
+     on background: " "
+     mutedText on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted|syntaxFunction on background: "Status ↑"
+     on background: "      "
+     mutedText on background: "Tags                   "
+     on background: " "
+     mutedText on background: "Assignee  "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus|syntaxKeyword on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     statusBacklog|syntaxComment|syntaxPunctuation on background: "◌ Backlog"
+     text on background: "     cli                     linus     "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "  3"
+     text on background: " Check page links                             "
+     accent|statusUnstarted|syntaxFunction on background: "○ To do"
+     text on background: "       docs                              "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted|syntaxType on background: "◐ In progress"
+     text on background: " docs, tui               grace     "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success|syntaxString on background: "● Done"
+     text on background: "        storage                 ada       "
+     on background: " "
+     focus|syntaxKeyword on background: "│"
+21 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+22 │Empty                                                                                             │
+     focus|syntaxKeyword on background: "│"
+     accent|statusUnstarted|syntaxFunction on background: "Empty"
+     on background: "                                                                                             "
+     focus|syntaxKeyword on background: "│"
+23 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+24 │No tickets                                                                                        │
+     focus|syntaxKeyword on background: "│"
+     mutedText on background: "No tickets"
+     on background: "                                                                                        "
+     focus|syntaxKeyword on background: "│"
+25 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+26 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+27 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+28 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+29 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+30 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+31 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+32 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+33 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+34 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+35 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+36 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+37 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+38 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+39 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+40 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+41 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+42 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+43 │                                                                                                  │
+     focus|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the github-dark theme, every colour a token of the theme 1`] = `
+"github-dark (dark)
+  background #0d1117
+  surface #151b23
+  border #3d444d
+  text #f0f6fc
+  mutedText #9198a1
+  accent #4493f8
+  focus #ab7df8
+  selection #2a313c
+  statusBacklog #9198a1
+  statusUnstarted #4493f8
+  statusStarted #d29922
+  statusComplete #3fb950
+  error #f85149
+  warning #db6d28
+  success #3fb950
+  syntaxKeyword #ff7b72
+  syntaxString #a5d6ff
+  syntaxEscape #7ee787
+  syntaxComment #9198a1
+  syntaxNumber #79c0ff
+  syntaxFunction #d2a8ff
+  syntaxType #ffa657
+  syntaxProperty #79c0ff
+  syntaxOperator #ff7b72
+  syntaxPunctuation #f0f6fc
+  syntaxHeading #1f6feb
+  syntaxLink #a5d6ff
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Progress"
+     on background: "                                                                                          "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus on background: "│"
+     statusComplete|success on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text|syntaxPunctuation on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus on background: "│"
+ 5 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Ticket list"
+     on background: "                                                                                       "
+     focus on background: "│"
+ 7 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus on background: "│"
+     statusComplete|success on background: "●"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#1"
+     text|syntaxPunctuation on background: " Set up project store"
+     mutedText|statusBacklog|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus on background: "│"
+     statusStarted on background: "◐"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages"
+     mutedText|statusBacklog|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "○"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#3"
+     text|syntaxPunctuation on background: " Check page links"
+     on background: "                                                                             "
+     focus on background: "│"
+11 │and 1 more                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │Ticket table                                                                                      │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Ticket table"
+     on background: "                                                                                      "
+     focus on background: "│"
+14 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted on background: "Status ↑"
+     on background: "      "
+     mutedText|statusBacklog|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  4"
+     text|syntaxPunctuation on background: " Ship compiled binaries                       "
+     mutedText|statusBacklog|syntaxComment on background: "◌ Backlog"
+     text|syntaxPunctuation on background: "     cli                     linus     "
+     on background: " "
+     focus on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  3"
+     text|syntaxPunctuation on background: " Check page links                             "
+     accent|statusUnstarted on background: "○ To do"
+     text|syntaxPunctuation on background: "       docs                              "
+     on background: " "
+     focus on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages                  "
+     statusStarted on background: "◐ In progress"
+     text|syntaxPunctuation on background: " docs, tui               grace     "
+     on background: " "
+     focus on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  1"
+     text|syntaxPunctuation on background: " Set up project store                         "
+     statusComplete|success on background: "● Done"
+     text|syntaxPunctuation on background: "        storage                 ada       "
+     on background: " "
+     focus on background: "│"
+21 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+22 │Empty                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Empty"
+     on background: "                                                                                             "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │No tickets                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus on background: "│"
+25 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+26 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+27 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the github-light theme, every colour a token of the theme 1`] = `
+"github-light (light)
+  background #ffffff
+  surface #f6f8fa
+  border #d1d9e0
+  text #1f2328
+  mutedText #59636e
+  accent #0969da
+  focus #8250df
+  selection #ddf4ff
+  statusBacklog #59636e
+  statusUnstarted #0969da
+  statusStarted #9a6700
+  statusComplete #1a7f37
+  error #d1242f
+  warning #bc4c00
+  success #1a7f37
+  syntaxKeyword #cf222e
+  syntaxString #0a3069
+  syntaxEscape #116329
+  syntaxComment #59636e
+  syntaxNumber #0550ae
+  syntaxFunction #6639ba
+  syntaxType #953800
+  syntaxProperty #0550ae
+  syntaxOperator #cf222e
+  syntaxPunctuation #1f2328
+  syntaxHeading #0550ae
+  syntaxLink #0a3069
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Progress"
+     on background: "                                                                                          "
+     focus on background: "│"
+ 3 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus on background: "│"
+     statusComplete|success on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text|syntaxPunctuation on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus on background: "│"
+ 5 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Ticket list"
+     on background: "                                                                                       "
+     focus on background: "│"
+ 7 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus on background: "│"
+     statusComplete|success on background: "●"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#1"
+     text|syntaxPunctuation on background: " Set up project store"
+     mutedText|statusBacklog|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus on background: "│"
+     statusStarted on background: "◐"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages"
+     mutedText|statusBacklog|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "○"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#3"
+     text|syntaxPunctuation on background: " Check page links"
+     on background: "                                                                             "
+     focus on background: "│"
+11 │and 1 more                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus on background: "│"
+12 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+13 │Ticket table                                                                                      │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Ticket table"
+     on background: "                                                                                      "
+     focus on background: "│"
+14 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted on background: "Status ↑"
+     on background: "      "
+     mutedText|statusBacklog|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  4"
+     text|syntaxPunctuation on background: " Ship compiled binaries                       "
+     mutedText|statusBacklog|syntaxComment on background: "◌ Backlog"
+     text|syntaxPunctuation on background: "     cli                     linus     "
+     on background: " "
+     focus on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  3"
+     text|syntaxPunctuation on background: " Check page links                             "
+     accent|statusUnstarted on background: "○ To do"
+     text|syntaxPunctuation on background: "       docs                              "
+     on background: " "
+     focus on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages                  "
+     statusStarted on background: "◐ In progress"
+     text|syntaxPunctuation on background: " docs, tui               grace     "
+     on background: " "
+     focus on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  1"
+     text|syntaxPunctuation on background: " Set up project store                         "
+     statusComplete|success on background: "● Done"
+     text|syntaxPunctuation on background: "        storage                 ada       "
+     on background: " "
+     focus on background: "│"
+21 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+22 │Empty                                                                                             │
+     focus on background: "│"
+     accent|statusUnstarted on background: "Empty"
+     on background: "                                                                                             "
+     focus on background: "│"
+23 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+24 │No tickets                                                                                        │
+     focus on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus on background: "│"
+25 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+26 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+27 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+28 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+29 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+30 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+31 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+32 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+33 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+34 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+35 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+36 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+37 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+38 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+39 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+40 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+41 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+42 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+43 │                                                                                                  │
+     focus on background: "│"
+     on background: "                                                                                                  "
+     focus on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the high-contrast-dark theme, every colour a token of the theme 1`] = `
+"high-contrast-dark (dark)
+  background #000000
+  surface #1c1c1c
+  border #a6a6a6
+  text #ffffff
+  mutedText #c4c4c4
+  accent #4fc3ff
+  focus #ff8cf5
+  selection #00335e
+  statusBacklog #bdbdbd
+  statusUnstarted #7ab8ff
+  statusStarted #ffd33d
+  statusComplete #5eea8a
+  error #ff7070
+  warning #ffa64d
+  success #5eea8a
+  syntaxKeyword #ff8cf5
+  syntaxString #5eea8a
+  syntaxEscape #ffd33d
+  syntaxComment #c4c4c4
+  syntaxNumber #ffa64d
+  syntaxFunction #4fc3ff
+  syntaxType #7ab8ff
+  syntaxProperty #9ee6ff
+  syntaxOperator #ff8cf5
+  syntaxPunctuation #e0e0e0
+  syntaxHeading #4fc3ff
+  syntaxLink #7ab8ff
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus|syntaxKeyword|syntaxOperator on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus|syntaxKeyword|syntaxOperator on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Progress"
+     on background: "                                                                                          "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 3 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusComplete|success|syntaxString on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done                                                              "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 5 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket list"
+     on background: "                                                                                       "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 7 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusComplete|success|syntaxString on background: "●"
+     on background: " "
+     mutedText|syntaxComment on background: "#1"
+     text on background: " Set up project store"
+     mutedText|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusStarted|syntaxEscape on background: "◐"
+     on background: " "
+     mutedText|syntaxComment on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusUnstarted|syntaxType|syntaxLink on background: "○"
+     on background: " "
+     mutedText|syntaxComment on background: "#3"
+     text on background: " Check page links                                                                             "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+11 │and 1 more                                                                                        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+12 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+13 │Ticket table                                                                                      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Ticket table"
+     on background: "                                                                                      "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+14 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|syntaxFunction|syntaxHeading on background: "Status ↑"
+     on background: "      "
+     mutedText|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     statusBacklog on background: "◌ Backlog"
+     text on background: "     cli                     linus      "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  3"
+     text on background: " Check page links                             "
+     statusUnstarted|syntaxType|syntaxLink on background: "○ To do"
+     text on background: "       docs                               "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted|syntaxEscape on background: "◐ In progress"
+     text on background: " docs, tui               grace      "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success|syntaxString on background: "● Done"
+     text on background: "        storage                 ada        "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+21 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+22 │Empty                                                                                             │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|syntaxFunction|syntaxHeading on background: "Empty"
+     on background: "                                                                                             "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+23 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+24 │No tickets                                                                                        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+25 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+26 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+27 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+28 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+29 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+30 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+31 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+32 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+33 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+34 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+35 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+36 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+37 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+38 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+39 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+40 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+41 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+42 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+43 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the high-contrast-light theme, every colour a token of the theme 1`] = `
+"high-contrast-light (light)
+  background #ffffff
+  surface #ebebeb
+  border #595959
+  text #000000
+  mutedText #4d4d4d
+  accent #0050b3
+  focus #8a00b8
+  selection #c4ddff
+  statusBacklog #575757
+  statusUnstarted #0050b3
+  statusStarted #7a5200
+  statusComplete #0f6b26
+  error #b00020
+  warning #a33f00
+  success #0f6b26
+  syntaxKeyword #8a00b8
+  syntaxString #0f6b26
+  syntaxEscape #a33f00
+  syntaxComment #4d4d4d
+  syntaxNumber #7a5200
+  syntaxFunction #0050b3
+  syntaxType #6b3a00
+  syntaxProperty #005f6b
+  syntaxOperator #8a00b8
+  syntaxPunctuation #333333
+  syntaxHeading #0050b3
+  syntaxLink #0050b3
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus|syntaxKeyword|syntaxOperator on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus|syntaxKeyword|syntaxOperator on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "Progress"
+     on background: "                                                                                          "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 3 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusComplete|success|syntaxString on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 5 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "Ticket list"
+     on background: "                                                                                       "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 7 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusComplete|success|syntaxString on background: "●"
+     on background: " "
+     mutedText|syntaxComment on background: "#1"
+     text on background: " Set up project store"
+     mutedText|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     statusStarted|syntaxNumber on background: "◐"
+     on background: " "
+     mutedText|syntaxComment on background: "#2"
+     text on background: " Draw ticket blocks in pages"
+     mutedText|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "○"
+     on background: " "
+     mutedText|syntaxComment on background: "#3"
+     text on background: " Check page links"
+     on background: "                                                                             "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+11 │and 1 more                                                                                        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+12 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+13 │Ticket table                                                                                      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "Ticket table"
+     on background: "                                                                                      "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+14 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "Status ↑"
+     on background: "      "
+     mutedText|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  4"
+     text on background: " Ship compiled binaries                       "
+     statusBacklog on background: "◌ Backlog"
+     text on background: "     cli                     linus     "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  3"
+     text on background: " Check page links                             "
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "○ To do"
+     text on background: "       docs                              "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  2"
+     text on background: " Draw ticket blocks in pages                  "
+     statusStarted|syntaxNumber on background: "◐ In progress"
+     text on background: " docs, tui               grace     "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "  1"
+     text on background: " Set up project store                         "
+     statusComplete|success|syntaxString on background: "● Done"
+     text on background: "        storage                 ada       "
+     on background: " "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+21 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+22 │Empty                                                                                             │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on background: "Empty"
+     on background: "                                                                                             "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+23 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+24 │No tickets                                                                                        │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     mutedText|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+25 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+26 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+27 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+28 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+29 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+30 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+31 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+32 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+33 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+34 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+35 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+36 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+37 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+38 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+39 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+40 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+41 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+42 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+43 │                                                                                                  │
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxKeyword|syntaxOperator on background: "│"
+44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+     focus|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+     on background: " ""
+`;
+
+exports[`the gallery's ticket blocks page in the monokai theme, every colour a token of the theme 1`] = `
+"monokai (dark)
+  background #272822
+  surface #3e3d32
+  border #75715e
+  text #f8f8f2
+  mutedText #98947f
+  accent #66d9ef
+  focus #ae81ff
+  selection #49483e
+  statusBacklog #98947f
+  statusUnstarted #66d9ef
+  statusStarted #e6db74
+  statusComplete #a6e22e
+  error #fa5792
+  warning #fd971f
+  success #a6e22e
+  syntaxKeyword #fa5792
+  syntaxString #e6db74
+  syntaxEscape #ae81ff
+  syntaxComment #98947f
+  syntaxNumber #ae81ff
+  syntaxFunction #a6e22e
+  syntaxType #66d9ef
+  syntaxProperty #fd971f
+  syntaxOperator #fa5792
+  syntaxPunctuation #f8f8f2
+  syntaxHeading #fd971f
+  syntaxLink #66d9ef
+ 0 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+     focus|syntaxEscape|syntaxNumber on background: "┌──────────────────────────────────────────────────────────────────────────────────────────────────┐"
+ 1 │Ticket blocks: p shows the widgets                                                                │
+     focus|syntaxEscape|syntaxNumber on background: "│Ticket blocks: p shows the widgets                                                                │"
+ 2 │Progress                                                                                          │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "Progress"
+     on background: "                                                                                          "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 3 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 4 │██████░░░░░░░░░░░░░░░░░░ 1 of 4 done                                                              │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     statusComplete|success|syntaxFunction on background: "██████"
+     border on background: "░░░░░░░░░░░░░░░░░░"
+     text|syntaxPunctuation on background: " 1 of 4 done"
+     on background: "                                                              "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 5 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 6 │Ticket list                                                                                       │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "Ticket list"
+     on background: "                                                                                       "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 7 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 8 │● #1 Set up project store @ada                                                                    │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     statusComplete|success|syntaxFunction on background: "●"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#1"
+     text|syntaxPunctuation on background: " Set up project store"
+     mutedText|statusBacklog|syntaxComment on background: " @ada"
+     on background: "                                                                    "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+ 9 │◐ #2 Draw ticket blocks in pages @grace                                                           │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     statusStarted|syntaxString on background: "◐"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages"
+     mutedText|statusBacklog|syntaxComment on background: " @grace"
+     on background: "                                                           "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+10 │○ #3 Check page links                                                                             │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "○"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "#3"
+     text|syntaxPunctuation on background: " Check page links"
+     on background: "                                                                             "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+11 │and 1 more                                                                                        │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "and 1 more"
+     on background: "                                                                                        "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+12 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+13 │Ticket table                                                                                      │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "Ticket table"
+     on background: "                                                                                      "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+14 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+15 │  # Title                                        Status ↑      Tags                    Assignee   │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  #"
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Title                                       "
+     on background: " "
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "Status ↑"
+     on background: "      "
+     mutedText|statusBacklog|syntaxComment on background: "Tags                   "
+     on background: " "
+     mutedText|statusBacklog|syntaxComment on background: "Assignee  "
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+16 │───────────────────────────────────────────────────────────────────────────────────────────────── │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     border on background: "─────────────────────────────────────────────────────────────────────────────────────────────────"
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+17 │  4 Ship compiled binaries                       ◌ Backlog     cli                     linus      │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  4"
+     text|syntaxPunctuation on background: " Ship compiled binaries                       "
+     mutedText|statusBacklog|syntaxComment on background: "◌ Backlog"
+     text|syntaxPunctuation on background: "     cli                     linus     "
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+18 │  3 Check page links                             ○ To do       docs                               │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  3"
+     text|syntaxPunctuation on background: " Check page links                             "
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "○ To do"
+     text|syntaxPunctuation on background: "       docs                              "
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+19 │  2 Draw ticket blocks in pages                  ◐ In progress docs, tui               grace      │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  2"
+     text|syntaxPunctuation on background: " Draw ticket blocks in pages                  "
+     statusStarted|syntaxString on background: "◐ In progress"
+     text|syntaxPunctuation on background: " docs, tui               grace     "
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+20 │  1 Set up project store                         ● Done        storage                 ada        │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "  1"
+     text|syntaxPunctuation on background: " Set up project store                         "
+     statusComplete|success|syntaxFunction on background: "● Done"
+     text|syntaxPunctuation on background: "        storage                 ada       "
+     on background: " "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+21 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+22 │Empty                                                                                             │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     accent|statusUnstarted|syntaxType|syntaxLink on background: "Empty"
+     on background: "                                                                                             "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+23 │                                                                                                  │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
+     focus|syntaxEscape|syntaxNumber on background: "│"
+24 │No tickets                                                                                        │
+     focus|syntaxEscape|syntaxNumber on background: "│"
+     mutedText|statusBacklog|syntaxComment on background: "No tickets"
+     on background: "                                                                                        "
      focus|syntaxEscape|syntaxNumber on background: "│"
 25 │                                                                                                  │
      focus|syntaxEscape|syntaxNumber on background: "│"

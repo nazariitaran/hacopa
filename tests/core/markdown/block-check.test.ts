@@ -35,6 +35,12 @@ const EVERY_BLOCK = [
   "",
   "::: callout tone=danger Careful",
   ":::",
+  "",
+  '::ticket-list status="To do" category=unstarted tag=docs assignee="Ada L" limit=5',
+  "",
+  "::ticket-table columns=id,title,status,tags,assignee,updated sort=status desc=yes limit=10",
+  "",
+  "::progress category=started tag=tui",
 ].join("\n");
 
 describe("the block specs' check", () => {
@@ -96,5 +102,15 @@ describe("the block specs' check", () => {
       { line: 2, rule: "bad-value" },
       { line: 3, rule: "misplaced-block" },
     ]);
+  });
+
+  test("ticket blocks refuse unknown attributes and bad values", () => {
+    expect(rules("::ticket-list limit=0")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::ticket-list limit=abc")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::ticket-list category=nope")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::ticket-table columns=id,nope")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::ticket-table sort=rank")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::ticket-table desc=maybe")).toEqual([{ line: 1, rule: "bad-value" }]);
+    expect(rules("::progress limit=5")).toEqual([{ line: 1, rule: "unknown-attribute" }]);
   });
 });
