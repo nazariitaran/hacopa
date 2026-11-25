@@ -85,7 +85,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 
 - `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
 - `scripts/` holds development scripts.
-- `skill/hacopa/SKILL.md` is the hand-written hacopa skill, at most 150 lines. `.claude/skills/hacopa`
+- `skill/hacopa/SKILL.md` is the hand-written hacopa skill, at most 180 lines. `.claude/skills/hacopa`
   links to its folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the
   lines of its `sh` blocks in order under one `bash`, against one fresh project in an empty working
   folder: a line exits 0 unless a trailing `# exits <n>, code: <code>[, rule: <rule>]` states

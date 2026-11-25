@@ -53,13 +53,13 @@ describe("the JSON contract", () => {
       ),
     );
     const shownResult = await run(["ticket", "show", "1", "--json"], place);
-    expect(stable(ok(shownResult))).toEqual(stable(created));
+    expect(stable(ok(shownResult))).toEqual({ ...(stable(created) as object), commentCount: 0 });
     const shown = shownResult.stdout;
     // The exact line, so field order and encoding are part of the contract too.
     expect(
       shown.replace(ISO, "<time>").replace(/"etag":"[A-Za-z0-9]{6}"/, '"etag":"<etag>"'),
     ).toMatchInlineSnapshot(`
-      "{"id":1,"title":"First","description":"Body\\nline 2","status":"To do","category":"unstarted","tags":["cli"],"assignee":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>"}
+      "{"id":1,"title":"First","description":"Body\\nline 2","status":"To do","category":"unstarted","tags":["cli"],"assignee":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>","commentCount":0}
       "
     `);
     expect(stable(ok(await run(["ticket", "list", "--json"], place)))).toMatchInlineSnapshot(`
@@ -344,7 +344,10 @@ describe("status, dependencies and moves", () => {
       }
     `);
     expect(updated.etag).not.toBe(before.etag);
-    expect(ok(await run(["ticket", "show", "1", "--json"], place))).toEqual(updated);
+    expect(ok(await run(["ticket", "show", "1", "--json"], place))).toEqual({
+      ...updated,
+      commentCount: 0,
+    });
     const removed = ok(
       await run(
         ["ticket", "update", "1", "--remove-dep", "2", "--remove-dep", "9", "--json"],
@@ -381,8 +384,10 @@ describe("status, dependencies and moves", () => {
   test("move 3 --before 1, --after, --top and --bottom", async () => {
     const place = await threeTickets();
     const before = ok(await run(["ticket", "show", "3", "--json"], place));
-    const moved = ok(await run(["ticket", "move", "3", "--before", "1", "--json"], place));
-    expect(moved).toEqual(before);
+    const moved = ok(
+      await run(["ticket", "move", "3", "--before", "1", "--json"], place),
+    ) as object;
+    expect(before).toEqual({ ...moved, commentCount: 0 });
     expect(stable(moved)).toMatchInlineSnapshot(`
       {
         "assignee": null,

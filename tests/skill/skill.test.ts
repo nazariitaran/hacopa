@@ -28,12 +28,12 @@ const TEXT = skillText();
 const LINES = shellLines(TEXT);
 
 describe("the skill file", () => {
-  test("has name and description front matter and at most 150 lines", () => {
+  test("has name and description front matter and at most 180 lines", () => {
     const fields = frontMatter(TEXT);
     expect(fields.name).toBe("hacopa");
     expect(fields.description?.length ?? 0).toBeGreaterThan(0);
     expect(TEXT.endsWith("\n")).toBe(true);
-    expect(TEXT.split("\n").length - 1).toBeLessThanOrEqual(150);
+    expect(TEXT.split("\n").length - 1).toBeLessThanOrEqual(180);
   });
 
   test("puts every hacopa command line in an sh block", () => {

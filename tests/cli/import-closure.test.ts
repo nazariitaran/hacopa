@@ -40,9 +40,9 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
 const parserModules = (modules: string[]) =>
   modules.filter((path) => path.startsWith(PARSER) && !path.endsWith("/syntax.md"));
 
-/** OpenTUI, whose Tree-sitter client is in its core, web-tree-sitter, and hacopa's highlighter. */
+/** OpenTUI, React, web-tree-sitter, and hacopa's highlighter must never load in the CLI. */
 const HIGHLIGHTING =
-  /\/node_modules\/(@opentui|web-tree-sitter)\/|\/src\/tui\/(highlighting\.ts|widgets\/markdown\/highlighter)/;
+  /\/node_modules\/(@opentui|react|web-tree-sitter)\/|\/src\/tui\/(highlighting\.ts|widgets\/markdown\/highlighter)/;
 const highlightingModules = (modules: string[]) =>
   modules.filter((path) => HIGHLIGHTING.test(path));
 
@@ -100,6 +100,69 @@ describe("the CLI does not load the markdown parser", () => {
     expect(modules).toContain(join(REPO, "src/cli/page-check.ts"));
     expect(parserModules(modules)).toContain(join(PARSER, "segments.ts"));
     expect(highlightingModules(modules)).toEqual([]);
+  });
+
+  test("comment commands: only comment create (and page update with threads) loads the parser", async () => {
+    await loadedModules([
+      MAIN,
+      "page",
+      "create",
+      "Commented",
+      "--body",
+      "# Guide\n\nCheck the config.\n",
+      "--project",
+      fixture.name,
+    ]);
+
+    const created = await loadedModules([
+      MAIN,
+      "comment",
+      "create",
+      "Commented",
+      "--quote",
+      "Check the config.",
+      "--body",
+      "Clarify this.",
+      "--project",
+      fixture.name,
+    ]);
+    expect(created).toContain(join(REPO, "src/cli/comments.ts"));
+    expect(parserModules(created)).toContain(join(PARSER, "segments.ts"));
+    expect(parserModules(created)).toContain(join(PARSER, "anchors.ts"));
+    expect(highlightingModules(created)).toEqual([]);
+
+    const updatedWithThread = await loadedModules([
+      MAIN,
+      "page",
+      "update",
+      "Commented",
+      "--body",
+      "# Guide\n\nPlease check the config.\n",
+      "--project",
+      fixture.name,
+    ]);
+    expect(updatedWithThread).toContain(join(REPO, "src/cli/pages.ts"));
+    expect(parserModules(updatedWithThread)).toContain(join(PARSER, "segments.ts"));
+    expect(parserModules(updatedWithThread)).toContain(join(PARSER, "anchors.ts"));
+    expect(highlightingModules(updatedWithThread)).toEqual([]);
+
+    for (const line of [
+      ["comment", "list"],
+      ["comment", "list", "--page", "Commented"],
+      ["comment", "show", "1"],
+      ["comment", "reply", "1", "--body", "Done."],
+      ["comment", "resolve", "1"],
+      ["comment", "reopen", "1"],
+      ["comment", "delete", "1"],
+      ["ticket", "comment", "add", "1", "--body", "Looks good."],
+      ["ticket", "comment", "list", "1"],
+      ["ticket", "comment", "delete", "1"],
+    ]) {
+      const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
+      expect(modules).toContain(join(REPO, "src/cli/comments.ts"));
+      expect(parserModules(modules)).toEqual([]);
+      expect(highlightingModules(modules)).toEqual([]);
+    }
   });
 });
 

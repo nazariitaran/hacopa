@@ -63,8 +63,8 @@ function listed(values: readonly (string | number)[]): string {
 }
 
 /** The fields one per line, then the description as written. */
-export function ticketText(ticket: TicketRecord): string {
-  const fields = [
+export function ticketText(ticket: TicketRecord, commentCount?: number): string {
+  const lines = [
     `ticket ${ticket.id}: ${ticket.title}`,
     `status    ${ticket.status} (${ticket.category})`,
     `tags      ${listed(ticket.tags)}`,
@@ -73,7 +73,11 @@ export function ticketText(ticket: TicketRecord): string {
     `created   ${ticket.created}`,
     `updated   ${ticket.updated}`,
     `etag      ${ticket.etag}`,
-  ].join("\n");
+  ];
+  if (commentCount !== undefined && commentCount > 0) {
+    lines.push(`comments  ${commentCount}`);
+  }
+  const fields = lines.join("\n");
   return ticket.description === null ? fields : `${fields}\n\n${ticket.description}`;
 }
 
@@ -131,7 +135,12 @@ export async function ticketCreate(call: Call): Promise<CommandOutput> {
 }
 
 export async function ticketShow(call: Call): Promise<CommandOutput> {
-  return shown(await getTicket(call.resolvedProject(), ticketId(call, "ticket show")));
+  const project = call.resolvedProject();
+  const id = ticketId(call, "ticket show");
+  const ticket = await getTicket(project, id);
+  const { countTicketComments } = await import("../service/comments.ts");
+  const commentCount = await countTicketComments(project, id);
+  return { value: { ...ticket, commentCount }, text: ticketText(ticket, commentCount) };
 }
 
 export async function ticketList(call: Call): Promise<CommandOutput> {

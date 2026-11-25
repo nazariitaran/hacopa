@@ -132,6 +132,24 @@ hacopa page delete Setup --json
 hacopa folder delete linux --json
 ```
 
+## Comments
+
+Page comments are quote-anchored, resolvable threads; ticket comments are a chronological stream. `--body -` reads stdin; `--author` defaults to user setting `name` (`null` if unset).
+
+```sh
+printf '# Guide\n\nCheck the config.\n' | hacopa page create Guide --body - --json
+printf 'Clarify the path.' | hacopa comment create Guide --quote "Check the config." --body - --author ada --json
+hacopa comment list --page Guide --json
+hacopa comment show 1 --json
+printf 'Updated.' | hacopa comment reply 1 --body - --json
+hacopa comment resolve 1 --json
+hacopa comment reopen 1 --json
+hacopa comment delete 1 --json
+printf 'Needs tests.' | hacopa ticket comment add 1 --body - --author ada --json
+hacopa ticket comment list 1 --json
+hacopa ticket comment delete 1 --json
+```
+
 ## Errors
 
 Exit codes: 0 success, 1 error, 2 usage. Branch on `code`, never on the message. On failure stdout

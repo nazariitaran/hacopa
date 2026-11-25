@@ -94,6 +94,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   again; the bench fails only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets are the user's to change.
-- The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check` loads it,
-  with `import()`. `tests/cli/import-closure.test.ts` records the modules each listed call loads and
-  fails when any other command loads a parser module.
+- The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `comment
+  create` (and `page update` on a page that already has threads) load it, with `import()`.
+  `tests/cli/import-closure.test.ts` records the modules each listed call loads and fails when any
+  other command loads a parser module.

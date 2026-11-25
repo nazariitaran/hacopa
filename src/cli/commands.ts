@@ -12,6 +12,14 @@ const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 
 const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
 const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
+const THREAD_ARG: ArgSpec = { name: "id", summary: "the thread's id" };
+
+const AUTHOR_FLAG: FlagSpec = {
+  name: "author",
+  kind: "string",
+  value: "name",
+  summary: "who wrote the comment; defaults to user setting name",
+};
 
 const FOLDER_FLAG: FlagSpec = {
   name: "folder",
@@ -174,6 +182,37 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
     check: async (line) => (await import("./tickets.ts")).checkTicketMove(line),
     run: async (call) => (await import("./tickets.ts")).ticketMove(call),
+  },
+  {
+    name: "ticket comment list",
+    summary: "list the comments on a ticket, oldest first",
+    needsProject: true,
+    args: [{ name: "ticket-id", summary: "the ticket's id" }],
+    check: async (line) =>
+      (await import("./comments.ts")).checkTicketCommentTicketId(line, "ticket comment list"),
+    run: async (call) => (await import("./comments.ts")).ticketCommentList(call),
+  },
+  {
+    name: "ticket comment add",
+    summary: "add a comment to a ticket",
+    needsProject: true,
+    args: [{ name: "ticket-id", summary: "the ticket's id" }],
+    flags: [
+      { name: "body", kind: "string", summary: "the comment body", body: true, required: true },
+      AUTHOR_FLAG,
+    ],
+    check: async (line) =>
+      (await import("./comments.ts")).checkTicketCommentTicketId(line, "ticket comment add"),
+    run: async (call) => (await import("./comments.ts")).ticketCommentAdd(call),
+  },
+  {
+    name: "ticket comment delete",
+    summary: "delete a ticket comment",
+    needsProject: true,
+    args: [{ name: "comment-id", summary: "the comment's id" }],
+    check: async (line) =>
+      (await import("./comments.ts")).checkTicketCommentId(line, "ticket comment delete"),
+    run: async (call) => (await import("./comments.ts")).ticketCommentDelete(call),
   },
   {
     name: "status list",
@@ -404,6 +443,90 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [FOLDER_ARG],
     run: async (call) => (await import("./folders.ts")).folderDelete(call),
+  },
+  {
+    name: "comment list",
+    summary: "list page comment threads, open by default",
+    needsProject: true,
+    flags: [
+      { name: "page", kind: "string", value: "name", summary: "keep threads on this page" },
+      {
+        name: "status",
+        kind: "string",
+        value: "status",
+        summary: "open, resolved or all; open by default",
+      },
+    ],
+    run: async (call) => (await import("./comments.ts")).commentList(call),
+  },
+  {
+    name: "comment show",
+    summary: "show a page comment thread and its replies",
+    needsProject: true,
+    args: [THREAD_ARG],
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment show"),
+    run: async (call) => (await import("./comments.ts")).commentShow(call),
+  },
+  {
+    name: "comment create",
+    summary: "start a quote-anchored comment thread on a page",
+    needsProject: true,
+    args: [{ name: "page", summary: "the page's name" }],
+    flags: [
+      {
+        name: "quote",
+        kind: "string",
+        value: "text",
+        summary: "the drawn text to anchor to",
+        required: true,
+      },
+      {
+        name: "occurrence",
+        kind: "string",
+        value: "n",
+        summary: "which occurrence of the quote to pick, 1-based",
+      },
+      { name: "body", kind: "string", summary: "the comment body", body: true, required: true },
+      AUTHOR_FLAG,
+    ],
+    check: async (line) => (await import("./comments.ts")).checkCommentCreate(line),
+    run: async (call) => (await import("./comments.ts")).commentCreate(call),
+  },
+  {
+    name: "comment reply",
+    summary: "add a reply to a page comment thread",
+    needsProject: true,
+    args: [THREAD_ARG],
+    flags: [
+      { name: "body", kind: "string", summary: "the reply body", body: true, required: true },
+      AUTHOR_FLAG,
+    ],
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment reply"),
+    run: async (call) => (await import("./comments.ts")).commentReply(call),
+  },
+  {
+    name: "comment resolve",
+    summary: "mark a page comment thread resolved",
+    needsProject: true,
+    args: [THREAD_ARG],
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment resolve"),
+    run: async (call) => (await import("./comments.ts")).commentResolve(call),
+  },
+  {
+    name: "comment reopen",
+    summary: "reopen a resolved page comment thread",
+    needsProject: true,
+    args: [THREAD_ARG],
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment reopen"),
+    run: async (call) => (await import("./comments.ts")).commentReopen(call),
+  },
+  {
+    name: "comment delete",
+    summary: "delete a page comment thread and its replies",
+    needsProject: true,
+    args: [THREAD_ARG],
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment delete"),
+    run: async (call) => (await import("./comments.ts")).commentDelete(call),
   },
   {
     name: "settings list",
