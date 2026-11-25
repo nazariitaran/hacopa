@@ -69,6 +69,7 @@ export function ticketText(ticket: TicketRecord, commentCount?: number): string 
     `status    ${ticket.status} (${ticket.category})`,
     `tags      ${listed(ticket.tags)}`,
     `assignee  ${ticket.assignee ?? "-"}`,
+    `milestone ${ticket.milestone ?? "-"}`,
     `depends   ${listed(ticket.dependsOn)}`,
     `created   ${ticket.created}`,
     `updated   ${ticket.updated}`,
@@ -81,7 +82,7 @@ export function ticketText(ticket: TicketRecord, commentCount?: number): string 
   return ticket.description === null ? fields : `${fields}\n\n${ticket.description}`;
 }
 
-/** One line per ticket: id, status, title, then tags and assignee when it has them. */
+/** One line per ticket: id, status, title, then tags, assignee and milestone when it has them. */
 export function ticketListText(tickets: readonly TicketRecord[]): string {
   if (tickets.length === 0) return "no tickets";
   let idWidth = 0;
@@ -95,6 +96,7 @@ export function ticketListText(tickets: readonly TicketRecord[]): string {
       const parts = [String(t.id).padStart(idWidth), t.status.padEnd(statusWidth), t.title];
       if (t.tags.length > 0) parts.push(`[${t.tags.join(", ")}]`);
       if (t.assignee !== null) parts.push(`@${t.assignee}`);
+      if (t.milestone !== null) parts.push(`(${t.milestone})`);
       return parts.join("  ");
     })
     .join("\n");
@@ -121,6 +123,7 @@ function newTicket(line: CallLine): NewTicket {
       description: line.string("description"),
       status: line.string("status"),
       assignee: line.string("assignee"),
+      milestone: line.string("milestone"),
       dependsOn: dependsOnFlag(line, "ticket create"),
     }),
   };
@@ -149,6 +152,7 @@ export async function ticketList(call: Call): Promise<CommandOutput> {
     category: call.string("category"),
     tag: call.string("tag"),
     assignee: call.string("assignee"),
+    milestone: call.string("milestone"),
   });
   const tickets = await listTickets(call.resolvedProject(), filter);
   return { value: tickets, text: ticketListText(tickets) };
@@ -166,6 +170,7 @@ const UPDATE_FIELDS = [
   "--add-tag",
   "--remove-tag",
   "--assignee",
+  "--milestone",
   "--depends-on",
   "--add-dep",
   "--remove-dep",
@@ -180,6 +185,7 @@ function updateChange(line: CallLine): TicketChange {
     description: line.string("description"),
     status: line.string("status"),
     assignee: line.string("assignee"),
+    milestone: line.string("milestone"),
     addTags: addTags.length === 0 ? undefined : addTags,
     removeTags: removeTags.length === 0 ? undefined : removeTags,
     dependsOn: dependsOnFlag(line, command),

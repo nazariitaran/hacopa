@@ -29,6 +29,8 @@ export interface TicketFixtureOptions {
   readonly seed?: number;
   /** How many dependencies to add, each from a ticket to one with a lower id, so none is a cycle. */
   readonly dependencies?: number;
+  /** How many milestones to make (none by default); every ticket is then in one of them. */
+  readonly milestones?: number;
 }
 
 export interface TicketFixture {
@@ -72,8 +74,9 @@ export function generator(seed: number): () => number {
 
 /**
  * Creates a registered project with `tickets` tickets (4,000 by default) spread over every status,
- * some with tags, an assignee or a description, ranked in a shuffled order, and `dependencies`
- * dependencies (none by default).
+ * some with tags, an assignee or a description, ranked in a shuffled order, `dependencies`
+ * dependencies (none by default), and the tickets spread over `milestones` milestones (none by
+ * default).
  */
 export async function buildTicketFixture(options: TicketFixtureOptions): Promise<TicketFixture> {
   const env = { HACOPA_HOME: options.home };
@@ -82,6 +85,7 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
   const count = options.tickets ?? 4000;
   const random = generator(options.seed ?? 1);
   const wanted = options.dependencies ?? 0;
+  const milestones = options.milestones ?? 0;
   if (wanted > (count * (count - 1)) / 2) {
     throw new Error(`${count} tickets cannot hold ${wanted} dependencies, each to a lower id`);
   }
@@ -104,9 +108,19 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
   try {
     writeTransaction(db, () => {
       const statuses = readStatuses(db);
+      const milestone = db.query<{ id: number }, [string, number]>(
+        "INSERT INTO milestone (name, position) VALUES (?, ?) RETURNING id",
+      );
+      const milestoneIds: number[] = [];
+      for (let n = 0; n < milestones; n++) {
+        const row = milestone.get(`Milestone ${n + 1}`, n);
+        if (row === null) throw new Error("a fixture milestone was not inserted");
+        milestoneIds.push(row.id);
+      }
       const insert = db.query(
-        `INSERT INTO ticket (title, description, status_id, assignee, rank, created, updated, etag)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ticket
+           (title, description, status_id, assignee, milestone_id, rank, created, updated, etag)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (let n = 0; n < count; n++) {
         // The assignee repeats every four tickets; the shift keeps the status from following it.
@@ -118,6 +132,7 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
           n % 3 === 0 ? null : `Description of ticket ${n + 1}.\n\nA second paragraph.`,
           status.id,
           n % 4 === 3 ? null : (FIXTURE_ASSIGNEES[n % 4] ?? null),
+          milestoneIds[n % milestones] ?? null,
           ranks[slots[n] ?? 0] ?? "",
           created,
           created + (n % 7) * 3_600_000,

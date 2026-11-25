@@ -626,6 +626,7 @@ describe("human-readable output", () => {
       status    To do (unstarted)
       tags      -
       assignee  -
+      milestone -
       depends   -
       created   <time>
       updated   <time>

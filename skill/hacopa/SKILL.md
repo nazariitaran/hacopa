@@ -94,6 +94,15 @@ hacopa tag list --json
 hacopa tag rename docs documentation --json
 hacopa tag rename cli documentation --json      # exits 1, code: name-taken
 hacopa tag delete documentation --json
+hacopa milestone create "Milestone 1" --date 2027-03-31 --json
+hacopa milestone create Later --json
+hacopa milestone move Later --before "Milestone 1" --json
+hacopa ticket update 1 --milestone "milestone 1" --json
+hacopa milestone rename Later Someday --json
+hacopa milestone date "Milestone 1" "" --json
+hacopa milestone show "Milestone 1" --json
+hacopa milestone list --json
+hacopa milestone delete Someday --json
 hacopa ticket delete 2 --json
 hacopa settings list --json
 hacopa settings get startupPage --json

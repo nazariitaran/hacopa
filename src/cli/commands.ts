@@ -9,6 +9,7 @@ const DEPENDS_ON_FLAG: FlagSpec = {
 
 const STATUS_ARG: ArgSpec = { name: "name", summary: "the status's name" };
 const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
+const MILESTONE_ARG: ArgSpec = { name: "name", summary: "the milestone's name" };
 
 const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
 const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
@@ -88,6 +89,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       { name: "status", kind: "string", value: "status", summary: "a status name" },
       { name: "tag", kind: "strings", value: "tag", summary: "a tag" },
       { name: "assignee", kind: "string", value: "assignee", summary: "who the ticket is for" },
+      { name: "milestone", kind: "string", value: "milestone", summary: "a milestone name" },
       DEPENDS_ON_FLAG,
     ],
     check: async (line) => (await import("./tickets.ts")).checkTicketCreate(line),
@@ -115,6 +117,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
       { name: "tag", kind: "string", value: "tag", summary: "a tag" },
       { name: "assignee", kind: "string", value: "assignee", summary: "an assignee" },
+      { name: "milestone", kind: "string", value: "milestone", summary: "a milestone name" },
     ],
     run: async (call) => (await import("./tickets.ts")).ticketList(call),
   },
@@ -139,6 +142,12 @@ export const COMMANDS: readonly CommandSpec[] = [
         kind: "string",
         value: "assignee",
         summary: 'the new assignee; "" clears it',
+      },
+      {
+        name: "milestone",
+        kind: "string",
+        value: "milestone",
+        summary: 'the new milestone; "" clears it',
       },
       {
         ...DEPENDS_ON_FLAG,
@@ -301,6 +310,70 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [TAG_ARG],
     run: async (call) => (await import("./tags.ts")).tagDelete(call),
+  },
+  {
+    name: "milestone list",
+    summary: "list the milestones in order, with their dates and ticket counts",
+    needsProject: true,
+    run: async (call) => (await import("./milestones.ts")).milestoneList(call),
+  },
+  {
+    name: "milestone show",
+    summary: "show a milestone with its date and ticket counts",
+    needsProject: true,
+    args: [MILESTONE_ARG],
+    run: async (call) => (await import("./milestones.ts")).milestoneShow(call),
+  },
+  {
+    name: "milestone create",
+    summary: "create a milestone at the end of the order",
+    needsProject: true,
+    args: [MILESTONE_ARG],
+    flags: [{ name: "date", kind: "string", value: "YYYY-MM-DD", summary: "its date" }],
+    run: async (call) => (await import("./milestones.ts")).milestoneCreate(call),
+  },
+  {
+    name: "milestone rename",
+    summary: "rename a milestone; its tickets keep it",
+    needsProject: true,
+    args: [MILESTONE_ARG, { name: "new name", summary: "its new name" }],
+    run: async (call) => (await import("./milestones.ts")).milestoneRename(call),
+  },
+  {
+    name: "milestone date",
+    summary: "set a milestone's date, or clear it",
+    needsProject: true,
+    args: [MILESTONE_ARG, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
+    run: async (call) => (await import("./milestones.ts")).milestoneDate(call),
+  },
+  {
+    name: "milestone move",
+    summary: "place a milestone before or after another",
+    needsProject: true,
+    args: [MILESTONE_ARG],
+    flags: [
+      {
+        name: "before",
+        kind: "string",
+        value: "name",
+        summary: "place it just before this milestone",
+      },
+      {
+        name: "after",
+        kind: "string",
+        value: "name",
+        summary: "place it just after this milestone",
+      },
+    ],
+    check: async (line) => (await import("./milestones.ts")).checkMilestoneMove(line),
+    run: async (call) => (await import("./milestones.ts")).milestoneMove(call),
+  },
+  {
+    name: "milestone delete",
+    summary: "delete a milestone; its tickets are left in none",
+    needsProject: true,
+    args: [MILESTONE_ARG],
+    run: async (call) => (await import("./milestones.ts")).milestoneDelete(call),
   },
   {
     name: "page list",

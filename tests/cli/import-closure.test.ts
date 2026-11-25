@@ -88,6 +88,28 @@ describe("the CLI does not load the markdown parser", () => {
     expect(highlightingModules(modules)).toEqual([]);
   });
 
+  // In order, each against the state the one before it left.
+  test.each<string[]>([
+    ["milestone", "create", "Alpha", "--date", "2027-01-01"],
+    ["milestone", "create", "Beta"],
+    ["milestone", "list"],
+    ["milestone", "show", "Alpha"],
+    ["milestone", "rename", "Alpha", "Launch"],
+    ["milestone", "date", "Launch", ""],
+    ["milestone", "move", "Beta", "--before", "Launch"],
+    ["ticket", "create", "--title", "Ship", "--milestone", "Launch"],
+    ["ticket", "update", "1", "--milestone", "Beta"],
+    ["ticket", "list", "--milestone", "Beta"],
+    ["ticket", "show", "1"],
+    ["milestone", "delete", "Beta"],
+  ])("hacopa %s %s", async (...line: string[]) => {
+    const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
+    const handler = line[0] === "milestone" ? "src/cli/milestones.ts" : "src/cli/tickets.ts";
+    expect(modules).toContain(join(REPO, handler));
+    expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
+  });
+
   test("hacopa syntax", async () => {
     const modules = await loadedModules([MAIN, "syntax"]);
     expect(modules).toContain(join(REPO, "src/cli/syntax.ts"));

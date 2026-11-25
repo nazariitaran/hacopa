@@ -20,6 +20,7 @@ if (!/^[1-9][0-9]*$/.test(roundsArgument)) {
 }
 const ROUNDS = Number(roundsArgument);
 const TICKETS = 4000;
+const MILESTONES = 20;
 const BENCH_PAGE_NAME = "Bench";
 const BENCH_PAGE_BYTES = 10_000;
 
@@ -157,7 +158,12 @@ function printGaps(budgets: readonly Budget[], stats: Map<Program, Stats>): Budg
 let failed: Budget[] = [];
 const started = performance.now();
 try {
-  const fixture = await buildTicketFixture({ home, tickets: TICKETS, dependencies: TICKETS / 2 });
+  const fixture = await buildTicketFixture({
+    home,
+    tickets: TICKETS,
+    dependencies: TICKETS / 2,
+    milestones: MILESTONES,
+  });
   const pageBody = benchPage(BENCH_PAGE_BYTES);
   const project = await openProject(
     { id: fixture.id, name: fixture.name, folders: [] },

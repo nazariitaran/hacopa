@@ -430,6 +430,145 @@ describe("status, dependencies and moves", () => {
       status    To do (unstarted)
       tags      -
       assignee  -
+      milestone -
+      depends   -
+      created   <time>
+      updated   <time>
+      etag      <etag>
+      "
+    `);
+  });
+});
+
+describe("milestones", () => {
+  async function withMilestones(): Promise<Place> {
+    const place = await newProject();
+    ok(await run(["milestone", "create", "Alpha", "--json"], place));
+    ok(await run(["milestone", "create", "Milestone 1: core", "--json"], place));
+    return place;
+  }
+
+  test("create, update and list name the milestone, ignoring case", async () => {
+    const place = await withMilestones();
+    const created = ok(
+      await run(["ticket", "create", "--title", "First", "--milestone", "ALPHA", "--json"], place),
+    );
+    expect(stable(created)).toMatchInlineSnapshot(`
+      {
+        "assignee": null,
+        "category": "unstarted",
+        "created": "<time>",
+        "dependsOn": [],
+        "description": null,
+        "etag": "<etag>",
+        "id": 1,
+        "milestone": "Alpha",
+        "status": "To do",
+        "tags": [],
+        "title": "First",
+        "updated": "<time>",
+      }
+    `);
+    ok(await run(["ticket", "create", "--title", "Second", "--json"], place));
+    const moved = ok(
+      await run(["ticket", "update", "2", "--milestone", "milestone 1: CORE", "--json"], place),
+    );
+    expect(moved).toMatchObject({ id: 2, milestone: "Milestone 1: core" });
+    const shown = ok(await run(["ticket", "show", "2", "--json"], place));
+    expect(shown).toMatchObject({ milestone: "Milestone 1: core" });
+    const ids = async (...flags: string[]) =>
+      (ok(await run(["ticket", "list", "--json", ...flags], place)) as { id: number }[]).map(
+        (t) => t.id,
+      );
+    expect(await ids("--milestone", "alpha")).toEqual([1]);
+    expect(await ids("--milestone", "Milestone 1: Core", "--status", "to do")).toEqual([2]);
+    ok(await run(["milestone", "create", "Empty", "--json"], place));
+    expect(await ids("--milestone", "empty")).toEqual([]);
+  });
+
+  test("an empty --milestone clears it on update and is none on create", async () => {
+    const place = await withMilestones();
+    const none = ok(
+      await run(["ticket", "create", "--title", "T", "--milestone", "", "--json"], place),
+    );
+    expect(none).toMatchObject({ milestone: null });
+    const set = ok(await run(["ticket", "update", "1", "--milestone", "Alpha", "--json"], place));
+    expect(set).toMatchObject({ milestone: "Alpha" });
+    const cleared = ok(await run(["ticket", "update", "1", "--milestone", "", "--json"], place));
+    expect(cleared).toMatchObject({ milestone: null, title: "T" });
+    expect((cleared as { etag: string }).etag).not.toBe((set as { etag: string }).etag);
+  });
+
+  test("an unknown milestone lists the milestones in details", async () => {
+    const place = await withMilestones();
+    const result = await run(
+      ["ticket", "create", "--title", "T", "--milestone", "Beta", "--json"],
+      place,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(oneDocument(result.stderr)).toMatchInlineSnapshot(`
+      {
+        "error": {
+          "code": "validation",
+          "details": {
+            "milestones": [
+              "Alpha",
+              "Milestone 1: core",
+            ],
+            "name": "Beta",
+            "rule": "unknown-milestone",
+          },
+          "message": "no milestone is named "Beta"; the milestones: Alpha, Milestone 1: core",
+        },
+      }
+    `);
+  });
+
+  test("show and list text name the milestone", async () => {
+    const place = await withMilestones();
+    await run(
+      ["ticket", "create", "--title", "First", "--milestone", "alpha", "--tag", "cli"],
+      place,
+    );
+    await run(["ticket", "create", "--title", "Second", "--assignee", "ada"], place);
+    await run(
+      [
+        "ticket",
+        "create",
+        "--title",
+        "Third",
+        "--milestone",
+        "Milestone 1: core",
+        "--assignee",
+        "ada",
+      ],
+      place,
+    );
+    expect(stableText((await run(["ticket", "show", "1"], place)).stdout)).toMatchInlineSnapshot(`
+      "ticket 1: First
+      status    To do (unstarted)
+      tags      cli
+      assignee  -
+      milestone Alpha
+      depends   -
+      created   <time>
+      updated   <time>
+      etag      <etag>
+      "
+    `);
+    expect((await run(["ticket", "list"], place)).stdout).toMatchInlineSnapshot(`
+      "1  To do  First  [cli]  (Alpha)
+      2  To do  Second  @ada
+      3  To do  Third  @ada  (Milestone 1: core)
+      "
+    `);
+    const updated = await run(["ticket", "update", "1", "--milestone", ""], place);
+    expect(stableText(updated.stdout)).toMatchInlineSnapshot(`
+      "ticket 1: First
+      status    To do (unstarted)
+      tags      cli
+      assignee  -
+      milestone -
       depends   -
       created   <time>
       updated   <time>
@@ -452,6 +591,7 @@ describe("human-readable output", () => {
       status    To do (unstarted)
       tags      cli
       assignee  -
+      milestone -
       depends   -
       created   <time>
       updated   <time>
@@ -471,6 +611,7 @@ describe("human-readable output", () => {
       status    To do (unstarted)
       tags      a, b
       assignee  -
+      milestone -
       depends   1
       created   <time>
       updated   <time>
@@ -489,6 +630,7 @@ describe("human-readable output", () => {
       status    To do (unstarted)
       tags      -
       assignee  -
+      milestone -
       depends   1
       created   <time>
       updated   <time>
@@ -1011,6 +1153,67 @@ const ERROR_ROWS: readonly Row[] = [
     argv: (etag) => ["ticket", "update", "1", "--add-dep", "2", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
+
+  {
+    name: "create: --milestone with no value",
+    argv: () => ["ticket", "create", "--title", "T", "--milestone"],
+    code: "usage",
+    flag: "--milestone",
+  },
+  {
+    name: "update: --milestone given twice",
+    argv: () => ["ticket", "update", "1", "--milestone", "Alpha", "--milestone", ""],
+    code: "usage",
+    flag: "--milestone",
+  },
+  {
+    name: "create: unknown milestone",
+    argv: () => ["ticket", "create", "--title", "T", "--milestone", "Someday"],
+    code: "validation",
+    rule: "unknown-milestone",
+  },
+  {
+    name: "update: unknown milestone",
+    argv: () => ["ticket", "update", "1", "--milestone", "Someday"],
+    code: "validation",
+    rule: "unknown-milestone",
+  },
+  {
+    name: "list: unknown milestone",
+    argv: () => ["ticket", "list", "--milestone", "Someday"],
+    code: "validation",
+    rule: "unknown-milestone",
+  },
+  {
+    name: "list: empty milestone",
+    argv: () => ["ticket", "list", "--milestone", ""],
+    code: "validation",
+    rule: "unknown-milestone",
+  },
+  {
+    name: "update: no such ticket, with --milestone",
+    argv: () => ["ticket", "update", "99", "--milestone", "Alpha"],
+    code: "not-found",
+  },
+  {
+    name: "update: another etag, with --milestone",
+    argv: (etag) => ["ticket", "update", "1", "--milestone", "alpha", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "update: another etag, with an unknown milestone",
+    argv: (etag) => [
+      "ticket",
+      "update",
+      "1",
+      "--milestone",
+      "Someday",
+      "--if-etag",
+      otherEtag(etag),
+    ],
+    code: "validation",
+    rule: "unknown-milestone",
+  },
 ];
 
 describe("every error path", () => {
@@ -1020,6 +1223,7 @@ describe("every error path", () => {
 
   beforeAll(async () => {
     project = await newProject();
+    ok(await run(["milestone", "create", "Alpha", "--json"], project));
     ok(await run(["ticket", "create", "--title", "Kept", "--json"], project));
     ok(
       await run(["ticket", "create", "--title", "Second", "--depends-on", "1", "--json"], project),
@@ -1037,7 +1241,7 @@ describe("every error path", () => {
   test("leave the tickets as they were", async () => {
     const tickets = ok(await run(["ticket", "list", "--json"], project));
     expect(tickets).toMatchObject([
-      { id: 1, title: "Kept", status: "To do", dependsOn: [], etag },
+      { id: 1, title: "Kept", status: "To do", milestone: null, dependsOn: [], etag },
       { id: 2, title: "Second", dependsOn: [1] },
     ]);
   });
@@ -1097,6 +1301,9 @@ describe("ticket content", () => {
         ["ticket", "create", "--title", "T", "--status", "ZZMARKER"],
         ["ticket", "create", "--title", "T", "--depends-on", "ZZMARKER"],
         ["ticket", "update", id, "--status", "ZZMARKER"],
+        ["ticket", "create", "--title", "T", "--milestone", "ZZMARKER"],
+        ["ticket", "update", id, "--milestone", "ZZMARKER"],
+        ["ticket", "list", "--milestone", "ZZMARKER"],
         ["ticket", "update", id, "--depends-on", "ZZMARKER"],
         ["ticket", "update", id, "--add-dep", "ZZMARKER", "--remove-dep", "ZZMARKER"],
         ["ticket", "move", "ZZMARKER", "--before", "ZZMARKER"],

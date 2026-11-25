@@ -69,11 +69,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
   comes from `exitCodeOf`.
 - A malformed argument (an `<id>` that is not a positive whole number, for one) is `usage`, and the
-  message does not echo it. A status, tag, page or folder that a command addresses and that does
-  not exist is `not-found`; a status or folder named by a flag, and an unknown dependency or move
-  target, is `validation`. A page name or folder path no page or folder could have is one that does
-  not exist, not a rule broken; only a new name is checked against the name rules, in the spec's
-  `check`, so a bad one fails before the project opens or stdin is read.
+  message does not echo it. A status, tag, milestone, page or folder that a command addresses and
+  that does not exist is `not-found`; a status, milestone or folder named by a flag, and an unknown
+  dependency or move target, is `validation`. A page name or folder path no page or folder could
+  have is one that does not exist, not a rule broken; only a new name is checked against the name
+  rules, in the spec's `check`, so a bad one fails before the project opens or stdin is read.
 - Each command's JSON and human-readable output has an inline snapshot in its test file, and every
   error path is a row of that file's error table (`tests/cli/project-calls.ts` holds what they share).
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
@@ -85,13 +85,14 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 ## CLI startup budget
 
-- `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture holding a 10 KB
-  bench page: an empty script, a bare script that prints the tickets from plain SQL, a bare script
-  that checks the page from plain SQL with `core`, `hacopa --version`, `hacopa ticket list --json`,
-  `hacopa page show --json` and `hacopa page check --json`. `--version` must stay within 10 ms of
-  the empty script's median, `ticket list --json` within 20 ms of the bare list, `page check --json`
-  within 20 ms of the bare check and within 6 ms of `page show --json`. A missed budget is measured
-  again; the bench fails only when both runs miss.
+- `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture, its tickets spread
+  over 20 milestones, holding a 10 KB bench page: an empty script, a bare script that prints the
+  tickets from plain SQL, a bare script that checks the page from plain SQL with `core`,
+  `hacopa --version`, `hacopa ticket list --json`, `hacopa page show --json` and
+  `hacopa page check --json`. `--version` must stay within 10 ms of the empty script's median,
+  `ticket list --json` within 20 ms of the bare list, `page check --json` within 20 ms of the bare
+  check and within 6 ms of `page show --json`. A missed budget is measured again; the bench fails
+  only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets are the user's to change.
 - The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `comment
