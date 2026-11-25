@@ -72,7 +72,7 @@ async function editForm(loaded: LoadedApp, id: number) {
 
 describe("a new ticket", () => {
   test("every field typed is what `hacopa ticket show` prints, and the ticket is selected", async () => {
-    const loaded = await ticketsProject(spread(2, ["To do"]));
+    const loaded = await ticketsProject(spread(2, ["To do"]), [], ["Alpha", "Beta"]);
     const form = await mountForm(loaded, "board");
     const opened = await form.press("n");
     expect(topKind(loaded)).toBe("ticket-form");
@@ -86,6 +86,14 @@ describe("a new ticket", () => {
     await form.type("Safari only.");
     await form.tab();
     await form.enter();
+    await form.arrow("down");
+    await form.enter();
+    await form.tab();
+    const milestones = await form.enter();
+    expect(lineAfter(milestones, "Milestone", 2)).toContain("None");
+    expect(lineAfter(milestones, "Milestone", 3)).toContain("Alpha");
+    expect(lineAfter(milestones, "Milestone", 4)).toContain("Beta");
+    await form.arrow("down");
     await form.arrow("down");
     await form.enter();
     await form.tab();
@@ -103,6 +111,7 @@ describe("a new ticket", () => {
     expect(ticket.status).toBe("In progress");
     expect([...ticket.tags].sort()).toEqual(["Auth", "ui", "web"]);
     expect(ticket.assignee).toBe("ana");
+    expect(ticket.milestone).toBe("Beta");
     expect((await listed(loaded)).map((each) => each.id).at(-1)).toBe(id);
     expect(topKind(loaded)).toBe("tickets");
     expect(loaded.app.getState().notice).toBe(`ticket ${id} created`);
@@ -145,7 +154,7 @@ describe("a new ticket", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("By the button");
-    for (let i = 0; i < 6; i++) await form.tab();
+    for (let i = 0; i < 7; i++) await form.tab();
     expect(focusedButton(form.setup)).toBe("[ Save ]");
     await form.enter();
     await form.closed();
@@ -242,7 +251,7 @@ describe("an edit", () => {
     ]);
     const id = loaded.ids[0] ?? -1;
     const form = await editForm(loaded, id);
-    for (let i = 0; i < 3; i++) await form.tab();
+    for (let i = 0; i < 4; i++) await form.tab();
     expect(focusedText(form)).toBe("ui, web");
     await form.clear();
     await form.tab();
@@ -322,7 +331,7 @@ async function conflicted(
   const loaded = await ticketsProject(spread(1, ["To do"]));
   const id = loaded.ids[0] ?? -1;
   const form = await editForm(loaded, id);
-  for (let i = 0; i < 4; i++) await form.tab();
+  for (let i = 0; i < 5; i++) await form.tab();
   await form.type("ana");
   await outside(loaded, id);
   const stored = await shown(loaded, id);
@@ -429,7 +438,7 @@ describe("messages under the fields", () => {
     await form.clear();
     expect(await form.save()).toContain("a ticket title cannot be blank");
     await form.type("Valid");
-    for (let i = 0; i < 4; i++) await form.tab();
+    for (let i = 0; i < 5; i++) await form.tab();
     await form.type("ana");
 
     await runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]);
@@ -454,7 +463,7 @@ describe("messages under the fields", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Spaces");
-    for (let i = 0; i < 4; i++) await form.tab();
+    for (let i = 0; i < 5; i++) await form.tab();
     await form.type("   ");
     await form.save();
     const frame = await until(form.setup, () =>

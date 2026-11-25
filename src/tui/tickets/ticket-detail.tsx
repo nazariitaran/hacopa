@@ -237,6 +237,10 @@ function Detail(props: {
           >{`${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`}</Span>
         </Text>
         <Text>
+          {label("Milestone")}
+          {ticket.milestone ?? none}
+        </Text>
+        <Text>
           {label("Tags")}
           {ticket.tags.length === 0 ? none : ticket.tags.join(", ")}
         </Text>

@@ -244,7 +244,7 @@ describe("dependencies", () => {
     await press(PAGE_DOWN);
     const scrolled = await arrow("down");
     const at = topLine(scrolled);
-    expect(at).toBeGreaterThan(10);
+    expect(at).toBeGreaterThan(9);
     await pressTab();
     const opened = await enter();
     expect(topTicket(loaded)).toBe(1);

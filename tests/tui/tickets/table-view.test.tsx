@@ -80,7 +80,7 @@ describe("the table view", () => {
     const listed = await cliRankOrder(loaded);
     expect(listed).not.toEqual([...ids].sort((a, b) => a - b));
     expect(rowIds(frame)).toEqual(listed);
-    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Tags +Assignee +Updated +│$/);
+    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Milestone +Tags +Assignee +Updated +│$/);
     expect(filterLine(frame)).toContain("8 tickets");
   });
 
@@ -122,7 +122,7 @@ describe("the table view", () => {
     const byStatus = await press("o");
     expect(app.getState().ticketTable.sort).toEqual({ column: "status", direction: "ascending" });
     expect(rowIds(byStatus)).toEqual(inStatusOrder);
-    expect(headerOf(byStatus)).toMatch(/Status +↑ Tags/);
+    expect(headerOf(byStatus)).toMatch(/Status +↑ Milestone/);
 
     const byUpdated = await click("Updated", rowOf(byStatus, " Title "));
     expect(app.getState().ticketTable.sort).toEqual({ column: "updated", direction: "descending" });
@@ -151,7 +151,7 @@ describe("the table view", () => {
     await press("o", { shift: true });
     expect(app.getState().ticketTable.sort).toEqual({ column: "title", direction: "descending" });
 
-    for (let turn = 0; turn < 4; turn++) await press("o");
+    for (let turn = 0; turn < 5; turn++) await press("o");
     expect(app.getState().ticketTable.sort?.column).toBe("updated");
     const rank = await press("o");
     expect(app.getState().ticketTable.sort).toBeNull();
@@ -298,12 +298,13 @@ describe("the filter", () => {
     expect(selectedId(app)).toBe(ids[3] ?? -1);
   });
 
-  test("a sorted Status or Assignee header keeps its whole title beside the sort mark", async () => {
+  test("a sorted Status, Milestone or Assignee header keeps its whole title beside the sort mark", async () => {
     const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { press } = await mountTable(loaded);
     await press("o");
     await press("o");
     expect(headerOf(await press("o"))).toMatch(/ Status +↑ /);
+    expect(headerOf(await press("o"))).toMatch(/ Milestone ↑ /);
     await press("o");
     expect(headerOf(await press("o"))).toMatch(/ Assignee ↑ /);
   });
@@ -353,7 +354,7 @@ describe("the filter", () => {
     const cleared = await pressEscape();
     expect(app.getState().ticketTable.filter).toBe("");
     expect(rowIds(cleared)).toHaveLength(8);
-    expect(filterLine(cleared)).toContain("/ title, tags, assignee");
+    expect(filterLine(cleared)).toContain("/ title, tags, milestone, assignee");
     await pressEscape();
     expect(app.getState().ticketTable.filter).toBe("");
     expect(viewOf(app)).toBe("table");
@@ -376,7 +377,7 @@ describe("the filter", () => {
     const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { click, type, press } = await mountTable(loaded);
-    await click("/ title, tags, assignee");
+    await click("/ title, tags, milestone, assignee");
     await type("ada");
     expect(app.getState().ticketTable.filter).toBe("ada");
     await click("Ticket 6");

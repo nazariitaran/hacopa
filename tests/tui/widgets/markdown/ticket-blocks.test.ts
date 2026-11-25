@@ -80,6 +80,7 @@ function dataFor(
       settings: [],
       statuses,
       tickets,
+      milestones: [],
       folders: [],
       pages: [],
       bodies: new Map(),

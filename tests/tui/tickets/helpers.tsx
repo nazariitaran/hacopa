@@ -6,6 +6,7 @@ import type { StatusCategory } from "../../../src/core/status.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import { createMilestone } from "../../../src/service/milestones.ts";
 import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
@@ -46,15 +47,17 @@ export function spread(count: number, statuses: readonly string[]): NewTicket[] 
 /**
  * A registered project `demo` holding exactly these tickets, created through the service in turn, so
  * rank order is the order given, and loaded into a new app state. `statuses` are added after the
- * default ones, before the tickets.
+ * default ones, and `milestones` in order, before the tickets.
  */
 export async function ticketsProject(
   tickets: readonly NewTicket[],
   statuses: readonly AddedStatus[] = [],
+  milestones: readonly string[] = [],
 ): Promise<TicketsProject> {
   const ids: number[] = [];
   const loaded = await loadedApp(0, async (handle) => {
     for (const status of statuses) await addStatus(handle, status.name, status.category);
+    for (const milestone of milestones) await createMilestone(handle, milestone);
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
   });
   return { ...loaded, ids };

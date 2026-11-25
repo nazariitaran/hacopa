@@ -10,6 +10,7 @@ import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import { sameName } from "../../core/names.ts";
 import {
   type PageDeletion,
@@ -55,6 +56,7 @@ import {
   moveFolder,
   renameFolder,
 } from "../../service/folders.ts";
+import { listMilestones } from "../../service/milestones.ts";
 import {
   createPage,
   deletePage,
@@ -179,6 +181,11 @@ export interface ProjectState {
   readonly statuses: readonly StatusRecord[];
   /** In rank order. */
   readonly tickets: readonly TicketRecord[];
+  /**
+   * In milestone order, each with its counts, which follow the tickets: they are read with the
+   * tickets, on open, after every write that changes tickets or milestones and on refresh.
+   */
+  readonly milestones: readonly MilestoneRecord[];
   /** In tree order. */
   readonly folders: readonly FolderRecord[];
   /** In tree order, without their bodies. */
@@ -356,7 +363,10 @@ export interface AppActions {
   pushTicketForm(id?: number): Screen;
   /** Takes the screen off the stack wherever it stands. */
   closeScreen(id: number): void;
-  /** Reads the statuses and the tickets again through the service, and gives back the ticket. */
+  /**
+   * Reads the statuses, the tickets and the milestones again through the service, and gives back
+   * the ticket.
+   */
   readTicket(id: number): Promise<TicketRecord | undefined>;
   /** Creates the ticket, at the end of the order, and selects it. */
   saveNewTicket(ticket: NewTicket): Promise<TicketSave | undefined>;
@@ -559,9 +569,19 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   return { screens, notice: notices.join("; "), noticeKind: "info" };
 }
 
+/** The work, then the milestones with their counts read after it. */
+function withMilestones<T>(
+  work: (handle: ProjectHandle) => Promise<T>,
+): (handle: ProjectHandle) => Promise<{ result: T; milestones: MilestoneRecord[] }> {
+  return async (handle) => {
+    const result = await work(handle);
+    return { result, milestones: await listMilestones(handle) };
+  };
+}
+
 /** The table view's rows of the project under the sort and filter, with every ticket. */
 function tableOf(project: ProjectState, table: TicketTableState) {
-  return { rows: tableRows(project.tickets, project.statuses, table), tickets: project.tickets };
+  return { rows: tableRows(project, table), tickets: project.tickets };
 }
 
 export function createAppStore(options: {
@@ -708,14 +728,16 @@ export function createAppStore(options: {
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
     await checkProjectSchema(handle);
-    const [settings, statuses, tickets, folders, pages, openThreadCounts] = await Promise.all([
-      listProjectSettings(handle),
-      listStatuses(handle),
-      listTickets(handle),
-      listFolders(handle),
-      listPages(handle),
-      countOpenPageThreads(handle),
-    ]);
+    const [settings, statuses, tickets, milestones, folders, pages, openThreadCounts] =
+      await Promise.all([
+        listProjectSettings(handle),
+        listStatuses(handle),
+        listTickets(handle),
+        listMilestones(handle),
+        listFolders(handle),
+        listPages(handle),
+        countOpenPageThreads(handle),
+      ]);
     const name = projectName(handle, settings);
     return {
       handle,
@@ -723,6 +745,7 @@ export function createAppStore(options: {
       settings,
       statuses,
       tickets,
+      milestones,
       folders,
       pages,
       bodies: new Map(),
@@ -1113,6 +1136,33 @@ export function createAppStore(options: {
     }
   }
 
+  /**
+   * `writeNow` for a write that changes tickets: the milestones are read after it in the same turn
+   * and put in the state in the same change, since a ticket's milestone and status make their
+   * counts.
+   */
+  async function ticketWriteNow<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    apply: (project: ProjectState, result: T) => ProjectState,
+    also?: (project: ProjectState, result: T) => Partial<AppState>,
+  ): Promise<T | undefined> {
+    const done = await writeNow(
+      withMilestones(work),
+      (project, { result, milestones }) => ({ ...apply(project, result), milestones }),
+      also === undefined ? undefined : (project, { result }) => also(project, result),
+    );
+    return done?.result;
+  }
+
+  /** `ticketWriteNow` in its turn in the queue. */
+  function ticketWrite<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+    apply: (project: ProjectState, result: T) => ProjectState,
+    also?: (project: ProjectState, result: T) => Partial<AppState>,
+  ): Promise<T | undefined> {
+    return queued(() => ticketWriteNow(work, apply, also));
+  }
+
   /** Reads the project into the state; run it inside `queued()`. */
   async function loadNow(handle: ProjectHandle): Promise<boolean> {
     const previous = state.project?.handle;
@@ -1203,10 +1253,10 @@ export function createAppStore(options: {
       }
       try {
         await checkProjectSchema(project.handle);
-        const saved = await work(project.handle);
+        const { result: saved, milestones } = await withMilestones(work)(project.handle);
         const current = state.project;
         if (current?.handle === project.handle) {
-          const patch = withProject(apply(current, saved));
+          const patch = withProject({ ...apply(current, saved), milestones });
           const page = select ? { ...patch.ticketsPage, selected: saved.id } : patch.ticketsPage;
           set({ ...patch, ticketsPage: page });
         }
@@ -1320,13 +1370,13 @@ export function createAppStore(options: {
       });
     },
     createTicket(ticket) {
-      return write(
+      return ticketWrite(
         (handle) => createTicket(handle, ticket),
         (project, created) => ({ ...project, tickets: [...project.tickets, created] }),
       );
     },
     updateTicket(id, change, ifEtag) {
-      return write(
+      return ticketWrite(
         (handle) => updateTicket(handle, id, change, ifEtag),
         (project, updated) => ({
           ...project,
@@ -1454,16 +1504,18 @@ export function createAppStore(options: {
       );
     },
     renameStatus(name, newName) {
-      // The tickets name their status, so they are read again.
+      // The tickets name their status, so they are read again, and the milestones with them.
       return settingWrite(
         async (handle) => ({
           renamed: await renameStatus(handle, name, newName),
           tickets: await listTickets(handle),
+          milestones: await listMilestones(handle),
         }),
-        (project, { renamed, tickets }) => ({
+        (project, { renamed, tickets, milestones }) => ({
           ...project,
           statuses: project.statuses.map((status) => (status.id === renamed.id ? renamed : status)),
           tickets,
+          milestones,
         }),
       );
     },
@@ -1481,7 +1533,7 @@ export function createAppStore(options: {
       );
     },
     async removeStatus(name, moveTo) {
-      const result = await write(
+      const result = await ticketWrite(
         async (handle) => {
           const removal = await removeStatus(handle, name, moveTo);
           const [statuses, tickets] = await Promise.all([
@@ -1553,15 +1605,16 @@ export function createAppStore(options: {
         }
         try {
           await checkProjectSchema(project.handle);
-          // A status added or renamed elsewhere may be the ticket's now, and a rename changes the
-          // status every other ticket names, so the statuses and the tickets are read together.
-          const [statuses, tickets] = await Promise.all([
+          // A status or milestone added or renamed elsewhere may be the ticket's now, and a rename
+          // changes what every other ticket names, so they are read with the tickets.
+          const [statuses, tickets, milestones] = await Promise.all([
             listStatuses(project.handle),
             listTickets(project.handle),
+            listMilestones(project.handle),
           ]);
           const current = state.project;
           if (current?.handle === project.handle) {
-            set(withProject({ ...current, statuses, tickets }));
+            set(withProject({ ...current, statuses, tickets, milestones }));
           }
           const ticket = tickets.find((each) => each.id === id);
           if (ticket === undefined) throw ticketNotFound(id);
@@ -1903,7 +1956,7 @@ export function createAppStore(options: {
           return held;
         }
         let conflict = false;
-        const changed = await writeNow(
+        const changed = await ticketWriteNow(
           async (handle) => {
             try {
               return await updateTicket(handle, id, { status }, held.etag);
@@ -1930,7 +1983,7 @@ export function createAppStore(options: {
     },
     async deleteTicket(id) {
       // The service names the tickets that lost the dependency, so the tickets are read again.
-      const result = await write(
+      const result = await ticketWrite(
         async (handle) => ({
           deletion: await deleteTicket(handle, id),
           tickets: await listTickets(handle),

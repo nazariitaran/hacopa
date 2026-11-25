@@ -1,4 +1,5 @@
 import { queryTerms } from "../../core/match.ts";
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import { foldName } from "../../core/names.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
@@ -8,7 +9,15 @@ import { cursorTicket, rankPositions } from "./tickets.ts";
 // tickets in rank order.
 
 /** The table's columns, in the order it draws them and the sort key steps through them. */
-export const TABLE_COLUMNS = ["id", "title", "status", "tags", "assignee", "updated"] as const;
+export const TABLE_COLUMNS = [
+  "id",
+  "title",
+  "status",
+  "milestone",
+  "tags",
+  "assignee",
+  "updated",
+] as const;
 export type TableColumn = (typeof TABLE_COLUMNS)[number];
 
 export function isTableColumn(value: string): value is TableColumn {
@@ -20,6 +29,16 @@ export type TableDirection = "ascending" | "descending";
 export interface TicketTableSort {
   readonly column: TableColumn;
   readonly direction: TableDirection;
+}
+
+/** What the table is drawn from. */
+export interface TableData {
+  /** In rank order. */
+  readonly tickets: readonly TicketRecord[];
+  /** In status order. */
+  readonly statuses: readonly StatusRecord[];
+  /** In milestone order. */
+  readonly milestones: readonly Pick<MilestoneRecord, "name">[];
 }
 
 /** The table's sort and filter. With no sort the rows are in rank order. */
@@ -56,18 +75,24 @@ export function reverseSort(sort: TicketTableSort | null): TicketTableSort | nul
 
 type SortKey = string | number | null;
 
-function sortKey(
-  ticket: TicketRecord,
-  column: TableColumn,
-  places: ReadonlyMap<string, number>,
-): SortKey {
+/** Where each status and milestone stands in its order, by folded name. */
+interface Places {
+  readonly statuses: ReadonlyMap<string, number>;
+  readonly milestones: ReadonlyMap<string, number>;
+}
+
+function sortKey(ticket: TicketRecord, column: TableColumn, places: Places): SortKey {
   switch (column) {
     case "id":
       return ticket.id;
     case "title":
       return foldName(ticket.title);
     case "status":
-      return places.get(foldName(ticket.status)) ?? places.size;
+      return places.statuses.get(foldName(ticket.status)) ?? places.statuses.size;
+    case "milestone":
+      return ticket.milestone === null
+        ? null
+        : (places.milestones.get(foldName(ticket.milestone)) ?? places.milestones.size);
     case "tags":
       return ticket.tags.length === 0 ? null : foldName(ticket.tags.join(", "));
     case "assignee":
@@ -83,18 +108,24 @@ function compareKeys(a: string | number, b: string | number): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** Each name's place in the list, folded. */
+function placesOf(list: readonly { readonly name: string }[]): ReadonlyMap<string, number> {
+  return new Map(list.map((each, index) => [foldName(each.name), index]));
+}
+
 /**
- * The tickets in the sort's order: status by the statuses' order, id and updated by number and
- * time, text ignoring case. A ticket with no tags or no assignee comes last either way round, and
- * ties keep the order given, which is rank order.
+ * The tickets in the sort's order: status and milestone by their orders, id and updated by number
+ * and time, text ignoring case. A ticket with no milestone, no tags or no assignee comes last either
+ * way round, and ties keep the order given, which is rank order.
  */
 export function sortTickets(
   tickets: readonly TicketRecord[],
   statuses: readonly StatusRecord[],
   sort: TicketTableSort | null,
+  milestones: readonly { readonly name: string }[] = [],
 ): readonly TicketRecord[] {
   if (sort === null) return tickets;
-  const places = new Map(statuses.map((status, index) => [foldName(status.name), index]));
+  const places = { statuses: placesOf(statuses), milestones: placesOf(milestones) };
   const sign = sort.direction === "ascending" ? 1 : -1;
   const keyed = tickets.map((ticket) => ({ ticket, key: sortKey(ticket, sort.column, places) }));
   keyed.sort((a, b) => {
@@ -104,8 +135,8 @@ export function sortTickets(
   return keyed.map((each) => each.ticket);
 }
 
-// What a ticket's filter matches, folded once per tickets array: the title, the tags and the
-// assignee, one per line. A term holds no white space, so it never matches across two of them.
+// What a ticket's filter matches, folded once per tickets array: the title, the tags, the
+// milestone and the assignee, one per line. A term holds no white space, so it never matches across two of them.
 const haystacks = new WeakMap<readonly TicketRecord[], ReadonlyMap<number, string>>();
 
 function haystacksOf(tickets: readonly TicketRecord[]): ReadonlyMap<number, string> {
@@ -114,7 +145,9 @@ function haystacksOf(tickets: readonly TicketRecord[]): ReadonlyMap<number, stri
     found = new Map(
       tickets.map((ticket) => [
         ticket.id,
-        foldName([ticket.title, ...ticket.tags, ticket.assignee ?? ""].join("\n")),
+        foldName(
+          [ticket.title, ...ticket.tags, ticket.milestone ?? "", ticket.assignee ?? ""].join("\n"),
+        ),
       ]),
     );
     haystacks.set(tickets, found);
@@ -124,7 +157,7 @@ function haystacksOf(tickets: readonly TicketRecord[]): ReadonlyMap<number, stri
 
 /**
  * The tickets of `list` that the filter matches, in the list's order: each word of the filter,
- * ignoring case, is part of the title, a tag or the assignee. `tickets` is every ticket, which the
+ * ignoring case, is part of the title, a tag, the milestone or the assignee. `tickets` is every ticket, which the
  * list is drawn from. An empty filter matches every ticket.
  */
 export function filterTickets(
@@ -143,6 +176,7 @@ export function filterTickets(
 
 interface Sorted {
   readonly statuses: readonly StatusRecord[];
+  readonly milestones: TableData["milestones"];
   readonly sort: TicketTableSort | null;
   readonly rows: readonly TicketRecord[];
 }
@@ -154,19 +188,22 @@ interface Filtered {
 }
 
 // The state replaces the tickets array on every change, so the last result for an array stays
-// right while its statuses, sort and filter do.
+// right while its statuses, milestones, sort and filter do.
 const sortedRows = new WeakMap<readonly TicketRecord[], Sorted>();
 const filteredRows = new WeakMap<readonly TicketRecord[], Filtered>();
 
 /** The rows the table shows: every ticket the filter matches, in the sort's order. */
-export function tableRows(
-  tickets: readonly TicketRecord[],
-  statuses: readonly StatusRecord[],
-  table: TicketTableState,
-): readonly TicketRecord[] {
+export function tableRows(data: TableData, table: TicketTableState): readonly TicketRecord[] {
+  const { tickets, statuses, milestones } = data;
   let sorted = sortedRows.get(tickets);
-  if (sorted === undefined || sorted.statuses !== statuses || !sameSort(sorted.sort, table.sort)) {
-    sorted = { statuses, sort: table.sort, rows: sortTickets(tickets, statuses, table.sort) };
+  if (
+    sorted === undefined ||
+    sorted.statuses !== statuses ||
+    sorted.milestones !== milestones ||
+    !sameSort(sorted.sort, table.sort)
+  ) {
+    const rows = sortTickets(tickets, statuses, table.sort, milestones);
+    sorted = { statuses, milestones, sort: table.sort, rows };
     sortedRows.set(tickets, sorted);
   }
   let filtered = filteredRows.get(tickets);

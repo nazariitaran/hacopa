@@ -43,11 +43,13 @@ describe("the form's fields", () => {
       title: "Fix it",
       description: "",
       status: "To do",
+      milestone: "",
       tags: "ui, Web",
       assignee: "ana",
       dependsOn: [],
     });
     expect(ticketFields({ ...TICKET, dependsOn: [7, 2] }, []).dependsOn).toEqual([2, 7]);
+    expect(ticketFields({ ...TICKET, milestone: "Beta" }, []).milestone).toBe("Beta");
   });
 
   test("a new ticket starts empty in the starting status", async () => {
@@ -57,6 +59,7 @@ describe("the form's fields", () => {
       title: "",
       description: "",
       status: "To do",
+      milestone: "",
       tags: "",
       assignee: "",
       dependsOn: [],
@@ -69,16 +72,18 @@ describe("the form's fields", () => {
     expect(parseTags(" , ")).toEqual([]);
   });
 
-  test("a new ticket's empty description and assignee are none", () => {
+  test("a new ticket's empty description, milestone and assignee are none", () => {
     expect(newTicketOf({ ...fields({}), description: "", assignee: "" })).toEqual({
       title: "Fix it",
       description: null,
       status: "To do",
+      milestone: null,
       tags: ["ui", "Web"],
       assignee: null,
       dependsOn: [],
     });
     expect(newTicketOf(fields({ dependsOn: [3, 1] })).dependsOn).toEqual([1, 3]);
+    expect(newTicketOf(fields({ milestone: "Beta" })).milestone).toBe("Beta");
   });
 
   test("ticket ids are one form value, sorted and separated by commas", () => {
@@ -110,6 +115,14 @@ describe("the change an edit sends", () => {
     expect(ticketChangeOf(TICKET, fields({ status: "Done" }))).toEqual({ status: "Done" });
   });
 
+  test("a milestone set, changed or cleared; an empty one is none", () => {
+    expect(ticketChangeOf(TICKET, fields({ milestone: "Beta" }))).toEqual({ milestone: "Beta" });
+    const inBeta = { ...TICKET, milestone: "Beta" };
+    expect(isEmptyChange(ticketChangeOf(inBeta, fields({ milestone: "Beta" })))).toBe(true);
+    expect(ticketChangeOf(inBeta, fields({ milestone: "Gamma" }))).toEqual({ milestone: "Gamma" });
+    expect(ticketChangeOf(inBeta, fields({ milestone: "" }))).toEqual({ milestone: null });
+  });
+
   test("the dependencies as a whole set, only when the set differs", () => {
     const depending = { ...TICKET, dependsOn: [2, 5] };
     expect(isEmptyChange(ticketChangeOf(depending, fields({ dependsOn: [5, 2] })))).toBe(true);
@@ -121,6 +134,7 @@ describe("the change an edit sends", () => {
     const refusal = (rule: string) => new HacopaError("validation", "no", { rule });
     expect(refusedField(refusal("ticket-title"))).toBe("title");
     expect(refusedField(refusal("unknown-status"))).toBe("status");
+    expect(refusedField(refusal("unknown-milestone"))).toBe("milestone");
     expect(refusedField(refusal("tag-name"))).toBe("tags");
     expect(refusedField(refusal("assignee"))).toBe("assignee");
     expect(refusedField(refusal("cycle"))).toBe("dependsOn");

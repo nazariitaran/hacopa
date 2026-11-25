@@ -41,7 +41,7 @@ function ticket(id: number, status: string, title = `Ticket ${id}`): TicketRecor
 }
 
 function shown(tickets: readonly TicketRecord[]): ShownTickets {
-  return { tickets, statuses: STATUSES };
+  return { tickets, statuses: STATUSES, milestones: [] };
 }
 
 /** The tickets with `id` in another status. */

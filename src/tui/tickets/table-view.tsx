@@ -39,6 +39,7 @@ type Part = "table" | "filter";
 const FILTER_LABEL = "Filter";
 const UPDATED_WIDTH = 16;
 const MOST_ASSIGNEE_WIDTH = 16;
+const MOST_MILESTONE_WIDTH = 16;
 
 /** A fixed column's least width: its header with the sort mark beside it, which takes 2 cells. */
 function headerWidth(title: string): number {
@@ -53,7 +54,7 @@ function tableOf(app: AppStore | undefined): TicketTableState {
 function rowsNow(app: AppStore): readonly TicketRecord[] {
   const state = app.getState();
   const project = state.project;
-  return project === null ? [] : tableRows(project.tickets, project.statuses, state.ticketTable);
+  return project === null ? [] : tableRows(project, state.ticketTable);
 }
 
 /**
@@ -62,7 +63,7 @@ function rowsNow(app: AppStore): readonly TicketRecord[] {
  * another page.
  */
 export function TableView(props: TicketViewProps) {
-  const { tickets, statuses, selected, onSelect, focused, active } = props;
+  const { tickets, statuses, milestones, selected, onSelect, focused, active } = props;
   const app = useAppStore();
   const table = useAppState()?.ticketTable ?? TICKET_TABLE_START;
   const colours = useColours();
@@ -72,7 +73,7 @@ export function TableView(props: TicketViewProps) {
   const filterBox = useRef<BoxRenderable | null>(null);
   const tableBox = useRef<BoxRenderable | null>(null);
 
-  const rows = tableRows(tickets, statuses, table);
+  const rows = tableRows({ tickets, statuses, milestones }, table);
   const cursor = cursorTicket(rows, tickets, selected);
   useShownTicket(() => cursor ?? null);
 
@@ -137,6 +138,11 @@ export function TableView(props: TicketViewProps) {
     () => Math.max(headerWidth("Status"), ...statuses.map((status) => lineWidth(status.name) + 2)),
     [statuses],
   );
+  const milestoneWidth = useMemo(() => {
+    let widest = 0;
+    for (const milestone of milestones) widest = Math.max(widest, lineWidth(milestone.name));
+    return Math.max(headerWidth("Milestone"), Math.min(widest, MOST_MILESTONE_WIDTH));
+  }, [milestones]);
   const assigneeWidth = useMemo(() => {
     let widest = 0;
     for (const ticket of tickets) {
@@ -161,6 +167,12 @@ export function TableView(props: TicketViewProps) {
         value: (ticket) => `${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`,
         tone: (ticket) => STATUS_TOKENS[ticket.category],
       },
+      {
+        id: "milestone",
+        title: "Milestone",
+        width: milestoneWidth,
+        value: (ticket) => ticket.milestone ?? "",
+      },
       { id: "tags", title: "Tags", minWidth: 8, value: (ticket) => ticket.tags.join(", ") },
       {
         id: "assignee",
@@ -176,7 +188,7 @@ export function TableView(props: TicketViewProps) {
         tone: () => "mutedText",
       },
     ],
-    [icons, idWidth, statusWidth, assigneeWidth],
+    [icons, idWidth, statusWidth, milestoneWidth, assigneeWidth],
   );
 
   const count = tableCount(rows.length, tickets.length);
@@ -194,7 +206,7 @@ export function TableView(props: TicketViewProps) {
           <TextField
             value={table.filter}
             onChange={(text) => app?.actions.filterTicketTable(text)}
-            placeholder="/ title, tags, assignee"
+            placeholder="/ title, tags, milestone, assignee"
             focused={focused && part === "filter"}
             onFocusRequest={() => ask("filter")}
             onSubmit={() => setPart("table")}

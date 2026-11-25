@@ -15,6 +15,7 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 const RUNS = 100;
+const MILESTONES = 20;
 const FIRST_FRAME_MS = 100;
 const CURSOR_MOVE_MS = 16;
 
@@ -41,12 +42,14 @@ const SCREENS: ScreenSet = {
   },
 };
 
-test("on the 4,000-ticket fixture the board draws its first frame and moves its cursor within budget", async () => {
-  const loaded = await loadedApp(4000);
+test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the board draws its first frame and moves its cursor within budget", async () => {
+  const loaded = await loadedApp(4000, undefined, { milestones: MILESTONES });
   const { app } = loaded;
   const tickets = app.getState().project?.tickets ?? [];
   const statuses = app.getState().project?.statuses ?? [];
   expect(tickets).toHaveLength(4000);
+  expect(tickets.every((ticket) => ticket.milestone !== null)).toBe(true);
+  expect(app.getState().project?.milestones).toHaveLength(MILESTONES);
   const { setup } = await mountTickets(mount, loaded, { width: 160, height: 50, screens: SCREENS });
 
   const firstFrames: number[] = [];
@@ -57,6 +60,7 @@ test("on the 4,000-ticket fixture the board draws its first frame and moves its 
     await setup.renderOnce();
     firstFrames.push(performance.now() - started);
     expect(setup.captureCharFrame()).toContain("○ TO DO");
+    expect(setup.captureCharFrame()).toContain("⚑ Milestone ");
     await step(setup, () => show(false));
   }
 

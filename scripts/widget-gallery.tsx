@@ -368,6 +368,7 @@ const GALLERY_TICKET_DATA: Partial<ReaderData> = {
     settings: [],
     statuses: GALLERY_STATUSES,
     tickets: GALLERY_TICKETS,
+    milestones: [],
     folders: [],
     pages: [],
     bodies: new Map(),

@@ -65,6 +65,8 @@ const TICKETS: readonly TicketRecord[] = [
   ticket(4, { title: "board", status: "To do", updated: "2026-03-02T00:00:00.000Z" }),
 ];
 
+const DATA = { tickets: TICKETS, statuses: STATUSES, milestones: [] };
+
 function ids(tickets: readonly TicketRecord[]): number[] {
   return tickets.map((each) => each.id);
 }
@@ -177,7 +179,7 @@ describe("the filter", () => {
 
 describe("the selection under the table", () => {
   const rows = (filter: string) => ({
-    rows: tableRows(TICKETS, STATUSES, { sort: null, filter }),
+    rows: tableRows(DATA, { sort: null, filter }),
     tickets: TICKETS,
   });
 
@@ -197,7 +199,7 @@ describe("the selection under the table", () => {
     expect(tableSelection(rows(""), rows("zzz"), 2)).toBe(2);
     const without = TICKETS.filter((ticket) => ticket.id !== 2);
     const after = {
-      rows: tableRows(without, STATUSES, { sort: null, filter: "" }),
+      rows: tableRows({ ...DATA, tickets: without }, { sort: null, filter: "" }),
       tickets: without,
     };
     expect(tableSelection(rows(""), after, 2)).toBe(2);
@@ -235,12 +237,12 @@ describe("the table in the app state", () => {
 
 describe("the rows", () => {
   test("are the sorted tickets the filter matches", () => {
-    const rows = tableRows(TICKETS, STATUSES, {
+    const rows = tableRows(DATA, {
       sort: { column: "id", direction: "ascending" },
       filter: "a",
     });
     expect(ids(rows)).toEqual([2, 4, 9, 10, 30]);
-    const fewer = tableRows(TICKETS, STATUSES, {
+    const fewer = tableRows(DATA, {
       sort: { column: "id", direction: "descending" },
       filter: "ada",
     });
@@ -249,9 +251,9 @@ describe("the rows", () => {
 
   test("are the same array while the tickets, the statuses, the sort and the filter are", () => {
     const table = { sort: { column: "title", direction: "ascending" } as const, filter: "o" };
-    const first = tableRows(TICKETS, STATUSES, table);
-    expect(tableRows(TICKETS, STATUSES, { ...table, sort: { ...table.sort } })).toBe(first);
-    expect(tableRows(TICKETS, STATUSES, { ...table, filter: "b" })).not.toBe(first);
+    const first = tableRows(DATA, table);
+    expect(tableRows(DATA, { ...table, sort: { ...table.sort } })).toBe(first);
+    expect(tableRows(DATA, { ...table, filter: "b" })).not.toBe(first);
   });
 });
 

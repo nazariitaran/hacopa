@@ -1,16 +1,15 @@
 // The ticket blocks: ticket-list, ticket-table and progress. Pure: no OpenTUI or React.
 import { STATUS_ICONS } from "../../../core/icons.ts";
+import { TICKET_TABLE_COLUMNS } from "../../../core/markdown/block-specs.ts";
 import { sanitize } from "../../../core/sanitize.ts";
 import type { StatusRecord } from "../../../core/status.ts";
 import { STATUS_TOKENS } from "../../../core/themes/tokens.ts";
 import { matchingTickets, type TicketFilter, type TicketRecord } from "../../../core/ticket.ts";
 import {
   firstDirection,
-  isTableColumn,
   reverseSort,
   shortLocalTime,
   sortTickets,
-  TABLE_COLUMNS,
   type TableColumn,
   type TicketTableSort,
 } from "../../state/ticket-table.ts";
@@ -152,7 +151,15 @@ const TICKET_LIST: BlockView = {
 // ---------------------------------------------------------------------------------------------
 // Ticket table
 
-const COLUMN_TITLES: { readonly [K in TableColumn]: string } = {
+// The block's columns are the spec's, each one the table view's too, so they share its sort.
+const BLOCK_COLUMNS = TICKET_TABLE_COLUMNS satisfies readonly TableColumn[];
+type BlockColumn = (typeof BLOCK_COLUMNS)[number];
+
+function isBlockColumn(value: string): value is BlockColumn {
+  return (BLOCK_COLUMNS as readonly string[]).includes(value);
+}
+
+const COLUMN_TITLES: { readonly [K in BlockColumn]: string } = {
   id: "#",
   title: "Title",
   status: "Status",
@@ -161,19 +168,19 @@ const COLUMN_TITLES: { readonly [K in TableColumn]: string } = {
   updated: "Updated",
 };
 
-function columnsFromAttrs(attrs: Record<string, string>): TableColumn[] {
+function columnsFromAttrs(attrs: Record<string, string>): BlockColumn[] {
   const raw = attrs.columns;
-  if (raw === undefined) return [...TABLE_COLUMNS];
-  const kept: TableColumn[] = [];
+  if (raw === undefined) return [...BLOCK_COLUMNS];
+  const kept: BlockColumn[] = [];
   for (const part of raw.split(",")) {
-    if (isTableColumn(part) && !kept.includes(part)) kept.push(part);
+    if (isBlockColumn(part) && !kept.includes(part)) kept.push(part);
   }
-  return kept.length > 0 ? kept : [...TABLE_COLUMNS];
+  return kept.length > 0 ? kept : [...BLOCK_COLUMNS];
 }
 
 function initialSort(attrs: Record<string, string>): TicketTableSort | null {
   const column = attrs.sort;
-  if (column === undefined || !isTableColumn(column)) return null;
+  if (column === undefined || !isBlockColumn(column)) return null;
   const direction =
     attrs.desc === "yes"
       ? "descending"
@@ -185,9 +192,9 @@ function initialSort(attrs: Record<string, string>): TicketTableSort | null {
 
 function nextColumnSort(
   sort: TicketTableSort | null,
-  columns: readonly TableColumn[],
+  columns: readonly BlockColumn[],
 ): TicketTableSort | null {
-  const index = sort === null ? 0 : columns.indexOf(sort.column) + 1;
+  const index = sort === null ? 0 : (columns as readonly TableColumn[]).indexOf(sort.column) + 1;
   const column = columns[index];
   return column === undefined ? null : { column, direction: firstDirection(column) };
 }
@@ -217,11 +224,11 @@ function fitCell(text: string, width: number, align: "left" | "right", style: Ru
 
 /** Column widths that fit in `totalWidth`, shrinking widest first when needed. */
 function allocateWidths(
-  columns: readonly TableColumn[],
+  columns: readonly BlockColumn[],
   tickets: readonly TicketRecord[],
   statuses: readonly StatusRecord[],
   totalWidth: number,
-): { shown: TableColumn[]; widths: number[] } {
+): { shown: BlockColumn[]; widths: number[] } {
   const maxCols = Math.max(1, Math.floor((totalWidth + GAP) / (1 + GAP)));
   const shown = columns.slice(0, maxCols);
   const gapCells = GAP * (shown.length - 1);

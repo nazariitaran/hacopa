@@ -156,6 +156,13 @@ the keys; this file holds the mechanics behind them.
   Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
+- The project's milestones carry counts that follow the tickets, so they are read with them: on
+  open, on refresh, and after every write that changes tickets. Such a write reads the milestones
+  after its work, in its turn, and puts them in the state in the same change as the tickets:
+  through `ticketWrite()`, `ticketWriteNow()` or `ticketSave()`, or in its own read, as
+  `renameStatus()` and `readTicket()` do. A rank move changes no ticket's milestone or status and
+  reads none. An action that writes milestones reads them again in its own turn, with the tickets
+  when it changes any, as a rename or a delete does.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
   another stamp, the state turns read-only: every later write is refused before it reaches the
   service, with a notice. A refresh keeps it read-only; only a successful load of another project
@@ -225,6 +232,12 @@ the keys; this file holds the mechanics behind them.
   user moves.
 - Views draw only what is on screen, so a 4,000-ticket project stays fast; the `*-speed` tests
   enforce the budgets.
+- A board card with a milestone is a line taller than one without, so `board-layout.ts` counts a
+  column's room in lines (`cardRoom()`, `cardsFrom()`, `clampTop()`, `revealCard()`), never in
+  cards of one height. A page move steps by the cards shown in the cursor's column; a sideways move
+  lands on the card on the cursor's screen line (`cardLine()`, `cardAtLine()`). The scroll reveals
+  the cursor again when the lines through its card change (`linesThrough()`), as when a card at or
+  above it gains or loses a milestone, but not after a wheel scroll.
 - The ticket detail draws the description with a `readOnly` reader. Its `ReaderData` comes from
   `useDescriptionData()` (`src/tui/tickets/description-data.ts`): the app store, the state's project
   and the link openers of `readerLinks()`, and nothing that writes (no `pageId`, `body`, `save` or

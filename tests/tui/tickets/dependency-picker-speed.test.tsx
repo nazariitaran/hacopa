@@ -19,7 +19,7 @@ const mount = mountPerTest();
 const RUNS = 100;
 const FILTER_KEY_MS = 30;
 /** The tabs from the title to the Depends on field. */
-const TABS_TO_DEPENDS_ON = 5;
+const TABS_TO_DEPENDS_ON = 6;
 
 const handles: { close(): Promise<void> }[] = [];
 afterAll(async () => {

@@ -25,6 +25,7 @@ export const ICON_NAMES = [
   "tip",
   "danger",
   "openTab",
+  "milestone",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -58,6 +59,7 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   tip: ["nf-cod-lightbulb", ""],
   danger: ["nf-cod-error", ""],
   openTab: ["nf-cod-circle_filled", ""],
+  milestone: ["nf-cod-milestone", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -92,6 +94,7 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     tip: "★",
     danger: "✖",
     openTab: "◆",
+    milestone: "⚑",
   },
   "nerd-font": nerdFont(1),
 };

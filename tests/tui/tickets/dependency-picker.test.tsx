@@ -10,7 +10,7 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 /** The tabs from the title to the Depends on field. */
-const TABS_TO_DEPENDS_ON = 5;
+const TABS_TO_DEPENDS_ON = 6;
 
 function topKind(loaded: LoadedApp): string | undefined {
   return loaded.app.getState().screens.at(-1)?.kind;

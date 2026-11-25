@@ -1,6 +1,7 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useMemo, useRef, useState } from "react";
 import { HacopaError } from "../../core/errors.ts";
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import { checkTitle, type TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -26,6 +27,9 @@ import { pickDependencies } from "./dependency-picker.tsx";
 /** Rows of the description field. */
 const DESCRIPTION_ROWS = 6;
 
+/** The milestone select's value for no milestone. */
+const NO_MILESTONE = "";
+
 const CONFLICT_BUTTONS = [
   { key: "overwrite", label: "Overwrite" },
   { key: "reload", label: "Reload" },
@@ -36,6 +40,7 @@ type DependsOnField = Pick<Extract<FormField, { kind: "picker" }>, "describe" | 
 
 function formFields(
   statuses: readonly StatusRecord[],
+  milestones: readonly MilestoneRecord[],
   dependsOn: DependsOnField,
 ): readonly FormField[] {
   return [
@@ -51,6 +56,15 @@ function formFields(
       key: "status",
       label: "Status",
       options: statuses.map((status) => ({ value: status.name, label: status.name })),
+    },
+    {
+      kind: "select",
+      key: "milestone",
+      label: "Milestone",
+      options: [
+        { value: NO_MILESTONE, label: "None" },
+        ...milestones.map((milestone) => ({ value: milestone.name, label: milestone.name })),
+      ],
     },
     { kind: "text", key: "tags", label: "Tags", placeholder: "separated by commas" },
     { kind: "text", key: "assignee", label: "Assignee" },
@@ -82,6 +96,7 @@ function fieldsOf(values: FormValues): TicketFields {
     title: text("title"),
     description: text("description"),
     status: text("status"),
+    milestone: text("milestone"),
     tags: text("tags"),
     assignee: text("assignee"),
     dependsOn: idsOf(text("dependsOn")),
@@ -94,7 +109,7 @@ function fieldsOf(values: FormValues): TicketFields {
  */
 export function TicketFormScreen() {
   const app = useAppStore();
-  const statuses = useAppState()?.project?.statuses;
+  const project = useAppState()?.project ?? undefined;
   const { screen, isTop, active } = useScreen();
   const colours = useColours();
   const { ticketId } = screen;
@@ -104,7 +119,7 @@ export function TicketFormScreen() {
       ? undefined
       : app?.getState().project?.tickets.find((each) => each.id === ticketId),
   );
-  if (app === undefined || statuses === undefined) return null;
+  if (app === undefined || project === undefined) return null;
   if (ticketId !== undefined && ticket === undefined) {
     return <Line fg={colours.mutedText}>{`Ticket ${ticketId} is not in the project.`}</Line>;
   }
@@ -113,7 +128,8 @@ export function TicketFormScreen() {
       app={app}
       screenId={screen.id}
       opened={ticket}
-      statuses={statuses}
+      statuses={project.statuses}
+      milestones={project.milestones}
       isTop={isTop}
       active={active}
     />
@@ -126,17 +142,18 @@ function TicketForm(props: {
   /** The ticket as the form loaded it; undefined for a new ticket. */
   opened: TicketRecord | undefined;
   statuses: readonly StatusRecord[];
+  milestones: readonly MilestoneRecord[];
   isTop: boolean;
   active: ReactiveMatcher;
 }) {
-  const { app, screenId, statuses, isTop, active } = props;
+  const { app, screenId, statuses, milestones, isTop, active } = props;
   const colours = useColours();
   const editing = props.opened?.id;
   // One save at a time; a cancel while one runs does nothing, since its write may still land.
   const busy = useRef(false);
   const shape = useMemo(
     () =>
-      formFields(statuses, {
+      formFields(statuses, milestones, {
         describe: (value) =>
           describeDependencies(idsOf(value), app.getState().project?.tickets ?? []),
         onOpen: (value, change) => {
@@ -148,7 +165,7 @@ function TicketForm(props: {
           }, app.actions.showError);
         },
       }),
-    [statuses, app, editing, screenId],
+    [statuses, milestones, app, editing, screenId],
   );
   // Read once: the form saves against the record it loaded, whatever the state holds since.
   const [loaded, setLoaded] = useState(props.opened);

@@ -10,6 +10,8 @@ export interface TicketFields {
   readonly title: string;
   readonly description: string;
   readonly status: string;
+  /** The milestone's name; empty for none. */
+  readonly milestone: string;
   /** Tags separated by commas. */
   readonly tags: string;
   readonly assignee: string;
@@ -23,6 +25,7 @@ export type TicketFieldKey = keyof TicketFields;
 const FIELD_OF_RULE: Readonly<Record<string, TicketFieldKey>> = {
   "ticket-title": "title",
   "unknown-status": "status",
+  "unknown-milestone": "milestone",
   "tag-name": "tags",
   assignee: "assignee",
   cycle: "dependsOn",
@@ -41,6 +44,7 @@ export function ticketFields(
       title: "",
       description: "",
       status: starting?.name ?? "",
+      milestone: "",
       tags: "",
       assignee: "",
       dependsOn: [],
@@ -50,6 +54,7 @@ export function ticketFields(
     title: ticket.title,
     description: ticket.description ?? "",
     status: ticket.status,
+    milestone: ticket.milestone ?? "",
     tags: ticket.tags.join(", "),
     assignee: ticket.assignee ?? "",
     dependsOn: dependencySet(ticket.dependsOn),
@@ -98,6 +103,7 @@ export function newTicketOf(fields: TicketFields): NewTicket {
     title: fields.title,
     description: orNull(fields.description),
     status: fields.status,
+    milestone: orNull(fields.milestone),
     tags: parseTags(fields.tags),
     assignee: orNull(fields.assignee),
     dependsOn: dependencySet(fields.dependsOn),
@@ -117,6 +123,9 @@ export function ticketChangeOf(ticket: TicketRecord, fields: TicketFields): Tick
       ? {}
       : { description: orNull(fields.description) }),
     ...(fields.status === ticket.status ? {} : { status: fields.status }),
+    ...(fields.milestone === (ticket.milestone ?? "")
+      ? {}
+      : { milestone: orNull(fields.milestone) }),
     ...(sameTags(tags, ticket.tags) ? {} : { tags }),
     ...(fields.assignee === (ticket.assignee ?? "") ? {} : { assignee: orNull(fields.assignee) }),
     ...(sameIds(fields.dependsOn, ticket.dependsOn)

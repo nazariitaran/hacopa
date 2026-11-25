@@ -1,14 +1,9 @@
-import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
-import { type TicketTableState, tableRows } from "./ticket-table.ts";
+import { type TableData, type TicketTableState, tableRows } from "./ticket-table.ts";
 import { selectionAfter, type TicketView, ticketsByStatus, viewTickets } from "./tickets.ts";
 
-/** The tickets and statuses a view is drawn from. */
-export interface ShownTickets {
-  /** In rank order. */
-  readonly tickets: readonly TicketRecord[];
-  readonly statuses: readonly StatusRecord[];
-}
+/** The tickets, statuses and milestones a view is drawn from. */
+export type ShownTickets = TableData;
 
 /**
  * A view's tickets in the order it shows them: the board column by column, each in rank order; the
@@ -26,7 +21,7 @@ export function viewOrder(
         shown.statuses.filter((status) => status.category !== "backlog"),
       ).flatMap((group) => group.tickets);
     case "table":
-      return tableRows(shown.tickets, shown.statuses, table);
+      return tableRows(shown, table);
     case "backlog":
       return viewTickets("backlog", shown.tickets);
   }

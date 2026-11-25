@@ -40,7 +40,15 @@ const POSITIVE_INT = /^[1-9][0-9]*$/;
 const isPositiveInt = (value: string): boolean =>
   POSITIVE_INT.test(value) && Number.isSafeInteger(Number(value));
 
-const TICKET_TABLE_COLUMNS = ["id", "title", "status", "tags", "assignee", "updated"] as const;
+/** A `::ticket-table` block's columns, in the order it draws them when it names none. */
+export const TICKET_TABLE_COLUMNS = [
+  "id",
+  "title",
+  "status",
+  "tags",
+  "assignee",
+  "updated",
+] as const;
 
 const isColumnList = (value: string): boolean => {
   const parts = value.split(",");

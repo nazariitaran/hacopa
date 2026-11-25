@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
 import { openProject, type ProjectHandle } from "../../../src/service/projects.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
-import { buildTicketFixture, type TicketFixture } from "../../fixtures/tickets.ts";
+import {
+  buildTicketFixture,
+  type TicketFixture,
+  type TicketFixtureOptions,
+} from "../../fixtures/tickets.ts";
 import { freshHome } from "../../workspace.ts";
 
 export interface LoadedApp {
@@ -25,14 +29,15 @@ export async function closeHandles(): Promise<void> {
 
 /**
  * A registered project with `tickets` tickets in a data folder of its own, loaded into a new state.
- * `prepare` runs before the state is created, with the project open.
+ * `prepare` runs before the state is created, with the project open; `options` go to the fixture.
  */
 export async function loadedApp(
   tickets = 3,
   prepare: (handle: ProjectHandle, env: TicketFixture["env"]) => unknown = () => {},
+  options: Pick<TicketFixtureOptions, "milestones"> = {},
 ): Promise<LoadedApp> {
   const home = freshHome();
-  const fixture = await buildTicketFixture({ home, tickets, name: "demo" });
+  const fixture = await buildTicketFixture({ ...options, home, tickets, name: "demo" });
   const handle = await openProject(
     { id: fixture.id, name: fixture.name, folders: [] },
     fixture.env,

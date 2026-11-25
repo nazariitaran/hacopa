@@ -56,6 +56,7 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
           <View
             tickets={project.tickets}
             statuses={project.statuses}
+            milestones={project.milestones}
             selected={selected}
             onSelect={app.actions.selectTicket}
             onOpen={(id) => openTicket(app, id)}

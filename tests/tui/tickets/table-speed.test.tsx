@@ -17,6 +17,7 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 const RUNS = 100;
+const MILESTONES = 20;
 const FIRST_FRAME_MS = 100;
 const CURSOR_MOVE_MS = 16;
 const FILTER_KEY_MS = 30;
@@ -43,10 +44,11 @@ function report(what: string, values: number[]): void {
   console.log(`${what} over ${RUNS} runs: ${parts}`);
 }
 
-test("on the 4,000-ticket fixture the table view draws, moves its cursor and filters within budget", async () => {
-  const loaded = await loadedApp(4000);
+test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the table view draws, moves its cursor and filters within budget", async () => {
+  const loaded = await loadedApp(4000, undefined, { milestones: MILESTONES });
   const { app } = loaded;
   expect(app.getState().project?.tickets).toHaveLength(4000);
+  expect(app.getState().project?.milestones).toHaveLength(MILESTONES);
   const { setup } = await mountTickets(mount, loaded, {
     view: "board",
     width: 120,
@@ -61,6 +63,7 @@ test("on the 4,000-ticket fixture the table view draws, moves its cursor and fil
     await setup.renderOnce();
     firstFrames.push(performance.now() - started);
     expect(setup.captureCharFrame()).toContain("4000 tickets");
+    expect(setup.captureCharFrame()).toContain(" Milestone ");
     await step(setup, () => app.actions.showTicketsView("board"));
   }
 

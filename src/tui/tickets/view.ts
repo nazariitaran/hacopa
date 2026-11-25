@@ -1,4 +1,5 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 
@@ -11,6 +12,8 @@ export interface TicketViewProps {
   readonly tickets: readonly TicketRecord[];
   /** The project's statuses, in status order. */
   readonly statuses: readonly StatusRecord[];
+  /** The project's milestones, in milestone order. */
+  readonly milestones: readonly MilestoneRecord[];
   /**
    * The selected ticket's id, shared by every view. A view whose list holds it puts its cursor on
    * it; one whose list does not shows its cursor where `cursorTicket()` says, and leaves the
