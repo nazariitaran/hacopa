@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "react";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { deleteMilestone } from "../../../src/service/milestones.ts";
@@ -57,8 +58,12 @@ async function elsewhere(
 
 describe("the form", () => {
   /** The form on ticket `id`, opened by `e` from the table, with focus on its Milestone select. */
-  async function milestoneField(loaded: LoadedApp, id: number) {
-    const mounted = await mountTickets(mount, loaded, { view: "table" });
+  async function milestoneField(
+    loaded: LoadedApp,
+    id: number,
+    size: { width?: number; height?: number } = {},
+  ) {
+    const mounted = await mountTickets(mount, loaded, { view: "table", ...size });
     const { setup } = mounted;
     await step(setup, () => loaded.app.actions.selectTicket(id));
     await mounted.press("e");
@@ -139,6 +144,44 @@ describe("the form", () => {
     expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(rowOf(frame, "Milestone ") + 2);
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
     expect((await shown(loaded, id)).milestone).toBeNull();
+  });
+
+  test("at 80x24 with ten milestones, the open list keeps its cursor on screen", async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `Milestone ${i + 1}`);
+    const loaded = await ticketsProject(
+      [{ title: "Ticket 1", status: "Done", milestone: "Milestone 10" }],
+      [],
+      ten,
+    );
+    const id = loaded.ids[0] ?? -1;
+    const form = await milestoneField(loaded, id, { width: 80, height: 24 });
+    // The list scrolls to its cursor once its rows are measured, on the frame after it opens.
+    await act(async () => form.setup.mockInput.pressEnter());
+    await act(async () => form.setup.renderOnce());
+    let frame = await step(form.setup);
+    const field = lines(frame).findIndex(
+      (line) => line.includes("Milestone 10") && line.includes("▾"),
+    );
+    const cursorRow = (shown: string) => lines(shown).findIndex((line) => line.includes("› "));
+    // Too little room below the field, so the list opens above it, its cursor on the ticket's.
+    expect(lineWith(frame, "› ")).toContain("› Milestone 10 ");
+    expect(cursorRow(frame)).toBe(field - 1);
+    const names = ["None", ...ten];
+    for (let up = 1; up <= 10; up++) {
+      frame = await form.arrow("up");
+      const row = cursorRow(frame);
+      expect({ up, line: lines(frame)[row] }).toEqual({
+        up,
+        line: expect.stringContaining(`› ${names[10 - up]} `),
+      });
+      expect(row).toBeGreaterThanOrEqual(field - 6);
+      expect(row).toBeLessThan(field);
+    }
+    await form.arrow("down");
+    await form.arrow("down");
+    await form.enter();
+    await form.save();
+    expect((await shown(loaded, id)).milestone).toBe("Milestone 2");
   });
 });
 

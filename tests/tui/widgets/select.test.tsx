@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
-import { useState } from "react";
+import { act, useRef, useState } from "react";
 import { SELECT_ROWS, Select, type SelectOption } from "../../../src/tui/widgets/select.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
-import { mountPerTest, step } from "../render.ts";
+import { type Mounted, mountPerTest, step } from "../render.ts";
 import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -211,5 +212,208 @@ describe("a select", () => {
     expect(frame).not.toContain("Option 1 ");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(seen.values).toEqual([`option ${SELECT_ROWS + 2}`]);
+  });
+});
+
+const ELEVEN = Array.from({ length: 11 }, (_, i) => ({
+  value: `option ${i + 1}`,
+  label: `Option ${i + 1}`,
+}));
+
+/** The fields a click reached, and the values the select was given. */
+const low = { clicks: [] as string[], values: [] as string[] };
+
+/** `count` one-line fields that note a click. */
+function Fields(props: { count: number }) {
+  return Array.from({ length: props.count }, (_, i) => `field ${i + 1}`).map((label) => (
+    <box key={label} height={1} flexShrink={0} onMouseDown={() => low.clicks.push(label)}>
+      <Line>{label}</Line>
+    </box>
+  ));
+}
+
+function useLowValue(): [string, (value: string) => void] {
+  const [value, setValue] = useState("option 11");
+  return [
+    value,
+    (next) => {
+      low.values.push(next);
+      setValue(next);
+    },
+  ];
+}
+
+/**
+ * The select under `above` fields, in a box that clips at `clip` rows as a page does, with a line
+ * after that box as a footer.
+ */
+function LowSelect(props: { above: number; clip: number | "grow" }) {
+  const [value, setValue] = useLowValue();
+  return (
+    <box flexDirection="column" width={20} height="100%">
+      <box
+        flexDirection="column"
+        overflow="hidden"
+        flexShrink={0}
+        {...(props.clip === "grow" ? { flexGrow: 1, flexShrink: 1 } : { height: props.clip })}
+      >
+        <Fields count={props.above} />
+        <Select options={ELEVEN} value={value} onChange={setValue} focused />
+        <Line>field after</Line>
+      </box>
+      <Line>footer</Line>
+    </box>
+  );
+}
+
+let scroller: { current: ScrollBoxRenderable | null } = { current: null };
+
+/** The select under 30 fields and over 20 lines, in a scrollbox. */
+function ScrolledSelect() {
+  const [value, setValue] = useLowValue();
+  const body = useRef<ScrollBoxRenderable | null>(null);
+  scroller = body;
+  return (
+    <box flexDirection="column" width={24} height="100%">
+      <scrollbox ref={body} flexGrow={1} flexBasis={0}>
+        <Fields count={30} />
+        <Select options={ELEVEN} value={value} onChange={setValue} focused />
+        {Array.from({ length: 20 }, (_, i) => `after ${i + 1}`).map((label) => (
+          <Line key={label}>{label}</Line>
+        ))}
+      </scrollbox>
+      <Line>footer</Line>
+    </box>
+  );
+}
+
+/**
+ * Runs the change, then draws until the layout's own updates have landed: the list scrolls to
+ * the cursor once its rows are measured, and is placed again once it is measured after a resize.
+ */
+async function settle(setup: Mounted, run: () => unknown): Promise<string> {
+  await act(async () => run());
+  for (let frame = 0; frame < 2; frame++) await act(async () => setup.renderOnce());
+  return step(setup);
+}
+
+async function openLow(above: number, clip: number | "grow", height: number) {
+  low.clicks = [];
+  low.values = [];
+  const setup = await mount(inKit(<LowSelect above={above} clip={clip} />), {
+    height,
+  });
+  await step(setup);
+  return { setup, frame: await settle(setup, () => setup.mockInput.pressEnter()) };
+}
+
+/** The frame's lines without the scrollbars at their ends. */
+function unbarred(frame: string): string[] {
+  return lines(frame).map((line) => line.replace(/[ \u2580-\u259f]+$/, ""));
+}
+
+/** The rows of the frame that show options, and the one the cursor is on. */
+function listOf(frame: string): { rows: number[]; cursor: string | undefined } {
+  const all = unbarred(frame);
+  const rows = all.flatMap((line, row) => (/^(› | {2})Option/.test(line) ? [row] : []));
+  return {
+    rows,
+    cursor: all
+      .find((line) => line.startsWith("›"))
+      ?.slice(2)
+      .trim(),
+  };
+}
+
+describe("a select opened low on a short screen", () => {
+  test("with more room above, the list opens above the select and shows the chosen row", async () => {
+    const { frame } = await openLow(7, 10, 12);
+    expect(unbarred(frame).slice(0, 9)).toEqual([
+      "field 1",
+      "  Option 6",
+      "  Option 7",
+      "  Option 8",
+      "  Option 9",
+      "  Option 10",
+      "› Option 11",
+      "Option 11          ▾",
+      "field after",
+    ]);
+  });
+
+  test("up and down keep the cursor's row in view", async () => {
+    const { setup, frame } = await openLow(7, 10, 12);
+    let shown = frame;
+    for (let k = 1; k <= 10; k++) {
+      shown = await step(setup, () => setup.mockInput.pressArrow("up"));
+      const list = listOf(shown);
+      expect({ k, ...list }).toEqual({ k, rows: [1, 2, 3, 4, 5, 6], cursor: `Option ${11 - k}` });
+    }
+    for (let k = 1; k <= 10; k++) {
+      shown = await step(setup, () => setup.mockInput.pressArrow("down"));
+      const list = listOf(shown);
+      expect({ k, ...list }).toEqual({ k, rows: [1, 2, 3, 4, 5, 6], cursor: `Option ${1 + k}` });
+    }
+  });
+
+  test("with little room on both sides, it takes what there is below and scrolls", async () => {
+    const { setup, frame } = await openLow(2, 5, 10);
+    expect(unbarred(frame).slice(0, 6)).toEqual([
+      "field 1",
+      "field 2",
+      "Option 11          ▾",
+      "  Option 10",
+      "› Option 11",
+      "footer",
+    ]);
+    const shown = await step(setup, () => setup.mockInput.pressArrow("up"));
+    const moved = await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(listOf(shown)).toEqual({ rows: [3, 4], cursor: "Option 10" });
+    expect(listOf(moved)).toEqual({ rows: [3, 4], cursor: "Option 9" });
+  });
+
+  test("a resize while it is open places it again, the cursor's row in view", async () => {
+    const { setup, frame } = await openLow(7, "grow", 16);
+    expect(listOf(frame)).toEqual({ rows: [8, 9, 10, 11, 12, 13], cursor: "Option 11" });
+    const shown = await settle(setup, () => setup.resize(40, 11));
+    expect(listOf(shown)).toEqual({ rows: [1, 2, 3, 4, 5, 6], cursor: "Option 11" });
+    expect(lineWith(shown, "▾")).toBe("Option 11          ▾");
+  });
+
+  test("a click on a row placed over a field chooses it, and the field gets nothing", async () => {
+    const { setup, frame } = await openLow(7, 10, 12);
+    const row = rowOf(unbarred(frame).join("\n"), "  Option 8");
+    expect(row).toBe(3);
+    const shown = await settle(setup, () => setup.mockMouse.click(4, row));
+    expect(low.values).toEqual(["option 8"]);
+    expect(low.clicks).toEqual([]);
+    expect(unbarred(shown).slice(2, 9)).toEqual([
+      "field 3",
+      "field 4",
+      "field 5",
+      "field 6",
+      "field 7",
+      "Option 8           ▾",
+      "field after",
+    ]);
+  });
+
+  test("in a scrollbox, a wheel scroll while it is open keeps the list against the select", async () => {
+    low.values = [];
+    const setup = await mount(inKit(<ScrolledSelect />), { height: 12 });
+    await settle(setup, () => scroller.current?.scrollTo(21));
+    const opened = await settle(setup, () => setup.mockInput.pressEnter());
+    const at = rowOf(opened, "▾");
+    expect(at).toBe(9);
+    expect(listOf(opened)).toEqual({ rows: [3, 4, 5, 6, 7, 8], cursor: "Option 11" });
+
+    const scrolled = await settle(setup, () => setup.mockMouse.scroll(4, 4, "down"));
+    const moved = rowOf(scrolled, "▾");
+    expect(moved).toBeLessThan(at);
+    const above = [6, 5, 4, 3, 2, 1].map((rows) => moved - rows);
+    expect(listOf(scrolled)).toEqual({ rows: above, cursor: "Option 11" });
+    const up = await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(listOf(up)).toEqual({ rows: above, cursor: "Option 10" });
+    expect(low.values).toEqual([]);
   });
 });

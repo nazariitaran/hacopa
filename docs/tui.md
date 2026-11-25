@@ -98,6 +98,10 @@ the keys; this file holds the mechanics behind them.
 - `Select`'s list is an absolute box with the `surface` background and `zIndex`. `zIndex` orders a
   box among its siblings only (row W3), so the select raises itself while open, and a box that holds
   it raises itself too (the form raises its focused field).
+- The open list fits inside every box that clips the select (any box whose `overflow` is not
+  `visible`, and the screen): `roomAround()` measures the rows above and below on the last frame's
+  layout. No event tells a box that it moved (row W5 of `docs/opentui-notes.md`), so the list's
+  `renderBefore` measures again on each frame drawn while it is open.
 - `Form` owns which field has focus. Its keys are a `focus-within` layer on its box, so a focused
   widget's own key comes first (`escape` in an open select closes the list). `changed` compares the
   values with those the form was mounted with; a form opened again on other values, as after a
