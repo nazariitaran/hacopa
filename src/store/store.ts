@@ -1,3 +1,12 @@
+import type {
+  PageThread,
+  PageThreadAnchor,
+  PageThreadDeletion,
+  PageThreadFilter,
+  PageThreadReanchor,
+  TicketComment,
+  TicketCommentDeletion,
+} from "../core/comment.ts";
 import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
 import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
 import type { StartupPage } from "../core/project.ts";
@@ -140,19 +149,61 @@ export interface Store {
    * Replaces the body and gives the page a new etag, in one statement that checks the etag the
    * write was based on: `ifEtag` when given, so a page with another etag fails with `conflict`. An
    * empty body is stored as null. `updated` becomes `now`, or a millisecond after its last value
-   * when that is later.
+   * when that is later. When `reanchor` is provided, re-anchors the page's threads in the same
+   * write transaction, updating only threads whose anchors changed.
    */
   writePageBody(
     page: PageAddress,
     body: string | null,
     now: number,
     ifEtag?: string,
+    reanchor?: PageThreadReanchor,
   ): Promise<PageRecord>;
   /** Gives the page a new etag and update time, as a body write does. */
   renamePage(page: PageAddress, newName: string, now: number): Promise<PageRecord>;
   /** Writes only the page's folder: its etag and `updated` stay. */
   movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord>;
   deletePage(page: PageAddress): Promise<PageDeletion>;
+
+  // Page comment threads and ticket comments.
+
+  /**
+   * Page threads matching `filter`, ordered oldest-created first (`created ASC, id ASC`). When
+   * `page` is given and does not exist, fails with `not-found`.
+   */
+  listPageThreads(filter?: PageThreadFilter): Promise<PageThread[]>;
+  getPageThread(id: number): Promise<PageThread>;
+  /** Creates a thread on `page` with `anchors` and an opening comment at `now`. */
+  createPageThread(
+    page: PageAddress,
+    anchors: readonly PageThreadAnchor[],
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<PageThread>;
+  /** Appends a reply to the thread and advances its `updated` monotonically. */
+  replyToPageThread(
+    id: number,
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<PageThread>;
+  /** Sets the thread's resolved flag; advances `updated` monotonically when the flag changes. */
+  setPageThreadResolved(id: number, resolved: boolean, now: number): Promise<PageThread>;
+  deletePageThread(id: number): Promise<PageThreadDeletion>;
+  /** Open thread counts keyed by `pageId`, omitting pages with 0 open threads. */
+  countOpenPageThreads(): Promise<Record<number, number>>;
+
+  /** Comments on `ticketId` in chronological order (`id ASC`). Fails with `not-found` if missing. */
+  listTicketComments(ticketId: number): Promise<TicketComment[]>;
+  addTicketComment(
+    ticketId: number,
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<TicketComment>;
+  deleteTicketComment(id: number): Promise<TicketCommentDeletion>;
+  countTicketComments(ticketId: number): Promise<number>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
   // default applies. A write changes its own row and reads no other.

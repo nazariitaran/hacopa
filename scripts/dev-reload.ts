@@ -1,8 +1,8 @@
 // Recreates a project's data across a schema change: `dump` runs with the build that made the
 // database, `load` with the new one. Both read and write the rows with SQL, keeping every id, rank,
-// etag and time, so the new database lists the same tickets, statuses, folders and pages byte for
-// byte. `load` also takes a dump of format 1, from the build before folders and pages, as a project
-// with none.
+// etag and time, so the new database lists the same tickets, statuses, folders, pages and comments
+// byte for byte. `load` also takes format 1 (before folders and pages) and format 2 (before
+// comments) dumps, filling the absent tables as empty.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -25,6 +25,12 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+  checkAuthor,
+  checkCommentBody,
+  checkThreadAnchors,
+  type PageThreadAnchor,
+} from "../src/core/comment.ts";
 import { checkDependencies } from "../src/core/dependencies.ts";
 import { HacopaError } from "../src/core/errors.ts";
 import { checkFolderName, FolderTree } from "../src/core/folder.ts";
@@ -43,12 +49,14 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 2;
+export const DUMP_VERSION = 3;
 
-/** Format 1 has no folders and no pages. */
+/** Format 1 has no folders, pages or comments; format 2 has no comments. */
 const FIRST_VERSION = 1;
+const SECOND_VERSION = 2;
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
-const SEQUENCES = [...FIRST_SEQUENCES, "folder", "page"] as const;
+const SECOND_SEQUENCES = [...FIRST_SEQUENCES, "folder", "page"] as const;
+const SEQUENCES = [...SECOND_SEQUENCES, "page_thread", "page_comment", "ticket_comment"] as const;
 type Sequence = (typeof SEQUENCES)[number];
 
 export interface DumpStatus {
@@ -93,6 +101,31 @@ export interface DumpPage {
   readonly etag: string;
 }
 
+export interface DumpPageComment {
+  readonly id: number;
+  readonly author: string | null;
+  readonly body: string;
+  readonly created: number;
+}
+
+export interface DumpPageThread {
+  readonly id: number;
+  readonly pageId: number;
+  readonly resolved: boolean;
+  readonly created: number;
+  readonly updated: number;
+  readonly anchors: readonly PageThreadAnchor[];
+  readonly comments: readonly DumpPageComment[];
+}
+
+export interface DumpTicketComment {
+  readonly id: number;
+  readonly ticketId: number;
+  readonly author: string | null;
+  readonly body: string;
+  readonly created: number;
+}
+
 export interface Dump {
   readonly version: number;
   readonly project: { readonly id: string; readonly name: string };
@@ -105,6 +138,8 @@ export interface Dump {
   readonly tickets: readonly DumpTicket[];
   readonly folders: readonly DumpFolder[];
   readonly pages: readonly DumpPage[];
+  readonly pageThreads: readonly DumpPageThread[];
+  readonly ticketComments: readonly DumpTicketComment[];
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -129,7 +164,16 @@ function readDump(db: Database): Omit<Dump, "version"> {
     );
   }
 
-  const sequences = { status: 0, ticket: 0, tag: 0, folder: 0, page: 0 };
+  const sequences: Record<Sequence, number> = {
+    status: 0,
+    ticket: 0,
+    tag: 0,
+    folder: 0,
+    page: 0,
+    page_thread: 0,
+    page_comment: 0,
+    ticket_comment: 0,
+  };
   for (const row of db
     .query<{ name: string; seq: number }, []>("SELECT name, seq FROM sqlite_sequence")
     .all()) {
@@ -218,7 +262,108 @@ function readDump(db: Database): Omit<Dump, "version"> {
       etag: row.etag,
     }));
 
-  return { project: { id, name }, settings, sequences, statuses, tags, tickets, folders, pages };
+  const anchorsByThread = new Map<number, PageThreadAnchor[]>();
+  interface AnchorRow {
+    thread_id: number;
+    segment_key: string;
+    start: number;
+    end: number;
+    quote: string;
+    prefix: string;
+    suffix: string;
+    detached: number;
+  }
+  for (const row of db
+    .query<AnchorRow, []>(
+      `SELECT thread_id, segment_key, start, end, quote, prefix, suffix, detached
+       FROM page_thread_anchor ORDER BY thread_id, position`,
+    )
+    .all()) {
+    const anchor: PageThreadAnchor = {
+      segmentKey: row.segment_key,
+      start: row.start,
+      end: row.end,
+      quote: row.quote,
+      prefix: row.prefix,
+      suffix: row.suffix,
+      detached: row.detached !== 0,
+    };
+    const list = anchorsByThread.get(row.thread_id);
+    if (list === undefined) anchorsByThread.set(row.thread_id, [anchor]);
+    else list.push(anchor);
+  }
+
+  const commentsByThread = new Map<number, DumpPageComment[]>();
+  interface PageCommentRow {
+    id: number;
+    thread_id: number;
+    author: string | null;
+    body: string;
+    created: number;
+  }
+  for (const row of db
+    .query<PageCommentRow, []>(
+      "SELECT id, thread_id, author, body, created FROM page_comment ORDER BY thread_id, id",
+    )
+    .all()) {
+    const comment: DumpPageComment = {
+      id: row.id,
+      author: row.author,
+      body: row.body,
+      created: row.created,
+    };
+    const list = commentsByThread.get(row.thread_id);
+    if (list === undefined) commentsByThread.set(row.thread_id, [comment]);
+    else list.push(comment);
+  }
+
+  interface ThreadRow {
+    id: number;
+    page_id: number;
+    resolved: number;
+    created: number;
+    updated: number;
+  }
+  const pageThreads: DumpPageThread[] = db
+    .query<ThreadRow, []>(
+      "SELECT id, page_id, resolved, created, updated FROM page_thread ORDER BY id",
+    )
+    .all()
+    .map((row) => ({
+      id: row.id,
+      pageId: row.page_id,
+      resolved: row.resolved !== 0,
+      created: row.created,
+      updated: row.updated,
+      anchors: anchorsByThread.get(row.id) ?? [],
+      comments: commentsByThread.get(row.id) ?? [],
+    }));
+
+  const ticketComments: DumpTicketComment[] = db
+    .query<DumpTicketComment, []>(
+      "SELECT id, ticket_id AS ticketId, author, body, created FROM ticket_comment ORDER BY id",
+    )
+    .all()
+    .map((row) => ({
+      id: row.id,
+      ticketId: row.ticketId,
+      author: row.author,
+      body: row.body,
+      created: row.created,
+    }));
+
+  return {
+    project: { id, name },
+    settings,
+    sequences,
+    statuses,
+    tags,
+    tickets,
+    folders,
+    pages,
+    pageThreads,
+    ticketComments,
+  };
 }
 
 /** The dump holds the project's content, so only its owner may read it. */
@@ -317,12 +462,17 @@ function checkList(value: unknown, what: string, fields: Record<string, (v: unkn
 export function parseDump(value: unknown): Dump {
   if (!isObject(value)) throw invalid("it is not an object");
   const version = value.version;
-  if (version !== FIRST_VERSION && version !== DUMP_VERSION) {
+  if (version !== FIRST_VERSION && version !== SECOND_VERSION && version !== DUMP_VERSION) {
     throw invalid(
-      `its version is ${JSON.stringify(version)}; this script reads ${FIRST_VERSION} and ${DUMP_VERSION}`,
+      `its version is ${JSON.stringify(version)}; this script reads ${FIRST_VERSION}, ${SECOND_VERSION} and ${DUMP_VERSION}`,
     );
   }
-  const sequenceNames = version === FIRST_VERSION ? FIRST_SEQUENCES : SEQUENCES;
+  const sequenceNames =
+    version === FIRST_VERSION
+      ? FIRST_SEQUENCES
+      : version === SECOND_VERSION
+        ? SECOND_SEQUENCES
+        : SEQUENCES;
   const project = value.project;
   if (!isObject(project) || !isText(project.id) || !isText(project.name)) {
     throw invalid("project is not an object with an id and a name");
@@ -360,7 +510,7 @@ export function parseDump(value: unknown): Dump {
     tagIds: isIds,
     dependsOn: isIds,
   });
-  if (version === DUMP_VERSION) {
+  if (version >= SECOND_VERSION) {
     checkList(value.folders, "folders", { id: isId, parentId: isIdOrNull, name: isText });
     checkList(value.pages, "pages", {
       id: isId,
@@ -372,18 +522,72 @@ export function parseDump(value: unknown): Dump {
       etag: isText,
     });
   }
+  if (version === DUMP_VERSION) {
+    checkList(value.pageThreads, "pageThreads", {
+      id: isId,
+      pageId: isId,
+      resolved: isFlag,
+      created: isInt,
+      updated: isInt,
+      anchors: Array.isArray,
+      comments: Array.isArray,
+    });
+    const threads = value.pageThreads as Record<string, unknown>[];
+    threads.forEach((thread, n) => {
+      checkList(thread.anchors, `pageThreads[${n}].anchors`, {
+        segmentKey: isText,
+        start: isInt,
+        end: isInt,
+        quote: isText,
+        prefix: isText,
+        suffix: isText,
+        detached: isFlag,
+      });
+      checkList(thread.comments, `pageThreads[${n}].comments`, {
+        id: isId,
+        author: isTextOrNull,
+        body: isText,
+        created: isInt,
+      });
+    });
+    checkList(value.ticketComments, "ticketComments", {
+      id: isId,
+      ticketId: isId,
+      author: isTextOrNull,
+      body: isText,
+      created: isInt,
+    });
+  }
   const data = (version === DUMP_VERSION
     ? value
-    : {
-        ...value,
-        version: DUMP_VERSION,
-        sequences: { ...sequences, folder: 0, page: 0 },
-        folders: [],
-        pages: [],
-      }) as unknown as Dump;
+    : version === SECOND_VERSION
+      ? {
+          ...value,
+          version: DUMP_VERSION,
+          sequences: { ...sequences, page_thread: 0, page_comment: 0, ticket_comment: 0 },
+          pageThreads: [],
+          ticketComments: [],
+        }
+      : {
+          ...value,
+          version: DUMP_VERSION,
+          sequences: {
+            ...sequences,
+            folder: 0,
+            page: 0,
+            page_thread: 0,
+            page_comment: 0,
+            ticket_comment: 0,
+          },
+          folders: [],
+          pages: [],
+          pageThreads: [],
+          ticketComments: [],
+        }) as unknown as Dump;
   checkRows(data);
   checkFolders(data.folders);
   checkPages(data.pages, data.folders);
+  checkComments(data);
   return data;
 }
 
@@ -496,6 +700,61 @@ function checkPages(pages: readonly DumpPage[], folders: readonly DumpFolder[]):
   }
 }
 
+function checkComments(data: Dump): void {
+  checkUniqueIds(data.pageThreads, "page thread");
+  const allPageComments = data.pageThreads.flatMap((t) => t.comments);
+  checkUniqueIds(allPageComments, "page comment");
+  checkUniqueIds(data.ticketComments, "ticket comment");
+
+  const pageIds = new Set(data.pages.map((p) => p.id));
+  const ticketIds = new Set(data.tickets.map((t) => t.id));
+
+  for (const thread of data.pageThreads) {
+    if (!pageIds.has(thread.pageId)) {
+      throw invalid(`page thread ${thread.id} is on page ${thread.pageId}, which the dump lacks`);
+    }
+    const anchorProblem = nameError(() => checkThreadAnchors(thread.anchors));
+    if (anchorProblem !== undefined) {
+      throw invalid(`page thread ${thread.id}: ${anchorProblem}`);
+    }
+    if (thread.comments.length === 0) {
+      throw invalid(`page thread ${thread.id} has no comments`);
+    }
+    for (const comment of thread.comments) {
+      const bodyProblem = nameError(() => checkCommentBody(comment.body));
+      if (bodyProblem !== undefined) {
+        throw invalid(`page comment ${comment.id}: ${bodyProblem}`);
+      }
+      if (comment.author === "") {
+        throw invalid(`page comment ${comment.id} has an empty author rather than null`);
+      }
+      const authorProblem = nameError(() => checkAuthor(comment.author));
+      if (authorProblem !== undefined) {
+        throw invalid(`page comment ${comment.id}: ${authorProblem}`);
+      }
+    }
+  }
+
+  for (const comment of data.ticketComments) {
+    if (!ticketIds.has(comment.ticketId)) {
+      throw invalid(
+        `ticket comment ${comment.id} is on ticket ${comment.ticketId}, which the dump lacks`,
+      );
+    }
+    const bodyProblem = nameError(() => checkCommentBody(comment.body));
+    if (bodyProblem !== undefined) {
+      throw invalid(`ticket comment ${comment.id}: ${bodyProblem}`);
+    }
+    if (comment.author === "") {
+      throw invalid(`ticket comment ${comment.id} has an empty author rather than null`);
+    }
+    const authorProblem = nameError(() => checkAuthor(comment.author));
+    if (authorProblem !== undefined) {
+      throw invalid(`ticket comment ${comment.id}: ${authorProblem}`);
+    }
+  }
+}
+
 function writeRows(db: Database, data: Dump): void {
   // The new database starts with the default statuses; the dump's replace them.
   db.run("DELETE FROM status");
@@ -547,6 +806,51 @@ function writeRows(db: Database, data: Dump): void {
   );
   for (const p of data.pages) {
     page.run(p.id, p.folderId, p.name, p.body, p.created, p.updated, p.etag);
+  }
+  const pageThread = db.query(
+    `INSERT INTO page_thread (id, page_id, resolved, created, updated)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const pageThreadAnchor = db.query(
+    `INSERT INTO page_thread_anchor
+       (thread_id, position, segment_key, start, end, quote, prefix, suffix, detached)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const pageComment = db.query(
+    `INSERT INTO page_comment (id, thread_id, author, body, created)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const thread of data.pageThreads) {
+    pageThread.run(
+      thread.id,
+      thread.pageId,
+      thread.resolved ? 1 : 0,
+      thread.created,
+      thread.updated,
+    );
+    thread.anchors.forEach((anchor, position) => {
+      pageThreadAnchor.run(
+        thread.id,
+        position,
+        anchor.segmentKey,
+        anchor.start,
+        anchor.end,
+        anchor.quote,
+        anchor.prefix,
+        anchor.suffix,
+        anchor.detached ? 1 : 0,
+      );
+    });
+    for (const comment of thread.comments) {
+      pageComment.run(comment.id, thread.id, comment.author, comment.body, comment.created);
+    }
+  }
+  const ticketComment = db.query(
+    `INSERT INTO ticket_comment (id, ticket_id, author, body, created)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const comment of data.ticketComments) {
+    ticketComment.run(comment.id, comment.ticketId, comment.author, comment.body, comment.created);
   }
   const sequence = db.query("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)");
   for (const name of SEQUENCES) {

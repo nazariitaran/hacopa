@@ -1,5 +1,6 @@
 import { HacopaError } from "./errors.ts";
 import { checkName } from "./names.ts";
+import type { PageAddress } from "./page.ts";
 
 /** One anchored quote on a page segment. `start` and `end` are string indices (`end` exclusive). */
 export interface PageThreadAnchor {
@@ -43,6 +44,26 @@ export interface TicketComment {
 
 export const THREAD_STATUSES = ["open", "resolved", "all"] as const;
 export type ThreadStatusFilter = (typeof THREAD_STATUSES)[number];
+
+export interface PageThreadFilter {
+  readonly page?: PageAddress;
+  readonly status?: ThreadStatusFilter;
+}
+
+export interface PageThreadDeletion {
+  readonly deleted: PageThread;
+}
+
+export interface TicketCommentDeletion {
+  readonly deleted: TicketComment;
+}
+
+export interface PageThreadReanchorResult {
+  readonly threads: readonly PageThread[];
+  readonly changed: boolean;
+}
+
+export type PageThreadReanchor = (threads: readonly PageThread[]) => PageThreadReanchorResult;
 
 /** A comment body must be non-empty once trimmed; the body itself is kept as written. */
 export function checkCommentBody(body: string): void {

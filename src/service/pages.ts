@@ -2,6 +2,8 @@ import type { FolderTarget } from "../core/folder.ts";
 import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
+const NEEDS_REANCHOR = Symbol("needs-reanchor");
+
 // A write's time is the service's clock. A page is addressed by its id or its name, compared
 // ignoring case, whichever folder holds it; the store looks it up in the same transaction as the
 // write.
@@ -25,16 +27,33 @@ export function createPage(project: ProjectHandle, page: NewPage): Promise<PageR
 }
 
 /**
- * Writes the whole body. With `ifEtag`, a page whose etag is another one is left as it is and the
- * call fails with `conflict`.
+ * Writes the whole body and re-anchors the page's comment threads in the same write transaction.
+ * With `ifEtag`, a page whose etag is another one is left as it is (along with its anchors) and the
+ * call fails with `conflict`. The markdown parser is loaded only when the page has threads.
  */
-export function writePageBody(
+export async function writePageBody(
   project: ProjectHandle,
   page: PageAddress,
   body: string | null,
   ifEtag?: string,
 ): Promise<PageRecord> {
-  return storeOf(project).writePageBody(page, body, Date.now(), ifEtag);
+  const store = storeOf(project);
+  const now = Date.now();
+  try {
+    return await store.writePageBody(page, body, now, ifEtag, () => {
+      throw NEEDS_REANCHOR;
+    });
+  } catch (error) {
+    if (error !== NEEDS_REANCHOR) throw error;
+  }
+  const [{ parsePage, segmentsOf }, { reanchorThreads }] = await Promise.all([
+    import("../core/markdown/segments.ts"),
+    import("../core/markdown/anchors.ts"),
+  ]);
+  const segments = body === null || body === "" ? [] : segmentsOf(parsePage(body));
+  return store.writePageBody(page, body, now, ifEtag, (threads) =>
+    reanchorThreads(segments, threads),
+  );
 }
 
 /** A rename is an edit: the page gets a new etag and update time. Links to the old name stay. */

@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
-import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
+import { openDatabaseFile, SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import {
   createProjectDatabase,
   openProjectDatabase,
@@ -57,7 +57,10 @@ describe("the page and folder schema", () => {
     const hash = () => new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
     const before = hash();
     const error = await rejectionOf(openProjectDatabase(project.id));
-    expect([error.code, error.details]).toEqual(["schema-version", { found: 1, expected: 2 }]);
+    expect([error.code, error.details]).toEqual([
+      "schema-version",
+      { found: 1, expected: SCHEMA_VERSION },
+    ]);
     expect(hash()).toBe(before);
   });
 

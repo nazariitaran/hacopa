@@ -20,6 +20,9 @@
 //                                after "go": create <count> pages, write each a second body, and
 //                                append <count> lines to the page Shared, each against the etag
 //                                it read and again on conflict, reply "ok"
+//   comments <project id> <name> <count> <page id> <thread id> <ticket id>
+//                                after "go": create <count> page threads, <count> replies on the
+//                                shared thread, and <count> comments on the ticket, reply "ok"
 //
 // A failure replies "error <code> <message>".
 
@@ -28,6 +31,11 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { HacopaError } from "../../../src/core/errors.ts";
 import { isProjectId } from "../../../src/core/ids.ts";
+import {
+  addTicketComment,
+  createPageThread,
+  replyToPageThread,
+} from "../../../src/service/comments.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
 import { createPage, getPage, writePageBody } from "../../../src/service/pages.ts";
 import {
@@ -238,6 +246,35 @@ async function writePages(id: string, name: string, count: number): Promise<void
   reply("ok");
 }
 
+async function writeComments(
+  id: string,
+  name: string,
+  count: number,
+  pageId: number,
+  threadId: number,
+  ticketId: number,
+): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  const anchor = {
+    segmentKey: "p:0",
+    start: 0,
+    end: 5,
+    quote: "Hello",
+    prefix: "",
+    suffix: " world",
+    detached: false,
+  };
+  for (let n = 0; n < count; n++) {
+    await createPageThread(project, pageId, [anchor], `thread ${name} ${n}`, name);
+    await replyToPageThread(project, threadId, `reply ${name} ${n}`, name);
+    await addTicketComment(project, ticketId, `ticket ${name} ${n}`, name);
+  }
+  await project.close();
+  reply("ok");
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -248,7 +285,16 @@ try {
   else if (role === "move-to-top") await moveEachToTop(path);
   else if (role === "add-dependency") await addEach(path);
   else if (role === "pages") await writePages(path, args[0] ?? "", Number(args[1] ?? 0));
-  else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
+  else if (role === "comments") {
+    await writeComments(
+      path,
+      args[0] ?? "",
+      Number(args[1] ?? 0),
+      Number(args[2] ?? 0),
+      Number(args[3] ?? 0),
+      Number(args[4] ?? 0),
+    );
+  } else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));
   else throw new Error(`unknown role ${role}`);

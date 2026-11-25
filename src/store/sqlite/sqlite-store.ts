@@ -1,5 +1,14 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
+import type {
+  PageThread,
+  PageThreadAnchor,
+  PageThreadDeletion,
+  PageThreadFilter,
+  PageThreadReanchor,
+  TicketComment,
+  TicketCommentDeletion,
+} from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
 import type {
   FolderAddress,
@@ -50,6 +59,19 @@ import {
 } from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
 import type { ProjectRecord, Store } from "../store.ts";
+import {
+  addTicketComment,
+  countOpenPageThreads,
+  countTicketComments,
+  createPageThread,
+  deletePageThread,
+  deleteTicketComment,
+  getPageThread,
+  listPageThreads,
+  listTicketComments,
+  replyToPageThread,
+  setPageThreadResolved,
+} from "./comments.ts";
 import {
   checkSchemaVersion,
   createDatabaseFile,
@@ -335,8 +357,9 @@ export class SqliteStore implements Store {
     body: string | null,
     now: number,
     ifEtag?: string,
+    reanchor?: PageThreadReanchor,
   ): Promise<PageRecord> {
-    return writePageBody(this.#db, page, body, now, ifEtag, this.#random);
+    return writePageBody(this.#db, page, body, now, ifEtag, this.#random, reanchor);
   }
 
   async renamePage(page: PageAddress, newName: string, now: number): Promise<PageRecord> {
@@ -349,6 +372,66 @@ export class SqliteStore implements Store {
 
   async deletePage(page: PageAddress): Promise<PageDeletion> {
     return deletePage(this.#db, page);
+  }
+
+  async listPageThreads(filter?: PageThreadFilter): Promise<PageThread[]> {
+    return listPageThreads(this.#db, filter);
+  }
+
+  async getPageThread(id: number): Promise<PageThread> {
+    return getPageThread(this.#db, id);
+  }
+
+  async createPageThread(
+    page: PageAddress,
+    anchors: readonly PageThreadAnchor[],
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<PageThread> {
+    return createPageThread(this.#db, page, anchors, body, author, now);
+  }
+
+  async replyToPageThread(
+    id: number,
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<PageThread> {
+    return replyToPageThread(this.#db, id, body, author, now);
+  }
+
+  async setPageThreadResolved(id: number, resolved: boolean, now: number): Promise<PageThread> {
+    return setPageThreadResolved(this.#db, id, resolved, now);
+  }
+
+  async deletePageThread(id: number): Promise<PageThreadDeletion> {
+    return deletePageThread(this.#db, id);
+  }
+
+  async countOpenPageThreads(): Promise<Record<number, number>> {
+    return countOpenPageThreads(this.#db);
+  }
+
+  async listTicketComments(ticketId: number): Promise<TicketComment[]> {
+    return listTicketComments(this.#db, ticketId);
+  }
+
+  async addTicketComment(
+    ticketId: number,
+    body: string,
+    author: string | null,
+    now: number,
+  ): Promise<TicketComment> {
+    return addTicketComment(this.#db, ticketId, body, author, now);
+  }
+
+  async deleteTicketComment(id: number): Promise<TicketCommentDeletion> {
+    return deleteTicketComment(this.#db, id);
+  }
+
+  async countTicketComments(ticketId: number): Promise<number> {
+    return countTicketComments(this.#db, ticketId);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

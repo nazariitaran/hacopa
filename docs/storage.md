@@ -103,6 +103,23 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - Deleting a folder deletes the folders and pages below it through `ON DELETE CASCADE`. The delete
   reads what will go, in the same transaction, to return it.
 
+## Comments
+
+- Page threads live in `page_thread`, their ordered anchors in `page_thread_anchor` (`position` 0 to
+  n - 1, `WITHOUT ROWID`), and their messages in `page_comment`. Ticket comments live in
+  `ticket_comment`. All three id-bearing tables use `AUTOINCREMENT`, so deleted ids are never
+  reused, and `ON DELETE CASCADE` removes threads and comments when their page, folder, thread or
+  ticket is deleted.
+- `author` is nullable; an empty string is stored as NULL. `listPageThreads` orders by `created ASC,
+  id ASC`, and `listTicketComments` orders by `id ASC`.
+- `writePageBody` in `src/service/pages.ts` passes a sentinel-throwing callback on its first attempt
+  so `writePageBody` commits in one transaction with zero extra reads when the page has no threads
+  (never loading `src/core/markdown/`). When threads exist under the write lock, the sentinel rolls
+  back cleanly, `src/core/markdown/` is lazily imported, and the write retries with `reanchorThreads`
+  inside the same `writeTransaction` as the body update: a conflict leaves both body and anchors
+  unchanged (without loading the parser), unchanged threads are not rewritten, and
+  `page_thread.updated` is not touched by re-anchoring.
+
 ## Schema version
 
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in

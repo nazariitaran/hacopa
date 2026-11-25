@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import type { PageThreadReanchor } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
 import type { FolderTarget, FolderTree } from "../../core/folder.ts";
 import { sameName } from "../../core/names.ts";
@@ -16,6 +17,7 @@ import {
   storedBody,
 } from "../../core/page.ts";
 import { isEtag, isoTime, newEtag, type RandomBytes } from "../../core/ticket.ts";
+import { reanchorPageThreads } from "./comments.ts";
 import { writeTransaction } from "./database.ts";
 import { readFolderTree } from "./folders.ts";
 
@@ -168,6 +170,7 @@ export function writePageBody(
   now: number,
   ifEtag?: string,
   random?: RandomBytes,
+  reanchor?: PageThreadReanchor,
 ): PageRecord {
   checkIfEtag(ifEtag);
   return writeTransaction(db, () => {
@@ -179,6 +182,7 @@ export function writePageBody(
       [storedBody(body), newEtag(current.etag, random), now, current.id, expected],
     );
     if (updated.changes === 0) throw pageConflict(current.id, expected, current.etag);
+    if (reanchor !== undefined) reanchorPageThreads(db, current.id, reanchor);
     return readPage(db, current.id);
   });
 }

@@ -100,3 +100,50 @@ CREATE TABLE page (
 ) STRICT;
 
 CREATE INDEX page_folder ON page (folder_id);
+
+-- AUTOINCREMENT keeps a deleted thread's id from being given to a new one.
+CREATE TABLE page_thread (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_id  INTEGER NOT NULL REFERENCES page (id) ON DELETE CASCADE,
+  resolved INTEGER NOT NULL DEFAULT 0,
+  created  INTEGER NOT NULL,
+  updated  INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX page_thread_page ON page_thread (page_id);
+
+-- Ordered anchors of a page thread; position is 0 to n - 1.
+CREATE TABLE page_thread_anchor (
+  thread_id   INTEGER NOT NULL REFERENCES page_thread (id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL,
+  segment_key TEXT NOT NULL,
+  start       INTEGER NOT NULL,
+  end         INTEGER NOT NULL,
+  quote       TEXT NOT NULL,
+  prefix      TEXT NOT NULL,
+  suffix      TEXT NOT NULL,
+  detached    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (thread_id, position)
+) STRICT, WITHOUT ROWID;
+
+-- AUTOINCREMENT keeps a deleted page comment's id from being given to a new one.
+CREATE TABLE page_comment (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id INTEGER NOT NULL REFERENCES page_thread (id) ON DELETE CASCADE,
+  author    TEXT,
+  body      TEXT NOT NULL,
+  created   INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX page_comment_thread ON page_comment (thread_id, id);
+
+-- AUTOINCREMENT keeps a deleted ticket comment's id from being given to a new one.
+CREATE TABLE ticket_comment (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id INTEGER NOT NULL REFERENCES ticket (id) ON DELETE CASCADE,
+  author    TEXT,
+  body      TEXT NOT NULL,
+  created   INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX ticket_comment_ticket ON ticket_comment (ticket_id, id);

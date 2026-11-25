@@ -2,6 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
+  addTicketComment,
+  createPageThread,
+  deletePageThread,
+  deleteTicketComment,
+  listPageThreads,
+  listTicketComments,
+  replyToPageThread,
+  resolvePageThread,
+} from "../../src/service/comments.ts";
+import {
   createFolder,
   deleteFolder,
   listFolders,
@@ -93,6 +103,42 @@ async function build(place: Place): Promise<void> {
     await moveFolder(project, "Guide/Setup/Linux", "Journal");
     await deletePage(project, "Dropped");
     await deleteFolder(project, "Gone");
+
+    const anchor1 = {
+      segmentKey: "h:0",
+      start: 0,
+      end: 7,
+      quote: "Install",
+      prefix: "",
+      suffix: "",
+      detached: false,
+    };
+    const anchor2 = {
+      segmentKey: "p:1",
+      start: 0,
+      end: 6,
+      quote: "Steps.",
+      prefix: "",
+      suffix: "",
+      detached: true,
+    };
+    const t1 = await createPageThread(
+      project,
+      "Install",
+      [anchor1, anchor2],
+      "Check heading",
+      "Ada",
+    );
+    await replyToPageThread(project, t1.id, "Looks right", null);
+    const t2 = await createPageThread(project, "Install", [anchor1], "Old note", "Bob");
+    await resolvePageThread(project, t2.id);
+    const t3 = await createPageThread(project, "Install", [anchor1], "Removed", null);
+    await deletePageThread(project, t3.id);
+
+    await addTicketComment(project, 1, "First note", "Ada");
+    const droppedComment = await addTicketComment(project, 2, "Temporary", null);
+    await deleteTicketComment(project, droppedComment.id);
+    await addTicketComment(project, 2, "Kept note", "Bob");
   });
 }
 
@@ -110,6 +156,19 @@ async function pagesOf(home: string): Promise<unknown> {
   let found: unknown;
   await withHandle(home, async (project) => {
     found = [await listFolders(project), await readAllPages(project)];
+  });
+  return found;
+}
+
+async function commentsOf(home: string): Promise<unknown> {
+  let found: unknown;
+  await withHandle(home, async (project) => {
+    found = [
+      await listPageThreads(project),
+      await listTicketComments(project, 1),
+      await listTicketComments(project, 2),
+      await listTicketComments(project, 3),
+    ];
   });
   return found;
 }
@@ -141,8 +200,17 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(2);
-    expect(data.sequences).toEqual({ status: 7, ticket: 4, tag: 3, folder: 6, page: 5 });
+    expect(data.version).toBe(3);
+    expect(data.sequences).toEqual({
+      status: 7,
+      ticket: 4,
+      tag: 3,
+      folder: 6,
+      page: 5,
+      page_thread: 3,
+      page_comment: 4,
+      ticket_comment: 3,
+    });
 
     const target = freshHome();
     const loaded = reload(["load", file], target, cwd);
@@ -155,8 +223,11 @@ describe("dev-reload", () => {
     const pages = await pagesOf(source.home);
     expect(await pagesOf(target)).toEqual(pages);
     expect(JSON.stringify(pages)).toContain("Journal/Linux");
+    const comments = await commentsOf(source.home);
+    expect(await commentsOf(target)).toEqual(comments);
+    expect(JSON.stringify(comments)).toContain("Check heading");
 
-    // The removed ids stay used: the next status and ticket get the same ids in both.
+    // The removed ids stay used: the next status, ticket, folder, page and comments get the same ids in both.
     for (const home of [source.home, target]) {
       const place = { home, cwd };
       ok(
@@ -169,6 +240,25 @@ describe("dev-reload", () => {
       await withHandle(home, async (project) => {
         expect((await createFolder(project, "Later")).id).toBe(7);
         expect((await createPage(project, { name: "Later" })).id).toBe(6);
+        const nextThread = await createPageThread(
+          project,
+          "Install",
+          [
+            {
+              segmentKey: "h:0",
+              start: 0,
+              end: 7,
+              quote: "Install",
+              prefix: "",
+              suffix: "",
+              detached: false,
+            },
+          ],
+          "After load",
+        );
+        expect(nextThread.id).toBe(4);
+        expect(nextThread.comments[0]?.id).toBe(5);
+        expect((await addTicketComment(project, 1, "After load")).id).toBe(4);
       });
     }
     const statuses = (home: string) =>
@@ -199,7 +289,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1 and 2");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2 and 3");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -210,8 +300,10 @@ describe("dev-reload", () => {
     const [tickets, statuses, tags] = (await listings(target)).map((text) => JSON.parse(text));
     expect({ tickets, statuses, tags }).toEqual(expected);
     expect(await pagesOf(target)).toEqual([[], []]);
+    expect(await commentsOf(target)).toEqual([[], [], [], []]);
     await withHandle(target, async (project) => {
       expect((await createPage(project, { name: "First" })).id).toBe(1);
+      expect((await addTicketComment(project, 1, "First")).id).toBe(1);
     });
     const created = ok(
       await run(["ticket", "create", "--title", "Next", "--json", "--project", "demo"], {
@@ -220,6 +312,49 @@ describe("dev-reload", () => {
       }),
     );
     expect(created).toMatchObject({ id: 5 });
+  });
+
+  test("load takes a format 2 dump written before comments, as a project with none", async () => {
+    const source = await newProject();
+    await build(source);
+    const v3File = join(workFolder(), "v3.json");
+    expect(reload(["dump", v3File], source.home, source.cwd).exitCode).toBe(0);
+    const v3 = await Bun.file(v3File).json();
+    const { pageThreads: _pt, ticketComments: _tc, ...rest } = v3;
+    const {
+      page_thread: _s1,
+      page_comment: _s2,
+      ticket_comment: _s3,
+      ...v2Sequences
+    } = v3.sequences;
+    const v2File = join(workFolder(), "v2.json");
+    await Bun.write(v2File, JSON.stringify({ ...rest, version: 2, sequences: v2Sequences }));
+
+    const target = freshHome();
+    const loaded = reload(["load", v2File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
+    expect(await commentsOf(target)).toEqual([[], [], [], []]);
+    await withHandle(target, async (project) => {
+      const thread = await createPageThread(
+        project,
+        "Install",
+        [
+          {
+            segmentKey: "h:0",
+            start: 0,
+            end: 7,
+            quote: "Install",
+            prefix: "",
+            suffix: "",
+            detached: false,
+          },
+        ],
+        "First thread",
+      );
+      expect(thread.id).toBe(1);
+      expect((await addTicketComment(project, 1, "First comment")).id).toBe(1);
+    });
   });
 
   test("load --name gives the loaded project another name", async () => {
@@ -337,6 +472,51 @@ describe("dev-reload", () => {
         "two tickets with one rank",
         (d) => (d.tickets[1].rank = d.tickets[0].rank),
         "its rows do not fit the database: UNIQUE constraint failed: ticket.rank",
+      ],
+      [
+        "a page thread on a page the dump lacks",
+        (d) => (d.pageThreads[0].pageId = 99),
+        "page thread 1 is on page 99, which the dump lacks",
+      ],
+      [
+        "a page thread with no anchors",
+        (d) => (d.pageThreads[0].anchors = []),
+        "page thread 1: a comment thread needs at least one anchor",
+      ],
+      [
+        "a page thread with no comments",
+        (d) => (d.pageThreads[0].comments = []),
+        "page thread 1 has no comments",
+      ],
+      [
+        "a page comment with a blank body",
+        (d) => (d.pageThreads[0].comments[0].body = "   "),
+        "page comment 1: a comment body cannot be empty",
+      ],
+      [
+        "a page comment with an empty author string",
+        (d) => (d.pageThreads[0].comments[0].author = ""),
+        "page comment 1 has an empty author rather than null",
+      ],
+      [
+        "two page comments with the same id",
+        (d) => (d.pageThreads[1].comments[0].id = d.pageThreads[0].comments[0].id),
+        "two page comments have the id 1",
+      ],
+      [
+        "a ticket comment on a ticket the dump lacks",
+        (d) => (d.ticketComments[0].ticketId = 99),
+        "ticket comment 1 is on ticket 99, which the dump lacks",
+      ],
+      [
+        "a ticket comment with a blank body",
+        (d) => (d.ticketComments[0].body = ""),
+        "ticket comment 1: a comment body cannot be empty",
+      ],
+      [
+        "a ticket comment with an empty author string",
+        (d) => (d.ticketComments[0].author = ""),
+        "ticket comment 1 has an empty author rather than null",
       ],
     ];
     for (const [name, change, message] of cases) {

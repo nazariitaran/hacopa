@@ -217,6 +217,86 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test(`${PROCESSES} processes create page threads, replies, and ticket comments at once: no lost write`, async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const page = await store.createPage({ name: "Spec", body: "Hello world" }, Date.now());
+      const sharedThread = await store.createPageThread(
+        page.id,
+        [
+          {
+            segmentKey: "p:0",
+            start: 0,
+            end: 5,
+            quote: "Hello",
+            prefix: "",
+            suffix: " world",
+            detached: false,
+          },
+        ],
+        "opening",
+        null,
+        Date.now(),
+      );
+      const ticket = await store.createTicket({ title: "Track" }, Date.now());
+
+      const count = 25;
+      const writers = Array.from({ length: PROCESSES }, (_, n) =>
+        start([
+          "comments",
+          project.id,
+          `w${n}`,
+          String(count),
+          String(page.id),
+          String(sharedThread.id),
+          String(ticket.id),
+        ]),
+      );
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ready"),
+      );
+      for (const writer of writers) writer.send("go");
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ok"),
+      );
+      expect(await Promise.all(writers.map((w) => w.exited()))).toEqual(Array(PROCESSES).fill(0));
+
+      const total = PROCESSES * count;
+      const threads = await store.listPageThreads({ page: page.id });
+      expect(threads).toHaveLength(total + 1);
+      const updatedShared = await store.getPageThread(sharedThread.id);
+      expect(updatedShared.comments).toHaveLength(total + 1);
+      const ticketComments = await store.listTicketComments(ticket.id);
+      expect(ticketComments).toHaveLength(total);
+
+      const expectedThreads = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `thread w${w} ${n}`),
+      );
+      const expectedReplies = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `reply w${w} ${n}`),
+      );
+      const expectedTicket = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `ticket w${w} ${n}`),
+      );
+      expect(
+        threads
+          .filter((t) => t.id !== sharedThread.id)
+          .map((t) => t.comments[0]?.body ?? "")
+          .sort(),
+      ).toEqual(expectedThreads.sort());
+      expect(
+        updatedShared.comments
+          .slice(1)
+          .map((c) => c.body)
+          .sort(),
+      ).toEqual(expectedReplies.sort());
+      expect(ticketComments.map((c) => c.body).sort()).toEqual(expectedTicket.sort());
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("two processes update one ticket with the same etag at once: one succeeds, one conflicts", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
