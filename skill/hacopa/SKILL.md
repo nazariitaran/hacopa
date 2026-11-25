@@ -1,6 +1,6 @@
 ---
 name: hacopa
-description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags or dependencies, write, check or organise project pages and folders, or comment on pages and tickets.
+description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags, milestones or dependencies, write, check or organise project pages and folders, or comment on pages and tickets.
 ---
 
 # hacopa
@@ -43,8 +43,9 @@ hacopa ticket show abc --json   # exits 2, code: usage
 ```
 
 New tickets go last in the starting status. `ticket list` is in rank order, matching every filter
-(`--status`, `--tag`, `--assignee`, `--category`: `backlog`, `unstarted`, `started`, `complete`).
-Updates change named fields; `""` clears `--description`, `--assignee` or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
+(`--status`, `--tag`, `--assignee`, `--milestone`, `--category`: `backlog`, `unstarted`, `started`,
+`complete`). Updates change named fields; `""` clears `--description`, `--assignee`, `--milestone`
+or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
 
 ## The working loop
 
@@ -77,6 +78,56 @@ hacopa ticket update 3 --remove-dep 2 --json
 A refused cycle's `details.path` is the shortest one, from the ticket and back: `[1, 3, 1]` here.
 Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `changedTicketIds`.
 
+## Milestones
+
+A milestone is `{id, name, date, position, tickets, complete}`. The name is unique ignoring case,
+not blank, with no control character, and kept as written (spaces included: `--milestone "Beta "`
+does not find Beta). `date` is `YYYY-MM-DD` or `null` and orders nothing. `position` is the index in
+the order from 0, renumbered by a move or a delete; a new milestone goes last, and `milestone list`
+and `milestone move` (`--before` or `--after`) return the whole ordered list. `tickets` counts its
+tickets, Backlog ones included, and `complete` those in a status of the `complete` category;
+`milestone show` gives the record, `ticket list --milestone <name>` the tickets. A ticket is in one
+milestone or none: `--milestone <name>` (ignoring case) on `ticket create`, `update` (`""` clears
+it) and `list`. No flag lists the tickets in none: list them all and keep `milestone: null`. A
+milestone named by a flag or as a move target that does not exist is `validation`, rule
+`unknown-milestone`; one named as the command's argument is `not-found`; both carry
+`details.milestones`.
+
+```sh
+hacopa milestone create Beta --date 2027-03-31 --json
+hacopa milestone create Later --json
+hacopa milestone create later --json                       # exits 1, code: name-taken
+hacopa milestone create Gamma --date 2027-02-30 --json     # exits 1, code: validation, rule: milestone-date
+hacopa milestone rename Later " " --json                   # exits 1, code: validation, rule: milestone-name
+hacopa milestone move Later --before beta --json
+hacopa milestone move Later --after later --json           # exits 1, code: validation, rule: same-milestone
+hacopa ticket update 1 --milestone beta --json
+hacopa ticket update 2 --milestone Nope --json             # exits 1, code: validation, rule: unknown-milestone
+hacopa milestone move Later --after Nope --json            # exits 1, code: validation, rule: unknown-milestone
+hacopa milestone show Nope --json                          # exits 1, code: not-found
+hacopa ticket create --title "Release notes" --milestone Beta --json
+hacopa ticket update 3 --milestone Later --json
+hacopa ticket list --milestone beta --json
+hacopa milestone show Beta --json | jq '{tickets, complete}'
+hacopa milestone date Later 2027-04-30 --json
+hacopa milestone date Beta "" --json
+hacopa milestone list --json
+```
+
+`milestone rename` returns `{milestone, previousName, changedTicketIds}` and `milestone delete`
+`{deleted, changedTicketIds}`. Both change the `milestone` of every ticket in the milestone: each
+gets a new etag and `updated`, `changedTicketIds` lists them, and an update with an etag loaded
+before is `conflict`. A delete clears the milestone from its tickets and changes nothing else.
+`::ticket-list`, `::ticket-table` and `::progress` take `milestone=<name>` (see `hacopa syntax`).
+
+```sh
+etag=$(hacopa ticket show 1 --json | jq -r .etag)
+hacopa milestone rename Beta "Beta 1" --json | jq .changedTicketIds
+hacopa ticket update 1 --title "Parse all flags" --if-etag "$etag" --json  # exits 1, code: conflict
+hacopa milestone delete Later --json
+hacopa ticket show 3 --json | jq .milestone
+```
+
 ## Statuses, tags, settings and logs
 
 A new project has Backlog (fixed), To do (starting), In progress and Done; removing a status moves
@@ -94,15 +145,6 @@ hacopa tag list --json
 hacopa tag rename docs documentation --json
 hacopa tag rename cli documentation --json      # exits 1, code: name-taken
 hacopa tag delete documentation --json
-hacopa milestone create "Milestone 1" --date 2027-03-31 --json
-hacopa milestone create Later --json
-hacopa milestone move Later --before "Milestone 1" --json
-hacopa ticket update 1 --milestone "milestone 1" --json
-hacopa milestone rename Later Someday --json
-hacopa milestone date "Milestone 1" "" --json
-hacopa milestone show "Milestone 1" --json
-hacopa milestone list --json
-hacopa milestone delete Someday --json
 hacopa ticket delete 2 --json
 hacopa settings list --json
 hacopa settings get startupPage --json
@@ -225,8 +267,8 @@ is empty and stderr holds one object, `{"error": {"code", "message", "details"}}
 | --- | --- | --- |
 | `usage` | 2 | unknown command or flag, missing or malformed argument; see `--help` |
 | `no-project` | 1 | the working directory opens no project; `details.projects` lists them |
-| `not-found` | 1 | the project, ticket, status, tag, setting, page, folder, thread or comment addressed does not exist |
-| `name-taken` | 1 | a project, status, tag, page or folder name is already used |
+| `not-found` | 1 | the project, ticket, status, tag, milestone, setting, page, folder, thread or comment addressed does not exist |
+| `name-taken` | 1 | a project, status, tag, milestone, page or folder name is already used |
 | `project-exists` | 1 | `hacopa init` in a folder that already opens a project |
 | `validation` | 1 | a rule refused the input; `details.rule` names it |
 | `conflict` | 1 | the ticket or page changed since it was loaded; reload and retry |
