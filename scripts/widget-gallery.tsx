@@ -367,6 +367,7 @@ const GALLERY_TICKET_DATA: Partial<ReaderData> = {
     folders: [],
     pages: [],
     bodies: new Map(),
+    ticketComments: new Map(),
   },
 };
 

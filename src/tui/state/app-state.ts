@@ -1,3 +1,4 @@
+import type { TicketComment, TicketCommentDeletion } from "../../core/comment.ts";
 import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
@@ -28,6 +29,11 @@ import {
   ticketNotFound,
 } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
+import {
+  addTicketComment,
+  deleteTicketComment,
+  listTicketComments,
+} from "../../service/comments.ts";
 import {
   createFolder,
   deleteFolder,
@@ -162,6 +168,8 @@ export interface ProjectState {
   readonly pages: readonly PageSummary[];
   /** The bodies of the pages on show, by page id, read when each is shown and on refresh. */
   readonly bodies: ReadonlyMap<number, PageBody>;
+  /** Comments of the tickets whose details are on show, by ticket id, read on open and refresh. */
+  readonly ticketComments: ReadonlyMap<number, readonly TicketComment[]>;
 }
 
 export interface AppState {
@@ -301,6 +309,13 @@ export interface AppActions {
    * many tickets lost a dependency.
    */
   deleteTicket(id: number): Promise<TicketDeletion | undefined>;
+  /** Adds a comment to a ticket, defaulting author to the user setting `name` or `null`. */
+  addTicketComment(ticketId: number, body: string): Promise<TicketComment | undefined>;
+  /** Deletes a comment from a ticket and updates the comments held for it. */
+  deleteTicketComment(
+    ticketId: number,
+    commentId: number,
+  ): Promise<TicketCommentDeletion | undefined>;
 
   // The ticket form. Its writes resolve to the saved record, or to a `validation` or `conflict`
   // refusal, which the form shows or asks about; any other failure is the notice and resolves to
@@ -653,7 +668,70 @@ export function createAppStore(options: {
       listPages(handle),
     ]);
     const name = projectName(handle, settings);
-    return { handle, name, settings, statuses, tickets, folders, pages, bodies: new Map() };
+    return {
+      handle,
+      name,
+      settings,
+      statuses,
+      tickets,
+      folders,
+      pages,
+      bodies: new Map(),
+      ticketComments: new Map(),
+    };
+  }
+
+  /** The tickets whose details are on show on the screen stack. */
+  function ticketsOnShow(): Set<number> {
+    return new Set(
+      state.screens.flatMap((screen) =>
+        screen.kind === "ticket" && screen.ticketId !== undefined ? [screen.ticketId] : [],
+      ),
+    );
+  }
+
+  /** The project with the comments of the tickets on show; one deleted since is left out. */
+  async function withTicketComments(project: ProjectState): Promise<ProjectState> {
+    const ticketComments = new Map<number, readonly TicketComment[]>();
+    if (state.project?.handle !== project.handle) return { ...project, ticketComments };
+    const existing = new Set(project.tickets.map((ticket) => ticket.id));
+    for (const id of ticketsOnShow()) {
+      if (!existing.has(id)) continue;
+      try {
+        ticketComments.set(id, await listTicketComments(project.handle, id));
+      } catch (error) {
+        if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+      }
+    }
+    return { ...project, ticketComments };
+  }
+
+  /** Reads a ticket's comments through the service in its turn, keeping only those on show. */
+  function showTicketComments(id: number): Promise<void> {
+    return queued(async () => {
+      const project = state.project;
+      if (
+        project === null ||
+        !project.tickets.some((ticket) => ticket.id === id) ||
+        !ticketsOnShow().has(id)
+      ) {
+        return;
+      }
+      try {
+        await checkProjectSchema(project.handle);
+        const comments = await listTicketComments(project.handle, id);
+        const current = state.project;
+        const shown = ticketsOnShow();
+        if (current?.handle !== project.handle || !shown.has(id)) return;
+        const ticketComments = new Map(
+          [...current.ticketComments].filter(([each]) => shown.has(each)),
+        );
+        ticketComments.set(id, comments);
+        set({ project: { ...current, ticketComments } });
+      } catch (error) {
+        fail(error, project.handle);
+      }
+    });
   }
 
   /** The pages on show: the tree's selected page and every page's view on the stack. */
@@ -682,10 +760,11 @@ export function createAppStore(options: {
     return { ...project, bodies };
   }
 
-  /** `read`, with the bodies of the pages that will be on show once it is the state's. */
+  /** `read`, with the bodies and ticket comments that will be on show once it is the state's. */
   async function readShown(handle: ProjectHandle): Promise<ProjectState> {
     const project = await read(handle);
-    return withBodies(project, withProject(project).docsPage.selected);
+    const loaded = await withBodies(project, withProject(project).docsPage.selected);
+    return withTicketComments(loaded);
   }
 
   /** Reads the page's body through the service in its turn, keeping only the bodies on show. */
@@ -1080,6 +1159,7 @@ export function createAppStore(options: {
     pushTicket(id) {
       const top: Screen = { ...screen("ticket"), ticketId: id };
       set({ screens: [...state.screens, top] });
+      void showTicketComments(id);
       return top;
     },
     showPage(kind) {
@@ -1561,7 +1641,11 @@ export function createAppStore(options: {
           deletion: await deleteTicket(handle, id),
           tickets: await listTickets(handle),
         }),
-        (project, { tickets }) => ({ ...project, tickets }),
+        (project, { tickets }) => {
+          const ticketComments = new Map(project.ticketComments);
+          ticketComments.delete(id);
+          return { ...project, tickets, ticketComments };
+        },
         (project, { deletion }) => ({
           ...selectionPatch(project, id),
           notice: deletionNotice(deletion),
@@ -1569,6 +1653,33 @@ export function createAppStore(options: {
         }),
       );
       return result?.deletion;
+    },
+    addTicketComment(ticketId, body) {
+      return write(
+        (handle) => addTicketComment(handle, ticketId, body, state.user.name ?? null),
+        (project, created) => {
+          const ticketComments = new Map(project.ticketComments);
+          ticketComments.set(ticketId, [...(ticketComments.get(ticketId) ?? []), created]);
+          return { ...project, ticketComments };
+        },
+      );
+    },
+    deleteTicketComment(ticketId, commentId) {
+      return write(
+        (handle) => deleteTicketComment(handle, commentId),
+        (project, deletion) => {
+          const ticketComments = new Map(project.ticketComments);
+          const list = ticketComments.get(ticketId);
+          if (list !== undefined) {
+            ticketComments.set(
+              ticketId,
+              list.filter((comment) => comment.id !== deletion.deleted.id),
+            );
+          }
+          return { ...project, ticketComments };
+        },
+        () => ({ notice: "comment deleted", noticeKind: "info" }),
+      );
     },
   };
 

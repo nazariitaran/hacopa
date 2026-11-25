@@ -230,9 +230,15 @@ the keys; this file holds the mechanics behind them.
   and the link openers of `readerLinks()`, and nothing that writes (no `pageId`, `body`, `save` or
   `tick`), so a block that needs those must draw without them in a description.
 - In the detail, the reader's `tab` and `shift+tab` walk its stops and pass the key on past the last
-  or the first; `ticket.next-part` then moves focus to the dependency list, and from the list back
-  to the description with the reader's `entry` set by the key's step, as `docs.switch-part` does.
-  With no dependencies the key goes nowhere.
+  or the first; `ticket.next-part` then cycles focus across the focusable sections (`Description`,
+  `Depends on` when non-empty, `Comments` when non-empty), landing on the description's first or
+  last stop on screen according to the key's step, as `docs.switch-part` does. With neither
+  dependencies nor comments the key goes nowhere.
+- Ticket comments are read through `service/comments.ts` when `pushTicket()` opens a detail and
+  again on `refresh()`. Comment bodies are rendered read-only via `layoutPage()` inside
+  `MarkdownLines` (no nested `<Reader>`). `c` opens an inline composer (`field:ticket-comment-composer`,
+  `mod+s` to post, `escape` to cancel without closing the detail); `delete`/`backspace` in the
+  focused Comments section (`field:ticket-comments`) confirms and deletes the focused comment.
 
 ## The Docs page
 

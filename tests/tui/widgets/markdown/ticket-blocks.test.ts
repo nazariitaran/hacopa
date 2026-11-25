@@ -82,6 +82,7 @@ function dataFor(
       folders: [],
       pages: [],
       bodies: new Map(),
+      ticketComments: new Map(),
     },
     openTicket: (id) => {
       opened.push(id);

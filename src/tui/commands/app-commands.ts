@@ -10,6 +10,7 @@ import type { PlainScreenKind } from "../state/app-state.ts";
 import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
 import { BOARD_COMMANDS } from "../tickets/board-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
+import { TICKET_COMMENT_COMMANDS } from "../tickets/comment-commands.ts";
 import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
 import { TICKET_FORM_COMMANDS } from "../tickets/form-commands.ts";
 import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
@@ -140,6 +141,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...TICKETS_COMMANDS,
   ...BOARD_COMMANDS,
   ...TICKET_DETAIL_COMMANDS,
+  ...TICKET_COMMENT_COMMANDS,
   ...TICKET_TABLE_COMMANDS,
   ...BACKLOG_COMMANDS,
   ...TICKET_ACTION_COMMANDS,
