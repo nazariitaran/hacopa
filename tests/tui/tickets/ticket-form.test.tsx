@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "react";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { settle } from "../editing/fields.tsx";
-import { mountPerTest, step } from "../render.ts";
+import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
-import { focusedButton, lineWith } from "../widgets/helpers.tsx";
+import { focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   cliJson,
   mountTickets,
@@ -44,8 +45,12 @@ function lineAfter(frame: string, label: string, below = 1): string {
 }
 
 /** The app over the Tickets page on `view`, with the keys a form test uses. */
-async function mountForm(loaded: LoadedApp, view: TicketView = "table") {
-  const mounted = await mountTickets(mount, loaded, { view });
+async function mountForm(
+  loaded: LoadedApp,
+  view: TicketView = "table",
+  size: { width?: number; height?: number } = {},
+) {
+  const mounted = await mountTickets(mount, loaded, { view, ...size });
   const { setup } = mounted;
   const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
   const tab = (shift = false) => step(setup, () => setup.mockInput.pressTab({ shift }));
@@ -61,8 +66,12 @@ async function mountForm(loaded: LoadedApp, view: TicketView = "table") {
 }
 
 /** The form on the ticket under the cursor of the table, opened by `e`. */
-async function editForm(loaded: LoadedApp, id: number) {
-  const mounted = await mountForm(loaded);
+async function editForm(
+  loaded: LoadedApp,
+  id: number,
+  size: { width?: number; height?: number } = {},
+) {
+  const mounted = await mountForm(loaded, "table", size);
   await step(mounted.setup, () => loaded.app.actions.selectTicket(id));
   const frame = await mounted.press("e");
   expect(topKind(loaded)).toBe("ticket-form");
@@ -503,5 +512,162 @@ describe("escape", () => {
     await form.enter();
     expect(topKind(loaded)).toBe("tickets");
     expect(await listed(loaded)).toHaveLength(1);
+  });
+});
+
+/**
+ * The focused part as `label: what it shows`, or a button, once all of it is inside the page area,
+ * which ends above the notice line.
+ */
+function focusedPart(mounted: { setup: Mounted }, height: number): string {
+  const { setup } = mounted;
+  const focused = setup.renderer.currentFocusedRenderable;
+  if (focused === null) return "nothing";
+  const frame = setup.captureCharFrame();
+  const top = rowOf(frame, "Edit ticket #") + 1;
+  if (focused.y - 1 < top || focused.y + focused.height > height - 3) {
+    return `off the page at row ${focused.y}`;
+  }
+  const cells = (row: number) =>
+    [...(lines(frame)[row] ?? "")]
+      .slice(focused.x, focused.x + focused.width)
+      .join("")
+      .trim();
+  const shown = cells(focused.y);
+  return shown.startsWith("[") ? focusedButton(setup) : `${cells(focused.y - 1)}: ${shown}`;
+}
+
+describe("a form taller than the page", () => {
+  const WALK = [
+    "Title: Check B",
+    "Description: Line one",
+    "Status: Done",
+    "Milestone: Gamma",
+    "Tags: ui",
+    "Assignee: ana",
+    "Depends on: #1 Blocker",
+    "[ Save ]",
+    "[ Cancel ]",
+  ];
+
+  for (const height of [24, 16]) {
+    test(`at 80x${height}, tab and shift+tab scroll each field and button into view`, async () => {
+      const loaded = await ticketsProject(
+        [
+          { title: "Blocker" },
+          {
+            title: "Check B",
+            description: "Line one",
+            status: "Done",
+            milestone: "Gamma",
+            tags: ["ui"],
+            assignee: "ana",
+            dependsOn: [1],
+          },
+        ],
+        [],
+        ["Gamma"],
+      );
+      const form = await editForm(loaded, loaded.ids[1] ?? -1, { width: 80, height });
+      // A select ends in ▾ and a picker in ▸.
+      const walked = (shown: string) => shown.replace(/\s+[▾▸]$/, "");
+      const forth = [walked(focusedPart(form, height))];
+      for (let i = 1; i < WALK.length; i++) {
+        await form.tab();
+        forth.push(walked(focusedPart(form, height)));
+      }
+      expect(forth).toEqual(WALK);
+      const back = [];
+      for (let i = 1; i < WALK.length; i++) {
+        await form.tab(true);
+        back.push(walked(focusedPart(form, height)));
+      }
+      expect(back).toEqual(WALK.slice(0, -1).reverse());
+    });
+  }
+
+  for (const height of [24, 16]) {
+    test(`at 80x${height}, an open Status or Milestone list keeps every option it moves to on the page`, async () => {
+      const seven = Array.from({ length: 7 }, (_, i) => `Milestone ${i + 1}`);
+      const loaded = await ticketsProject(
+        [{ title: "Check B", status: "In progress", milestone: "Milestone 4" }],
+        [],
+        seven,
+      );
+      const form = await editForm(loaded, loaded.ids[0] ?? -1, { width: 80, height });
+      const lists = [
+        { tabs: 2, names: ["Backlog", "To do", "In progress", "Done"], start: 2 },
+        { tabs: 1, names: ["None", ...seven], start: 4 },
+      ];
+      for (const list of lists) {
+        for (let i = 0; i < list.tabs; i++) await form.tab();
+        // The list scrolls to its cursor once its rows are measured, on the frame after it opens.
+        await act(async () => form.setup.mockInput.pressEnter());
+        await act(async () => form.setup.renderOnce());
+        let frame = await step(form.setup);
+        const seen: string[] = [];
+        const look = () => {
+          const all = lines(frame);
+          const row = all.findIndex((line) => line.includes("› "));
+          const top = rowOf(frame, "Edit ticket #") + 1;
+          if (row <= top || row >= height - 3) return `off the page at row ${row}`;
+          return /› (.*?) {2,}/.exec(all[row] ?? "")?.[1] ?? "";
+        };
+        seen.push(look());
+        for (let i = 0; i < list.start; i++) {
+          frame = await form.arrow("up");
+          seen.push(look());
+        }
+        for (let i = 1; i < list.names.length; i++) {
+          frame = await form.arrow("down");
+          seen.push(look());
+        }
+        expect(seen).toEqual([
+          ...list.names.slice(0, list.start + 1).reverse(),
+          ...list.names.slice(1),
+        ]);
+        await form.pressEscape();
+      }
+    });
+  }
+
+  test("at 80x12, a description taller than the page keeps its cursor on the page", async () => {
+    const height = 12;
+    const description = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join("\n");
+    const loaded = await ticketsProject([{ title: "Check B", description }]);
+    const form = await editForm(loaded, loaded.ids[0] ?? -1, { width: 80, height });
+    await form.tab();
+    /** The line the text area's cursor is on, once it is inside the form's rows of the page. */
+    const caret = () => {
+      const editor = form.setup.renderer.currentFocusedEditor as unknown as {
+        x: number;
+        y: number;
+        width: number;
+        visualCursor: { visualRow: number };
+      };
+      const frame = form.setup.captureCharFrame();
+      const row = editor.y + editor.visualCursor.visualRow;
+      if (row <= rowOf(frame, "Edit ticket #") + 1 || row >= height - 3) {
+        return `off the page at row ${row}`;
+      }
+      return [...(lines(frame)[row] ?? "")]
+        .slice(editor.x, editor.x + editor.width)
+        .join("")
+        .trim();
+    };
+    // The form follows the cursor on the frame after the one that moves it.
+    const move = async (direction: "up" | "down") => {
+      await form.arrow(direction);
+      await step(form.setup);
+    };
+    const seen = [caret()];
+    for (let i = 0; i < 7; i++) {
+      await move("down");
+      seen.push(caret());
+    }
+    expect(seen).toEqual(description.split("\n"));
+    for (let i = 0; i < 7; i++) await move("up");
+    expect(caret()).toBe("Line 1");
+    expect(lineAfter(form.setup.captureCharFrame(), "Edit ticket #", 2)).toContain("Description");
   });
 });

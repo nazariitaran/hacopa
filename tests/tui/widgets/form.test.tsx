@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
-import { useState } from "react";
+import { act, useState } from "react";
 import { createLogger } from "../../../src/log/logger.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
@@ -15,7 +15,7 @@ import {
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { columnOf, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { columnOf, focusedButton, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -320,6 +320,186 @@ describe("a form", () => {
     expect(seen.cancels).toEqual([false]);
     await step(setup, () => setup.mockInput.pressTab());
     expect(focusedLine(setup)).toBe("Fix bug");
+  });
+});
+
+let setRoomMessages: (messages: Record<string, string>) => void = () => {};
+
+/** A form in a column `room` rows high, or as high as the screen. */
+function FormInRoom(props: {
+  room?: number;
+  fields?: readonly FormField[];
+  buttons?: boolean;
+  submits: FormValues[];
+}) {
+  const [values, setValues] = useState(OPENED);
+  const [messages, setShown] = useState<Record<string, string>>({});
+  setRoomMessages = setShown;
+  return (
+    <box flexDirection="column" width={30} height={props.room ?? "100%"}>
+      <Form
+        fields={props.fields ?? FIELDS}
+        values={values}
+        onChange={(key: string, value: FormValue) => setValues((was) => ({ ...was, [key]: value }))}
+        messages={messages}
+        onSubmit={(submitted) => props.submits.push(submitted)}
+        onCancel={() => {}}
+        {...(props.buttons === false ? {} : { submitLabel: "Save", cancelLabel: "Cancel" })}
+      />
+    </box>
+  );
+}
+
+async function mountInRoom(
+  room: number | undefined,
+  more: { fields?: readonly FormField[]; buttons?: boolean } = {},
+) {
+  const submits: FormValues[] = [];
+  const setup = await mount(
+    inKit(<FormInRoom submits={submits} {...(room === undefined ? {} : { room })} {...more} />),
+    { height: 16 },
+  );
+  await step(setup);
+  return { setup, submits };
+}
+
+/** What the focused part shows, once it is wholly inside the top `rows` rows of the screen. */
+function focusedInView(setup: Mounted, rows: number): string {
+  const focused = setup.renderer.currentFocusedRenderable;
+  if (focused === null) return "nothing";
+  if (focused.y < 0 || focused.y + focused.height > rows) return `off screen at row ${focused.y}`;
+  const shown = lines(setup.captureCharFrame());
+  const field = shown[focused.y]?.trim() ?? "";
+  if (field.startsWith("[")) return focusedButton(setup);
+  // A field's label is the line above it, a checkbox its own.
+  return field.startsWith("□") ? field : `${shown[focused.y - 1]}: ${field}`;
+}
+
+describe("a form taller than its room", () => {
+  const ROOM = 4;
+  const WALK = [
+    "Title: Fix bug",
+    "Notes: Some notes",
+    "Status: To do                        ▾",
+    "□ Urgent",
+    "[ Save ]",
+    "[ Cancel ]",
+  ];
+
+  test("scrolls each stop that tab or shift+tab focuses into view, and draws nothing past it", async () => {
+    const { setup } = await mountInRoom(ROOM);
+    const forth = [focusedInView(setup, ROOM)];
+    for (let i = 0; i < WALK.length; i++) {
+      const frame = await step(setup, () => setup.mockInput.pressTab());
+      forth.push(focusedInView(setup, ROOM));
+      expect(lines(frame).slice(ROOM).join("")).toBe("");
+    }
+    expect(forth).toEqual([...WALK, ...WALK.slice(0, 1)]);
+    const back = [];
+    for (let i = 0; i < WALK.length; i++) {
+      await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+      back.push(focusedInView(setup, ROOM));
+    }
+    expect(back).toEqual([...WALK].reverse());
+  });
+
+  test("a click on a field partly in view focuses it and scrolls all of it into view", async () => {
+    const { setup } = await mountInRoom(ROOM);
+    const frame = setup.captureCharFrame();
+    expect(lines(frame).slice(0, ROOM)).toEqual(["Title", "Fix bug", "Notes", "Some notes"]);
+    await step(setup, () => setup.mockMouse.click(2, rowOf(frame, "Some notes")));
+    expect(focusedInView(setup, ROOM)).toBe("Notes: Some notes");
+    expect(lines(setup.captureCharFrame()).slice(0, ROOM)).toEqual([
+      "Fix bug",
+      "Notes",
+      "Some notes",
+      "",
+    ]);
+  });
+
+  test("a click on a scrolled button presses it", async () => {
+    const { setup, submits } = await mountInRoom(ROOM);
+    for (let i = 0; i < 5; i++) await step(setup, () => setup.mockInput.pressTab());
+    const frame = await step(setup);
+    const line = lineWith(frame, "[ Save ]");
+    await step(setup, () =>
+      setup.mockMouse.click(columnOf(line, "Save"), rowOf(frame, "[ Save ]")),
+    );
+    expect(submits).toHaveLength(1);
+  });
+
+  test("a message that takes focus to a field out of view scrolls the field and the message into view", async () => {
+    const { setup } = await mountInRoom(ROOM);
+    await step(setup, () => setRoomMessages({ urgent: "Say why" }));
+    // The scroll follows the message's row in the frame after the one that lays it out.
+    const frame = await step(setup);
+    expect(focusedInView(setup, ROOM)).toBe("□ Urgent");
+    expect(lines(frame).slice(0, ROOM)).toEqual([
+      "Status",
+      "To do                        ▾",
+      "□ Urgent",
+      "Say why",
+    ]);
+  });
+
+  test("a message that moves to a field above the focused one scrolls that field's label into view", async () => {
+    const { setup } = await mountInRoom(ROOM);
+    await step(setup, () => setRoomMessages({ title: "Needs a title" }));
+    for (let i = 0; i < 5; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedInView(setup, ROOM)).toBe("[ Cancel ]");
+    await step(setup, () => setRoomMessages({ status: "Pick one" }));
+    // The fields' new sizes are laid out in that frame, and the scroll follows in the next.
+    const frame = await step(setup);
+    expect(focusedInView(setup, ROOM)).toBe("Status: To do                        ▾");
+    expect(lines(frame).slice(0, ROOM)).toEqual([
+      "Status",
+      "To do                        ▾",
+      "Pick one",
+      "□ Urgent",
+    ]);
+  });
+
+  test("an open select at the bottom of the room opens inside it, its cursor in view", async () => {
+    const { setup } = await mountInRoom(ROOM);
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(rowOf(setup.captureCharFrame(), "To do")).toBe(ROOM - 1);
+    await act(async () => setup.mockInput.pressEnter());
+    await act(async () => setup.renderOnce());
+    let frame = await step(setup);
+    const cursor = () => lines(frame).findIndex((line) => line.includes("› "));
+    const seen = [lineWith(frame, "› ").trim()];
+    expect(cursor()).toBeLessThan(ROOM);
+    for (let i = 0; i < 2; i++) {
+      frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+      seen.push(lineWith(frame, "› ").trim());
+      expect(cursor()).toBeLessThan(ROOM);
+    }
+    expect(seen).toEqual(["› To do", "› Doing", "› Done"]);
+    expect(lines(frame).slice(ROOM).join("")).toBe("");
+  });
+
+  test("a screen that shrinks keeps the focused stop in view; one that grows shows the form from its top", async () => {
+    const { setup } = await mountInRoom(undefined);
+    for (let i = 0; i < 5; i++) await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedInView(setup, 16)).toBe("[ Cancel ]");
+    await step(setup, () => setup.renderer.resize(40, 3));
+    await step(setup);
+    expect(focusedInView(setup, 3)).toBe("[ Cancel ]");
+    await step(setup, () => setup.renderer.resize(40, 16));
+    const frame = await step(setup);
+    expect(lines(frame)[0]).toBe("Title");
+    expect(focusedInView(setup, 16)).toBe("[ Cancel ]");
+  });
+});
+
+describe("a form that fits its room", () => {
+  test("clips nothing: an open select's list reaches past the last field", async () => {
+    const fields = FIELDS.filter((field) => field.key === "title" || field.key === "status");
+    const { setup } = await mountInRoom(10, { fields, buttons: false });
+    await step(setup, () => setup.mockInput.pressTab());
+    const frame = await step(setup, () => setup.mockInput.pressEnter());
+    expect(rowOf(frame, "Done")).toBe(rowOf(frame, "To do") + 3);
   });
 });
 

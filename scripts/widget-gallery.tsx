@@ -488,7 +488,7 @@ function FormsRow({ focus, focused }: { focus: GalleryFocus; focused: GalleryWid
   const focusOn = (widget: GalleryWidget) => () => focus.set(widget);
   return (
     // Raised over the rows below it, so the open select's list covers them.
-    <box flexDirection="row" height={11} flexShrink={0} gap={2} zIndex={1}>
+    <box flexDirection="row" height={12} flexShrink={0} gap={2} zIndex={1}>
       <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
         <box height={3} flexShrink={0} flexDirection="column">
           <Tabs

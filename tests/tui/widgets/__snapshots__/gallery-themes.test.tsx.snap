@@ -377,16 +377,18 @@ exports[`the widget gallery in the dark theme 1`] = `
      text on surface: "nobody                 "
      accent|syntaxFunction|syntaxHeading on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|statusBacklog|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|statusBacklog|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|statusBacklog|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -768,16 +770,18 @@ exports[`the widget gallery in the light theme 1`] = `
      text on surface: "nobody                 "
      accent|syntaxFunction|syntaxHeading on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -1159,16 +1163,18 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
      text on surface: "nobody                 "
      accent|statusUnstarted|syntaxFunction on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|statusBacklog on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|statusBacklog on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|statusBacklog on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -1550,16 +1556,18 @@ exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
      text on surface: "nobody                 "
      accent|statusUnstarted|syntaxFunction on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -1941,16 +1949,18 @@ exports[`the widget gallery in the github-dark theme 1`] = `
      text|syntaxPunctuation on surface: "nobody                 "
      accent|statusUnstarted on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|statusBacklog|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text|syntaxPunctuation on surface: "[ Save ]"
      on background: " "
      text|syntaxPunctuation on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|statusBacklog|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|statusBacklog|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -2332,16 +2342,18 @@ exports[`the widget gallery in the github-light theme 1`] = `
      text|syntaxPunctuation on surface: "nobody                 "
      accent|statusUnstarted on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|statusBacklog|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text|syntaxPunctuation on surface: "[ Save ]"
      on background: " "
      text|syntaxPunctuation on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|statusBacklog|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|statusBacklog|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -2670,16 +2682,18 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
      text on surface: "nobody                 "
      accent|syntaxFunction|syntaxHeading on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -3061,16 +3075,18 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
      text on surface: "nobody                 "
      accent|statusUnstarted|syntaxFunction|syntaxHeading|syntaxLink on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text on surface: "[ Save ]"
      on background: " "
      text on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;
@@ -3452,16 +3468,18 @@ exports[`the widget gallery in the monokai theme 1`] = `
      text|syntaxPunctuation on surface: "nobody                 "
      accent|statusUnstarted|syntaxType|syntaxLink on surface: " ▸"
      on background: "                                                "
-37 Empty list:                [ Save ] [ Cancel ]                                                      
-     mutedText|statusBacklog|syntaxComment on background: "Empty list:                "
+37                            [ Save ] [ Cancel ]                                                      
+     on background: "                           "
      text|syntaxPunctuation on surface: "[ Save ]"
      on background: " "
      text|syntaxPunctuation on surface: "[ Cancel ]"
      on background: "                                                      "
-38   Nothing here                                                                                      
+38 Empty list:                                                                                         
+     mutedText|statusBacklog|syntaxComment on background: "Empty list:                                                                                         "
+39   Nothing here                                                                                      
      on background: "  "
      mutedText|statusBacklog|syntaxComment on background: "Nothing here                                                                                      "
-39 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
+40 ↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                                
      mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                               "
      on background: " ""
 `;

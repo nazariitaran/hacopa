@@ -51,7 +51,7 @@ describe("the widget gallery", () => {
       const look = { theme, icons: ICONS.unicode };
       const setup = await mount(inKit(<Gallery focus={createGalleryFocus("list")} />, look), {
         width: 100,
-        height: 40,
+        height: 41,
         ...rendererColours(look),
       });
       await step(setup);

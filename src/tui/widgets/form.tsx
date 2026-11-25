@@ -1,4 +1,4 @@
-import type { BoxRenderable } from "@opentui/core";
+import { type BoxRenderable, isEditBufferRenderable, type Renderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
@@ -115,6 +115,17 @@ function stopsOf(props: FormProps): Stop[] {
 
 const NO_MESSAGES: Readonly<Record<string, string>> = {};
 
+/** The row of a field's focused text area cursor, from the top of the field's box. */
+function caretRow(part: Renderable): number | undefined {
+  for (const child of part.getChildren()) {
+    if (!isEditBufferRenderable(child) || !child.focused) continue;
+    const { top, height } = child.getLayout();
+    // The text area scrolls its cursor into its own rows on the frame after a move.
+    return top + Math.max(0, Math.min(child.visualCursor.visualRow, height - 1));
+  }
+  return undefined;
+}
+
 function messageOf(messages: Readonly<Record<string, string>>, key: string): string | undefined {
   const message = messages[key];
   return message === "" ? undefined : message;
@@ -123,7 +134,8 @@ function messageOf(messages: Readonly<Record<string, string>>, key: string): str
 /**
  * Fields in order with one focused, which `tab` and `shift+tab` move, wrapping at the ends; `tab`
  * also leaves a text area. The renderer moves no focus on a click, so a click on a field focuses it
- * through the form's state.
+ * through the form's state. A form given less height than its fields take scrolls them as little as
+ * it takes to show the focused one.
  */
 export function Form(props: FormProps) {
   const { fields, values, messages = NO_MESSAGES, focused = true, active } = props;
@@ -132,6 +144,7 @@ export function Form(props: FormProps) {
   }
   const colours = useColours();
   const target = useRef<BoxRenderable | null>(null);
+  const body = useRef<BoxRenderable | null>(null);
   const [opened] = useState(values);
   const stops = stopsOf(props);
   const [at, setShownAt] = useState(0);
@@ -187,6 +200,8 @@ export function Form(props: FormProps) {
   const stop = stops[current];
   const focusedField =
     focused && stop !== undefined && "field" in stop ? stop.field.key : undefined;
+  const focusedArea =
+    focused && stop !== undefined && "field" in stop && stop.field.kind === "textarea";
   const lastFocusedField = useRef(focusedField);
   useLayoutEffect(() => {
     const left = lastFocusedField.current;
@@ -223,6 +238,50 @@ export function Form(props: FormProps) {
     const first = fields.findIndex((field) => messageOf(messages, field.key) !== undefined);
     if (first >= 0) setAt(first);
   }, [messages, said, fields, setAt]);
+
+  // The rows scrolled off above the viewport, and whether the fields overflow it. A form that fits
+  // clips nothing, so an open select's list can reach past its last field.
+  const [scroll, setScroll] = useState({ top: 0, overflows: false });
+  const shownScroll = useRef(scroll);
+  const follow = useCallback(
+    (at: number) => {
+      const view = target.current;
+      const content = body.current;
+      if (view === null || content === null) return;
+      // A renderable's own size and place can lag its layout inside a size change; its layout does not.
+      const room = view.getLayout().height;
+      const total = content.getLayout().height;
+      // Before the first layout the sizes are not numbers.
+      if (!(room > 0) || !(total >= 0)) return;
+      let top = shownScroll.current.top;
+      const { stops: all, props: now } = latest.current;
+      const index = Math.min(at, all.length - 1);
+      // The buttons share the row after the fields.
+      const part = content.getChildren()[Math.min(index, now.fields.length)];
+      if ((now.focused ?? true) && part !== undefined) {
+        const { top: from, height } = part.getLayout();
+        const to = from + height;
+        if (to > top + room) top = to - room;
+        if (from < top) top = from;
+        // A part taller than the room shows as much of its top as keeps the cursor in view.
+        const caret = height > room ? caretRow(part) : undefined;
+        if (caret !== undefined && from + caret >= top + room) top = from + caret - room + 1;
+      }
+      top = Math.max(0, Math.min(top, total - room));
+      const overflows = total > room;
+      const was = shownScroll.current;
+      if (top === was.top && overflows === was.overflows) return;
+      shownScroll.current = { top, overflows };
+      setScroll(shownScroll.current);
+    },
+    [latest],
+  );
+  // The layout a focus move reads is the last frame's, which a move leaves as it was; a change of
+  // size, as a message under a field, follows again once it is laid out.
+  useLayoutEffect(() => {
+    if (focused) follow(current);
+  }, [current, focused, follow]);
+  const refollow = useCallback(() => follow(atNow.current), [follow]);
 
   const focusStop = (index: number) => {
     setAt(index);
@@ -305,26 +364,50 @@ export function Form(props: FormProps) {
   });
 
   return (
-    <box ref={target} flexDirection="column" flexShrink={0}>
-      {fields.map((field, index) => {
-        const isFocused = focused && index === current;
-        const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
-        return (
-          // The focused field is raised over the ones after it, so an open select's list covers them.
-          <box key={field.key} flexDirection="column" flexShrink={0} zIndex={isFocused ? 1 : 0}>
-            {field.kind === "checkbox" ? null : (
-              <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
-            )}
-            {fieldOf(field, isFocused, () => focusStop(index))}
-            {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+    <box
+      ref={target}
+      flexDirection="column"
+      flexShrink={1}
+      overflow={scroll.overflows ? "hidden" : "visible"}
+      onSizeChange={refollow}
+    >
+      <box
+        ref={body}
+        flexDirection="column"
+        flexShrink={0}
+        top={-scroll.top}
+        onSizeChange={refollow}
+        // A text area reports no move of its cursor by a key, so while one has focus each frame
+        // drawn checks that its cursor is in view.
+        {...given({ renderBefore: focusedArea ? refollow : undefined })}
+      >
+        {fields.map((field, index) => {
+          const isFocused = focused && index === current;
+          const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
+          return (
+            // The focused field is raised over the ones after it, so an open select's list covers them.
+            <box
+              key={field.key}
+              flexDirection="column"
+              flexShrink={0}
+              zIndex={isFocused ? 1 : 0}
+              // A message that moves from one field to another can leave the total height as it was.
+              onSizeChange={refollow}
+            >
+              {field.kind === "checkbox" ? null : (
+                <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
+              )}
+              {fieldOf(field, isFocused, () => focusStop(index))}
+              {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+            </box>
+          );
+        })}
+        {buttons.length === 0 ? null : (
+          <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+            {buttons}
           </box>
-        );
-      })}
-      {buttons.length === 0 ? null : (
-        <box flexDirection="row" height={1} flexShrink={0} gap={1}>
-          {buttons}
-        </box>
-      )}
+        )}
+      </box>
     </box>
   );
 }

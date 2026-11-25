@@ -107,6 +107,16 @@ the keys; this file holds the mechanics behind them.
   values with those the form was mounted with; a form opened again on other values, as after a
   reload, gets a new `key`. A form that is one part of a page uses `onFieldLeave`, `onPassFocus` and
   `entry` to hand focus on at its ends.
+- A `Form` scrolls only when its parent lets its box shrink; one held in a box with `flexShrink: 0`
+  takes the height of its fields. It clips only while its fields overflow, so in a form that fits an
+  open select's list can reach past the last field. It reads sizes and places with `getLayout()`:
+  inside an `onSizeChange` a renderable's own `y` and `height` can still be the last frame's. Each
+  field's box has an `onSizeChange` too, since a message that moves from one field to another
+  leaves the total height as it was. A focused part taller than the room shows as much of its top
+  as keeps a text area's cursor in view; `onCursorChange` does not fire for a cursor key, so the
+  form checks the cursor on each frame (`renderBefore`) while a text area has focus. A scroll that a
+  change of size or a cursor move calls for shows in the frame after it. An open select counts the
+  form as a clipping box while its fields overflow, so its list opens inside the rows in view.
 - `Dialog` keys are a `focus-within` layer too. A `Dialog` with no buttons, and a `Form` with no
   fields and no buttons, throw when drawn: they could never take focus.
 - `Palette`: the field keeps focus and the list draws its cursor with `drawFocused`. No palette
