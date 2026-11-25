@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { milestoneTag, parseTaskTable } from "../../scripts/check-tracking.ts";
+import { milestoneOf, parseMilestones, parseTaskTable } from "../../scripts/check-tracking.ts";
 import { newProject, ok, type Place, run } from "../cli/project-calls.ts";
 import { freshHome, repoWithWorktree, workFolder } from "../workspace.ts";
 
@@ -25,15 +25,18 @@ async function call(place: Place, ...argv: string[]): Promise<{ id: number }> {
   return ok(await run([...argv, "--json"], place)) as { id: number };
 }
 
-/** One ticket per task of the plan, and each task id's ticket id. */
+/** The plan's milestones, one ticket per task in its milestone, and each task id's ticket id. */
 async function trackPlan(place: Place): Promise<Map<string, number>> {
-  const tasks = parseTaskTable(await Bun.file(PLAN).text());
+  const plan = await Bun.file(PLAN).text();
+  const milestones = parseMilestones(plan);
+  for (const name of milestones.values()) await call(place, "milestone", "create", name);
+  const tasks = parseTaskTable(plan);
   const ids = new Map<string, number>();
   for (const task of tasks) {
     const ticket = await call(
       place,
-      ...["ticket", "create", "--title", `${task.id} Task`, "--tag", milestoneTag(task.id)],
-      ...["--tag", "planned"],
+      ...["ticket", "create", "--title", `${task.id} Task`, "--tag", "planned"],
+      ...["--milestone", milestoneOf(task.id, milestones)],
     );
     ids.set(task.id, ticket.id);
   }
@@ -58,6 +61,19 @@ describe("check-tracking", () => {
     expect(new Set(tasks.map((task) => task.id)).size).toBe(tasks.length);
   });
 
+  test("reads each milestone's name from the plan's headings", async () => {
+    const milestones = parseMilestones(await Bun.file(PLAN).text());
+    expect([...milestones.keys()]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(milestones.get(0)).toBe("Milestone 0: groundwork");
+    expect(milestones.get(8)).toBe("Milestone 8: integration and release");
+    expect(milestoneOf("M1-13", milestones)).toBe("Milestone 1: core, storage and CLI");
+    expect(() => milestoneOf("M9-1", milestones)).toThrow("no heading for milestone 9");
+    const twice = "## 5. Milestone 7: plans\n\n### Milestone 7: plans\n\n### Milestone 7: graphs\n";
+    expect(() => parseMilestones(twice)).toThrow(
+      'both "Milestone 7: plans" and "Milestone 7: graphs"',
+    );
+  });
+
   test("passes the plan's tickets and reports each mismatch", async () => {
     const place = await newProject();
     const ids = await trackPlan(place);
@@ -74,12 +90,22 @@ describe("check-tracking", () => {
     const id = (task: string) => String(ids.get(task));
     await call(place, "ticket", "delete", id("M3-8"));
     await call(place, "ticket", "update", id("M1-4"), "--depends-on", id("M1-2"));
-    await call(place, "ticket", "update", id("M2-1"), "--add-tag", "m1");
-    await call(place, "ticket", "update", id("M2-2"), "--remove-tag", "m2");
+    const core = "Milestone 1: core, storage and CLI";
+    await call(place, "ticket", "update", id("M2-1"), "--milestone", core);
+    await call(place, "ticket", "update", id("M2-2"), "--milestone", "");
+    await call(place, "ticket", "update", id("M2-3"), "--add-tag", "m2");
+    const parked = await call(
+      place,
+      ...["ticket", "create", "--title", "Parked idea", "--status", "Backlog", "--tag", "M5"],
+    );
     const extra = await call(place, "ticket", "create", "--title", "Unplanned work");
+    await call(place, "milestone", "move", core, "--before", "Milestone 0: groundwork");
+    await call(place, "milestone", "date", "Milestone 7: plans", "2027-01-15");
+    await call(place, "milestone", "delete", "Milestone 8: integration and release");
+    await call(place, "milestone", "create", "Stretch goals");
     await call(
       place,
-      ...["ticket", "create", "--title", "M1-9 Again", "--tag", "m1"],
+      ...["ticket", "create", "--title", "M1-9 Again", "--milestone", core],
       ...["--depends-on", id("M1-8")],
     );
 
@@ -91,9 +117,15 @@ describe("check-tracking", () => {
         `check-tracking: ticket ${extra.id} "Unplanned work" is no task of the plan`,
         `check-tracking: M1-9: 2 tickets (${id("M1-9")}, ${extra.id + 1})`,
         `check-tracking: M1-4: ticket ${id("M1-4")} depends on M1-2; the plan has M1-2, M1-3`,
-        `check-tracking: M2-1: ticket ${id("M2-1")} has the milestone tags m1, m2; expected m2`,
-        `check-tracking: M2-2: ticket ${id("M2-2")} has the milestone tags none; expected m2`,
+        `check-tracking: M2-1: ticket ${id("M2-1")} is in "${core}"; expected "Milestone 2: TUI shell"`,
+        `check-tracking: M2-2: ticket ${id("M2-2")} is in no milestone; expected "Milestone 2: TUI shell"`,
+        `check-tracking: ticket ${id("M2-3")} "M2-3 Task" has the milestone tags m2`,
+        `check-tracking: ticket ${parked.id} "Parked idea" has the milestone tags M5`,
         "check-tracking: M3-8: no ticket",
+        "check-tracking: the plan's milestones are in the order 1, 0, 2, 3, 4, 5, 6, 7 by number",
+        `check-tracking: milestone "Milestone 7: plans" has the date 2027-01-15; the plan's have none`,
+        `check-tracking: no milestone "Milestone 8: integration and release"`,
+        `check-tracking: milestone "Stretch goals" is no milestone of the plan`,
       ].sort(),
     );
   });
