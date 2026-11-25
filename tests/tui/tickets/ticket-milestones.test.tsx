@@ -79,11 +79,11 @@ describe("the form", () => {
     const id = loaded.ids[0] ?? -1;
     const form = await milestoneField(loaded, id);
     const line = lineWith(form.frame, "Alpha");
-    expect(rowOf(form.frame, "Alpha")).toBe(rowOf(form.frame, "Milestone") + 1);
+    expect(rowOf(form.frame, "Alpha")).toBe(rowOf(form.frame, "Milestone ") + 1);
     expect(line).not.toContain("Zeta");
 
     const open = await form.enter();
-    const below = lines(open).slice(rowOf(open, "Milestone") + 2);
+    const below = lines(open).slice(rowOf(open, "Milestone ") + 2);
     // None first, then the milestones in order, the cursor on the ticket's.
     expect(below.slice(0, 3).map((each) => each.replace(/[│\s]+/g, " ").trim())).toEqual([
       "None",
@@ -115,7 +115,7 @@ describe("the form", () => {
     const loaded = await project();
     const id = loaded.ids[1] ?? -1;
     const form = await milestoneField(loaded, id);
-    expect(rowOf(form.frame, "None")).toBe(rowOf(form.frame, "Milestone") + 1);
+    expect(rowOf(form.frame, "None")).toBe(rowOf(form.frame, "Milestone ") + 1);
     await form.enter();
     await form.arrow("down");
     await form.arrow("down");
@@ -136,7 +136,7 @@ describe("the form", () => {
     const frame = await until(form.setup, () =>
       form.setup.captureCharFrame().includes('no milestone is named "Zeta"'),
     );
-    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(rowOf(frame, "Milestone") + 2);
+    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(rowOf(frame, "Milestone ") + 2);
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
     expect((await shown(loaded, id)).milestone).toBeNull();
   });
@@ -149,13 +149,13 @@ describe("the detail", () => {
     const mounted = await mountTickets(mount, loaded, { view: "table" });
     await step(mounted.setup, () => app.actions.selectTicket(loaded.ids[0] ?? -1));
     const frame = await mounted.enter();
-    expect(rowOf(frame, "Milestone")).toBe(rowOf(frame, "Status") + 1);
-    expect(lineWith(frame, "Milestone")).toMatch(/Milestone +Alpha/);
+    expect(rowOf(frame, "Milestone ")).toBe(rowOf(frame, "Status") + 1);
+    expect(lineWith(frame, "Milestone ")).toMatch(/Milestone +Alpha/);
 
     await mounted.pressEscape();
     await step(mounted.setup, () => app.actions.selectTicket(loaded.ids[1] ?? -1));
     const none = await mounted.enter();
-    expect(lineWith(none, "Milestone")).toMatch(/Milestone +none/);
+    expect(lineWith(none, "Milestone ")).toMatch(/Milestone +none/);
   });
 });
 
@@ -372,6 +372,6 @@ describe("a refresh after a write elsewhere", () => {
     expect(lineWith(table, "Ticket 2")).toContain("Zeta");
     await step(mounted.setup, () => app.actions.selectTicket(one));
     const detail = await mounted.enter();
-    expect(lineWith(detail, "Milestone")).toMatch(/Milestone +Alef/);
+    expect(lineWith(detail, "Milestone ")).toMatch(/Milestone +Alef/);
   });
 });

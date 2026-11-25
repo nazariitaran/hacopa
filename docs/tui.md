@@ -150,10 +150,10 @@ the keys; this file holds the mechanics behind them.
   see the one before.
 - It holds the open project, what the start page offers, the screen stack (each screen with an `id`
   and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
-  `pageId`), the
-  notice line, `readOnly`, the look, the Tickets page's view and selection, the table's sort and
-  filter, the Docs page's selection and closed folders, and the Inbox's filter and selection.
-  Nothing about the interface is written to disk.
+  `pageId`, a milestone's screen a `milestoneId`), the notice line, `readOnly`, the look, the
+  Tickets page's view and selection, the table's sort and filter, the Docs page's selection and
+  closed folders, the Inbox's filter and selection, and the Milestones page's selection with the
+  milestone screen's. Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - The project's milestones carry counts that follow the tickets, so they are read with them: on
@@ -174,10 +174,10 @@ the keys; this file holds the mechanics behind them.
   `{ refused }`) for the screen to show under its field, and the page editor's save, which
   resolves to `{ refused }` on a `conflict` for the editor to ask about; those are logged as
   `tui.error` with no notice.
-- Every change that puts the project into the state closes the details of tickets and the views
-  of pages (`doc` screens) it no longer holds, wherever they stand on the stack, with the notice
-  `ticket N was deleted` or `page "Name" was deleted`. Loading another project closes every detail
-  and view, with no notice.
+- Every change that puts the project into the state closes the details of tickets, the views of
+  pages (`doc` screens) and the screens of milestones it no longer holds, wherever they stand on the
+  stack, with the notice `ticket N was deleted`, `page "Name" was deleted` or `milestone "Name" was
+  deleted`. Loading another project closes every one of them, with no notice.
 - The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no
   theme has gives dark and a notice; a settings file that does not read gives the defaults and its
   message as the notice. A problem is shown and logged once, not again on a refresh while it lasts.
@@ -301,6 +301,19 @@ the keys; this file holds the mechanics behind them.
   from the Inbox never holds an older list without the thread it opens on. The list is dropped when
   another page replaces the Inbox and read again when it is shown; a docs write reads it again
   only while it is held.
+
+## The Milestones page
+
+- A ticket names its milestone, and the milestone screen finds its tickets by that name, so the
+  state's tickets and milestones must agree on names. Any write that reads the milestones, a ticket
+  write through `withMilestones()` included, reads the tickets too when the list shows a milestone
+  renamed or deleted since the state's was read (`ticketsAfter()`).
+- A milestone action takes the milestone's id and finds its name in the store's list in its own
+  turn: the store addresses milestones by name, and a rename elsewhere must not make the write miss.
+  One deleted elsewhere is read away, with the tickets, before its failure is the notice.
+- The edit form writes only the fields changed from the values it opened with, so a rename
+  elsewhere survives a date change here. Rename and date are two writes; the date is checked first,
+  so a bad one writes neither.
 
 ## The reader
 

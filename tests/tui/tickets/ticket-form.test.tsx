@@ -90,9 +90,9 @@ describe("a new ticket", () => {
     await form.enter();
     await form.tab();
     const milestones = await form.enter();
-    expect(lineAfter(milestones, "Milestone", 2)).toContain("None");
-    expect(lineAfter(milestones, "Milestone", 3)).toContain("Alpha");
-    expect(lineAfter(milestones, "Milestone", 4)).toContain("Beta");
+    expect(lineAfter(milestones, "Milestone ", 2)).toContain("None");
+    expect(lineAfter(milestones, "Milestone ", 3)).toContain("Alpha");
+    expect(lineAfter(milestones, "Milestone ", 4)).toContain("Beta");
     await form.arrow("down");
     await form.arrow("down");
     await form.enter();

@@ -73,6 +73,8 @@ const SCREENS: ScreenSet = {
   tickets: { title: "Page", layer: "page:demo", tab: true, Component: RowsPage },
   docs: { title: "Overlay", layer: "overlay:demo", Component: MiddleOverlay },
   inbox: { ...APP_SCREENS.inbox, tab: false },
+  milestones: { ...APP_SCREENS.milestones, tab: false },
+  milestone: APP_SCREENS.milestone,
   start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
   palette: APP_SCREENS.palette,

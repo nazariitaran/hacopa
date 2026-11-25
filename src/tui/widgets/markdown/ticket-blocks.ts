@@ -14,6 +14,7 @@ import {
   type TableColumn,
   type TicketTableSort,
 } from "../../state/ticket-table.ts";
+import { filledCells, PROGRESS_DONE_CELL, PROGRESS_LEFT_CELL } from "../progress.ts";
 import {
   type BlockView,
   cells,
@@ -509,13 +510,11 @@ const PROGRESS: BlockView = {
         stops: [],
       };
     }
-    let filled = Math.round((done / total) * barWidth);
-    if (done > 0 && filled === 0) filled = 1;
-    if (done < total && filled === barWidth && barWidth >= 2) filled = barWidth - 1;
+    const filled = filledCells(done, total, barWidth);
     const left = barWidth - filled;
     const runs: Run[] = [];
-    if (filled > 0) runs.push({ text: "█".repeat(filled), style: PROGRESS_DONE });
-    if (left > 0) runs.push({ text: "░".repeat(left), style: PROGRESS_LEFT });
+    if (filled > 0) runs.push({ text: PROGRESS_DONE_CELL.repeat(filled), style: PROGRESS_DONE });
+    if (left > 0) runs.push({ text: PROGRESS_LEFT_CELL.repeat(left), style: PROGRESS_LEFT });
     runs.push({ text: ` ${label}`, style: TEXT });
     return { lines: [{ runs }], stops: [] };
   },

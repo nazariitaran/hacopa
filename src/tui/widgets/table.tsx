@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ColourToken } from "../../core/themes/tokens.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import type { Align } from "./cut.ts";
@@ -18,6 +19,8 @@ export interface Column<T> {
   readonly sortable?: boolean;
   /** The theme colour of a cell, when not the text colour. */
   readonly tone?: (row: T) => ColourToken | undefined;
+  /** Draws the cell in place of `value`'s text: one line of the kit's widgets, clipped to the column. */
+  readonly cell?: (row: T) => ReactNode;
 }
 
 export type SortDirection = "ascending" | "descending";
@@ -110,6 +113,19 @@ export function Table<T>(props: TableProps<T>) {
         return (
           <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP}>
             {columns.map((column) => {
+              if (column.cell !== undefined) {
+                return (
+                  <box
+                    key={column.id}
+                    flexDirection="row"
+                    height={1}
+                    overflow="hidden"
+                    {...columnLayout(column as Column<unknown>)}
+                  >
+                    {column.cell(row)}
+                  </box>
+                );
+              }
               const tone = column.tone?.(row);
               return (
                 <Line

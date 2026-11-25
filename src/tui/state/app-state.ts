@@ -10,7 +10,11 @@ import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
-import type { MilestoneRecord } from "../../core/milestone.ts";
+import {
+  type MilestoneDeletion,
+  type MilestoneRecord,
+  storedMilestoneDate,
+} from "../../core/milestone.ts";
 import { sameName } from "../../core/names.ts";
 import {
   type PageDeletion,
@@ -56,7 +60,14 @@ import {
   moveFolder,
   renameFolder,
 } from "../../service/folders.ts";
-import { listMilestones } from "../../service/milestones.ts";
+import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+  moveMilestone,
+  renameMilestone,
+  setMilestoneDate,
+} from "../../service/milestones.ts";
 import {
   createPage,
   deletePage,
@@ -105,6 +116,7 @@ import {
   shownRow,
 } from "./docs.ts";
 import { INBOX_PAGE_START, type InboxPageState } from "./inbox.ts";
+import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
 import { brokenLinks } from "./page-links.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
@@ -124,6 +136,7 @@ import {
 
 export type ScreenKind =
   | "tickets"
+  | "milestones"
   | "docs"
   | "inbox"
   | "start"
@@ -135,13 +148,15 @@ export type ScreenKind =
   | "ticket-form"
   | "doc"
   | "doc-editor"
+  | "milestone"
   | "syntax";
 
 /**
  * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's
- * view from `pushDoc()` and its editor from `pushDocEditor()`.
+ * view from `pushDoc()`, its editor from `pushDocEditor()` and a milestone's screen from
+ * `pushMilestone()`.
  */
-export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc" | "doc-editor">;
+export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc" | "doc-editor" | "milestone">;
 
 export interface Screen {
   readonly id: number;
@@ -152,6 +167,8 @@ export interface Screen {
   readonly pageId?: number;
   /** Optional initial thread to activate and reveal when a `doc` screen opens. */
   readonly threadId?: number;
+  /** The milestone a `milestone` screen shows. */
+  readonly milestoneId?: number;
 }
 
 /** A page's body as the service last read it. */
@@ -235,6 +252,11 @@ export interface AppState {
   readonly docsPage: DocsPageState;
   /** The Inbox's filter and selected thread; loading another project starts them afresh. */
   readonly inboxPage: InboxPageState;
+  /**
+   * The Milestones page's selected milestone and the milestone screen's selected ticket; loading
+   * another project starts them afresh.
+   */
+  readonly milestonesPage: MilestonesPageState;
 }
 
 export interface AppActions {
@@ -425,6 +447,29 @@ export interface AppActions {
    * resolves to undefined, as a failure or a skipped tick does.
    */
   tickTask(id: number, taskLine: number, seen: string): Promise<PageRecord | undefined>;
+
+  // The Milestones page. A write names its milestone by id and finds its name as the store holds it
+  // in its own turn, so a rename elsewhere changes nothing it does; a milestone deleted elsewhere is
+  // read away, with the tickets, before the failure becomes the notice. The form's writes resolve to
+  // the saved record, or to a `validation` or `name-taken` refusal for the form to show; any other
+  // failure is the notice and resolves to undefined.
+  /** Pushes the milestone's screen, its cursor on its first ticket. */
+  pushMilestone(id: number): Screen;
+  /** Selects the milestone on the Milestones page's row `index`. */
+  selectMilestone(id: number, index: number): void;
+  /** Selects the ticket on the milestone screen's row `index`. */
+  selectMilestoneTicket(id: number, index: number): void;
+  /** Creates the milestone at the end of the order, and selects it. */
+  createMilestone(name: string, date: string | null): Promise<MilestoneSave | undefined>;
+  /** Checks the date, then renames the milestone and sets its date, as the change gives them. */
+  editMilestone(id: number, change: MilestoneChange): Promise<MilestoneSave | undefined>;
+  /**
+   * Swaps the milestone with its neighbour, one up for -1 and one down for 1, as the order stands
+   * when the write runs, and keeps it selected. One at that end stays where it is and writes nothing.
+   */
+  moveMilestoneBy(id: number, step: 1 | -1): Promise<readonly MilestoneRecord[] | undefined>;
+  /** Deletes the milestone, which clears it from its tickets; the notice says how many. */
+  deleteMilestone(id: number): Promise<MilestoneDeletion | undefined>;
 }
 
 /** What a ticket form's write came to. */
@@ -435,6 +480,16 @@ export type PageCreation = { readonly created: PageRecord } | { readonly refused
 
 /** What a page editor's save came to. */
 export type PageSave = { readonly saved: PageRecord } | { readonly refused: HacopaError };
+
+/** What the milestone form changes; a field left out is not written. */
+export interface MilestoneChange {
+  readonly name?: string;
+  /** Empty or null clears it. */
+  readonly date?: string | null;
+}
+
+/** What a milestone form's write came to. */
+export type MilestoneSave = { readonly saved: MilestoneRecord } | { readonly refused: HacopaError };
 
 export interface AppStore {
   getState(): AppState;
@@ -528,6 +583,18 @@ function brokenLinksNotice(count: number): string {
     : `page renamed; ${count} links point nowhere`;
 }
 
+function deletedMilestonesNotice(names: readonly string[]): string {
+  return names.length === 1
+    ? `milestone "${names[0]}" was deleted`
+    : `${names.length} milestones were deleted`;
+}
+
+function milestoneDeletionNotice(deletion: MilestoneDeletion): string {
+  const left = deletion.changedTicketIds.length;
+  const deleted = `milestone "${deletion.deleted.name}" deleted`;
+  return left === 0 ? deleted : `${deleted}; ${ticketCount(left)} left it`;
+}
+
 function folderDeletionNotice(deletion: FolderDeletion): string {
   const { folders, pages } = deletion;
   const deleted = `folder "${deletion.deleted.name}" deleted`;
@@ -537,14 +604,17 @@ function folderDeletionNotice(deletion: FolderDeletion): string {
 }
 
 /**
- * Closes the details of tickets and the views of pages the project no longer holds, wherever they
- * stand on the stack, and says which were deleted, unless the same change brought a notice of its
- * own. Another project closes every detail and view, with no notice.
+ * Closes the details of tickets, the views of pages and the screens of milestones the project no
+ * longer holds, wherever they stand on the stack, and says which were deleted, unless the same
+ * change brought a notice of its own. Another project closes every one of them, with no notice.
  */
 function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
-  if (!next.screens.some((screen) => screen.kind === "ticket" || screen.kind === "doc")) return {};
+  const detail = (screen: Screen) =>
+    screen.kind === "ticket" || screen.kind === "doc" || screen.kind === "milestone";
+  if (!next.screens.some(detail)) return {};
   const tickets = new Set(next.project?.tickets.map((ticket) => ticket.id));
   const pages = new Set(next.project?.pages.map((page) => page.id));
+  const milestones = new Set(next.project?.milestones.map((milestone) => milestone.id));
   const sameProject = before.project !== null && before.project.handle === next.project?.handle;
   const goneTicket = (screen: Screen) =>
     screen.kind === "ticket" &&
@@ -552,7 +622,12 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const gonePage = (screen: Screen) =>
     screen.kind === "doc" &&
     (!sameProject || screen.pageId === undefined || !pages.has(screen.pageId));
-  const gone = next.screens.filter((screen) => goneTicket(screen) || gonePage(screen));
+  const goneMilestone = (screen: Screen) =>
+    screen.kind === "milestone" &&
+    (!sameProject || screen.milestoneId === undefined || !milestones.has(screen.milestoneId));
+  const gone = next.screens.filter(
+    (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen),
+  );
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
   const ids = [...new Set(gone.flatMap((screen) => screen.ticketId ?? []))].sort((a, b) => a - b);
@@ -560,23 +635,25 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const names = (before.project?.pages ?? [])
     .filter((page) => pageIds.has(page.id))
     .map((page) => page.name);
+  const milestoneIds = new Set(gone.flatMap((screen) => screen.milestoneId ?? []));
+  const milestoneNames = (before.project?.milestones ?? [])
+    .filter((milestone) => milestoneIds.has(milestone.id))
+    .map((milestone) => milestone.name);
   const notices = [
     ...(ids.length === 0 ? [] : [deletedNotice(ids)]),
     ...(names.length === 0 ? [] : [deletedPagesNotice(names)]),
+    ...(milestoneNames.length === 0 ? [] : [deletedMilestonesNotice(milestoneNames)]),
   ];
   const newNotice = next.notice !== null && next.notice !== before.notice;
   if (!sameProject || notices.length === 0 || newNotice) return { screens };
   return { screens, notice: notices.join("; "), noticeKind: "info" };
 }
 
-/** The work, then the milestones with their counts read after it. */
-function withMilestones<T>(
-  work: (handle: ProjectHandle) => Promise<T>,
-): (handle: ProjectHandle) => Promise<{ result: T; milestones: MilestoneRecord[] }> {
-  return async (handle) => {
-    const result = await work(handle);
-    return { result, milestones: await listMilestones(handle) };
-  };
+/** A write's result with the milestones read after it, and the tickets when they were read too. */
+interface MilestonesAfter<T> {
+  readonly result: T;
+  readonly milestones: MilestoneRecord[];
+  readonly tickets?: TicketRecord[];
 }
 
 /** The table view's rows of the project under the sort and filter, with every ticket. */
@@ -679,6 +756,7 @@ export function createAppStore(options: {
     ticketTable: TICKET_TABLE_START,
     docsPage: DOCS_PAGE_START,
     inboxPage: INBOX_PAGE_START,
+    milestonesPage: MILESTONES_PAGE_START,
     ...appearance(null, null).look,
   };
 
@@ -689,7 +767,10 @@ export function createAppStore(options: {
    */
   function withProject(
     project: ProjectState,
-  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable" | "docsPage" | "inboxPage"> {
+  ): Pick<
+    AppState,
+    "project" | "ticketsPage" | "ticketTable" | "docsPage" | "inboxPage" | "milestonesPage"
+  > {
     const before = state.project;
     const same = before?.handle === project.handle;
     const page = same ? state.ticketsPage : TICKETS_PAGE_START;
@@ -708,6 +789,7 @@ export function createAppStore(options: {
       ticketTable: table,
       docsPage,
       inboxPage: same ? state.inboxPage : INBOX_PAGE_START,
+      milestonesPage: same ? state.milestonesPage : MILESTONES_PAGE_START,
     };
   }
 
@@ -1148,7 +1230,7 @@ export function createAppStore(options: {
   ): Promise<T | undefined> {
     const done = await writeNow(
       withMilestones(work),
-      (project, { result, milestones }) => ({ ...apply(project, result), milestones }),
+      (project, read) => withReadMilestones(apply(project, read.result), read),
       also === undefined ? undefined : (project, { result }) => also(project, result),
     );
     return done?.result;
@@ -1253,10 +1335,11 @@ export function createAppStore(options: {
       }
       try {
         await checkProjectSchema(project.handle);
-        const { result: saved, milestones } = await withMilestones(work)(project.handle);
+        const read = await withMilestones(work)(project.handle);
+        const saved = read.result;
         const current = state.project;
         if (current?.handle === project.handle) {
-          const patch = withProject({ ...apply(current, saved), milestones });
+          const patch = withProject(withReadMilestones(apply(current, saved), read));
           const page = select ? { ...patch.ticketsPage, selected: saved.id } : patch.ticketsPage;
           set({ ...patch, ticketsPage: page });
         }
@@ -1284,6 +1367,137 @@ export function createAppStore(options: {
 
   function screen(kind: ScreenKind): Screen {
     return { id: nextScreenId++, kind };
+  }
+
+  /** The milestones as the store holds them now, and the one of `id` among them. */
+  async function heldMilestone(
+    handle: ProjectHandle,
+    id: number,
+  ): Promise<{ milestone: MilestoneRecord; all: MilestoneRecord[] }> {
+    const all = await listMilestones(handle);
+    const milestone = all.find((each) => each.id === id);
+    if (milestone !== undefined) return { milestone, all };
+    const name = state.project?.milestones.find((each) => each.id === id)?.name;
+    const what = name === undefined ? "the milestone" : `milestone "${name}"`;
+    throw new HacopaError("not-found", `${what} was deleted`, { id });
+  }
+
+  /**
+   * A milestone write that, when its milestone is gone (deleted elsewhere), reads the milestones and
+   * the tickets again before the failure becomes the notice, so the page drops it and its screen
+   * closes.
+   */
+  function milestoneWork<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+  ): (handle: ProjectHandle) => Promise<T> {
+    return async (handle) => {
+      try {
+        return await work(handle);
+      } catch (error) {
+        if (error instanceof HacopaError && error.code === "not-found") {
+          const [tickets, milestones] = await Promise.all([
+            listTickets(handle),
+            listMilestones(handle),
+          ]);
+          const current = state.project;
+          if (current?.handle === handle) set(withProject({ ...current, tickets, milestones }));
+        }
+        throw error;
+      }
+    };
+  }
+
+  /**
+   * The tickets, read again when `fresh` shows a milestone renamed or deleted since the state's were
+   * read, since the tickets name their milestone; `changed` reads them whatever it shows.
+   */
+  async function ticketsAfter(
+    handle: ProjectHandle,
+    fresh: readonly MilestoneRecord[],
+    changed = false,
+  ): Promise<TicketRecord[] | undefined> {
+    const names = new Map(fresh.map((each) => [each.id, each.name]));
+    const held = state.project?.milestones ?? [];
+    const stale = changed || held.some((each) => names.get(each.id) !== each.name);
+    return stale ? listTickets(handle) : undefined;
+  }
+
+  /**
+   * The work, then the milestones with their counts read after it, and the tickets when those show
+   * a milestone renamed or deleted since the state's were read (`ticketsAfter()`).
+   */
+  function withMilestones<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+  ): (handle: ProjectHandle) => Promise<MilestonesAfter<T>> {
+    return async (handle) => {
+      const result = await work(handle);
+      const milestones = await listMilestones(handle);
+      const tickets = await ticketsAfter(handle, milestones);
+      return { result, milestones, ...(tickets === undefined ? {} : { tickets }) };
+    };
+  }
+
+  /** The project with what `withMilestones()` read: fresh tickets replace those `apply` gave. */
+  function withReadMilestones<T>(project: ProjectState, read: MilestonesAfter<T>): ProjectState {
+    const { milestones, tickets } = read;
+    return { ...project, milestones, ...(tickets === undefined ? {} : { tickets }) };
+  }
+
+  /** A milestone's row in `milestones`, or 0 when it is not there. */
+  function milestoneRow(milestones: readonly MilestoneRecord[], id: number): number {
+    return Math.max(
+      0,
+      milestones.findIndex((each) => each.id === id),
+    );
+  }
+
+  /**
+   * `write` for the milestone form: what the work reads again goes into the state, the saved
+   * milestone becomes the selection, and a `validation` or `name-taken` refusal comes back to the
+   * form.
+   */
+  function milestoneSave(
+    work: (handle: ProjectHandle) => Promise<{
+      readonly milestones: MilestoneRecord[];
+      readonly tickets?: TicketRecord[];
+      readonly id: number;
+    }>,
+  ): Promise<MilestoneSave | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) {
+        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+        return undefined;
+      }
+      if (readOnlyNotice !== null) {
+        set({ notice: readOnlyNotice, noticeKind: "error" });
+        return undefined;
+      }
+      try {
+        await checkProjectSchema(project.handle);
+        const { milestones, tickets, id } = await milestoneWork(work)(project.handle);
+        const saved = milestones.find((each) => each.id === id);
+        // Deleted elsewhere between its write and the read after it.
+        if (saved === undefined) throw new HacopaError("not-found", "the milestone was deleted");
+        const current = state.project;
+        if (current?.handle === project.handle) {
+          const patch = withProject({ ...current, milestones, ...(tickets ? { tickets } : {}) });
+          const index = milestoneRow(milestones, id);
+          set({ ...patch, milestonesPage: { ...patch.milestonesPage, selected: id, index } });
+        }
+        return { saved };
+      } catch (error) {
+        if (
+          error instanceof HacopaError &&
+          (error.code === "validation" || error.code === "name-taken")
+        ) {
+          log.logError("tui.error", error);
+          return { refused: error };
+        }
+        fail(error, project.handle);
+        return undefined;
+      }
+    });
   }
 
   const actions: AppActions = {
@@ -2026,6 +2240,93 @@ export function createAppStore(options: {
           return { ...project, ticketComments };
         },
         () => ({ notice: "comment deleted", noticeKind: "info" }),
+      );
+    },
+
+    pushMilestone(id) {
+      const top: Screen = { ...screen("milestone"), milestoneId: id };
+      set({
+        screens: [...state.screens, top],
+        milestonesPage: { ...state.milestonesPage, ticket: null, ticketIndex: 0 },
+      });
+      return top;
+    },
+    selectMilestone(id, index) {
+      const page = state.milestonesPage;
+      if (page.selected !== id || page.index !== index) {
+        set({ milestonesPage: { ...page, selected: id, index } });
+      }
+    },
+    selectMilestoneTicket(id, index) {
+      const page = state.milestonesPage;
+      if (page.ticket !== id || page.ticketIndex !== index) {
+        set({ milestonesPage: { ...page, ticket: id, ticketIndex: index } });
+      }
+    },
+    createMilestone(name, date) {
+      return milestoneSave(async (handle) => {
+        const created = await createMilestone(handle, name, date);
+        const milestones = await listMilestones(handle);
+        const tickets = await ticketsAfter(handle, milestones);
+        return { milestones, id: created.id, ...(tickets === undefined ? {} : { tickets }) };
+      });
+    },
+    editMilestone(id, change) {
+      return milestoneSave(async (handle) => {
+        // Checked first, so a date the store would refuse leaves the name unwritten too.
+        const date = change.date === undefined ? undefined : storedMilestoneDate(change.date);
+        let { milestone } = await heldMilestone(handle, id);
+        let renamed = false;
+        if (change.name !== undefined && change.name !== milestone.name) {
+          const rename = await renameMilestone(handle, milestone.name, change.name);
+          milestone = rename.milestone;
+          renamed = rename.changedTicketIds.length > 0;
+        }
+        if (date !== undefined && date !== milestone.date) {
+          await setMilestoneDate(handle, milestone.name, date);
+        }
+        // A rename gives the milestone's tickets its new name and new etags.
+        const milestones = await listMilestones(handle);
+        const tickets = await ticketsAfter(handle, milestones, renamed);
+        return { milestones, id, ...(tickets === undefined ? {} : { tickets }) };
+      });
+    },
+    async moveMilestoneBy(id, step) {
+      const result = await write(
+        milestoneWork(async (handle) => {
+          const { milestone, all } = await heldMilestone(handle, id);
+          const neighbour = all[all.indexOf(milestone) + step];
+          const place = step < 0 ? "before" : "after";
+          const milestones =
+            neighbour === undefined
+              ? all
+              : await moveMilestone(handle, milestone.name, place, neighbour.name);
+          return { milestones, tickets: await ticketsAfter(handle, milestones) };
+        }),
+        (project, { milestones, tickets }) => ({
+          ...project,
+          milestones,
+          ...(tickets === undefined ? {} : { tickets }),
+        }),
+        (_, { milestones }) => ({
+          milestonesPage: {
+            ...state.milestonesPage,
+            selected: id,
+            index: milestoneRow(milestones, id),
+          },
+        }),
+      );
+      return result?.milestones;
+    },
+    deleteMilestone(id) {
+      return ticketWrite(
+        milestoneWork(async (handle) => {
+          const { milestone } = await heldMilestone(handle, id);
+          // Gone from the milestones read after it, so its tickets are read again with them.
+          return deleteMilestone(handle, milestone.name);
+        }),
+        (project) => project,
+        (_, deletion) => ({ notice: milestoneDeletionNotice(deletion), noticeKind: "info" }),
       );
     },
   };

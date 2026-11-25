@@ -19,7 +19,8 @@ export function Header({ screens }: { screens: ScreenSet }) {
     name === undefined
       ? []
       : (Object.keys(screens) as ScreenKind[]).filter(
-          (kind): kind is PlainScreenKind => kind !== "ticket" && screens[kind].tab === true,
+          (kind): kind is PlainScreenKind =>
+            kind !== "ticket" && kind !== "milestone" && screens[kind].tab === true,
         );
   return (
     <box flexDirection="row" flexShrink={0} height={1} gap={1} overflow="hidden">

@@ -51,6 +51,7 @@ describe("the app state", () => {
       ticketTable: { sort: null, filter: "" },
       docsPage: { selected: null, closed: new Set() },
       inboxPage: { filter: "open", selected: null, index: 0 },
+      milestonesPage: { selected: null, index: 0, ticket: null, ticketIndex: 0 },
     });
   });
 

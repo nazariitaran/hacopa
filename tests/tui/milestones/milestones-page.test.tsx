@@ -1,0 +1,510 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { MilestoneRecord } from "../../../src/core/milestone.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import type { TicketRecord } from "../../../src/core/ticket.ts";
+import {
+  deleteMilestone,
+  renameMilestone,
+  setMilestoneDate,
+} from "../../../src/service/milestones.ts";
+import { openProject } from "../../../src/service/projects.ts";
+import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
+import { mountPerTest, step } from "../render.ts";
+import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import {
+  cellColours,
+  columnOf,
+  lines,
+  lineWith,
+  rowOf,
+  strayColours,
+} from "../widgets/helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+/** Tickets 1 and 2 in Alpha, one of them done; 3 in Beta; 4 in none; Gamma holds none. */
+async function project(): Promise<LoadedApp & { ids: number[] }> {
+  const loaded = await ticketsProject(
+    [
+      { title: "One", status: "To do", milestone: "Alpha" },
+      { title: "Two", status: "Done", milestone: "Alpha" },
+      { title: "Three", status: "In progress", milestone: "Beta" },
+      { title: "Four", status: "To do" },
+      { title: "Five", status: "Backlog", milestone: "Alpha" },
+    ],
+    [],
+    ["Alpha", "Beta", "Gamma"],
+  );
+  await setMilestoneDate(loaded.handle, "Alpha", "2026-12-01");
+  await loaded.app.actions.refresh();
+  return loaded;
+}
+
+/** The app over the Milestones page, with the keys a test of it uses. */
+async function mountMilestones(loaded: LoadedApp, size = { width: 100, height: 30 }) {
+  const mounted = await mountTickets(mount, loaded, size);
+  const { setup } = mounted;
+  const frame = await step(setup, () => loaded.app.actions.showPage("milestones"));
+  const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+  const shift = (direction: "up" | "down") =>
+    step(setup, () => setup.mockInput.pressArrow(direction, { shift: true }));
+  const erase = async (count: number) => {
+    for (let n = 0; n < count; n++) await mounted.press("BACKSPACE");
+  };
+  const tab = () => step(setup, () => setup.mockInput.pressTab());
+  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const wait = (check: () => boolean) => until(setup, check);
+  return {
+    ...mounted,
+    frame: await step(setup),
+    first: frame,
+    type,
+    shift,
+    erase,
+    tab,
+    screens,
+    wait,
+  };
+}
+
+function milestones(loaded: LoadedApp): readonly MilestoneRecord[] {
+  return loaded.app.getState().project?.milestones ?? [];
+}
+
+function names(loaded: LoadedApp): string[] {
+  return milestones(loaded).map((milestone) => milestone.name);
+}
+
+function ticket(loaded: LoadedApp, id: number): TicketRecord | undefined {
+  return loaded.app.getState().project?.tickets.find((each) => each.id === id);
+}
+
+/** `hacopa milestone list --json` holds what the state holds. */
+async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
+  expect(await cliJson(loaded, ["milestone", "list"])).toEqual([...milestones(loaded)]);
+  expect(await cliJson(loaded, ["ticket", "list"])).toEqual([
+    ...(loaded.app.getState().project?.tickets ?? []),
+  ]);
+}
+
+/** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
+function cursorLine(frame: string): string {
+  return lines(frame).find((line) => /^│ │› /.test(line)) ?? "";
+}
+
+describe("the Milestones page", () => {
+  test("is the header's second tab, and shows No milestones in a project with none", async () => {
+    const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
+    const { frame, press, screens } = await mountMilestones(loaded);
+    expect(lines(frame)[1]).toMatch(/^│ demo +Tickets +Milestones +Docs +Inbox +│$/);
+    expect(screens()).toEqual(["milestones"]);
+    expect(frame).toContain("No milestones");
+    const footer = lines(frame).at(-3) ?? "";
+    expect(footer).toContain("n New");
+    expect(footer).not.toContain("Edit");
+    expect(footer).not.toContain("Delete");
+    expect(footer).not.toContain("Open");
+    // With nothing under the cursor, the keys that act on it do nothing.
+    await press("e");
+    await press("DELETE");
+    expect(screens()).toEqual(["milestones"]);
+  });
+
+  test("lists the milestones in order, each with its date or nothing, a bar and complete/tickets", async () => {
+    const loaded = await project();
+    const { frame, setup } = await mountMilestones(loaded);
+    expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Date +Progress +Done/);
+    const order = ["Alpha", "Beta", "Gamma"].map((name) => rowOf(frame, ` ${name} `));
+    expect(order).toEqual([4, 5, 6]);
+    expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3│/);
+    expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1│/);
+    expect(lineWith(frame, "Gamma")).toMatch(/Gamma +░{20} +0\/0│/);
+    // One of three is done: a third of the bar, in the success colour, the rest in the border's.
+    const alpha = lineWith(frame, "Alpha");
+    const bar = columnOf(alpha, "█");
+    expect(alpha.slice(alpha.indexOf("█"), alpha.indexOf("█") + BAR_WIDTH)).toBe(
+      `${"█".repeat(7)}${"░".repeat(13)}`,
+    );
+    const cells = cellColours(setup.captureSpans(), rowOf(frame, "Alpha"));
+    expect(cells[bar]?.fg).toBe(DARK.colours.success);
+    expect(cells[bar + 7]?.fg).toBe(DARK.colours.border);
+    expect(cursorLine(frame)).toContain("Alpha");
+  });
+
+  test("the page and a milestone's screen draw only the theme's colours", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    expect(strayColours(page.setup.captureSpans(), DARK)).toEqual([]);
+    await page.enter();
+    expect(strayColours(page.setup.captureSpans(), DARK)).toEqual([]);
+  });
+});
+
+describe("the form", () => {
+  test("n creates a milestone with a date, last in the order, and selects it", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    let frame = await page.press("n");
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    expect(frame).toContain("New milestone");
+    await page.type("Delta");
+    await page.tab();
+    await page.type("2027-01-15");
+    await page.press("s", { ctrl: true });
+    frame = await page.wait(() => page.screens().length === 1);
+    expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
+    expect(milestones(loaded).at(-1)?.date).toBe("2027-01-15");
+    expect(cursorLine(frame)).toMatch(/Delta +2027-01-15 ░{20} +0\/0/);
+    expect(loaded.app.getState().notice).toBe('milestone "Delta" created');
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone with no date is created with none", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("n");
+    await page.type("Delta");
+    await page.enter();
+    await page.wait(() => page.screens().length === 1);
+    expect(milestones(loaded).at(-1)).toMatchObject({ name: "Delta", date: null });
+  });
+
+  test("a bad date shows under the Date field, keeps the form open and creates nothing", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("n");
+    await page.type("Delta");
+    await page.tab();
+    await page.type("2026-02-30");
+    await page.press("s", { ctrl: true });
+    const message = "a milestone date is a real day";
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "2026-02-30") + 1);
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    expect(loaded.app.getState().notice).toBeNull();
+    expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma"]);
+    await expectCliAgrees(loaded);
+  });
+
+  test("a taken name shows under the Name field, keeps the form open, writes nothing and logs no name", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("n");
+    await page.type("beta");
+    await page.enter();
+    const message = 'a milestone is already named "Beta"';
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "beta") + 1);
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma"]);
+    const logged = logLines(loaded.logText());
+    expect(logged.some((line) => line.code === "name-taken")).toBe(true);
+    expect(loaded.logText()).not.toContain("Beta");
+    expect(loaded.logText()).not.toContain("beta");
+    await page.pressEscape();
+    expect(page.screens()).toEqual(["milestones"]);
+  });
+
+  test("e opens the form on the selected milestone; a rename and a new date are saved, and its tickets show the name", async () => {
+    const loaded = await project();
+    const [one = -1, two = -1] = loaded.ids;
+    const before = ticket(loaded, one)?.etag;
+    const page = await mountMilestones(loaded);
+    let frame = await page.press("e");
+    expect(frame).toContain("Edit milestone");
+    expect(rowOf(frame, "2026-12-01")).toBe(rowOf(frame, "Date ") + 1);
+    await page.erase("Alpha".length);
+    await page.type("Launch");
+    await page.tab();
+    await page.erase("2026-12-01".length);
+    await page.type("2027-03-01");
+    await page.press("s", { ctrl: true });
+    frame = await page.wait(() => page.screens().length === 1);
+    expect(names(loaded)).toEqual(["Launch", "Beta", "Gamma"]);
+    expect(cursorLine(frame)).toMatch(/Launch +2027-03-01/);
+    expect(ticket(loaded, one)?.milestone).toBe("Launch");
+    expect(ticket(loaded, two)?.milestone).toBe("Launch");
+    expect(ticket(loaded, one)?.etag).not.toBe(before);
+    expect(loaded.app.getState().notice).toBe('milestone "Launch" saved');
+    await expectCliAgrees(loaded);
+  });
+
+  test("a blank date clears it", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("e");
+    await page.tab();
+    await page.erase("2026-12-01".length);
+    await page.press("s", { ctrl: true });
+    await page.wait(() => page.screens().length === 1);
+    expect(milestones(loaded)[0]).toMatchObject({ name: "Alpha", date: null });
+  });
+
+  test("an edit with a bad date writes neither the name nor the date", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("e");
+    await page.erase("Alpha".length);
+    await page.type("Launch");
+    await page.tab();
+    await page.erase(2);
+    await page.type("99");
+    await page.press("s", { ctrl: true });
+    const message = "a milestone date is a real day";
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "2026-12-99") + 1);
+    expect(milestones(loaded)[0]).toMatchObject({ name: "Alpha", date: "2026-12-01" });
+    await expectCliAgrees(loaded);
+  });
+
+  test("an edit to a taken name shows under the Name field and writes nothing", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("e");
+    await page.erase("Alpha".length);
+    await page.type("GAMMA");
+    await page.enter();
+    const message = 'a milestone is already named "Gamma"';
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "GAMMA") + 1);
+    expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma"]);
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone renamed elsewhere keeps that name when only the date is changed here", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("e");
+    await renameMilestone(loaded.handle, "Alpha", "Renamed");
+    await page.tab();
+    await page.erase(2);
+    await page.type("24");
+    await page.press("s", { ctrl: true });
+    await page.wait(() => page.screens().length === 1);
+    expect(milestones(loaded)[0]).toMatchObject({ name: "Renamed", date: "2026-12-24" });
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone deleted elsewhere: the save says so, and the page and the tickets drop it", async () => {
+    const loaded = await project();
+    const [one = -1] = loaded.ids;
+    const page = await mountMilestones(loaded);
+    await page.press("e");
+    await deleteMilestone(loaded.handle, "Alpha");
+    await page.tab();
+    await page.erase(2);
+    await page.type("24");
+    await page.press("s", { ctrl: true });
+    await page.wait(() => loaded.app.getState().notice === 'milestone "Alpha" was deleted');
+    expect(loaded.app.getState().noticeKind).toBe("error");
+    expect(names(loaded)).toEqual(["Beta", "Gamma"]);
+    expect(ticket(loaded, one)?.milestone).toBeNull();
+    // The form keeps what was typed, as the ticket form does.
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    await page.pressEscape();
+    expect(cursorLine(page.setup.captureCharFrame())).toContain("Beta");
+    await expectCliAgrees(loaded);
+  });
+});
+
+describe("moving", () => {
+  test("shift+down and shift+up move the milestone, which stays under the cursor", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.shift("down");
+    let frame = await page.wait(() => names(loaded)[1] === "Alpha");
+    expect(names(loaded)).toEqual(["Beta", "Alpha", "Gamma"]);
+    expect(cursorLine(frame)).toContain("Alpha");
+    expect(rowOf(frame, "Alpha")).toBe(rowOf(frame, "Beta") + 1);
+    await page.shift("down");
+    frame = await page.wait(() => names(loaded)[2] === "Alpha");
+    expect(cursorLine(frame)).toContain("Alpha");
+    await expectCliAgrees(loaded);
+
+    // At the end it stays where it is.
+    const held = milestones(loaded);
+    await page.shift("down");
+    await step(page.setup, () => Bun.sleep(5));
+    expect(milestones(loaded)).toBe(held);
+
+    await page.shift("up");
+    frame = await page.wait(() => names(loaded)[1] === "Alpha");
+    expect(names(loaded)).toEqual(["Beta", "Alpha", "Gamma"]);
+    expect(cursorLine(frame)).toContain("Alpha");
+    await expectCliAgrees(loaded);
+  });
+
+  test("moves made in a row each see the one before", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.shift("down");
+    await page.shift("down");
+    await page.wait(() => names(loaded)[2] === "Alpha");
+    expect(names(loaded)).toEqual(["Beta", "Gamma", "Alpha"]);
+  });
+});
+
+describe("deleting", () => {
+  test("asks, naming the tickets that lose the milestone, and deletes on yes", async () => {
+    const loaded = await project();
+    const [one = -1, two = -1, three = -1, , five = -1] = loaded.ids;
+    const etags = [one, two, three].map((id) => ticket(loaded, id)?.etag);
+    const page = await mountMilestones(loaded);
+    let frame = await page.press("DELETE");
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    expect(frame).toContain("Delete milestone");
+    const body = rowOf(frame, "Delete Alpha?");
+    expect(lines(frame)[body + 2]).toContain("3 tickets will lose the milestone:");
+    expect(lines(frame)[body + 3]).toContain(`#${one} One`);
+    expect(lines(frame)[body + 4]).toContain(`#${two} Two`);
+    expect(lines(frame)[body + 5]).toContain(`#${five} Five`);
+    await page.enter();
+    frame = await page.wait(() => page.screens().length === 1 && names(loaded).length === 2);
+    expect(names(loaded)).toEqual(["Beta", "Gamma"]);
+    for (const id of [one, two, five]) expect(ticket(loaded, id)?.milestone).toBeNull();
+    expect(ticket(loaded, one)?.etag).not.toBe(etags[0]);
+    expect(ticket(loaded, three)?.etag).toBe(etags[2]);
+    expect(loaded.app.getState().notice).toBe('milestone "Alpha" deleted; 3 tickets left it');
+    // The cursor stays on its row, now Beta's.
+    expect(cursorLine(frame)).toContain("Beta");
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone with no ticket says so; escape deletes nothing", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.arrow("down");
+    await page.arrow("down");
+    const frame = await page.press("BACKSPACE");
+    expect(lines(frame)[rowOf(frame, "Delete Gamma?") + 2]).toContain("No ticket is in it.");
+    await page.pressEscape();
+    expect(page.screens()).toEqual(["milestones"]);
+    expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma"]);
+    await expectCliAgrees(loaded);
+  });
+});
+
+describe("the milestone screen", () => {
+  test("shows the name, the date and the bar over the tickets in rank order with their statuses", async () => {
+    const loaded = await project();
+    const [one = -1, two = -1, , , five = -1] = loaded.ids;
+    const page = await mountMilestones(loaded);
+    const frame = await page.enter();
+    expect(page.screens()).toEqual(["milestones", "milestone"]);
+    const name = rowOf(frame, " Alpha ");
+    expect(lines(frame)[name + 1]).toContain("2026-12-01");
+    expect(lines(frame)[name + 2]).toMatch(/[█░]{20} 1\/3/);
+    const rows = [one, two, five].map((id) => rowOf(frame, ` ${id} `));
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
+    expect(lineWith(frame, " One ")).toMatch(/One +○ To do/);
+    expect(lineWith(frame, " Two ")).toMatch(/Two +● Done/);
+    expect(lineWith(frame, " Five ")).toMatch(/Five +. Backlog/);
+    expect(frame).not.toContain(" Three ");
+    expect(cursorLine(frame)).toContain("One");
+  });
+
+  test("enter opens a ticket's detail, and escape goes back to the ticket, then to the milestone", async () => {
+    const loaded = await project();
+    const [, two = -1, three = -1] = loaded.ids;
+    const page = await mountMilestones(loaded);
+    await page.arrow("down");
+    await page.enter();
+    let frame = await page.enter();
+    expect(page.screens()).toEqual(["milestones", "milestone", "ticket"]);
+    expect(frame).toContain(`#${three} Three`);
+    await page.pressEscape();
+    frame = await page.pressEscape();
+    expect(page.screens()).toEqual(["milestones"]);
+    expect(cursorLine(frame)).toContain("Beta");
+
+    await page.arrow("up");
+    await page.enter();
+    await page.arrow("down");
+    frame = await page.enter();
+    expect(frame).toContain(`#${two} Two`);
+    frame = await page.pressEscape();
+    expect(page.screens()).toEqual(["milestones", "milestone"]);
+    expect(cursorLine(frame)).toContain("Two");
+    frame = await page.pressEscape();
+    expect(cursorLine(frame)).toContain("Alpha");
+  });
+
+  test("a milestone with no ticket says so", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.arrow("down");
+    await page.arrow("down");
+    const frame = await page.enter();
+    expect(frame).toContain("No tickets in this milestone");
+    expect(lineWith(frame, "0/0")).toMatch(/░{20} 0\/0/);
+    // enter has nothing to open.
+    await page.enter();
+    expect(page.screens()).toEqual(["milestones", "milestone"]);
+  });
+
+  test("a ticket's status changed in its detail shows on the screen and in the count", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.enter();
+    await page.enter();
+    await loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done");
+    const frame = await page.pressEscape();
+    expect(lineWith(frame, " One ")).toMatch(/One +● Done/);
+    expect(frame).toMatch(/[█░]{20} 2\/3/);
+  });
+});
+
+describe("a refresh after a write elsewhere", () => {
+  test("shows the CLI's new, renamed, dated and moved milestones", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.arrow("down");
+    await runElsewhere(loaded, ["milestone", "create", "Delta", "--date", "2027-02-01"]);
+    await runElsewhere(loaded, ["milestone", "rename", "Beta", "Second"]);
+    await runElsewhere(loaded, ["milestone", "move", "Gamma", "--before", "Alpha"]);
+    await runElsewhere(loaded, ["milestone", "date", "Alpha", ""]);
+    await runElsewhere(loaded, ["ticket", "update", String(loaded.ids[3]), "--milestone", "Delta"]);
+    const frame = await page.refresh();
+    expect(names(loaded)).toEqual(["Gamma", "Alpha", "Second", "Delta"]);
+    const rows = ["Gamma", "Alpha", "Second", "Delta"].map((name) => rowOf(frame, ` ${name} `));
+    expect(rows).toEqual([4, 5, 6, 7]);
+    expect(lineWith(frame, "Alpha")).not.toContain("2026-12-01");
+    expect(lineWith(frame, "Delta")).toMatch(/Delta +2027-02-01 ░{20} +0\/1/);
+    expect(frame).not.toContain("Beta");
+    // The cursor stays on its milestone, renamed and a row lower.
+    expect(cursorLine(frame)).toContain("Second");
+    await expectCliAgrees(loaded);
+  });
+
+  test("closes the screen of a milestone deleted elsewhere, saying so", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.enter();
+    await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+    const frame = await page.refresh();
+    expect(page.screens()).toEqual(["milestones"]);
+    expect(loaded.app.getState().notice).toBe('milestone "Alpha" was deleted');
+    expect(cursorLine(frame)).toContain("Beta");
+  });
+
+  test("shows a milestone renamed elsewhere under its new name on its screen", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.enter();
+    const other = await openProject(
+      { id: loaded.fixture.id, name: loaded.fixture.name, folders: [] },
+      loaded.fixture.env,
+    );
+    try {
+      await renameMilestone(other, "Alpha", "Launch");
+    } finally {
+      await other.close();
+    }
+    const frame = await page.refresh();
+    expect(page.screens()).toEqual(["milestones", "milestone"]);
+    expect(rowOf(frame, " Launch ")).toBeGreaterThan(1);
+    expect(lineWith(frame, " One ")).toMatch(/One +○ To do/);
+  });
+});

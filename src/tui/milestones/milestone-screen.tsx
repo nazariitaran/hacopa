@@ -1,0 +1,96 @@
+import { useMemo } from "react";
+import { STATUS_ICONS } from "../../core/icons.ts";
+import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
+import type { TicketRecord } from "../../core/ticket.ts";
+import { useAppState, useAppStore } from "../shell/app-slot.tsx";
+import { useScreen } from "../shell/screen-place.tsx";
+import { cursorRow } from "../state/milestones-page.ts";
+import { useColours, useIcons } from "../theme.tsx";
+import { lineWidth } from "../widgets/cut.ts";
+import { ProgressBar } from "../widgets/progress-bar.tsx";
+import { type Column, Table } from "../widgets/table.tsx";
+import { Line } from "../widgets/text.tsx";
+import { screenMilestone } from "./commands.ts";
+import { BAR_WIDTH, progressText } from "./milestones-page.tsx";
+
+const KEEP_FOCUS = () => {};
+
+/**
+ * The milestone the screen names: its name, its date and its progress over its tickets in rank
+ * order, each with its status. A screen whose milestone is gone is closed by the state.
+ */
+export function MilestoneScreen() {
+  const app = useAppStore();
+  const state = useAppState();
+  const { screen, isTop, active } = useScreen();
+  const colours = useColours();
+  const icons = useIcons();
+  const shown = state === undefined ? undefined : screenMilestone(state, screen.milestoneId);
+  const tickets = shown?.tickets;
+  const page = state?.milestonesPage;
+  const cursor =
+    tickets === undefined || page === undefined
+      ? undefined
+      : tickets[cursorRow(tickets, page.ticket, page.ticketIndex)]?.id;
+
+  const columns = useMemo((): readonly Column<TicketRecord>[] => {
+    let most = 0;
+    let widestStatus = lineWidth("Status");
+    for (const ticket of tickets ?? []) {
+      most = Math.max(most, ticket.id);
+      widestStatus = Math.max(widestStatus, lineWidth(ticket.status) + 2);
+    }
+    return [
+      {
+        id: "id",
+        title: "#",
+        width: Math.max(1, String(most).length),
+        align: "right",
+        value: (ticket) => String(ticket.id),
+      },
+      { id: "title", title: "Title", minWidth: 12, value: (ticket) => ticket.title },
+      {
+        id: "status",
+        title: "Status",
+        width: widestStatus,
+        value: (ticket) => `${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`,
+        tone: (ticket) => STATUS_TOKENS[ticket.category],
+      },
+    ];
+  }, [tickets, icons]);
+
+  if (app === undefined || shown === undefined || tickets === undefined) return null;
+  const { milestone } = shown;
+  return (
+    <box flexDirection="column" flexGrow={1} flexBasis={0}>
+      <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingBottom={1}>
+        <Line bold fg={colours.accent}>
+          {milestone.name}
+        </Line>
+        {milestone.date === null ? null : <Line fg={colours.mutedText}>{milestone.date}</Line>}
+        <box flexDirection="row" height={1} gap={1}>
+          <ProgressBar done={milestone.complete} total={milestone.tickets} width={BAR_WIDTH} />
+          <Line grow>{progressText(milestone)}</Line>
+        </box>
+      </box>
+      <Table
+        title="Tickets"
+        rows={tickets}
+        rowKey={(ticket) => ticket.id}
+        columns={columns}
+        cursor={cursor}
+        onCursorChange={(key) => {
+          const id = Number(key);
+          app.actions.selectMilestoneTicket(
+            id,
+            tickets.findIndex((ticket) => ticket.id === id),
+          );
+        }}
+        empty="No tickets in this milestone"
+        focused={isTop}
+        onFocusRequest={KEEP_FOCUS}
+        active={active}
+      />
+    </box>
+  );
+}

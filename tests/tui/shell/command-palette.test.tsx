@@ -49,6 +49,7 @@ describe("the command palette", () => {
       "Help  ?",
       "Syntax reference",
       "Tickets",
+      "Milestones",
       "Docs",
       "Inbox",
       "Settings  ,",

@@ -6,6 +6,8 @@ import { DOC_EDITOR_LAYER } from "../docs/editor-commands.ts";
 import { PageEditorScreen } from "../docs/page-editor.tsx";
 import { SyntaxScreen } from "../docs/syntax-screen.tsx";
 import { InboxPage } from "../inbox/inbox-page.tsx";
+import { MilestoneScreen } from "../milestones/milestone-screen.tsx";
+import { MilestonesPage } from "../milestones/milestones-page.tsx";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
@@ -42,6 +44,12 @@ export const APP_SCREENS: ScreenSet = {
     tab: true,
     Component: TicketsPage,
   },
+  milestones: {
+    title: "Milestones",
+    layer: "page:milestones",
+    tab: true,
+    Component: MilestonesPage,
+  },
   docs: {
     title: "Docs",
     layer: "page:docs",
@@ -63,5 +71,6 @@ export const APP_SCREENS: ScreenSet = {
   "ticket-form": { title: "Ticket form", layer: "page:ticket-form", Component: TicketFormScreen },
   doc: { title: "Page", layer: "page:doc", Component: DocScreen },
   "doc-editor": { title: "Page editor", layer: DOC_EDITOR_LAYER, Component: PageEditorScreen },
+  milestone: { title: "Milestone", layer: "page:milestone", Component: MilestoneScreen },
   syntax: { title: "Syntax reference", layer: "page:syntax", Component: SyntaxScreen },
 };
