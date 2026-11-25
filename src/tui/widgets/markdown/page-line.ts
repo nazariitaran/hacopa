@@ -66,6 +66,7 @@ export class KitPageLineRenderable extends TextRenderable {
   private shownLine: ShownLine | undefined;
   private shownColours: ThemeColours | undefined;
   private shownFocus = false;
+  private shownHighlightVersion = -1;
 
   constructor(ctx: RenderContext, { model, slot, ...options }: KitPageLineOptions) {
     super(ctx, { wrapMode: "none", ...options });
@@ -101,7 +102,7 @@ export class KitPageLineRenderable extends TextRenderable {
 
   /** The runs drawn here, each with its segment's key and its column in that segment's text. */
   get runs(): readonly Run[] {
-    return this.shownLine?.line.runs ?? [];
+    return this.shownLine?.runs ?? [];
   }
 
   protected override onResize(width: number, height: number): void {
@@ -115,8 +116,10 @@ export class KitPageLineRenderable extends TextRenderable {
     const shown = model.lineAt(this.slotIndex);
     const colours = model.colours;
     const focused = model.focused;
+    const version = shown?.highlightVersion ?? -1;
     const same =
       shown?.line === this.shownLine?.line &&
+      version === this.shownHighlightVersion &&
       shown?.highlight?.from === this.shownLine?.highlight?.from &&
       shown?.highlight?.to === this.shownLine?.highlight?.to &&
       colours === this.shownColours &&
@@ -124,15 +127,16 @@ export class KitPageLineRenderable extends TextRenderable {
     this.shownLine = shown;
     this.shownColours = colours;
     this.shownFocus = focused;
+    this.shownHighlightVersion = version;
     if (same && this.content.chunks.length > 0) return;
     this.fg = colours.text;
     const runs =
       shown === undefined
         ? []
         : shown.highlight === undefined
-          ? shown.line.runs
+          ? shown.runs
           : highlighted(
-              shown.line.runs,
+              shown.runs,
               shown.highlight.from,
               shown.highlight.to,
               focused ? "selection" : "surface",

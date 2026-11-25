@@ -345,8 +345,15 @@ the keys; this file holds the mechanics behind them.
   until it is back on screen. A block that needs another key adds a command made with
   `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
 - The reader's commands' `available` checks read its model, so the model calls
-  `notifyAvailability()` when what they would answer changes: a stop comes on or off screen, or
-  another takes focus.
+  `notifyAvailability()` when what they would answer changes: a stop comes on or off screen,
+  another takes focus, keyboard select mode toggles, or a mouse selection starts or clears.
+- Thread highlights, keyboard selection and the keyboard caret are painted per visible slot in
+  `ReaderModel.lineAt()` through `splitTokens()`, keeping `PageLayout` untouched so moving the
+  caret or changing `activeThreadId` lays nothing out; `segmentsOf()` is computed lazily. Revealing
+  a thread walks the parsed page's container ancestors to open any closed `details` or switch any
+  inactive `tabs` before scrolling the anchor into view. Keyboard select mode activates
+  `field:reader-select` (and disables `field:rows` while active) so arrows and `escape` stay inside
+  the reader; `v` and `c` are available only when `onComment` is provided.
 - Code colours: a fence whose language `codeFiletype()` (`src/core/syntax.ts`) maps to a grammar
   OpenTUI bundles is coloured; any other fence, an unnamed one and an indented block draw plain, and
   the client is never asked for them. The layout takes the colours as an input, `code(filetype,

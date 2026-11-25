@@ -12,6 +12,9 @@ import type { Segment } from "./segments.ts";
 export interface VisualLines {
   readonly starts: readonly number[];
   readonly widths: readonly number[];
+  /** Optional display-column overrides matching the layout (e.g. expanded tabs or zero-width `\n`). */
+  readonly indexToColumn?: (text: string, index: number) => number;
+  readonly columnToIndex?: (text: string, column: number, snap?: "floor" | "ceil") => number;
 }
 
 /** The visual lines of one segment, or `undefined` when it is not laid out (counts as one line). */
@@ -193,7 +196,9 @@ export function lineOfPoint(
 ): number {
   const text = segments[point.segment]?.text;
   if (text === undefined) return 0;
-  return lineAt(linesFor(segments, point.segment, linesOf), indexToColumn(text, point.index));
+  const lines = linesFor(segments, point.segment, linesOf);
+  const toCol = lines.indexToColumn ?? indexToColumn;
+  return lineAt(lines, toCol(text, point.index));
 }
 
 /** The grapheme of a visual line at `offset` display columns from the line's start (at most last). */
@@ -201,7 +206,8 @@ function indexOnLine(text: string, lines: VisualLines, line: number, offset: num
   const start = lines.starts[line] ?? 0;
   const width = lines.widths[line] ?? 0;
   const column = start + Math.min(Math.max(0, offset), Math.max(0, width - 1));
-  return Math.min(columnToIndex(text, column, "floor"), lastIndex(text));
+  const toIdx = lines.columnToIndex ?? columnToIndex;
+  return Math.min(toIdx(text, column, "floor"), lastIndex(text));
 }
 
 /**
@@ -221,8 +227,10 @@ export function moveVertical(
   const text = segments[point.segment]?.text;
   if (text === undefined) return { point, goal: goal ?? 0 };
   const lines = linesFor(segments, point.segment, linesOf);
-  const line = lineAt(lines, indexToColumn(text, point.index));
-  const wanted = goal ?? indexToColumn(text, point.index) - (lines.starts[line] ?? 0);
+  const toCol = lines.indexToColumn ?? indexToColumn;
+  const col = toCol(text, point.index);
+  const line = lineAt(lines, col);
+  const wanted = goal ?? col - (lines.starts[line] ?? 0);
 
   let segment = point.segment;
   let target = line + direction;
@@ -250,7 +258,8 @@ export function moveToLineEdge(
   const text = segments[point.segment]?.text;
   if (text === undefined) return point;
   const lines = linesFor(segments, point.segment, linesOf);
-  const line = lineAt(lines, indexToColumn(text, point.index));
+  const toCol = lines.indexToColumn ?? indexToColumn;
+  const line = lineAt(lines, toCol(text, point.index));
   const offset = edge === "start" ? 0 : Number.POSITIVE_INFINITY;
   return { segment: point.segment, index: indexOnLine(text, lines, line, offset) };
 }
