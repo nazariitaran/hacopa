@@ -1,6 +1,6 @@
 ---
 name: hacopa
-description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags or dependencies, or write, check or organise project pages and folders.
+description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags or dependencies, write, check or organise project pages and folders, or comment on pages and tickets.
 ---
 
 # hacopa
@@ -134,19 +134,75 @@ hacopa folder delete linux --json
 
 ## Comments
 
-Page comments are quote-anchored, resolvable threads; ticket comments are a chronological stream. `--body -` reads stdin; `--author` defaults to user setting `name` (`null` if unset).
+Pages carry resolvable threads anchored to a quote; tickets carry a plain list of comments. A thread
+is `{id, pageId, resolved, anchors, comments, created, updated}` (`comment list` and `comment show`
+add `pageName`), an anchor `{segmentKey, start, end, quote, prefix, suffix, detached}`, a comment
+`{id, threadId, author, body, created}`. `comment show`, `reply`, `resolve`, `reopen` and `delete`
+take the thread's `id`, never a `comments[].id`; thread, thread comment and ticket comment ids are
+three separate sequences. `comment create` and `reply` return the whole thread, and `delete`
+returns `{deleted}`. `--body -` reads stdin (kept as written, final newline included) and
+`--body <text>` takes the text; a blank body is `validation`, rule `comment-body`. `--author`
+defaults to user setting `name` (`settings set name <x> --scope user`); with neither, or
+`--author ""`, it is `null`.
+
+`--quote` matches the drawn text, what the reader shows: no markdown marks (`**config**` is
+`config`, `[[Setup]]` is `Setup`), a soft line break as one space, a hard one as a newline, case and
+spaces exact. It stays within one block: a heading, a paragraph, a list item, a table cell or a code
+line. Quote enough words to be unique. Failures are `validation` with these rules:
+
+- `quote-ambiguous`: it appears more than once; `details.occurrences` lists
+  `[{occurrence, line, prefix, quote, suffix}]` (`line` is where the block starts); pass
+  `--occurrence <n>`, counted from 1.
+- `quote-occurrence`: `--occurrence` is past `details.count`.
+- `quote-not-found`: no match; `details.hint`, when there, is the drawn text to quote instead.
+- `quote-cross-block`: the quote runs over two blocks; quote less.
+- `comment-quote`: the quote is empty.
 
 ```sh
-printf '# Guide\n\nCheck the config.\n' | hacopa page create Guide --body - --json
-printf 'Clarify the path.' | hacopa comment create Guide --quote "Check the config." --body - --author ada --json
-hacopa comment list --page Guide --json
-hacopa comment show 1 --json
-printf 'Updated.' | hacopa comment reply 1 --body - --json
+printf '# Guide\n\nCheck the **config** file, then check the config again.\n\n- Run [[Setup]]\n- Restart\n' | hacopa page create Guide --body - --json
+hacopa comment create Guide --quote "config" --body "Which file?" --json  # exits 1, code: validation, rule: quote-ambiguous
+hacopa comment create Guide --quote "config" --occurrence 3 --body "Which file?" --json  # exits 1, code: validation, rule: quote-occurrence
+hacopa comment create Guide --quote "**config**" --body "Which file?" --json  # exits 1, code: validation, rule: quote-not-found
+hacopa comment create Guide --quote "again. Run Setup" --body "Which file?" --json  # exits 1, code: validation, rule: quote-cross-block
+hacopa comment create Guide --quote "config" --occurrence 1 --body "Which file?" --author ada --json
+printf 'Say where `Setup` puts it.\n' | hacopa comment create Guide --quote "Run Setup" --body - --json
+printf 'It is `~/.config/app.toml`.\n' | hacopa comment reply 1 --body - --json
 hacopa comment resolve 1 --json
+hacopa comment list --json
+hacopa comment list --page Guide --status all --json
 hacopa comment reopen 1 --json
-hacopa comment delete 1 --json
-printf 'Needs tests.' | hacopa ticket comment add 1 --body - --author ada --json
+```
+
+`comment list` shows open threads unless `--status resolved` or `all`; with `--page` they come in
+page order, detached last, otherwise the most recently updated first. A reply does not reopen a
+resolved thread, and resolving twice changes nothing. A reply cannot be edited or deleted on its
+own; `comment delete` removes the thread with its replies, and deleting a page removes its threads.
+
+Every page write (`page update`, or an edit in the TUI) re-anchors the page's threads without
+changing their `updated`. An anchor stays where it was if its quote is still there, else moves to
+another place with the same text anywhere on the page, preferring the same surrounding words. Only
+when the text is gone from the page is it `detached: true` (`detached` in text output), keeping its
+quote but stale offsets; it attaches again if the text comes back. After an edit, check the
+threads: read each detached one and reply, resolve or delete it. A thread made in the TUI over
+several blocks has one anchor per block and is detached when all of them are.
+
+```sh
+etag=$(hacopa page show Guide --json | jq -r .etag)
+printf '# Guide\n\nFirst, check the **config** file.\n\n- Restart\n' | hacopa page update Guide --body - --if-etag "$etag" --json
+hacopa comment list --page Guide --json | jq '[.[] | select(all(.anchors[]; .detached)) | .id]'
+hacopa comment delete 2 --json
+hacopa comment show 2 --json  # exits 1, code: not-found
+```
+
+A ticket comment is `{id, ticketId, author, body, created}`; `ticket comment list` is oldest first,
+`ticket comment delete` takes the comment's id alone (unique in the project), and `ticket show` adds
+`commentCount`. Comments are not edited; delete and add again. Deleting a ticket removes its comments.
+
+```sh
+printf 'Needs a test for `--flag=value`.\n' | hacopa ticket comment add 1 --body - --json
+hacopa ticket comment add 1 --body "Covered in the parser tests." --author ada --json
 hacopa ticket comment list 1 --json
+hacopa ticket show 1 --json | jq .commentCount
 hacopa ticket comment delete 1 --json
 ```
 
@@ -159,7 +215,7 @@ is empty and stderr holds one object, `{"error": {"code", "message", "details"}}
 | --- | --- | --- |
 | `usage` | 2 | unknown command or flag, missing or malformed argument; see `--help` |
 | `no-project` | 1 | the working directory opens no project; `details.projects` lists them |
-| `not-found` | 1 | the project, ticket, status, tag, setting, page or folder addressed does not exist |
+| `not-found` | 1 | the project, ticket, status, tag, setting, page, folder, thread or comment addressed does not exist |
 | `name-taken` | 1 | a project, status, tag, page or folder name is already used |
 | `project-exists` | 1 | `hacopa init` in a folder that already opens a project |
 | `validation` | 1 | a rule refused the input; `details.rule` names it |
