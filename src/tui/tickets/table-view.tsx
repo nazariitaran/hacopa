@@ -41,7 +41,10 @@ const UPDATED_WIDTH = 16;
 const MOST_ASSIGNEE_WIDTH = 16;
 const MOST_MILESTONE_WIDTH = 16;
 
-/** A fixed column's least width: its header with the sort mark beside it, which takes 2 cells. */
+/**
+ * A column's least width: its header with the sort mark beside it, which takes 2 cells. The columns
+ * of stored text give up cells down to it before Updated is clipped.
+ */
 function headerWidth(title: string): number {
   return lineWidth(title) + 2;
 }
@@ -160,11 +163,18 @@ export function TableView(props: TicketViewProps) {
         align: "right",
         value: (ticket) => String(ticket.id),
       },
-      { id: "title", title: "Title", minWidth: 12, value: (ticket) => ticket.title },
+      {
+        id: "title",
+        title: "Title",
+        minWidth: 12,
+        shrinkTo: headerWidth("Title"),
+        value: (ticket) => ticket.title,
+      },
       {
         id: "status",
         title: "Status",
         width: statusWidth,
+        shrinkTo: headerWidth("Status"),
         value: (ticket) => `${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`,
         tone: (ticket) => STATUS_TOKENS[ticket.category],
       },
@@ -172,13 +182,21 @@ export function TableView(props: TicketViewProps) {
         id: "milestone",
         title: "Milestone",
         width: milestoneWidth,
+        shrinkTo: headerWidth("Milestone"),
         value: (ticket) => ticket.milestone ?? "",
       },
-      { id: "tags", title: "Tags", minWidth: 8, value: (ticket) => ticket.tags.join(", ") },
+      {
+        id: "tags",
+        title: "Tags",
+        minWidth: 8,
+        shrinkTo: headerWidth("Tags"),
+        value: (ticket) => ticket.tags.join(", "),
+      },
       {
         id: "assignee",
         title: "Assignee",
         width: assigneeWidth,
+        shrinkTo: headerWidth("Assignee"),
         value: (ticket) => ticket.assignee ?? "",
       },
       {

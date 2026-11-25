@@ -98,6 +98,12 @@ export interface LineProps {
   readonly grow?: boolean;
   /** With `grow`, the least width. */
   readonly minWidth?: number;
+  /**
+   * Gives up cells down to this width when the row has too few, from `width` or, with `grow`, from
+   * `minWidth`; the lines of a row that have one give up their cells above it in one proportion.
+   * It takes over from `shrink`, and never widens a `width`.
+   */
+  readonly shrinkTo?: number;
 }
 
 function joined(children: LineProps["children"]): string {
@@ -107,16 +113,31 @@ function joined(children: LineProps["children"]): string {
     .join("");
 }
 
+/**
+ * The flex properties of a row's child that is a line or laid out as one: `width`, `shrink`,
+ * `minWidth` and `shrinkTo` as `LineProps` has them, growing when there is no `width`.
+ */
+export function flexLayout(size: Pick<LineProps, "width" | "shrink" | "minWidth" | "shrinkTo">) {
+  const { width, shrink, minWidth, shrinkTo } = size;
+  if (shrinkTo !== undefined) {
+    const from = width ?? minWidth ?? 0;
+    // Shrinking in proportion to the cells above `shrinkTo`, rather than to the width, brings every
+    // such child down to it together: the layout's shrink is not exact once one child stops early.
+    const flexShrink = from > shrinkTo ? (from - shrinkTo) / from : 0;
+    return width !== undefined
+      ? { width, flexShrink, minWidth: Math.min(shrinkTo, width) }
+      : { flexGrow: 1, flexShrink, flexBasis: from, minWidth: shrinkTo };
+  }
+  if (width !== undefined) return { width, flexShrink: shrink === true ? 1 : 0 };
+  // Without `flexBasis: 0` a growing child would take its content's width.
+  return { flexGrow: 1, flexBasis: 0, minWidth: minWidth ?? 0 };
+}
+
 /** One line, cut at the end with `…` to the width it gets. Line breaks and tabs become spaces. */
 export function Line(props: LineProps) {
-  const { children, fg, bg, bold, align, width, shrink, grow, minWidth } = props;
+  const { children, fg, bg, bold, align, width, grow } = props;
   const colours = useColours();
-  const layout =
-    width !== undefined
-      ? { width, flexShrink: shrink === true ? 1 : 0 }
-      : grow === true
-        ? { flexGrow: 1, flexBasis: 0, minWidth: minWidth ?? 0 }
-        : {};
+  const layout = width !== undefined || grow === true ? flexLayout(props) : {};
   return (
     <kit-line
       text={joined(children)}

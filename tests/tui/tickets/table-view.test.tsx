@@ -7,6 +7,7 @@ import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { cellColours, columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
+  type AddedStatus,
   cliJson,
   cliRankOrder,
   mountTickets,
@@ -61,7 +62,10 @@ const EIGHT: readonly NewTicket[] = [
   { title: "Ticket 8", status: "Done", tags: ["cli"] },
 ];
 
-async function mountTable(loaded: TicketsProject, options: { height?: number } = {}) {
+async function mountTable(
+  loaded: TicketsProject,
+  options: { width?: number; height?: number } = {},
+) {
   const mounted = await mountTickets(mount, loaded, { view: "table", ...options });
   const { setup } = mounted;
   const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
@@ -437,5 +441,83 @@ describe("the sort and the filter", () => {
     expect(rowIds(frame)).toEqual(tagged.map((ticket) => ticket.id).sort((a, b) => a - b));
     expect(filterLine(frame)).toContain("3 of 9 tickets");
     expect(app.getState().ticketTable.filter).toBe("docs");
+  });
+});
+
+describe("the table view in a narrow terminal", () => {
+  const MILESTONE = "Milestone 1: the core and the CLI";
+  const READY: AddedStatus = { name: "Ready for review", category: "started" };
+
+  /** More tickets than the screen holds, so the scrollbar takes its column. */
+  function longTickets(third: string): NewTicket[] {
+    return Array.from({ length: 30 }, (_, index) => ({
+      title: `Ticket ${index + 1} with a title longer than its column`,
+      status: index === 2 ? third : "Done",
+      milestone: MILESTONE,
+      ...(index === 1 ? { tags: ["cli", "tui", "docs"], assignee: "ada lovelace the first" } : {}),
+    }));
+  }
+  const TIME = String.raw`\d{4}-\d\d-\d\d \d\d:\d\d`;
+
+  async function narrowTable(width: number, statuses: readonly AddedStatus[] = []) {
+    const third = statuses[0]?.name ?? "In progress";
+    const loaded = await ticketsProject(longTickets(third), statuses, [MILESTONE]);
+    return mountTable(loaded, { width, height: 24 });
+  }
+
+  function rowLines(frame: string): string[] {
+    return lines(frame).filter((line) => /^│[ ›]+\d+ Ticket/.test(line));
+  }
+
+  test("at 80 columns Updated is whole: the columns of stored text give up cells", async () => {
+    const { setup } = await narrowTable(80);
+    const frame = setup.captureCharFrame();
+    expect(headerOf(frame)).toMatch(
+      /^│ {5}# Title {5}Status {4}Milestone {5}Tags {3}Assignee {5}Updated {9}.│$/,
+    );
+    expect(lineWith(frame, "ada")).toMatch(
+      new RegExp(`^│ +2 Ticket 2… ● Done +Milestone 1:… cli, … ada lovelac… ${TIME}.│$`),
+    );
+    expect(lineWith(frame, " 3 Ticket")).toMatch(/ Ticket 3… ◐ In pro… Milestone 1:… /);
+    const rows = rowLines(frame);
+    expect(rows.length).toBeGreaterThan(10);
+    for (const row of rows) expect(row).toMatch(new RegExp(`Milestone 1:… .+ ${TIME}.│$`));
+  });
+
+  test("at 80 columns a long status name is cut with the others, and Updated is whole", async () => {
+    const { setup } = await narrowTable(80, [READY]);
+    const frame = setup.captureCharFrame();
+    expect(headerOf(frame)).toMatch(/ Status {6}Milestone .+ Updated {9}.│$/);
+    expect(lineWith(frame, " 3 Ticket")).toMatch(
+      new RegExp(`^│ +3 Ticket … ◐ Ready fo… Milestone 1… +${TIME}.│$`),
+    );
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${TIME}.│$`));
+  });
+
+  test("at 73 columns each of them is down to its header and the sort mark, and Updated is whole", async () => {
+    const { setup, press } = await narrowTable(73, [READY]);
+    const frame = setup.captureCharFrame();
+    expect(headerOf(frame)).toMatch(
+      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {9}.│$/,
+    );
+    expect(lineWith(frame, " 3 Ticket")).toMatch(/ Ticket… ◐ Ready… Milestone … /);
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${TIME}.│$`));
+    await press("o");
+    expect(headerOf(await press("o"))).toMatch(/ Title ↑ Status /);
+    expect(headerOf(await press("o"))).toMatch(/ Status ↑ Milestone /);
+    expect(headerOf(await press("o"))).toMatch(/ Milestone ↑ Tags /);
+    expect(headerOf(await press("o"))).toMatch(/ Tags ↑ Assignee /);
+    expect(headerOf(await press("o"))).toMatch(/ Assignee ↑ Updated /);
+  });
+
+  test("narrower still, the header and the rows are clipped together at the end", async () => {
+    const { setup } = await narrowTable(70);
+    const frame = setup.captureCharFrame();
+    expect(headerOf(frame)).toMatch(
+      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {6}.│$/,
+    );
+    expect(lineWith(frame, "ada")).toMatch(
+      /^│ +2 Ticket… ● Done {3}Milestone … cli, … ada lovel… \d{4}-\d\d-\d\d \d\d.│$/,
+    );
   });
 });

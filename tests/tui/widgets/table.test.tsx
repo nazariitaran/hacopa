@@ -220,6 +220,50 @@ describe("a table", () => {
     expect(columnOf(frame[1] ?? "", "ticket 1")).toBe(4);
   });
 
+  test("columns with `shrinkTo` give up their cells above it in one proportion, then the row is clipped", async () => {
+    interface File {
+      id: number;
+      name: string;
+      note: string;
+      size: string;
+    }
+    const columns: Column<File>[] = [
+      { id: "id", title: "Id", value: (f) => String(f.id), width: 3, align: "right" },
+      { id: "name", title: "Name", value: (f) => f.name, width: 10, shrinkTo: 4 },
+      { id: "note", title: "Note", value: (f) => f.note, minWidth: 8, shrinkTo: 4 },
+      { id: "size", title: "Bytes", value: (f) => f.size, width: 6, align: "right" },
+    ];
+    const files: File[] = [
+      { id: 1, name: "a long file name", note: "a long note", size: "123456" },
+    ];
+    const at = async (width: number) => {
+      const setup = await mount(
+        inKit(
+          <box width={width} height={4}>
+            <Table
+              rows={files}
+              rowKey={(f) => f.id}
+              columns={columns}
+              cursor={undefined}
+              onCursorChange={() => {}}
+            />
+          </box>,
+        ),
+        { width: 40, height: 6 },
+      );
+      return lines(setup.captureCharFrame()).slice(0, 2);
+    };
+    // The gutter, three gaps and the widths the columns start from come to 32 cells.
+    expect(await at(36)).toEqual([
+      "   Id Name       Note          Bytes",
+      "›   1 a long fi… a long note  123456",
+    ]);
+    // 5 cells short: Name and Note each give up half of their cells above 4.
+    expect(await at(27)).toEqual(["   Id Name    Note    Bytes", "›   1 a long… a lon… 123456"]);
+    expect(await at(22)).toEqual(["   Id Name Note  Bytes", "›   1 a l… a l… 123456"]);
+    expect(await at(20)).toEqual(["   Id Name Note  Byt", "›   1 a l… a l… 1234"]);
+  });
+
   test("with no rows, it shows the header and the empty text under the first column", async () => {
     const { setup } = await mountTable({ rows: [] });
     const frame = lines(setup.captureCharFrame());

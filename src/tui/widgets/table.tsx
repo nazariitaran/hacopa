@@ -4,7 +4,7 @@ import { useColours, useIcons } from "../theme.tsx";
 import type { Align } from "./cut.ts";
 import { given } from "./given.ts";
 import { MARK_WIDTH, type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
-import { Line } from "./text.tsx";
+import { flexLayout, Line } from "./text.tsx";
 
 export interface Column<T> {
   readonly id: string;
@@ -14,6 +14,12 @@ export interface Column<T> {
   readonly width?: number;
   /** A flexible column's least width. */
   readonly minWidth?: number;
+  /**
+   * When the row has too few cells, the column gives up cells down to this width, from `width` or
+   * `minWidth`, as `Line`'s `shrinkTo` does. The row is clipped at its end only once every such
+   * column is down to it.
+   */
+  readonly shrinkTo?: number;
   readonly align?: Align | undefined;
   /** A click on the header asks for a sort unless this is false. */
   readonly sortable?: boolean;
@@ -46,11 +52,8 @@ export interface TableProps<T> extends RowsProps {
 const GAP = 1;
 const MARK = 2;
 
-/** Growing columns take `flexBasis: 0`, or they would take their content's width. */
-function columnLayout(column: Column<unknown>) {
-  return column.width !== undefined
-    ? { width: column.width, flexShrink: 0 }
-    : { flexGrow: 1, flexBasis: 0, minWidth: column.minWidth ?? 1 };
+function columnSize(column: Column<unknown>) {
+  return given({ width: column.width, minWidth: column.minWidth ?? 1, shrinkTo: column.shrinkTo });
 }
 
 export function Table<T>(props: TableProps<T>) {
@@ -81,7 +84,7 @@ export function Table<T>(props: TableProps<T>) {
               flexDirection="row"
               height={1}
               overflow="hidden"
-              {...columnLayout(column as Column<unknown>)}
+              {...flexLayout(columnSize(column as Column<unknown>))}
               {...given({ onMouseDown: sortable ? () => onSortRequest(column.id) : undefined })}
             >
               <Line grow bold fg={tone} align={column.align}>
@@ -119,7 +122,7 @@ export function Table<T>(props: TableProps<T>) {
                     flexDirection="row"
                     height={1}
                     overflow="hidden"
-                    {...columnLayout(column as Column<unknown>)}
+                    {...flexLayout(columnSize(column as Column<unknown>))}
                   >
                     {column.cell(row)}
                   </box>
@@ -131,9 +134,8 @@ export function Table<T>(props: TableProps<T>) {
                   key={column.id}
                   align={column.align}
                   fg={tone === undefined ? colours.text : colours[tone]}
-                  {...(column.width !== undefined
-                    ? { width: column.width }
-                    : { grow: true, minWidth: column.minWidth ?? 1 })}
+                  {...columnSize(column as Column<unknown>)}
+                  grow={column.width === undefined}
                 >
                   {column.value(row)}
                 </Line>

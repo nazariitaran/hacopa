@@ -22,7 +22,7 @@ import { Tree } from "../../../src/tui/widgets/tree.tsx";
 import { freshHome } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { inKit, lineWith, strayColours } from "./helpers.tsx";
+import { inKit, lines, lineWith, strayColours } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -144,6 +144,41 @@ describe("cutting", () => {
     );
     expect(setup.captureCharFrame().split("\n")[0]).toBe(`┌─A title tha…─┐${" ".repeat(24)}`);
   });
+  test("lines with `shrinkTo` give up their cells above it in one proportion; it never widens a width", async () => {
+    const row = (width: number) => (
+      <box flexDirection="row" width={width}>
+        <Line width={10} shrinkTo={4}>
+          {"a".repeat(12)}
+        </Line>
+        <Line grow minWidth={8} shrinkTo={4}>
+          {"b".repeat(20)}
+        </Line>
+        <Line width={6}>cccccc</Line>
+      </box>
+    );
+    const setup = await mount(
+      inKit(
+        <box flexDirection="column">
+          {row(30)}
+          {row(19)}
+          {row(14)}
+          <box flexDirection="row" width={20}>
+            <Line width={3} shrinkTo={5}>
+              dddddd
+            </Line>
+            <Line grow>eeee</Line>
+          </box>
+        </box>,
+      ),
+    );
+    expect(lines(setup.captureCharFrame()).slice(0, 4)).toEqual([
+      `aaaaaaaaa…${"b".repeat(13)}…cccccc`,
+      "aaaaaa…bbbbb…cccccc",
+      "aaa…bbb…cccccc",
+      "dd…eeee",
+    ]);
+  });
+
   test("a line is cut again to its new width when the terminal is resized", async () => {
     const setup = await mount(
       inKit(
