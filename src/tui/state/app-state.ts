@@ -102,6 +102,7 @@ import {
   revealing,
   shownRow,
 } from "./docs.ts";
+import { INBOX_PAGE_START, type InboxPageState } from "./inbox.ts";
 import { brokenLinks } from "./page-links.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
@@ -122,6 +123,7 @@ import {
 export type ScreenKind =
   | "tickets"
   | "docs"
+  | "inbox"
   | "start"
   | "dialog"
   | "settings"
@@ -187,6 +189,11 @@ export interface ProjectState {
   readonly openThreadCounts: Readonly<Record<number, number>>;
   /** Threads of the pages on show, by page id, read when each is shown and on refresh. */
   readonly pageThreads: ReadonlyMap<number, readonly PageThread[]>;
+  /**
+   * Every page's threads, read when the Inbox is shown, after a docs write and on refresh while it
+   * is on the stack; undefined until then.
+   */
+  readonly inboxThreads: readonly PageThread[] | undefined;
   /** Comments of the tickets whose details are on show, by ticket id, read on open and refresh. */
   readonly ticketComments: ReadonlyMap<number, readonly TicketComment[]>;
 }
@@ -219,6 +226,8 @@ export interface AppState {
   readonly ticketTable: TicketTableState;
   /** The Docs page's selection and closed folders; loading another project starts them afresh. */
   readonly docsPage: DocsPageState;
+  /** The Inbox's filter and selected thread; loading another project starts them afresh. */
+  readonly inboxPage: InboxPageState;
 }
 
 export interface AppActions {
@@ -265,6 +274,10 @@ export interface AppActions {
    * state, and the screens over it close; any other stack gives way to a new page.
    */
   showPage(kind: PlainScreenKind): void;
+  /** Shows the Inbox's threads of the status given; the selection stays. */
+  filterInbox(filter: InboxPageState["filter"]): void;
+  /** Selects the thread on the Inbox's row `index`. */
+  selectInboxThread(id: number, index: number): void;
   showNotice(text: string, kind?: NoticeKind): void;
   /** Shows the view on the Tickets page; the selection stays. */
   showTicketsView(view: TicketView): void;
@@ -645,6 +658,7 @@ export function createAppStore(options: {
     ticketsPage: TICKETS_PAGE_START,
     ticketTable: TICKET_TABLE_START,
     docsPage: DOCS_PAGE_START,
+    inboxPage: INBOX_PAGE_START,
     ...appearance(null, null).look,
   };
 
@@ -655,7 +669,7 @@ export function createAppStore(options: {
    */
   function withProject(
     project: ProjectState,
-  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable" | "docsPage"> {
+  ): Pick<AppState, "project" | "ticketsPage" | "ticketTable" | "docsPage" | "inboxPage"> {
     const before = state.project;
     const same = before?.handle === project.handle;
     const page = same ? state.ticketsPage : TICKETS_PAGE_START;
@@ -673,6 +687,7 @@ export function createAppStore(options: {
       ticketsPage: selected === page.selected ? page : { ...page, selected },
       ticketTable: table,
       docsPage,
+      inboxPage: same ? state.inboxPage : INBOX_PAGE_START,
     };
   }
 
@@ -713,8 +728,55 @@ export function createAppStore(options: {
       bodies: new Map(),
       openThreadCounts,
       pageThreads: new Map(),
+      inboxThreads: undefined,
       ticketComments: new Map(),
     };
+  }
+
+  function inboxOnShow(): boolean {
+    return state.screens.some((screen) => screen.kind === "inbox");
+  }
+
+  /**
+   * The project with every page's threads in the Inbox and, from the same read, on the pages on
+   * show, so a page opened from the Inbox holds the thread it was opened on.
+   */
+  function withInboxThreads(
+    project: ProjectState,
+    inboxThreads: readonly PageThread[],
+  ): ProjectState {
+    const pageThreads = new Map<number, readonly PageThread[]>();
+    for (const id of project.pageThreads.keys()) {
+      pageThreads.set(
+        id,
+        inboxThreads.filter((thread) => thread.pageId === id),
+      );
+    }
+    return { ...project, pageThreads, inboxThreads };
+  }
+
+  /** The project with every page's threads when the Inbox is on show. */
+  async function withInbox(project: ProjectState): Promise<ProjectState> {
+    if (state.project?.handle !== project.handle || !inboxOnShow()) return project;
+    const threads = await listPageThreads(project.handle, { status: "all" });
+    return inboxOnShow() ? withInboxThreads(project, threads) : project;
+  }
+
+  /** Reads every page's threads through the service in its turn, while the Inbox is on show. */
+  function showInbox(): Promise<void> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null || !inboxOnShow()) return;
+      try {
+        await checkProjectSchema(project.handle);
+        const inboxThreads = await listPageThreads(project.handle, { status: "all" });
+        const current = state.project;
+        if (current?.handle !== project.handle || !inboxOnShow()) return;
+        set({ project: withInboxThreads(current, inboxThreads) });
+      } catch (error) {
+        fail(error, project.handle);
+      }
+    });
   }
 
   /** The tickets whose details are on show on the screen stack. */
@@ -805,7 +867,7 @@ export function createAppStore(options: {
   async function readShown(handle: ProjectHandle): Promise<ProjectState> {
     const project = await read(handle);
     const loaded = await withBodies(project, withProject(project).docsPage.selected);
-    return withTicketComments(loaded);
+    return withInbox(await withTicketComments(loaded));
   }
 
   /** Reads the page's body and threads through the service in its turn, keeping only those on show. */
@@ -867,6 +929,11 @@ export function createAppStore(options: {
       body !== undefined && pageOf(data, body.id) !== undefined
         ? await listPageThreads(handle, { page: body.id, status: "all" })
         : undefined;
+    // A body's write moves its anchors and a delete takes threads with it.
+    const inboxThreads =
+      state.project?.inboxThreads !== undefined && inboxOnShow()
+        ? await listPageThreads(handle, { status: "all" })
+        : undefined;
     const latest = state.project;
     if (latest?.handle !== handle) return result;
     const written =
@@ -884,6 +951,7 @@ export function createAppStore(options: {
       openThreadCounts,
       bodies: written,
       pageThreads: writtenThreads,
+      inboxThreads: inboxThreads ?? (inboxOnShow() ? latest.inboxThreads : undefined),
     };
     const patch = withProject(next);
     const docsPage =
@@ -952,34 +1020,30 @@ export function createAppStore(options: {
     });
   }
 
-  /** The page threads on show, with `thread` in place of the one of its id. */
-  function withThread(
-    project: ProjectState,
-    thread: PageThread,
-  ): ReadonlyMap<number, readonly PageThread[]> {
+  /** The project with `thread` in place of the one of its id, on its page and in the Inbox. */
+  function withThread(project: ProjectState, thread: PageThread): ProjectState {
+    const replace = (list: readonly PageThread[]) =>
+      list.map((each) => (each.id === thread.id ? thread : each));
     const list = project.pageThreads.get(thread.pageId);
-    if (list === undefined) return project.pageThreads;
-    const pageThreads = new Map(project.pageThreads);
-    pageThreads.set(
-      thread.pageId,
-      list.map((each) => (each.id === thread.id ? thread : each)),
-    );
-    return pageThreads;
+    const pageThreads =
+      list === undefined
+        ? project.pageThreads
+        : new Map([...project.pageThreads, [thread.pageId, replace(list)]]);
+    const inbox = project.inboxThreads;
+    return {
+      ...project,
+      pageThreads,
+      inboxThreads: inbox === undefined ? undefined : replace(inbox),
+    };
   }
 
-  /** The page threads on show, without the thread of `id`. */
-  function withoutThread(
-    project: ProjectState,
-    id: number,
-  ): ReadonlyMap<number, readonly PageThread[]> {
+  /** The project without the thread of `id`, on its page and in the Inbox. */
+  function withoutThread(project: ProjectState, id: number): ProjectState {
+    const keep = (list: readonly PageThread[]) => list.filter((each) => each.id !== id);
     const pageThreads = new Map<number, readonly PageThread[]>();
-    for (const [pageId, list] of project.pageThreads) {
-      pageThreads.set(
-        pageId,
-        list.filter((each) => each.id !== id),
-      );
-    }
-    return pageThreads;
+    for (const [pageId, list] of project.pageThreads) pageThreads.set(pageId, keep(list));
+    const inbox = project.inboxThreads;
+    return { ...project, pageThreads, inboxThreads: inbox === undefined ? undefined : keep(inbox) };
   }
 
   /**
@@ -999,13 +1063,7 @@ export function createAppStore(options: {
           const openThreadCounts = await countOpenPageThreads(handle);
           const current = state.project;
           if (current?.handle === handle) {
-            set({
-              project: {
-                ...current,
-                pageThreads: withoutThread(current, threadId),
-                openThreadCounts,
-              },
-            });
+            set({ project: { ...withoutThread(current, threadId), openThreadCounts } });
           }
         }
         throw error;
@@ -1299,6 +1357,23 @@ export function createAppStore(options: {
       const [bottom] = state.screens;
       if (bottom?.kind !== kind) set({ screens: [screen(kind)] });
       else if (state.screens.length > 1) set({ screens: [bottom] });
+      if (kind === "inbox") {
+        // A list kept from an earlier visit may predate writes made since; it is read again.
+        const project = state.project;
+        if (bottom?.kind !== "inbox" && project !== null && project.inboxThreads !== undefined) {
+          set({ project: { ...project, inboxThreads: undefined } });
+        }
+        void showInbox();
+      }
+    },
+    filterInbox(filter) {
+      if (state.inboxPage.filter !== filter) set({ inboxPage: { ...state.inboxPage, filter } });
+    },
+    selectInboxThread(id, index) {
+      const page = state.inboxPage;
+      if (page.selected !== id || page.index !== index) {
+        set({ inboxPage: { ...page, selected: id, index } });
+      }
     },
     showNotice(text, kind = "info") {
       set({ notice: text, noticeKind: kind });
@@ -1548,12 +1623,19 @@ export function createAppStore(options: {
           return { thread, openThreadCounts };
         },
         (project, { thread, openThreadCounts }) => {
-          // A page whose threads were never read keeps none, so a later read is not cut short.
+          // A list never read stays unread, so a later read is not cut short.
           const list = project.pageThreads.get(pageId);
-          if (list === undefined) return { ...project, openThreadCounts };
-          const pageThreads = new Map(project.pageThreads);
-          pageThreads.set(pageId, [...list, thread]);
-          return { ...project, pageThreads, openThreadCounts };
+          const pageThreads =
+            list === undefined
+              ? project.pageThreads
+              : new Map([...project.pageThreads, [pageId, [...list, thread]]]);
+          const inbox = project.inboxThreads;
+          return {
+            ...project,
+            pageThreads,
+            inboxThreads: inbox === undefined ? undefined : [...inbox, thread],
+            openThreadCounts,
+          };
         },
       );
       return result?.thread;
@@ -1563,7 +1645,7 @@ export function createAppStore(options: {
         threadWork(threadId, (handle) =>
           replyToPageThread(handle, threadId, body, state.user.name ?? null),
         ),
-        (project, updated) => ({ ...project, pageThreads: withThread(project, updated) }),
+        (project, updated) => withThread(project, updated),
       );
     },
     async resolvePageThread(threadId) {
@@ -1574,8 +1656,7 @@ export function createAppStore(options: {
           return { thread, openThreadCounts };
         }),
         (project, { thread, openThreadCounts }) => ({
-          ...project,
-          pageThreads: withThread(project, thread),
+          ...withThread(project, thread),
           openThreadCounts,
         }),
       );
@@ -1589,8 +1670,7 @@ export function createAppStore(options: {
           return { thread, openThreadCounts };
         }),
         (project, { thread, openThreadCounts }) => ({
-          ...project,
-          pageThreads: withThread(project, thread),
+          ...withThread(project, thread),
           openThreadCounts,
         }),
       );
@@ -1604,8 +1684,7 @@ export function createAppStore(options: {
           return { deletion, openThreadCounts };
         }),
         (project, { deletion, openThreadCounts }) => ({
-          ...project,
-          pageThreads: withoutThread(project, deletion.deleted.id),
+          ...withoutThread(project, deletion.deleted.id),
           openThreadCounts,
         }),
         () => ({ notice: "thread deleted", noticeKind: "info" }),

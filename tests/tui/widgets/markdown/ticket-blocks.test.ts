@@ -84,6 +84,7 @@ function dataFor(
       bodies: new Map(),
       openThreadCounts: {},
       pageThreads: new Map(),
+      inboxThreads: undefined,
       ticketComments: new Map(),
     },
     openTicket: (id) => {

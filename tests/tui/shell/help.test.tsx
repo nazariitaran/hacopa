@@ -51,6 +51,7 @@ describe("help", () => {
       "Syntax reference",
       "Tickets",
       "Docs",
+      "Inbox",
       ",  Settings",
     ]);
     const active = new Set(["page:other", "stack", "global"]);

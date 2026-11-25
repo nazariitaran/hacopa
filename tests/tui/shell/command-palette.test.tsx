@@ -50,6 +50,7 @@ describe("the command palette", () => {
       "Syntax reference",
       "Tickets",
       "Docs",
+      "Inbox",
       "Settings  ,",
       "Mark  m",
     ]);

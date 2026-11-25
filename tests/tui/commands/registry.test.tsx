@@ -97,6 +97,12 @@ describe("the registry", () => {
           "title": "Docs",
         },
         {
+          "id": "page.inbox",
+          "keys": [],
+          "layer": "global",
+          "title": "Inbox",
+        },
+        {
           "id": "app.settings",
           "keys": [
             ",",
@@ -135,6 +141,7 @@ describe("the registry", () => {
       { id: "help.syntax", keys: [] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
+      { id: "page.inbox", keys: [] },
       { id: "app.settings", keys: [","] },
       { id: "selection.copy", keys: ["ctrl+c"] },
       { id: "screen.back", keys: ["escape"] },

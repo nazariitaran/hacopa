@@ -91,7 +91,7 @@ describe("in a registered folder", () => {
     await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });
     const { frame } = await start(cwd, home);
     const lines = (await frame()).split("\n");
-    expect(lines[1]).toMatch(/^│ demo +Tickets +Docs +│$/);
+    expect(lines[1]).toMatch(/^│ demo +Tickets +Docs +Inbox +│$/);
     expect(pageArea(lines.join("\n"))).toContain("Board");
   });
 
@@ -114,7 +114,7 @@ describe("in a registered folder", () => {
     const home = freshHome();
     await registered(home, "alpha");
     const { frame } = await start(workFolder("elsewhere"), home, "ALPHA");
-    expect((await frame()).split("\n")[1]).toMatch(/^│ alpha +Tickets +Docs +│$/);
+    expect((await frame()).split("\n")[1]).toMatch(/^│ alpha +Tickets +Docs +Inbox +│$/);
   });
 });
 
@@ -157,7 +157,7 @@ describe("the start page", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     const shown = await untilOpen();
     expect(registryOf(home).projects.map((project) => project.name)).toEqual(["fresh"]);
-    expect(shown.split("\n")[1]).toMatch(/^│ fresh +Tickets +Docs +│$/);
+    expect(shown.split("\n")[1]).toMatch(/^│ fresh +Tickets +Docs +Inbox +│$/);
   });
 
   test("create: a taken name shows the refusal under the field, creates nothing and logs no name or path", async () => {
@@ -224,7 +224,7 @@ describe("the start page", () => {
     expect(registryOf(home).projects.find((project) => project.id === beta.id)?.folders).toContain(
       realpathSync(cwd),
     );
-    expect(shown.split("\n")[1]).toMatch(/^│ beta +Tickets +Docs +│$/);
+    expect(shown.split("\n")[1]).toMatch(/^│ beta +Tickets +Docs +Inbox +│$/);
     expect(pageArea(shown)).toContain("Board");
   });
 

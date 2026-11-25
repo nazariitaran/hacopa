@@ -152,8 +152,8 @@ the keys; this file holds the mechanics behind them.
   and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
   `pageId`), the
   notice line, `readOnly`, the look, the Tickets page's view and selection, the table's sort and
-  filter, and the Docs page's selection and closed folders. Nothing about the interface is written
-  to disk.
+  filter, the Docs page's selection and closed folders, and the Inbox's filter and selection.
+  Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - Every read and write starts with `checkProjectSchema()`. When the open project's database has
@@ -280,6 +280,13 @@ the keys; this file holds the mechanics behind them.
 - The thread keys' layer, `field:page-threads`, is `within` on `PageView` and off while a comment
   box is open, so typed letters reach the box; its handlers read the threads from the app state as
   they run.
+
+## The Inbox
+
+- One read of every page's threads also replaces the threads of the pages on show, so a page opened
+  from the Inbox never holds an older list without the thread it opens on. The list is dropped when
+  another page replaces the Inbox and read again when it is shown; a docs write reads it again
+  only while it is held.
 
 ## The reader
 

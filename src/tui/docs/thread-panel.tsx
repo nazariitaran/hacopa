@@ -7,6 +7,7 @@ import {
   type PageComment,
   type PageThread,
   type PageThreadAnchor,
+  threadQuote,
 } from "../../core/comment.ts";
 import { localDateTime } from "../../core/local-time.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
@@ -67,14 +68,6 @@ type PanelRow =
 function clampRowTop(top: number, totalRows: number, viewportRows: number | undefined): number {
   const most = viewportRows === undefined ? totalRows - 1 : totalRows - viewportRows;
   return Math.max(0, Math.min(Math.round(top), Math.max(0, most)));
-}
-
-function quoteText(anchors: readonly PageThreadAnchor[]): string {
-  const joined = anchors
-    .map((anchor) => anchor.quote.replace(/\s+/g, " ").trim())
-    .filter((text) => text !== "")
-    .join(" … ");
-  return joined === "" ? '""' : `"${joined}"`;
 }
 
 /**
@@ -247,9 +240,9 @@ export function ThreadPanel(props: ThreadPanelProps) {
         : "Threads";
   const quote =
     composer?.kind === "new"
-      ? quoteText(composer.anchors)
+      ? threadQuote(composer.anchors)
       : thread !== undefined
-        ? quoteText(thread.anchors)
+        ? threadQuote(thread.anchors)
         : "";
   const detached = thread !== undefined && composer?.kind !== "new" && isThreadDetached(thread);
   const statusLabel = thread?.resolved === true ? "Resolved" : "Open";

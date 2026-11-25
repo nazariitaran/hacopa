@@ -136,11 +136,13 @@ const {
   doc,
   "doc-editor": docEditor,
   syntax,
+  inbox,
 } = APP_SCREENS;
 
 export const LIST_THEN_PAGE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,
@@ -155,6 +157,7 @@ export const LIST_THEN_PAGE: ScreenSet = {
 export const LIST_THEN_DIALOG: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: DIALOG,
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,
@@ -169,6 +172,7 @@ export const LIST_THEN_DIALOG: ScreenSet = {
 export const DRAFT_THEN_PAGE: ScreenSet = {
   tickets: page(DraftScreen, "page:draft"),
   docs: { ...page(OtherPage, "page:other"), title: "B" },
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,
@@ -183,6 +187,7 @@ export const DRAFT_THEN_PAGE: ScreenSet = {
 export const FILL_THEN_DIALOG: ScreenSet = {
   tickets: page(FillPage, "page:fill"),
   docs: DIALOG,
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,
@@ -197,6 +202,7 @@ export const FILL_THEN_DIALOG: ScreenSet = {
 export const TALL_THEN_DIALOG: ScreenSet = {
   tickets: page(TallPage, "page:tall"),
   docs: DIALOG,
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,
@@ -211,6 +217,7 @@ export const TALL_THEN_DIALOG: ScreenSet = {
 export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
   tickets: page(ListScreen, "page:list"),
   docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
+  inbox: { ...inbox, tab: false },
   start,
   dialog,
   palette,

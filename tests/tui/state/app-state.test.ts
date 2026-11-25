@@ -50,6 +50,7 @@ describe("the app state", () => {
       ticketsPage: { view: "board", selected: null },
       ticketTable: { sort: null, filter: "" },
       docsPage: { selected: null, closed: new Set() },
+      inboxPage: { filter: "open", selected: null, index: 0 },
     });
   });
 
@@ -249,6 +250,17 @@ describe("loading another project", () => {
     expect(app.getState().readOnly).toBe(false);
     expect(await app.actions.createTicket({ title: "Allowed" })).toBeDefined();
     expect(ticketRows(other.fixture.databasePath)).toBe(4);
+  });
+
+  test("starts the Inbox's filter and selection afresh, and a refresh keeps them", async () => {
+    const { app } = await loadedApp();
+    app.actions.filterInbox("all");
+    app.actions.selectInboxThread(7, 3);
+    await app.actions.refresh();
+    expect(app.getState().inboxPage).toEqual({ filter: "all", selected: 7, index: 3 });
+    const other = await loadedApp();
+    expect(await app.actions.load(other.handle)).toBe(true);
+    expect(app.getState().inboxPage).toEqual({ filter: "open", selected: null, index: 0 });
   });
 
   test("whose database is newer shows its message and leaves the open project writable", async () => {

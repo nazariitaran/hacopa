@@ -143,6 +143,15 @@ export function ticketCommentNotFound(id: number): HacopaError {
   return new HacopaError("not-found", `ticket comment ${id} does not exist`, { id });
 }
 
+/** The quoted text of a thread's anchors on one line, in quotes; parts are joined with `…`. */
+export function threadQuote(anchors: readonly PageThreadAnchor[]): string {
+  const joined = anchors
+    .map((anchor) => anchor.quote.replace(/\s+/g, " ").trim())
+    .filter((text) => text !== "")
+    .join(" … ");
+  return joined === "" ? '""' : `"${joined}"`;
+}
+
 /** True when every anchor of the thread is detached (or it has none). */
 export function isThreadDetached(thread: PageThread): boolean {
   return thread.anchors.every((anchor) => anchor.detached);

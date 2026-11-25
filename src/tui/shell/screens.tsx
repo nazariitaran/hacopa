@@ -5,6 +5,7 @@ import { DocsPage } from "../docs/docs-page.tsx";
 import { DOC_EDITOR_LAYER } from "../docs/editor-commands.ts";
 import { PageEditorScreen } from "../docs/page-editor.tsx";
 import { SyntaxScreen } from "../docs/syntax-screen.tsx";
+import { InboxPage } from "../inbox/inbox-page.tsx";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
@@ -46,6 +47,12 @@ export const APP_SCREENS: ScreenSet = {
     layer: "page:docs",
     tab: true,
     Component: DocsPage,
+  },
+  inbox: {
+    title: "Inbox",
+    layer: "page:inbox",
+    tab: true,
+    Component: InboxPage,
   },
   start: { title: "Start", layer: "page:start", Component: StartPage },
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },

@@ -3,6 +3,7 @@ import { DOCS_COMMANDS } from "../docs/commands.ts";
 import { DOC_EDITOR_COMMANDS } from "../docs/editor-commands.ts";
 import { PAGE_THREAD_COMMANDS } from "../docs/thread-commands.ts";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
+import { INBOX_COMMANDS } from "../inbox/commands.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
@@ -122,6 +123,14 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     available: hasProject,
     run: showPage("docs"),
   },
+  {
+    id: "page.inbox",
+    title: "Inbox",
+    layer: "global",
+    keys: [],
+    available: hasProject,
+    run: showPage("inbox"),
+  },
   // With a selection on the screen, ctrl+c copies it instead of quitting.
   {
     id: "selection.copy",
@@ -150,4 +159,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...DOCS_COMMANDS,
   ...DOC_EDITOR_COMMANDS,
   ...PAGE_THREAD_COMMANDS,
+  ...INBOX_COMMANDS,
 ];
