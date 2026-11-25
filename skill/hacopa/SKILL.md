@@ -1,6 +1,6 @@
 ---
 name: hacopa
-description: Track this repository's tickets with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets or tasks for this project, or to set their statuses, tags or dependencies.
+description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags or dependencies, or write, check or organise project pages and folders.
 ---
 
 # hacopa
@@ -19,7 +19,6 @@ hacopa ticket list --json                 # exits 1, code: no-project
 hacopa init --name demo --json
 hacopa init --json                        # exits 1, code: project-exists
 hacopa project list --json
-hacopa ticket list --project demo --json
 ```
 
 `no-project` lists projects in `details.projects`. Use `hacopa init --link <name>` to attach an
@@ -28,25 +27,23 @@ existing project, or `hacopa init` (from a worktree root it registers the main c
 ## Tickets
 
 A ticket is `{id, title, description, status, category, tags, assignee, dependsOn, created,
-updated, etag}`; an unset description or assignee is `null`. `--description -` reads the
-description from stdin (one stdin body per call). A new ticket goes last, in the starting status.
+updated, etag}` (unset description or assignee is `null`). `--description -` reads stdin (one body
+per call); descriptions render as markdown in the TUI (checkboxes read-only; CLI prints as written).
 
 ```sh
 printf 'Accept --flag value and --flag=value.\nReject unknown flags.' | hacopa ticket create --title "Parse flags" --description - --tag cli --json
 printf 'One page per command.' | hacopa ticket create --title "Write help" --description - --assignee ada --json
 hacopa ticket create --title "Release" --depends-on 1,2 --json
 hacopa ticket list --status "To do" --tag cli --assignee ada --json
-printf 'One page per command, with examples.' | hacopa ticket update 2 --description - --json
-hacopa ticket update 2 --add-tag docs --remove-tag cli --assignee "" --json
+printf 'One page per command, with examples.' | hacopa ticket update 2 --description - --add-tag docs --remove-tag cli --assignee "" --json
 hacopa ticket move 3 --top --json
 hacopa ticket show 99 --json    # exits 1, code: not-found
 hacopa ticket show abc --json   # exits 2, code: usage
 ```
 
-`ticket list` is in rank order and keeps the tickets matching every filter: `--status`, `--tag`,
-`--assignee`, `--category` (`backlog`, `unstarted`, `started`, `complete`). An update changes only
-the fields it names; `""` clears `--description`, `--assignee` or `--depends-on`. `ticket move`
-takes one of `--before <id>`, `--after <id>`, `--top`, `--bottom`.
+New tickets go last in the starting status. `ticket list` is in rank order, matching every filter
+(`--status`, `--tag`, `--assignee`, `--category`: `backlog`, `unstarted`, `started`, `complete`).
+Updates change named fields; `""` clears `--description`, `--assignee` or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
 
 ## The working loop
 
@@ -56,10 +53,9 @@ start it, do the work, finish it. Quote status names with spaces. Pass the loade
 ```sh
 hacopa ticket list --category unstarted --json
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
-hacopa ticket update 1 --status "In progress" --if-etag "$etag" --json
+next=$(hacopa ticket update 1 --status "In progress" --if-etag "$etag" --json | jq -r .etag)
 hacopa ticket update 1 --title "Parse every flag" --if-etag "$etag" --json  # exits 1, code: conflict
-etag=$(hacopa ticket show 1 --json | jq -r .etag)
-hacopa ticket update 1 --status Done --if-etag "$etag" --json
+hacopa ticket update 1 --status Done --if-etag "$next" --json
 ```
 
 Every edit gives the ticket a new etag; a move does not. `conflict` means the ticket changed since
@@ -82,10 +78,9 @@ Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `
 
 ## Statuses, tags, settings and logs
 
-A new project has Backlog (fixed), To do (the starting status), In progress and Done. Removing a
-status moves its tickets to Backlog or `--move-to`. Tags come and go with their tickets. `name` and
-`theme` are user and project settings and need `--scope user|project`; an empty value resets one.
-`hacopa logs` prints hacopa's diagnostic log.
+A new project has Backlog (fixed), To do (starting), In progress and Done; removing a status moves
+its tickets to Backlog or `--move-to`. Tags come and go with tickets. `name` and `theme` are user
+and project settings (`--scope user|project`; `""` resets one). `hacopa logs` prints the diagnostic log.
 
 ```sh
 hacopa status list --json
@@ -94,7 +89,6 @@ hacopa status move Review --before Done --json
 hacopa status rename Review "In review" --json
 hacopa status default "To do" --json
 hacopa status remove "In review" --move-to "In progress" --json
-hacopa ticket update 3 --status Someday --json  # exits 1, code: validation, rule: unknown-status
 hacopa tag list --json
 hacopa tag rename docs documentation --json
 hacopa tag rename cli documentation --json      # exits 1, code: name-taken
@@ -103,26 +97,32 @@ hacopa ticket delete 2 --json
 hacopa settings list --json
 hacopa settings get startupPage --json
 hacopa settings set startupPage docs --json
-hacopa logs --level error --json
+hacopa logs --level error --project demo --json
 ```
 
 ## Pages and folders
 
-A page is `{id, name, folder, body, created, updated, etag}`, named uniquely ignoring case; `folder`
-is a path, as `guides/setup`, or `null` at the top level (`--folder ""`). `--body -` reads stdin;
-`page update` replaces the whole body. A body write and a rename give a new etag, a move does not.
-Lists are in tree order. Deleting a folder deletes everything in it.
+A page is `{id, name, folder, body, created, updated, etag}`, unique ignoring case; `folder` is a
+path (`guides/setup`) or `null` at top level (`--folder ""`); `body` is `null` when empty and
+omitted in `page list` (read it with `page show`). `--body -` reads stdin; `page update` replaces
+the body. Writes and renames change `etag` (moves do not); renaming leaves links to the old name
+pointing nowhere (`page check` finds them). Lists are in tree order; `folder delete` removes
+everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
+links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig and markdown highlight in
+the TUI, others show plain (CLI prints bodies as written). `page check` checks `--body -`, `<name>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
 
 ```sh
 hacopa folder create guides/setup --json
-printf '# Install\n\nRun it.\n' | hacopa page create Install --folder guides --body - --json
+printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
+printf '# Install\n\nSee [[Next]].\n' | hacopa page create Install --folder guides --body - --json
 hacopa page list --folder guides --json
+hacopa page check Install --json  # exits 1, code: validation, rule: page-problems
+hacopa page create Next --folder guides/setup --json
+hacopa page check --json
 etag=$(hacopa page show install --json | jq -r .etag)
-printf '# Install\n\nRun it twice.\n' | hacopa page update Install --body - --if-etag "$etag" --json
+printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update Install --body - --if-etag "$etag" --json
 hacopa page rename Install Setup --json
 hacopa page move Setup --folder guides/setup --json
-hacopa page check Setup --json
-printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 hacopa syntax --json
 hacopa folder rename guides/setup linux --json
 hacopa folder move guides --folder guides/linux --json  # exits 1, code: validation, rule: folder-cycle
