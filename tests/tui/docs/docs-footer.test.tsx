@@ -24,11 +24,11 @@ describe("the Docs page's footer", () => {
     });
   }
 
-  test("shows only what can act: no rename, move, delete or open with no row", async () => {
+  test("shows only what can act: no move, rename, delete or open with no row", async () => {
     const loaded = await docsProject();
     const { setup } = await mountDocs(mount, loaded, { width: 80 });
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  ⇧n Folder  tab Switch  ? Help  ctrl+k Commands  q Quit",
+      "n New  ⇧n Folder  tab Switch  ? Help  ctrl+k Commands  q Quit  , Settings",
     );
   });
 

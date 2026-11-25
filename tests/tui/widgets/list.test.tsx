@@ -4,6 +4,7 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import { rendererColours } from "../../../src/tui/theme.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
 import { DARK_LOOK, mountPerTest, step } from "../render.ts";
 import { cellColours, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
@@ -150,8 +151,22 @@ describe("a list", () => {
     expect(lineWith(frame, "item 20")).toStartWith("› item 20");
   });
 
-  test("with no items, it shows the empty text", async () => {
+  test("with no items, its row keys are not offered and pass the key to the command below", async () => {
+    const seen: Seen = { cursor: undefined, focusRequests: 0 };
+    const { setup, ran } = await mountApp(mount, {
+      settings: { keyBindings: { "app.quit": ["down"] } },
+      renderer: { width: 80, height: 16 },
+      children: <ListUnderTest seen={seen} items={[]} />,
+    });
+    const frame = await step(setup);
+    expect(footerOf(frame)).toContain("↓ Quit");
+    expect(footerOf(frame)).not.toContain("Move");
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(ran).toEqual(["quit"]);
+  });
+
+  test("with no items, it shows the empty text where a row's text starts", async () => {
     const { setup } = await mountList({ items: [], empty: "No tickets" });
-    expect(lines(setup.captureCharFrame())[0]).toBe("No tickets");
+    expect(lines(setup.captureCharFrame())[0]).toBe("  No tickets");
   });
 });

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAvailabilityReport } from "../commands/availability.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
@@ -36,6 +37,8 @@ export interface RowsProps {
 }
 
 export const DEFAULT_EMPTY = "Nothing to show";
+/** The cells before a row's text, where the cursor mark goes. */
+export const MARK_WIDTH = 2;
 
 /** The cursor's index for a key; a key that is gone keeps the place the cursor had. */
 export function useCursorIndex(
@@ -153,6 +156,8 @@ export interface RowsViewProps extends RowsProps {
   readonly rowKey: (index: number) => RowKey;
   /** The focus target, for a widget that adds a layer of its own. */
   readonly target?: RefObject<KitBoxRenderable | null>;
+  /** The cells before the empty text, so it starts where a row's text does; the mark's unless given. */
+  readonly emptyInset?: number;
   readonly children?: ReactNode;
 }
 
@@ -193,6 +198,7 @@ export function RowsView(props: RowsViewProps) {
   const control = useMemo<RowsControl>(() => {
     const at = () => latest.current;
     return {
+      hasRows: () => at().count > 0,
       move(to) {
         const { count: rows, cursor: from, onCursor } = at();
         if (rows === 0) return;
@@ -217,6 +223,7 @@ export function RowsView(props: RowsViewProps) {
   }, [target, control]);
 
   useCommandLayer(ROWS_LAYER, { target, ...(active === undefined ? {} : { active }) });
+  useAvailabilityReport(count === 0);
 
   const scrollTo = useCallback(
     (next: number) => {
@@ -273,7 +280,7 @@ export function RowsView(props: RowsViewProps) {
         })}
         onMouseDown={() => onRowDown(index)}
       >
-        <Line width={2} fg={lit ? colours.focus : colours.mutedText}>
+        <Line width={MARK_WIDTH} fg={lit ? colours.focus : colours.mutedText}>
           {selected ? icons.cursor : ""}
         </Line>
         {renderRow(index, selected)}
@@ -312,7 +319,20 @@ export function RowsView(props: RowsViewProps) {
           overflow="hidden"
           onSizeChange={onSize}
         >
-          {count === 0 ? <Line fg={colours.mutedText}>{props.empty ?? DEFAULT_EMPTY}</Line> : rows}
+          {count === 0 ? (
+            <box
+              flexDirection="row"
+              height={1}
+              flexShrink={0}
+              paddingLeft={props.emptyInset ?? MARK_WIDTH}
+            >
+              <Line grow fg={colours.mutedText}>
+                {props.empty ?? DEFAULT_EMPTY}
+              </Line>
+            </box>
+          ) : (
+            rows
+          )}
         </box>
       </box>
       <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} />

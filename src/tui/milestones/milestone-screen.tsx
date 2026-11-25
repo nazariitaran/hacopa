@@ -33,12 +33,15 @@ export function MilestoneScreen() {
       ? undefined
       : tickets[cursorRow(tickets, page.ticket, page.ticketIndex)]?.id;
 
+  // Widths come from the whole project, so every milestone's screen, an empty one too, lays out alike.
+  const allTickets = state?.project?.tickets;
+  const statuses = state?.project?.statuses;
   const columns = useMemo((): readonly Column<TicketRecord>[] => {
     let most = 0;
+    for (const ticket of allTickets ?? []) most = Math.max(most, ticket.id);
     let widestStatus = lineWidth("Status");
-    for (const ticket of tickets ?? []) {
-      most = Math.max(most, ticket.id);
-      widestStatus = Math.max(widestStatus, lineWidth(ticket.status) + 2);
+    for (const status of statuses ?? []) {
+      widestStatus = Math.max(widestStatus, lineWidth(status.name) + 2);
     }
     return [
       {
@@ -52,12 +55,13 @@ export function MilestoneScreen() {
       {
         id: "status",
         title: "Status",
-        width: widestStatus,
+        // The last column: a cell more keeps the widest status off the border.
+        width: widestStatus + 1,
         value: (ticket) => `${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`,
         tone: (ticket) => STATUS_TOKENS[ticket.category],
       },
     ];
-  }, [tickets, icons]);
+  }, [allTickets, statuses, icons]);
 
   if (app === undefined || shown === undefined || tickets === undefined) return null;
   const { milestone } = shown;

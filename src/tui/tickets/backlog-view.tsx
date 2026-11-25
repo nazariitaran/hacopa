@@ -58,6 +58,7 @@ export function BacklogView(props: TicketViewProps) {
     // meanwhile is queued and finds its place from the order the ones before it leave.
     let pending = 0;
     return {
+      hasTicket: () => app !== undefined && cursorNow(app).id !== undefined,
       move(move) {
         if (app === undefined || app.getState().project === null) return false;
         const { backlog, id } = cursorNow(app);

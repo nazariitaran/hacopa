@@ -5,7 +5,7 @@ import { useColours, useIcons } from "../theme.tsx";
 import { TREE_LAYER } from "./commands.ts";
 import { lineWidth } from "./cut.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
-import { type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
+import { MARK_WIDTH, type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
 import { Line } from "./text.tsx";
 
 export interface TreeNode {
@@ -74,6 +74,8 @@ function TreeLayer({
 }
 
 const INDENT = 2;
+/** The cells of the open or closed mark before a label. */
+const EXPANDER = 2;
 
 export function Tree<N extends TreeNode>(props: TreeProps<N>) {
   const { nodes, open, onOpenChange, onCursorChange } = props;
@@ -97,6 +99,7 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
     <RowsView
       {...props}
       target={target}
+      emptyInset={MARK_WIDTH + EXPANDER}
       count={rows.length}
       cursor={cursor}
       onCursor={(index) => onCursorChange(keyAt(index))}
@@ -119,8 +122,12 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
         return (
           <>
             {row.node.depth > 0 && <box width={row.node.depth * INDENT} flexShrink={0} />}
-            <box width={2} flexShrink={0} onMouseDown={(event: MouseEvent) => toggle(index, event)}>
-              <Line width={2} fg={colours.mutedText}>
+            <box
+              width={EXPANDER}
+              flexShrink={0}
+              onMouseDown={(event: MouseEvent) => toggle(index, event)}
+            >
+              <Line width={EXPANDER} fg={colours.mutedText}>
                 {mark}
               </Line>
             </box>

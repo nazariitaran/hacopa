@@ -91,7 +91,7 @@ describe("the Docs page at start", () => {
     expect(lineWith(frame, "┌─Pages")).toContain("┌─Docs");
     const first = lineWith(frame, "No pages");
     expect(first).toMatch(
-      /│ │No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +││$/,
+      /│ │ {4}No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +││$/,
     );
   });
   test("an empty folder's pane says how to make a page in it", async () => {

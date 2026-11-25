@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { HacopaError } from "../../../src/core/errors.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
+import * as milestoneService from "../../../src/service/milestones.ts";
 import {
   deleteMilestone,
   listMilestones,
@@ -115,6 +116,30 @@ describe("the milestone actions", () => {
     expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
     expect(await app.actions.editMilestone(alpha, { date: "2026-01-01" })).toBeUndefined();
     expect(await app.actions.deleteMilestone(alpha)).toBeUndefined();
+  });
+
+  test("a form save whose milestone is deleted elsewhere before the read after it shows it gone", async () => {
+    const loaded = await project();
+    const { app } = loaded;
+    const alpha = app.getState().project?.milestones[0]?.id ?? -1;
+    app.actions.pushMilestone(alpha);
+    const write = milestoneService.setMilestoneDate;
+    const spy = spyOn(milestoneService, "setMilestoneDate").mockImplementation(
+      async (handle, name, date) => {
+        const written = await write(handle, name, date);
+        await deleteMilestone(handle, name);
+        return written;
+      },
+    );
+    try {
+      expect(await app.actions.editMilestone(alpha, { date: "2026-01-01" })).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(app.getState().notice).toBe('milestone "Alpha" was deleted');
+    expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
+    expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
+    expect(app.getState().screens.map((screen) => screen.kind)).not.toContain("milestone");
   });
 
   test("a write that finds a milestone renamed elsewhere reads the tickets again", async () => {

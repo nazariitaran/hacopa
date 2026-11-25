@@ -220,10 +220,10 @@ describe("a table", () => {
     expect(columnOf(frame[1] ?? "", "ticket 1")).toBe(4);
   });
 
-  test("with no rows, it shows the header and the empty text", async () => {
+  test("with no rows, it shows the header and the empty text under the first column", async () => {
     const { setup } = await mountTable({ rows: [] });
     const frame = lines(setup.captureCharFrame());
     expect(frame[0]).toContain("Title");
-    expect(frame[1]).toBe("Nothing to show");
+    expect(frame[1]).toBe("  Nothing to show");
   });
 });

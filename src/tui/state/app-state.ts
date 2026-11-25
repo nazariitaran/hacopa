@@ -1477,13 +1477,21 @@ export function createAppStore(options: {
         await checkProjectSchema(project.handle);
         const { milestones, tickets, id } = await milestoneWork(work)(project.handle);
         const saved = milestones.find((each) => each.id === id);
-        // Deleted elsewhere between its write and the read after it.
-        if (saved === undefined) throw new HacopaError("not-found", "the milestone was deleted");
+        const held = state.project?.milestones.find((each) => each.id === id);
         const current = state.project;
         if (current?.handle === project.handle) {
           const patch = withProject({ ...current, milestones, ...(tickets ? { tickets } : {}) });
           const index = milestoneRow(milestones, id);
-          set({ ...patch, milestonesPage: { ...patch.milestonesPage, selected: id, index } });
+          set(
+            saved === undefined
+              ? patch
+              : { ...patch, milestonesPage: { ...patch.milestonesPage, selected: id, index } },
+          );
+        }
+        // Deleted elsewhere between its write and the read after it; the lists read show it gone.
+        if (saved === undefined) {
+          const what = held === undefined ? "the milestone" : `milestone "${held.name}"`;
+          throw new HacopaError("not-found", `${what} was deleted`, { id });
         }
         return { saved };
       } catch (error) {

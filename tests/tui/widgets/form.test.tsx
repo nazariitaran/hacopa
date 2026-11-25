@@ -356,6 +356,19 @@ describe("a form's messages", () => {
     expect(focusedLine(setup)).toBe("Some notes");
   });
 
+  test("a message wider than the form wraps under its field, whole", async () => {
+    const { setup } = await mountForm();
+    const message = "a title is one line of at most two hundred characters";
+    const frame = await step(setup, () => setMessages({ title: message }));
+    expect(lines(frame).slice(0, 5)).toEqual([
+      "Title",
+      "Fix bug",
+      "a title is one line of at most",
+      "two hundred characters",
+      "Notes",
+    ]);
+  });
+
   test("a field that comes or goes moves no focus to a message", async () => {
     const { setup } = await mountForm();
     await step(setup, () => setMessages({ title: "Too short" }));

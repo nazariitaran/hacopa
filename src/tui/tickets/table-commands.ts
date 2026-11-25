@@ -21,6 +21,8 @@ export interface TicketTableControl {
   nextSort(): boolean;
   reverseSort(): boolean;
   hasSort(): boolean;
+  /** Whether the filter leaves any row to move over. */
+  hasRows(): boolean;
   /** Moves the table's cursor while the filter field has focus. */
   move(step: Step): boolean;
 }
@@ -89,6 +91,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_FILTER_LAYER,
     keys: ["up"],
     footer: FOOTER_MOVE,
+    available: tableHas((table) => table.hasRows()),
     run: onTable((table) => table.move(-1)),
   },
   {
@@ -97,6 +100,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_FILTER_LAYER,
     keys: ["down"],
     footer: FOOTER_MOVE,
+    available: tableHas((table) => table.hasRows()),
     run: onTable((table) => table.move(1)),
   },
 ];

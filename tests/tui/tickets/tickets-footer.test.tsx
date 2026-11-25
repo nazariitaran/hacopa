@@ -67,12 +67,27 @@ describe("the Tickets page's footer", () => {
     expect(footerOf(await press("o"))).toStartWith("↑↓ Move  / Filter  o Sort  ⇧o Reverse  n New");
     await press("/");
     await press("x");
+    // The filter shows no row, so the table has nothing to move over.
+    expect(footerOf(setup.captureCharFrame())).toStartWith(
+      "ctrl+c Copy  ctrl+x Cut  ctrl+v Paste  esc Leave filter",
+    );
+    await press("BACKSPACE");
     expect(footerOf(setup.captureCharFrame())).toStartWith(
       "↑↓ Move  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste  esc Leave filter",
     );
+    await press("x");
     expect(footerOf(await pressEscape())).toStartWith(
-      "↑↓ Move  / Filter  esc Clear filter  o Sort  ⇧o Reverse  n New",
+      "/ Filter  esc Clear filter  o Sort  ⇧o Reverse  n New",
     );
+  });
+
+  test("offers no reorder on an empty backlog", async () => {
+    const loaded = await ticketsProject(spread(2, ["To do"]));
+    const { setup } = await mountTickets(mount, loaded, { view: "backlog", width: 120 });
+    const footer = footerOf(setup.captureCharFrame());
+    expect(footer).toStartWith("n New  [] View");
+    expect(footer).not.toContain("Reorder");
+    expect(footer).not.toContain("Move");
   });
 
   test("follows the board's cursor onto an empty column and back", async () => {
@@ -104,7 +119,7 @@ describe("the Tickets page's footer", () => {
     await press("/");
     for (const letter of "zzz") await press(letter);
     const empty = footerOf(await pressEscape());
-    expect(empty).toStartWith("↑↓ Move  / Filter  esc Clear filter  o Sort  n New  ? Help");
+    expect(empty).toStartWith("/ Filter  esc Clear filter  o Sort  n New  [] View  ? Help");
     expect(footerOf(await pressEscape())).toStartWith(
       "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete",
     );

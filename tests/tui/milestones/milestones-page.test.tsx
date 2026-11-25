@@ -89,6 +89,25 @@ async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
   ]);
 }
 
+/** The text inside the dialog between the rows that hold `after` and, below it, `before`. */
+function dialogText(frame: string, after: string, before: string): string {
+  const shown = lines(frame);
+  const from = rowOf(frame, after);
+  const to = shown.findIndex((line, row) => row > from && line.includes(before));
+  const top = shown.find((line) => line.includes("┌─New milestone") || line.includes("┌─Edit"));
+  const left = top === undefined ? -1 : top.indexOf("┌");
+  const right = top === undefined ? -1 : top.lastIndexOf("┐");
+  return shown
+    .slice(from + 1, to)
+    .map((line) =>
+      line
+        .slice(left + 1, right)
+        .replace(/│/g, "")
+        .trim(),
+    )
+    .join(" ");
+}
+
 /** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
 function cursorLine(frame: string): string {
   return lines(frame).find((line) => /^│ │› /.test(line)) ?? "";
@@ -206,6 +225,29 @@ describe("the form", () => {
     await page.pressEscape();
     expect(page.screens()).toEqual(["milestones"]);
   });
+
+  for (const width of [60, 135]) {
+    test(`at ${width} columns, a long message wraps under its field and reads whole`, async () => {
+      const loaded = await ticketsProject([], [], ["Milestone 7: plans for the release"]);
+      const page = await mountMilestones(loaded, { width, height: 30 });
+      const typed = "milestone 7: plans for the release";
+      await page.press("n");
+      await page.type(typed);
+      await page.enter();
+      const taken = 'a milestone is already named "Milestone 7: plans for the release"';
+      let frame = await page.wait(() => page.setup.captureCharFrame().includes("a milestone is"));
+      expect(dialogText(frame, typed, "Date")).toBe(taken);
+
+      await page.erase(typed.length);
+      await page.type("Delta");
+      await page.tab();
+      await page.type("2026-02-30");
+      await page.press("s", { ctrl: true });
+      const date = "a milestone date is a real day written as YYYY-MM-DD";
+      frame = await page.wait(() => page.setup.captureCharFrame().includes("a milestone date"));
+      expect(dialogText(frame, "2026-02-30", "[ Create ]")).toBe(date);
+    });
+  }
 
   test("e opens the form on the selected milestone; a rename and a new date are saved, and its tickets show the name", async () => {
     const loaded = await project();
@@ -403,6 +445,33 @@ describe("the milestone screen", () => {
     expect(lineWith(frame, " Five ")).toMatch(/Five +. Backlog/);
     expect(frame).not.toContain(" Three ");
     expect(cursorLine(frame)).toContain("One");
+  });
+
+  test("the widest status keeps a gap before the border", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded, { width: 80, height: 30 });
+    await page.arrow("down");
+    const frame = await page.enter();
+    expect(lineWith(frame, " Three ")).toMatch(/Three +. In progress +│/);
+  });
+
+  test("an empty milestone's screen lays out as one with tickets, and offers no move", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.arrow("down");
+    const full = await page.enter();
+    await page.pressEscape();
+    await page.arrow("down");
+    const empty = await page.enter();
+    expect(lineWith(empty, " Title ")).toBe(lineWith(full, " Title "));
+    const message = lineWith(empty, "No tickets in this milestone");
+    const [, , three = -1] = loaded.ids;
+    expect(columnOf(message, "No tickets")).toBe(
+      columnOf(lineWith(full, " Three "), String(three)),
+    );
+    expect(rowOf(empty, " Title ")).toBe(rowOf(full, " Title "));
+    expect(lines(full).at(-3)).toContain("↑↓ Move");
+    expect(lines(empty).at(-3)).not.toContain("Move");
   });
 
   test("enter opens a ticket's detail, and escape goes back to the ticket, then to the milestone", async () => {

@@ -10,7 +10,7 @@ import { useControl, useLatest } from "./controls.ts";
 import { given } from "./given.ts";
 import { PickerField } from "./picker-field.tsx";
 import { Select, type SelectOption } from "./select.tsx";
-import { Line } from "./text.tsx";
+import { Line, Text } from "./text.tsx";
 import { TextArea, TextField } from "./text-field.tsx";
 
 export type FormValue = string | boolean;
@@ -52,10 +52,10 @@ export interface FormProps {
   readonly values: FormValues;
   readonly onChange: (key: string, value: FormValue) => void;
   /**
-   * A message under each field that has one; an empty one is none. A field's message goes once the
-   * field changes, until the next submit or until the caller gives the field another message.
-   * Messages that say something new, and the first messages given after a submit, move focus to the
-   * first field that has one.
+   * A message under each field that has one, wrapped to the form's width; an empty one is none. A
+   * field's message goes once the field changes, until the next submit or until the caller gives the
+   * field another message. Messages that say something new, and the first messages given after a
+   * submit, move focus to the first field that has one.
    */
   readonly messages?: Readonly<Record<string, string>>;
   /** `mod+s` in any field, `enter` in a one-line field, or the submit button. */
@@ -316,7 +316,7 @@ export function Form(props: FormProps) {
               <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
             )}
             {fieldOf(field, isFocused, () => focusStop(index))}
-            {message === undefined ? null : <Line fg={colours.error}>{message}</Line>}
+            {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
           </box>
         );
       })}

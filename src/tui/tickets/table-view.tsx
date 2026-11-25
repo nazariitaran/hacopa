@@ -102,6 +102,7 @@ export function TableView(props: TicketViewProps) {
         return true;
       },
       hasSort: () => tableOf(app).sort !== null,
+      hasRows: () => app !== undefined && rowsNow(app).length > 0,
       nextSort() {
         if (app === undefined) return false;
         app.actions.sortTicketTable(nextSort(tableOf(app).sort));

@@ -3,7 +3,7 @@ import type { ColourToken } from "../../core/themes/tokens.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import type { Align } from "./cut.ts";
 import { given } from "./given.ts";
-import { type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
+import { MARK_WIDTH, type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
 import { Line } from "./text.tsx";
 
 export interface Column<T> {
@@ -44,7 +44,6 @@ export interface TableProps<T> extends RowsProps {
 }
 
 const GAP = 1;
-const GUTTER = 2;
 const MARK = 2;
 
 /** Growing columns take `flexBasis: 0`, or they would take their content's width. */
@@ -65,7 +64,7 @@ export function Table<T>(props: TableProps<T>) {
   // are, and a cell clips a sort mark wider than itself.
   const header = (
     <box flexDirection="row" height={1} flexShrink={0} overflow="hidden">
-      <box width={GUTTER} flexShrink={0} />
+      <box width={MARK_WIDTH} flexShrink={0} />
       <box flexDirection="row" flexGrow={1} flexBasis={0} columnGap={GAP} overflow="hidden">
         {columns.map((column) => {
           const sorted = sort?.column === column.id;

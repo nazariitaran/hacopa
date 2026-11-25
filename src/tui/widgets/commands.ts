@@ -12,6 +12,8 @@ export type RowMove = "up" | "down" | "page-up" | "page-down" | "first" | "last"
 
 /** What the row commands do to the focused list, tree or table. */
 export interface RowsControl {
+  /** False while there is no row, so the moves are not offered; unset, they always are. */
+  hasRows?(): boolean;
   move(to: RowMove): void;
   open(): void;
   close(): void;
@@ -78,16 +80,26 @@ export const PALETTES: Controls<{
 export const PICKER_FIELDS: Controls<{ open(): void }> = createControls();
 export const TEXT_EDITORS: Controls<{ save(): void; close(): void }> = createControls();
 
-function onRows(run: (control: RowsControl) => void): (context: CommandContext) => void {
+/** With no rows to act on, the key goes on to the command below. */
+function onRows(
+  run: (control: RowsControl) => void,
+): (context: CommandContext) => boolean | undefined {
   return (context) => {
     const control = focusedRows(context.renderer);
-    if (control !== undefined) run(control);
+    if (control === undefined || control.hasRows?.() === false) return false;
+    run(control);
+    return undefined;
   };
 }
 
 /** Up and down share the footer's move hint; a page, the first and the last row show none. */
 function moveFooter(to: RowMove): FooterSpec {
   return to === "up" || to === "down" ? FOOTER_MOVE : "hide";
+}
+
+/** No row key can act on a widget with no rows. */
+function hasRows(context: CommandContext): boolean {
+  return focusedRows(context.renderer)?.hasRows?.() !== false;
 }
 
 function rowMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
@@ -97,6 +109,7 @@ function rowMove(id: string, title: string, key: string, to: RowMove): CommandSp
     layer: ROWS_LAYER,
     keys: [key],
     footer: moveFooter(to),
+    available: hasRows,
     run: onRows((rows) => rows.move(to)),
   };
 }
@@ -163,6 +176,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     layer: TREE_LAYER,
     keys: ["right"],
     footer: FOOTER_MOVE,
+    available: hasRows,
     run: onRows((rows) => rows.open()),
   },
   {
@@ -171,6 +185,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     layer: TREE_LAYER,
     keys: ["left"],
     footer: FOOTER_MOVE,
+    available: hasRows,
     run: onRows((rows) => rows.close()),
   },
   command(

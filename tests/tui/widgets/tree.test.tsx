@@ -164,8 +164,8 @@ describe("a tree", () => {
     expect(rowOf(frame, "group 0")).toBe(0);
   });
 
-  test("with no nodes, it shows the empty text", async () => {
+  test("with no nodes, it shows the empty text where a top label starts", async () => {
     const { setup } = await mountTree({ nodes: [] });
-    expect(lines(setup.captureCharFrame())[0]).toBe("Nothing to show");
+    expect(lines(setup.captureCharFrame())[0]).toBe("    Nothing to show");
   });
 });
