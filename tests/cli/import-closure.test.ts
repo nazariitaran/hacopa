@@ -37,7 +37,8 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
   return readFileSync(out, "utf8").split("\n").filter(Boolean);
 }
 
-const parserModules = (modules: string[]) => modules.filter((path) => path.startsWith(PARSER));
+const parserModules = (modules: string[]) =>
+  modules.filter((path) => path.startsWith(PARSER) && !path.endsWith("/syntax.md"));
 
 /** OpenTUI, whose Tree-sitter client is in its core, web-tree-sitter, and hacopa's highlighter. */
 const HIGHLIGHTING =
@@ -84,6 +85,20 @@ describe("the CLI does not load the markdown parser", () => {
     const handler = line[0] === "page" ? "src/cli/pages.ts" : "src/cli/folders.ts";
     expect(modules).toContain(join(REPO, handler));
     expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
+  });
+
+  test("hacopa syntax", async () => {
+    const modules = await loadedModules([MAIN, "syntax"]);
+    expect(modules).toContain(join(REPO, "src/cli/syntax.ts"));
+    expect(parserModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
+  });
+
+  test("hacopa page check loads the parser and no highlighting", async () => {
+    const modules = await loadedModules([MAIN, "page", "check", "--project", fixture.name]);
+    expect(modules).toContain(join(REPO, "src/cli/page-check.ts"));
+    expect(parserModules(modules)).toContain(join(PARSER, "segments.ts"));
     expect(highlightingModules(modules)).toEqual([]);
   });
 });

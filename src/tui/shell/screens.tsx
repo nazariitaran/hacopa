@@ -4,6 +4,7 @@ import { DocScreen } from "../docs/doc-screen.tsx";
 import { DocsPage } from "../docs/docs-page.tsx";
 import { DOC_EDITOR_LAYER } from "../docs/editor-commands.ts";
 import { PageEditorScreen } from "../docs/page-editor.tsx";
+import { SyntaxScreen } from "../docs/syntax-screen.tsx";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { ScreenKind } from "../state/app-state.ts";
@@ -55,4 +56,5 @@ export const APP_SCREENS: ScreenSet = {
   "ticket-form": { title: "Ticket form", layer: "page:ticket-form", Component: TicketFormScreen },
   doc: { title: "Page", layer: "page:doc", Component: DocScreen },
   "doc-editor": { title: "Page editor", layer: DOC_EDITOR_LAYER, Component: PageEditorScreen },
+  syntax: { title: "Syntax reference", layer: "page:syntax", Component: SyntaxScreen },
 };

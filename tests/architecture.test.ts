@@ -71,8 +71,8 @@ const POLICIES: Record<Layer, LayerPolicy> = {
 };
 
 const SOURCE_GLOB = new Bun.Glob("src/**/*.{ts,tsx,js,jsx,mjs,cjs}");
-/** Files imported as text, such as SQL; they import nothing themselves. */
-const TEXT_GLOB = new Bun.Glob("src/**/*.sql");
+/** Files imported as text, such as SQL and markdown; they import nothing themselves. */
+const TEXT_GLOB = new Bun.Glob("src/**/*.{sql,md}");
 
 function scanTree(base: string): FileMap {
   const files: FileMap = new Map();
@@ -495,7 +495,7 @@ const textOnlyInKit: Rule = {
   check(files) {
     const violations: Violation[] = [];
     for (const file of files.values()) {
-      if (file.path.startsWith(WIDGET_KIT) || file.path.endsWith(".sql")) continue;
+      if (file.path.startsWith(WIDGET_KIT) || /\.(?:sql|md)$/.test(file.path)) continue;
       const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
       // Transpiling drops comments and turns JSX into calls with the tag name first.
       const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));
@@ -567,7 +567,7 @@ const colourLiteralsInThemes: Rule = {
   check(files) {
     const violations: Violation[] = [];
     for (const file of files.values()) {
-      if (file.path.startsWith(THEMES) || file.path.endsWith(".sql")) continue;
+      if (file.path.startsWith(THEMES) || /\.(?:sql|md)$/.test(file.path)) continue;
       const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
       // Transpiling drops comments and turns JSX props into object keys.
       const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));

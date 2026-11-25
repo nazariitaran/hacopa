@@ -1,19 +1,23 @@
-import { type BlockProblem, checkBlocks } from "../../core/markdown/block-check.ts";
-import { type ParsedPage, type Problem, parsePage } from "../../core/markdown/segments.ts";
+import {
+  checkPage,
+  type PageCheckProblem,
+  type PageCheckProject,
+} from "../../core/markdown/page-check.ts";
+import { type ParsedPage, parsePage } from "../../core/markdown/segments.ts";
 
-export type PageProblem = Problem | BlockProblem;
+export type PageProblem = PageCheckProblem;
 
 /**
- * A parsed page's problems, the parser's then what the block specs refuse, which the reader's line
- * above the page and the save notice count.
+ * A parsed page's problems from `checkPage()`: the parser's, the block specs', unknown statuses
+ * and broken links, which the reader's line above the page and the save notice count.
  */
-export function problemsOf(page: ParsedPage): readonly PageProblem[] {
-  return [...page.problems, ...checkBlocks(page)];
+export function problemsOf(page: ParsedPage, project?: PageCheckProject): readonly PageProblem[] {
+  return checkPage(page, project);
 }
 
 /** The problems a saved page's notice counts. */
-export function pageProblems(body: string): readonly PageProblem[] {
-  return problemsOf(parsePage(body));
+export function pageProblems(body: string, project?: PageCheckProject): readonly PageProblem[] {
+  return problemsOf(parsePage(body), project);
 }
 
 /** The editor's text for a stored body; an empty page is empty text. */

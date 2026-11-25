@@ -42,8 +42,13 @@ const isPositiveInt = (value: string): boolean =>
 
 const TICKET_TABLE_COLUMNS = ["id", "title", "status", "tags", "assignee", "updated"] as const;
 
-const isColumnList = (value: string): boolean =>
-  value.split(",").every((part) => (TICKET_TABLE_COLUMNS as readonly string[]).includes(part));
+const isColumnList = (value: string): boolean => {
+  const parts = value.split(",");
+  return (
+    parts.every((part) => (TICKET_TABLE_COLUMNS as readonly string[]).includes(part)) &&
+    new Set(parts).size === parts.length
+  );
+};
 
 const TICKET_FILTER_ATTRIBUTES: readonly AttributeSpec[] = [
   { name: "status", value: "<s>" },

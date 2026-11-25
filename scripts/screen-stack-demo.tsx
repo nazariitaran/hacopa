@@ -81,6 +81,7 @@ const SCREENS: ScreenSet = {
   "ticket-form": APP_SCREENS["ticket-form"],
   doc: APP_SCREENS.doc,
   "doc-editor": APP_SCREENS["doc-editor"],
+  syntax: APP_SCREENS.syntax,
 };
 
 const renderer = await createCliRenderer({

@@ -5,11 +5,9 @@ description: Track this repository's tickets with the hacopa CLI. Use it wheneve
 
 # hacopa
 
-hacopa is a terminal project tracker. Use the `hacopa` command for the project's tickets and pages,
-and pass `--json` on every call: success prints one JSON document on stdout (an object, or an array
-for a list); a write prints the thing after the change. Every change goes through a command: never
-read, edit or delete the files in hacopa's data folder (`~/.hacopa`, or `$HACOPA_HOME`). hacopa
-writes no file in the working directory: never look for one, create one or commit one.
+hacopa is a terminal project tracker. Use `hacopa` with `--json` on every call: success prints one
+JSON document on stdout (object or array), and a write prints the result. Never touch `~/.hacopa`
+(`$HACOPA_HOME`) directly, and never look for, create or commit hacopa files in the working tree.
 
 ## Finding the project
 
@@ -24,9 +22,8 @@ hacopa project list --json
 hacopa ticket list --project demo --json
 ```
 
-`no-project` lists the projects' names in `details.projects`. If one is this repository's (another
-checkout of it), `hacopa init --link <name>` makes this folder open it; otherwise run `hacopa init`
-only when the user wants this folder tracked. From a worktree's root it registers the main checkout.
+`no-project` lists projects in `details.projects`. Use `hacopa init --link <name>` to attach an
+existing project, or `hacopa init` (from a worktree root it registers the main checkout) to create.
 
 ## Tickets
 
@@ -124,6 +121,9 @@ etag=$(hacopa page show install --json | jq -r .etag)
 printf '# Install\n\nRun it twice.\n' | hacopa page update Install --body - --if-etag "$etag" --json
 hacopa page rename Install Setup --json
 hacopa page move Setup --folder guides/setup --json
+hacopa page check Setup --json
+printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
+hacopa syntax --json
 hacopa folder rename guides/setup linux --json
 hacopa folder move guides --folder guides/linux --json  # exits 1, code: validation, rule: folder-cycle
 hacopa folder move guides/linux --folder "" --json

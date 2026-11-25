@@ -41,6 +41,8 @@ export interface Inline {
   ticket?: number;
   /** A wiki link with text of its own, `[[Name|text]]`. */
   label?: true;
+  /** 0-based line offset within its block when a wiki link is not on the block's first line. */
+  lineOffset?: number;
 }
 
 interface BlockBase {
@@ -143,12 +145,16 @@ export interface ParseOptions {
   markdown?: { wikiLinks?: boolean };
   /** false leaves out the block lines, all but the task lines. */
   locate?: boolean;
+  /** "wiki-links" parses inlines only in blocks containing `[[`, for checking without rendering. */
+  inlines?: "all" | "wiki-links";
 }
 
 // ---------------------------------------------------------------------------------------------
 // The parser entry: blocks, then inlines over every paragraph, heading and cell
 
-export interface DocumentOptions extends BlockOptions, InlineOptions {}
+export interface DocumentOptions extends BlockOptions, InlineOptions {
+  inlines?: "all" | "wiki-links";
+}
 
 export interface Document {
   root: Block;
@@ -158,12 +164,21 @@ export interface Document {
 
 export function parseDocument(source: string, options: DocumentOptions = {}): Document {
   const parsed = parseBlocks(source, options);
+  const wikiOnly = options.inlines === "wiki-links";
+  if (wikiOnly && !source.includes("[[")) return parsed;
   const inline = new InlineParser(parsed.refs, options);
   const stack: Block[] = [parsed.root];
   for (let b = stack.pop(); b !== undefined; b = stack.pop()) {
-    if (b.kind === "paragraph" || b.kind === "heading") b.inline = inline.parse(b.content);
-    else if (b.kind === "table") {
-      b.cellInlines = b.rows.map((row) => row.map((cell) => inline.parse(cell)));
+    if (b.kind === "paragraph" || b.kind === "heading") {
+      if (!wikiOnly || b.content.includes("[[")) b.inline = inline.parse(b.content);
+    } else if (b.kind === "table") {
+      if (!wikiOnly || b.rows.some((row) => row.some((cell) => cell.includes("[[")))) {
+        b.cellInlines = b.rows.map((row) =>
+          row.map((cell) =>
+            !wikiOnly || cell.includes("[[") ? inline.parse(cell) : inline.parse(""),
+          ),
+        );
+      }
     }
     for (let i = b.children.length - 1; i >= 0; i--) {
       const child = b.children[i];
@@ -255,13 +270,20 @@ export function plainText(node: Node): string {
   return out;
 }
 
-function linkStyle(n: Node, style: Style): Style {
+function linkStyle(n: Node, style: Style, lineOffset: number): Style {
   const label: Style = n.label ? { label: true } : {};
-  if (n.page !== null) return { ...style, page: sanitize(n.page), ...label };
-  if (n.ticket !== null) return { ...style, ticket: n.ticket, ...label };
+  const offset: Style = lineOffset > 0 ? { lineOffset } : {};
+  if (n.page !== null) return { ...style, page: sanitize(n.page), ...label, ...offset };
+  if (n.ticket !== null) return { ...style, ticket: n.ticket, ...label, ...offset };
   const next: Style = { ...style, href: sanitize(n.href) };
   if (n.title) next.title = sanitize(n.title).replace(/\n/g, " ");
   return next;
+}
+
+function countNewlines(text: string): number {
+  let count = 0;
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) count++;
+  return count;
 }
 
 /** Inline tree -> tokens, each with the styles of every node around it. Iterative. */
@@ -276,6 +298,7 @@ export function inlineTokens(root: Node | null): Inline[] {
     if (last && !wiki && sameStyle(last, style)) last.text += value;
     else tokens.push({ text: value, ...style });
   };
+  let lineOffset = 0;
   const stack: { node: Node | null; style: Style }[] = [{ node: root.first, style: {} }];
   for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
     const n = frame.node;
@@ -290,15 +313,18 @@ export function inlineTokens(root: Node | null): Inline[] {
         push(n.text, style);
         break;
       case "softbreak":
+        lineOffset++;
         push(" ", style);
         break;
       case "hardbreak":
+        lineOffset++;
         push("\n", style);
         break;
       case "code":
         push(n.text, { ...style, code: true });
         break;
       case "html":
+        lineOffset += countNewlines(n.text);
         push(n.text.replace(/\n/g, " "), style);
         break;
       case "strong":
@@ -311,7 +337,7 @@ export function inlineTokens(root: Node | null): Inline[] {
         stack.push({ node: n.first, style: { ...style, strike: true } });
         break;
       case "link":
-        stack.push({ node: n.first, style: linkStyle(n, style) });
+        stack.push({ node: n.first, style: linkStyle(n, style, lineOffset) });
         break;
       case "image": {
         const src = sanitize(n.href);
@@ -478,6 +504,7 @@ export function parsePage(content: string, options: ParseOptions = {}): ParsedPa
     emptyTasks: true,
     directives: PAGE_BLOCKS,
     wikiLinks: true,
+    ...(options.inlines === undefined ? {} : { inlines: options.inlines }),
     ...(options.markdown ?? {}),
   });
   const strays = doc.issues

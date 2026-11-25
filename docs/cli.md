@@ -85,13 +85,15 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 ## CLI startup budget
 
-- `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture: an empty script, a
-  bare script that prints the tickets from plain SQL, `hacopa --version` and
-  `hacopa ticket list --json`. `--version` must stay within 10 ms of the empty script's median and
-  `ticket list --json` within 20 ms of the bare script's. A missed budget is measured again; the
-  bench fails only when both runs miss.
+- `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture holding a 10 KB
+  bench page: an empty script, a bare script that prints the tickets from plain SQL, a bare script
+  that checks the page from plain SQL with `core`, `hacopa --version`, `hacopa ticket list --json`,
+  `hacopa page show --json` and `hacopa page check --json`. `--version` must stay within 10 ms of
+  the empty script's median, `ticket list --json` within 20 ms of the bare list, `page check --json`
+  within 20 ms of the bare check and within 6 ms of `page show --json`. A missed budget is measured
+  again; the bench fails only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets are the user's to change.
-- The markdown parser, `src/core/markdown/`, stays out of that graph: only a command that parses a
-  page loads it, with `import()`. `tests/cli/import-closure.test.ts` records the modules each listed
-  call loads and fails when one is under `src/core/markdown/`.
+- The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check` loads it,
+  with `import()`. `tests/cli/import-closure.test.ts` records the modules each listed call loads and
+  fails when any other command loads a parser module.

@@ -66,7 +66,8 @@ export function Reader(props: ReaderProps) {
   const latest = useLatest(props);
 
   const page = useMemo(() => parsePage(body ?? ""), [body]);
-  const count = (props.problems ?? parserProblems)(page);
+  const countProblems = props.problems ?? parserProblems;
+  const count = useMemo(() => countProblems(page), [countProblems, page]);
   const input: ReaderInput = {
     page,
     source: body ?? "",

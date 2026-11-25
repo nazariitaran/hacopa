@@ -111,7 +111,8 @@ export type ScreenKind =
   | "ticket"
   | "ticket-form"
   | "doc"
-  | "doc-editor";
+  | "doc-editor"
+  | "syntax";
 
 /**
  * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's

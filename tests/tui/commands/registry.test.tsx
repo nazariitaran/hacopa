@@ -79,6 +79,12 @@ describe("the registry", () => {
           "title": "Help",
         },
         {
+          "id": "help.syntax",
+          "keys": [],
+          "layer": "global",
+          "title": "Syntax reference",
+        },
+        {
           "id": "page.tickets",
           "keys": [],
           "layer": "global",
@@ -126,6 +132,7 @@ describe("the registry", () => {
       { id: "app.refresh", keys: ["ctrl+r"] },
       { id: "palette.open", keys: ["ctrl+k"] },
       { id: "help.open", keys: ["?"] },
+      { id: "help.syntax", keys: [] },
       { id: "page.tickets", keys: [] },
       { id: "page.docs", keys: [] },
       { id: "app.settings", keys: [","] },

@@ -13,7 +13,7 @@ export const CODE_FILETYPES = [
 export type CodeFiletype = (typeof CODE_FILETYPES)[number];
 
 /** A fence's language name, in lower case, to its grammar. A name not here is drawn plain. */
-const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
+export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   js: "javascript",
   jsx: "javascript",
   mjs: "javascript",

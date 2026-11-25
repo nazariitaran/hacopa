@@ -20,6 +20,8 @@ export interface FlagSpec {
 export interface ArgSpec {
   readonly name: string;
   readonly summary: string;
+  /** An optional trailing argument may be omitted. */
+  readonly optional?: boolean;
 }
 
 export interface CommandOutput {
@@ -39,6 +41,7 @@ export interface Call {
   /** The call's logger. Project lookup calls `setProject` on it once the call's project is known. */
   readonly log: Logger;
   arg(name: string): string;
+  optionalArg(name: string): string | undefined;
   string(name: string): string | undefined;
   strings(name: string): readonly string[];
   boolean(name: string): boolean;
@@ -50,13 +53,13 @@ export interface Call {
 }
 
 /** What a spec's `check` and `needsProject` can read: the call's arguments and flags. */
-export type CallLine = Pick<Call, "arg" | "string" | "strings" | "boolean">;
+export type CallLine = Pick<Call, "arg" | "optionalArg" | "string" | "strings" | "boolean">;
 
 export interface CommandSpec {
   /** The command path, words separated by a space, as in `ticket create`. */
   readonly name: string;
   readonly summary: string;
-  /** Every argument is required, in this order. */
+  /** Arguments in order; any optional arguments must trail the required ones. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
   /**
@@ -123,9 +126,14 @@ function check(commands: readonly CommandSpec[]): void {
       flags.add(flag.name);
     }
     const args = new Set<string>();
+    let sawOptional = false;
     for (const arg of command.args ?? []) {
       if (args.has(arg.name))
         throw new Error(`${where}: the argument "${arg.name}" is listed twice`);
+      if (arg.optional) sawOptional = true;
+      else if (sawOptional) {
+        throw new Error(`${where}: required argument "${arg.name}" follows an optional one`);
+      }
       args.add(arg.name);
     }
   }

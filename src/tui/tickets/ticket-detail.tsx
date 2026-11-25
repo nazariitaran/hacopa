@@ -3,6 +3,7 @@ import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { localDateTime } from "../../core/local-time.ts";
+import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import type { ParsedPage } from "../../core/markdown/segments.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
@@ -22,8 +23,6 @@ import { Line, Span, Text } from "../widgets/text.tsx";
 import { openTicket } from "./commands.ts";
 import { useDescriptionData } from "./description-data.ts";
 import { TICKET_DETAILS, type TicketDetailControl } from "./detail-commands.ts";
-
-const countProblems = (page: ParsedPage) => problemsOf(page).length;
 
 /** The most dependency rows shown at once; the list scrolls past them. */
 const DEPENDENCY_ROWS = 6;
@@ -68,7 +67,7 @@ function Detail(props: {
   active: ReactiveMatcher;
 }) {
   const { app, ticket, project, isTop, active } = props;
-  const { tickets } = project;
+  const { statuses, pages, tickets } = project;
   const colours = useColours();
   const icons = useIcons();
   const page = useRef<BoxRenderable | null>(null);
@@ -84,6 +83,14 @@ function Detail(props: {
   // Where focus lands in the description when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
   const data = useDescriptionData(app, project);
+  const check = useMemo(
+    () => pageCheckProject({ statuses, pages, tickets }),
+    [statuses, pages, tickets],
+  );
+  const countProblems = useCallback(
+    (parsed: ParsedPage) => problemsOf(parsed, check).length,
+    [check],
+  );
 
   const dependencies: readonly Dependency[] = ticket.dependsOn.map((id) => ({
     id,

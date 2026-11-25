@@ -30,11 +30,15 @@ function flagSummary(flag: FlagSpec): string {
   return notes.length === 0 ? flag.summary : `${flag.summary} (${notes.join(", ")})`;
 }
 
+function argForm(arg: { readonly name: string; readonly optional?: boolean }): string {
+  return arg.optional ? `[<${arg.name}>]` : `<${arg.name}>`;
+}
+
 function usageLine(command: CommandSpec): string {
   return [
     "hacopa",
     command.name,
-    ...(command.args ?? []).map((arg) => `<${arg.name}>`),
+    ...(command.args ?? []).map(argForm),
     ...(command.flags ?? []).map(usageForm),
   ].join(" ");
 }
@@ -71,7 +75,7 @@ function commandHelp(command: CommandSpec): CommandOutput {
     command.summary,
     ...section(
       "Arguments",
-      args.map((arg) => [`<${arg.name}>`, arg.summary]),
+      args.map((arg) => [argForm(arg), arg.optional ? `${arg.summary} (optional)` : arg.summary]),
     ),
     ...section(
       "Flags",
@@ -84,7 +88,11 @@ function commandHelp(command: CommandSpec): CommandOutput {
       command: command.name,
       summary: command.summary,
       usage,
-      args: args.map((arg) => ({ name: arg.name, summary: arg.summary })),
+      args: args.map((arg) => ({
+        name: arg.name,
+        summary: arg.summary,
+        ...(arg.optional ? { optional: true } : {}),
+      })),
       flags: flags.map(flagJson),
       globalFlags: GLOBAL_FLAGS.map(flagJson),
     },

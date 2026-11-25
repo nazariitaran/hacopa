@@ -83,6 +83,18 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     run: toggleHelp,
   },
   {
+    id: "help.syntax",
+    title: "Syntax reference",
+    layer: "global",
+    keys: [],
+    run(context) {
+      const app = context.app();
+      if (app === undefined) return false;
+      if (app.getState().screens.at(-1)?.kind === "syntax") return true;
+      app.actions.pushScreen("syntax");
+    },
+  },
+  {
     id: "screen.back",
     title: "Back",
     layer: "stack",

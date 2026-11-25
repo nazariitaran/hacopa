@@ -167,4 +167,41 @@ describe("completeness", () => {
   test("a complete line returns its command", () => {
     expect(checkComplete(parse("sample", "rename", "To do", "Next")).name).toBe("sample rename");
   });
+
+  test("optional trailing arguments may be omitted or given, and required ones cannot follow them", () => {
+    const optRegistry = createRegistry([
+      {
+        name: "check",
+        summary: "check",
+        args: [
+          { name: "first", summary: "first" },
+          { name: "second", summary: "second", optional: true },
+        ],
+        run: () => ({ value: {} }),
+      },
+    ]);
+    expect(checkComplete(parseLine(["check", "a"], optRegistry)).name).toBe("check");
+    expect(checkComplete(parseLine(["check", "a", "b"], optRegistry)).name).toBe("check");
+    expect(usageOf(() => checkComplete(parseLine(["check"], optRegistry))).details).toEqual({
+      argument: "first",
+    });
+    expect(
+      usageOf(() => checkComplete(parseLine(["check", "a", "b", "c"], optRegistry))).details,
+    ).toEqual({
+      argument: "c",
+    });
+    expect(() =>
+      createRegistry([
+        {
+          name: "bad",
+          summary: "bad",
+          args: [
+            { name: "opt", summary: "opt", optional: true },
+            { name: "req", summary: "req" },
+          ],
+          run: () => ({ value: {} }),
+        },
+      ]),
+    ).toThrow(/required argument "req" follows an optional one/);
+  });
 });

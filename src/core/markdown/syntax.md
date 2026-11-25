@@ -1,0 +1,296 @@
+# hacopa Page Syntax
+
+Pages and ticket descriptions use CommonMark 0.31.2 with GitHub Flavored Markdown tables, task
+lists, strikethrough and bare URLs, plus hacopa's own `:::` and `::` blocks and `[[...]]` wiki
+links. In a ticket description, checkboxes are read-only; in a page, ticking one rewrites only that
+line.
+
+## Markdown
+
+Supported constructs:
+
+- Headings (`#` to `######`, and setext `===` / `---`)
+- Paragraphs, line breaks (trailing `\` or two spaces), thematic breaks (`---`, `***`)
+- Emphasis (`*italic*`, `_italic_`), strong (`**bold**`), strikethrough (`~~strike~~`), inline code
+- Block quotes (`> quote`), bullet lists (`-`, `*`, `+`), ordered lists (`1.`)
+- Tables (`| a | b |` with a `|---|---|` divider; `\|` escapes a pipe inside a cell)
+- Link references (`[label]: https://example.com`), inline links (`[text](url)`), autolinks, and
+  bare URLs (`https://example.com`, `www.example.com`, `user@example.com`)
+- Leading YAML front matter (`---` ... `---`); its lines are blanked so line numbers stay accurate
+
+```markdown
+# Release notes
+
+See **bold**, *italic*, ~~old~~, `code`, and https://example.com.
+
+> Quoted note.
+
+| Item | Owner |
+| :--- | :---: |
+| CLI  | ada   |
+```
+
+### Shown as written
+
+These constructs are not interpreted and show as plain text:
+
+- Raw HTML blocks and inline HTML (`<div>`, `<span>`, comments)
+- Images (`![alt](path.png)` shows the alt text, or the path if alt text is empty)
+- Math (`$x$`, `$$`), footnotes (`[^1]`), definition lists, `{#id}` attributes, emoji shortcodes
+
+## Checkboxes
+
+Checkboxes are GFM task list items (`- [ ]` and `- [x]`). An empty task (`- [ ]` with no text after
+the box) is allowed. In the TUI page reader, `enter` or a click ticks a checkbox and saves only that
+line; in a ticket description, checkboxes are read-only.
+
+```markdown
+- [x] Write the migration
+- [ ] Run the test suite
+- [ ]
+```
+
+## Code fences
+
+Fenced code uses three or more backticks or tildes; indented code uses four spaces or a tab.
+
+In the TUI, fenced code in JavaScript, TypeScript, TSX, Zig and markdown is syntax highlighted.
+Recognised fence names (any case): `js`, `jsx`, `mjs`, `cjs`, `javascript`, `ts`, `mts`, `cts`,
+`typescript`, `tsx`, `zig`, `md`, `markdown`. Any other language, an unnamed fence, or indented code
+shows plain. The CLI prints page bodies as written.
+
+~~~markdown
+```ts
+const ready = true;
+```
+~~~
+
+## Wiki links
+
+Links to pages and tickets use `[[...]]`:
+
+- Page link: `[[Setup]]` or `[[Setup|setup guide]]` (matched ignoring case, across any folder)
+- Ticket link: `[[#12]]` or `[[#12|the parser fix]]` (leading zeros allowed, e.g. `[[#012]]` is 12)
+- Without custom text, a ticket link shows `#12` followed by the ticket's current title.
+- A bare `#12` stays plain text. A standard markdown link `[text](Name)` is a URL link, never a
+  page link.
+- Renaming a page does not rewrite links to it; links to the old name point nowhere until edited.
+
+```markdown
+Read [[Setup]] or [[Setup|the setup guide]], and check [[#12]] or [[#12|the release ticket]].
+```
+
+## Blocks
+
+Container blocks open with `::: <name>` and close with a bare `:::`. One-line blocks start with
+`::<name>`. On the opening line, `key=value` pairs are attributes (quote values with spaces, as in
+`assignee="Ada L"`), and the remaining words are the block's title.
+
+Block lines count at an indent of 0 to 3 spaces outside code and raw HTML; inside a block quote
+they are plain text.
+
+### `::: tabs` and `::: tab`
+
+`tabs` holds only `tab` blocks, and `tab` stands only inside `tabs`. Neither takes attributes.
+
+```markdown
+::: tabs
+::: tab Overview
+Summary text.
+:::
+::: tab Checklist
+- [ ] Verify release
+:::
+:::
+```
+
+### `::: details`
+
+An expander, closed by default. Attributes:
+
+- `open`: `yes|no` (`no` by default)
+
+```markdown
+::: details Why this matters open=yes
+Hidden details shown when expanded.
+:::
+```
+
+### `::: callout`
+
+A highlighted note box. Attributes:
+
+- `tone`: `note|tip|warning|danger` (`note` by default)
+
+```markdown
+::: callout tone=warning Freeze
+Only release blockers land after Friday.
+:::
+```
+
+### `::: columns` and `::: column`
+
+Side-by-side columns. `columns` holds only `column` blocks, and `column` stands only inside
+`columns`. Neither takes attributes.
+
+```markdown
+::: columns
+::: column
+Left column.
+:::
+::: column
+Right column.
+:::
+:::
+```
+
+### `::ticket-list`
+
+A compact list of matching tickets. In the TUI, `enter` or a click opens a ticket's detail.
+Attributes:
+
+- `status`: `<s>` (a status name in the project, matched ignoring case)
+- `category`: `backlog|unstarted|started|complete`
+- `tag`: `<t>`
+- `assignee`: `<a>`
+- `limit`: `<n>` (a positive whole number)
+
+```markdown
+::ticket-list status="In progress" category=started tag=cli assignee="Ada L" limit=5
+```
+
+### `::ticket-table`
+
+A table of matching tickets. In the TUI, `o` cycles the sort column, `shift+o` reverses it, and
+`enter` or a click opens a ticket's detail. Attributes:
+
+- `status`: `<s>` (a status name in the project, matched ignoring case)
+- `category`: `backlog|unstarted|started|complete`
+- `tag`: `<t>`
+- `assignee`: `<a>`
+- `columns`: `id,title,status,tags,assignee,updated` (comma-separated list of distinct column names)
+- `sort`: `<column>` (`id`, `title`, `status`, `tags`, `assignee` or `updated`)
+- `desc`: `yes|no`
+- `limit`: `<n>` (a positive whole number)
+
+```markdown
+::ticket-table category=unstarted columns=id,title,status,tags,assignee,updated sort=status desc=yes limit=10
+```
+
+### `::progress`
+
+A progress bar counting matching tickets in a `complete` status. Attributes:
+
+- `status`: `<s>` (a status name in the project, matched ignoring case)
+- `category`: `backlog|unstarted|started|complete`
+- `tag`: `<t>`
+- `assignee`: `<a>`
+
+```markdown
+::progress category=started tag=docs
+```
+
+## Nesting limits
+
+- Block quotes and list items nest up to 100 levels on one line; deeper prefixes show as text.
+- `:::` blocks nest up to 32 levels; deeper opens show as text.
+- Parentheses in a link destination nest up to 32 levels.
+
+## Checker rules
+
+`hacopa page check [<name> | --body -]` reports every problem with its 1-based line, rule and
+message:
+
+| Rule | Meaning |
+| --- | --- |
+| `unknown-block` | A `::: name` or `::name` block whose name is not one of the blocks above |
+| `stray-close` | A bare `:::` with no open block |
+| `unclosed-block` | A `:::` block still open at the end of the page |
+| `unclosed-fence` | A code fence still open at the end of the page |
+| `unclosed-html` | A raw HTML comment or block still open at the end of the page |
+| `too-deep` | Quotes/lists nested past 100 levels, or `:::` blocks nested past 32 levels |
+| `unknown-attribute` | A `key=value` attribute that the block does not accept |
+| `bad-value` | An attribute value that the block does not allow |
+| `misplaced-block` | A block or markdown inside a container that does not hold it, or outside its required parent |
+| `unknown-status` | A `status` attribute naming a status the project does not have |
+| `unknown-page` | A `[[Name]]` wiki link naming a page the project does not have |
+| `unknown-ticket` | A `[[#id]]` wiki link naming a ticket the project does not have |
+
+### Examples of mistakes
+
+Mistake (`unknown-block`):
+
+```markdown
+::plan Release
+```
+
+Mistake (`stray-close`):
+
+```markdown
+:::
+```
+
+Mistake (`unclosed-block`):
+
+```markdown
+::: callout
+Missing close.
+```
+
+Mistake (`unclosed-fence`):
+
+~~~markdown
+```ts
+const x = 1;
+~~~
+
+Mistake (`unclosed-html`):
+
+```markdown
+<!-- unclosed comment
+```
+
+Mistake (`too-deep`):
+
+```markdown
+> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > deep
+```
+
+Mistake (`unknown-attribute`):
+
+```markdown
+::: callout size=big Title
+:::
+```
+
+Mistake (`bad-value`):
+
+```markdown
+::: callout tone=loud
+:::
+```
+
+Mistake (`misplaced-block`):
+
+```markdown
+::: tab Outside
+:::
+```
+
+Mistake (`unknown-status`):
+
+```markdown
+::ticket-list status="No such status"
+```
+
+Mistake (`unknown-page`):
+
+```markdown
+See [[No such page]].
+```
+
+Mistake (`unknown-ticket`):
+
+```markdown
+See [[#9999]].
+```

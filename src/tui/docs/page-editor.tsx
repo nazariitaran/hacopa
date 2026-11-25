@@ -1,5 +1,6 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRef, useState } from "react";
+import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
@@ -95,7 +96,13 @@ function PageEditor(props: {
     if ("saved" in result) {
       const { saved } = result;
       record.current = { etag: saved.etag, body: saved.body };
-      app.actions.showNotice(savedNotice(saved.name, pageProblems(text)));
+      const project = app.getState().project;
+      app.actions.showNotice(
+        savedNotice(
+          saved.name,
+          pageProblems(text, project === null ? undefined : pageCheckProject(project)),
+        ),
+      );
       return;
     }
     const answer = await ask(app, {

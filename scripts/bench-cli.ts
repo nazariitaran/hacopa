@@ -4,6 +4,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPage } from "../src/service/pages.ts";
+import { openProject } from "../src/service/projects.ts";
+import { benchPage } from "../tests/fixtures/markdown/bench-page.ts";
 import { buildTicketFixture } from "../tests/fixtures/tickets.ts";
 import { median } from "../tests/tui/pty.ts";
 
@@ -17,10 +20,13 @@ if (!/^[1-9][0-9]*$/.test(roundsArgument)) {
 }
 const ROUNDS = Number(roundsArgument);
 const TICKETS = 4000;
+const BENCH_PAGE_NAME = "Bench";
+const BENCH_PAGE_BYTES = 10_000;
 
 interface Program {
   readonly name: string;
   readonly argv: readonly string[];
+  readonly allowedExits?: readonly number[];
 }
 
 interface Budget {
@@ -65,7 +71,9 @@ for (const [key, value] of Object.entries(process.env)) {
 }
 env.HACOPA_HOME = home;
 
-async function run(program: Program): Promise<{ ms: number; stdout: Uint8Array }> {
+async function run(
+  program: Program,
+): Promise<{ ms: number; stdout: Uint8Array; stderr: Uint8Array; exitCode: number }> {
   if (stopping !== undefined) await stopping;
   const start = performance.now();
   const child = Bun.spawn([...program.argv], {
@@ -78,14 +86,17 @@ async function run(program: Program): Promise<{ ms: number; stdout: Uint8Array }
   running = child;
   const [stdout, stderr, exitCode] = await Promise.all([
     child.stdout.bytes(),
-    child.stderr.text(),
+    child.stderr.bytes(),
     child.exited,
   ]);
   running = undefined;
   if (stopping !== undefined) await stopping;
   const ms = performance.now() - start;
-  if (exitCode !== 0) throw new Error(`${program.name} exited ${exitCode}: ${stderr}`);
-  return { ms, stdout };
+  const allowed = program.allowedExits ?? [0];
+  if (!allowed.includes(exitCode)) {
+    throw new Error(`${program.name} exited ${exitCode}: ${new TextDecoder().decode(stderr)}`);
+  }
+  return { ms, stdout, stderr, exitCode };
 }
 
 function shuffled<T>(items: readonly T[]): T[] {
@@ -147,38 +158,100 @@ let failed: Budget[] = [];
 const started = performance.now();
 try {
   const fixture = await buildTicketFixture({ home, tickets: TICKETS, dependencies: TICKETS / 2 });
-  const empty = { name: "empty script", argv: [process.execPath, "scripts/bench-cli/empty.ts"] };
-  const bare = {
+  const pageBody = benchPage(BENCH_PAGE_BYTES);
+  const project = await openProject(
+    { id: fixture.id, name: fixture.name, folders: [] },
+    fixture.env,
+  );
+  try {
+    await createPage(project, { name: BENCH_PAGE_NAME, body: pageBody });
+  } finally {
+    await project.close();
+  }
+
+  const empty: Program = {
+    name: "empty script",
+    argv: [process.execPath, "scripts/bench-cli/empty.ts"],
+  };
+  const bare: Program = {
     name: "bare list",
     argv: [process.execPath, "scripts/bench-cli/list-tickets.ts", fixture.databasePath],
   };
-  const version = {
+  const bareCheck: Program = {
+    name: "bare page check",
+    argv: [
+      process.execPath,
+      "scripts/bench-cli/check-page.ts",
+      fixture.databasePath,
+      BENCH_PAGE_NAME,
+    ],
+    allowedExits: [0, 1],
+  };
+  const version: Program = {
     name: "hacopa --version",
     argv: [process.execPath, "src/main.ts", "--version"],
   };
-  const list = {
+  const list: Program = {
     name: "hacopa ticket list --json",
     argv: [process.execPath, "src/main.ts", "ticket", "list", "--json", "--project", fixture.name],
+  };
+  const pageShow: Program = {
+    name: "hacopa page show --json",
+    argv: [
+      process.execPath,
+      "src/main.ts",
+      "page",
+      "show",
+      BENCH_PAGE_NAME,
+      "--json",
+      "--project",
+      fixture.name,
+    ],
+  };
+  const pageCheck: Program = {
+    name: "hacopa page check --json",
+    argv: [
+      process.execPath,
+      "src/main.ts",
+      "page",
+      "check",
+      BENCH_PAGE_NAME,
+      "--json",
+      "--project",
+      fixture.name,
+    ],
+    allowedExits: [0, 1],
   };
   const budgets: Budget[] = [
     { program: version, baseline: empty, budgetMs: 10 },
     { program: list, baseline: bare, budgetMs: 20 },
+    { program: pageCheck, baseline: bareCheck, budgetMs: 20 },
+    { program: pageCheck, baseline: pageShow, budgetMs: 6 },
   ];
 
-  // The baseline must print what hacopa prints, so the gap is hacopa's own cost.
+  // The baselines must print what hacopa prints, so each gap is hacopa's own cost.
   const [bareOut, listOut] = [(await run(bare)).stdout, (await run(list)).stdout];
   if (Buffer.compare(bareOut, listOut) !== 0) {
     throw new Error("the bare list does not print the same bytes as hacopa ticket list --json");
   }
+  const [bareCheckRes, pageCheckRes] = [await run(bareCheck), await run(pageCheck)];
+  if (
+    bareCheckRes.exitCode !== pageCheckRes.exitCode ||
+    Buffer.compare(bareCheckRes.stdout, pageCheckRes.stdout) !== 0 ||
+    Buffer.compare(bareCheckRes.stderr, pageCheckRes.stderr) !== 0
+  ) {
+    throw new Error("the bare page check does not match hacopa page check --json");
+  }
 
   console.log(
     `CLI startup: bun ${Bun.version}, ${process.platform} ${process.arch}, ${TICKETS} tickets ` +
-      `(${listOut.length} bytes of JSON, the same from both lists), ${ROUNDS} interleaved rounds`,
+      `(${listOut.length} bytes of JSON, the same from both lists), ` +
+      `${pageBody.length}-byte bench page, ${ROUNDS} interleaved rounds`,
   );
   console.log(
     "A missed budget is measured again with its pair alone; it fails only if both runs miss.",
   );
-  const stats = await measure([empty, bare, version, list]);
+  const stats = await measure([empty, bare, bareCheck, version, list, pageShow, pageCheck]);
   printStats(stats);
   const missed = printGaps(budgets, stats);
   for (const budget of missed) {

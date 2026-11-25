@@ -265,8 +265,8 @@ the keys; this file holds the mechanics behind them.
   nothing. With none the rename adds no notice; when the count fails the rename stays written and
   the failure is the notice, unless the rename was refused.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
-  `src/tui/state/doc-editor.ts`, the one call the page checker replaces: the parser's problems, then
-  what `checkBlocks()` finds against the block specs.
+  `src/tui/state/doc-editor.ts`, backed by `checkPage()`: the parser's problems, what the block
+  specs refuse, unknown statuses on ticket blocks, and links to no page or no ticket.
 
 ## The reader
 

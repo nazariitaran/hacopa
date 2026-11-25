@@ -926,7 +926,7 @@ describe("the board in help and the palette", () => {
       expect(rows.filter((row) => /Card|Column|Page (up|down)|First card/.test(row))).toEqual([]);
       for (let n = 0; n < query.length; n++) await press("BACKSPACE");
     }
-    const all = boxRows(setup.captureCharFrame(), "Commands");
-    expect(all.some((row) => row.includes("Open ticket"))).toBe(true);
+    const open = boxRows(await step(setup, () => setup.mockInput.typeText("open")), "Commands");
+    expect(open.some((row) => row.includes("Open ticket"))).toBe(true);
   });
 });

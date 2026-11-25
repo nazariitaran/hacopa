@@ -54,6 +54,11 @@ function makeCall(
       if (value === undefined) throw new Error(`"${command.name}" has no argument "${name}"`);
       return value;
     },
+    optionalArg(name) {
+      const index = command.args?.findIndex((arg) => arg.name === name) ?? -1;
+      if (index === -1) throw new Error(`"${command.name}" has no argument "${name}"`);
+      return line.args[index];
+    },
     string: (name) => {
       const value = flag(name, "string");
       return typeof value === "string" ? value : undefined;

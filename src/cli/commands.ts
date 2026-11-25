@@ -342,6 +342,33 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./pages.ts")).pageDelete(call),
   },
   {
+    name: "page check",
+    summary: "check a page, a body on stdin, or every page of the project",
+    needsProject: true,
+    args: [
+      {
+        name: "name",
+        summary: "the page's name; omit to check every page",
+        optional: true,
+      },
+    ],
+    flags: [
+      {
+        name: "body",
+        kind: "string",
+        summary: "a body to check without saving",
+        body: true,
+      },
+    ],
+    check: async (line) => (await import("./page-check.ts")).checkPageCheck(line),
+    run: async (call) => (await import("./page-check.ts")).pageCheck(call),
+  },
+  {
+    name: "syntax",
+    summary: "print the page markdown and block syntax reference",
+    run: async () => (await import("./syntax.ts")).syntax(),
+  },
+  {
     name: "folder list",
     summary: "list the folders in tree order, with how many pages are directly in each",
     needsProject: true,

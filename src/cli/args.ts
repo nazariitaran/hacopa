@@ -141,7 +141,7 @@ export function checkComplete(line: ParsedLine): CommandSpec {
     throw usageError(`unexpected argument "${extra}"`, path, { argument: extra });
   }
   const missing = specs[line.args.length];
-  if (missing !== undefined) {
+  if (missing !== undefined && !missing.optional) {
     throw usageError(`missing argument <${missing.name}>`, path, { argument: missing.name });
   }
   for (const flag of command.flags ?? []) {
