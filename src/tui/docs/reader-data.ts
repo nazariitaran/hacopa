@@ -8,7 +8,7 @@ declare module "../widgets/markdown/runs.ts" {
   interface ReaderData {
     /** The app state, read when a stop acts, never from the layout's closure. */
     readonly app: AppStore;
-    /** The project the page was laid out from: its handle, tickets, statuses and pages. */
+    /** The project the page was laid out from: its handle, tickets, statuses, milestones and pages. */
     readonly project: ProjectState;
     readonly pageId: number;
     /** The body and etag the state holds now. */

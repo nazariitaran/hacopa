@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
+import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { mountPerTest } from "../render.ts";
@@ -10,25 +11,41 @@ import { mountDocs, pageNamed } from "./helpers.tsx";
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-async function projectWithTicketsAndPages(pages: readonly { name: string; body: string }[]) {
+/**
+ * Five tickets and the pages. With `milestones`, "Release 1" comes before "Beta" in the milestones'
+ * order, against their names' order: Beta task and Epsilon are in Release 1, Alpha and Gamma in
+ * Beta, and Delta in none.
+ */
+async function projectWithTicketsAndPages(
+  pages: readonly { name: string; body: string }[],
+  milestones = false,
+) {
   return loadedApp(0, async (handle) => {
+    if (milestones) {
+      await createMilestone(handle, "Release 1");
+      await createMilestone(handle, "Beta");
+    }
+    const inMilestone = (name: string) => (milestones ? { milestone: name } : {});
     await createTicket(handle, {
       title: "Alpha task",
       status: "To do",
       tags: ["docs", "tui"],
       assignee: "Ada",
+      ...inMilestone("Beta"),
     });
     await createTicket(handle, {
       title: "Beta task",
       status: "Done",
       tags: ["cli"],
       assignee: "Grace",
+      ...inMilestone("Release 1"),
     });
     await createTicket(handle, {
       title: "Gamma task",
       status: "To do",
       tags: ["docs"],
       assignee: "Ada",
+      ...inMilestone("Beta"),
     });
     await createTicket(handle, {
       title: "Delta task",
@@ -41,6 +58,7 @@ async function projectWithTicketsAndPages(pages: readonly { name: string; body: 
       status: "Backlog",
       tags: ["docs"],
       assignee: null,
+      ...inMilestone("Release 1"),
     });
     for (const page of pages) {
       await createPage(handle, { name: page.name, folder: "", body: page.body });
@@ -185,5 +203,73 @@ describe("ticket blocks in the Docs reader", () => {
     await runElsewhere(loaded, ["ticket", "update", "1", "--status", "Done"]);
     const after = await docs.refresh();
     expect(after).toContain("2 of 5 done");
+  });
+
+  test("each block filtered by milestone matches hacopa ticket list --milestone, and the table sorts by milestone order", async () => {
+    const loaded = await projectWithTicketsAndPages(
+      [
+        { name: "Milestone list", body: "::ticket-list milestone=beta" },
+        {
+          name: "Milestone table",
+          body: '::ticket-table milestone="release 1" columns=id,title,milestone',
+        },
+        { name: "Milestone progress", body: '::progress milestone="Release 1"' },
+        {
+          name: "Milestone sort",
+          body: "::ticket-table columns=id,title,milestone sort=milestone",
+        },
+      ],
+      true,
+    );
+    const { app } = loaded;
+    const docs = await mountDocs(mount, loaded, { width: 110, height: 30 });
+    const show = async (name: string) => {
+      const page = pageNamed(app, name);
+      app.actions.selectDoc({ kind: "page", id: page.id });
+      await until(docs.setup, () => app.getState().project?.bodies.has(page.id) === true);
+      return until(docs.setup, () => docs.setup.captureCharFrame().includes(name));
+    };
+    const cliIds = async (milestone: string) =>
+      ((await cliJson(loaded, ["ticket", "list", "--milestone", milestone])) as TicketRecord[]).map(
+        (ticket) => ticket.id,
+      );
+    const rowOrder = (frame: string) =>
+      [...frame.matchAll(/(Alpha|Beta|Gamma|Delta|Epsilon) task +(Release 1|Beta)?/g)].map(
+        (match) => `${match[1]}:${match[2] ?? ""}`,
+      );
+
+    const list = await show("Milestone list");
+    expect(listedIds(list)).toEqual(await cliIds("beta"));
+    expect(listedIds(list)).toEqual([1, 3]);
+
+    const table = await show("Milestone table");
+    expect(table).toContain("Milestone");
+    expect(rowOrder(table)).toEqual(["Beta:Release 1", "Epsilon:Release 1"]);
+    expect(
+      [...table.matchAll(/^.*?(\d+) (?:Beta|Epsilon) task/gm)].map((match) => Number(match[1])),
+    ).toEqual(await cliIds("release 1"));
+
+    const progress = await show("Milestone progress");
+    expect(progress).toContain("1 of 2 done");
+
+    // Release 1 before Beta, as the milestones are ordered, then the ticket in none.
+    const sorted = await show("Milestone sort");
+    expect(sorted).toContain("Milestone ↑");
+    expect(rowOrder(sorted)).toEqual([
+      "Beta:Release 1",
+      "Epsilon:Release 1",
+      "Alpha:Beta",
+      "Gamma:Beta",
+      "Delta:",
+    ]);
+    await docs.tab();
+    const reversed = await docs.press("O", { shift: true });
+    expect(rowOrder(reversed)).toEqual([
+      "Alpha:Beta",
+      "Gamma:Beta",
+      "Beta:Release 1",
+      "Epsilon:Release 1",
+      "Delta:",
+    ]);
   });
 });

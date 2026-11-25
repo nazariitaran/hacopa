@@ -77,7 +77,7 @@ function Detail(props: {
   active: ReactiveMatcher;
 }) {
   const { app, ticket, project, isTop, active } = props;
-  const { statuses, pages, tickets } = project;
+  const { statuses, milestones, pages, tickets } = project;
   const colours = useColours();
   const icons = useIcons();
   const page = useRef<BoxRenderable | null>(null);
@@ -103,8 +103,8 @@ function Detail(props: {
   const [entry, setEntry] = useState<Step | undefined>(undefined);
   const data = useDescriptionData(app, project);
   const check = useMemo(
-    () => pageCheckProject({ statuses, pages, tickets }),
-    [statuses, pages, tickets],
+    () => pageCheckProject({ statuses, milestones, pages, tickets }),
+    [statuses, milestones, pages, tickets],
   );
   const countProblems = useCallback(
     (parsed: ParsedPage) => problemsOf(parsed, check).length,

@@ -9,6 +9,7 @@ import { parsePage } from "../../../src/core/markdown/segments.ts";
 
 const PROJECT = pageCheckProject({
   statuses: ["Backlog", "To do", "In progress", "Done"],
+  milestones: ["Beta", "Release 1"],
   pages: ["Setup", "Release plan"],
   tickets: [1, 12],
 });
@@ -72,6 +73,11 @@ describe("checkPage()", () => {
         line: 2,
         good: '\n::ticket-list status="in progress"\n',
       },
+      "unknown-milestone": {
+        bad: '\n\n::ticket-table milestone="No such"\n',
+        line: 3,
+        good: '\n\n::ticket-table milestone="release 1"\n',
+      },
       "unknown-page": {
         bad: "Line 1\n\nSee [[Missing]] here.\n",
         line: 3,
@@ -91,16 +97,18 @@ describe("checkPage()", () => {
     }
   });
 
-  test("order is parser problems, block spec problems, unknown statuses, then broken links", () => {
+  test("order is parser problems, block spec problems, unknown statuses, unknown milestones, then broken links", () => {
     const source = [
       "See [[Missing]] and [[#99]].",
+      '::progress milestone="Gone"',
       '::ticket-list status="Ghost" bogus=1',
       "::nope",
     ].join("\n");
     expect(rulesOf(source)).toEqual([
-      { line: 3, rule: "unknown-block" },
-      { line: 2, rule: "unknown-attribute" },
-      { line: 2, rule: "unknown-status" },
+      { line: 4, rule: "unknown-block" },
+      { line: 3, rule: "unknown-attribute" },
+      { line: 3, rule: "unknown-status" },
+      { line: 2, rule: "unknown-milestone" },
       { line: 1, rule: "unknown-page" },
       { line: 1, rule: "unknown-ticket" },
     ]);
@@ -109,6 +117,7 @@ describe("checkPage()", () => {
   test("pageReferences reports only what the page actually references", () => {
     expect(pageReferences(parsePage("# Plain\n\nNothing here.\n"))).toEqual({
       hasStatus: false,
+      hasMilestone: false,
       hasPageLink: false,
       ticketIds: new Set(),
     });
@@ -118,9 +127,31 @@ describe("checkPage()", () => {
       ),
     ).toEqual({
       hasStatus: true,
+      hasMilestone: false,
       hasPageLink: true,
       ticketIds: new Set([12]),
     });
+    expect(pageReferences(parsePage("::ticket-list milestone=Beta\n")).hasMilestone).toBe(true);
+  });
+
+  test("a milestone matches ignoring case on every ticket block, and is unchecked without the list", () => {
+    const source = [
+      "::ticket-list milestone=beta",
+      "::ticket-table milestone=BETA",
+      "::progress milestone=Beta",
+      "::ticket-list milestone=Gamma",
+      "::ticket-table milestone=Gamma",
+      "::progress milestone=Gamma",
+    ].join("\n");
+    expect(rulesOf(source)).toEqual([
+      { line: 4, rule: "unknown-milestone" },
+      { line: 5, rule: "unknown-milestone" },
+      { line: 6, rule: "unknown-milestone" },
+    ]);
+    expect(checkPage(parsePage(source), pageCheckProject({ statuses: [] }))).toEqual([]);
+    expect(checkPage(parsePage(source), PROJECT)[0]?.message).toBe(
+      'milestone "Gamma" does not exist',
+    );
   });
 
   test("broken wiki links in multi-line paragraphs, hard breaks, raw HTML and list items report their exact line", () => {

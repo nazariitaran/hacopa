@@ -36,11 +36,11 @@ const EVERY_BLOCK = [
   "::: callout tone=danger Careful",
   ":::",
   "",
-  '::ticket-list status="To do" category=unstarted tag=docs assignee="Ada L" limit=5',
+  '::ticket-list status="To do" category=unstarted tag=docs assignee="Ada L" milestone=Beta limit=5',
   "",
-  "::ticket-table columns=id,title,status,tags,assignee,updated sort=status desc=yes limit=10",
+  "::ticket-table milestone=Beta columns=id,title,status,milestone,tags,assignee,updated sort=milestone desc=yes limit=10",
   "",
-  "::progress category=started tag=tui",
+  '::progress category=started tag=tui milestone="Release 1"',
 ].join("\n");
 
 describe("the block specs' check", () => {

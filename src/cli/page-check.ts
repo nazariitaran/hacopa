@@ -55,6 +55,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   }));
 
   let needStatuses = false;
+  let needMilestones = false;
   let needPages = false;
   const ticketIds = new Set<number>();
   for (const entry of parsed) {
@@ -63,12 +64,16 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     if (!hasWiki && !hasBlock) continue;
     const refs = pageReferences(entry.page, hasWiki);
     if (refs.hasStatus) needStatuses = true;
+    if (refs.hasMilestone) needMilestones = true;
     if (refs.hasPageLink) needPages = true;
     for (const id of refs.ticketIds) ticketIds.add(id);
   }
 
   const statuses = needStatuses
     ? await (await import("../service/statuses.ts")).listStatuses(project)
+    : undefined;
+  const milestones = needMilestones
+    ? await (await import("../service/milestones.ts")).listMilestones(project)
     : undefined;
   const pages = needPages ? (allPageNames ?? (await listPages(project))) : undefined;
   let tickets: readonly (number | { readonly id: number })[] | undefined;
@@ -92,6 +97,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
 
   const index = pageCheckProject({
     ...(statuses === undefined ? {} : { statuses }),
+    ...(milestones === undefined ? {} : { milestones }),
     ...(pages === undefined ? {} : { pages }),
     ...(tickets === undefined ? {} : { tickets }),
   });

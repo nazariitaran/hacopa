@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { blocksOf, parsePage } from "../../../src/core/markdown/segments.ts";
 import SYNTAX_REFERENCE from "../../../src/core/markdown/syntax.md" with { type: "text" };
+import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { mountPerTest } from "../render.ts";
@@ -35,12 +36,14 @@ describe("syntax reference and page checker in the TUI", () => {
   test("a page holding every block of syntax.md draws in the reader with no problem", async () => {
     const body = everyReferenceBlock();
     const loaded = await loadedApp(0, async (handle) => {
+      await createMilestone(handle, "Beta");
       for (let i = 1; i <= 12; i++) {
         await createTicket(handle, {
           title: `Ticket ${i}`,
           status: i % 2 === 0 ? "In progress" : "To do",
           tags: ["cli", "docs"],
           assignee: "Ada L",
+          milestone: "Beta",
         });
       }
       await createPage(handle, { name: "Setup", folder: "", body: "# Setup\n" });
@@ -81,32 +84,28 @@ describe("syntax reference and page checker in the TUI", () => {
     await until(setup, () => app.getState().screens.at(-1)?.kind === "docs");
   });
 
-  test("reader and ticket detail count project-aware problems (unknown status and broken links)", async () => {
+  test("reader and ticket detail count project-aware problems (unknown status, unknown milestone and broken links)", async () => {
+    const body =
+      "See [[No page]] and [[#999]].\n\n::ticket-list status=Ghost\n\n::progress milestone=Gone\n\n::ticket-table milestone=beta\n";
     const loaded = await loadedApp(0, async (handle) => {
-      await createTicket(handle, {
-        title: "Check description",
-        description: "See [[No page]] and [[#999]].\n\n::ticket-list status=Ghost\n",
-      });
-      await createPage(handle, {
-        name: "Broken",
-        folder: "",
-        body: "See [[No page]] and [[#999]].\n\n::ticket-list status=Ghost\n",
-      });
+      await createMilestone(handle, "Beta");
+      await createTicket(handle, { title: "Check description", description: body });
+      await createPage(handle, { name: "Broken", folder: "", body });
     });
 
-    // Docs reader counts all 3 project-aware problems.
+    // Docs reader counts all 4 project-aware problems.
     const { setup } = await mountDocs(mount, loaded, { width: 90, height: 24 });
-    const docsFrame = await until(setup, () => setup.captureCharFrame().includes("3 problems"));
-    expect(docsFrame).toContain("3 problems");
+    const docsFrame = await until(setup, () => setup.captureCharFrame().includes("4 problems"));
+    expect(docsFrame).toContain("4 problems");
 
-    // Ticket detail counts all 3 project-aware problems in the description.
+    // Ticket detail counts all 4 project-aware problems in the description.
     loaded.app.actions.pushTicket(1);
     const detailFrame = await until(
       setup,
       () =>
         setup.captureCharFrame().includes("Check description") &&
-        setup.captureCharFrame().includes("3 problems"),
+        setup.captureCharFrame().includes("4 problems"),
     );
-    expect(detailFrame).toContain("3 problems");
+    expect(detailFrame).toContain("4 problems");
   });
 });

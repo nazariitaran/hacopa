@@ -285,7 +285,8 @@ the keys; this file holds the mechanics behind them.
   the failure is the notice, unless the rename was refused.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
   `src/tui/state/doc-editor.ts`, backed by `checkPage()`: the parser's problems, what the block
-  specs refuse, unknown statuses on ticket blocks, and links to no page or no ticket.
+  specs refuse, unknown statuses and milestones on ticket blocks, and links to no page or no
+  ticket.
 - The open-thread counts and the threads of the pages on show are read with the bodies: on open,
   when a page is shown, after every docs or thread write and on `refresh()`. A thread write that
   finds its thread gone drops it from the state. `pushDoc(id, { threadId })` opens a `doc` screen
@@ -350,9 +351,9 @@ the keys; this file holds the mechanics behind them.
   writes nothing and reads the page again.
 - `context.data` is the page's `ReaderData`: on the Docs page and the `doc` screen, `PageView` gives
   it from `usePageData()` (`src/tui/docs/reader-data.ts`): the app store, the project the page was
-  laid out from (its handle, tickets, statuses and pages), the page's id, `body()` with the body and
-  etag the state holds now, and `save(body)`, which writes through the service against that etag
-  and puts the saved body in the state. It is a new object only when the state's project is, so a
+  laid out from (its handle, tickets, statuses, milestones and pages), the page's id, `body()` with
+  the body and etag the state holds now, and `save(body)`, which writes through the service against
+  that etag and puts the saved body in the state. It is a new object only when the state's project is, so a
   write or a refresh lays the page out again. A stop's action reads the state when it runs, never a
   value from the layout. A block that needs something more adds its field to `ReaderData` by
   declaration merging, in its own file, and to `usePageData()`.

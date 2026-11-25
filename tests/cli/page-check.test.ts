@@ -18,6 +18,7 @@ import {
 async function projectWithFixture(): Promise<Place> {
   const place = await newProject();
   ok(await run(["ticket", "create", "--title", "Release", "--json"], place));
+  ok(await run(["milestone", "create", "Beta", "--json"], place));
   ok(await run(["page", "create", "Setup", "--body", "-", "--json"], place, "# Setup\n\nReady.\n"));
   return place;
 }
@@ -55,6 +56,11 @@ describe("hacopa page check", () => {
         bad: '\n::ticket-list status="Missing"\n',
         line: 2,
         good: '\n::ticket-list status="To do"\n',
+      },
+      "unknown-milestone": {
+        bad: "\n::progress milestone=Gamma\n",
+        line: 2,
+        good: "\n::progress milestone=beta\n",
       },
       "unknown-page": {
         bad: "Line 1\n\nSee [[Missing]].\n",

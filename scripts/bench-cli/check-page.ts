@@ -28,6 +28,9 @@ const refs = pageReferences(parsed, raw.includes("[["));
 const statuses = refs.hasStatus
   ? db.query<{ name: string }, []>("SELECT name FROM status").all()
   : undefined;
+const milestones = refs.hasMilestone
+  ? db.query<{ name: string }, []>("SELECT name FROM milestone").all()
+  : undefined;
 const pages = refs.hasPageLink ? rows : undefined;
 let tickets: number[] | undefined;
 if (refs.ticketIds.size > 0) {
@@ -41,6 +44,7 @@ db.close();
 
 const index = pageCheckProject({
   ...(statuses === undefined ? {} : { statuses }),
+  ...(milestones === undefined ? {} : { milestones }),
   ...(pages === undefined ? {} : { pages }),
   ...(tickets === undefined ? {} : { tickets }),
 });

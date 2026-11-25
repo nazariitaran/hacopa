@@ -1,6 +1,7 @@
 // The ticket blocks: ticket-list, ticket-table and progress. Pure: no OpenTUI or React.
 import { STATUS_ICONS } from "../../../core/icons.ts";
 import { TICKET_TABLE_COLUMNS } from "../../../core/markdown/block-specs.ts";
+import type { MilestoneRecord } from "../../../core/milestone.ts";
 import { sanitize } from "../../../core/sanitize.ts";
 import type { StatusRecord } from "../../../core/status.ts";
 import { STATUS_TOKENS } from "../../../core/themes/tokens.ts";
@@ -39,6 +40,7 @@ const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 const POSITIVE_INT = /^[1-9][0-9]*$/;
 const UPDATED_WIDTH = 16;
 const MOST_ASSIGNEE_WIDTH = 16;
+const MOST_MILESTONE_WIDTH = 16;
 const MAX_BAR_WIDTH = 24;
 const GAP = 1;
 const GAP_RUN: Run = { text: " ", style: TEXT };
@@ -64,11 +66,18 @@ function oneLine(text: string): string {
 }
 
 function filterFromAttrs(attrs: Record<string, string>): TicketFilter {
-  const filter: { status?: string; category?: string; tag?: string; assignee?: string } = {};
+  const filter: {
+    status?: string;
+    category?: string;
+    tag?: string;
+    assignee?: string;
+    milestone?: string;
+  } = {};
   if (attrs.status !== undefined) filter.status = attrs.status;
   if (attrs.category !== undefined) filter.category = attrs.category;
   if (attrs.tag !== undefined) filter.tag = attrs.tag;
   if (attrs.assignee !== undefined) filter.assignee = attrs.assignee;
+  if (attrs.milestone !== undefined) filter.milestone = attrs.milestone;
   return filter;
 }
 
@@ -82,12 +91,17 @@ function limitFromAttrs(attrs: Record<string, string>): number | undefined {
 function matchedTickets(
   attrs: Record<string, string>,
   context: ViewContext,
-): { tickets: TicketRecord[]; statuses: readonly StatusRecord[] } {
+): {
+  tickets: TicketRecord[];
+  statuses: readonly StatusRecord[];
+  milestones: readonly MilestoneRecord[];
+} {
   const project = context.data.project;
-  if (project === undefined) return { tickets: [], statuses: [] };
+  if (project === undefined) return { tickets: [], statuses: [], milestones: [] };
   return {
     tickets: matchingTickets(project.tickets, filterFromAttrs(attrs)),
     statuses: project.statuses,
+    milestones: project.milestones,
   };
 }
 
@@ -163,6 +177,7 @@ const COLUMN_TITLES: { readonly [K in BlockColumn]: string } = {
   id: "#",
   title: "Title",
   status: "Status",
+  milestone: "Milestone",
   tags: "Tags",
   assignee: "Assignee",
   updated: "Updated",
@@ -227,6 +242,7 @@ function allocateWidths(
   columns: readonly BlockColumn[],
   tickets: readonly TicketRecord[],
   statuses: readonly StatusRecord[],
+  milestones: readonly MilestoneRecord[],
   totalWidth: number,
 ): { shown: BlockColumn[]; widths: number[] } {
   const maxCols = Math.max(1, Math.floor((totalWidth + GAP) / (1 + GAP)));
@@ -261,6 +277,19 @@ function allocateWidths(
     }
   }
 
+  let maxMilestone = 0;
+  if (shown.includes("milestone")) {
+    const names =
+      milestones.length > 0
+        ? milestones.map((milestone) => milestone.name)
+        : tickets.map((ticket) => ticket.milestone ?? "");
+    for (const name of names) {
+      if (maxMilestone >= MOST_MILESTONE_WIDTH) break;
+      const w = cells(oneLine(name));
+      if (w > maxMilestone) maxMilestone = w;
+    }
+  }
+
   const desired = shown.map((column) => {
     const header = COLUMN_TITLES[column].length + 2;
     switch (column) {
@@ -270,6 +299,8 @@ function allocateWidths(
         return 12;
       case "status":
         return Math.max(header, maxStatus);
+      case "milestone":
+        return Math.max(header, Math.min(maxMilestone, MOST_MILESTONE_WIDTH));
       case "tags":
         return 8;
       case "assignee":
@@ -316,17 +347,23 @@ function allocateWidths(
 
 const TICKET_TABLE: BlockView = {
   layout(node, context) {
-    const { tickets, statuses } = matchedTickets(node.attrs, context);
+    const { tickets, statuses, milestones } = matchedTickets(node.attrs, context);
     if (tickets.length === 0) return emptyLaid(context.width);
     const requested = columnsFromAttrs(node.attrs);
-    const { shown: columns, widths } = allocateWidths(requested, tickets, statuses, context.width);
+    const { shown: columns, widths } = allocateWidths(
+      requested,
+      tickets,
+      statuses,
+      milestones,
+      context.width,
+    );
     const tableWidth = widths.reduce((acc, w) => acc + w, 0) + GAP * (columns.length - 1);
 
     const sortKey = `${node.id}:sort`;
     const initial = initialSort(node.attrs);
     const currentSort = () => context.state.get<TicketTableSort | null>(sortKey, initial);
     const sort = currentSort();
-    const sorted = sortTickets(tickets, statuses, sort);
+    const sorted = sortTickets(tickets, statuses, sort, milestones);
     const limit = limitFromAttrs(node.attrs);
     const rows = limit !== undefined && sorted.length > limit ? sorted.slice(0, limit) : sorted;
 
@@ -393,6 +430,16 @@ const TICKET_TABLE: BlockView = {
             break;
           case "status":
             rowRuns.push(...statusCell(ticket));
+            break;
+          case "milestone":
+            rowRuns.push(
+              ...fitCell(
+                ticket.milestone === null ? "" : oneLine(ticket.milestone),
+                width,
+                "left",
+                TEXT,
+              ),
+            );
             break;
           case "tags":
             rowRuns.push(

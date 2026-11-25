@@ -9,7 +9,8 @@ export type PageProblem = PageCheckProblem;
 
 /**
  * A parsed page's problems from `checkPage()`: the parser's, the block specs', unknown statuses
- * and broken links, which the reader's line above the page and the save notice count.
+ * and milestones, and broken links, which the reader's line above the page and the save notice
+ * count.
  */
 export function problemsOf(page: ParsedPage, project?: PageCheckProject): readonly PageProblem[] {
   return checkPage(page, project);

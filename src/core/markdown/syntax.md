@@ -153,10 +153,11 @@ Attributes:
 - `category`: `backlog|unstarted|started|complete`
 - `tag`: `<t>`
 - `assignee`: `<a>`
+- `milestone`: `<m>` (a milestone name in the project, matched ignoring case)
 - `limit`: `<n>` (a positive whole number)
 
 ```markdown
-::ticket-list status="In progress" category=started tag=cli assignee="Ada L" limit=5
+::ticket-list status="In progress" category=started tag=cli assignee="Ada L" milestone=Beta limit=5
 ```
 
 ### `::ticket-table`
@@ -168,13 +169,16 @@ A table of matching tickets. In the TUI, `o` cycles the sort column, `shift+o` r
 - `category`: `backlog|unstarted|started|complete`
 - `tag`: `<t>`
 - `assignee`: `<a>`
-- `columns`: `id,title,status,tags,assignee,updated` (comma-separated list of distinct column names)
-- `sort`: `<column>` (`id`, `title`, `status`, `tags`, `assignee` or `updated`)
+- `milestone`: `<m>` (a milestone name in the project, matched ignoring case)
+- `columns`: `id,title,status,milestone,tags,assignee,updated` (comma-separated list of distinct
+  column names)
+- `sort`: `<column>` (`id`, `title`, `status`, `milestone`, `tags`, `assignee` or `updated`;
+  `status` and `milestone` sort in the project's order, and a ticket with no milestone comes last)
 - `desc`: `yes|no`
 - `limit`: `<n>` (a positive whole number)
 
 ```markdown
-::ticket-table category=unstarted columns=id,title,status,tags,assignee,updated sort=status desc=yes limit=10
+::ticket-table category=unstarted columns=id,title,status,milestone,tags,assignee,updated sort=status desc=yes limit=10
 ```
 
 ### `::progress`
@@ -185,9 +189,10 @@ A progress bar counting matching tickets in a `complete` status. Attributes:
 - `category`: `backlog|unstarted|started|complete`
 - `tag`: `<t>`
 - `assignee`: `<a>`
+- `milestone`: `<m>` (a milestone name in the project, matched ignoring case)
 
 ```markdown
-::progress category=started tag=docs
+::progress category=started tag=docs milestone=Beta
 ```
 
 ## Nesting limits
@@ -213,6 +218,7 @@ message:
 | `bad-value` | An attribute value that the block does not allow |
 | `misplaced-block` | A block or markdown inside a container that does not hold it, or outside its required parent |
 | `unknown-status` | A `status` attribute naming a status the project does not have |
+| `unknown-milestone` | A `milestone` attribute naming a milestone the project does not have |
 | `unknown-page` | A `[[Name]]` wiki link naming a page the project does not have |
 | `unknown-ticket` | A `[[#id]]` wiki link naming a ticket the project does not have |
 
@@ -281,6 +287,12 @@ Mistake (`unknown-status`):
 
 ```markdown
 ::ticket-list status="No such status"
+```
+
+Mistake (`unknown-milestone`):
+
+```markdown
+::progress milestone="No such milestone"
 ```
 
 Mistake (`unknown-page`):

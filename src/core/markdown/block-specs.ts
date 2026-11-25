@@ -45,6 +45,7 @@ export const TICKET_TABLE_COLUMNS = [
   "id",
   "title",
   "status",
+  "milestone",
   "tags",
   "assignee",
   "updated",
@@ -63,6 +64,7 @@ const TICKET_FILTER_ATTRIBUTES: readonly AttributeSpec[] = [
   { name: "category", value: STATUS_CATEGORIES.join("|"), values: STATUS_CATEGORIES },
   { name: "tag", value: "<t>" },
   { name: "assignee", value: "<a>" },
+  { name: "milestone", value: "<m>" },
 ];
 
 const LIMIT_ATTRIBUTE: AttributeSpec = {

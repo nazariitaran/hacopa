@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
+import type { MilestoneRecord } from "../../../../src/core/milestone.ts";
 import type { StatusRecord } from "../../../../src/core/status.ts";
 import { matchingTickets, type TicketRecord } from "../../../../src/core/ticket.ts";
 import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
@@ -68,6 +69,7 @@ function dataFor(
   tickets: readonly TicketRecord[] = TICKETS,
   statuses: readonly StatusRecord[] = STATUSES,
   opened: number[] = [],
+  milestones: readonly MilestoneRecord[] = [],
 ): Partial<ReaderData> {
   return {
     project: {
@@ -80,7 +82,7 @@ function dataFor(
       settings: [],
       statuses,
       tickets,
-      milestones: [],
+      milestones,
       folders: [],
       pages: [],
       bodies: new Map(),
@@ -276,17 +278,21 @@ describe("::ticket-table", () => {
       ticket(1, "\x1b[31mRed\x1b[0m title", "\x1b]52;c;xx\x07To do", "unstarted", {
         tags: ["\x1b[32mdocs\x1b[0m"],
         assignee: "\x1b[33mada\x1b[0m",
+        milestone: "\x1b[34mBeta\x1b[0m",
       }),
     ];
-    const { lines } = textLines("::ticket-table columns=id,title,status,tags,assignee", 80, {
-      data: dataFor(hostile, []),
-    });
+    const { lines } = textLines(
+      "::ticket-table columns=id,title,status,milestone,tags,assignee",
+      80,
+      { data: dataFor(hostile, []) },
+    );
     const joined = lines.join("\n");
     expect(joined).not.toContain("\x1b");
     expect(joined).toContain("Red title");
     expect(joined).toContain("To do");
     expect(joined).toContain("docs");
     expect(joined).toContain("ada");
+    expect(joined).toContain("Beta");
   });
 
   test("omits act/click when openTicket is absent while keeping sort actions on tables", () => {
@@ -336,5 +342,72 @@ describe("::progress", () => {
   test("respects filters and says No tickets when none matches", () => {
     expect(textLines("::progress tag=docs", 60).lines[0]).toContain("1 of 3 done");
     expect(textLines("::progress tag=none", 60).lines).toEqual(["No tickets"]);
+  });
+});
+
+describe("by milestone", () => {
+  function milestone(id: number, name: string, position: number): MilestoneRecord {
+    return { id, name, date: null, position, tickets: 0, complete: 0 };
+  }
+
+  // "Release 1" comes before "Beta" in the project's order, against their names' order.
+  const MILESTONES = [milestone(7, "Release 1", 0), milestone(8, "Beta", 1)];
+  const IN_MILESTONES: readonly TicketRecord[] = [
+    ticket(3, "First in rank", "To do", "unstarted", { milestone: "Beta" }),
+    ticket(1, "Second in rank", "Done", "complete", { milestone: "Release 1" }),
+    ticket(4, "Third in rank", "In progress", "started"),
+    ticket(2, "Fourth in rank", "Done", "complete", { milestone: "Beta" }),
+    ticket(5, "Fifth in rank", "To do", "unstarted", { milestone: "Release 1" }),
+  ];
+  const data = () => dataFor(IN_MILESTONES, STATUSES, [], MILESTONES);
+  const rowIds = (source: string, state?: ViewState) =>
+    textLines(source, 80, { data: data(), ...(state === undefined ? {} : { state }) })
+      .lines.slice(2)
+      .map((line) => Number(line.trim().split(/\s+/)[0]));
+
+  test("ticket-list, ticket-table and progress keep the milestone's tickets, matched ignoring case", () => {
+    expect(textLines("::ticket-list milestone=beta", 80, { data: data() }).lines).toEqual([
+      "○ #3 First in rank",
+      "● #2 Fourth in rank",
+    ]);
+    expect(rowIds("::ticket-table columns=id,title milestone=BETA")).toEqual([3, 2]);
+    expect(textLines('::progress milestone="release 1"', 60, { data: data() }).lines[0]).toContain(
+      "1 of 2 done",
+    );
+    expect(textLines("::progress milestone=Beta", 60, { data: data() }).lines[0]).toContain(
+      "1 of 2 done",
+    );
+  });
+
+  test("a milestone no ticket has, or none in the project, says No tickets", () => {
+    for (const block of ["ticket-list", "ticket-table", "progress"]) {
+      expect(textLines(`::${block} milestone=Gamma`, 80, { data: data() }).lines).toEqual([
+        "No tickets",
+      ]);
+    }
+  });
+
+  test("the milestone column follows status by default, and is empty for a ticket in none", () => {
+    const { lines } = textLines("::ticket-table", 100, { data: data() });
+    const header = lines[0] ?? "";
+    expect(header.indexOf("Milestone")).toBeGreaterThan(header.indexOf("Status"));
+    expect(header.indexOf("Milestone")).toBeLessThan(header.indexOf("Tags"));
+    const cellOf = (line: string) => line.slice(header.indexOf("Milestone")).split("  ")[0];
+    expect(lines.slice(2).map(cellOf)).toEqual(["Beta", "Release 1", "", "Beta", "Release 1"]);
+  });
+
+  test("sorting by milestone follows the milestones' order with none last either way", () => {
+    expect(rowIds("::ticket-table columns=id,milestone sort=milestone")).toEqual([1, 5, 3, 2, 4]);
+    expect(rowIds("::ticket-table columns=id,milestone sort=milestone desc=yes")).toEqual([
+      3, 2, 1, 5, 4,
+    ]);
+
+    // sortNext steps from status to milestone, then tags.
+    const state = memoryState();
+    const source = "::ticket-table columns=id,status,milestone,tags sort=status";
+    textLines(source, 80, { data: data(), state }).laid.stops[0]?.actions.sortNext?.();
+    const header = textLines(source, 80, { data: data(), state }).lines[0];
+    expect(header).toContain("Milestone ↑");
+    expect(rowIds(source, state)).toEqual([1, 5, 3, 2, 4]);
   });
 });
