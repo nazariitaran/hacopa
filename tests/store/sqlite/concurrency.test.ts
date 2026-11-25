@@ -297,6 +297,41 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test(`${PROCESSES} processes create milestones and put tickets in them at once: no lost write`, async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const count = 25;
+      for (let n = 0; n < PROCESSES * count; n++) {
+        await store.createTicket({ title: `t${n}` }, Date.now());
+      }
+      const writers = Array.from({ length: PROCESSES }, (_, w) =>
+        start(["milestones", project.id, `w${w}`, String(count), String(w * count + 1)]),
+      );
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ready"),
+      );
+      for (const writer of writers) writer.send("go");
+      expect(await Promise.all(writers.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES).fill("ok"),
+      );
+      expect(await Promise.all(writers.map((w) => w.exited()))).toEqual(Array(PROCESSES).fill(0));
+
+      const total = PROCESSES * count;
+      const milestones = await store.listMilestones();
+      const expected = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `w${w} ${n}`),
+      );
+      expect(milestones.map((m) => m.name).sort()).toEqual([...expected].sort());
+      expect(milestones.map((m) => m.position)).toEqual(Array.from({ length: total }, (_, n) => n));
+      expect(milestones.every((m) => m.tickets === 1)).toBe(true);
+      const tickets = await store.listTickets();
+      expect(tickets.map((t) => t.milestone)).toEqual(expected);
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("two processes update one ticket with the same etag at once: one succeeds, one conflicts", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);

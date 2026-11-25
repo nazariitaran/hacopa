@@ -8,6 +8,12 @@ import type {
   TicketCommentDeletion,
 } from "../core/comment.ts";
 import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
+import type {
+  MilestoneDeletion,
+  MilestonePlace,
+  MilestoneRecord,
+  MilestoneRename,
+} from "../core/milestone.ts";
 import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
 import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
@@ -113,6 +119,31 @@ export interface Store {
    * is updated at `now`.
    */
   deleteTag(name: string, now: number): Promise<TagDeletion>;
+
+  // Milestones. A milestone is addressed by name, ignoring case, and looked up in the write's own
+  // transaction, as a status is. An addressed milestone that does not exist is `not-found`; one named
+  // as a value (a move target, a ticket's milestone, a filter) is `validation` with the rule
+  // `unknown-milestone`; a taken name is `name-taken`. Each record carries its ticket counts.
+
+  /** Every milestone, in order. */
+  listMilestones(): Promise<MilestoneRecord[]>;
+  getMilestone(name: string): Promise<MilestoneRecord>;
+  /** Adds a milestone at the end of the order. An empty or null date is none. */
+  createMilestone(name: string, date?: string | null): Promise<MilestoneRecord>;
+  /**
+   * Every ticket in the milestone gets a new etag and is updated at `now`. A new name equal to the
+   * current one changes nothing.
+   */
+  renameMilestone(name: string, newName: string, now: number): Promise<MilestoneRename>;
+  /** Sets the date, or clears it when it is empty or null. The tickets do not change. */
+  setMilestoneDate(name: string, date: string | null): Promise<MilestoneRecord>;
+  /** Places the milestone before or after `anchor`, and returns every milestone in the new order. */
+  moveMilestone(name: string, place: MilestonePlace, anchor: string): Promise<MilestoneRecord[]>;
+  /**
+   * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, and
+   * deletes it, in one transaction.
+   */
+  deleteMilestone(name: string, now: number): Promise<MilestoneDeletion>;
 
   // Folders and pages. A page is addressed by its id or by its name, ignoring case, and a folder by
   // its id or its path, each name ignoring case; the place a page or a folder goes to is a folder's

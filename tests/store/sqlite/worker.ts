@@ -23,6 +23,10 @@
 //   comments <project id> <name> <count> <page id> <thread id> <ticket id>
 //                                after "go": create <count> page threads, <count> replies on the
 //                                shared thread, and <count> comments on the ticket, reply "ok"
+//   milestones <project id> <name> <count> <first ticket id>
+//                                after "go": create the milestones "<name> <n>" for n below
+//                                <count>, each followed by putting ticket <first ticket id> + n in
+//                                it by its name in upper case, reply "ok"
 //
 // A failure replies "error <code> <message>".
 
@@ -37,6 +41,7 @@ import {
   replyToPageThread,
 } from "../../../src/service/comments.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
+import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage, getPage, writePageBody } from "../../../src/service/pages.ts";
 import {
   createTicket,
@@ -275,6 +280,23 @@ async function writeComments(
   reply("ok");
 }
 
+async function writeMilestones(
+  id: string,
+  name: string,
+  count: number,
+  firstTicket: number,
+): Promise<void> {
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  for (let n = 0; n < count; n++) {
+    await createMilestone(project, `${name} ${n}`);
+    await updateTicket(project, firstTicket + n, { milestone: `${name} ${n}`.toUpperCase() });
+  }
+  await project.close();
+  reply("ok");
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -294,6 +316,8 @@ try {
       Number(args[3] ?? 0),
       Number(args[4] ?? 0),
     );
+  } else if (role === "milestones") {
+    await writeMilestones(path, args[0] ?? "", Number(args[1] ?? 0), Number(args[2] ?? 0));
   } else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));

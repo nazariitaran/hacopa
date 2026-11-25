@@ -48,10 +48,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 ## Names
 
-- Names (projects, statuses, tags, pages, folders) and the assignee filter ignore case. Every such
-  match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags, pages and
-  folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so the `NOCASE`
-  unique indexes are a backstop, never the match.
+- Names (projects, statuses, tags, milestones, pages, folders) and the assignee filter ignore case.
+  Every such match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags,
+  pages and folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so the
+  `NOCASE` unique indexes are a backstop, never the match.
 - Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
   empty description or assignee is stored as NULL.
 
@@ -60,7 +60,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A write that changes a ticket's fields gives it a new etag (`newEtag` in `src/core/ticket.ts`) and
   sets `updated` to the write's time, or a millisecond after its last value when that is later, so it
   changes on every edit. That includes a status change made by removing the status, a tag rename or
-  delete, and the loss of a dependency when the ticket it named is deleted.
+  delete, a milestone rename or delete, and the loss of a dependency when the ticket it named is
+  deleted.
 - A ticket update checks the etag in the `UPDATE` itself (`WHERE id = ? AND etag = ?`): the etag the
   caller loaded when it passes one, else the one read in the transaction. No changed row is
   `conflict`.
@@ -82,6 +83,22 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   the ticket itself, an id that is no ticket and a cycle (`details.rule` `self-dependency`,
   `unknown-dependency`, `cycle`). A cycle's `details.path` is the shortest one, from the ticket along
   what each ticket depends on and back: `[2, 1, 2]`.
+
+## Milestones
+
+- A milestone is a row of `milestone` (`AUTOINCREMENT`, so a deleted id is never given again). Its
+  `position` is 0 to n - 1: a new one takes the next position, read in its write transaction, and a
+  move or a delete renumbers them all, as statuses are. Its date is `YYYY-MM-DD` text or NULL,
+  checked by `storedMilestoneDate` in `src/core/milestone.ts`; it orders nothing.
+- A ticket's milestone is `ticket.milestone_id`, NULL for none. A ticket write that names a
+  milestone, and a ticket list filtered by one, looks the name up in its own transaction; an unknown
+  name is `validation` with the rule `unknown-milestone`.
+- A ticket shows its milestone's name, so `renameMilestone` is an edit of every ticket in it (new
+  etag and `updated`), as `renameTag` is. `deleteMilestone` clears `milestone_id` on its tickets with
+  the same edit, in the same transaction, before it deletes the row; the foreign key has no cascade,
+  so a delete that skipped them fails. A date change or a move touches no ticket.
+- The `tickets` and `complete` counts are read with the milestones, through `progressOf` in `core`;
+  nothing stores them.
 
 ## Pages and folders
 

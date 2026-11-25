@@ -332,7 +332,7 @@ describe("the schema", () => {
       { id: 3, name: "In progress", category: "started", position: 2, is_fixed: 0, is_starting: 0 },
       { id: 4, name: "Done", category: "complete", position: 3, is_fixed: 0, is_starting: 0 },
     ]);
-    for (const table of ["ticket", "tag", "ticket_tag", "ticket_dependency"]) {
+    for (const table of ["ticket", "tag", "ticket_tag", "ticket_dependency", "milestone"]) {
       expect(count(db, table)).toEqual({ n: 0 });
     }
     db.close();
@@ -441,6 +441,45 @@ describe("the schema", () => {
       db.run("DELETE FROM ticket WHERE id = ?", [one]);
       expect(count(db, "ticket_tag")).toEqual({ n: 0 });
       expect(count(db, "ticket_dependency")).toEqual({ n: 0 });
+    });
+  });
+
+  function addMilestone(db: Database, name: string): number {
+    const row = db
+      .query<{ id: number }, [string]>(
+        "INSERT INTO milestone (name, position) VALUES (?, 0) RETURNING id",
+      )
+      .get(name);
+    if (row === null) throw new Error("no milestone id");
+    return row.id;
+  }
+
+  test("a milestone name is unique ignoring case, and a milestone has no date unless given one", async () => {
+    await withDatabase((db) => {
+      const id = addMilestone(db, "Alpha");
+      expect(() => addMilestone(db, "ALPHA")).toThrow("UNIQUE");
+      expect(db.query("SELECT date FROM milestone WHERE id = ?").get(id)).toEqual({ date: null });
+    });
+  });
+
+  test("a milestone that tickets are in cannot be deleted, and a ticket names an existing one", async () => {
+    await withDatabase((db) => {
+      const milestone = addMilestone(db, "Alpha");
+      const ticket = addTicket(db, statusId(db, "To do"), "a");
+      expect(db.query("SELECT milestone_id FROM ticket WHERE id = ?").get(ticket)).toEqual({
+        milestone_id: null,
+      });
+      db.run("UPDATE ticket SET milestone_id = ? WHERE id = ?", [milestone, ticket]);
+      expect(() => db.run("DELETE FROM milestone")).toThrow("FOREIGN KEY");
+      expect(() => db.run("UPDATE ticket SET milestone_id = 99")).toThrow("FOREIGN KEY");
+    });
+  });
+
+  test("milestone ids are never reused after a delete", async () => {
+    await withDatabase((db) => {
+      expect([addMilestone(db, "a"), addMilestone(db, "b")]).toEqual([1, 2]);
+      db.run("DELETE FROM milestone WHERE id = 2");
+      expect(addMilestone(db, "c")).toBe(3);
     });
   });
 

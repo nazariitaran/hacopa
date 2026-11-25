@@ -47,6 +47,7 @@ function ticket(
     category,
     tags: [],
     assignee: null,
+    milestone: null,
     dependsOn: [],
     created: "2026-11-20T10:00:00.000Z",
     updated: "2026-11-21T12:00:00.000Z",

@@ -18,6 +18,7 @@ function ticket(id: number, title: string, dependsOn: number[] = []): TicketReco
     category: "unstarted",
     tags: [],
     assignee: null,
+    milestone: null,
     dependsOn,
     created: "2026-11-23T10:00:00.000Z",
     updated: "2026-11-23T10:00:00.000Z",

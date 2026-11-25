@@ -9,6 +9,7 @@ interface TicketRow {
   status: string;
   category: string;
   assignee: string | null;
+  milestone: string | null;
   created: number;
   updated: number;
   etag: string;
@@ -52,8 +53,10 @@ for (const row of dependencyRows) {
 
 const tickets = db
   .query<TicketRow, []>(
-    `SELECT t.id, t.title, t.description, s.name AS status, s.category, t.assignee, t.created,
-     t.updated, t.etag FROM ticket t JOIN status s ON s.id = t.status_id ORDER BY t.rank`,
+    `SELECT t.id, t.title, t.description, s.name AS status, s.category, t.assignee,
+     m.name AS milestone, t.created, t.updated, t.etag FROM ticket t
+     JOIN status s ON s.id = t.status_id LEFT JOIN milestone m ON m.id = t.milestone_id
+     ORDER BY t.rank`,
   )
   .all()
   .map((row) => ({
@@ -64,6 +67,7 @@ const tickets = db
     category: row.category,
     tags: tags.get(row.id) ?? [],
     assignee: row.assignee,
+    milestone: row.milestone,
     dependsOn: dependsOn.get(row.id) ?? [],
     created: new Date(row.created).toISOString(),
     updated: new Date(row.updated).toISOString(),

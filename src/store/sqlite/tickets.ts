@@ -7,6 +7,7 @@ import {
   dependencySet,
 } from "../../core/dependencies.ts";
 import { HacopaError } from "../../core/errors.ts";
+import { namedMilestone } from "../../core/milestone.ts";
 import { compareNames, sameName } from "../../core/names.ts";
 import {
   evenRanks,
@@ -23,6 +24,7 @@ import {
   checkCategoryFilter,
   checkNewTicket,
   checkTicketChange,
+  givenMilestone,
   isEtag,
   isoTime,
   isTicketId,
@@ -41,6 +43,7 @@ import {
   ticketNotFound,
 } from "../../core/ticket.ts";
 import { deleteUnusedTags, writeTransaction } from "./database.ts";
+import { readMilestoneRows } from "./milestones.ts";
 import { readStatuses } from "./status-rows.ts";
 import { readTags } from "./tags.ts";
 
@@ -51,14 +54,15 @@ interface TicketRow {
   status: string;
   category: string;
   assignee: string | null;
+  milestone: string | null;
   created: number;
   updated: number;
   etag: string;
 }
 
 const SELECT_TICKETS = `SELECT t.id, t.title, t.description, s.name AS status, s.category,
-  t.assignee, t.created, t.updated, t.etag
-  FROM ticket t JOIN status s ON s.id = t.status_id`;
+  t.assignee, m.name AS milestone, t.created, t.updated, t.etag
+  FROM ticket t JOIN status s ON s.id = t.status_id LEFT JOIN milestone m ON m.id = t.milestone_id`;
 
 /** Groups `[ticket id, value]` rows by ticket. */
 function grouped<T>(rows: readonly { ticket_id: number; value: T }[]): Map<number, T[]> {
@@ -124,6 +128,7 @@ function toTicket(
     category: row.category,
     tags: tags.get(row.id) ?? [],
     assignee: row.assignee,
+    milestone: row.milestone,
     dependsOn: dependencies.get(row.id) ?? [],
     created: isoTime(row.created),
     updated: isoTime(row.updated),
@@ -197,6 +202,12 @@ function changedCheckedDependencies(
   return dependsOn;
 }
 
+/** The id of the milestone a ticket write names, looked up in its transaction, or null for none. */
+function milestoneId(db: Database, milestone: string | null | undefined): number | null {
+  const name = givenMilestone(milestone);
+  return name === null ? null : namedMilestone(readMilestoneRows(db), name).id;
+}
+
 function checkedId(id: number): number {
   if (!isTicketId(id)) throw ticketNotFound(id);
   return id;
@@ -219,19 +230,22 @@ export function createTicket(
         ? statuses.find((s) => s.isStarting)
         : namedStatus(statuses, ticket.status);
     if (status === undefined) throw new HacopaError("unexpected", "no status is the starting one");
+    const milestone = milestoneId(db, ticket.milestone);
     const last = db
       .query<{ rank: string | null }, []>("SELECT max(rank) AS rank FROM ticket")
       .get();
     const row = db
       .query<{ id: number }, SQLQueryBindings[]>(
-        `INSERT INTO ticket (title, description, status_id, assignee, rank, created, updated, etag)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        `INSERT INTO ticket
+           (title, description, status_id, assignee, milestone_id, rank, created, updated, etag)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
       .get(
         ticket.title,
         storedDescription(ticket.description),
         status.id,
         storedAssignee(ticket.assignee),
+        milestone,
         rankAfter(last?.rank ?? null),
         now,
         now,
@@ -254,6 +268,7 @@ export function listTickets(db: Database, filter: TicketFilter = {}): TicketReco
   // One read transaction, so the tickets and their tags come from the same moment.
   return db.transaction(() => {
     if (filter.status !== undefined) namedStatus(readStatuses(db), filter.status);
+    if (filter.milestone !== undefined) namedMilestone(readMilestoneRows(db), filter.milestone);
     const rows = db.query<TicketRow, []>(`${SELECT_TICKETS} ORDER BY t.rank`).all();
     const tags = tagsOf(db);
     const dependencies = dependenciesOf(db);
@@ -299,6 +314,10 @@ export function updateTicket(
     if (change.status !== undefined) {
       sets.push("status_id = ?");
       params.push(namedStatus(readStatuses(db), change.status).id);
+    }
+    if (change.milestone !== undefined) {
+      sets.push("milestone_id = ?");
+      params.push(milestoneId(db, change.milestone));
     }
     const expected = ifEtag ?? current.etag;
     const updated = db.run(

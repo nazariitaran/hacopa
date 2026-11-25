@@ -28,6 +28,7 @@ function ticket(id: number, title: string, category: TicketRecord["category"]): 
     category,
     tags: [],
     assignee: null,
+    milestone: null,
     dependsOn: [],
     created: "",
     updated: "",

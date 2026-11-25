@@ -20,6 +20,13 @@ import {
 } from "../../src/service/folders.ts";
 import type { ProjectHandle } from "../../src/service/handle.ts";
 import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+  moveMilestone,
+  renameMilestone,
+} from "../../src/service/milestones.ts";
+import {
   createPage,
   deletePage,
   movePage,
@@ -28,14 +35,15 @@ import {
   writePageBody,
 } from "../../src/service/pages.ts";
 import { openProject, resolveProject } from "../../src/service/projects.ts";
+import { listTickets, updateTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { databaseOf, newProject, ok, type Place, run } from "../cli/project-calls.ts";
 import { freshHome, listTree, projectFolders, registryOf, workFolder } from "../workspace.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/dev-reload.ts");
 // `v1-dump.json` is what `dev-reload.ts dump` wrote at format 1, before folders and pages, for the
-// project `build` makes without them; `v1-listings.json` holds that build's ticket, status and tag
-// lists of it.
+// project `build` makes without them; `v1-listings.json` holds the ticket, status and tag lists it
+// loads as.
 const FIXTURES = join(import.meta.dir, "../fixtures/dev-reload");
 
 function reload(args: readonly string[], home: string, cwd: string) {
@@ -139,7 +147,29 @@ async function build(place: Place): Promise<void> {
     const droppedComment = await addTicketComment(project, 2, "Temporary", null);
     await deleteTicketComment(project, droppedComment.id);
     await addTicketComment(project, 2, "Kept note", "Bob");
+
+    await createMilestone(project, "Alpha", "2026-12-31");
+    await createMilestone(project, "Beta");
+    await createMilestone(project, "Dropped");
+    await createMilestone(project, "Über");
+    await updateTicket(project, 1, { milestone: "alpha" });
+    await updateTicket(project, 2, { milestone: "beta" });
+    await updateTicket(project, 3, { milestone: "dropped" });
+    await deleteMilestone(project, "Dropped");
+    await moveMilestone(project, "über", "before", "Alpha");
+    await renameMilestone(project, "Beta", "Beta 2");
   });
+}
+
+async function milestonesOf(home: string): Promise<unknown> {
+  let found: unknown;
+  await withHandle(home, async (project) => {
+    found = [
+      await listMilestones(project),
+      (await listTickets(project)).map((t) => [t.id, t.milestone]),
+    ];
+  });
+  return found;
 }
 
 async function withHandle(home: string, use: (project: ProjectHandle) => Promise<void>) {
@@ -200,7 +230,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -210,6 +240,7 @@ describe("dev-reload", () => {
       page_thread: 3,
       page_comment: 4,
       ticket_comment: 3,
+      milestone: 4,
     });
 
     const target = freshHome();
@@ -226,6 +257,20 @@ describe("dev-reload", () => {
     const comments = await commentsOf(source.home);
     expect(await commentsOf(target)).toEqual(comments);
     expect(JSON.stringify(comments)).toContain("Check heading");
+    const milestones = await milestonesOf(source.home);
+    expect(await milestonesOf(target)).toEqual(milestones);
+    expect(milestones).toMatchObject([
+      [
+        { name: "Über", position: 0, date: null, tickets: 0 },
+        { name: "Alpha", position: 1, date: "2026-12-31", tickets: 1, complete: 1 },
+        { name: "Beta 2", position: 2, tickets: 1 },
+      ],
+      [
+        [3, null],
+        [1, "Alpha"],
+        [2, "Beta 2"],
+      ],
+    ]);
 
     // The removed ids stay used: the next status, ticket, folder, page and comments get the same ids in both.
     for (const home of [source.home, target]) {
@@ -259,6 +304,7 @@ describe("dev-reload", () => {
         expect(nextThread.id).toBe(4);
         expect(nextThread.comments[0]?.id).toBe(5);
         expect((await addTicketComment(project, 1, "After load")).id).toBe(4);
+        expect((await createMilestone(project, "Later")).id).toBe(5);
       });
     }
     const statuses = (home: string) =>
@@ -289,7 +335,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2 and 3");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3 and 4");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -301,9 +347,18 @@ describe("dev-reload", () => {
     expect({ tickets, statuses, tags }).toEqual(expected);
     expect(await pagesOf(target)).toEqual([[], []]);
     expect(await commentsOf(target)).toEqual([[], [], [], []]);
+    expect(await milestonesOf(target)).toEqual([
+      [],
+      [
+        [3, null],
+        [1, null],
+        [2, null],
+      ],
+    ]);
     await withHandle(target, async (project) => {
       expect((await createPage(project, { name: "First" })).id).toBe(1);
       expect((await addTicketComment(project, 1, "First")).id).toBe(1);
+      expect((await createMilestone(project, "First")).id).toBe(1);
     });
     const created = ok(
       await run(["ticket", "create", "--title", "Next", "--json", "--project", "demo"], {
@@ -314,21 +369,35 @@ describe("dev-reload", () => {
     expect(created).toMatchObject({ id: 5 });
   });
 
+  /** The source's format 4 dump, written again as an earlier format without what it lacks. */
+  async function olderDump(source: Place, version: 2 | 3): Promise<string> {
+    const v4File = join(workFolder(), "v4.json");
+    expect(reload(["dump", v4File], source.home, source.cwd).exitCode).toBe(0);
+    const v4 = await Bun.file(v4File).json();
+    const { milestones: _m, ...v3 } = v4;
+    const { milestone: _s, ...v3Sequences } = v4.sequences;
+    v3.tickets = v4.tickets.map(({ milestoneId: _, ...ticket }: Record<string, unknown>) => ticket);
+    v3.sequences = v3Sequences;
+    let older = { ...v3, version };
+    if (version === 2) {
+      const { pageThreads: _pt, ticketComments: _tc, ...v2 } = older;
+      const {
+        page_thread: _s1,
+        page_comment: _s2,
+        ticket_comment: _s3,
+        ...v2Sequences
+      } = v3Sequences;
+      older = { ...v2, sequences: v2Sequences };
+    }
+    const file = join(workFolder(), `v${version}.json`);
+    await Bun.write(file, JSON.stringify(older));
+    return file;
+  }
+
   test("load takes a format 2 dump written before comments, as a project with none", async () => {
     const source = await newProject();
     await build(source);
-    const v3File = join(workFolder(), "v3.json");
-    expect(reload(["dump", v3File], source.home, source.cwd).exitCode).toBe(0);
-    const v3 = await Bun.file(v3File).json();
-    const { pageThreads: _pt, ticketComments: _tc, ...rest } = v3;
-    const {
-      page_thread: _s1,
-      page_comment: _s2,
-      ticket_comment: _s3,
-      ...v2Sequences
-    } = v3.sequences;
-    const v2File = join(workFolder(), "v2.json");
-    await Bun.write(v2File, JSON.stringify({ ...rest, version: 2, sequences: v2Sequences }));
+    const v2File = await olderDump(source, 2);
 
     const target = freshHome();
     const loaded = reload(["load", v2File], target, workFolder());
@@ -354,6 +423,29 @@ describe("dev-reload", () => {
       );
       expect(thread.id).toBe(1);
       expect((await addTicketComment(project, 1, "First comment")).id).toBe(1);
+    });
+  });
+
+  test("load takes a format 3 dump written before milestones, as a project with none", async () => {
+    const source = await newProject();
+    await build(source);
+    const v3File = await olderDump(source, 3);
+
+    const target = freshHome();
+    const loaded = reload(["load", v3File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
+    expect(await commentsOf(target)).toEqual(await commentsOf(source.home));
+    expect(await milestonesOf(target)).toEqual([
+      [],
+      [
+        [3, null],
+        [1, null],
+        [2, null],
+      ],
+    ]);
+    await withHandle(target, async (project) => {
+      expect((await createMilestone(project, "First")).id).toBe(1);
     });
   });
 
@@ -512,6 +604,31 @@ describe("dev-reload", () => {
         "a ticket comment with a blank body",
         (d) => (d.ticketComments[0].body = ""),
         "ticket comment 1: a comment body cannot be empty",
+      ],
+      [
+        "two milestones named apart only by case outside ASCII",
+        (d) => (d.milestones[0].name = "über"),
+        "milestones 1 and 4 have the same name",
+      ],
+      [
+        "a blank milestone name",
+        (d) => (d.milestones[0].name = " "),
+        "milestone 1: a milestone name cannot be blank",
+      ],
+      [
+        "a milestone date that is not a real day",
+        (d) => (d.milestones[0].date = "2026-02-30"),
+        "milestone 1 has a date that is not a real day",
+      ],
+      [
+        "milestone positions that are not 0 to n - 1",
+        (d) => (d.milestones[0].position = 5),
+        "the milestone positions are not 0 to n - 1",
+      ],
+      [
+        "a ticket in a milestone the dump lacks",
+        (d) => (d.tickets[0].milestoneId = 99),
+        "ticket 1 is in milestone 99, which the dump lacks",
       ],
       [
         "a ticket comment with an empty author string",

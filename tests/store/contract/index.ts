@@ -3,6 +3,7 @@ import type { ProjectRecord, Store } from "../../../src/store/store.ts";
 import { commentContract } from "./comments.ts";
 import { dependencyContract } from "./dependencies.ts";
 import { folderContract } from "./folders.ts";
+import { milestoneContract } from "./milestones.ts";
 import { pageContract } from "./pages.ts";
 import { projectContract } from "./project.ts";
 import { rankContract } from "./rank.ts";
@@ -27,6 +28,7 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     settingsContract(factory);
     ticketContract(factory);
     tagContract(factory);
+    milestoneContract(factory);
     dependencyContract(factory);
     rankContract(factory);
     folderContract(factory);

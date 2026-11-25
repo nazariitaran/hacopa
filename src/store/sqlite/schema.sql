@@ -27,24 +27,38 @@ CREATE TABLE status (
 CREATE UNIQUE INDEX status_single_fixed ON status (is_fixed) WHERE is_fixed = 1;
 CREATE UNIQUE INDEX status_single_starting ON status (is_starting) WHERE is_starting = 1;
 
+-- AUTOINCREMENT keeps a deleted milestone's id from being given to a new one.
+CREATE TABLE milestone (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- The order milestones are listed in, lowest first.
+  position INTEGER NOT NULL,
+  -- A calendar day as YYYY-MM-DD; NULL when the milestone has none.
+  date     TEXT
+) STRICT;
+
 -- AUTOINCREMENT keeps a deleted ticket's id from being given to a new one.
 CREATE TABLE ticket (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  title       TEXT NOT NULL,
-  description TEXT,
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  title        TEXT NOT NULL,
+  description  TEXT,
   -- No cascade: removing a status moves its tickets to another status first.
-  status_id   INTEGER NOT NULL REFERENCES status (id),
-  assignee    TEXT,
+  status_id    INTEGER NOT NULL REFERENCES status (id),
+  assignee     TEXT,
+  -- NULL when the ticket is in no milestone. No cascade: deleting a milestone clears it from its
+  -- tickets first, each an edit.
+  milestone_id INTEGER REFERENCES milestone (id),
   -- The order of tickets: a key compared byte by byte, so a move rewrites one row. Unique, because
   -- the order must be total and no key fits between two equal keys.
-  rank        TEXT NOT NULL UNIQUE,
-  created     INTEGER NOT NULL,
-  updated     INTEGER NOT NULL,
+  rank         TEXT NOT NULL UNIQUE,
+  created      INTEGER NOT NULL,
+  updated      INTEGER NOT NULL,
   -- Changes with every edit of the ticket's fields, so a stale edit can be refused.
-  etag        TEXT NOT NULL
+  etag         TEXT NOT NULL
 ) STRICT;
 
 CREATE INDEX ticket_status ON ticket (status_id);
+CREATE INDEX ticket_milestone ON ticket (milestone_id);
 
 -- A tag is created on first use and deleted when no ticket uses it. A rename is one row.
 CREATE TABLE tag (

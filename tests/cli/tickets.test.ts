@@ -38,6 +38,7 @@ describe("the JSON contract", () => {
       ,
         "etag": "<etag>",
         "id": 1,
+        "milestone": null,
         "status": "To do",
         "tags": [
           "cli",
@@ -59,7 +60,7 @@ describe("the JSON contract", () => {
     expect(
       shown.replace(ISO, "<time>").replace(/"etag":"[A-Za-z0-9]{6}"/, '"etag":"<etag>"'),
     ).toMatchInlineSnapshot(`
-      "{"id":1,"title":"First","description":"Body\\nline 2","status":"To do","category":"unstarted","tags":["cli"],"assignee":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>","commentCount":0}
+      "{"id":1,"title":"First","description":"Body\\nline 2","status":"To do","category":"unstarted","tags":["cli"],"assignee":null,"milestone":null,"dependsOn":[],"created":"<time>","updated":"<time>","etag":"<etag>","commentCount":0}
       "
     `);
     expect(stable(ok(await run(["ticket", "list", "--json"], place)))).toMatchInlineSnapshot(`
@@ -75,6 +76,7 @@ describe("the JSON contract", () => {
       ,
           "etag": "<etag>",
           "id": 1,
+          "milestone": null,
           "status": "To do",
           "tags": [
             "cli",
@@ -90,6 +92,7 @@ describe("the JSON contract", () => {
           "description": null,
           "etag": "<etag>",
           "id": 2,
+          "milestone": null,
           "status": "To do",
           "tags": [
             "b",
@@ -128,6 +131,7 @@ describe("the JSON contract", () => {
       ,
         "etag": "<etag>",
         "id": 1,
+        "milestone": null,
         "status": "To do",
         "tags": [
           "docs",
@@ -149,6 +153,7 @@ describe("the JSON contract", () => {
           "description": null,
           "etag": "<etag>",
           "id": 2,
+          "milestone": null,
           "status": "To do",
           "tags": [
             "b",
@@ -257,6 +262,7 @@ describe("status, dependencies and moves", () => {
         "description": null,
         "etag": "<etag>",
         "id": 4,
+        "milestone": null,
         "status": "In progress",
         "tags": [],
         "title": "Fourth",
@@ -337,6 +343,7 @@ describe("status, dependencies and moves", () => {
         "description": null,
         "etag": "<etag>",
         "id": 1,
+        "milestone": null,
         "status": "Done",
         "tags": [],
         "title": "First, done",
@@ -397,6 +404,7 @@ describe("status, dependencies and moves", () => {
         "description": null,
         "etag": "<etag>",
         "id": 3,
+        "milestone": null,
         "status": "To do",
         "tags": [],
         "title": "Third",

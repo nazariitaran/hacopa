@@ -65,6 +65,7 @@ describe("the ticket service", () => {
         "category",
         "tags",
         "assignee",
+        "milestone",
         "dependsOn",
         "created",
         "updated",

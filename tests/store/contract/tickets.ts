@@ -44,6 +44,7 @@ export function ticketContract(factory: StoreFactory): void {
             category: "unstarted",
             tags: [],
             assignee: null,
+            milestone: null,
             dependsOn: [],
             created: isoTime(NOW),
             updated: isoTime(NOW),

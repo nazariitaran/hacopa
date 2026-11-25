@@ -17,6 +17,12 @@ import type {
   FolderTarget,
 } from "../../core/folder.ts";
 import type {
+  MilestoneDeletion,
+  MilestonePlace,
+  MilestoneRecord,
+  MilestoneRename,
+} from "../../core/milestone.ts";
+import type {
   NewPage,
   PageAddress,
   PageDeletion,
@@ -88,6 +94,15 @@ import {
   moveFolder,
   renameFolder,
 } from "./folders.ts";
+import {
+  createMilestone,
+  deleteMilestone,
+  getMilestone,
+  listMilestones,
+  moveMilestone,
+  renameMilestone,
+  setMilestoneDate,
+} from "./milestones.ts";
 import {
   createPage,
   deletePage,
@@ -310,6 +325,38 @@ export class SqliteStore implements Store {
 
   async deleteTag(name: string, now: number): Promise<TagDeletion> {
     return deleteTag(this.#db, name, now, this.#random);
+  }
+
+  async listMilestones(): Promise<MilestoneRecord[]> {
+    return listMilestones(this.#db);
+  }
+
+  async getMilestone(name: string): Promise<MilestoneRecord> {
+    return getMilestone(this.#db, name);
+  }
+
+  async createMilestone(name: string, date?: string | null): Promise<MilestoneRecord> {
+    return createMilestone(this.#db, name, date);
+  }
+
+  async renameMilestone(name: string, newName: string, now: number): Promise<MilestoneRename> {
+    return renameMilestone(this.#db, name, newName, now, this.#random);
+  }
+
+  async setMilestoneDate(name: string, date: string | null): Promise<MilestoneRecord> {
+    return setMilestoneDate(this.#db, name, date);
+  }
+
+  async moveMilestone(
+    name: string,
+    place: MilestonePlace,
+    anchor: string,
+  ): Promise<MilestoneRecord[]> {
+    return moveMilestone(this.#db, name, place, anchor);
+  }
+
+  async deleteMilestone(name: string, now: number): Promise<MilestoneDeletion> {
+    return deleteMilestone(this.#db, name, now, this.#random);
   }
 
   async listFolders(): Promise<FolderRecord[]> {

@@ -46,6 +46,8 @@ export interface TicketRecord {
   /** Sorted by name, ignoring case. */
   readonly tags: readonly string[];
   readonly assignee: string | null;
+  /** The milestone's name, or null when the ticket is in none. */
+  readonly milestone: string | null;
   /** The ids of the tickets this one depends on, sorted. */
   readonly dependsOn: readonly number[];
   readonly created: string;
@@ -63,6 +65,8 @@ export interface NewTicket {
   readonly tags?: readonly string[];
   /** Empty or null is none. */
   readonly assignee?: string | null;
+  /** A milestone name, compared ignoring case. Empty or null is none. */
+  readonly milestone?: string | null;
   /** Ticket ids. */
   readonly dependsOn?: readonly number[];
 }
@@ -70,7 +74,7 @@ export interface NewTicket {
 /**
  * The fields an update changes; a field left out keeps its value. `tags` replaces the set, then
  * `addTags` and `removeTags` apply, and the same for `dependsOn` with `addDeps` and `removeDeps`. An
- * empty or null description or assignee clears it.
+ * empty or null description, assignee or milestone clears it; a milestone is named ignoring case.
  */
 export interface TicketChange {
   readonly title?: string;
@@ -80,6 +84,7 @@ export interface TicketChange {
   readonly addTags?: readonly string[];
   readonly removeTags?: readonly string[];
   readonly assignee?: string | null;
+  readonly milestone?: string | null;
   readonly dependsOn?: readonly number[];
   readonly addDeps?: readonly number[];
   readonly removeDeps?: readonly number[];
@@ -95,6 +100,8 @@ export interface TicketFilter {
   readonly tag?: string;
   /** Compared ignoring case. */
   readonly assignee?: string;
+  /** A milestone name, compared ignoring case. */
+  readonly milestone?: string;
 }
 
 /** What deleting a ticket did. `changedTicketIds` are the tickets whose `dependsOn` named it. */
@@ -116,6 +123,11 @@ export function storedAssignee(assignee: string | null | undefined): string | nu
   if (assignee === undefined || assignee === null || assignee === "") return null;
   checkName(assignee, "assignee", "assignee");
   return assignee;
+}
+
+/** The milestone name a ticket write gives, or null for none. */
+export function givenMilestone(milestone: string | null | undefined): string | null {
+  return milestone === undefined || milestone === null || milestone === "" ? null : milestone;
 }
 
 /** The tags as a set, compared ignoring case: the first spelling of each is kept. */
@@ -189,33 +201,40 @@ export function checkCategoryFilter(category: string): StatusCategory {
   });
 }
 
+/** The value folded for comparison, or undefined when it is null. */
+function folded(value: string | null): string | undefined {
+  return value === null ? undefined : foldName(value);
+}
+
 /**
- * The tickets matching every filter given, in the order given. Status, tag and assignee match
- * ignoring case (`sameName`); category matches its exact name.
+ * The tickets matching every filter given, in the order given. Status, tag, assignee and milestone
+ * match ignoring case (`sameName`); category matches its exact name.
  */
 export function matchingTickets(
   tickets: readonly TicketRecord[],
   filter: TicketFilter,
 ): TicketRecord[] {
-  const { status, category, tag, assignee } = filter;
+  const { status, category, tag, assignee, milestone } = filter;
   if (
     status === undefined &&
     category === undefined &&
     tag === undefined &&
-    assignee === undefined
+    assignee === undefined &&
+    milestone === undefined
   ) {
     return [...tickets];
   }
   const wantedStatus = status === undefined ? undefined : foldName(status);
   const wantedTag = tag === undefined ? undefined : foldName(tag);
   const wantedAssignee = assignee === undefined ? undefined : foldName(assignee);
+  const wantedMilestone = milestone === undefined ? undefined : foldName(milestone);
   return tickets.filter(
     (ticket) =>
       (wantedStatus === undefined || foldName(ticket.status) === wantedStatus) &&
       (category === undefined || ticket.category === category) &&
       (wantedTag === undefined || ticket.tags.some((each) => foldName(each) === wantedTag)) &&
-      (wantedAssignee === undefined ||
-        (ticket.assignee !== null && foldName(ticket.assignee) === wantedAssignee)),
+      (wantedAssignee === undefined || folded(ticket.assignee) === wantedAssignee) &&
+      (wantedMilestone === undefined || folded(ticket.milestone) === wantedMilestone),
   );
 }
 

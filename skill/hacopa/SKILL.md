@@ -26,9 +26,10 @@ existing project, or `hacopa init` (from a worktree root it registers the main c
 
 ## Tickets
 
-A ticket is `{id, title, description, status, category, tags, assignee, dependsOn, created,
-updated, etag}` (unset description or assignee is `null`). `--description -` reads stdin (one body
-per call); descriptions render as markdown in the TUI (checkboxes read-only; CLI prints as written).
+A ticket is `{id, title, description, status, category, tags, assignee, milestone, dependsOn,
+created, updated, etag}` (unset description, assignee or milestone is `null`). `--description -`
+reads stdin (one body per call); descriptions render as markdown in the TUI (checkboxes read-only;
+CLI prints as written).
 
 ```sh
 printf 'Accept --flag value and --flag=value.\nReject unknown flags.' | hacopa ticket create --title "Parse flags" --description - --tag cli --json
