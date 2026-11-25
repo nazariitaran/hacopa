@@ -1,4 +1,9 @@
-import type { PageThread, PageThreadAnchor, TicketComment } from "../core/comment.ts";
+import {
+  comparePageThreads,
+  isThreadDetached,
+  type PageThread,
+  type TicketComment,
+} from "../core/comment.ts";
 import { HacopaError } from "../core/errors.ts";
 import {
   addTicketComment,
@@ -57,73 +62,6 @@ function resolveAuthor(call: Call): string | null {
   return userSettings(call.env).name ?? null;
 }
 
-function isDetached(thread: PageThread): boolean {
-  return thread.anchors.every((anchor) => anchor.detached);
-}
-
-function parseKeyParts(key: string): number[][] | undefined {
-  const sections = key.split(":");
-  if (sections.length !== 3) return undefined;
-  const parsed: number[][] = [];
-  for (const section of sections) {
-    const nums = section.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
-    if (nums.some((n) => !Number.isSafeInteger(n))) return undefined;
-    parsed.push(nums);
-  }
-  return parsed;
-}
-
-function compareNumberArrays(a: readonly number[], b: readonly number[]): number {
-  const len = Math.min(a.length, b.length);
-  for (let i = 0; i < len; i++) {
-    const diff = (a[i] ?? 0) - (b[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return a.length - b.length;
-}
-
-function compareSegmentKeys(a: string, b: string): number {
-  const pa = parseKeyParts(a);
-  const pb = parseKeyParts(b);
-  if (pa !== undefined && pb !== undefined) {
-    for (let i = 0; i < 3; i++) {
-      const diff = compareNumberArrays(pa[i] ?? [], pb[i] ?? []);
-      if (diff !== 0) return diff;
-    }
-    return 0;
-  }
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function compareAnchors(a: PageThreadAnchor, b: PageThreadAnchor): number {
-  const byKey = compareSegmentKeys(a.segmentKey, b.segmentKey);
-  if (byKey !== 0) return byKey;
-  if (a.start !== b.start) return a.start - b.start;
-  return a.end - b.end;
-}
-
-function earliestAttachedAnchor(thread: PageThread): PageThreadAnchor | undefined {
-  let best: PageThreadAnchor | undefined;
-  for (const anchor of thread.anchors) {
-    if (anchor.detached) continue;
-    if (best === undefined || compareAnchors(anchor, best) < 0) best = anchor;
-  }
-  return best;
-}
-
-function comparePageThreads(a: PageThread, b: PageThread): number {
-  const aa = earliestAttachedAnchor(a);
-  const ab = earliestAttachedAnchor(b);
-  if (aa !== undefined && ab === undefined) return -1;
-  if (aa === undefined && ab !== undefined) return 1;
-  if (aa !== undefined && ab !== undefined) {
-    const byAnchor = compareAnchors(aa, ab);
-    if (byAnchor !== 0) return byAnchor;
-  }
-  if (a.created !== b.created) return a.created < b.created ? -1 : 1;
-  return a.id - b.id;
-}
-
 function quoteSnippet(thread: PageThread): string {
   const raw = (thread.anchors[0]?.quote ?? "").replace(/\s+/g, " ").trim();
   const clipped =
@@ -133,7 +71,7 @@ function quoteSnippet(thread: PageThread): string {
 
 function threadStatusLabel(thread: PageThread): string {
   const state = thread.resolved ? "resolved" : "open";
-  return isDetached(thread) ? `${state} (detached)` : state;
+  return isThreadDetached(thread) ? `${state} (detached)` : state;
 }
 
 function withPageName(thread: PageThread, pageName: string): PageThreadView {
@@ -193,7 +131,7 @@ function threadListText(threads: readonly PageThreadView[]): string {
 
 function threadShowText(thread: PageThreadView): string {
   const status = thread.resolved ? "resolved" : "open";
-  const detached = isDetached(thread) ? ", detached" : "";
+  const detached = isThreadDetached(thread) ? ", detached" : "";
   const header = [
     `thread ${thread.id}: ${status}${detached} (${thread.pageName})`,
     `quote     ${quoteSnippet(thread)}`,

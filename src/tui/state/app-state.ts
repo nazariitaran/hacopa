@@ -1,4 +1,10 @@
-import type { TicketComment, TicketCommentDeletion } from "../../core/comment.ts";
+import type {
+  PageThread,
+  PageThreadAnchor,
+  PageThreadDeletion,
+  TicketComment,
+  TicketCommentDeletion,
+} from "../../core/comment.ts";
 import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
@@ -31,8 +37,15 @@ import {
 import type { Logger } from "../../log/logger.ts";
 import {
   addTicketComment,
+  countOpenPageThreads,
+  createPageThread,
+  deletePageThread,
   deleteTicketComment,
+  listPageThreads,
   listTicketComments,
+  reopenPageThread,
+  replyToPageThread,
+  resolvePageThread,
 } from "../../service/comments.ts";
 import {
   createFolder,
@@ -133,6 +146,8 @@ export interface Screen {
   readonly ticketId?: number;
   /** The page a `doc` screen shows, or a `doc-editor` screen edits. */
   readonly pageId?: number;
+  /** Optional initial thread to activate and reveal when a `doc` screen opens. */
+  readonly threadId?: number;
 }
 
 /** A page's body as the service last read it. */
@@ -168,6 +183,10 @@ export interface ProjectState {
   readonly pages: readonly PageSummary[];
   /** The bodies of the pages on show, by page id, read when each is shown and on refresh. */
   readonly bodies: ReadonlyMap<number, PageBody>;
+  /** Open page-thread counts by page id, read on open, refresh and after writes. */
+  readonly openThreadCounts: Readonly<Record<number, number>>;
+  /** Threads of the pages on show, by page id, read when each is shown and on refresh. */
+  readonly pageThreads: ReadonlyMap<number, readonly PageThread[]>;
   /** Comments of the tickets whose details are on show, by ticket id, read on open and refresh. */
   readonly ticketComments: ReadonlyMap<number, readonly TicketComment[]>;
 }
@@ -337,8 +356,22 @@ export interface AppActions {
   selectDoc(selection: DocSelection | null): void;
   /** Opens or closes a folder; a selection that closing hides moves to the folder. */
   setFolderOpen(id: number, open: boolean): void;
-  /** Pushes a page's view, and reads its body through the service. */
-  pushDoc(id: number): Screen;
+  /** Pushes a page's view, and reads its body and threads through the service. */
+  pushDoc(id: number, options?: { readonly threadId?: number }): Screen;
+  /** Creates a new comment thread on a page, defaulting author to user setting `name` or `null`. */
+  createPageThread(
+    pageId: number,
+    anchors: readonly PageThreadAnchor[],
+    body: string,
+  ): Promise<PageThread | undefined>;
+  /** Replies to an existing page comment thread. */
+  replyToPageThread(threadId: number, body: string): Promise<PageThread | undefined>;
+  /** Resolves a page comment thread and updates open-thread counts. */
+  resolvePageThread(threadId: number): Promise<PageThread | undefined>;
+  /** Reopens a resolved page comment thread and updates open-thread counts. */
+  reopenPageThread(threadId: number): Promise<PageThread | undefined>;
+  /** Deletes a page comment thread and updates open-thread counts. */
+  deletePageThread(threadId: number): Promise<PageThreadDeletion | undefined>;
   // Create and rename resolve to the refusal's message, for the name field, or to undefined once
   // saved; a page's create resolves to the page it made instead.
   createPage(name: string, folder: number | null): Promise<PageCreation>;
@@ -660,12 +693,13 @@ export function createAppStore(options: {
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
     await checkProjectSchema(handle);
-    const [settings, statuses, tickets, folders, pages] = await Promise.all([
+    const [settings, statuses, tickets, folders, pages, openThreadCounts] = await Promise.all([
       listProjectSettings(handle),
       listStatuses(handle),
       listTickets(handle),
       listFolders(handle),
       listPages(handle),
+      countOpenPageThreads(handle),
     ]);
     const name = projectName(handle, settings);
     return {
@@ -677,6 +711,8 @@ export function createAppStore(options: {
       folders,
       pages,
       bodies: new Map(),
+      openThreadCounts,
+      pageThreads: new Map(),
       ticketComments: new Map(),
     };
   }
@@ -741,23 +777,28 @@ export function createAppStore(options: {
     return ids;
   }
 
-  /** The project with the bodies of the pages on show; one deleted since the list was read is left out. */
+  /** The project with the bodies and threads of the pages on show; one deleted since the list was read is left out. */
   async function withBodies(
     project: ProjectState,
     selected: DocSelection | null,
   ): Promise<ProjectState> {
     const bodies = new Map<number, PageBody>();
+    const pageThreads = new Map<number, readonly PageThread[]>();
     const views = state.project?.handle === project.handle;
     for (const id of views ? pagesOnShow(selected) : pagesOnShow(selected, false)) {
       if (pageOf(project, id) === undefined) continue;
       try {
-        const page = await getPage(project.handle, id);
+        const [page, threads] = await Promise.all([
+          getPage(project.handle, id),
+          listPageThreads(project.handle, { page: id, status: "all" }),
+        ]);
         bodies.set(id, { etag: page.etag, body: page.body });
+        pageThreads.set(id, threads);
       } catch (error) {
         if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
       }
     }
-    return { ...project, bodies };
+    return { ...project, bodies, pageThreads };
   }
 
   /** `read`, with the bodies and ticket comments that will be on show once it is the state's. */
@@ -767,7 +808,7 @@ export function createAppStore(options: {
     return withTicketComments(loaded);
   }
 
-  /** Reads the page's body through the service in its turn, keeping only the bodies on show. */
+  /** Reads the page's body and threads through the service in its turn, keeping only those on show. */
   function showBody(id: number): Promise<void> {
     // A page the user has moved on from by the time its turn comes is neither read nor kept.
     const onShow = () => pagesOnShow(state.docsPage.selected);
@@ -776,13 +817,18 @@ export function createAppStore(options: {
       if (project === null || pageOf(project, id) === undefined || !onShow().has(id)) return;
       try {
         await checkProjectSchema(project.handle);
-        const page = await getPage(project.handle, id);
+        const [page, threads] = await Promise.all([
+          getPage(project.handle, id),
+          listPageThreads(project.handle, { page: id, status: "all" }),
+        ]);
         const current = state.project;
         const shown = onShow();
         if (current?.handle !== project.handle || !shown.has(id)) return;
         const bodies = new Map([...current.bodies].filter(([each]) => shown.has(each)));
         bodies.set(id, { etag: page.etag, body: page.body });
-        set({ project: { ...current, bodies } });
+        const pageThreads = new Map([...current.pageThreads].filter(([each]) => shown.has(each)));
+        pageThreads.set(id, threads);
+        set({ project: { ...current, bodies, pageThreads } });
       } catch (error) {
         fail(error, project.handle);
       }
@@ -808,16 +854,37 @@ export function createAppStore(options: {
   ): Promise<T> {
     await checkProjectSchema(handle);
     const result = await work(handle);
-    const [folders, pages] = await Promise.all([listFolders(handle), listPages(handle)]);
+    const [folders, pages, openThreadCounts] = await Promise.all([
+      listFolders(handle),
+      listPages(handle),
+      countOpenPageThreads(handle),
+    ]);
     const current = state.project;
     if (current?.handle !== handle) return result;
     const data = { folders, pages };
     const { select, notice, body } = outcome(data, result);
+    const refreshedThreads =
+      body !== undefined && pageOf(data, body.id) !== undefined
+        ? await listPageThreads(handle, { page: body.id, status: "all" })
+        : undefined;
+    const latest = state.project;
+    if (latest?.handle !== handle) return result;
     const written =
       body === undefined
-        ? current.bodies
-        : new Map([...current.bodies, [body.id, { etag: body.etag, body: body.body }]]);
-    const next = { ...current, folders, pages, bodies: written };
+        ? latest.bodies
+        : new Map([...latest.bodies, [body.id, { etag: body.etag, body: body.body }]]);
+    const writtenThreads =
+      body === undefined || refreshedThreads === undefined
+        ? latest.pageThreads
+        : new Map([...latest.pageThreads, [body.id, refreshedThreads]]);
+    const next = {
+      ...latest,
+      folders,
+      pages,
+      openThreadCounts,
+      bodies: written,
+      pageThreads: writtenThreads,
+    };
     const patch = withProject(next);
     const docsPage =
       select === undefined
@@ -827,14 +894,19 @@ export function createAppStore(options: {
     const bodies = new Map(
       [...written].filter(([id]) => onShow.has(id) && pageOf(data, id) !== undefined),
     );
+    const pageThreads = new Map(
+      [...writtenThreads].filter(([id]) => onShow.has(id) && pageOf(data, id) !== undefined),
+    );
     set({
       ...patch,
-      project: { ...next, bodies },
+      project: { ...next, bodies, pageThreads },
       docsPage,
       ...(notice === undefined ? {} : { notice, noticeKind: "info" as const }),
     });
     const shown = docsPage.selected;
-    if (shown?.kind === "page" && !bodies.has(shown.id)) void showBody(shown.id);
+    if (shown?.kind === "page" && (!bodies.has(shown.id) || !pageThreads.has(shown.id))) {
+      void showBody(shown.id);
+    }
     return result;
   }
 
@@ -878,6 +950,67 @@ export function createAppStore(options: {
         return undefined;
       }
     });
+  }
+
+  /** The page threads on show, with `thread` in place of the one of its id. */
+  function withThread(
+    project: ProjectState,
+    thread: PageThread,
+  ): ReadonlyMap<number, readonly PageThread[]> {
+    const list = project.pageThreads.get(thread.pageId);
+    if (list === undefined) return project.pageThreads;
+    const pageThreads = new Map(project.pageThreads);
+    pageThreads.set(
+      thread.pageId,
+      list.map((each) => (each.id === thread.id ? thread : each)),
+    );
+    return pageThreads;
+  }
+
+  /** The page threads on show, without the thread of `id`. */
+  function withoutThread(
+    project: ProjectState,
+    id: number,
+  ): ReadonlyMap<number, readonly PageThread[]> {
+    const pageThreads = new Map<number, readonly PageThread[]>();
+    for (const [pageId, list] of project.pageThreads) {
+      pageThreads.set(
+        pageId,
+        list.filter((each) => each.id !== id),
+      );
+    }
+    return pageThreads;
+  }
+
+  /**
+   * A thread write that, when the thread is gone (deleted from outside), drops it from the state and
+   * reads the counts again before the failure becomes the notice, so it does not linger until a
+   * refresh.
+   */
+  function threadWork<T>(
+    threadId: number,
+    work: (handle: ProjectHandle) => Promise<T>,
+  ): (handle: ProjectHandle) => Promise<T> {
+    return async (handle) => {
+      try {
+        return await work(handle);
+      } catch (error) {
+        if (error instanceof HacopaError && error.code === "not-found") {
+          const openThreadCounts = await countOpenPageThreads(handle);
+          const current = state.project;
+          if (current?.handle === handle) {
+            set({
+              project: {
+                ...current,
+                pageThreads: withoutThread(current, threadId),
+                openThreadCounts,
+              },
+            });
+          }
+        }
+        throw error;
+      }
+    };
   }
 
   /**
@@ -1391,11 +1524,93 @@ export function createAppStore(options: {
       const selected = page.selected === null ? null : shownRow(project, closed, page.selected);
       set({ docsPage: { selected, closed } });
     },
-    pushDoc(id) {
-      const top: Screen = { ...screen("doc"), pageId: id };
+    pushDoc(id, options) {
+      const top: Screen = {
+        ...screen("doc"),
+        pageId: id,
+        ...(options?.threadId === undefined ? {} : { threadId: options.threadId }),
+      };
       set({ screens: [...state.screens, top] });
       void showBody(id);
       return top;
+    },
+    async createPageThread(pageId, anchors, body) {
+      const result = await write(
+        async (handle) => {
+          const thread = await createPageThread(
+            handle,
+            pageId,
+            anchors,
+            body,
+            state.user.name ?? null,
+          );
+          const openThreadCounts = await countOpenPageThreads(handle);
+          return { thread, openThreadCounts };
+        },
+        (project, { thread, openThreadCounts }) => {
+          // A page whose threads were never read keeps none, so a later read is not cut short.
+          const list = project.pageThreads.get(pageId);
+          if (list === undefined) return { ...project, openThreadCounts };
+          const pageThreads = new Map(project.pageThreads);
+          pageThreads.set(pageId, [...list, thread]);
+          return { ...project, pageThreads, openThreadCounts };
+        },
+      );
+      return result?.thread;
+    },
+    replyToPageThread(threadId, body) {
+      return write(
+        threadWork(threadId, (handle) =>
+          replyToPageThread(handle, threadId, body, state.user.name ?? null),
+        ),
+        (project, updated) => ({ ...project, pageThreads: withThread(project, updated) }),
+      );
+    },
+    async resolvePageThread(threadId) {
+      const result = await write(
+        threadWork(threadId, async (handle) => {
+          const thread = await resolvePageThread(handle, threadId);
+          const openThreadCounts = await countOpenPageThreads(handle);
+          return { thread, openThreadCounts };
+        }),
+        (project, { thread, openThreadCounts }) => ({
+          ...project,
+          pageThreads: withThread(project, thread),
+          openThreadCounts,
+        }),
+      );
+      return result?.thread;
+    },
+    async reopenPageThread(threadId) {
+      const result = await write(
+        threadWork(threadId, async (handle) => {
+          const thread = await reopenPageThread(handle, threadId);
+          const openThreadCounts = await countOpenPageThreads(handle);
+          return { thread, openThreadCounts };
+        }),
+        (project, { thread, openThreadCounts }) => ({
+          ...project,
+          pageThreads: withThread(project, thread),
+          openThreadCounts,
+        }),
+      );
+      return result?.thread;
+    },
+    async deletePageThread(threadId) {
+      const result = await write(
+        threadWork(threadId, async (handle) => {
+          const deletion = await deletePageThread(handle, threadId);
+          const openThreadCounts = await countOpenPageThreads(handle);
+          return { deletion, openThreadCounts };
+        }),
+        (project, { deletion, openThreadCounts }) => ({
+          ...project,
+          pageThreads: withoutThread(project, deletion.deleted.id),
+          openThreadCounts,
+        }),
+        () => ({ notice: "thread deleted", noticeKind: "info" }),
+      );
+      return result?.deletion;
     },
     async createPage(name, folder) {
       let created: PageRecord | undefined;

@@ -163,4 +163,17 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
       page.switchPart(key?.shift === true ? -1 : 1);
     },
   },
+  {
+    id: "docs.focus-tree",
+    title: "Return to tree",
+    layer: DOCS_LAYER,
+    keys: ["escape"],
+    footer: "hide",
+    available: (context) => docsPageOf(context)?.pageFocused() === true,
+    run(context) {
+      const page = docsPageOf(context);
+      if (page === undefined || !page.pageFocused()) return false;
+      page.switchPart();
+    },
+  },
 ];

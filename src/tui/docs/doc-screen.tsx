@@ -21,9 +21,12 @@ export function DocScreen() {
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
       <PageView
+        key={page.id}
         app={app}
         project={project}
         page={page}
+        initialThreadId={screen.threadId}
+        standalone
         focused={isTop}
         onFocusRequest={KEEP_FOCUS}
         active={active}

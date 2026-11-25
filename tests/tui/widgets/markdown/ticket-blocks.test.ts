@@ -82,6 +82,8 @@ function dataFor(
       folders: [],
       pages: [],
       bodies: new Map(),
+      openThreadCounts: {},
+      pageThreads: new Map(),
       ticketComments: new Map(),
     },
     openTicket: (id) => {

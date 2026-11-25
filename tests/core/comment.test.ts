@@ -4,8 +4,11 @@ import {
   checkCommentBody,
   checkThreadAnchors,
   checkThreadStatusFilter,
+  comparePageThreads,
   isCommentId,
+  isThreadDetached,
   isThreadId,
+  type PageThread,
   type PageThreadAnchor,
   threadNotFound,
   ticketCommentNotFound,
@@ -121,5 +124,64 @@ describe("thread status filter and ids", () => {
     const err2 = ticketCommentNotFound(9);
     expect(err2.code).toBe("not-found");
     expect(err2.details).toEqual({ id: 9 });
+  });
+});
+
+describe("page order of threads", () => {
+  function thread(
+    id: number,
+    anchors: readonly Partial<PageThreadAnchor>[],
+    created = "2026-01-01T00:00:00.000Z",
+  ): PageThread {
+    return {
+      id,
+      pageId: 1,
+      resolved: false,
+      anchors: anchors.map((anchor) => ({ ...sampleAnchor, ...anchor })),
+      comments: [],
+      created,
+      updated: created,
+    };
+  }
+
+  function order(threads: readonly PageThread[]): number[] {
+    return [...threads].sort(comparePageThreads).map((each) => each.id);
+  }
+
+  test("orders segment keys by their numbers, not as text", () => {
+    expect(
+      order([
+        thread(1, [{ segmentKey: "10:0:0" }]),
+        thread(2, [{ segmentKey: "2:0:0" }]),
+        thread(3, [{ segmentKey: "2:0.10:0" }]),
+        thread(4, [{ segmentKey: "2:0.2:0" }]),
+        thread(5, [{ segmentKey: "2:0:1" }]),
+      ]),
+    ).toEqual([2, 5, 4, 3, 1]);
+  });
+
+  test("then by start, end, created and id", () => {
+    expect(
+      order([
+        thread(1, [{ start: 2, end: 5 }]),
+        thread(2, [{ start: 0, end: 5 }]),
+        thread(3, [{ start: 0, end: 3 }]),
+        thread(4, [{ start: 0, end: 3 }], "2025-12-31T00:00:00.000Z"),
+        thread(5, [{ start: 0, end: 3 }]),
+      ]),
+    ).toEqual([4, 3, 5, 2, 1]);
+  });
+
+  test("places a thread by its earliest attached anchor, and detached threads last", () => {
+    const detached = thread(1, [{ segmentKey: "0:0:0", detached: true }]);
+    const split = thread(2, [
+      { segmentKey: "0:0:0", detached: true },
+      { segmentKey: "3:0:0" },
+      { segmentKey: "1:0:0" },
+    ]);
+    const plain = thread(3, [{ segmentKey: "2:0:0" }]);
+    expect(order([detached, plain, split])).toEqual([2, 3, 1]);
+    expect(isThreadDetached(detached)).toBe(true);
+    expect(isThreadDetached(split)).toBe(false);
   });
 });

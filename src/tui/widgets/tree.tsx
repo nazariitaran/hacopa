@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { TREE_LAYER } from "./commands.ts";
+import { lineWidth } from "./cut.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
 import { type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
 import { Line } from "./text.tsx";
@@ -12,6 +13,8 @@ export interface TreeNode {
   /** 0 for a top node; a node's children follow it, one deeper. */
   readonly depth: number;
   readonly label: string;
+  /** Optional muted badge drawn at the right end of the row. */
+  readonly badge?: string;
 }
 
 export interface TreeProps<N extends TreeNode> extends RowsProps {
@@ -122,6 +125,11 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
               </Line>
             </box>
             <Line grow>{row.node.label}</Line>
+            {row.node.badge !== undefined && (
+              <Line width={lineWidth(` ${row.node.badge}`)} shrink fg={colours.mutedText}>
+                {` ${row.node.badge}`}
+              </Line>
+            )}
           </>
         );
       }}

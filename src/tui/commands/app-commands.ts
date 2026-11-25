@@ -1,6 +1,7 @@
 import type { CliRenderer } from "@opentui/core";
 import { DOCS_COMMANDS } from "../docs/commands.ts";
 import { DOC_EDITOR_COMMANDS } from "../docs/editor-commands.ts";
+import { PAGE_THREAD_COMMANDS } from "../docs/thread-commands.ts";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
@@ -148,4 +149,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...TICKET_FORM_COMMANDS,
   ...DOCS_COMMANDS,
   ...DOC_EDITOR_COMMANDS,
+  ...PAGE_THREAD_COMMANDS,
 ];

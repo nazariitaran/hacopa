@@ -9,7 +9,14 @@ import { useKeyHint } from "../commands/key-hint.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
-import { type DocsPageState, docRows, folderOf, pageOf, rowKey } from "../state/docs.ts";
+import {
+  type DocsPageState,
+  docRows,
+  docRowsWithCounts,
+  folderOf,
+  pageOf,
+  rowKey,
+} from "../state/docs.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
@@ -31,18 +38,22 @@ interface DocNode extends TreeNode {
   readonly key: string;
 }
 
-function nodeOf(row: DocTreeRow, icons: Icons): DocNode {
-  return row.kind === "folder"
-    ? {
-        key: rowKey({ kind: "folder", id: row.folder.id }),
-        depth: row.depth,
-        label: `${icons.folder} ${row.folder.name}`,
-      }
-    : {
-        key: rowKey({ kind: "page", id: row.page.id }),
-        depth: row.depth,
-        label: `${icons.page} ${row.page.name}`,
-      };
+function nodeOf(row: DocTreeRow, icons: Icons, closed: ReadonlySet<number>): DocNode {
+  if (row.kind === "folder") {
+    const isClosed = closed.has(row.folder.id);
+    return {
+      key: rowKey({ kind: "folder", id: row.folder.id }),
+      depth: row.depth,
+      label: `${icons.folder} ${row.folder.name}`,
+      ...(isClosed && row.openThreadCount > 0 ? { badge: `(${row.openThreadCount})` } : {}),
+    };
+  }
+  return {
+    key: rowKey({ kind: "page", id: row.page.id }),
+    depth: row.depth,
+    label: `${icons.page} ${row.page.name}`,
+    ...(row.openThreadCount > 0 ? { badge: `(${row.openThreadCount})` } : {}),
+  };
 }
 
 /** The row a tree key names. */
@@ -134,10 +145,13 @@ function Docs(props: {
   useControl(DOCS_PAGES, box, control);
   useAvailabilityReport(`${narrow} ${shownPart}`);
 
-  const rows = docRows(project);
-  const nodes = useMemo(() => rows.map((row) => nodeOf(row, icons)), [rows, icons]);
-  const { folders } = project;
+  const { folders, pages, openThreadCounts } = project;
   const { closed } = page;
+  const rows = useMemo(
+    () => docRowsWithCounts({ folders, pages }, openThreadCounts),
+    [folders, pages, openThreadCounts],
+  );
+  const nodes = useMemo(() => rows.map((row) => nodeOf(row, icons, closed)), [rows, icons, closed]);
   const open = useMemo(
     () =>
       new Set<RowKey>(
@@ -167,14 +181,14 @@ function Docs(props: {
     />
   );
 
+  const treeWidth = Math.min(TREE_WIDTH, Math.floor(width / 3));
+
   return (
     <box ref={box} flexDirection="row" flexGrow={1} flexBasis={0}>
       <box
         flexDirection="column"
         flexShrink={0}
-        {...(narrow
-          ? { flexGrow: 1, flexBasis: 0 }
-          : { width: Math.min(TREE_WIDTH, Math.floor(width / 3)) })}
+        {...(narrow ? { flexGrow: 1, flexBasis: 0 } : { width: treeWidth })}
       >
         {tree}
       </box>
@@ -185,6 +199,7 @@ function Docs(props: {
             project={project}
             selected={page.selected}
             hint={hint}
+            availableWidth={Math.max(0, width - treeWidth)}
             focused={pageFocused}
             entry={entry}
             onFocusRequest={() => {
@@ -205,17 +220,28 @@ function Beside(props: {
   project: ProjectState;
   selected: DocSelection | null;
   hint: ReturnType<typeof useCreateHint>;
+  availableWidth: number;
   focused: boolean;
   entry: Step | undefined;
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { app, project, selected, hint, entry, ...focus } = props;
+  const { app, project, selected, hint, availableWidth, entry, ...focus } = props;
   const colours = useColours();
   if (selected?.kind === "page") {
     const shown = pageOf(project, selected.id);
     if (shown !== undefined) {
-      return <PageView app={app} project={project} page={shown} entry={entry} {...focus} />;
+      return (
+        <PageView
+          key={shown.id}
+          app={app}
+          project={project}
+          page={shown}
+          availableWidth={availableWidth}
+          entry={entry}
+          {...focus}
+        />
+      );
     }
   }
   const folder = selected?.kind === "folder" ? folderOf(project, selected.id) : undefined;

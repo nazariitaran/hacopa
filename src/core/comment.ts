@@ -142,3 +142,75 @@ export function threadNotFound(id: number): HacopaError {
 export function ticketCommentNotFound(id: number): HacopaError {
   return new HacopaError("not-found", `ticket comment ${id} does not exist`, { id });
 }
+
+/** True when every anchor of the thread is detached (or it has none). */
+export function isThreadDetached(thread: PageThread): boolean {
+  return thread.anchors.every((anchor) => anchor.detached);
+}
+
+function parseKeyParts(key: string): number[][] | undefined {
+  const sections = key.split(":");
+  if (sections.length !== 3) return undefined;
+  const parsed: number[][] = [];
+  for (const section of sections) {
+    const nums = section.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
+    if (nums.some((n) => !Number.isSafeInteger(n))) return undefined;
+    parsed.push(nums);
+  }
+  return parsed;
+}
+
+function compareNumberArrays(a: readonly number[], b: readonly number[]): number {
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return a.length - b.length;
+}
+
+function compareSegmentKeys(a: string, b: string): number {
+  const pa = parseKeyParts(a);
+  const pb = parseKeyParts(b);
+  if (pa !== undefined && pb !== undefined) {
+    for (let i = 0; i < 3; i++) {
+      const diff = compareNumberArrays(pa[i] ?? [], pb[i] ?? []);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareAnchors(a: PageThreadAnchor, b: PageThreadAnchor): number {
+  const byKey = compareSegmentKeys(a.segmentKey, b.segmentKey);
+  if (byKey !== 0) return byKey;
+  if (a.start !== b.start) return a.start - b.start;
+  return a.end - b.end;
+}
+
+function earliestAttachedAnchor(thread: PageThread): PageThreadAnchor | undefined {
+  let best: PageThreadAnchor | undefined;
+  for (const anchor of thread.anchors) {
+    if (anchor.detached) continue;
+    if (best === undefined || compareAnchors(anchor, best) < 0) best = anchor;
+  }
+  return best;
+}
+
+/**
+ * Compares two threads on the same page in page order: earliest non-detached anchor's segment key
+ * numerically, then start, end, created, and id. Detached threads sort last.
+ */
+export function comparePageThreads(a: PageThread, b: PageThread): number {
+  const aa = earliestAttachedAnchor(a);
+  const ab = earliestAttachedAnchor(b);
+  if (aa !== undefined && ab === undefined) return -1;
+  if (aa === undefined && ab !== undefined) return 1;
+  if (aa !== undefined && ab !== undefined) {
+    const byAnchor = compareAnchors(aa, ab);
+    if (byAnchor !== 0) return byAnchor;
+  }
+  if (a.created !== b.created) return a.created < b.created ? -1 : 1;
+  return a.id - b.id;
+}

@@ -23,12 +23,16 @@ export interface DocFolderRow {
   readonly folderCount: number;
   /** The pages in it and in the folders below it. */
   readonly pageCount: number;
+  /** Open page comment threads across all pages in it and in folders below it. */
+  readonly openThreadCount: number;
 }
 
 export interface DocPageRow {
   readonly kind: "page";
   readonly page: PageSummary;
   readonly depth: number;
+  /** Open page comment threads on this page. */
+  readonly openThreadCount: number;
 }
 
 export type DocTreeRow = DocFolderRow | DocPageRow;
@@ -56,6 +60,7 @@ export function buildDocTree(
   folders: readonly FolderRecord[],
   pages: readonly PageSummary[],
   closed: ReadonlySet<number> = new Set(),
+  openThreadCounts: Readonly<Record<number, number>> = {},
 ): DocTreeRow[] {
   const byPath = new Map(folders.map((folder) => [folder.path, folder]));
   const childFolders = new Map<string, FolderRecord[]>();
@@ -79,15 +84,19 @@ export function buildDocTree(
     siblings.sort((a, b) => compareNames(a.name, b.name) || a.id - b.id);
   }
 
-  const counts = new Map<string, { folders: number; pages: number }>();
-  const count = (path: string): { folders: number; pages: number } => {
+  const counts = new Map<string, { folders: number; pages: number; threads: number }>();
+  const count = (path: string): { folders: number; pages: number; threads: number } => {
     const known = counts.get(path);
     if (known !== undefined) return known;
-    const total = { folders: 0, pages: childPages.get(path)?.length ?? 0 };
+    const directPages = childPages.get(path) ?? [];
+    let threads = 0;
+    for (const page of directPages) threads += openThreadCounts[page.id] ?? 0;
+    const total = { folders: 0, pages: directPages.length, threads };
     for (const child of childFolders.get(path) ?? []) {
       const below = count(child.path);
       total.folders += 1 + below.folders;
       total.pages += below.pages;
+      total.threads += below.threads;
     }
     counts.set(path, total);
     return total;
@@ -105,10 +114,18 @@ export function buildDocTree(
         open,
         folderCount: below.folders,
         pageCount: below.pages,
+        openThreadCount: below.threads,
       });
       if (open) visit(folder.path, depth + 1);
     }
-    for (const page of childPages.get(path) ?? []) rows.push({ kind: "page", page, depth });
+    for (const page of childPages.get(path) ?? []) {
+      rows.push({
+        kind: "page",
+        page,
+        depth,
+        openThreadCount: openThreadCounts[page.id] ?? 0,
+      });
+    }
   };
   visit("", 0);
   return rows;

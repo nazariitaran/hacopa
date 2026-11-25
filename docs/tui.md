@@ -273,6 +273,13 @@ the keys; this file holds the mechanics behind them.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
   `src/tui/state/doc-editor.ts`, backed by `checkPage()`: the parser's problems, what the block
   specs refuse, unknown statuses on ticket blocks, and links to no page or no ticket.
+- The open-thread counts and the threads of the pages on show are read with the bodies: on open,
+  when a page is shown, after every docs or thread write and on `refresh()`. A thread write that
+  finds its thread gone drops it from the state. `pushDoc(id, { threadId })` opens a `doc` screen
+  with that thread active and revealed.
+- The thread keys' layer, `field:page-threads`, is `within` on `PageView` and off while a comment
+  box is open, so typed letters reach the box; its handlers read the threads from the app state as
+  they run.
 
 ## The reader
 

@@ -37,7 +37,7 @@ describe("the Docs page's footer", () => {
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     await tab();
     expect(footerOf(setup.captureCharFrame())).toStartWith(
-      "↑↓ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  tab Switch",
+      "↑↓ Move  v Select  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  tab Switch",
     );
   });
 

@@ -55,6 +55,15 @@ export function docRows(data: DocsData, closed: ReadonlySet<number> = NONE): rea
   return rows;
 }
 
+/** The tree's rows with `closed` closed and open-thread counts attached. */
+export function docRowsWithCounts(
+  data: DocsData,
+  openThreadCounts: Readonly<Record<number, number>>,
+  closed: ReadonlySet<number> = NONE,
+): readonly DocTreeRow[] {
+  return buildDocTree(data.folders, data.pages, closed, openThreadCounts);
+}
+
 export function rowKey(selection: DocSelection): string {
   return `${selection.kind === "folder" ? "f" : "p"}${selection.id}`;
 }
