@@ -65,6 +65,8 @@ describe("check-tracking", () => {
     await call(place, "status", "rename", "To do", "Todo");
     await call(place, "status", "add", "Won't do", "--category", "complete");
     await call(place, "ticket", "update", String(ids.get("M1-1")), "--status", "Won't do");
+    // Unplanned ideas parked in Backlog do not fail the check.
+    await call(place, "ticket", "create", "--title", "Future UI polish", "--status", "Backlog");
     const passed = checkTracking(place.home);
     expect(passed).toMatchObject({ exitCode: 0, stderr: "" });
     expect(passed.stdout).toStartWith("check-tracking: ok");

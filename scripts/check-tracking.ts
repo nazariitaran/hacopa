@@ -23,6 +23,7 @@ export interface Task {
 export interface TrackedTicket {
   readonly id: number;
   readonly title: string;
+  readonly category?: string;
   readonly tags: readonly string[];
   readonly dependsOn: readonly number[];
 }
@@ -61,6 +62,7 @@ export function findTrackingProblems(
   const ticketsOf = new Map<string, TrackedTicket[]>();
   for (const ticket of tickets) {
     const id = TITLE_ID.exec(ticket.title)?.[1];
+    if (id === undefined && ticket.category === "backlog") continue;
     if (id === undefined || !planned.has(id)) {
       problems.push(`ticket ${ticket.id} "${ticket.title}" is no task of the plan`);
       continue;
