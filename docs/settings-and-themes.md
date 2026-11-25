@@ -33,14 +33,16 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   and each token's line names the palette colour it takes. Tokens map by role: background the
   palette's base, surface its slightly raised background, text its foreground, muted text its
   subdued text, accent and focus two different hues, selection its selection or highlight
-  background, and the status categories grey (backlog), blue (unstarted), yellow or orange
-  (started) and green (complete). A palette colour that fails the contrast check is replaced by
-  another of the palette that fits the role, or else shifted in lightness by the least that passes,
-  with a comment naming the original.
+  background, commentHighlight and commentActive warm tint backgrounds for anchored and active
+  reader comments, caret a high-contrast block cursor background, and the status categories grey
+  (backlog), blue (unstarted), yellow or orange (started) and green (complete). A palette colour
+  that fails the contrast check is replaced by another of the palette that fits the role, or else
+  shifted in lightness by the least that passes, with a comment naming the original.
 - `checkContrast(theme)` (`contrast.ts`) measures each pair in `CONTRAST_PAIRS` on the background,
   the surface and the selection, since the widgets draw the cursor row on `selection` with focus and
-  on `surface` without. The `syntax*` tokens colour code blocks, which are drawn on `surface` only,
-  so they are measured there alone.
+  on `surface` without. The `syntax*` tokens colour code blocks, which are drawn on `surface` and
+  comment highlights. On `commentHighlight` and `commentActive`, it measures `text`, the coloured
+  foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
   markdown's headings and links. A theme from a published palette takes them from its syntax colours

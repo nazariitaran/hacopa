@@ -10,6 +10,9 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   accent: "#0969da", // fgColor-accent
   focus: "#8250df", // fgColor-done
   selection: "#ddf4ff", // bgColor-accent-muted
+  commentHighlight: "#fff8c5", // bgColor-attention-muted
+  commentActive: "#fae17d", // yellow-1
+  caret: "#25292e", // bgColor-emphasis
   statusBacklog: "#59636e", // fgColor-neutral
   statusUnstarted: "#0969da", // fgColor-accent
   statusStarted: "#9a6700", // fgColor-attention

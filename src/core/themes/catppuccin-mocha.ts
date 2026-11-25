@@ -10,6 +10,9 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   accent: "#89b4fa", // blue
   focus: "#cba6f7", // mauve
   selection: "#45475a", // surface 1
+  commentHighlight: "#3d382c", // yellow (#f9e2af) darkened to meet the contrast check
+  commentActive: "#594834", // peach (#fab387) darkened to meet the contrast check
+  caret: "#f2cdcd", // flamingo
   statusBacklog: "#9399b2", // overlay 2
   statusUnstarted: "#89b4fa", // blue
   statusStarted: "#f9e2af", // yellow

@@ -10,6 +10,9 @@ exports[`the widget gallery in the dark theme 1`] = `
   accent #5fb0de
   focus #b39cf0
   selection #2d4766
+  commentHighlight #3a3220
+  commentActive #574422
+  caret #f0c674
   statusBacklog #8b93a1
   statusUnstarted #78a6de
   statusStarted #e0b25c
@@ -397,6 +400,9 @@ exports[`the widget gallery in the light theme 1`] = `
   accent #1d6cae
   focus #7449c4
   selection #cddff2
+  commentHighlight #f5ecc8
+  commentActive #f0d48a
+  caret #3a3f4b
   statusBacklog #6a707b
   statusUnstarted #2e68b0
   statusStarted #9a5f00
@@ -784,6 +790,9 @@ exports[`the widget gallery in the catppuccin-latte theme 1`] = `
   accent #1e66f5
   focus #8839ef
   selection #ccd0da
+  commentHighlight #faf0ce
+  commentActive #fde7c8
+  caret #5c5f77
   statusBacklog #6c6f85
   statusUnstarted #1e66f5
   statusStarted #a36715
@@ -1171,6 +1180,9 @@ exports[`the widget gallery in the catppuccin-mocha theme 1`] = `
   accent #89b4fa
   focus #cba6f7
   selection #45475a
+  commentHighlight #3d382c
+  commentActive #594834
+  caret #f2cdcd
   statusBacklog #9399b2
   statusUnstarted #89b4fa
   statusStarted #f9e2af
@@ -1558,6 +1570,9 @@ exports[`the widget gallery in the github-dark theme 1`] = `
   accent #4493f8
   focus #ab7df8
   selection #2a313c
+  commentHighlight #261f0e
+  commentActive #382609
+  caret #58a6ff
   statusBacklog #9198a1
   statusUnstarted #4493f8
   statusStarted #d29922
@@ -1945,6 +1960,9 @@ exports[`the widget gallery in the github-light theme 1`] = `
   accent #0969da
   focus #8250df
   selection #ddf4ff
+  commentHighlight #fff8c5
+  commentActive #fae17d
+  caret #25292e
   statusBacklog #59636e
   statusUnstarted #0969da
   statusStarted #9a6700
@@ -2332,6 +2350,9 @@ exports[`the widget gallery in the high-contrast-dark theme 1`] = `
   accent #4fc3ff
   focus #ff8cf5
   selection #00335e
+  commentHighlight #292200
+  commentActive #4a2c00
+  caret #ffe14d
   statusBacklog #bdbdbd
   statusUnstarted #7ab8ff
   statusStarted #ffd33d
@@ -2666,6 +2687,9 @@ exports[`the widget gallery in the high-contrast-light theme 1`] = `
   accent #0050b3
   focus #8a00b8
   selection #c4ddff
+  commentHighlight #fff2a6
+  commentActive #ffd97d
+  caret #003a8c
   statusBacklog #575757
   statusUnstarted #0050b3
   statusStarted #7a5200
@@ -3053,6 +3077,9 @@ exports[`the widget gallery in the monokai theme 1`] = `
   accent #66d9ef
   focus #ae81ff
   selection #49483e
+  commentHighlight #453b16
+  commentActive #573912
+  caret #f8f8f0
   statusBacklog #98947f
   statusUnstarted #66d9ef
   statusStarted #e6db74
@@ -3440,6 +3467,9 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
   accent #5fb0de
   focus #b39cf0
   selection #2d4766
+  commentHighlight #3a3220
+  commentActive #574422
+  caret #f0c674
   statusBacklog #8b93a1
   statusUnstarted #78a6de
   statusStarted #e0b25c
@@ -3751,6 +3781,9 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
   accent #1d6cae
   focus #7449c4
   selection #cddff2
+  commentHighlight #f5ecc8
+  commentActive #f0d48a
+  caret #3a3f4b
   statusBacklog #6a707b
   statusUnstarted #2e68b0
   statusStarted #9a5f00
@@ -4062,6 +4095,9 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
   accent #1e66f5
   focus #8839ef
   selection #ccd0da
+  commentHighlight #faf0ce
+  commentActive #fde7c8
+  caret #5c5f77
   statusBacklog #6c6f85
   statusUnstarted #1e66f5
   statusStarted #a36715
@@ -4373,6 +4409,9 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
   accent #89b4fa
   focus #cba6f7
   selection #45475a
+  commentHighlight #3d382c
+  commentActive #594834
+  caret #f2cdcd
   statusBacklog #9399b2
   statusUnstarted #89b4fa
   statusStarted #f9e2af
@@ -4684,6 +4723,9 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
   accent #4493f8
   focus #ab7df8
   selection #2a313c
+  commentHighlight #261f0e
+  commentActive #382609
+  caret #58a6ff
   statusBacklog #9198a1
   statusUnstarted #4493f8
   statusStarted #d29922
@@ -4984,6 +5026,9 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
   accent #0969da
   focus #8250df
   selection #ddf4ff
+  commentHighlight #fff8c5
+  commentActive #fae17d
+  caret #25292e
   statusBacklog #59636e
   statusUnstarted #0969da
   statusStarted #9a6700
@@ -5284,6 +5329,9 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
   accent #4fc3ff
   focus #ff8cf5
   selection #00335e
+  commentHighlight #292200
+  commentActive #4a2c00
+  caret #ffe14d
   statusBacklog #bdbdbd
   statusUnstarted #7ab8ff
   statusStarted #ffd33d
@@ -5584,6 +5632,9 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
   accent #0050b3
   focus #8a00b8
   selection #c4ddff
+  commentHighlight #fff2a6
+  commentActive #ffd97d
+  caret #003a8c
   statusBacklog #575757
   statusUnstarted #0050b3
   statusStarted #7a5200
@@ -5895,6 +5946,9 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
   accent #66d9ef
   focus #ae81ff
   selection #49483e
+  commentHighlight #453b16
+  commentActive #573912
+  caret #f8f8f0
   statusBacklog #98947f
   statusUnstarted #66d9ef
   statusStarted #e6db74
@@ -6195,6 +6249,9 @@ exports[`the gallery's layout blocks page in the dark theme, every colour a toke
   accent #5fb0de
   focus #b39cf0
   selection #2d4766
+  commentHighlight #3a3220
+  commentActive #574422
+  caret #f0c674
   statusBacklog #8b93a1
   statusUnstarted #78a6de
   statusStarted #e0b25c
@@ -6439,6 +6496,9 @@ exports[`the gallery's layout blocks page in the light theme, every colour a tok
   accent #1d6cae
   focus #7449c4
   selection #cddff2
+  commentHighlight #f5ecc8
+  commentActive #f0d48a
+  caret #3a3f4b
   statusBacklog #6a707b
   statusUnstarted #2e68b0
   statusStarted #9a5f00
@@ -6683,6 +6743,9 @@ exports[`the gallery's layout blocks page in the catppuccin-latte theme, every c
   accent #1e66f5
   focus #8839ef
   selection #ccd0da
+  commentHighlight #faf0ce
+  commentActive #fde7c8
+  caret #5c5f77
   statusBacklog #6c6f85
   statusUnstarted #1e66f5
   statusStarted #a36715
@@ -6927,6 +6990,9 @@ exports[`the gallery's layout blocks page in the catppuccin-mocha theme, every c
   accent #89b4fa
   focus #cba6f7
   selection #45475a
+  commentHighlight #3d382c
+  commentActive #594834
+  caret #f2cdcd
   statusBacklog #9399b2
   statusUnstarted #89b4fa
   statusStarted #f9e2af
@@ -7171,6 +7237,9 @@ exports[`the gallery's layout blocks page in the github-dark theme, every colour
   accent #4493f8
   focus #ab7df8
   selection #2a313c
+  commentHighlight #261f0e
+  commentActive #382609
+  caret #58a6ff
   statusBacklog #9198a1
   statusUnstarted #4493f8
   statusStarted #d29922
@@ -7415,6 +7484,9 @@ exports[`the gallery's layout blocks page in the github-light theme, every colou
   accent #0969da
   focus #8250df
   selection #ddf4ff
+  commentHighlight #fff8c5
+  commentActive #fae17d
+  caret #25292e
   statusBacklog #59636e
   statusUnstarted #0969da
   statusStarted #9a6700
@@ -7659,6 +7731,9 @@ exports[`the gallery's layout blocks page in the high-contrast-dark theme, every
   accent #4fc3ff
   focus #ff8cf5
   selection #00335e
+  commentHighlight #292200
+  commentActive #4a2c00
+  caret #ffe14d
   statusBacklog #bdbdbd
   statusUnstarted #7ab8ff
   statusStarted #ffd33d
@@ -7897,6 +7972,9 @@ exports[`the gallery's layout blocks page in the high-contrast-light theme, ever
   accent #0050b3
   focus #8a00b8
   selection #c4ddff
+  commentHighlight #fff2a6
+  commentActive #ffd97d
+  caret #003a8c
   statusBacklog #575757
   statusUnstarted #0050b3
   statusStarted #7a5200
@@ -8141,6 +8219,9 @@ exports[`the gallery's layout blocks page in the monokai theme, every colour a t
   accent #66d9ef
   focus #ae81ff
   selection #49483e
+  commentHighlight #453b16
+  commentActive #573912
+  caret #f8f8f0
   statusBacklog #98947f
   statusUnstarted #66d9ef
   statusStarted #e6db74
@@ -8385,6 +8466,9 @@ exports[`the gallery's ticket blocks page in the dark theme, every colour a toke
   accent #5fb0de
   focus #b39cf0
   selection #2d4766
+  commentHighlight #3a3220
+  commentActive #574422
+  caret #f0c674
   statusBacklog #8b93a1
   statusUnstarted #78a6de
   statusStarted #e0b25c
@@ -8642,6 +8726,9 @@ exports[`the gallery's ticket blocks page in the light theme, every colour a tok
   accent #1d6cae
   focus #7449c4
   selection #cddff2
+  commentHighlight #f5ecc8
+  commentActive #f0d48a
+  caret #3a3f4b
   statusBacklog #6a707b
   statusUnstarted #2e68b0
   statusStarted #9a5f00
@@ -8899,6 +8986,9 @@ exports[`the gallery's ticket blocks page in the catppuccin-latte theme, every c
   accent #1e66f5
   focus #8839ef
   selection #ccd0da
+  commentHighlight #faf0ce
+  commentActive #fde7c8
+  caret #5c5f77
   statusBacklog #6c6f85
   statusUnstarted #1e66f5
   statusStarted #a36715
@@ -9156,6 +9246,9 @@ exports[`the gallery's ticket blocks page in the catppuccin-mocha theme, every c
   accent #89b4fa
   focus #cba6f7
   selection #45475a
+  commentHighlight #3d382c
+  commentActive #594834
+  caret #f2cdcd
   statusBacklog #9399b2
   statusUnstarted #89b4fa
   statusStarted #f9e2af
@@ -9413,6 +9506,9 @@ exports[`the gallery's ticket blocks page in the github-dark theme, every colour
   accent #4493f8
   focus #ab7df8
   selection #2a313c
+  commentHighlight #261f0e
+  commentActive #382609
+  caret #58a6ff
   statusBacklog #9198a1
   statusUnstarted #4493f8
   statusStarted #d29922
@@ -9670,6 +9766,9 @@ exports[`the gallery's ticket blocks page in the github-light theme, every colou
   accent #0969da
   focus #8250df
   selection #ddf4ff
+  commentHighlight #fff8c5
+  commentActive #fae17d
+  caret #25292e
   statusBacklog #59636e
   statusUnstarted #0969da
   statusStarted #9a6700
@@ -9927,6 +10026,9 @@ exports[`the gallery's ticket blocks page in the high-contrast-dark theme, every
   accent #4fc3ff
   focus #ff8cf5
   selection #00335e
+  commentHighlight #292200
+  commentActive #4a2c00
+  caret #ffe14d
   statusBacklog #bdbdbd
   statusUnstarted #7ab8ff
   statusStarted #ffd33d
@@ -10178,6 +10280,9 @@ exports[`the gallery's ticket blocks page in the high-contrast-light theme, ever
   accent #0050b3
   focus #8a00b8
   selection #c4ddff
+  commentHighlight #fff2a6
+  commentActive #ffd97d
+  caret #003a8c
   statusBacklog #575757
   statusUnstarted #0050b3
   statusStarted #7a5200
@@ -10435,6 +10540,9 @@ exports[`the gallery's ticket blocks page in the monokai theme, every colour a t
   accent #66d9ef
   focus #ae81ff
   selection #49483e
+  commentHighlight #453b16
+  commentActive #573912
+  caret #f8f8f0
   statusBacklog #98947f
   statusUnstarted #66d9ef
   statusStarted #e6db74

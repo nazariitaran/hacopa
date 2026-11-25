@@ -87,18 +87,30 @@ describe("each theme", () => {
       const colours = STATUS_CATEGORIES.map((category) => theme.colours[STATUS_TOKENS[category]]);
       expect(new Set(colours).size).toBe(4);
     });
+
+    test(`${theme.name} gives commentHighlight, commentActive, caret, selection, surface and background distinct colours`, () => {
+      const surfaces = [
+        theme.colours.background,
+        theme.colours.surface,
+        theme.colours.selection,
+        theme.colours.commentHighlight,
+        theme.colours.commentActive,
+        theme.colours.caret,
+      ];
+      expect(new Set(surfaces).size).toBe(surfaces.length);
+    });
   }
 });
 
 describe("the high-contrast themes", () => {
   for (const name of ["high-contrast-dark", "high-contrast-light"]) {
-    test(`${name}: text at least 7 and the other colours at least 4.5, on background, surface and selection, and the syntax colours on surface`, () => {
+    test(`${name}: text-level pairs at least 7 and the other colours at least 4.5`, () => {
       const theme = findTheme(name);
       if (theme === undefined) throw new Error(`no theme ${name}`);
       const low = measureContrast(theme)
-        .map(({ fg, bg, ratio }) => ({
+        .map(({ fg, bg, minimum, ratio }) => ({
           pair: `${fg}/${bg}`,
-          minimum: fg === "text" ? 7 : 4.5,
+          minimum: minimum >= 4.5 ? 7 : 4.5,
           ratio,
         }))
         .filter(({ ratio, minimum }) => ratio < minimum);
@@ -146,7 +158,7 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text at 4.5 and the other colours at 3, each on background, surface and selection, and the syntax colours at 3 on surface", () => {
+  test("measures text at 4.5 and the other colours at 3 on background, surface, selection, commentHighlight and commentActive, syntax colours at 3 on surface and comment highlights, and background on caret at 4.5", () => {
     const coloured = [
       "mutedText",
       "accent",
@@ -160,12 +172,16 @@ describe("the contrast check", () => {
       "statusComplete",
     ];
     const backgrounds = ["background", "surface", "selection"];
+    const commentBackgrounds = ["commentHighlight", "commentActive"];
+    const syntax = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
     expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
       ...backgrounds.map((bg) => `text/${bg}>=4.5`),
       ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
-      ...COLOUR_TOKENS.filter((token) => token.startsWith("syntax")).map(
-        (fg) => `${fg}/surface>=3`,
-      ),
+      ...syntax.map((fg) => `${fg}/surface>=3`),
+      ...commentBackgrounds.map((bg) => `text/${bg}>=4.5`),
+      ...commentBackgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
+      ...commentBackgrounds.flatMap((bg) => syntax.map((fg) => `${fg}/${bg}>=3`)),
+      "background/caret>=4.5",
     ]);
   });
 
@@ -188,6 +204,14 @@ describe("the contrast check", () => {
     expect(refused.message).toStartWith(
       'the theme "close": mutedText on selection has a contrast of ',
     );
+  });
+
+  test("a caret too close to the background fails, and the error names the pair", () => {
+    const dim = defineTheme("dim", "dark", { ...DARK.colours, caret: "#2a2d34" });
+    const refused = refusal(() => checkContrast(dim));
+    expect(refused.code).toBe("validation");
+    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "background", bg: "caret" });
+    expect(refused.message).toStartWith('the theme "dim": background on caret has a contrast of ');
   });
 });
 

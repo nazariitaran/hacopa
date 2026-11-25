@@ -10,6 +10,9 @@ export interface ContrastPair {
 /** The backgrounds a widget draws on: the cursor row is `selection` with focus, `surface` without. */
 const BACKGROUNDS: readonly ColourToken[] = ["background", "surface", "selection"];
 
+/** The reader highlight backgrounds, which carry both prose and syntax-highlighted code. */
+const COMMENT_BACKGROUNDS: readonly ColourToken[] = ["commentHighlight", "commentActive"];
+
 const COLOURED: readonly ColourToken[] = [
   "mutedText",
   "accent",
@@ -23,7 +26,7 @@ const COLOURED: readonly ColourToken[] = [
   "statusComplete",
 ];
 
-/** The colours of highlighted code, which is drawn on `surface` only. */
+/** The colours of highlighted code, which is drawn on `surface` and comment highlights. */
 const SYNTAX: readonly ColourToken[] = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
 
 /** The pairs the contrast check measures, with the WCAG ratio each needs. */
@@ -31,6 +34,14 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
   ...BACKGROUNDS.flatMap((bg) => COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
   ...SYNTAX.map((fg): ContrastPair => ({ fg, bg: "surface", minimum: 3 })),
+  ...COMMENT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
+  ...COMMENT_BACKGROUNDS.flatMap((bg) =>
+    COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
+  ),
+  ...COMMENT_BACKGROUNDS.flatMap((bg) =>
+    SYNTAX.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
+  ),
+  { fg: "background", bg: "caret", minimum: 4.5 },
 ];
 
 function channel(value: number): number {
