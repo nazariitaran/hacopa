@@ -8,7 +8,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createProject } from "../../src/service/projects.ts";
+import { createPlan } from "../../src/service/plans.ts";
+import { createProject, openProject } from "../../src/service/projects.ts";
+import { createTicket } from "../../src/service/tickets.ts";
 import { git, listTree, workFolder } from "../workspace.ts";
 import {
   cellsWritten,
@@ -492,6 +494,83 @@ describe("the entry point", () => {
       expect(run.exitCode).toBe(0);
       expect(stripSequences(run.output)).toContain("alpha");
       expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 0 }]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the plan view", () => {
+  /** The rows the output from `from` writes, at `cols` columns, joined by line breaks. */
+  function rowsWritten(text: string, cols: number, rows: number): string {
+    const cells = cellsWritten(text, cols);
+    return Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: cols }, (_, col) => cells.get(`${row + 1},${col + 1}`) ?? " ").join(""),
+    ).join("\n");
+  }
+
+  test(
+    "a resize draws the plan again at the new size, at the density that fits it",
+    async () => {
+      const home = newHome();
+      const env = { HACOPA_HOME: home };
+      const cwd = workFolder("repo");
+      const { project } = await createProject({ cwd, env, name: "demo" });
+      const handle = await openProject(project, env);
+      try {
+        await createTicket(handle, { title: "Root", status: "Done" });
+        await createTicket(handle, { title: "Upper", dependsOn: [1] });
+        await createTicket(handle, { title: "Lower", dependsOn: [1] });
+        await createTicket(handle, { title: "Next", dependsOn: [2] });
+        await createPlan(handle, { name: "Launch" });
+      } finally {
+        await handle.close();
+      }
+      const marks: number[] = [];
+      const run = await runTui({
+        kitty: false,
+        home,
+        cwd,
+        actions: [
+          {
+            after: [...ready(false), "Board"],
+            delay: 50,
+            run: async (session) => {
+              const write = async (data: string) => {
+                const from = session.outputLength();
+                session.write(data);
+                await untilQuiet(session, { from });
+              };
+              // The palette's Plans command, then the plan under the Plans page's cursor.
+              await write("\x0b");
+              await write("plans");
+              await write("\r");
+              marks.push(session.outputLength());
+              await write("\r");
+              const opened = session.outputLength();
+              marks.push(opened);
+              session.resize(120, 30);
+              await untilQuiet(session, { from: opened });
+              marks.push(session.outputLength());
+              session.write(CTRL_C);
+            },
+          },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      const [plans = 0, opened = 0, resized = 0] = marks;
+      // Opened at 80 columns, the plan fits only with its smallest cards.
+      const before = rowsWritten(run.output.slice(0, opened), 80, 24);
+      expect(before).toContain(" Launch ");
+      expect(run.output.slice(plans, opened)).toContain("#4");
+      expect(before).toMatch(/▌#1 +━/);
+      // At 120 columns every cell is written again, and the plan fits with its largest cards.
+      const after = rowsWritten(run.output.slice(opened, resized), 120, 30);
+      const rows = after.split("\n");
+      expect(rows[0]).toMatch(/^┌─hacopa─+┐$/);
+      expect(rows[29]).toMatch(/^└─+┘$/);
+      expect(after).toContain("▌ Root");
+      expect(after).toContain("▌ ✓ #1 · done");
+      expect(after).toContain("▌ ⊘ #4 · blocked");
     },
     TIMEOUT,
   );

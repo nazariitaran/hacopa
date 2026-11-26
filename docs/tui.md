@@ -129,9 +129,10 @@ the keys; this file holds the mechanics behind them.
   never stripped: it saves what it was given.
 - `Canvas` (`canvas.tsx`, element `kit-canvas`) copies a `CellPicture` from `src/core/plan/` into
   a frame buffer, its tokens resolved in the theme. It copies characters as they are, so a picture
-  strips escape sequences from stored text where it is made, as `planPicture()` does. It calls its
-  painter with its size on a resize, a new painter or a new theme, and at no other time, so a
-  painter that draws other state is a new function. Laid out with no room, it keeps its last buffer:
+  strips escape sequences from stored text where it is made, as `planPicture()` does. Once laid
+  out, it calls its painter with its size on a resize, a new painter or a new theme, and at no
+  other time, so a painter that draws other state is a new function; before its first layout it
+  calls none, since its buffer has a placeholder size. Laid out with no room, it keeps its last buffer:
   a frame buffer cannot be empty.
 - Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
   their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
@@ -170,7 +171,8 @@ the keys; this file holds the mechanics behind them.
   see the one before.
 - It holds the open project, what the start page offers, the screen stack (each screen with an `id`
   and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
-  `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`), the notice line, `readOnly`, the look, the
+  `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`, a plan's screen a `planId` and
+  what it shows, `planView`), the notice line, `readOnly`, the look, the
   Tickets page's view and selection, the table's sort and filter, the Docs page's selection and
   closed folders, the Inbox's filter and selection, the Milestones page's selection with the
   milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
@@ -195,9 +197,10 @@ the keys; this file holds the mechanics behind them.
   about, and the page editor's save, which resolves to `{ refused }` on a `conflict` for the editor
   to ask about; those are logged as `tui.error` with no notice.
 - Every change that puts the project into the state closes the details of tickets, the views of
-  pages (`doc` screens) and the screens of milestones it no longer holds, wherever they stand on the
-  stack, with the notice `ticket N was deleted`, `page "Name" was deleted` or `milestone "Name" was
-  deleted`. Loading another project closes every one of them, with no notice.
+  pages (`doc` screens) and the screens of milestones and plans it no longer holds, wherever they
+  stand on the stack, with the notice `ticket N was deleted`, `page "Name" was deleted`, `milestone
+  "Name" was deleted` or `plan "Name" was deleted`. Loading another project closes every one of
+  them, with no notice.
 - The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no
   theme has gives dark and a notice; a settings file that does not read gives the defaults and its
   message as the notice. A problem is shown and logged once, not again on a refresh while it lasts.
@@ -349,6 +352,30 @@ the keys; this file holds the mechanics behind them.
   state's milestones as it draws, so a rename elsewhere keeps the choice and a delete drops the
   select with the next read. A save names the milestones as the state holds them when it is sent,
   so after Reload or Overwrite it sends the names `readPlan()` read.
+
+## The plan view
+
+- `pushPlan(id)` opens a plan's screen from anywhere. What it shows (the selected card, whether it
+  is traced, the density, the pan, the wheel's part of a cell and the canvas's size) is the
+  screen's `planView`, changed only by `setPlanView()`. A command computes the next one with the
+  pure moves of `src/tui/state/plan-view.ts` from the state as it runs.
+- The screen reads no plan contents of its own: `planGraphOf()` lays the plan out with
+  `planInput()` over the state's tickets, which is what `getPlan` reads, so every read that puts
+  the tickets or the plans into the state draws the plan again.
+- The layout is kept per tickets list and plan record, the geometry per layout and density, the
+  routes per geometry and the styled edges for the last trace, so a move or a trace lays out,
+  measures and routes nothing. A painter that calls `cellGeometry`, `fitDensity` or `routeEdges`
+  itself loses this.
+- The canvas's size reaches `planView` from the painter, since a pan, a zoom and the card a move
+  brings into sight are clamped to the size last drawn. Each paint also clamps the stored pan to the
+  plan as laid out then, since a write or a refresh can shrink it with no resize, and a click and a
+  pan start from the pan as drawn. A `null` density is the one that fits that size.
+- The wheel sums each event's part of a cell and pans by the whole cells of the sum; no timer
+  gathers a burst.
+- `x` writes one plan update against the etag of the record the view drew; a `conflict` reads the
+  tickets, the milestones and the plans again and writes nothing. It refuses, with a notice, the
+  last ticket a plan includes when it includes no milestone: the plan would include nothing, and so
+  hold every ticket.
 
 ## The reader
 

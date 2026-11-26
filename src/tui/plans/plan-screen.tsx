@@ -1,0 +1,175 @@
+import type { MouseEvent } from "@opentui/core";
+import { useMemo, useRef } from "react";
+import { READINESS_ICONS } from "../../core/icons.ts";
+import type { Direction } from "../../core/plan/geometry.ts";
+import { cardLabel } from "../../core/plan/geometry.ts";
+import { planPicture } from "../../core/plan/picture.ts";
+import { READINESS, type Readiness } from "../../core/plan/readiness.ts";
+import type { ColourToken } from "../../core/themes/tokens.ts";
+import { useAppState, useAppStore } from "../shell/app-slot.tsx";
+import { useScreen } from "../shell/screen-place.tsx";
+import {
+  cardUnder,
+  clampedPan,
+  densityOf,
+  edgeCellsOf,
+  geometryOf,
+  routesOf,
+  selectCard,
+  shownCard,
+  sized,
+  traceShown,
+  wheeled,
+} from "../state/plan-view.ts";
+import { useColours, useIcons } from "../theme.tsx";
+import { Canvas, type Painter } from "../widgets/canvas.tsx";
+import { Line, Span, Text } from "../widgets/text.tsx";
+import { planScreenNow, shownPlan } from "./plan-commands.ts";
+
+/** Each readiness mark's colour in the legend: that of the status category it stands for. */
+const LEGEND_TOKENS: { readonly [K in Readiness]: ColourToken } = {
+  done: "statusComplete",
+  "in-progress": "statusStarted",
+  ready: "statusUnstarted",
+  blocked: "statusUnstarted",
+};
+
+const LEGEND_LABELS: { readonly [K in Readiness]: string } = {
+  done: "done",
+  "in-progress": "in progress",
+  ready: "ready",
+  blocked: "blocked",
+};
+
+const SCROLL_DIRECTIONS = new Set<string>(["up", "down", "left", "right"]);
+
+function Legend() {
+  const colours = useColours();
+  const icons = useIcons();
+  return (
+    <box flexShrink={0} height={1} marginLeft={2}>
+      <Text wrap="none" fg={colours.mutedText}>
+        {READINESS.map((readiness, index) => [
+          index === 0 ? "" : " · ",
+          <Span key={readiness} fg={colours[LEGEND_TOKENS[readiness]]}>
+            {icons[READINESS_ICONS[readiness]]}
+          </Span>,
+          ` ${LEGEND_LABELS[readiness]}`,
+        ])}
+      </Text>
+    </box>
+  );
+}
+
+/**
+ * A plan as a graph of cards: its name and the readiness legend, the selected card with what its
+ * trace reaches, and the canvas. A screen whose plan is gone is closed by the state.
+ */
+export function PlanScreen() {
+  const app = useAppStore();
+  // Read for its changes: the plan, its tickets and the view all come from the state.
+  useAppState();
+  const { screen } = useScreen();
+  const colours = useColours();
+  const icons = useIcons();
+  const shown = shownPlan(app, screen);
+  const pressed = useRef<number | null>(null);
+
+  const graph = shown?.graph;
+  const view = shown?.view;
+  const painter = useMemo((): Painter | undefined => {
+    if (app === undefined || graph === undefined || view === undefined) return undefined;
+    return (width, height) => {
+      const size = { width, height };
+      const geometry = geometryOf(graph, densityOf(graph, view, size));
+      const trace = traceShown(graph, view);
+      // The commands pan and zoom within the size the canvas was last drawn at.
+      const current = planScreenNow(app, screen.id);
+      if (current !== undefined) {
+        app.actions.setPlanView(screen.id, sized(current.graph, current.view, size));
+      }
+      return planPicture({
+        graph,
+        geometry,
+        edges: edgeCellsOf(routesOf(geometry, graph), trace),
+        trace,
+        selected: shownCard(graph, view),
+        icons,
+        width,
+        height,
+        ...clampedPan(geometry, view, size),
+      });
+    };
+  }, [app, screen.id, graph, view, icons]);
+
+  if (app === undefined || shown === undefined || graph === undefined || view === undefined) {
+    return null;
+  }
+
+  /** The plan as the state holds it when the event comes, never as this render saw it. */
+  const now = () => planScreenNow(app, screen.id);
+  const onMouseDown = (x: number, y: number, event: MouseEvent) => {
+    const at = now();
+    if (event.button !== 0 || at === undefined) return;
+    pressed.current = cardUnder(at.graph, at.view, x, y);
+  };
+  // Press and release on the same card, so a drag across the plan selects nothing.
+  const onMouseUp = (x: number, y: number, event: MouseEvent) => {
+    const at = now();
+    const card = pressed.current;
+    pressed.current = null;
+    if (event.button !== 0 || at === undefined || card === null) return;
+    if (cardUnder(at.graph, at.view, x, y) !== card) return;
+    app.actions.setPlanView(screen.id, selectCard(at.graph, at.view, card));
+  };
+  const onMouseScroll = (event: MouseEvent) => {
+    const direction = event.scroll?.direction;
+    const at = now();
+    if (direction === undefined || !SCROLL_DIRECTIONS.has(direction) || at === undefined) return;
+    const next = wheeled(at.graph, at.view, direction as Direction, event.modifiers.shift);
+    app.actions.setPlanView(screen.id, next);
+  };
+
+  const card = shownCard(graph, view);
+  const ticket = card === null ? undefined : graph.tickets.get(card);
+  const trace = traceShown(graph, view);
+  const about =
+    card === null || ticket === undefined
+      ? ""
+      : [
+          `${cardLabel(card)} ${ticket.title}`,
+          ...(graph.nodes.get(card)?.outside === true ? ["outside the plan"] : []),
+          ...(trace === null
+            ? []
+            : [`needs ${trace.needs.length}`, `unblocks ${trace.unblocks.length}`]),
+        ].join(" · ");
+
+  return (
+    <box flexDirection="column" flexGrow={1} flexBasis={0}>
+      <box flexDirection="row" flexShrink={0} height={1} paddingLeft={1} paddingRight={1}>
+        <Line bold grow fg={colours.accent}>
+          {shown.plan.name}
+        </Line>
+        <Legend />
+      </box>
+      <box flexShrink={0} height={1} paddingLeft={1} paddingRight={1}>
+        <Line fg={colours.mutedText}>{about}</Line>
+      </box>
+      {painter === undefined || graph.layout.nodes.length === 0 ? (
+        <box flexGrow={1} paddingLeft={1}>
+          <Line fg={colours.mutedText}>The plan holds no tickets</Line>
+        </box>
+      ) : (
+        <Canvas
+          painter={painter}
+          width="100%"
+          flexGrow={1}
+          flexBasis={0}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
+          onMouseScroll={onMouseScroll}
+        />
+      )}
+    </box>
+  );
+}

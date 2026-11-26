@@ -64,6 +64,8 @@ export type KitCanvasOptions = Omit<FrameBufferOptions, "width" | "height"> & {
 export class KitCanvasRenderable extends FrameBufferRenderable {
   private painter: Painter | null = null;
   private colours: ThemeColours | null = null;
+  // The buffer starts at a placeholder size, which no painter should be asked to draw.
+  private laidOut = false;
 
   constructor(ctx: RenderContext, { width, height, ...options }: KitCanvasOptions) {
     // The buffer is made at once, before layout gives the canvas its size.
@@ -79,7 +81,7 @@ export class KitCanvasRenderable extends FrameBufferRenderable {
   }
 
   private repaint(): void {
-    if (this.isDestroyed || this.painter === null || this.colours === null) return;
+    if (this.isDestroyed || !this.laidOut || this.painter === null || this.colours === null) return;
     const buffer = this.frameBuffer;
     copyPicture(buffer, this.painter(buffer.width, buffer.height), this.colours);
     this.requestRender();
@@ -88,6 +90,7 @@ export class KitCanvasRenderable extends FrameBufferRenderable {
   protected override onResize(width: number, height: number): void {
     // A canvas laid out with no room keeps its last buffer: a frame buffer cannot be empty.
     if (width <= 0 || height <= 0) return;
+    this.laidOut = true;
     super.onResize(width, height);
     this.repaint();
   }

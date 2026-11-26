@@ -1,0 +1,504 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { rgbToHex } from "@opentui/core";
+import { fitDensity } from "../../../src/core/plan/geometry.ts";
+import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
+import * as routing from "../../../src/core/plan/routing.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import type { NewTicket } from "../../../src/core/ticket.ts";
+import { createPlan } from "../../../src/service/plans.ts";
+import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
+import {
+  densityOf,
+  LAST_INCLUDE_NOTICE,
+  type PlanViewState,
+  shownCard,
+} from "../../../src/tui/state/plan-view.ts";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+/**
+ * Root waits for nothing; Upper and Lower wait for Root and stand one above the other in step 2;
+ * Next waits for Upper in step 3.
+ */
+const DIAMOND: readonly NewTicket[] = [
+  { title: "Root", status: "Done" },
+  { title: "Upper", status: "In progress", dependsOn: [1] },
+  { title: "Lower", status: "To do", dependsOn: [1] },
+  { title: "Next", status: "To do", dependsOn: [2] },
+];
+
+/** A chain of 12 tickets, each waiting for the one before, and 30 that wait for none. */
+const WIDE_AND_TALL: readonly NewTicket[] = [
+  ...Array.from({ length: 12 }, (_, i) => ({
+    title: `Chain ${i + 1}`,
+    status: "To do",
+    ...(i === 0 ? {} : { dependsOn: [i] }),
+  })),
+  ...Array.from({ length: 30 }, (_, i) => ({ title: `Loose ${i + 1}`, status: "To do" })),
+];
+
+async function planProject(
+  tickets: readonly NewTicket[],
+  plan: NewPlan = { name: "Launch" },
+  milestones: readonly string[] = [],
+): Promise<LoadedApp & { ids: number[] }> {
+  const loaded = await ticketsProject(tickets, [], milestones);
+  await createPlan(loaded.handle, plan);
+  await loaded.app.actions.refresh();
+  return loaded;
+}
+
+/** The app over the Plans page, with its one plan opened by `enter`. */
+async function openPlan(loaded: LoadedApp, size = { width: 100, height: 24 }) {
+  const mounted = await mountTickets(mount, loaded, size);
+  const { setup } = mounted;
+  await step(setup, () => loaded.app.actions.showPage("plans"));
+  await mounted.enter();
+  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const wait = (check: () => boolean) => until(setup, check);
+  return { ...mounted, frame: await step(setup), screens, wait };
+}
+
+function shown(loaded: LoadedApp) {
+  const found = shownPlan(loaded.app);
+  if (found === undefined) throw new Error("no plan screen is on top");
+  return found;
+}
+
+function view(loaded: LoadedApp): PlanViewState {
+  return shown(loaded).view;
+}
+
+function selected(loaded: LoadedApp): number | null {
+  const { graph, view } = shown(loaded);
+  return shownCard(graph, view);
+}
+
+/** The line under the plan's name: the selected card and what its trace reaches. */
+function about(frame: string): string {
+  return (lines(frame)[3] ?? "").replace(/^│ +| +│$/g, "");
+}
+
+function footer(frame: string): string {
+  return lineWith(frame, "? Help");
+}
+
+function storedPlan(loaded: LoadedApp): PlanRecord | undefined {
+  return loaded.app.getState().project?.plans[0];
+}
+
+async function cliPlan(loaded: LoadedApp, name: string): Promise<PlanRecord> {
+  return (await cliJson(loaded, ["plan", "show", name])) as PlanRecord;
+}
+
+/** The background of the card whose bar and text start with `text`, as `▌ Root`. */
+function cardBackground(setup: Mounted, text: string): string {
+  const frame = setup.captureCharFrame();
+  const row = rowOf(frame, text);
+  const column = columnOf(lineWith(frame, text), text) + 2;
+  let at = 0;
+  for (const span of setup.captureSpans().lines[row]?.spans ?? []) {
+    if (column < at + span.width) return rgbToHex(span.bg);
+    at += span.width;
+  }
+  return "";
+}
+
+describe("the plan view", () => {
+  test("enter on the Plans page opens it: the name, the legend, and the first card traced", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { frame, screens, setup } = await openPlan(loaded);
+    expect(screens()).toEqual(["plans", "plan"]);
+    expect(lines(frame)[2]).toMatch(
+      /^│ {2}Launch +✓ done · ◐ in progress · ○ ready · ⊘ blocked │$/,
+    );
+    expect(selected(loaded)).toBe(1);
+    expect(view(loaded).traced).toBe(true);
+    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 3");
+    expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
+    // The traced edges are drawn heavy.
+    expect(lineWith(frame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
+  });
+
+  test("an arrow moves to the nearest card that way and traces it", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { arrow, setup } = await openPlan(loaded);
+    const moves = [
+      { key: "right", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
+      { key: "down", card: 3, about: "#3 Lower · needs 1 · unblocks 0" },
+      { key: "up", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
+      { key: "right", card: 4, about: "#4 Next · needs 2 · unblocks 0" },
+      { key: "left", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
+      { key: "left", card: 1, about: "#1 Root · needs 0 · unblocks 3" },
+    ] as const;
+    for (const move of moves) {
+      const frame = await arrow(move.key);
+      expect(selected(loaded)).toBe(move.card);
+      expect(about(frame)).toBe(move.about);
+    }
+    // With no card further left, the selection stays.
+    const frame = await arrow("left");
+    expect(selected(loaded)).toBe(1);
+    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 3");
+    // Down from Root is Lower, below it and a step on.
+    const traced = await arrow("down");
+    expect(selected(loaded)).toBe(3);
+    // Lower's edge from Root is lit; the one to Upper is not.
+    expect(lineWith(traced, "▌ Root")).toContain("━┓───▶▌ Upper");
+    expect(lineWith(traced, "▌ Lower")).toContain("┗━━━▶▌ Lower");
+    expect(cardBackground(setup, "▌ Lower")).toBe(DARK.colours.planCardSelected);
+  });
+
+  test("a move routes no edge again: it restyles the ones routed for the density", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { arrow, press } = await openPlan(loaded);
+    const routed = spyOn(routing, "routeEdges");
+    const styled = spyOn(routing, "edgeCells");
+    try {
+      await arrow("right");
+      await arrow("down");
+      expect(routed).not.toHaveBeenCalled();
+      expect(styled).toHaveBeenCalledTimes(2);
+      await press("-");
+      expect(routed).toHaveBeenCalledTimes(1);
+      await arrow("up");
+      expect(routed).toHaveBeenCalledTimes(1);
+    } finally {
+      routed.mockRestore();
+      styled.mockRestore();
+    }
+  });
+
+  test("a click on a card selects and traces it; a press and a release on two cards do not", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { setup, frame } = await openPlan(loaded);
+    const at = (text: string) => ({
+      x: columnOf(lineWith(frame, `▌ ${text}`), `▌ ${text}`) + 3,
+      y: rowOf(frame, `▌ ${text}`),
+    });
+    const lower = at("Lower");
+    const next = at("Next");
+    await step(setup, () => setup.mockMouse.pressDown(lower.x, lower.y));
+    await step(setup, () => setup.mockMouse.release(next.x, next.y));
+    expect(selected(loaded)).toBe(1);
+    // A click on the gap between cards selects nothing.
+    await step(setup, () => setup.mockMouse.click(lower.x, lower.y + 2));
+    expect(selected(loaded)).toBe(1);
+    await step(setup, () => setup.mockInput.pressEscape());
+    const clicked = await step(setup, () => setup.mockMouse.click(next.x, next.y));
+    expect(selected(loaded)).toBe(4);
+    expect(view(loaded).traced).toBe(true);
+    expect(about(clicked)).toBe("#4 Next · needs 2 · unblocks 0");
+  });
+
+  test("enter opens the card's ticket; escape comes back with the same card selected", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { arrow, enter, pressEscape, screens } = await openPlan(loaded);
+    await arrow("right");
+    await arrow("down");
+    const detail = await enter();
+    expect(screens()).toEqual(["plans", "plan", "ticket"]);
+    expect(loaded.app.getState().screens.at(-1)?.ticketId).toBe(3);
+    expect(detail).toContain("Lower");
+    const back = await pressEscape();
+    expect(screens()).toEqual(["plans", "plan"]);
+    expect(selected(loaded)).toBe(3);
+    expect(about(back)).toBe("#3 Lower · needs 1 · unblocks 0");
+  });
+
+  test("escape clears the trace and keeps the card selected, then closes the view", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { arrow, pressEscape, screens, setup } = await openPlan(loaded);
+    await arrow("right");
+    const cleared = await pressEscape();
+    expect(screens()).toEqual(["plans", "plan"]);
+    expect(view(loaded).traced).toBe(false);
+    expect(selected(loaded)).toBe(2);
+    expect(about(cleared)).toBe("#2 Upper");
+    expect(cleared).not.toContain("━");
+    expect(cardBackground(setup, "▌ Upper")).toBe(DARK.colours.planCardSelected);
+    expect(footer(cleared)).toContain("esc Back");
+    await pressEscape();
+    expect(screens()).toEqual(["plans"]);
+  });
+
+  test("opens at the densest density that fits, and - + = and 0 change it", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { press, frame } = await openPlan(loaded);
+    const density = () => densityOf(shown(loaded).graph, view(loaded));
+    expect(density()).toBe("normal");
+    expect(frame).toContain("▌ ✓ #1 · done");
+    expect(await press("-")).toContain("▌ ✓ #1 Root");
+    expect(density()).toBe("compact");
+    const mini = await press("-");
+    expect(density()).toBe("mini");
+    expect(mini).toContain("▌#1 ");
+    expect(mini.split("\n").slice(4).join("\n")).not.toContain("Root");
+    // Mini is the smallest.
+    await press("-");
+    expect(density()).toBe("mini");
+    await press("+");
+    expect(density()).toBe("compact");
+    await press("=");
+    expect(density()).toBe("normal");
+    await press("-");
+    await press("-");
+    await press("0");
+    expect(density()).toBe("normal");
+    expect(view(loaded).density).toBeNull();
+  });
+
+  test("a plan that fits at no density opens at the smallest; one that fits only smaller opens there", async () => {
+    const wide = await planProject(WIDE_AND_TALL);
+    await openPlan(wide);
+    const { graph, view: wideView } = shown(wide);
+    expect(densityOf(graph, wideView)).toBe("mini");
+    const size = wideView.size;
+    expect(size).not.toBeNull();
+    expect(fitDensity(graph, size?.width ?? 0, size?.height ?? 0)).toBe("mini");
+
+    const diamond = await planProject(DIAMOND);
+    const { frame } = await openPlan(diamond, { width: 90, height: 24 });
+    expect(densityOf(shown(diamond).graph, view(diamond))).toBe("compact");
+    expect(frame).toContain("▌ ✓ #1 Root");
+  });
+
+  test("the wheel pans by whole cells, summing a burst; shift and the arrows pan too", async () => {
+    const loaded = await planProject(WIDE_AND_TALL);
+    const { setup, frame } = await openPlan(loaded);
+    const row = rowOf(frame, "▌#15 ");
+    const y = row;
+    const x = 20;
+    const scroll = (direction: "up" | "down" | "left" | "right", times = 1, shift = false) =>
+      step(setup, async () => {
+        for (let i = 0; i < times; i++) {
+          await setup.mockMouse.scroll(x, y, direction, { modifiers: { shift } });
+        }
+      });
+    // One event is three quarters of a row: no whole cell yet.
+    await scroll("down");
+    expect(view(loaded).top).toBe(0);
+    // The burst's four events together make three rows.
+    const down = await scroll("down", 3);
+    expect(view(loaded).top).toBe(3);
+    expect(rowOf(down, "▌#15 ")).toBe(row - 3);
+    expect(view(loaded).wheelY).toBe(0);
+    // Sideways, an event is two columns; shift turns the wheel sideways.
+    await scroll("right");
+    expect(view(loaded).left).toBe(2);
+    await scroll("down", 1, true);
+    expect(view(loaded).left).toBe(4);
+    // The pan stops at the plan's edge.
+    await scroll("up", 20);
+    expect(view(loaded).top).toBe(0);
+    await scroll("left", 10);
+    expect(view(loaded).left).toBe(0);
+
+    // The plan is 8 columns wider than the view, and a shift+arrow pans a tenth of it.
+    const shift = (direction: "up" | "down" | "left" | "right") =>
+      step(setup, () => setup.mockInput.pressArrow(direction, { shift: true }));
+    await shift("right");
+    expect(view(loaded).left).toBe(8);
+    await shift("down");
+    expect(view(loaded).top).toBe(2);
+    await shift("left");
+    await shift("up");
+    expect(view(loaded)).toMatchObject({ left: 0, top: 0 });
+    // Panning moves no selection.
+    expect(selected(loaded)).toBe(1);
+  });
+
+  test("a move to a card out of sight pans to it", async () => {
+    const loaded = await planProject(WIDE_AND_TALL);
+    const { arrow } = await openPlan(loaded);
+    for (let i = 0; i < 11; i++) await arrow("right");
+    expect(selected(loaded)).toBe(12);
+    expect(view(loaded).left).toBeGreaterThan(0);
+    const frame = await arrow("down");
+    expect(frame).toContain(`▌#${selected(loaded)} `);
+  });
+
+  test("e opens the plan form on the plan", async () => {
+    const loaded = await planProject(DIAMOND);
+    const { press, screens } = await openPlan(loaded);
+    await press("e");
+    expect(screens()).toEqual(["plans", "plan", "plan-form"]);
+    expect(loaded.app.getState().screens.at(-1)?.planId).toBe(storedPlan(loaded)?.id ?? -1);
+  });
+});
+
+describe("taking a ticket out", () => {
+  test("of one included by id drops it from the include list, after asking", async () => {
+    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [1, 2, 3] } });
+    const before = storedPlan(loaded);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("down");
+    const asked = await page.press("x");
+    expect(page.screens()).toEqual(["plans", "plan", "dialog"]);
+    expect(asked).toContain("Take out of plan");
+    expect(asked).toContain("Take #3 Lower out?");
+    expect(focusedButton(page.setup)).toBe("[ Take out ]");
+    await page.enter();
+    const frame = await page.wait(() => storedPlan(loaded)?.etag !== before?.etag);
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(storedPlan(loaded)).toMatchObject({
+      include: { tickets: [1, 2] },
+      exclude: { tickets: [] },
+    });
+    expect(loaded.app.getState().notice).toBe('ticket 3 taken out of plan "Launch"');
+    expect(frame).not.toContain("Lower");
+    // The next card in layout order takes the selection.
+    expect(selected(loaded)).toBe(2);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [1, 2] } });
+  });
+
+  test("of one in by its milestone adds it to the exclude list", async () => {
+    const loaded = await ticketsProject(
+      DIAMOND.map((ticket) => ({ ...ticket, milestone: "Alpha" })),
+      [],
+      ["Alpha"],
+    );
+    await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
+    await loaded.app.actions.refresh();
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(4);
+    await page.press("x");
+    await page.enter();
+    const frame = await page.wait(() => storedPlan(loaded)?.exclude.tickets.length === 1);
+    expect(storedPlan(loaded)).toMatchObject({
+      include: { tickets: [], milestones: ["Alpha"] },
+      exclude: { tickets: [4], milestones: [] },
+    });
+    expect(frame).not.toContain("Next");
+    // Next was the last card: the one before it takes the selection.
+    expect(selected(loaded)).toBe(3);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [4] } });
+  });
+
+  test("escape in the question takes nothing out", async () => {
+    const loaded = await planProject(DIAMOND);
+    const before = storedPlan(loaded);
+    const page = await openPlan(loaded);
+    await page.press("x");
+    await page.pressEscape();
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(storedPlan(loaded)).toEqual(before);
+  });
+
+  test("a plan changed elsewhere is read again, and nothing is taken out", async () => {
+    const loaded = await planProject(DIAMOND);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.press("x");
+    await runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]);
+    await page.enter();
+    const frame = await page.wait(() => storedPlan(loaded)?.name === "Renamed");
+    expect(loaded.app.getState().notice).toBe(
+      'plan "Launch" changed elsewhere and was read again; nothing was taken out',
+    );
+    expect(storedPlan(loaded)).toMatchObject({ exclude: { tickets: [] } });
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(lines(frame)[2]).toContain(" Renamed ");
+    expect(selected(loaded)).toBe(2);
+    expect(await cliPlan(loaded, "Renamed")).toMatchObject({ exclude: { tickets: [] } });
+  });
+
+  test("the last ticket a plan includes is not taken out, and the notice says why", async () => {
+    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2] } });
+    const before = storedPlan(loaded);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(2);
+    await page.press("x");
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(loaded.app.getState().notice).toBe(LAST_INCLUDE_NOTICE);
+    expect(loaded.app.getState().noticeKind).toBe("error");
+    expect(storedPlan(loaded)).toBe(before);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [2] } });
+  });
+
+  test("an outside card can be selected and traced, and x on it does nothing", async () => {
+    // Upper and Next are the plan; Root, which Upper waits for, is drawn outside it.
+    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2, 4] } });
+    const page = await openPlan(loaded);
+    expect(selected(loaded)).toBe(1);
+    expect(shown(loaded).graph.nodes.get(1)?.outside).toBe(true);
+    expect(about(page.frame)).toBe("#1 Root · outside the plan · needs 0 · unblocks 2");
+    expect(page.frame).toContain("╎ ✓ #1 · outside");
+    expect(footer(page.frame)).not.toContain("Take out");
+    const before = storedPlan(loaded);
+    await page.press("x");
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(storedPlan(loaded)).toBe(before);
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(2);
+    expect(footer(await step(page.setup))).toContain("x Take out");
+  });
+});
+
+describe("refresh", () => {
+  test("after an outside CLI write, the plan is drawn as it is now", async () => {
+    const loaded = await planProject(DIAMOND);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "3"]);
+    await runElsewhere(loaded, ["ticket", "update", "2", "--status", "Done"]);
+    const frame = await page.refresh();
+    expect(frame).not.toContain("Lower");
+    expect(frame).toContain("▌ ✓ #2 · done");
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(selected(loaded)).toBe(2);
+  });
+
+  test("closes the view of a plan deleted elsewhere, saying so", async () => {
+    const loaded = await planProject(DIAMOND);
+    const page = await openPlan(loaded);
+    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    const frame = await page.refresh();
+    expect(page.screens()).toEqual(["plans"]);
+    expect(loaded.app.getState().notice).toBe('plan "Launch" was deleted');
+    expect(frame).toContain("No plans");
+  });
+
+  test("a plan that shrinks keeps its pan inside it: a click and a pan act on what is drawn", async () => {
+    const loaded = await planProject(WIDE_AND_TALL);
+    const page = await openPlan(loaded);
+    const { setup } = page;
+    await step(setup, async () => {
+      for (let i = 0; i < 100; i++) await setup.mockMouse.scroll(20, 10, "down");
+    });
+    expect(view(loaded).top).toBe(46);
+    // 12 loose tickets stay: 13 rows of cards, ten more than the view shows.
+    const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
+    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", loose]);
+    const frame = await page.refresh();
+    expect(view(loaded).top).toBe(10);
+    const at = rowOf(frame, "▌#35 ");
+    await step(setup, () =>
+      setup.mockMouse.click(columnOf(lineWith(frame, "▌#35 "), "▌#35 ") + 2, at),
+    );
+    expect(selected(loaded)).toBe(35);
+    await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
+    expect(view(loaded).top).toBe(8);
+  });
+
+  test("a selected card that leaves the plan hands the selection to the first card", async () => {
+    const loaded = await planProject(DIAMOND);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(4);
+    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "4"]);
+    const frame = await page.refresh();
+    expect(selected(loaded)).toBe(1);
+    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 2");
+  });
+});

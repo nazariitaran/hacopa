@@ -115,6 +115,14 @@ import {
 import { INBOX_PAGE_START, type InboxPageState } from "./inbox.ts";
 import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
 import { brokenLinks } from "./page-links.ts";
+import {
+  LAST_INCLUDE_NOTICE,
+  type PlanViewState,
+  planGraphOf,
+  planViewStart,
+  removalChange,
+  removesLastInclude,
+} from "./plan-view.ts";
 import { PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
@@ -148,15 +156,19 @@ export type ScreenKind =
   | "doc"
   | "doc-editor"
   | "milestone"
+  | "plan"
   | "plan-form"
   | "syntax";
 
 /**
  * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's
- * view from `pushDoc()`, its editor from `pushDocEditor()` and a milestone's screen from
- * `pushMilestone()`.
+ * view from `pushDoc()`, its editor from `pushDocEditor()`, a milestone's screen from
+ * `pushMilestone()` and a plan's from `pushPlan()`.
  */
-export type PlainScreenKind = Exclude<ScreenKind, "ticket" | "doc" | "doc-editor" | "milestone">;
+export type PlainScreenKind = Exclude<
+  ScreenKind,
+  "ticket" | "doc" | "doc-editor" | "milestone" | "plan"
+>;
 
 export interface Screen {
   readonly id: number;
@@ -169,8 +181,10 @@ export interface Screen {
   readonly threadId?: number;
   /** The milestone a `milestone` screen shows. */
   readonly milestoneId?: number;
-  /** The plan a `plan-form` screen edits; none for a new plan. */
+  /** The plan a `plan` screen shows, or a `plan-form` screen edits; none for a new plan. */
   readonly planId?: number;
+  /** What a `plan` screen shows of its plan. */
+  readonly planView?: PlanViewState;
 }
 
 /** A page's body as the service last read it. */
@@ -509,6 +523,17 @@ export interface AppActions {
    */
   readPlan(id: number): Promise<PlanRecord | undefined>;
   deletePlan(id: number): Promise<PlanDeletion | undefined>;
+  /** Pushes the plan's screen, its first card in layout order selected and traced. */
+  pushPlan(id: number): Screen;
+  /** Sets what the plan screen of `screenId` shows. */
+  setPlanView(screenId: number, view: PlanViewState): void;
+  /**
+   * Takes the ticket out of the plan in one write against the etag of `plan`, the record the view
+   * loaded. A plan changed elsewhere is read again, with the tickets and the milestones, and the
+   * notice says so. The last ticket a plan includes, with no milestone included, is refused with a
+   * notice: without it the plan would hold every ticket.
+   */
+  removeFromPlan(plan: PlanRecord, ticketId: number): Promise<PlanRecord | undefined>;
 }
 
 /** What a ticket form's write came to. */
@@ -624,6 +649,12 @@ function deletedMilestonesNotice(names: readonly string[]): string {
     : `${names.length} milestones were deleted`;
 }
 
+function deletedPlansNotice(names: readonly string[]): string {
+  return names.length === 1
+    ? `plan "${names[0]}" was deleted`
+    : `${names.length} plans were deleted`;
+}
+
 function milestoneDeletionNotice(deletion: MilestoneDeletion): string {
   const left = deletion.changedTicketIds.length;
   const deleted = `milestone "${deletion.deleted.name}" deleted`;
@@ -639,17 +670,21 @@ function folderDeletionNotice(deletion: FolderDeletion): string {
 }
 
 /**
- * Closes the details of tickets, the views of pages and the screens of milestones the project no
- * longer holds, wherever they stand on the stack, and says which were deleted, unless the same
- * change brought a notice of its own. Another project closes every one of them, with no notice.
+ * Closes the details of tickets, the views of pages and the screens of milestones and plans the
+ * project no longer holds, wherever they stand on the stack, and says which were deleted, unless the
+ * same change brought a notice of its own. Another project closes every one of them, with no notice.
  */
 function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
   const detail = (screen: Screen) =>
-    screen.kind === "ticket" || screen.kind === "doc" || screen.kind === "milestone";
+    screen.kind === "ticket" ||
+    screen.kind === "doc" ||
+    screen.kind === "milestone" ||
+    screen.kind === "plan";
   if (!next.screens.some(detail)) return {};
   const tickets = new Set(next.project?.tickets.map((ticket) => ticket.id));
   const pages = new Set(next.project?.pages.map((page) => page.id));
   const milestones = new Set(next.project?.milestones.map((milestone) => milestone.id));
+  const plans = new Set(next.project?.plans.map((plan) => plan.id));
   const sameProject = before.project !== null && before.project.handle === next.project?.handle;
   const goneTicket = (screen: Screen) =>
     screen.kind === "ticket" &&
@@ -660,8 +695,11 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const goneMilestone = (screen: Screen) =>
     screen.kind === "milestone" &&
     (!sameProject || screen.milestoneId === undefined || !milestones.has(screen.milestoneId));
+  const gonePlan = (screen: Screen) =>
+    screen.kind === "plan" &&
+    (!sameProject || screen.planId === undefined || !plans.has(screen.planId));
   const gone = next.screens.filter(
-    (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen),
+    (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen) || gonePlan(screen),
   );
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
@@ -674,10 +712,17 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const milestoneNames = (before.project?.milestones ?? [])
     .filter((milestone) => milestoneIds.has(milestone.id))
     .map((milestone) => milestone.name);
+  const planIds = new Set(
+    gone.flatMap((screen) => (screen.kind === "plan" ? (screen.planId ?? []) : [])),
+  );
+  const planNames = (before.project?.plans ?? [])
+    .filter((plan) => planIds.has(plan.id))
+    .map((plan) => plan.name);
   const notices = [
     ...(ids.length === 0 ? [] : [deletedNotice(ids)]),
     ...(names.length === 0 ? [] : [deletedPagesNotice(names)]),
     ...(milestoneNames.length === 0 ? [] : [deletedMilestonesNotice(milestoneNames)]),
+    ...(planNames.length === 0 ? [] : [deletedPlansNotice(planNames)]),
   ];
   const newNotice = next.notice !== null && next.notice !== before.notice;
   if (!sameProject || notices.length === 0 || newNotice) return { screens };
@@ -2587,6 +2632,88 @@ export function createAppStore(options: {
         }),
       );
       return result?.deletion;
+    },
+    pushPlan(id) {
+      const project = state.project;
+      const plan = project?.plans.find((each) => each.id === id);
+      const top: Screen = {
+        ...screen("plan"),
+        planId: id,
+        ...(project === null || plan === undefined
+          ? {}
+          : { planView: planViewStart(planGraphOf(project.tickets, plan)) }),
+      };
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    setPlanView(screenId, view) {
+      const at = state.screens.findIndex((each) => each.id === screenId);
+      const shown = state.screens[at];
+      if (shown === undefined || shown.planView === view) return;
+      const screens = [...state.screens];
+      screens[at] = { ...shown, planView: view };
+      set({ screens });
+    },
+    removeFromPlan(plan, ticketId) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        if (readOnlyNotice !== null) {
+          set({ notice: readOnlyNotice, noticeKind: "error" });
+          return undefined;
+        }
+        if (removesLastInclude(plan, ticketId)) {
+          set({ notice: LAST_INCLUDE_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        const { handle } = project;
+        try {
+          await checkProjectSchema(handle);
+          const ticket = project.tickets.find((each) => each.id === ticketId);
+          if (ticket === undefined) throw ticketNotFound(ticketId);
+          await planWork(async (held) => {
+            const stored = await heldPlan(held, plan.id);
+            return updatePlan(held, stored.name, removalChange(plan, ticket), plan.etag);
+          })(handle);
+          const plans = await listPlans(handle);
+          const current = state.project;
+          if (current?.handle === handle) {
+            set({
+              ...withProject({ ...current, plans }),
+              notice: `ticket ${ticketId} taken out of plan "${plan.name}"`,
+              noticeKind: "info",
+            });
+          }
+          return plans.find((each) => each.id === plan.id);
+        } catch (error) {
+          if (!(error instanceof HacopaError) || error.code !== "conflict") {
+            fail(error, handle);
+            return undefined;
+          }
+          log.logError("tui.error", error);
+          try {
+            const [tickets, milestones, plans] = await Promise.all([
+              listTickets(handle),
+              listMilestones(handle),
+              listPlans(handle),
+            ]);
+            const current = state.project;
+            if (current?.handle === handle) {
+              set({
+                ...withProject({ ...current, tickets, milestones, plans }),
+                notice: `plan "${plan.name}" changed elsewhere and was read again; nothing was taken out`,
+                noticeKind: "info",
+              });
+            }
+          } catch (failure) {
+            fail(failure, handle);
+          }
+          return undefined;
+        }
+      });
     },
   };
 

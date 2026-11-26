@@ -71,7 +71,7 @@ export const PLAN_COMMANDS: readonly CommandSpec[] = [
     footer: { title: "Open", order: 1 },
     ...onCursor((app, plan, index) => {
       app.actions.selectPlan(plan.id, index);
-      app.actions.showNotice("the plan view is not built yet");
+      app.actions.pushPlan(plan.id);
     }),
   },
   {

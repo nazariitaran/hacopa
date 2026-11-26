@@ -10,6 +10,8 @@ export interface PtySession {
   pid: number;
   write(data: string): void;
   kill(signal: NodeJS.Signals): void;
+  /** Gives the terminal a new size, which the program hears as SIGWINCH. */
+  resize(cols: number, rows: number): void;
   /** How much output has arrived so far, to cut the output at the moment of an action. */
   outputLength(): number;
 }
@@ -109,6 +111,11 @@ export async function runPty(options: PtyOptions): Promise<PtyRun> {
       pid: proc.pid,
       write: (data) => terminal.write(data),
       kill: (signal) => proc.kill(signal),
+      resize(cols, rows) {
+        terminal.resize(cols, rows);
+        // A resize of a Bun.Terminal does not signal the child; a terminal would send SIGWINCH.
+        proc.kill("SIGWINCH");
+      },
       outputLength: () => output.length,
     };
     timers.push(setTimeout(() => proc.kill("SIGKILL"), options.timeoutMs ?? 10_000));

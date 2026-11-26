@@ -37,6 +37,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `tests/tui/pty.ts`: `runPty()` runs a program under a pty and records every byte with its time. It
   can answer the terminal queries as a Kitty-protocol terminal does; without the replies OpenTUI
   never pushes the Kitty protocol. It passes exactly the `env` it is given.
+- `PtySession.resize()` sends `SIGWINCH` itself: resizing a `Bun.Terminal` does not signal the
+  child.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty, each run with its own `HACOPA_HOME`. It
   waits for the word `hacopa` as the first frame: the first frame can arrive as changes to a blank
   one, so text with spaces is not one run of bytes. In a Kitty-protocol terminal it also waits for

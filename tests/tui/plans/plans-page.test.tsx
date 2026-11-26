@@ -161,14 +161,15 @@ describe("the Plans page", () => {
     expect(frame).toContain(" Everything ");
   });
 
-  test("enter on a plan selects it and says its view is not built yet", async () => {
+  test("enter on a plan selects it and opens its view", async () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
     await page.arrow("down");
     await page.enter();
-    expect(page.screens()).toEqual(["plans"]);
-    expect(loaded.app.getState().plansPage.selected).toBe(plan(loaded, "Launch")?.id ?? -1);
-    expect(loaded.app.getState().notice).toBe("the plan view is not built yet");
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    const id = plan(loaded, "Launch")?.id ?? -1;
+    expect(loaded.app.getState().plansPage.selected).toBe(id);
+    expect(loaded.app.getState().screens.at(-1)?.planId).toBe(id);
   });
 
   test("a ticket's status changed elsewhere in the app shows in the count", async () => {

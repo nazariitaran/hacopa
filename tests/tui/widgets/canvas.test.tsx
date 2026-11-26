@@ -192,6 +192,8 @@ describe("the canvas", () => {
     const setup = await mount(withLook(<Host sizes={sizes} />));
     const frame = setup.captureCharFrame();
     expect(lineWith(frame, "first")).toStartWith("   first 12x2");
+    // The painter is asked for the laid-out size only, never the buffer's placeholder.
+    expect(sizes).toEqual(["12x2"]);
     const spans = setup.captureSpans();
     expect(cells(spans.lines[1])[3]).toMatchObject({
       char: "f",

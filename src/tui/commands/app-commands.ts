@@ -6,6 +6,7 @@ import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboar
 import { INBOX_COMMANDS } from "../inbox/commands.ts";
 import { MILESTONE_COMMANDS } from "../milestones/commands.ts";
 import { PLAN_COMMANDS } from "../plans/commands.ts";
+import { PLAN_VIEW_COMMANDS } from "../plans/plan-commands.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
@@ -180,4 +181,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...INBOX_COMMANDS,
   ...MILESTONE_COMMANDS,
   ...PLAN_COMMANDS,
+  ...PLAN_VIEW_COMMANDS,
 ];
