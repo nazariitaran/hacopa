@@ -13,7 +13,14 @@ export interface AttributeSpec {
   readonly values?: readonly string[];
   /** Whether a value is allowed; with neither this nor `values`, any text is. */
   readonly allows?: (value: string) => boolean;
+  /** A block without it is refused: rule `missing-attribute`. */
+  readonly required?: true;
+  /** What in the project its value names, ignoring case, which the page checker looks up. */
+  readonly refersTo?: ProjectReference;
 }
+
+/** What a block's attribute can name in the project. */
+export type ProjectReference = "status" | "milestone" | "plan";
 
 export interface BlockSpec {
   readonly name: string;
@@ -60,11 +67,11 @@ const isColumnList = (value: string): boolean => {
 };
 
 const TICKET_FILTER_ATTRIBUTES: readonly AttributeSpec[] = [
-  { name: "status", value: "<s>" },
+  { name: "status", value: "<s>", refersTo: "status" },
   { name: "category", value: STATUS_CATEGORIES.join("|"), values: STATUS_CATEGORIES },
   { name: "tag", value: "<t>" },
   { name: "assignee", value: "<a>" },
-  { name: "milestone", value: "<m>" },
+  { name: "milestone", value: "<m>", refersTo: "milestone" },
 ];
 
 const LIMIT_ATTRIBUTE: AttributeSpec = {
@@ -108,6 +115,11 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
     name: "progress",
     kind: "one-line",
     attributes: [...TICKET_FILTER_ATTRIBUTES],
+  },
+  {
+    name: "plan",
+    kind: "one-line",
+    attributes: [{ name: "name", value: "<plan>", required: true, refersTo: "plan" }],
   },
 ];
 

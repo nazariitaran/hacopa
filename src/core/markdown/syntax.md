@@ -195,6 +195,17 @@ A progress bar counting matching tickets in a `complete` status. Attributes:
 ::progress category=started tag=docs milestone=Beta
 ```
 
+### `::plan`
+
+A plan's dependency graph, drawn to fit the page's width; a plan wider than the page is cut at the
+right edge. In the TUI, `enter` or a click on the plan's name opens the plan view. Attributes:
+
+- `name`: `<plan>` (required; a plan name in the project, matched ignoring case)
+
+```markdown
+::plan name=Release
+```
+
 ## Nesting limits
 
 - Block quotes and list items nest up to 100 levels on one line; deeper prefixes show as text.
@@ -216,9 +227,11 @@ message:
 | `too-deep` | Quotes/lists nested past 100 levels, or `:::` blocks nested past 32 levels |
 | `unknown-attribute` | A `key=value` attribute that the block does not accept |
 | `bad-value` | An attribute value that the block does not allow |
+| `missing-attribute` | A block without an attribute it requires, such as `::plan` without `name` |
 | `misplaced-block` | A block or markdown inside a container that does not hold it, or outside its required parent |
 | `unknown-status` | A `status` attribute naming a status the project does not have |
 | `unknown-milestone` | A `milestone` attribute naming a milestone the project does not have |
+| `unknown-plan` | A `::plan` block naming a plan the project does not have |
 | `unknown-page` | A `[[Name]]` wiki link naming a page the project does not have |
 | `unknown-ticket` | A `[[#id]]` wiki link naming a ticket the project does not have |
 
@@ -227,7 +240,7 @@ message:
 Mistake (`unknown-block`):
 
 ```markdown
-::plan Release
+::graph Release
 ```
 
 Mistake (`stray-close`):
@@ -276,6 +289,12 @@ Mistake (`bad-value`):
 :::
 ```
 
+Mistake (`missing-attribute`):
+
+```markdown
+::plan Release
+```
+
 Mistake (`misplaced-block`):
 
 ```markdown
@@ -293,6 +312,12 @@ Mistake (`unknown-milestone`):
 
 ```markdown
 ::progress milestone="No such milestone"
+```
+
+Mistake (`unknown-plan`):
+
+```markdown
+::plan name="No such plan"
 ```
 
 Mistake (`unknown-page`):

@@ -308,8 +308,9 @@ the keys; this file holds the mechanics behind them.
   the failure is the notice, unless the rename was refused.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
   `src/tui/state/doc-editor.ts`, backed by `checkPage()`: the parser's problems, what the block
-  specs refuse, unknown statuses and milestones on ticket blocks, and links to no page or no
-  ticket.
+  specs refuse, unknown statuses and milestones on ticket blocks, unknown plans, and links to no
+  page or no ticket. Every reader's check is given the state's plans with its statuses and
+  milestones.
 - The open-thread counts and the threads of the pages on show are read with the bodies: on open,
   when a page is shown, after every docs or thread write and on `refresh()`. A thread write that
   finds its thread gone drops it from the state. `pushDoc(id, { threadId })` opens a `doc` screen
@@ -411,7 +412,11 @@ the keys; this file holds the mechanics behind them.
   reader given no project draws its links in `accent` with no stop. Its actions call
   `ReaderData.openPage` and `openTicket` (`src/tui/docs/reader-links.ts`), which find the target in
   the state as they run and push the `doc` screen or the ticket's detail over the top screen, or
-  say in the notice that it is gone. Any reader that opens links is given the same two.
+  say in the notice that it is gone; the plan block's stop calls `openPlan` the same way. Any reader
+  that opens links is given all three.
+- The plan block lays its plan out with `planGraphOf()` and the geometry and routes of
+  `src/tui/state/plan-view.ts` over `context.data.project`, so it shares the plan view's caches and
+  lays out nothing when the page is laid out again for a write that leaves the plan as it was.
 - What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
   keyed by block id; `set()` lays the page out again.
 - A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.

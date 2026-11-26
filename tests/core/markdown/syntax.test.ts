@@ -13,6 +13,7 @@ import { FENCE_NAMES } from "../../../src/core/syntax.ts";
 const SAMPLE_PROJECT = pageCheckProject({
   statuses: ["Backlog", "To do", "In progress", "Done"],
   milestones: ["Beta"],
+  plans: ["Release"],
   pages: ["Setup"],
   tickets: [12],
 });

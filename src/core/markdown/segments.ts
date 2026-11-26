@@ -192,7 +192,7 @@ export function parseDocument(source: string, options: DocumentOptions = {}): Do
 // Blocks
 
 export const CONTAINER_BLOCKS = ["tabs", "tab", "details", "callout", "columns", "column"] as const;
-export const ONE_LINE_BLOCKS = ["ticket-list", "ticket-table", "progress"] as const;
+export const ONE_LINE_BLOCKS = ["ticket-list", "ticket-table", "progress", "plan"] as const;
 export const PAGE_BLOCKS: Directives = { containers: CONTAINER_BLOCKS, leaves: ONE_LINE_BLOCKS };
 
 const ATTR = /(^|\s)([A-Za-z][\w-]*)=("([^"]*)"|\S+)/g;

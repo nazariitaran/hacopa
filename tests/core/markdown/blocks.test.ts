@@ -184,7 +184,7 @@ describe("blocks", () => {
     expect(issues("a\n:::\nb")).toEqual(["stray-close@2"]);
     expect(tree(parse("::nope x\n::: wat\ntext").blocks)).toBe("paragraph@1");
     expect(issues("::nope x\n::: wat\ntext")).toEqual(["unknown-block@1", "unknown-block@2"]);
-    expect(issues("::items\n::plan\n::table\n::: image")).toEqual([
+    expect(issues("::items\n::graph\n::table\n::: image")).toEqual([
       "unknown-block@1",
       "unknown-block@2",
       "unknown-block@3",
@@ -268,7 +268,7 @@ describe("the page", () => {
   });
 
   test("each problem carries its rule, its 1-based line and a message", () => {
-    const page = parsePage(["::plan x", ":::", "::: details", "<!-- open", "", "```"].join("\n"));
+    const page = parsePage(["::graph x", ":::", "::: details", "<!-- open", "", "```"].join("\n"));
     expect(page.problems.map(({ line, rule }) => `${rule}@${line}`)).toEqual([
       "unknown-block@1",
       "stray-close@2",

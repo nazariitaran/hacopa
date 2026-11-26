@@ -10,6 +10,7 @@ import { parsePage } from "../../../src/core/markdown/segments.ts";
 const PROJECT = pageCheckProject({
   statuses: ["Backlog", "To do", "In progress", "Done"],
   milestones: ["Beta", "Release 1"],
+  plans: ["Launch plan"],
   pages: ["Setup", "Release plan"],
   tickets: [1, 12],
 });
@@ -24,7 +25,7 @@ describe("checkPage()", () => {
       { bad: string; line: number; good: string }
     > = {
       "unknown-block": {
-        bad: "Intro\n\n::plan Release\n",
+        bad: "Intro\n\n::graph Release\n",
         line: 3,
         good: "Intro\n\n::progress\n",
       },
@@ -63,6 +64,11 @@ describe("checkPage()", () => {
         line: 1,
         good: "::ticket-table columns=id,title\n",
       },
+      "missing-attribute": {
+        bad: "Intro\n\n::plan Launch plan\n",
+        line: 3,
+        good: 'Intro\n\n::plan name="Launch plan"\n',
+      },
       "misplaced-block": {
         bad: "::: tabs\nLoose\n:::\n",
         line: 2,
@@ -77,6 +83,11 @@ describe("checkPage()", () => {
         bad: '\n\n::ticket-table milestone="No such"\n',
         line: 3,
         good: '\n\n::ticket-table milestone="release 1"\n',
+      },
+      "unknown-plan": {
+        bad: "\n::plan name=Ghost\n",
+        line: 2,
+        good: '\n::plan name="LAUNCH PLAN"\n',
       },
       "unknown-page": {
         bad: "Line 1\n\nSee [[Missing]] here.\n",
@@ -97,18 +108,22 @@ describe("checkPage()", () => {
     }
   });
 
-  test("order is parser problems, block spec problems, unknown statuses, unknown milestones, then broken links", () => {
+  test("order is parser problems, block spec problems, unknown statuses, milestones and plans, then broken links", () => {
     const source = [
       "See [[Missing]] and [[#99]].",
+      "::plan name=Gone",
       '::progress milestone="Gone"',
       '::ticket-list status="Ghost" bogus=1',
       "::nope",
+      "::plan",
     ].join("\n");
     expect(rulesOf(source)).toEqual([
-      { line: 4, rule: "unknown-block" },
-      { line: 3, rule: "unknown-attribute" },
-      { line: 3, rule: "unknown-status" },
-      { line: 2, rule: "unknown-milestone" },
+      { line: 5, rule: "unknown-block" },
+      { line: 4, rule: "unknown-attribute" },
+      { line: 6, rule: "missing-attribute" },
+      { line: 4, rule: "unknown-status" },
+      { line: 3, rule: "unknown-milestone" },
+      { line: 2, rule: "unknown-plan" },
       { line: 1, rule: "unknown-page" },
       { line: 1, rule: "unknown-ticket" },
     ]);
@@ -118,6 +133,7 @@ describe("checkPage()", () => {
     expect(pageReferences(parsePage("# Plain\n\nNothing here.\n"))).toEqual({
       hasStatus: false,
       hasMilestone: false,
+      hasPlan: false,
       hasPageLink: false,
       ticketIds: new Set(),
     });
@@ -128,10 +144,26 @@ describe("checkPage()", () => {
     ).toEqual({
       hasStatus: true,
       hasMilestone: false,
+      hasPlan: false,
       hasPageLink: true,
       ticketIds: new Set([12]),
     });
     expect(pageReferences(parsePage("::ticket-list milestone=Beta\n")).hasMilestone).toBe(true);
+    expect(pageReferences(parsePage("::plan name=Launch\n")).hasPlan).toBe(true);
+    expect(pageReferences(parsePage("::plan Launch\n")).hasPlan).toBe(false);
+  });
+
+  test("a plan without a name is missing-attribute, and an unknown one says which; neither checked without the list", () => {
+    const source = ["::plan", "::plan name=Ghost", "::plan name=launch PLAN"].join("\n");
+    const problems = checkPage(parsePage(source), PROJECT);
+    expect(problems).toEqual([
+      { line: 1, rule: "missing-attribute", message: '"plan" needs name=<plan>' },
+      { line: 2, rule: "unknown-plan", message: 'plan "Ghost" does not exist' },
+      { line: 3, rule: "unknown-plan", message: 'plan "launch" does not exist' },
+    ]);
+    expect(
+      checkPage(parsePage(source), pageCheckProject({ milestones: [] })).map((p) => p.rule),
+    ).toEqual(["missing-attribute"]);
   });
 
   test("a milestone matches ignoring case on every ticket block, and is unchecked without the list", () => {

@@ -19,6 +19,7 @@ async function projectWithFixture(): Promise<Place> {
   const place = await newProject();
   ok(await run(["ticket", "create", "--title", "Release", "--json"], place));
   ok(await run(["milestone", "create", "Beta", "--json"], place));
+  ok(await run(["plan", "create", "Launch", "--include", "1", "--json"], place));
   ok(await run(["page", "create", "Setup", "--body", "-", "--json"], place, "# Setup\n\nReady.\n"));
   return place;
 }
@@ -27,7 +28,7 @@ describe("hacopa page check", () => {
   test("every rule has a failing case naming rule and line, and a passing page", async () => {
     const place = await projectWithFixture();
     const cases: Record<PageCheckRule, { bad: string; line: number; good: string }> = {
-      "unknown-block": { bad: "Intro\n::plan Release\n", line: 2, good: "Intro\n::progress\n" },
+      "unknown-block": { bad: "Intro\n::graph Release\n", line: 2, good: "Intro\n::progress\n" },
       "stray-close": { bad: "Text\n:::\n", line: 2, good: "::: callout\nText\n:::\n" },
       "unclosed-block": { bad: "Text\n::: callout\nHi\n", line: 2, good: "::: callout\nHi\n:::\n" },
       "unclosed-fence": {
@@ -47,6 +48,11 @@ describe("hacopa page check", () => {
         line: 1,
         good: "::ticket-table columns=id,title\n",
       },
+      "missing-attribute": {
+        bad: "Text\n::plan Launch\n",
+        line: 2,
+        good: "Text\n::plan name=Launch\n",
+      },
       "misplaced-block": {
         bad: "::: tabs\nLoose\n:::\n",
         line: 2,
@@ -61,6 +67,11 @@ describe("hacopa page check", () => {
         bad: "\n::progress milestone=Gamma\n",
         line: 2,
         good: "\n::progress milestone=beta\n",
+      },
+      "unknown-plan": {
+        bad: "\n\n::plan name=Ghost\n",
+        line: 3,
+        good: "\n\n::plan name=launch\n",
       },
       "unknown-page": {
         bad: "Line 1\n\nSee [[Missing]].\n",

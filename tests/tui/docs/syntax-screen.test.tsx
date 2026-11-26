@@ -3,6 +3,7 @@ import { blocksOf, parsePage } from "../../../src/core/markdown/segments.ts";
 import SYNTAX_REFERENCE from "../../../src/core/markdown/syntax.md" with { type: "text" };
 import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
+import { createPlan } from "../../../src/service/plans.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { mountPerTest } from "../render.ts";
 import { closeHandles, loadedApp } from "../state/helpers.ts";
@@ -46,6 +47,7 @@ describe("syntax reference and page checker in the TUI", () => {
           milestone: "Beta",
         });
       }
+      await createPlan(handle, { name: "Release", include: { milestones: ["Beta"] } });
       await createPage(handle, { name: "Setup", folder: "", body: "# Setup\n" });
       await createPage(handle, { name: "All blocks", folder: "", body });
     });

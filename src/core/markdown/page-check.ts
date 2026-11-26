@@ -1,12 +1,13 @@
 import { foldName } from "../names.ts";
 import { type BlockRule, checkBlocks } from "./block-check.ts";
-import { blockSpec } from "./block-specs.ts";
+import { blockSpec, type ProjectReference } from "./block-specs.ts";
 import { type ParsedPage, type ProblemRule, segmentsOf, walk } from "./segments.ts";
 
 /** Project-aware rules checked after the parser and the block specs. */
 export type ProjectRule =
   | "unknown-status"
   | "unknown-milestone"
+  | "unknown-plan"
   | "unknown-page"
   | "unknown-ticket";
 
@@ -20,9 +21,11 @@ export const PAGE_CHECK_RULES = [
   "too-deep",
   "unknown-attribute",
   "bad-value",
+  "missing-attribute",
   "misplaced-block",
   "unknown-status",
   "unknown-milestone",
+  "unknown-plan",
   "unknown-page",
   "unknown-ticket",
 ] as const satisfies readonly (ProblemRule | BlockRule | ProjectRule)[];
@@ -36,10 +39,11 @@ export interface PageCheckProblem {
   readonly message: string;
 }
 
-/** What `checkPage()` asks the project when checking statuses, milestones and links. */
+/** What `checkPage()` asks the project when checking statuses, milestones, plans and links. */
 export interface PageCheckProject {
   hasStatus?(name: string): boolean;
   hasMilestone?(name: string): boolean;
+  hasPlan?(name: string): boolean;
   hasPage?(name: string): boolean;
   hasTicket?(id: number): boolean;
 }
@@ -47,6 +51,7 @@ export interface PageCheckProject {
 export interface PageCheckProjectInput {
   readonly statuses?: readonly (string | { readonly name: string })[];
   readonly milestones?: readonly (string | { readonly name: string })[];
+  readonly plans?: readonly (string | { readonly name: string })[];
   readonly pages?: readonly (string | { readonly name: string })[];
   readonly tickets?: readonly (number | { readonly id: number })[];
 }
@@ -61,6 +66,7 @@ function foldedNames(items: readonly (string | { readonly name: string })[]): Re
 export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject {
   const statuses = input.statuses === undefined ? undefined : foldedNames(input.statuses);
   const milestones = input.milestones === undefined ? undefined : foldedNames(input.milestones);
+  const plans = input.plans === undefined ? undefined : foldedNames(input.plans);
   const pages = input.pages === undefined ? undefined : foldedNames(input.pages);
   const tickets =
     input.tickets === undefined
@@ -73,6 +79,7 @@ export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject
     ...(milestones === undefined
       ? {}
       : { hasMilestone: (name: string) => milestones.has(foldName(name)) }),
+    ...(plans === undefined ? {} : { hasPlan: (name: string) => plans.has(foldName(name)) }),
     ...(pages === undefined ? {} : { hasPage: (name: string) => pages.has(foldName(name)) }),
     ...(tickets === undefined ? {} : { hasTicket: (id: number) => tickets.has(id) }),
   };
@@ -82,31 +89,42 @@ export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject
 export interface PageReferences {
   readonly hasStatus: boolean;
   readonly hasMilestone: boolean;
+  readonly hasPlan: boolean;
   readonly hasPageLink: boolean;
   readonly ticketIds: ReadonlySet<number>;
 }
 
-/** The attributes that name a project's status or milestone, each with the rule its absence breaks. */
-const NAMED_ATTRIBUTES = [
-  { attribute: "status", rule: "unknown-status" },
-  { attribute: "milestone", rule: "unknown-milestone" },
-] as const;
+/** What a block's attributes can name, in the order the checker looks them up, with the rule each breaks. */
+const REFERENCES = [
+  { refersTo: "status", rule: "unknown-status" },
+  { refersTo: "milestone", rule: "unknown-milestone" },
+  { refersTo: "plan", rule: "unknown-plan" },
+] as const satisfies readonly { refersTo: ProjectReference; rule: ProjectRule }[];
 
-function takes(block: string, attribute: string): boolean {
-  return blockSpec(block)?.attributes.some((each) => each.name === attribute) === true;
-}
-
-/** Scans a parsed page for status and milestone attributes and wiki links. */
-export function pageReferences(page: ParsedPage, scanLinks = true): PageReferences {
-  let hasStatus = false;
-  let hasMilestone = false;
-  let hasPageLink = false;
-  const ticketIds = new Set<number>();
+/** Each attribute a block gives that names something in the project, with its value. */
+function namedValues(
+  page: ParsedPage,
+  visit: (refersTo: ProjectReference, value: string, line: number) => void,
+): void {
   walk(page.nodes, (node) => {
     if (node.kind === "markdown") return;
-    if (node.attrs.status !== undefined && takes(node.name, "status")) hasStatus = true;
-    if (node.attrs.milestone !== undefined && takes(node.name, "milestone")) hasMilestone = true;
+    const spec = blockSpec(node.name);
+    if (spec === undefined) return;
+    for (const attribute of spec.attributes) {
+      const value = node.attrs[attribute.name];
+      if (attribute.refersTo !== undefined && value !== undefined) {
+        visit(attribute.refersTo, value, node.line + 1);
+      }
+    }
   });
+}
+
+/** Scans a parsed page for attributes naming statuses, milestones and plans, and for wiki links. */
+export function pageReferences(page: ParsedPage, scanLinks = true): PageReferences {
+  const named = new Set<ProjectReference>();
+  namedValues(page, (refersTo) => named.add(refersTo));
+  let hasPageLink = false;
+  const ticketIds = new Set<number>();
   if (scanLinks) {
     for (const segment of segmentsOf(page)) {
       for (const token of segment.tokens) {
@@ -115,27 +133,33 @@ export function pageReferences(page: ParsedPage, scanLinks = true): PageReferenc
       }
     }
   }
-  return { hasStatus, hasMilestone, hasPageLink, ticketIds };
+  return {
+    hasStatus: named.has("status"),
+    hasMilestone: named.has("milestone"),
+    hasPlan: named.has("plan"),
+    hasPageLink,
+    ticketIds,
+  };
 }
+
+const LOOKUPS: { readonly [K in ProjectReference]: "hasStatus" | "hasMilestone" | "hasPlan" } = {
+  status: "hasStatus",
+  milestone: "hasMilestone",
+  plan: "hasPlan",
+};
 
 /**
  * Checks a parsed page: the parser's problems, then what the block specs refuse, then unknown
- * statuses and then unknown milestones on ticket blocks, then links to no page or no ticket.
+ * statuses, milestones and plans on blocks, each kind in turn, then links to no page or no ticket.
  */
 export function checkPage(page: ParsedPage, project?: PageCheckProject): PageCheckProblem[] {
   const out: PageCheckProblem[] = [...page.problems, ...checkBlocks(page)];
-  for (const { attribute, rule } of NAMED_ATTRIBUTES) {
-    const has = attribute === "status" ? project?.hasStatus : project?.hasMilestone;
+  for (const { refersTo, rule } of REFERENCES) {
+    const has = project?.[LOOKUPS[refersTo]];
     if (has === undefined) continue;
-    walk(page.nodes, (node) => {
-      if (node.kind === "markdown") return;
-      const name = node.attrs[attribute];
-      if (name !== undefined && takes(node.name, attribute) && !has(name)) {
-        out.push({
-          line: node.line + 1,
-          rule,
-          message: `${attribute} "${name}" does not exist`,
-        });
+    namedValues(page, (kind, value, line) => {
+      if (kind === refersTo && !has(value)) {
+        out.push({ line, rule, message: `${refersTo} "${value}" does not exist` });
       }
     });
   }

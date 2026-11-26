@@ -332,7 +332,7 @@ describe("ticket comments in Ticket Detail", () => {
       await addTicketComment(handle, 1, `Note number ${i}`, `User${i}`);
     }
     const tallBody = [
-      "::plan",
+      "::graph",
       ...Array.from({ length: 14 }, (_, i) => `- tall line ${String(i + 1).padStart(2, "0")}`),
     ].join("\n");
     await addTicketComment(handle, 1, tallBody, "TallAuthor");
@@ -346,7 +346,7 @@ describe("ticket comments in Ticket Detail", () => {
     await pressTab();
     let scrolled = await press("END");
     expect(scrolled).toContain("TallAuthor");
-    expect(scrolled).toContain("::plan");
+    expect(scrolled).toContain("::graph");
     expect(scrolled).toContain("tall line 01");
     expect(scrolled).not.toContain("tall line 14");
 

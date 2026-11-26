@@ -76,7 +76,7 @@ export function PageView(
     onFocusRequest,
     active,
   } = props;
-  const { statuses, milestones, pages, tickets } = project;
+  const { statuses, milestones, plans, pages, tickets } = project;
   const { width: terminalWidth } = useTerminalDimensions();
   const container = useRef<BoxRenderable | null>(null);
 
@@ -172,8 +172,8 @@ export function PageView(
   const data = usePageData(app, project, page.id);
   const commentData = useDescriptionData(app, project);
   const check = useMemo(
-    () => pageCheckProject({ statuses, milestones, pages, tickets }),
-    [statuses, milestones, pages, tickets],
+    () => pageCheckProject({ statuses, milestones, plans, pages, tickets }),
+    [statuses, milestones, plans, pages, tickets],
   );
   const countProblems = useCallback(
     (parsed: ParsedPage) => problemsOf(parsed, check).length,

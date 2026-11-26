@@ -2,7 +2,7 @@ import { type BlockSpec, blockSpec, MARKDOWN_CONTENT } from "./block-specs.ts";
 import type { ContainerNode, PageNode, ParsedPage } from "./segments.ts";
 
 /** What the block specs refuse; the reader draws what it can of such a block. */
-export type BlockRule = "unknown-attribute" | "bad-value" | "misplaced-block";
+export type BlockRule = "unknown-attribute" | "bad-value" | "missing-attribute" | "misplaced-block";
 
 export interface BlockProblem {
   /** 1-based page line. */
@@ -38,6 +38,15 @@ function attributeProblems(node: PageNode, spec: BlockSpec, out: BlockProblem[])
       });
     }
   }
+  for (const attribute of spec.attributes) {
+    if (attribute.required === true && node.attrs[attribute.name] === undefined) {
+      out.push({
+        line,
+        rule: "missing-attribute",
+        message: `"${node.name}" needs ${attribute.name}=${attribute.value}`,
+      });
+    }
+  }
 }
 
 /** Whether `node` may stand in `parent` (null at the top of the page), and why not. */
@@ -58,8 +67,8 @@ function placement(node: PageNode, parent: ContainerNode | null): string | undef
 
 /**
  * What the block specs refuse in a parsed page, in page order: an attribute a block does not take, a
- * value it does not allow, and a block or markdown where it may not stand. A block with no spec is
- * the parser's to report.
+ * value it does not allow, an attribute it needs and lacks, and a block or markdown where it may not
+ * stand. A block with no spec is the parser's to report.
  */
 export function checkBlocks(page: ParsedPage): BlockProblem[] {
   const out: BlockProblem[] = [];
