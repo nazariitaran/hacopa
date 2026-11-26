@@ -34,7 +34,9 @@ CREATE TABLE milestone (
   -- The order milestones are listed in, lowest first.
   position INTEGER NOT NULL,
   -- A calendar day as YYYY-MM-DD; NULL when the milestone has none.
-  date     TEXT
+  date     TEXT,
+  -- Changes with every rename and date change, so a stale write can be refused.
+  etag     TEXT NOT NULL
 ) STRICT;
 
 -- AUTOINCREMENT keeps a deleted ticket's id from being given to a new one.

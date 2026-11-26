@@ -10,6 +10,7 @@ const ALPHA: MilestoneRecord = {
   position: 0,
   tickets: 0,
   complete: 0,
+  etag: "AAAAAA",
 };
 
 function tickets(count: number): TicketRecord[] {

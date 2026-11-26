@@ -109,30 +109,35 @@ describe("the milestone actions", () => {
     const loaded = await project();
     const { app } = loaded;
     const alpha = app.getState().project?.milestones[0]?.id ?? -1;
+    const etag = app.getState().project?.milestones[0]?.etag ?? "";
     await deleteMilestone(loaded.handle, "Alpha");
     expect(await app.actions.moveMilestoneBy(alpha, 1)).toBeUndefined();
     expect(app.getState().notice).toBe('milestone "Alpha" was deleted');
     expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
     expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
-    expect(await app.actions.editMilestone(alpha, { date: "2026-01-01" })).toBeUndefined();
+    expect(await app.actions.editMilestone(alpha, { date: "2026-01-01" }, etag)).toBeUndefined();
+    expect(await app.actions.readMilestone(alpha)).toBeUndefined();
     expect(await app.actions.deleteMilestone(alpha)).toBeUndefined();
   });
 
   test("a form save whose milestone is deleted elsewhere before the read after it shows it gone", async () => {
     const loaded = await project();
     const { app } = loaded;
-    const alpha = app.getState().project?.milestones[0]?.id ?? -1;
-    app.actions.pushMilestone(alpha);
-    const write = milestoneService.setMilestoneDate;
-    const spy = spyOn(milestoneService, "setMilestoneDate").mockImplementation(
-      async (handle, name, date) => {
-        const written = await write(handle, name, date);
+    const alpha = app.getState().project?.milestones[0];
+    const id = alpha?.id ?? -1;
+    app.actions.pushMilestone(id);
+    const write = milestoneService.updateMilestone;
+    const spy = spyOn(milestoneService, "updateMilestone").mockImplementation(
+      async (handle, name, change, ifEtag) => {
+        const written = await write(handle, name, change, ifEtag);
         await deleteMilestone(handle, name);
         return written;
       },
     );
     try {
-      expect(await app.actions.editMilestone(alpha, { date: "2026-01-01" })).toBeUndefined();
+      expect(
+        await app.actions.editMilestone(id, { date: "2026-01-01" }, alpha?.etag ?? ""),
+      ).toBeUndefined();
     } finally {
       spy.mockRestore();
     }
@@ -202,6 +207,50 @@ describe("the milestone actions", () => {
     await app.actions.changeTicketStatus(one, "Done");
     // The record the state held for an untouched ticket is the same object.
     expect(app.getState().project?.tickets.find((each) => each.id === two)).toBe(before);
+  });
+
+  test("an edit writes the name and the date in one write against the etag", async () => {
+    const loaded = await project();
+    const { app } = loaded;
+    const alpha = app.getState().project?.milestones[0];
+    const spy = spyOn(milestoneService, "updateMilestone");
+    try {
+      const result = await app.actions.editMilestone(
+        alpha?.id ?? -1,
+        { name: "Launch", date: "2027-01-01" },
+        alpha?.etag ?? "",
+      );
+      expect(result !== undefined && "saved" in result && result.saved).toMatchObject({
+        name: "Launch",
+        date: "2027-01-01",
+      });
+      expect(spy.mock.calls.map((call) => call.slice(1))).toEqual([
+        ["Alpha", { name: "Launch", date: "2027-01-01" }, alpha?.etag],
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
+    expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
+  });
+
+  test("a stale etag comes back as a conflict for the form, and the milestone is read afresh", async () => {
+    const loaded = await project();
+    const { app } = loaded;
+    const alpha = app.getState().project?.milestones[0];
+    const id = alpha?.id ?? -1;
+    await renameMilestone(loaded.handle, "Alpha", "Renamed");
+    const before = databaseHash(databaseOf(loaded));
+    const result = await app.actions.editMilestone(id, { date: null }, alpha?.etag ?? "");
+    expect(result !== undefined && "refused" in result && result.refused.code).toBe("conflict");
+    expect(app.getState().notice).toBeNull();
+    expect(loaded.logText()).toContain('"code":"conflict"');
+    expect(databaseHash(databaseOf(loaded))).toBe(before);
+    const fresh = await app.actions.readMilestone(id);
+    expect(fresh).toMatchObject({ id, name: "Renamed", date: null });
+    expect(fresh?.etag).not.toBe(alpha?.etag);
+    expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
+    expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
   });
 
   test("a refusal comes back for the form, and logs its code but no name", async () => {

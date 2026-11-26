@@ -10,6 +10,12 @@ const DEPENDS_ON_FLAG: FlagSpec = {
 const STATUS_ARG: ArgSpec = { name: "name", summary: "the status's name" };
 const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 const MILESTONE_ARG: ArgSpec = { name: "name", summary: "the milestone's name" };
+const MILESTONE_IF_ETAG: FlagSpec = {
+  name: "if-etag",
+  kind: "string",
+  value: "etag",
+  summary: "fail with conflict unless the milestone still has this etag",
+};
 
 const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
 const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
@@ -337,6 +343,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "rename a milestone; its tickets keep it",
     needsProject: true,
     args: [MILESTONE_ARG, { name: "new name", summary: "its new name" }],
+    flags: [MILESTONE_IF_ETAG],
     run: async (call) => (await import("./milestones.ts")).milestoneRename(call),
   },
   {
@@ -344,6 +351,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "set a milestone's date, or clear it",
     needsProject: true,
     args: [MILESTONE_ARG, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
+    flags: [MILESTONE_IF_ETAG],
     run: async (call) => (await import("./milestones.ts")).milestoneDate(call),
   },
   {

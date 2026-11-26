@@ -15,6 +15,7 @@ import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../t
 import {
   cellColours,
   columnOf,
+  focusedButton,
   lines,
   lineWith,
   rowOf,
@@ -315,20 +316,6 @@ describe("the form", () => {
     await expectCliAgrees(loaded);
   });
 
-  test("a milestone renamed elsewhere keeps that name when only the date is changed here", async () => {
-    const loaded = await project();
-    const page = await mountMilestones(loaded);
-    await page.press("e");
-    await renameMilestone(loaded.handle, "Alpha", "Renamed");
-    await page.tab();
-    await page.erase(2);
-    await page.type("24");
-    await page.press("s", { ctrl: true });
-    await page.wait(() => page.screens().length === 1);
-    expect(milestones(loaded)[0]).toMatchObject({ name: "Renamed", date: "2026-12-24" });
-    await expectCliAgrees(loaded);
-  });
-
   test("a milestone deleted elsewhere: the save says so, and the page and the tickets drop it", async () => {
     const loaded = await project();
     const [one = -1] = loaded.ids;
@@ -349,6 +336,111 @@ describe("the form", () => {
     expect(cursorLine(page.setup.captureCharFrame())).toContain("Beta");
     await expectCliAgrees(loaded);
   });
+});
+
+/** What another process changed on Alpha, and the name and date it then has. */
+const OUTSIDE = [
+  {
+    what: "a rename",
+    argv: ["milestone", "rename", "Alpha", "Renamed"],
+    stored: { name: "Renamed", date: "2026-12-01" },
+  },
+  {
+    what: "a date change",
+    argv: ["milestone", "date", "Alpha", "2027-06-01"],
+    stored: { name: "Alpha", date: "2027-06-01" },
+  },
+] as const;
+
+type Outside = (typeof OUTSIDE)[number];
+
+/**
+ * The form on Alpha with its date typed as 2026-12-24, saved after another process changed the
+ * milestone, with the conflict dialog open.
+ */
+async function conflicted(outside: Outside) {
+  const loaded = await project();
+  const page = await mountMilestones(loaded);
+  await page.press("e");
+  await page.tab();
+  await page.erase(2);
+  await page.type("24");
+  await runElsewhere(loaded, outside.argv);
+  const stored = await cliJson(loaded, ["milestone", "show", outside.stored.name]);
+  expect(stored).toMatchObject(outside.stored);
+  await page.press("s", { ctrl: true });
+  const frame = await page.wait(() => page.screens().length === 3);
+  expect(frame).toContain("Milestone changed");
+  expect(focusedButton(page.setup)).toBe("[ Keep editing ]");
+  return { loaded, page, stored };
+}
+
+describe.each(OUTSIDE)("the form after $what elsewhere", (outside) => {
+  test('"Overwrite" stores the form\'s values', async () => {
+    const { loaded, page } = await conflicted(outside);
+    await page.arrow("left");
+    await page.arrow("left");
+    expect(focusedButton(page.setup)).toBe("[ Overwrite ]");
+    await page.enter();
+    await page.wait(() => page.screens().length === 1);
+    expect(milestones(loaded)[0]).toMatchObject({ name: "Alpha", date: "2026-12-24" });
+    expect(ticket(loaded, loaded.ids[0] ?? -1)?.milestone).toBe("Alpha");
+    expect(loaded.app.getState().notice).toBe('milestone "Alpha" saved');
+    await expectCliAgrees(loaded);
+  });
+
+  test('"Reload" shows the stored values and writes nothing; a save then writes against them', async () => {
+    const { loaded, page, stored } = await conflicted(outside);
+    await page.arrow("left");
+    expect(focusedButton(page.setup)).toBe("[ Reload ]");
+    await page.enter();
+    const frame = await page.wait(() => page.screens().length === 2);
+    const text = dialogText(frame, "Edit milestone", "Save");
+    expect(text).toContain(outside.stored.name);
+    expect(text).toContain(outside.stored.date);
+    expect(text).not.toContain("2026-12-24");
+    expect(await cliJson(loaded, ["milestone", "show", outside.stored.name])).toEqual(stored);
+    await page.tab();
+    await page.erase(2);
+    await page.type("15");
+    await page.press("s", { ctrl: true });
+    await page.wait(() => page.screens().length === 1);
+    expect(milestones(loaded)[0]).toMatchObject({
+      name: outside.stored.name,
+      date: `${outside.stored.date.slice(0, -2)}15`,
+    });
+    await expectCliAgrees(loaded);
+  });
+
+  test('"Keep editing" writes nothing and goes back to the form as it was', async () => {
+    const { loaded, page, stored } = await conflicted(outside);
+    await page.enter();
+    const frame = await page.wait(() => page.screens().length === 2);
+    expect(dialogText(frame, "Edit milestone", "Save")).toContain("2026-12-24");
+    expect(await cliJson(loaded, ["milestone", "show", outside.stored.name])).toEqual(stored);
+    await page.press("s", { ctrl: true });
+    expect(await page.wait(() => page.screens().length === 3)).toContain("Milestone changed");
+  });
+});
+
+describe("the form's conflict dialog", () => {
+  test.each(["Reload", "Overwrite"])(
+    'a milestone deleted while it is open: "%s" says so, and the form keeps its values',
+    async (choice) => {
+      const { loaded, page } = await conflicted(OUTSIDE[1]);
+      await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+      await page.arrow("left");
+      if (choice === "Overwrite") await page.arrow("left");
+      expect(focusedButton(page.setup)).toBe(`[ ${choice} ]`);
+      await page.enter();
+      const notice = 'milestone "Alpha" was deleted';
+      const frame = await page.wait(() => loaded.app.getState().notice === notice);
+      expect(page.screens()).toEqual(["milestones", "dialog"]);
+      expect(dialogText(frame, "Edit milestone", "Save")).toContain("2026-12-24");
+      expect(names(loaded)).toEqual(["Beta", "Gamma"]);
+      await expectCliAgrees(loaded);
+    },
+  );
 });
 
 describe("moving", () => {

@@ -1,7 +1,7 @@
 import type { MilestoneRecord } from "../../core/milestone.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
-import { askForm, confirm } from "../shell/dialogs.tsx";
-import type { AppStore, MilestoneChange, MilestoneSave } from "../state/app-state.ts";
+import { type AskedForm, ask, askForm, confirm } from "../shell/dialogs.tsx";
+import type { AppStore, MilestoneSave } from "../state/app-state.ts";
 import {
   milestoneTickets,
   refusedMilestoneField,
@@ -54,27 +54,57 @@ export async function newMilestone(app: AppStore): Promise<void> {
   if (saved !== undefined) app.actions.showNotice(`milestone "${saved.name}" created`);
 }
 
+const CONFLICT_BUTTONS = [
+  { key: "overwrite", label: "Overwrite" },
+  { key: "reload", label: "Reload" },
+  { key: "keep", label: "Keep editing" },
+];
+
+function valuesOf(milestone: MilestoneRecord): FormValues {
+  return { name: milestone.name, date: milestone.date ?? "" };
+}
+
 /**
- * Opens the form on the milestone as the state holds it, and writes only what the form changed from
- * that, so a rename elsewhere stays unless the name is changed here too.
+ * Opens the form on the milestone as the state holds it, and saves both fields against the etag of
+ * the record it loaded. A milestone changed since asks whether to overwrite it, reload the form or
+ * keep editing.
  */
 export async function editMilestone(app: AppStore, milestone: MilestoneRecord): Promise<void> {
+  let loaded = milestone;
   let saved: MilestoneRecord | undefined;
+  const save = async (
+    change: { name: string; date: string | null },
+    base: MilestoneRecord,
+    form: AskedForm,
+  ): Promise<Record<string, string> | undefined> => {
+    const result = await app.actions.editMilestone(base.id, change, base.etag);
+    if (result !== undefined && "saved" in result) saved = result.saved;
+    if (result === undefined || "saved" in result || result.refused.code !== "conflict") {
+      return messagesOf(result);
+    }
+    const answer = await ask(app, {
+      title: "Milestone changed",
+      body: "The milestone changed after this form loaded it. Overwrite it with the form's values, reload the form with the milestone's values, or keep editing?",
+      buttons: CONFLICT_BUTTONS,
+      initialButton: "keep",
+    });
+    if (answer !== "overwrite" && answer !== "reload") return {};
+    const fresh = await app.actions.readMilestone(base.id);
+    if (fresh === undefined) return {};
+    loaded = fresh;
+    if (answer === "overwrite") return save(change, fresh, form);
+    form.reload(valuesOf(fresh));
+    return {};
+  };
   await askForm(app, {
     title: "Edit milestone",
     fields: FIELDS,
-    values: { name: milestone.name, date: milestone.date ?? "" },
+    values: valuesOf(milestone),
     submitLabel: "Save",
-    async submit(values) {
-      const { name, date } = typed(values);
-      const change: MilestoneChange = {
-        ...(name === milestone.name ? {} : { name }),
-        ...(date === milestone.date ? {} : { date }),
-      };
-      if (Object.keys(change).length === 0) return undefined;
-      const result = await app.actions.editMilestone(milestone.id, change);
-      if (result !== undefined && "saved" in result) saved = result.saved;
-      return messagesOf(result);
+    async submit(values, form) {
+      const change = typed(values);
+      if (change.name === loaded.name && change.date === loaded.date) return undefined;
+      return save(change, loaded, form);
     },
   });
   if (saved !== undefined) app.actions.showNotice(`milestone "${saved.name}" saved`);

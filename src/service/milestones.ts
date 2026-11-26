@@ -1,4 +1,5 @@
 import type {
+  MilestoneChange,
   MilestoneDeletion,
   MilestonePlace,
   MilestoneRecord,
@@ -27,22 +28,40 @@ export function createMilestone(
   return storeOf(project).createMilestone(name, date);
 }
 
-/** Every ticket in the milestone shows the new name, and counts as edited. */
+/**
+ * Every ticket in the milestone shows the new name, and counts as edited. With `ifEtag`, a milestone
+ * whose etag is another one is left as it is and the call fails with `conflict`.
+ */
 export function renameMilestone(
   project: ProjectHandle,
   name: string,
   newName: string,
+  ifEtag?: string,
 ): Promise<MilestoneRename> {
-  return storeOf(project).renameMilestone(name, newName, Date.now());
+  return storeOf(project).updateMilestone(name, { name: newName }, Date.now(), ifEtag);
 }
 
-/** Sets the date, or clears it when it is empty or null. */
-export function setMilestoneDate(
+/** Sets the date, or clears it when it is empty or null. `ifEtag` works as for a rename. */
+export async function setMilestoneDate(
   project: ProjectHandle,
   name: string,
   date: string | null,
+  ifEtag?: string,
 ): Promise<MilestoneRecord> {
-  return storeOf(project).setMilestoneDate(name, date);
+  return (await storeOf(project).updateMilestone(name, { date }, Date.now(), ifEtag)).milestone;
+}
+
+/**
+ * Sets the name and the date the change gives in one write, checked against `ifEtag` even when
+ * neither differs from the stored one.
+ */
+export function updateMilestone(
+  project: ProjectHandle,
+  name: string,
+  change: MilestoneChange,
+  ifEtag?: string,
+): Promise<MilestoneRename> {
+  return storeOf(project).updateMilestone(name, change, Date.now(), ifEtag);
 }
 
 /** Places the milestone before or after `anchor`, and returns every milestone in the new order. */

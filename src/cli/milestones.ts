@@ -36,6 +36,7 @@ export function milestoneText(milestone: MilestoneRecord): string {
     `milestone ${milestone.name}`,
     `date      ${milestone.date ?? "-"}`,
     `tickets   ${milestone.tickets}, ${milestone.complete} complete`,
+    `etag      ${milestone.etag}`,
   ].join("\n");
 }
 
@@ -73,6 +74,7 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     call.arg("name"),
     call.arg("new name"),
+    call.string("if-etag"),
   );
   const text =
     rename.previousName === rename.milestone.name
@@ -86,6 +88,7 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     call.arg("name"),
     call.arg("date"),
+    call.string("if-etag"),
   );
   const text =
     milestone.date === null

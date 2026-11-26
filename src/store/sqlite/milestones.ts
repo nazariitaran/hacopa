@@ -5,10 +5,12 @@ import {
   checkMilestoneName,
   checkMilestoneNameFree,
   checkOtherMilestone,
+  type MilestoneChange,
   type MilestoneDeletion,
   type MilestonePlace,
   type MilestoneRecord,
   type MilestoneRename,
+  milestoneConflict,
   milestoneNameTaken,
   namedMilestone,
   progressOf,
@@ -16,7 +18,7 @@ import {
   storedMilestoneDate,
 } from "../../core/milestone.ts";
 import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
-import { newEtag, type RandomBytes } from "../../core/ticket.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 
 export interface MilestoneRow {
@@ -24,12 +26,15 @@ export interface MilestoneRow {
   name: string;
   position: number;
   date: string | null;
+  etag: string;
 }
 
 /** Every milestone without its counts, in order. */
 export function readMilestoneRows(db: Database): MilestoneRow[] {
   return db
-    .query<MilestoneRow, []>("SELECT id, name, position, date FROM milestone ORDER BY position, id")
+    .query<MilestoneRow, []>(
+      "SELECT id, name, position, date, etag FROM milestone ORDER BY position, id",
+    )
     .all();
 }
 
@@ -58,7 +63,8 @@ function categoriesByMilestone(db: Database, id?: number): Map<number, Categoris
 
 function toMilestone(row: MilestoneRow, categories: Map<number, Categorised[]>): MilestoneRecord {
   const progress = progressOf(categories.get(row.id) ?? []);
-  return { id: row.id, name: row.name, date: row.date, position: row.position, ...progress };
+  const { id, name, date, position, etag } = row;
+  return { id, name, date, position, ...progress, etag };
 }
 
 function milestoneRecord(db: Database, row: MilestoneRow): MilestoneRecord {
@@ -141,6 +147,7 @@ export function createMilestone(
   db: Database,
   name: string,
   date: string | null | undefined,
+  random?: RandomBytes,
 ): MilestoneRecord {
   checkMilestoneName(name);
   const stored = storedMilestoneDate(date);
@@ -149,53 +156,68 @@ export function createMilestone(
     checkMilestoneNameFree(name, rows);
     const position = Math.max(-1, ...rows.map((m) => m.position)) + 1;
     const row = db
-      .query<{ id: number }, [string, number, string | null]>(
-        "INSERT INTO milestone (name, position, date) VALUES (?, ?, ?) RETURNING id",
+      .query<{ id: number }, [string, number, string | null, string]>(
+        "INSERT INTO milestone (name, position, date, etag) VALUES (?, ?, ?, ?) RETURNING id",
       )
-      .get(name, position, stored);
+      .get(name, position, stored, newEtag(undefined, random));
     if (row === null) throw new HacopaError("unexpected", "a new milestone got no id");
     return readMilestone(db, row.id);
   });
 }
 
-/** A new name equal to the current one writes nothing. */
-export function renameMilestone(
+/**
+ * Sets the fields `change` gives, in one transaction. A change that leaves both as stored writes
+ * nothing; any other gives the milestone a new etag, in one statement that checks the etag the
+ * change was based on: `ifEtag` when given, else the one read in this transaction. `ifEtag` is
+ * checked first, so a stale write is `conflict` before any other refusal, and when nothing is
+ * written too. A new name, a change of case included, is an edit of every
+ * ticket in the milestone.
+ */
+export function updateMilestone(
   db: Database,
   name: string,
-  newName: string,
+  change: MilestoneChange,
   now: number,
+  ifEtag?: string,
   random?: RandomBytes,
 ): MilestoneRename {
-  checkMilestoneName(newName);
-  return writeName(db, newName, () => {
+  if (change.name !== undefined) checkMilestoneName(change.name);
+  const date = change.date === undefined ? undefined : storedMilestoneDate(change.date);
+  if (ifEtag !== undefined && !isEtag(ifEtag)) {
+    throw new HacopaError("validation", "an etag is 6 letters or digits", { rule: "etag" });
+  }
+  const work = () => {
     const rows = readMilestoneRows(db);
     const milestone = addressedMilestone(rows, name);
-    if (milestone.name === newName) {
+    const expected = ifEtag ?? milestone.etag;
+    const newName = change.name ?? milestone.name;
+    const renamed = newName !== milestone.name;
+    const newDate = date === undefined ? milestone.date : date;
+    // Before the name check, so a stale write is a conflict whatever name it would take.
+    if (expected !== milestone.etag) throw milestoneConflict(milestone, expected, milestone.etag);
+    if (!renamed && newDate === milestone.date) {
       return {
         milestone: milestoneRecord(db, milestone),
         previousName: milestone.name,
         changedTicketIds: [],
       };
     }
-    checkMilestoneNameFree(newName, rows, milestone.id);
-    db.run("UPDATE milestone SET name = ? WHERE id = ?", [newName, milestone.id]);
-    const changedTicketIds = editMilestoneTickets(db, milestone.id, now, false, random);
+    if (renamed) checkMilestoneNameFree(newName, rows, milestone.id);
+    const updated = db.run(
+      "UPDATE milestone SET name = ?, date = ?, etag = ? WHERE id = ? AND etag = ?",
+      [newName, newDate, newEtag(milestone.etag, random), milestone.id, expected],
+    );
+    if (updated.changes === 0) throw milestoneConflict(milestone, expected, milestone.etag);
+    const changedTicketIds = renamed
+      ? editMilestoneTickets(db, milestone.id, now, false, random)
+      : [];
     return {
       milestone: readMilestone(db, milestone.id),
       previousName: milestone.name,
       changedTicketIds,
     };
-  });
-}
-
-/** The date is the milestone's alone: its tickets do not change. */
-export function setMilestoneDate(db: Database, name: string, date: string | null): MilestoneRecord {
-  const stored = storedMilestoneDate(date);
-  return writeTransaction(db, () => {
-    const milestone = addressedMilestone(readMilestoneRows(db), name);
-    db.run("UPDATE milestone SET date = ? WHERE id = ?", [stored, milestone.id]);
-    return readMilestone(db, milestone.id);
-  });
+  };
+  return change.name === undefined ? writeTransaction(db, work) : writeName(db, change.name, work);
 }
 
 export function moveMilestone(

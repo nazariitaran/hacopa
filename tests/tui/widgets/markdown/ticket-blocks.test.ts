@@ -347,7 +347,7 @@ describe("::progress", () => {
 
 describe("by milestone", () => {
   function milestone(id: number, name: string, position: number): MilestoneRecord {
-    return { id, name, date: null, position, tickets: 0, complete: 0 };
+    return { id, name, date: null, position, tickets: 0, complete: 0, etag: "AAAAAA" };
   }
 
   // "Release 1" comes before "Beta" in the project's order, against their names' order.

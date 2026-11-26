@@ -93,10 +93,16 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A ticket's milestone is `ticket.milestone_id`, NULL for none. A ticket write that names a
   milestone, and a ticket list filtered by one, looks the name up in its own transaction; an unknown
   name is `validation` with the rule `unknown-milestone`.
-- A ticket shows its milestone's name, so `renameMilestone` is an edit of every ticket in it (new
-  etag and `updated`), as `renameTag` is. `deleteMilestone` clears `milestone_id` on its tickets with
-  the same edit, in the same transaction, before it deletes the row; the foreign key has no cascade,
-  so a delete that skipped them fails. A date change or a move touches no ticket.
+- A ticket shows its milestone's name, so a rename (`updateMilestone` with a new name) is an edit of
+  every ticket in it (new etag and `updated`), as `renameTag` is. `deleteMilestone` clears
+  `milestone_id` on its tickets with the same edit, in the same transaction, before it deletes the
+  row; the foreign key has no cascade, so a delete that skipped them fails. A date change or a move
+  touches no ticket.
+- A milestone's etag works as a ticket's: `createMilestone` gives one, and `updateMilestone`, the
+  one write of the name and the date, gives a new one in the `UPDATE` that checks the etag the
+  caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction; no changed row
+  is `conflict`. A write that leaves both fields as stored writes nothing but still checks the
+  caller's etag. A move, a ticket write and a write to another milestone leave it.
 - The `tickets` and `complete` counts are read with the milestones, through `progressOf` in `core`;
   nothing stores them.
 

@@ -2,7 +2,8 @@
 // database, `load` with the new one. Both read and write the rows with SQL, keeping every id, rank,
 // etag and time, so the new database lists the same tickets, statuses, milestones, folders, pages
 // and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
-// (before comments) and format 3 (before milestones) dumps, filling the absent tables as empty.
+// (before comments), format 3 (before milestones) and format 4 (before milestone etags) dumps,
+// filling the absent tables as empty and giving each milestone of a format 4 dump a new etag.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -42,7 +43,7 @@ import { checkProjectName } from "../src/core/project.ts";
 import { rankParts } from "../src/core/rank.ts";
 import { sanitize } from "../src/core/sanitize.ts";
 import { isStatusCategory } from "../src/core/status.ts";
-import { isEtag } from "../src/core/ticket.ts";
+import { isEtag, newEtag } from "../src/core/ticket.ts";
 import { resolveProject } from "../src/service/projects.ts";
 import { projectDatabasePath, projectFolder } from "../src/store/paths.ts";
 import { lockRegistry, projectById, projectByName, withProject } from "../src/store/registry.ts";
@@ -50,16 +51,17 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 4;
+export const DUMP_VERSION = 5;
 
 /**
- * Format 1 has no folders, pages, comments or milestones, format 2 no comments or milestones, and
- * format 3 no milestones.
+ * Format 1 has no folders, pages, comments or milestones, format 2 no comments or milestones,
+ * format 3 no milestones, and format 4 no milestone etags.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
 const THIRD_VERSION = 3;
-const VERSIONS = [FIRST_VERSION, SECOND_VERSION, THIRD_VERSION, DUMP_VERSION];
+const FOURTH_VERSION = 4;
+const VERSIONS = [FIRST_VERSION, SECOND_VERSION, THIRD_VERSION, FOURTH_VERSION, DUMP_VERSION];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
 const SECOND_SEQUENCES = [...FIRST_SEQUENCES, "folder", "page"] as const;
 const THIRD_SEQUENCES = [
@@ -75,6 +77,7 @@ const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
   [FIRST_VERSION]: FIRST_SEQUENCES,
   [SECOND_VERSION]: SECOND_SEQUENCES,
   [THIRD_VERSION]: THIRD_SEQUENCES,
+  [FOURTH_VERSION]: SEQUENCES,
   [DUMP_VERSION]: SEQUENCES,
 };
 
@@ -93,6 +96,7 @@ export interface DumpMilestone {
   readonly position: number;
   /** `YYYY-MM-DD`, or null. */
   readonly date: string | null;
+  readonly etag: string;
 }
 
 export interface DumpTicket {
@@ -225,9 +229,15 @@ function readDump(db: Database): Omit<Dump, "version"> {
     .query<{ id: number; name: string }, []>("SELECT id, name FROM tag ORDER BY id")
     .all();
   const milestones = db
-    .query<DumpMilestone, []>("SELECT id, name, position, date FROM milestone ORDER BY id")
+    .query<DumpMilestone, []>("SELECT id, name, position, date, etag FROM milestone ORDER BY id")
     .all()
-    .map((row) => ({ id: row.id, name: row.name, position: row.position, date: row.date }));
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      position: row.position,
+      date: row.date,
+      etag: row.etag,
+    }));
 
   const tagIds = new Map<number, number[]>();
   for (const row of db
@@ -543,7 +553,7 @@ export function parseDump(value: unknown): Dump {
     etag: isText,
     tagIds: isIds,
     dependsOn: isIds,
-    ...(version === DUMP_VERSION ? { milestoneId: isIdOrNull } : {}),
+    ...(version >= FOURTH_VERSION ? { milestoneId: isIdOrNull } : {}),
   });
   if (version >= SECOND_VERSION) {
     checkList(value.folders, "folders", { id: isId, parentId: isIdOrNull, name: isText });
@@ -593,12 +603,13 @@ export function parseDump(value: unknown): Dump {
       created: isInt,
     });
   }
-  if (version === DUMP_VERSION) {
+  if (version >= FOURTH_VERSION) {
     checkList(value.milestones, "milestones", {
       id: isId,
       name: isText,
       position: isInt,
       date: isTextOrNull,
+      ...(version === DUMP_VERSION ? { etag: isText } : {}),
     });
   }
   const data = upgraded(value, version) as unknown as Dump;
@@ -625,7 +636,7 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       ticketComments: [],
     };
   }
-  if (version < DUMP_VERSION) {
+  if (version < FOURTH_VERSION) {
     data = {
       ...data,
       sequences: { ...sequences(), milestone: 0 },
@@ -633,6 +644,15 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       tickets: (data.tickets as Record<string, unknown>[]).map((t) => ({
         ...t,
         milestoneId: null,
+      })),
+    };
+  }
+  if (version < DUMP_VERSION) {
+    data = {
+      ...data,
+      milestones: (data.milestones as Record<string, unknown>[]).map((m) => ({
+        ...m,
+        etag: newEtag(),
       })),
     };
   }
@@ -654,6 +674,7 @@ function checkMilestones(data: Dump): void {
     if (milestone.date !== null && !isMilestoneDate(milestone.date)) {
       throw invalid(`milestone ${milestone.id} has a date that is not a real day`);
     }
+    if (!isEtag(milestone.etag)) throw invalid(`milestone ${milestone.id} has a malformed etag`);
   }
   const positions = data.milestones.map((m) => m.position).sort((a, b) => a - b);
   if (positions.some((position, n) => position !== n)) {
@@ -852,9 +873,9 @@ function writeRows(db: Database, data: Dump): void {
   const tag = db.query("INSERT INTO tag (id, name) VALUES (?, ?)");
   for (const t of data.tags) tag.run(t.id, t.name);
   const milestone = db.query(
-    "INSERT INTO milestone (id, name, position, date) VALUES (?, ?, ?, ?)",
+    "INSERT INTO milestone (id, name, position, date, etag) VALUES (?, ?, ?, ?, ?)",
   );
-  for (const m of data.milestones) milestone.run(m.id, m.name, m.position, m.date);
+  for (const m of data.milestones) milestone.run(m.id, m.name, m.position, m.date, m.etag);
   const ticket = db.query(
     `INSERT INTO ticket
        (id, title, description, status_id, assignee, milestone_id, rank, created, updated, etag)

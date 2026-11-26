@@ -80,7 +80,7 @@ Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `
 
 ## Milestones
 
-A milestone is `{id, name, date, position, tickets, complete}`. The name is unique ignoring case,
+A milestone is `{id, name, date, position, tickets, complete, etag}`. The name is unique ignoring case,
 not blank, with no control character, and kept as written (spaces included: `--milestone "Beta "`
 does not find Beta). `date` is `YYYY-MM-DD` or `null` and orders nothing. `position` is the index in
 the order from 0, renumbered by a move or a delete; a new milestone goes last, and `milestone list`
@@ -114,15 +114,22 @@ hacopa milestone date Beta "" --json
 hacopa milestone list --json
 ```
 
-`milestone rename` returns `{milestone, previousName, changedTicketIds}` and `milestone delete`
-`{deleted, changedTicketIds}`. Both change the `milestone` of every ticket in the milestone: each
-gets a new etag and `updated`, `changedTicketIds` lists them, and an update with an etag loaded
-before is `conflict`. A delete clears the milestone from its tickets and changes nothing else.
-`::ticket-list`, `::ticket-table` and `::progress` take `milestone=<name>` (see `hacopa syntax`).
+A rename or a date change gives the milestone a new etag; a move does not. `milestone rename` and
+`milestone date` take `--if-etag` as `ticket update` does: `conflict` means the milestone changed
+since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds}` and
+`milestone delete` `{deleted, changedTicketIds}`. Both change the `milestone` of every ticket in the
+milestone: each gets a new etag and `updated`, `changedTicketIds` lists them, and an update with an
+etag loaded before is `conflict`. A delete clears the milestone from its tickets and changes nothing
+else. `::ticket-list`, `::ticket-table` and `::progress` take `milestone=<name>` (see `hacopa
+syntax`).
 
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
-hacopa milestone rename Beta "Beta 1" --json | jq .changedTicketIds
+loaded=$(hacopa milestone show Beta --json | jq -r .etag)
+hacopa milestone date Beta 2027-05-31 --if-etag "$loaded" --json
+hacopa milestone rename Beta "Beta 1" --if-etag "$loaded" --json  # exits 1, code: conflict
+loaded=$(hacopa milestone show Beta --json | jq -r .etag)
+hacopa milestone rename Beta "Beta 1" --if-etag "$loaded" --json | jq .changedTicketIds
 hacopa ticket update 1 --title "Parse all flags" --if-etag "$etag" --json  # exits 1, code: conflict
 hacopa milestone delete Later --json
 hacopa ticket show 3 --json | jq .milestone
@@ -267,10 +274,10 @@ is empty and stderr holds one object, `{"error": {"code", "message", "details"}}
 | --- | --- | --- |
 | `usage` | 2 | unknown command or flag, missing or malformed argument; see `--help` |
 | `no-project` | 1 | the working directory opens no project; `details.projects` lists them |
-| `not-found` | 1 | the project, ticket, status, tag, milestone, setting, page, folder, thread or comment addressed does not exist |
-| `name-taken` | 1 | a project, status, tag, milestone, page or folder name is already used |
+| `not-found` | 1 | the project, ticket, status, tag, milestone, plan, setting, page, folder, thread or comment addressed does not exist |
+| `name-taken` | 1 | a project, status, tag, milestone, plan, page or folder name is already used |
 | `project-exists` | 1 | `hacopa init` in a folder that already opens a project |
 | `validation` | 1 | a rule refused the input; `details.rule` names it |
-| `conflict` | 1 | the ticket or page changed since it was loaded; reload and retry |
+| `conflict` | 1 | the ticket, page, milestone or plan changed since it was loaded; reload and retry |
 | `schema-version` | 1 | another hacopa version made the database; tell the user |
 | `unexpected` | 1 | anything else; the message names the log file; tell the user |

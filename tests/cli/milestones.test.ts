@@ -9,10 +9,14 @@ import {
   ok,
   type Place,
   run,
+  stable,
+  stableText,
 } from "./project-calls.ts";
 
 interface Milestone {
+  readonly id: number;
   readonly name: string;
+  readonly etag: string;
 }
 
 interface Ticket {
@@ -24,6 +28,10 @@ interface Ticket {
 
 async function names(place: Place): Promise<string[]> {
   return (ok(await run(["milestone", "list", "--json"], place)) as Milestone[]).map((m) => m.name);
+}
+
+async function shown(place: Place, name: string): Promise<Milestone> {
+  return ok(await run(["milestone", "show", name, "--json"], place)) as Milestone;
 }
 
 async function tickets(place: Place): Promise<Ticket[]> {
@@ -49,11 +57,12 @@ async function planned(): Promise<Place> {
 describe("the JSON contract", () => {
   test("list returns each milestone in order with its date and ticket counts", async () => {
     const place = await planned();
-    expect(ok(await run(["milestone", "list", "--json"], place))).toMatchInlineSnapshot(`
+    expect(stable(ok(await run(["milestone", "list", "--json"], place)))).toMatchInlineSnapshot(`
       [
         {
           "complete": 1,
           "date": "2026-12-01",
+          "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
           "position": 0,
@@ -62,6 +71,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "etag": "<etag>",
           "id": 2,
           "name": "Beta",
           "position": 1,
@@ -70,6 +80,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "etag": "<etag>",
           "id": 3,
           "name": "Gamma",
           "position": 2,
@@ -82,10 +93,13 @@ describe("the JSON contract", () => {
 
   test("show and create", async () => {
     const place = await planned();
-    expect(ok(await run(["milestone", "show", "ALPHA", "--json"], place))).toMatchInlineSnapshot(`
+    expect(
+      stable(ok(await run(["milestone", "show", "ALPHA", "--json"], place))),
+    ).toMatchInlineSnapshot(`
       {
         "complete": 1,
         "date": "2026-12-01",
+        "etag": "<etag>",
         "id": 1,
         "name": "Alpha",
         "position": 0,
@@ -95,10 +109,11 @@ describe("the JSON contract", () => {
     const created = ok(
       await run(["milestone", "create", "Delta", "--date", "2027-02-28", "--json"], place),
     );
-    expect(created).toMatchInlineSnapshot(`
+    expect(stable(created)).toMatchInlineSnapshot(`
       {
         "complete": 0,
         "date": "2027-02-28",
+        "etag": "<etag>",
         "id": 4,
         "name": "Delta",
         "position": 3,
@@ -115,7 +130,7 @@ describe("the JSON contract", () => {
     const place = await planned();
     const before = await tickets(place);
     const rename = ok(await run(["milestone", "rename", "alpha", "Launch", "--json"], place));
-    expect(rename).toMatchInlineSnapshot(`
+    expect(stable(rename)).toMatchInlineSnapshot(`
       {
         "changedTicketIds": [
           1,
@@ -124,6 +139,7 @@ describe("the JSON contract", () => {
         "milestone": {
           "complete": 1,
           "date": "2026-12-01",
+          "etag": "<etag>",
           "id": 1,
           "name": "Launch",
           "position": 0,
@@ -144,10 +160,11 @@ describe("the JSON contract", () => {
     const place = await planned();
     const before = await tickets(place);
     const dated = ok(await run(["milestone", "date", "beta", "2028-02-29", "--json"], place));
-    expect(dated).toMatchInlineSnapshot(`
+    expect(stable(dated)).toMatchInlineSnapshot(`
       {
         "complete": 0,
         "date": "2028-02-29",
+        "etag": "<etag>",
         "id": 2,
         "name": "Beta",
         "position": 1,
@@ -159,17 +176,71 @@ describe("the JSON contract", () => {
     expect(await tickets(place)).toEqual(before);
   });
 
+  test("rename and date take --if-etag; each gives a new etag, and a stale one is a conflict that writes nothing", async () => {
+    const place = await planned();
+    const loaded = await shown(place, "Alpha");
+    const renamed = ok(
+      await run(
+        ["milestone", "rename", "Alpha", "Launch", "--if-etag", loaded.etag, "--json"],
+        place,
+      ),
+    ) as { milestone: Milestone };
+    expect(renamed.milestone.etag).not.toBe(loaded.etag);
+    const dated = ok(
+      await run(
+        [
+          "milestone",
+          "date",
+          "Launch",
+          "2027-01-01",
+          "--if-etag",
+          renamed.milestone.etag,
+          "--json",
+        ],
+        place,
+      ),
+    ) as Milestone;
+    expect(dated.etag).not.toBe(renamed.milestone.etag);
+
+    const milestones = ok(await run(["milestone", "list", "--json"], place));
+    const before = await tickets(place);
+    for (const argv of [
+      ["milestone", "rename", "Launch", "Later", "--if-etag", loaded.etag],
+      ["milestone", "date", "Launch", "", "--if-etag", loaded.etag],
+      ["milestone", "rename", "Launch", "Launch", "--if-etag", loaded.etag],
+    ]) {
+      const refused = await run([...argv, "--json"], place);
+      expect({ exitCode: refused.exitCode, stdout: refused.stdout }).toEqual({
+        exitCode: 1,
+        stdout: "",
+      });
+      expect(JSON.parse(refused.stderr)).toEqual({
+        error: {
+          code: "conflict",
+          message: `milestone "Launch" changed since it was loaded: its etag is ${dated.etag}, not ${loaded.etag}`,
+          details: { id: dated.id, ifEtag: loaded.etag, etag: dated.etag },
+        },
+      });
+    }
+    expect(ok(await run(["milestone", "list", "--json"], place))).toEqual(milestones);
+    expect(await tickets(place)).toEqual(before);
+  });
+
   test("move places a milestone before or after another and returns the new order", async () => {
     const place = await planned();
     const before = await tickets(place);
+    const etags = async () =>
+      (ok(await run(["milestone", "list", "--json"], place)) as Milestone[]).map((m) => m.etag);
+    const loaded = await etags();
     const moved = ok(
       await run(["milestone", "move", "gamma", "--before", "ALPHA", "--json"], place),
     );
-    expect(moved).toMatchInlineSnapshot(`
+    expect(stable(moved)).toMatchInlineSnapshot(`
       [
         {
           "complete": 0,
           "date": null,
+          "etag": "<etag>",
           "id": 3,
           "name": "Gamma",
           "position": 0,
@@ -178,6 +249,7 @@ describe("the JSON contract", () => {
         {
           "complete": 1,
           "date": "2026-12-01",
+          "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
           "position": 1,
@@ -186,6 +258,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "etag": "<etag>",
           "id": 2,
           "name": "Beta",
           "position": 2,
@@ -196,13 +269,14 @@ describe("the JSON contract", () => {
     ok(await run(["milestone", "move", "Gamma", "--after", "Beta", "--json"], place));
     expect(await names(place)).toEqual(["Alpha", "Beta", "Gamma"]);
     expect(await tickets(place)).toEqual(before);
+    expect(await etags()).toEqual(loaded);
   });
 
   test("delete clears the milestone from its tickets and changes nothing else on them", async () => {
     const place = await planned();
     const before = await tickets(place);
     const deletion = ok(await run(["milestone", "delete", "ALPHA", "--json"], place));
-    expect(deletion).toMatchInlineSnapshot(`
+    expect(stable(deletion)).toMatchInlineSnapshot(`
       {
         "changedTicketIds": [
           1,
@@ -211,6 +285,7 @@ describe("the JSON contract", () => {
         "deleted": {
           "complete": 1,
           "date": "2026-12-01",
+          "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
           "position": 0,
@@ -238,16 +313,22 @@ describe("human-readable output", () => {
       Gamma  -           0/0
       "
     `);
-    expect((await run(["milestone", "show", "alpha"], place)).stdout).toMatchInlineSnapshot(`
+    expect(
+      stableText((await run(["milestone", "show", "alpha"], place)).stdout),
+    ).toMatchInlineSnapshot(`
       "milestone Alpha
       date      2026-12-01
       tickets   2, 1 complete
+      etag      <etag>
       "
     `);
-    expect((await run(["milestone", "show", "Gamma"], place)).stdout).toMatchInlineSnapshot(`
+    expect(
+      stableText((await run(["milestone", "show", "Gamma"], place)).stdout),
+    ).toMatchInlineSnapshot(`
       "milestone Gamma
       date      -
       tickets   0, 0 complete
+      etag      <etag>
       "
     `);
     expect(
@@ -307,9 +388,33 @@ describe("human-readable output", () => {
     `);
     expect((await run(["milestone", "list"], await newProject())).stdout).toBe("no milestones\n");
   });
+
+  test("a stale --if-etag on rename and date", async () => {
+    const place = await planned();
+    const stale = otherEtag((await shown(place, "Alpha")).etag);
+    const etags = (text: string) =>
+      text
+        .replace(/etag is [A-Za-z0-9]{6}, not [A-Za-z0-9]{6}/, "etag is <etag>, not <stale>")
+        .replace(
+          /"ifEtag":"[A-Za-z0-9]{6}","etag":"[A-Za-z0-9]{6}"/,
+          '"ifEtag":"<stale>","etag":"<etag>"',
+        );
+    const rename = await run(["milestone", "rename", "Alpha", "Launch", "--if-etag", stale], place);
+    expect(etags(rename.stderr)).toMatchInlineSnapshot(`
+      "hacopa: milestone "Alpha" changed since it was loaded: its etag is <etag>, not <stale>
+      "
+    `);
+    const date = await run(["milestone", "date", "Alpha", "", "--if-etag", stale, "--json"], place);
+    expect(etags(date.stderr)).toMatchInlineSnapshot(`
+      "{"error":{"code":"conflict","message":"milestone \\"Alpha\\" changed since it was loaded: its etag is <etag>, not <stale>","details":{"id":1,"ifEtag":"<stale>","etag":"<etag>"}}}
+      "
+    `);
+  });
 });
 
 type Row = ErrorRow<"none" | "newer-schema">;
+
+const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 
 const LINES = [
   ["milestone", "list"],
@@ -377,6 +482,23 @@ const ERROR_ROWS: readonly Row[] = [
   {
     name: "date: --date is not a flag of date",
     argv: () => ["milestone", "date", "Alpha", "--date", "2027-01-01"],
+    code: "usage",
+  },
+  {
+    name: "rename: --if-etag with no value",
+    argv: () => ["milestone", "rename", "Alpha", "Launch", "--if-etag"],
+    code: "usage",
+    flag: "--if-etag",
+  },
+  {
+    name: "date: --if-etag given twice",
+    argv: (etag) => ["milestone", "date", "Alpha", "", "--if-etag", etag, "--if-etag", etag],
+    code: "usage",
+    flag: "--if-etag",
+  },
+  {
+    name: "move: --if-etag is not a flag of move",
+    argv: (etag) => ["milestone", "move", "Alpha", "--after", "Beta", "--if-etag", etag],
     code: "usage",
   },
   {
@@ -489,6 +611,18 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "milestone-date",
   },
   {
+    name: "rename: a malformed etag",
+    argv: () => ["milestone", "rename", "Alpha", "Launch", "--if-etag", "abc"],
+    code: "validation",
+    rule: "etag",
+  },
+  {
+    name: "date: a malformed etag",
+    argv: () => ["milestone", "date", "Alpha", "", "--if-etag", "abcdefg"],
+    code: "validation",
+    rule: "etag",
+  },
+  {
     name: "move: next to a milestone that does not exist",
     argv: () => ["milestone", "move", "Alpha", "--after", "Nope"],
     code: "validation",
@@ -512,6 +646,32 @@ const ERROR_ROWS: readonly Row[] = [
     code: "name-taken",
   },
 
+  {
+    name: "rename: another etag",
+    argv: (etag) => ["milestone", "rename", "Alpha", "Launch", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "rename: another etag, to the name it has",
+    argv: (etag) => ["milestone", "rename", "Alpha", "Alpha", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "rename: another etag, to a name in use",
+    argv: (etag) => ["milestone", "rename", "Alpha", "Gamma", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "date: another etag",
+    argv: (etag) => ["milestone", "date", "Alpha", "2027-01-01", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+  {
+    name: "date: another etag, to the date it has",
+    argv: (etag) => ["milestone", "date", "Alpha", "2026-12-01", "--if-etag", otherEtag(etag)],
+    code: "conflict",
+  },
+
   ...each("database stamped by a newer hacopa", "schema-version", "newer-schema"),
 ];
 
@@ -520,16 +680,18 @@ describe("every error path", () => {
   let places: Record<NonNullable<Row["place"]>, Place>;
   let milestones: unknown;
   let before: Ticket[];
+  let etag: string;
 
   beforeAll(async () => {
     project = await planned();
+    etag = (await shown(project, "Alpha")).etag;
     milestones = ok(await run(["milestone", "list", "--json"], project));
     before = await tickets(project);
     places = { none: noProject(project), "newer-schema": await newerSchemaProject() };
   });
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
-    await expectErrorRow(row, row.place === undefined ? project : places[row.place]);
+    await expectErrorRow(row, row.place === undefined ? project : places[row.place], etag);
   });
 
   test("leave the milestones and tickets as they were", async () => {

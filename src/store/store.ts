@@ -9,6 +9,7 @@ import type {
 } from "../core/comment.ts";
 import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
 import type {
+  MilestoneChange,
   MilestoneDeletion,
   MilestonePlace,
   MilestoneRecord,
@@ -131,13 +132,23 @@ export interface Store {
   /** Adds a milestone at the end of the order. An empty or null date is none. */
   createMilestone(name: string, date?: string | null): Promise<MilestoneRecord>;
   /**
-   * Every ticket in the milestone gets a new etag and is updated at `now`. A new name equal to the
-   * current one changes nothing.
+   * Sets the name and the date `change` gives, in one transaction, and gives the milestone a new
+   * etag, in one statement that checks the etag the change was based on: `ifEtag` when given, so a
+   * milestone with another etag fails with `conflict`, else the one read in the transaction. A
+   * change that leaves both fields as stored writes nothing, but still checks `ifEtag`. A new name
+   * is an edit of every ticket in the milestone: each gets a new etag and is updated at `now`. An
+   * empty or null date clears it; a date change touches no ticket.
    */
-  renameMilestone(name: string, newName: string, now: number): Promise<MilestoneRename>;
-  /** Sets the date, or clears it when it is empty or null. The tickets do not change. */
-  setMilestoneDate(name: string, date: string | null): Promise<MilestoneRecord>;
-  /** Places the milestone before or after `anchor`, and returns every milestone in the new order. */
+  updateMilestone(
+    name: string,
+    change: MilestoneChange,
+    now: number,
+    ifEtag?: string,
+  ): Promise<MilestoneRename>;
+  /**
+   * Places the milestone before or after `anchor`, and returns every milestone in the new order. No
+   * etag changes.
+   */
   moveMilestone(name: string, place: MilestonePlace, anchor: string): Promise<MilestoneRecord[]>;
   /**
    * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, and

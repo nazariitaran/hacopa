@@ -108,12 +108,12 @@ export async function buildTicketFixture(options: TicketFixtureOptions): Promise
   try {
     writeTransaction(db, () => {
       const statuses = readStatuses(db);
-      const milestone = db.query<{ id: number }, [string, number]>(
-        "INSERT INTO milestone (name, position) VALUES (?, ?) RETURNING id",
+      const milestone = db.query<{ id: number }, [string, number, string]>(
+        "INSERT INTO milestone (name, position, etag) VALUES (?, ?, ?) RETURNING id",
       );
       const milestoneIds: number[] = [];
       for (let n = 0; n < milestones; n++) {
-        const row = milestone.get(`Milestone ${n + 1}`, n);
+        const row = milestone.get(`Milestone ${n + 1}`, n, newEtag());
         if (row === null) throw new Error("a fixture milestone was not inserted");
         milestoneIds.push(row.id);
       }

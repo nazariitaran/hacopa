@@ -17,6 +17,7 @@ import type {
   FolderTarget,
 } from "../../core/folder.ts";
 import type {
+  MilestoneChange,
   MilestoneDeletion,
   MilestonePlace,
   MilestoneRecord,
@@ -100,8 +101,7 @@ import {
   getMilestone,
   listMilestones,
   moveMilestone,
-  renameMilestone,
-  setMilestoneDate,
+  updateMilestone,
 } from "./milestones.ts";
 import {
   createPage,
@@ -336,15 +336,16 @@ export class SqliteStore implements Store {
   }
 
   async createMilestone(name: string, date?: string | null): Promise<MilestoneRecord> {
-    return createMilestone(this.#db, name, date);
+    return createMilestone(this.#db, name, date, this.#random);
   }
 
-  async renameMilestone(name: string, newName: string, now: number): Promise<MilestoneRename> {
-    return renameMilestone(this.#db, name, newName, now, this.#random);
-  }
-
-  async setMilestoneDate(name: string, date: string | null): Promise<MilestoneRecord> {
-    return setMilestoneDate(this.#db, name, date);
+  async updateMilestone(
+    name: string,
+    change: MilestoneChange,
+    now: number,
+    ifEtag?: string,
+  ): Promise<MilestoneRename> {
+    return updateMilestone(this.#db, name, change, now, ifEtag, this.#random);
   }
 
   async moveMilestone(

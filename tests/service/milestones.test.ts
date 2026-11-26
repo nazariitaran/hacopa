@@ -7,6 +7,7 @@ import {
   moveMilestone,
   renameMilestone,
   setMilestoneDate,
+  updateMilestone,
 } from "../../src/service/milestones.ts";
 import { createTicket, getTicket, updateTicket } from "../../src/service/tickets.ts";
 import { rejectionOf } from "../store/contract/helpers.ts";
@@ -41,6 +42,32 @@ describe("the milestone service", () => {
       expect((await listMilestones(project)).map((m) => [m.name, m.position])).toEqual([
         ["Beta", 0],
       ]);
+    });
+  });
+
+  test("checks the etag on a rename, a date change and an update of both", async () => {
+    await withProject(async (project) => {
+      const loaded = await createMilestone(project, "Alpha");
+      await createTicket(project, { title: "First", milestone: "Alpha" });
+      const dated = await setMilestoneDate(project, "alpha", "2026-06-30", loaded.etag);
+      for (const write of [
+        renameMilestone(project, "Alpha", "Next", loaded.etag),
+        setMilestoneDate(project, "Alpha", null, loaded.etag),
+        updateMilestone(project, "Alpha", { name: "Alpha", date: "2026-06-30" }, loaded.etag),
+      ]) {
+        expect((await rejectionOf(write)).code).toBe("conflict");
+      }
+      const update = await updateMilestone(
+        project,
+        "ALPHA",
+        { name: "Launch", date: null },
+        dated.etag,
+      );
+      expect(update).toMatchObject({
+        milestone: { name: "Launch", date: null },
+        previousName: "Alpha",
+        changedTicketIds: [1],
+      });
     });
   });
 

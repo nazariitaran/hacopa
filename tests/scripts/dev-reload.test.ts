@@ -230,7 +230,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -242,6 +242,7 @@ describe("dev-reload", () => {
       ticket_comment: 3,
       milestone: 4,
     });
+    for (const milestone of data.milestones) expect(milestone.etag).toMatch(/^[A-Za-z0-9]{6}$/);
 
     const target = freshHome();
     const loaded = reload(["load", file], target, cwd);
@@ -335,7 +336,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3 and 4");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4 and 5");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -369,11 +370,23 @@ describe("dev-reload", () => {
     expect(created).toMatchObject({ id: 5 });
   });
 
-  /** The source's format 4 dump, written again as an earlier format without what it lacks. */
-  async function olderDump(source: Place, version: 2 | 3): Promise<string> {
-    const v4File = join(workFolder(), "v4.json");
-    expect(reload(["dump", v4File], source.home, source.cwd).exitCode).toBe(0);
-    const v4 = await Bun.file(v4File).json();
+  /** The source's dump, written again as an earlier format without what it lacks. */
+  async function olderDump(source: Place, version: 2 | 3 | 4): Promise<string> {
+    const v5File = join(workFolder(), "v5.json");
+    expect(reload(["dump", v5File], source.home, source.cwd).exitCode).toBe(0);
+    const v5 = await Bun.file(v5File).json();
+    const v4 = {
+      ...v5,
+      version: 4,
+      milestones: v5.milestones.map(
+        ({ etag: _, ...milestone }: Record<string, unknown>) => milestone,
+      ),
+    };
+    const file = join(workFolder(), `v${version}.json`);
+    if (version === 4) {
+      await Bun.write(file, JSON.stringify(v4));
+      return file;
+    }
     const { milestones: _m, ...v3 } = v4;
     const { milestone: _s, ...v3Sequences } = v4.sequences;
     v3.tickets = v4.tickets.map(({ milestoneId: _, ...ticket }: Record<string, unknown>) => ticket);
@@ -389,7 +402,6 @@ describe("dev-reload", () => {
       } = v3Sequences;
       older = { ...v2, sequences: v2Sequences };
     }
-    const file = join(workFolder(), `v${version}.json`);
     await Bun.write(file, JSON.stringify(older));
     return file;
   }
@@ -446,6 +458,30 @@ describe("dev-reload", () => {
     ]);
     await withHandle(target, async (project) => {
       expect((await createMilestone(project, "First")).id).toBe(1);
+    });
+  });
+
+  test("load takes a format 4 dump written before milestone etags, giving each milestone a new one", async () => {
+    const source = await newProject();
+    await build(source);
+    const v4File = await olderDump(source, 4);
+    expect(JSON.stringify((await Bun.file(v4File).json()).milestones)).not.toContain("etag");
+
+    const target = freshHome();
+    const loaded = reload(["load", v4File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await listings(target)).toEqual(await listings(source.home));
+    const etagless = (found: unknown) => {
+      const [milestones, tickets] = found as [{ etag: string }[], unknown];
+      return [milestones.map(({ etag: _, ...rest }) => rest), tickets];
+    };
+    const [before, after] = [await milestonesOf(source.home), await milestonesOf(target)];
+    expect(etagless(after)).toEqual(etagless(before));
+    const etags = (after as [{ etag: string }[]])[0].map((m) => m.etag);
+    expect(etags).toHaveLength(3);
+    for (const etag of etags) expect(etag).toMatch(/^[A-Za-z0-9]{6}$/);
+    await withHandle(target, async (project) => {
+      expect((await createMilestone(project, "Later")).id).toBe(5);
     });
   });
 
@@ -624,6 +660,11 @@ describe("dev-reload", () => {
         "milestone positions that are not 0 to n - 1",
         (d) => (d.milestones[0].position = 5),
         "the milestone positions are not 0 to n - 1",
+      ],
+      [
+        "a malformed milestone etag",
+        (d) => (d.milestones[0].etag = "abc"),
+        "milestone 1 has a malformed etag",
       ],
       [
         "a ticket in a milestone the dump lacks",

@@ -395,6 +395,73 @@ describe("a form dialog", () => {
     expect(setup.renderer.currentFocusedRenderable).toBe(list);
   });
 
+  test("a submit can reload the form on other values, which drops what was typed and the messages", async () => {
+    const { setup, app } = await mountPage();
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "Edit tag",
+        fields: FIELDS,
+        values: { name: "ui", urgent: false },
+        submit: async (values, form) => {
+          if (values.name === "taken") return { name: "that name is taken" };
+          if (values.name === "uix") {
+            form.reload({ name: "fresh", urgent: true });
+            return {};
+          }
+          return undefined;
+        },
+      }),
+    );
+    await step(setup, () => setup.mockInput.typeText("x"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    let frame = await step(setup);
+    expect(lineWith(frame, "fresh")).toBeDefined();
+    expect(frame).not.toContain("uix");
+    expect(lineWith(frame, "Urgent")).toContain("▣");
+
+    for (let n = 0; n < "fresh".length; n++)
+      await step(setup, () => setup.mockInput.pressBackspace());
+    await step(setup, () => setup.mockInput.typeText("taken"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    frame = await step(setup);
+    expect(frame).toContain("that name is taken");
+    for (let n = 0; n < "taken".length; n++)
+      await step(setup, () => setup.mockInput.pressBackspace());
+    await step(setup, () => setup.mockInput.typeText("uix"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    frame = await step(setup);
+    expect(frame).not.toContain("that name is taken");
+    expect(lineWith(frame, "fresh")).toBeDefined();
+
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await answer).toEqual({ name: "fresh", urgent: true });
+  });
+
+  test("a submit clears the messages of the one before while it runs", async () => {
+    const { setup, app } = await mountPage();
+    let settle: (refused: Record<string, string> | undefined) => void = () => {};
+    let calls = 0;
+    const { answer } = await opened(setup, () =>
+      askForm(app, {
+        title: "New tag",
+        fields: FIELDS,
+        values: { name: "" },
+        submit: () => {
+          calls++;
+          if (calls === 1) return Promise.resolve({ name: "that name is taken" });
+          return new Promise((resolve) => (settle = resolve));
+        },
+      }),
+    );
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await step(setup)).toContain("that name is taken");
+    await step(setup, () => setup.mockInput.typeText("ui"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(await step(setup)).not.toContain("that name is taken");
+    await step(setup, () => settle(undefined));
+    expect(await answer).toEqual({ name: "ui" });
+  });
+
   test("escape and the cancel button answer undefined, and submit is not called", async () => {
     const { setup, app, pressEscape } = await mountPage();
     let calls = 0;

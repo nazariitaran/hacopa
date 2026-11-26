@@ -184,10 +184,10 @@ the keys; this file holds the mechanics behind them.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
   shows its message and logs its `code`, never the message; any other error shows a notice that
   points to the log file. A write that fails or is refused returns `undefined`. The exceptions are
-  the settings writes and the ticket form's saves, which resolve to the refusal's message (or
-  `{ refused }`) for the screen to show under its field, and the page editor's save, which
-  resolves to `{ refused }` on a `conflict` for the editor to ask about; those are logged as
-  `tui.error` with no notice.
+  the settings writes and the ticket and milestone forms' saves, which resolve to the refusal's
+  message (or `{ refused }`) for the screen to show under its field or, on a `conflict`, to ask
+  about, and the page editor's save, which resolves to `{ refused }` on a `conflict` for the editor
+  to ask about; those are logged as `tui.error` with no notice.
 - Every change that puts the project into the state closes the details of tickets, the views of
   pages (`doc` screens) and the screens of milestones it no longer holds, wherever they stand on the
   stack, with the notice `ticket N was deleted`, `page "Name" was deleted` or `milestone "Name" was
@@ -325,9 +325,11 @@ the keys; this file holds the mechanics behind them.
 - A milestone action takes the milestone's id and finds its name in the store's list in its own
   turn: the store addresses milestones by name, and a rename elsewhere must not make the write miss.
   One deleted elsewhere is read away, with the tickets, before its failure is the notice.
-- The edit form writes only the fields changed from the values it opened with, so a rename
-  elsewhere survives a date change here. Rename and date are two writes; the date is checked first,
-  so a bad one writes neither.
+- The edit form saves both fields in one write (`updateMilestone`) against the etag of the record
+  it opened on, so a rename or a date change elsewhere is a `conflict` even when the form changed
+  the other field only, and a refused field writes neither. The conflict asks as the ticket form
+  does; Reload and Overwrite read the milestones and the tickets again first, and Reload opens the
+  form again on the fresh values through `AskedForm.reload()`.
 
 ## The reader
 

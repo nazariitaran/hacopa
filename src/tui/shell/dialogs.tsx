@@ -30,10 +30,23 @@ export type FormSpec = Pick<
 > & {
   /**
    * Runs on each submit while the dialog stays open: a message by field key refuses the values and
-   * shows under the fields, undefined accepts them and closes the dialog.
+   * shows under the fields, undefined accepts them and closes the dialog. `form` reloads the dialog
+   * on other values.
    */
-  readonly submit: (values: FormValues) => Promise<Readonly<Record<string, string>> | undefined>;
+  readonly submit: (
+    values: FormValues,
+    form: AskedForm,
+  ) => Promise<Readonly<Record<string, string>> | undefined>;
 };
+
+/** The form dialog, as its submit sees it. */
+export interface AskedForm {
+  /**
+   * Opens the form again on `values`, as if they were the ones it opened with: what was typed and
+   * the messages go. Messages the submit then returns show over them.
+   */
+  reload(values: FormValues): void;
+}
 
 /** What a dialog that draws itself gets from its screen. */
 export interface DialogPlace<T> {
@@ -267,12 +280,24 @@ function FormScreen(props: {
 }) {
   const { spec } = props.entry;
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  const [opened, setOpened] = useState(spec.values);
+  // A reload opens the form again on other values, so it is drawn afresh.
+  const [generation, setGeneration] = useState(0);
   const busy = useRef(false);
+  const form: AskedForm = {
+    reload(values) {
+      setOpened(values);
+      setMessages({});
+      setGeneration((was) => was + 1);
+    },
+  };
   const submit = async (values: FormValues) => {
     if (busy.current) return;
     busy.current = true;
+    // An earlier refusal would show again behind whatever this submit asks.
+    setMessages({});
     try {
-      const refused = await spec.submit(values);
+      const refused = await spec.submit(values, form);
       if (refused === undefined) props.answer(values);
       else setMessages(refused);
     } catch (error) {
@@ -283,7 +308,9 @@ function FormScreen(props: {
   };
   return (
     <FormDialog
+      key={generation}
       {...spec}
+      values={opened}
       messages={messages}
       onSubmit={(values) => void submit(values)}
       onCancel={() => {

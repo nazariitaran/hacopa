@@ -447,7 +447,7 @@ describe("the schema", () => {
   function addMilestone(db: Database, name: string): number {
     const row = db
       .query<{ id: number }, [string]>(
-        "INSERT INTO milestone (name, position) VALUES (?, 0) RETURNING id",
+        "INSERT INTO milestone (name, position, etag) VALUES (?, 0, 'AAAAAA') RETURNING id",
       )
       .get(name);
     if (row === null) throw new Error("no milestone id");

@@ -16,9 +16,21 @@ export interface MilestoneRecord extends MilestoneProgress {
   /** A calendar day as `YYYY-MM-DD`, or null. It orders nothing. */
   readonly date: string | null;
   readonly position: number;
+  /** Changes with every rename and date change, so a stale write can be refused. */
+  readonly etag: string;
 }
 
-/** What renaming a milestone did: every ticket in it, by id, now shows the new name. */
+/** What a milestone update sets; a field left out stays as it is. */
+export interface MilestoneChange {
+  readonly name?: string;
+  /** Empty or null clears it. */
+  readonly date?: string | null;
+}
+
+/**
+ * What renaming or updating a milestone did: every ticket in it, by id, shows the new name. A write
+ * that keeps the name changes no ticket.
+ */
 export interface MilestoneRename {
   readonly milestone: MilestoneRecord;
   /** The name the milestone had, as stored. */
@@ -142,6 +154,18 @@ export function reorderedMilestoneIds(
   }
   ids.splice(place === "before" ? at : at + 1, 0, moving);
   return ids;
+}
+
+export function milestoneConflict(
+  milestone: { readonly id: number; readonly name: string },
+  ifEtag: string,
+  etag: string,
+): HacopaError {
+  return new HacopaError(
+    "conflict",
+    `milestone "${milestone.name}" changed since it was loaded: its etag is ${etag}, not ${ifEtag}`,
+    { id: milestone.id, ifEtag, etag },
+  );
 }
 
 function milestoneNotFound(name: string, milestones: readonly { name: string }[]): HacopaError {
