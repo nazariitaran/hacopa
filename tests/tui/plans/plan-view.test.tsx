@@ -411,6 +411,34 @@ describe("taking a ticket out", () => {
     expect(await cliPlan(loaded, "Renamed")).toMatchObject({ exclude: { tickets: [] } });
   });
 
+  test("a ticket deleted elsewhere is read away, and the notice says so", async () => {
+    const loaded = await ticketsProject(
+      DIAMOND.map((ticket) => ({ ...ticket, milestone: "Alpha" })),
+      [],
+      ["Alpha"],
+    );
+    await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
+    await loaded.app.actions.refresh();
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(4);
+    await page.press("x");
+    // The plan's lists do not name #4, so the delete leaves its etag as the view drew it.
+    await runElsewhere(loaded, ["ticket", "delete", "4"]);
+    await page.enter();
+    const frame = await page.wait(
+      () => !loaded.app.getState().project?.tickets.some((ticket) => ticket.id === 4),
+    );
+    expect(loaded.app.getState().notice).toBe(
+      "ticket 4 was deleted elsewhere; the plan was read again",
+    );
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(frame).not.toContain("Next");
+    expect(selected(loaded)).toBe(1);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [] } });
+  });
+
   test("the last ticket a plan includes is not taken out, and the notice says why", async () => {
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2] } });
     const before = storedPlan(loaded);

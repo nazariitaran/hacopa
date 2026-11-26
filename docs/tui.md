@@ -192,10 +192,10 @@ the keys; this file holds the mechanics behind them.
 - A failed call becomes the notice and one `tui.error` line through `logError()`: a `HacopaError`
   shows its message and logs its `code`, never the message; any other error shows a notice that
   points to the log file. A write that fails or is refused returns `undefined`. The exceptions are
-  the settings writes and the ticket and milestone forms' saves, which resolve to the refusal's
-  message (or `{ refused }`) for the screen to show under its field or, on a `conflict`, to ask
-  about, and the page editor's save, which resolves to `{ refused }` on a `conflict` for the editor
-  to ask about; those are logged as `tui.error` with no notice.
+  the settings writes and the ticket, milestone and plan forms' saves, which resolve to the
+  refusal's message (or `{ refused }`) for the screen to show under its field or, on a `conflict`,
+  to ask about, and the page editor's save, which resolves to `{ refused }` on a `conflict` for the
+  editor to ask about; those are logged as `tui.error` with no notice.
 - Every change that puts the project into the state closes the details of tickets, the views of
   pages (`doc` screens) and the screens of milestones and plans it no longer holds, wherever they
   stand on the stack, with the notice `ticket N was deleted`, `page "Name" was deleted`, `milestone
@@ -373,10 +373,10 @@ the keys; this file holds the mechanics behind them.
   pan start from the pan as drawn. A `null` density is the one that fits that size.
 - The wheel sums each event's part of a cell and pans by the whole cells of the sum; no timer
   gathers a burst.
-- `x` writes one plan update against the etag of the record the view drew; a `conflict` reads the
-  tickets, the milestones and the plans again and writes nothing. It refuses, with a notice, the
-  last ticket a plan includes when it includes no milestone: the plan would include nothing, and so
-  hold every ticket.
+- `x` writes one plan update against the etag of the record the view drew; a `conflict`, or an
+  `unknown-ticket` refusal (the ticket was deleted elsewhere), reads the tickets, the milestones and
+  the plans again and writes nothing. It refuses, with a notice, the last ticket a plan includes
+  when it includes no milestone: the plan would include nothing, and so hold every ticket.
 
 ## The reader
 

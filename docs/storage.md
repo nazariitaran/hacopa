@@ -51,8 +51,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - Names (projects, statuses, tags, milestones, plans, pages, folders) and the assignee filter ignore
   case.
   Every such match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags,
-  pages and folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so the
-  `NOCASE` unique indexes are a backstop, never the match.
+  plans, pages and folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so
+  the `NOCASE` unique indexes are a backstop, never the match.
 - Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
   empty description or assignee is stored as NULL.
 

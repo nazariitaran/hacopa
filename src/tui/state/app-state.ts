@@ -529,9 +529,10 @@ export interface AppActions {
   setPlanView(screenId: number, view: PlanViewState): void;
   /**
    * Takes the ticket out of the plan in one write against the etag of `plan`, the record the view
-   * loaded. A plan changed elsewhere is read again, with the tickets and the milestones, and the
-   * notice says so. The last ticket a plan includes, with no milestone included, is refused with a
-   * notice: without it the plan would hold every ticket.
+   * loaded. When the plan changed elsewhere or the ticket was deleted elsewhere, the tickets, the
+   * milestones and the plans are read again and the notice says so. The last ticket a plan
+   * includes, with no milestone included, is refused with a notice: without it the plan would hold
+   * every ticket.
    */
   removeFromPlan(plan: PlanRecord, ticketId: number): Promise<PlanRecord | undefined>;
 }
@@ -2689,7 +2690,9 @@ export function createAppStore(options: {
           }
           return plans.find((each) => each.id === plan.id);
         } catch (error) {
-          if (!(error instanceof HacopaError) || error.code !== "conflict") {
+          // The view acts on a ticket of the state, so an unknown one was deleted elsewhere.
+          const deleted = error instanceof HacopaError && error.details.rule === "unknown-ticket";
+          if (!(error instanceof HacopaError) || (error.code !== "conflict" && !deleted)) {
             fail(error, handle);
             return undefined;
           }
@@ -2704,7 +2707,9 @@ export function createAppStore(options: {
             if (current?.handle === handle) {
               set({
                 ...withProject({ ...current, tickets, milestones, plans }),
-                notice: `plan "${plan.name}" changed elsewhere and was read again; nothing was taken out`,
+                notice: deleted
+                  ? `ticket ${ticketId} was deleted elsewhere; the plan was read again`
+                  : `plan "${plan.name}" changed elsewhere and was read again; nothing was taken out`,
                 noticeKind: "info",
               });
             }
