@@ -5,6 +5,7 @@ import { PAGE_THREAD_COMMANDS } from "../docs/thread-commands.ts";
 import { copySelection, cutSelection, pasteIntoField } from "../editing/clipboard-keys.ts";
 import { INBOX_COMMANDS } from "../inbox/commands.ts";
 import { MILESTONE_COMMANDS } from "../milestones/commands.ts";
+import { PLAN_COMMANDS } from "../plans/commands.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
@@ -125,6 +126,14 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     run: showPage("milestones"),
   },
   {
+    id: "page.plans",
+    title: "Plans",
+    layer: "global",
+    keys: [],
+    available: hasProject,
+    run: showPage("plans"),
+  },
+  {
     id: "page.docs",
     title: "Docs",
     layer: "global",
@@ -170,4 +179,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...PAGE_THREAD_COMMANDS,
   ...INBOX_COMMANDS,
   ...MILESTONE_COMMANDS,
+  ...PLAN_COMMANDS,
 ];

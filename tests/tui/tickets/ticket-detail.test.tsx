@@ -475,14 +475,14 @@ describe("the description as markdown", () => {
     ]);
     const { app } = loaded;
     const { frame, setup, pressTab, enter, pressEscape } = await openDetail(loaded, 2);
-    const shown = rowsBetween(frame, "Plan", "See setup");
+    const shown = rowsBetween(frame, "│Plan ", "See setup");
     expect(shown.join("\n")).toContain("const a = 1;");
     expect(lineWith(frame, "See setup")).toContain("See setup and #1 Fix the login.");
     expect(cellOf(setup, "setup and")?.fg).toBe(app.getState().theme.colours.accent);
 
     await step(setup, () => app.actions.pushDoc(pageNamed(app, "Same").id));
     const page = await until(setup, () => setup.captureCharFrame().includes("See setup"));
-    expect(rowsBetween(page, "Plan", "See setup")).toEqual(shown);
+    expect(rowsBetween(page, "│Plan ", "See setup")).toEqual(shown);
     await pressEscape();
     expect(topTicket(loaded)).toBe(2);
 

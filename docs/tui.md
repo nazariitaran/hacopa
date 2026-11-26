@@ -170,10 +170,10 @@ the keys; this file holds the mechanics behind them.
   see the one before.
 - It holds the open project, what the start page offers, the screen stack (each screen with an `id`
   and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
-  `pageId`, a milestone's screen a `milestoneId`), the notice line, `readOnly`, the look, the
+  `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`), the notice line, `readOnly`, the look, the
   Tickets page's view and selection, the table's sort and filter, the Docs page's selection and
-  closed folders, the Inbox's filter and selection, and the Milestones page's selection with the
-  milestone screen's. Nothing about the interface is written to disk.
+  closed folders, the Inbox's filter and selection, the Milestones page's selection with the
+  milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - The project's milestones carry counts that follow the tickets, so they are read with them: on
@@ -336,6 +336,19 @@ the keys; this file holds the mechanics behind them.
   the other field only, and a refused field writes neither. The conflict asks as the ticket form
   does; Reload and Overwrite read the milestones and the tickets again first, and Reload opens the
   form again on the fresh values through `AskedForm.reload()`.
+
+## The Plans page
+
+- A plan's counts follow the tickets and its lists name milestones, so the plans are read wherever
+  the milestones are: on open, on refresh, in `withMilestones()` after every ticket write, and after
+  every milestone write, a move included, since a plan lists its milestones in milestone order.
+- A plan action takes the plan's id and finds its name in the store's list in its own turn, as a
+  milestone action does. One deleted elsewhere is read away before its failure is the notice; an
+  unknown milestone reads the milestones again, so the form's selects show them as they are.
+- The plan form keys each milestone's select by the milestone's id and takes its selects from the
+  state's milestones as it draws, so a rename elsewhere keeps the choice and a delete drops the
+  select with the next read. A save names the milestones as the state holds them when it is sent,
+  so after Reload or Overwrite it sends the names `readPlan()` read.
 
 ## The reader
 

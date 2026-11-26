@@ -50,6 +50,7 @@ describe("the command palette", () => {
       "Syntax reference",
       "Tickets",
       "Milestones",
+      "Plans",
       "Docs",
       "Inbox",
       "Settings  ,",
@@ -88,7 +89,8 @@ describe("the command palette", () => {
     setup.mockInput.pressEscape();
     await step(setup, () => clock.advance(20));
     await step(setup, () => app.actions.pushScreen("docs"));
-    rows = boxRows(await openPalette(setup), "Commands");
+    // The list is taller than the palette here, so its rows end in the scroll bar's column.
+    rows = boxRows(await openPalette(setup), "Commands").map((row) => row.replace(/ *[█▄▀]$/, ""));
     expect(rows).toContain("Back  esc");
     expect(rows).toContain("Go elsewhere  g");
     expect(rows.some((row) => row.includes("Mark"))).toBe(false);

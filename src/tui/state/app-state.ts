@@ -18,6 +18,7 @@ import {
   type PageSummary,
   pageNotFound,
 } from "../../core/page.ts";
+import type { NewPlan, PlanChange, PlanDeletion, PlanRecord } from "../../core/plan/record.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -73,6 +74,7 @@ import {
   renamePage,
   writePageBody,
 } from "../../service/pages.ts";
+import { createPlan, deletePlan, listPlans, updatePlan } from "../../service/plans.ts";
 import {
   createProject,
   defaultNameFor,
@@ -113,6 +115,7 @@ import {
 import { INBOX_PAGE_START, type InboxPageState } from "./inbox.ts";
 import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
 import { brokenLinks } from "./page-links.ts";
+import { PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
 import {
@@ -132,6 +135,7 @@ import {
 export type ScreenKind =
   | "tickets"
   | "milestones"
+  | "plans"
   | "docs"
   | "inbox"
   | "start"
@@ -144,6 +148,7 @@ export type ScreenKind =
   | "doc"
   | "doc-editor"
   | "milestone"
+  | "plan-form"
   | "syntax";
 
 /**
@@ -164,6 +169,8 @@ export interface Screen {
   readonly threadId?: number;
   /** The milestone a `milestone` screen shows. */
   readonly milestoneId?: number;
+  /** The plan a `plan-form` screen edits; none for a new plan. */
+  readonly planId?: number;
 }
 
 /** A page's body as the service last read it. */
@@ -198,6 +205,11 @@ export interface ProjectState {
    * tickets, on open, after every write that changes tickets or milestones and on refresh.
    */
   readonly milestones: readonly MilestoneRecord[];
+  /**
+   * By name ignoring case, each with its counts, which follow the tickets: they are read on open,
+   * after every plan, ticket or milestone write and on refresh.
+   */
+  readonly plans: readonly PlanRecord[];
   /** In tree order. */
   readonly folders: readonly FolderRecord[];
   /** In tree order, without their bodies. */
@@ -252,6 +264,8 @@ export interface AppState {
    * another project starts them afresh.
    */
   readonly milestonesPage: MilestonesPageState;
+  /** The Plans page's selected plan; loading another project starts it afresh. */
+  readonly plansPage: PlansPageState;
 }
 
 export interface AppActions {
@@ -477,6 +491,24 @@ export interface AppActions {
   moveMilestoneBy(id: number, step: 1 | -1): Promise<readonly MilestoneRecord[] | undefined>;
   /** Deletes the milestone, which clears it from its tickets; the notice says how many. */
   deleteMilestone(id: number): Promise<MilestoneDeletion | undefined>;
+
+  // The Plans page. A write names its plan by id and finds its name as the store holds it in its own
+  // turn, as a milestone write does; a plan deleted elsewhere is read away before its failure is the
+  // notice.
+  /** Selects the plan on the Plans page's row `index`. */
+  selectPlan(id: number, index: number): void;
+  /** Pushes the plan form on the plan, or on a new plan without an id. */
+  pushPlanForm(id?: number): Screen;
+  /** Creates the plan, and selects it. */
+  createPlan(plan: NewPlan): Promise<PlanSave | undefined>;
+  /** Changes the plan in one write against `ifEtag`, the etag of the record the form loaded. */
+  savePlan(id: number, change: PlanChange, ifEtag: string): Promise<PlanSave | undefined>;
+  /**
+   * Reads the tickets, the milestones and the plans again through the service, and gives back the
+   * plan; one deleted since is the notice.
+   */
+  readPlan(id: number): Promise<PlanRecord | undefined>;
+  deletePlan(id: number): Promise<PlanDeletion | undefined>;
 }
 
 /** What a ticket form's write came to. */
@@ -490,6 +522,9 @@ export type PageSave = { readonly saved: PageRecord } | { readonly refused: Haco
 
 /** What a milestone form's write came to. */
 export type MilestoneSave = { readonly saved: MilestoneRecord } | { readonly refused: HacopaError };
+
+/** What a plan form's write came to. */
+export type PlanSave = { readonly saved: PlanRecord } | { readonly refused: HacopaError };
 
 export interface AppStore {
   getState(): AppState;
@@ -655,11 +690,21 @@ function milestoneDeleted(id: number, held: { readonly name: string } | undefine
   return new HacopaError("not-found", `${what} was deleted`, { id });
 }
 
-/** A write's result with the milestones read after it, and the tickets when they were read too. */
+/**
+ * A write's result with the milestones and the plans read after it, and the tickets when they were
+ * read too.
+ */
 interface MilestonesAfter<T> {
   readonly result: T;
   readonly milestones: MilestoneRecord[];
+  readonly plans: PlanRecord[];
   readonly tickets?: TicketRecord[];
+}
+
+/** A plan gone from the store, named as the state held it. */
+function planDeleted(id: number, held: { readonly name: string } | undefined): HacopaError {
+  const what = held === undefined ? "the plan" : `plan "${held.name}"`;
+  return new HacopaError("not-found", `${what} was deleted`, { id });
 }
 
 /** The table view's rows of the project under the sort and filter, with every ticket. */
@@ -763,6 +808,7 @@ export function createAppStore(options: {
     docsPage: DOCS_PAGE_START,
     inboxPage: INBOX_PAGE_START,
     milestonesPage: MILESTONES_PAGE_START,
+    plansPage: PLANS_PAGE_START,
     ...appearance(null, null).look,
   };
 
@@ -775,7 +821,13 @@ export function createAppStore(options: {
     project: ProjectState,
   ): Pick<
     AppState,
-    "project" | "ticketsPage" | "ticketTable" | "docsPage" | "inboxPage" | "milestonesPage"
+    | "project"
+    | "ticketsPage"
+    | "ticketTable"
+    | "docsPage"
+    | "inboxPage"
+    | "milestonesPage"
+    | "plansPage"
   > {
     const before = state.project;
     const same = before?.handle === project.handle;
@@ -796,6 +848,7 @@ export function createAppStore(options: {
       docsPage,
       inboxPage: same ? state.inboxPage : INBOX_PAGE_START,
       milestonesPage: same ? state.milestonesPage : MILESTONES_PAGE_START,
+      plansPage: same ? state.plansPage : PLANS_PAGE_START,
     };
   }
 
@@ -816,12 +869,13 @@ export function createAppStore(options: {
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
     await checkProjectSchema(handle);
-    const [settings, statuses, tickets, milestones, folders, pages, openThreadCounts] =
+    const [settings, statuses, tickets, milestones, plans, folders, pages, openThreadCounts] =
       await Promise.all([
         listProjectSettings(handle),
         listStatuses(handle),
         listTickets(handle),
         listMilestones(handle),
+        listPlans(handle),
         listFolders(handle),
         listPages(handle),
         countOpenPageThreads(handle),
@@ -834,6 +888,7 @@ export function createAppStore(options: {
       statuses,
       tickets,
       milestones,
+      plans,
       folders,
       pages,
       bodies: new Map(),
@@ -1402,12 +1457,15 @@ export function createAppStore(options: {
         return await work(handle);
       } catch (error) {
         if (error instanceof HacopaError && error.code === "not-found") {
-          const [tickets, milestones] = await Promise.all([
+          const [tickets, milestones, plans] = await Promise.all([
             listTickets(handle),
             listMilestones(handle),
+            listPlans(handle),
           ]);
           const current = state.project;
-          if (current?.handle === handle) set(withProject({ ...current, tickets, milestones }));
+          if (current?.handle === handle) {
+            set(withProject({ ...current, tickets, milestones, plans }));
+          }
         }
         throw error;
       }
@@ -1430,24 +1488,24 @@ export function createAppStore(options: {
   }
 
   /**
-   * The work, then the milestones with their counts read after it, and the tickets when those show
-   * a milestone renamed or deleted since the state's were read (`ticketsAfter()`).
+   * The work, then the milestones and the plans with their counts read after it, and the tickets
+   * when the milestones show one renamed or deleted since the state's were read (`ticketsAfter()`).
    */
   function withMilestones<T>(
     work: (handle: ProjectHandle) => Promise<T>,
   ): (handle: ProjectHandle) => Promise<MilestonesAfter<T>> {
     return async (handle) => {
       const result = await work(handle);
-      const milestones = await listMilestones(handle);
+      const [milestones, plans] = await Promise.all([listMilestones(handle), listPlans(handle)]);
       const tickets = await ticketsAfter(handle, milestones);
-      return { result, milestones, ...(tickets === undefined ? {} : { tickets }) };
+      return { result, milestones, plans, ...(tickets === undefined ? {} : { tickets }) };
     };
   }
 
   /** The project with what `withMilestones()` read: fresh tickets replace those `apply` gave. */
   function withReadMilestones<T>(project: ProjectState, read: MilestonesAfter<T>): ProjectState {
-    const { milestones, tickets } = read;
-    return { ...project, milestones, ...(tickets === undefined ? {} : { tickets }) };
+    const { milestones, plans, tickets } = read;
+    return { ...project, milestones, plans, ...(tickets === undefined ? {} : { tickets }) };
   }
 
   /** A milestone's row in `milestones`, or 0 when it is not there. */
@@ -1483,11 +1541,17 @@ export function createAppStore(options: {
       try {
         await checkProjectSchema(project.handle);
         const { milestones, tickets, id } = await milestoneWork(work)(project.handle);
+        const plans = await listPlans(project.handle);
         const saved = milestones.find((each) => each.id === id);
         const held = state.project?.milestones.find((each) => each.id === id);
         const current = state.project;
         if (current?.handle === project.handle) {
-          const patch = withProject({ ...current, milestones, ...(tickets ? { tickets } : {}) });
+          const patch = withProject({
+            ...current,
+            milestones,
+            plans,
+            ...(tickets ? { tickets } : {}),
+          });
           const index = milestoneRow(milestones, id);
           set(
             saved === undefined
@@ -1498,6 +1562,100 @@ export function createAppStore(options: {
         // Deleted elsewhere between its write and the read after it; the lists read show it gone.
         if (saved === undefined) throw milestoneDeleted(id, held);
         return { saved };
+      } catch (error) {
+        if (
+          error instanceof HacopaError &&
+          (error.code === "validation" || error.code === "name-taken" || error.code === "conflict")
+        ) {
+          log.logError("tui.error", error);
+          return { refused: error };
+        }
+        fail(error, project.handle);
+        return undefined;
+      }
+    });
+  }
+
+  /** The plan of `id` as the store holds it now. */
+  async function heldPlan(handle: ProjectHandle, id: number): Promise<PlanRecord> {
+    const plan = (await listPlans(handle)).find((each) => each.id === id);
+    if (plan !== undefined) return plan;
+    throw planDeleted(
+      id,
+      state.project?.plans.find((each) => each.id === id),
+    );
+  }
+
+  /**
+   * A plan write that, when its plan is gone (deleted elsewhere), reads the plans again before the
+   * failure becomes the notice, so the page drops it; an unknown milestone reads the milestones and
+   * the tickets with them, so the form shows the milestones as they are.
+   */
+  function planWork<T>(
+    work: (handle: ProjectHandle) => Promise<T>,
+  ): (handle: ProjectHandle) => Promise<T> {
+    return async (handle) => {
+      try {
+        return await work(handle);
+      } catch (error) {
+        if (!(error instanceof HacopaError)) throw error;
+        if (error.code === "not-found") {
+          const plans = await listPlans(handle);
+          const current = state.project;
+          if (current?.handle === handle) set(withProject({ ...current, plans }));
+        } else if (error.details.rule === "unknown-milestone") {
+          const [tickets, milestones, plans] = await Promise.all([
+            listTickets(handle),
+            listMilestones(handle),
+            listPlans(handle),
+          ]);
+          const current = state.project;
+          if (current?.handle === handle) {
+            set(withProject({ ...current, tickets, milestones, plans }));
+          }
+        }
+        throw error;
+      }
+    };
+  }
+
+  /** A plan's row in `plans`, or 0 when it is not there. */
+  function planRow(plans: readonly PlanRecord[], id: number): number {
+    return Math.max(
+      0,
+      plans.findIndex((each) => each.id === id),
+    );
+  }
+
+  /**
+   * `write` for the plan form: the plans read after the work go into the state, the saved plan
+   * becomes the selection, and a `validation`, `name-taken` or `conflict` refusal comes back to the
+   * form.
+   */
+  function planSave(
+    work: (handle: ProjectHandle) => Promise<PlanRecord>,
+  ): Promise<PlanSave | undefined> {
+    return queued(async () => {
+      const project = state.project;
+      if (project === null) {
+        set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+        return undefined;
+      }
+      if (readOnlyNotice !== null) {
+        set({ notice: readOnlyNotice, noticeKind: "error" });
+        return undefined;
+      }
+      try {
+        await checkProjectSchema(project.handle);
+        const written = await planWork(work)(project.handle);
+        const plans = await listPlans(project.handle);
+        const { id } = written;
+        const current = state.project;
+        if (current?.handle === project.handle) {
+          const patch = withProject({ ...current, plans });
+          set({ ...patch, plansPage: { selected: id, index: planRow(plans, id) } });
+        }
+        return { saved: plans.find((each) => each.id === id) ?? written };
       } catch (error) {
         if (
           error instanceof HacopaError &&
@@ -1730,18 +1888,20 @@ export function createAppStore(options: {
       );
     },
     renameStatus(name, newName) {
-      // The tickets name their status, so they are read again, and the milestones with them.
+      // The tickets name their status, so they are read again, and the milestones and plans with them.
       return settingWrite(
         async (handle) => ({
           renamed: await renameStatus(handle, name, newName),
           tickets: await listTickets(handle),
           milestones: await listMilestones(handle),
+          plans: await listPlans(handle),
         }),
-        (project, { renamed, tickets, milestones }) => ({
+        (project, { renamed, tickets, milestones, plans }) => ({
           ...project,
           statuses: project.statuses.map((status) => (status.id === renamed.id ? renamed : status)),
           tickets,
           milestones,
+          plans,
         }),
       );
     },
@@ -1833,14 +1993,15 @@ export function createAppStore(options: {
           await checkProjectSchema(project.handle);
           // A status or milestone added or renamed elsewhere may be the ticket's now, and a rename
           // changes what every other ticket names, so they are read with the tickets.
-          const [statuses, tickets, milestones] = await Promise.all([
+          const [statuses, tickets, milestones, plans] = await Promise.all([
             listStatuses(project.handle),
             listTickets(project.handle),
             listMilestones(project.handle),
+            listPlans(project.handle),
           ]);
           const current = state.project;
           if (current?.handle === project.handle) {
-            set(withProject({ ...current, statuses, tickets, milestones }));
+            set(withProject({ ...current, statuses, tickets, milestones, plans }));
           }
           const ticket = tickets.find((each) => each.id === id);
           if (ticket === undefined) throw ticketNotFound(id);
@@ -2303,14 +2464,15 @@ export function createAppStore(options: {
         }
         try {
           await checkProjectSchema(project.handle);
-          const [tickets, milestones] = await Promise.all([
+          const [tickets, milestones, plans] = await Promise.all([
             listTickets(project.handle),
             listMilestones(project.handle),
+            listPlans(project.handle),
           ]);
           const held = state.project?.milestones.find((each) => each.id === id);
           const current = state.project;
           if (current?.handle === project.handle) {
-            set(withProject({ ...current, tickets, milestones }));
+            set(withProject({ ...current, tickets, milestones, plans }));
           }
           const milestone = milestones.find((each) => each.id === id);
           if (milestone === undefined) throw milestoneDeleted(id, held);
@@ -2331,11 +2493,14 @@ export function createAppStore(options: {
             neighbour === undefined
               ? all
               : await moveMilestone(handle, milestone.name, place, neighbour.name);
-          return { milestones, tickets: await ticketsAfter(handle, milestones) };
+          // A plan lists its milestones in milestone order.
+          const plans = await listPlans(handle);
+          return { milestones, plans, tickets: await ticketsAfter(handle, milestones) };
         }),
-        (project, { milestones, tickets }) => ({
+        (project, { milestones, plans, tickets }) => ({
           ...project,
           milestones,
+          plans,
           ...(tickets === undefined ? {} : { tickets }),
         }),
         (_, { milestones }) => ({
@@ -2358,6 +2523,70 @@ export function createAppStore(options: {
         (project) => project,
         (_, deletion) => ({ notice: milestoneDeletionNotice(deletion), noticeKind: "info" }),
       );
+    },
+
+    selectPlan(id, index) {
+      const page = state.plansPage;
+      if (page.selected !== id || page.index !== index) set({ plansPage: { selected: id, index } });
+    },
+    pushPlanForm(id) {
+      const form = screen("plan-form");
+      const top: Screen = id === undefined ? form : { ...form, planId: id };
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    createPlan(plan) {
+      return planSave((handle) => createPlan(handle, plan));
+    },
+    savePlan(id, change, ifEtag) {
+      return planSave(async (handle) => {
+        const held = await heldPlan(handle, id);
+        return updatePlan(handle, held.name, change, ifEtag);
+      });
+    },
+    readPlan(id) {
+      return queued(async () => {
+        const project = state.project;
+        if (project === null) {
+          set({ notice: NO_PROJECT_NOTICE, noticeKind: "error" });
+          return undefined;
+        }
+        try {
+          await checkProjectSchema(project.handle);
+          // The form names milestones and tickets, which may have changed with the plan.
+          const [tickets, milestones, plans] = await Promise.all([
+            listTickets(project.handle),
+            listMilestones(project.handle),
+            listPlans(project.handle),
+          ]);
+          const held = state.project?.plans.find((each) => each.id === id);
+          const current = state.project;
+          if (current?.handle === project.handle) {
+            set(withProject({ ...current, tickets, milestones, plans }));
+          }
+          const plan = plans.find((each) => each.id === id);
+          if (plan === undefined) throw planDeleted(id, held);
+          return plan;
+        } catch (error) {
+          fail(error, project.handle);
+          return undefined;
+        }
+      });
+    },
+    async deletePlan(id) {
+      const result = await write(
+        planWork(async (handle) => {
+          const held = await heldPlan(handle, id);
+          const deletion = await deletePlan(handle, held.name);
+          return { deletion, plans: await listPlans(handle) };
+        }),
+        (project, { plans }) => ({ ...project, plans }),
+        (_, { deletion }) => ({
+          notice: `plan "${deletion.deleted.name}" deleted`,
+          noticeKind: "info",
+        }),
+      );
+      return result?.deletion;
     },
   };
 

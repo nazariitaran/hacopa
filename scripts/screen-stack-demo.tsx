@@ -75,6 +75,8 @@ const SCREENS: ScreenSet = {
   inbox: { ...APP_SCREENS.inbox, tab: false },
   milestones: { ...APP_SCREENS.milestones, tab: false },
   milestone: APP_SCREENS.milestone,
+  plans: { ...APP_SCREENS.plans, tab: false },
+  "plan-form": APP_SCREENS["plan-form"],
   start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
   palette: APP_SCREENS.palette,

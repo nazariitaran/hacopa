@@ -97,6 +97,12 @@ describe("the registry", () => {
           "title": "Milestones",
         },
         {
+          "id": "page.plans",
+          "keys": [],
+          "layer": "global",
+          "title": "Plans",
+        },
+        {
           "id": "page.docs",
           "keys": [],
           "layer": "global",
@@ -147,6 +153,7 @@ describe("the registry", () => {
       { id: "help.syntax", keys: [] },
       { id: "page.tickets", keys: [] },
       { id: "page.milestones", keys: [] },
+      { id: "page.plans", keys: [] },
       { id: "page.docs", keys: [] },
       { id: "page.inbox", keys: [] },
       { id: "app.settings", keys: [","] },

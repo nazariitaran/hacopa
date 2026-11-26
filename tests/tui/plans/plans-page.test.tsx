@@ -1,0 +1,725 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { PlanRecord } from "../../../src/core/plan/record.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import { createPlan } from "../../../src/service/plans.ts";
+import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import {
+  cellColours,
+  columnOf,
+  focusedButton,
+  lines,
+  lineWith,
+  rowOf,
+  strayColours,
+} from "../widgets/helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+/**
+ * Tickets 1, 2 and 5 in Alpha, 2 of them done; 3 in Beta, assigned; 4 in none. The plan Launch
+ * includes Alpha; Everything, with lanes by assignee, has no filters and holds every ticket.
+ */
+async function project(): Promise<LoadedApp & { ids: number[] }> {
+  const loaded = await ticketsProject(
+    [
+      { title: "One", status: "To do", milestone: "Alpha" },
+      { title: "Two", status: "Done", milestone: "Alpha" },
+      { title: "Three", status: "In progress", milestone: "Beta", assignee: "ana" },
+      { title: "Four", status: "To do" },
+      { title: "Five", status: "Backlog", milestone: "Alpha" },
+    ],
+    [],
+    ["Alpha", "Beta", "Gamma"],
+  );
+  await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
+  await createPlan(loaded.handle, { name: "Everything", lanes: "assignee" });
+  await loaded.app.actions.refresh();
+  return loaded;
+}
+
+/** The app over the Plans page, with the keys a test of it and of the form uses. */
+async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) {
+  const mounted = await mountTickets(mount, loaded, size);
+  const { setup } = mounted;
+  await step(setup, () => loaded.app.actions.showPage("plans"));
+  const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+  const tab = (shift = false) => step(setup, () => setup.mockInput.pressTab({ shift }));
+  const save = () => mounted.press("s", { ctrl: true });
+  /** Empties the focused text field. */
+  const clear = async () => {
+    const length = focusedText(setup).length;
+    for (let i = 0; i < length; i++) await mounted.press("END");
+    for (let i = 0; i < length; i++) await mounted.press("BACKSPACE");
+  };
+  /** Opens the focused select, moves `by` options and chooses the one there. */
+  const choose = async (by: number) => {
+    await mounted.enter();
+    for (let i = 0; i < Math.abs(by); i++) await mounted.arrow(by > 0 ? "down" : "up");
+    return mounted.enter();
+  };
+  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const wait = (check: () => boolean) => until(setup, check);
+  const closed = () => wait(() => screens().at(-1) === "plans");
+  return {
+    ...mounted,
+    frame: await step(setup),
+    type,
+    tab,
+    save,
+    clear,
+    choose,
+    screens,
+    wait,
+    closed,
+  };
+}
+
+function focusedText(setup: Mounted): string {
+  const editor = setup.renderer.currentFocusedEditor as { plainText: string } | null;
+  return editor?.plainText ?? "";
+}
+
+function plans(loaded: LoadedApp): readonly PlanRecord[] {
+  return loaded.app.getState().project?.plans ?? [];
+}
+
+function plan(loaded: LoadedApp, name: string): PlanRecord | undefined {
+  return plans(loaded).find((each) => each.name === name);
+}
+
+/** `hacopa plan list --json` as the CLI prints it. */
+async function cliPlans(loaded: LoadedApp): Promise<PlanRecord[]> {
+  return (await cliJson(loaded, ["plan", "list"])) as PlanRecord[];
+}
+
+/** `hacopa plan list --json` holds what the state holds. */
+async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
+  expect(await cliPlans(loaded)).toEqual([...plans(loaded)]);
+}
+
+/** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
+function cursorLine(frame: string): string {
+  return lines(frame).find((line) => /^│ │› /.test(line)) ?? "";
+}
+
+/** The line under the first one that holds `label`. */
+function lineAfter(frame: string, label: string): string {
+  return lines(frame)[rowOf(frame, label) + 1] ?? "";
+}
+
+describe("the Plans page", () => {
+  test("is the header's third tab, and says how to create a plan in a project with none", async () => {
+    const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
+    const { frame, press, screens } = await mountPlans(loaded);
+    expect(lines(frame)[1]).toMatch(/^│ demo +Tickets +Milestones +Plans +Docs +Inbox +│$/);
+    expect(screens()).toEqual(["plans"]);
+    expect(frame).toContain("No plans: n makes one");
+    const footer = lines(frame).at(-3) ?? "";
+    expect(footer).toContain("n New");
+    expect(footer).not.toContain("Edit");
+    expect(footer).not.toContain("Delete");
+    expect(footer).not.toContain("Open");
+    // With nothing under the cursor, the keys that act on it do nothing.
+    await press("e");
+    await press("DELETE");
+    await press("RETURN");
+    expect(screens()).toEqual(["plans"]);
+  });
+
+  test("lists the plans by name, each with its lanes, a bar and complete/tickets", async () => {
+    const loaded = await project();
+    const { frame, setup } = await mountPlans(loaded);
+    expect(lineWith(frame, " Plan ")).toMatch(/Plan +Lanes +Progress +Done/);
+    expect(rowOf(frame, " Everything ")).toBeLessThan(rowOf(frame, " Launch "));
+    expect(lineWith(frame, "Everything")).toMatch(/Everything +Assignee +[█░]{20} +1\/5│/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +1\/3│/);
+    // One of three is done: a third of the bar, in the success colour, the rest in the border's.
+    const launch = lineWith(frame, "Launch");
+    const bar = columnOf(launch, "█");
+    expect(launch.slice(launch.indexOf("█"), launch.indexOf("█") + BAR_WIDTH)).toBe(
+      `${"█".repeat(7)}${"░".repeat(13)}`,
+    );
+    const cells = cellColours(setup.captureSpans(), rowOf(frame, "Launch"));
+    expect(cells[bar]?.fg).toBe(DARK.colours.success);
+    expect(cells[bar + 7]?.fg).toBe(DARK.colours.border);
+    expect(cursorLine(frame)).toContain("Everything");
+    expect(strayColours(setup.captureSpans(), DARK)).toEqual([]);
+  });
+
+  test("the Plans command of the palette opens the page", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await step(page.setup, () => loaded.app.actions.showPage("tickets"));
+    await page.press("k", { ctrl: true });
+    await page.type("plans");
+    await page.enter();
+    const frame = await page.wait(() => page.screens().at(-1) === "plans");
+    expect(frame).toContain(" Everything ");
+  });
+
+  test("enter on a plan selects it and says its view is not built yet", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.arrow("down");
+    await page.enter();
+    expect(page.screens()).toEqual(["plans"]);
+    expect(loaded.app.getState().plansPage.selected).toBe(plan(loaded, "Launch")?.id ?? -1);
+    expect(loaded.app.getState().notice).toBe("the plan view is not built yet");
+  });
+
+  test("a ticket's status changed elsewhere in the app shows in the count", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done");
+    const frame = await step(page.setup);
+    expect(lineWith(frame, "Launch")).toMatch(/[█░]{20} +2\/3│/);
+    expect(lineWith(frame, "Everything")).toMatch(/[█░]{20} +2\/5│/);
+  });
+});
+
+describe("a new plan", () => {
+  test("n opens the form; every field typed is what the store holds, and the plan is selected", async () => {
+    const loaded = await project();
+    const [, , three = -1, four = -1, five = -1] = loaded.ids;
+    const page = await mountPlans(loaded);
+    let frame = await page.press("n");
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(frame).toContain("New plan");
+    for (const label of ["Name", "Lanes", "Alpha", "Beta", "Gamma"]) {
+      expect(rowOf(frame, label)).toBeGreaterThan(rowOf(frame, "New plan"));
+    }
+    expect(lineAfter(frame, "Lanes")).toContain("None");
+    expect(lineAfter(frame, "Include tickets")).toContain("ticket ids, as 12, 14");
+
+    await page.type("Release");
+    await page.tab();
+    await page.choose(1);
+    await page.tab();
+    await page.choose(1);
+    await page.tab();
+    await page.choose(2);
+    await page.tab();
+    await page.tab();
+    await page.type(`${four}, #${three}`);
+    await page.tab();
+    await page.type(String(five));
+    frame = await page.save();
+    frame = await page.closed();
+
+    const created = plan(loaded, "Release");
+    expect(created).toMatchObject({
+      lanes: "assignee",
+      include: { tickets: [three, four], milestones: ["Alpha"] },
+      exclude: { tickets: [five], milestones: ["Beta"] },
+      tickets: 4,
+      complete: 1,
+    });
+    expect(loaded.app.getState().plansPage.selected).toBe(created?.id ?? -1);
+    expect(cursorLine(frame)).toMatch(/Release +Assignee +[█░]{20} +1\/4/);
+    expect(loaded.app.getState().notice).toBe('plan "Release" created');
+    await expectCliAgrees(loaded);
+  });
+
+  test("a taken name shows under the Name field, keeps the form open, writes nothing and logs no name", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("launch");
+    await page.save();
+    const message = 'a plan is already named "Launch"';
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "launch") + 1);
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Everything", "Launch"]);
+    const logged = logLines(loaded.logText());
+    expect(logged.some((line) => line.code === "name-taken")).toBe(true);
+    expect(loaded.logText()).not.toContain("aunch");
+    await expectCliAgrees(loaded);
+  });
+
+  test("a bad name shows under the Name field", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.save();
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes("plan name"));
+    expect(rowOf(frame, "plan name")).toBe(rowOf(frame, "Name") + 2);
+    expect(plans(loaded)).toHaveLength(2);
+  });
+
+  test("an unknown ticket id shows under its field, and nothing is written", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    for (let i = 0; i < 5; i++) await page.tab();
+    await page.type("1, 99");
+    await page.save();
+    const message = "ticket 99 does not exist";
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "1, 99") + 1);
+    expect(rowOf(frame, "1, 99")).toBe(rowOf(frame, "Include tickets") + 1);
+    expect(plan(loaded, "Release")).toBeUndefined();
+    await expectCliAgrees(loaded);
+  });
+
+  test("an id in both ticket fields shows under Exclude tickets, and nothing is written", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    for (let i = 0; i < 5; i++) await page.tab();
+    await page.type("1, 2");
+    await page.tab();
+    await page.type("2");
+    await page.save();
+    const message = "a plan cannot both include and exclude the same thing: tickets 2";
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "Exclude tickets") + 2);
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(plan(loaded, "Release")).toBeUndefined();
+    await expectCliAgrees(loaded);
+  });
+
+  test("text that is not ticket ids shows under its field before anything is sent", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    for (let i = 0; i < 6; i++) await page.tab();
+    await page.type("3 x");
+    const frame = await page.save();
+    const message = '"x" is not a ticket id; write ticket ids separated by commas, as 12, 14';
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "Exclude tickets") + 2);
+    expect(plan(loaded, "Release")).toBeUndefined();
+  });
+
+  test("escape on a changed form asks, and discards on yes", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    const frame = await page.pressEscape();
+    expect(frame).toContain("Discard the changes?");
+    expect(focusedButton(page.setup)).toBe("[ Discard ]");
+    await page.enter();
+    await page.closed();
+    expect(plans(loaded)).toHaveLength(2);
+  });
+});
+
+describe("an edit", () => {
+  /** The form on Launch, opened by `e` on its row. */
+  async function editLaunch(loaded: LoadedApp, size?: { width: number; height: number }) {
+    const page = await mountPlans(loaded, size);
+    await page.arrow("down");
+    const frame = await page.press("e");
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(frame).toContain("Edit plan");
+    return { ...page, frame };
+  }
+
+  test("opens on the plan's values", async () => {
+    const loaded = await project();
+    await runElsewhere(loaded, ["plan", "update", "Launch", "--include", "4", "--exclude", "5"]);
+    await loaded.app.actions.refresh();
+    const { frame } = await editLaunch(loaded);
+    expect(lineAfter(frame, "Name")).toContain("Launch");
+    expect(lineAfter(frame, "Lanes")).toContain("None");
+    expect(lineAfter(frame, "Alpha")).toMatch(/Include +▾/);
+    expect(lineAfter(frame, "Beta")).toMatch(/│ +▾│/);
+    expect(lineAfter(frame, "Include tickets")).toContain("4");
+    expect(lineAfter(frame, "Exclude tickets")).toContain("5");
+  });
+
+  type Form = Awaited<ReturnType<typeof editLaunch>>;
+
+  /** Launch holds tickets 1, 2 and 5; each edit is made on the part `tabs` away from the name. */
+  const EDITS = [
+    {
+      what: "the lanes",
+      tabs: 1,
+      edit: (page: Form) => page.choose(1),
+      stored: { lanes: "assignee" },
+    },
+    {
+      what: "a milestone included",
+      tabs: 3,
+      edit: (page: Form) => page.choose(1),
+      stored: { include: { tickets: [], milestones: ["Alpha", "Beta"] }, tickets: 4 },
+    },
+    {
+      what: "a milestone made excluded",
+      tabs: 2,
+      edit: (page: Form) => page.choose(1),
+      stored: {
+        include: { tickets: [], milestones: [] },
+        exclude: { tickets: [], milestones: ["Alpha"] },
+        tickets: 2,
+        complete: 0,
+      },
+    },
+    {
+      what: "the included tickets",
+      tabs: 5,
+      edit: (page: Form) => page.type("4"),
+      stored: { include: { tickets: [4], milestones: ["Alpha"] }, tickets: 4 },
+    },
+    {
+      what: "the excluded tickets",
+      tabs: 6,
+      edit: (page: Form) => page.type("#5"),
+      stored: { exclude: { tickets: [5], milestones: [] }, tickets: 2 },
+    },
+  ];
+
+  test.each(EDITS)(
+    "a change of $what is saved, and leaves the rest as it was",
+    async ({ tabs, edit, stored }) => {
+      const loaded = await project();
+      const before = plan(loaded, "Launch");
+      const page = await editLaunch(loaded);
+      for (let i = 0; i < tabs; i++) await page.tab();
+      await edit(page);
+      await page.save();
+      const frame = await page.closed();
+      const saved = plan(loaded, "Launch");
+      expect(saved).toEqual({ ...before, ...stored, etag: saved?.etag } as PlanRecord);
+      expect(saved?.etag).not.toBe(before?.etag);
+      expect(cursorLine(frame)).toContain("Launch");
+      expect(loaded.app.getState().notice).toBe('plan "Launch" saved');
+      await expectCliAgrees(loaded);
+    },
+  );
+
+  test("a rename is saved, and the list keeps it in name order", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    await page.clear();
+    await page.type("Alpha release");
+    await page.save();
+    const frame = await page.closed();
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Alpha release", "Everything"]);
+    expect(cursorLine(frame)).toContain("Alpha release");
+    await expectCliAgrees(loaded);
+  });
+
+  test("a save with no change closes the form and writes nothing", async () => {
+    const loaded = await project();
+    const before = plans(loaded);
+    const page = await editLaunch(loaded);
+    await page.save();
+    await page.closed();
+    expect(plans(loaded)).toBe(before);
+    expect(await cliPlans(loaded)).toEqual([...before]);
+  });
+
+  test("an edit to a taken name shows under the Name field and writes nothing", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    await page.clear();
+    await page.type("EVERYTHING");
+    await page.save();
+    const message = 'a plan is already named "Everything"';
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "EVERYTHING") + 1);
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Everything", "Launch"]);
+    await expectCliAgrees(loaded);
+  });
+
+  test("an unknown ticket id in Exclude tickets shows under that field", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    for (let i = 0; i < 6; i++) await page.tab();
+    await page.type("77");
+    await page.save();
+    const message = "ticket 77 does not exist";
+    const frame = await page.wait(() => page.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "Exclude tickets") + 2);
+    await expectCliAgrees(loaded);
+  });
+
+  test("a plan deleted elsewhere keeps the form and its values; the save says so, and the page drops it", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    for (let i = 0; i < 5; i++) await page.tab();
+    await page.type("4");
+    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    await page.save();
+    await page.wait(() => loaded.app.getState().notice === 'plan "Launch" was deleted');
+    expect(loaded.app.getState().noticeKind).toBe("error");
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(focusedText(page.setup)).toBe("4");
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Everything"]);
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone deleted elsewhere is gone from the form after a refresh, and a save then writes", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    expect(page.frame).toContain("Gamma");
+    await page.tab();
+    await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
+    const before = loaded.app.getState().project;
+    await page.press("r", { ctrl: true });
+    let frame = await page.wait(() => loaded.app.getState().project !== before);
+    expect(frame).not.toContain("Gamma");
+    expect(lineAfter(frame, "Beta")).toMatch(/│ +▾│/);
+    expect(lineAfter(frame, "Include tickets")).toBeDefined();
+    await page.choose(1);
+    await page.save();
+    frame = await page.closed();
+    expect(plan(loaded, "Launch")).toMatchObject({ lanes: "assignee" });
+    await expectCliAgrees(loaded);
+  });
+
+  test("a milestone chosen in the form and deleted elsewhere: the save says so, and its select goes", async () => {
+    const loaded = await project();
+    const page = await editLaunch(loaded);
+    for (let i = 0; i < 4; i++) await page.tab();
+    await page.choose(1);
+    await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
+    await page.save();
+    const frame = await page.wait(() => loaded.app.getState().notice !== null);
+    expect(lines(frame).some((line) => line.startsWith("│ Gamma "))).toBe(false);
+    expect(loaded.app.getState().notice).toContain('no milestone is named "Gamma"');
+    expect(loaded.app.getState().noticeKind).toBe("error");
+    expect(page.screens()).toEqual(["plans", "plan-form"]);
+    expect(frame).toContain("Beta");
+    await page.save();
+    await page.closed();
+    expect(plan(loaded, "Launch")?.include.milestones).toEqual(["Alpha"]);
+    await expectCliAgrees(loaded);
+  });
+});
+
+/** What another process changed on Launch. */
+const OUTSIDE = [
+  {
+    what: "a rename",
+    change: (loaded: LoadedApp) => runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]),
+    stored: { name: "Renamed", milestones: ["Alpha"] },
+  },
+  {
+    what: "a rename of its milestone by the CLI",
+    change: (loaded: LoadedApp) => runElsewhere(loaded, ["milestone", "rename", "Alpha", "First"]),
+    stored: { name: "Launch", milestones: ["First"] },
+  },
+] as const;
+
+type Outside = (typeof OUTSIDE)[number];
+
+/** The form on Launch with its lanes chosen as Assignee, saved after `outside`, with the dialog open. */
+async function conflicted(outside: Outside) {
+  const loaded = await project();
+  const page = await mountPlans(loaded);
+  await page.arrow("down");
+  await page.press("e");
+  await page.tab();
+  await page.choose(1);
+  await outside.change(loaded);
+  const stored = (await cliPlans(loaded)).find((each) => each.name === outside.stored.name);
+  expect(stored).toMatchObject({ lanes: "none" });
+  await page.save();
+  const frame = await page.wait(() => page.screens().at(-1) === "dialog");
+  expect(frame).toContain("Plan changed");
+  expect(focusedButton(page.setup)).toBe("[ Keep editing ]");
+  return { loaded, page, stored };
+}
+
+describe.each(OUTSIDE)("the form after $what elsewhere", (outside) => {
+  test('"Overwrite" stores the form\'s values', async () => {
+    const { loaded, page } = await conflicted(outside);
+    await page.arrow("left");
+    await page.arrow("left");
+    expect(focusedButton(page.setup)).toBe("[ Overwrite ]");
+    await page.enter();
+    await page.closed();
+    expect(plan(loaded, "Launch")).toMatchObject({
+      lanes: "assignee",
+      include: { milestones: outside.stored.milestones },
+    });
+    expect(loaded.app.getState().notice).toBe('plan "Launch" saved');
+    await expectCliAgrees(loaded);
+  });
+
+  test('"Reload" shows the stored values and writes nothing; a save then writes against them', async () => {
+    const { loaded, page, stored } = await conflicted(outside);
+    await page.arrow("left");
+    expect(focusedButton(page.setup)).toBe("[ Reload ]");
+    await page.enter();
+    const frame = await page.wait(() => page.screens().at(-1) === "plan-form");
+    expect(lineAfter(frame, "Name")).toContain(outside.stored.name);
+    expect(lineAfter(frame, "Lanes")).toContain("None");
+    expect(lineAfter(frame, outside.stored.milestones[0] ?? "")).toMatch(/Include +▾/);
+    expect((await cliPlans(loaded)).find((each) => each.id === stored?.id)).toEqual(stored);
+    await page.tab();
+    await page.tab();
+    await page.choose(1);
+    await page.save();
+    await page.closed();
+    expect(plan(loaded, outside.stored.name)).toMatchObject({
+      lanes: "none",
+      include: { milestones: [] },
+      exclude: { milestones: outside.stored.milestones },
+    });
+    await expectCliAgrees(loaded);
+  });
+
+  test('"Keep editing" writes nothing and goes back to the form as it was', async () => {
+    const { loaded, page, stored } = await conflicted(outside);
+    await page.enter();
+    const frame = await page.wait(() => page.screens().at(-1) === "plan-form");
+    expect(lineAfter(frame, "Lanes")).toContain("Assignee");
+    expect((await cliPlans(loaded)).find((each) => each.id === stored?.id)).toEqual(stored);
+    await page.save();
+    expect(await page.wait(() => page.screens().at(-1) === "dialog")).toContain("Plan changed");
+  });
+});
+
+describe("the form's conflict dialog", () => {
+  test.each(["Reload", "Overwrite"])(
+    'a plan deleted while it is open: "%s" says so, and the form keeps its values',
+    async (choice) => {
+      const { loaded, page } = await conflicted(OUTSIDE[0]);
+      await runElsewhere(loaded, ["plan", "delete", "Renamed"]);
+      await page.arrow("left");
+      if (choice === "Overwrite") await page.arrow("left");
+      expect(focusedButton(page.setup)).toBe(`[ ${choice} ]`);
+      await page.enter();
+      const notice = 'plan "Launch" was deleted';
+      const frame = await page.wait(() => loaded.app.getState().notice === notice);
+      expect(page.screens()).toEqual(["plans", "plan-form"]);
+      expect(lineAfter(frame, "Lanes")).toContain("Assignee");
+      expect(plans(loaded).map((each) => each.name)).toEqual(["Everything"]);
+      await expectCliAgrees(loaded);
+    },
+  );
+});
+
+describe("deleting", () => {
+  test("asks, and deletes on yes; the cursor stays on its row", async () => {
+    const loaded = await project();
+    const etags = loaded.app.getState().project?.tickets.map((ticket) => ticket.etag);
+    const page = await mountPlans(loaded);
+    let frame = await page.press("DELETE");
+    expect(page.screens()).toEqual(["plans", "dialog"]);
+    expect(frame).toContain("Delete plan");
+    const body = rowOf(frame, "Delete Everything?");
+    expect(lines(frame)[body + 2]).toContain("Its tickets stay as they are.");
+    await page.enter();
+    frame = await page.wait(() => page.screens().length === 1 && plans(loaded).length === 1);
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Launch"]);
+    expect(loaded.app.getState().notice).toBe('plan "Everything" deleted');
+    expect(cursorLine(frame)).toContain("Launch");
+    expect(loaded.app.getState().project?.tickets.map((ticket) => ticket.etag)).toEqual(etags);
+    await expectCliAgrees(loaded);
+  });
+
+  test("backspace asks too; escape deletes nothing", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.arrow("down");
+    const frame = await page.press("BACKSPACE");
+    expect(frame).toContain("Delete Launch?");
+    await page.pressEscape();
+    expect(page.screens()).toEqual(["plans"]);
+    expect(plans(loaded)).toHaveLength(2);
+    await expectCliAgrees(loaded);
+  });
+
+  test("a plan deleted elsewhere: the delete says so, and the page drops it", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await runElsewhere(loaded, ["plan", "delete", "Everything"]);
+    await page.press("DELETE");
+    await page.enter();
+    await page.wait(() => loaded.app.getState().notice === 'plan "Everything" was deleted');
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Launch"]);
+  });
+});
+
+describe("a form taller than the page", () => {
+  /** The focused part as `label: value`, or the button, or where it is when off the page. */
+  function focusedPart(setup: Mounted, height: number): string {
+    const focused = setup.renderer.currentFocusedRenderable;
+    if (focused === null) return "nothing";
+    const frame = setup.captureCharFrame();
+    const top = rowOf(frame, "Edit plan") + 1;
+    if (focused.y - 1 < top || focused.y + focused.height > height - 3) {
+      return `off the page at row ${focused.y}`;
+    }
+    const cells = (row: number) =>
+      [...(lines(frame)[row] ?? "")]
+        .slice(focused.x, focused.x + focused.width)
+        .join("")
+        .trim();
+    const shown = cells(focused.y).replace(/\s*▾$/, "");
+    return shown.startsWith("[")
+      ? focusedButton(setup)
+      : `${cells(focused.y - 1)}: ${shown}`.trimEnd();
+  }
+
+  test("at 80x24 with 20 milestones, tab and shift+tab scroll each part into view", async () => {
+    const names = Array.from({ length: 20 }, (_, i) => `Milestone ${i + 1}`);
+    const loaded = await ticketsProject([{ title: "One" }, { title: "Two" }], [], names);
+    const [one = -1, two = -1] = loaded.ids;
+    await createPlan(loaded.handle, {
+      name: "Big",
+      include: { tickets: [one], milestones: ["Milestone 1"] },
+      exclude: { tickets: [two], milestones: ["Milestone 20"] },
+    });
+    await loaded.app.actions.refresh();
+    const height = 24;
+    const page = await mountPlans(loaded, { width: 80, height });
+    await page.press("e");
+    const walk = [
+      "Name: Big",
+      "Lanes: None",
+      "Milestone 1: Include",
+      ...names.slice(1, -1).map((name) => `${name}:`),
+      "Milestone 20: Exclude",
+      `Include tickets: ${one}`,
+      `Exclude tickets: ${two}`,
+      "[ Save ]",
+      "[ Cancel ]",
+    ];
+    const forth = [focusedPart(page.setup, height)];
+    for (let i = 1; i < walk.length; i++) {
+      await page.tab();
+      forth.push(focusedPart(page.setup, height));
+    }
+    expect(forth).toEqual(walk);
+    const back = [];
+    for (let i = 1; i < walk.length; i++) {
+      await page.tab(true);
+      back.push(focusedPart(page.setup, height));
+    }
+    expect(back).toEqual(walk.slice(0, -1).reverse());
+  });
+});
+
+describe("a refresh after a write elsewhere", () => {
+  test("shows the CLI's plans and counts, the cursor on its plan", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.arrow("down");
+    await runElsewhere(loaded, ["ticket", "update", String(loaded.ids[0]), "--status", "Done"]);
+    await runElsewhere(loaded, ["milestone", "rename", "Alpha", "First"]);
+    await runElsewhere(loaded, ["ticket", "delete", String(loaded.ids[4])]);
+    await runElsewhere(loaded, ["plan", "create", "Beta work", "--include-milestone", "Beta"]);
+    await runElsewhere(loaded, ["plan", "delete", "Everything"]);
+    const frame = await page.refresh();
+    expect(plans(loaded).map((each) => each.name)).toEqual(["Beta work", "Launch"]);
+    expect(lineWith(frame, "Beta work")).toMatch(/Beta work +None +[█░]{20} +0\/1│/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +2\/2│/);
+    expect(plan(loaded, "Launch")?.include.milestones).toEqual(["First"]);
+    expect(frame).not.toContain("Everything");
+    expect(cursorLine(frame)).toContain("Launch");
+    await expectCliAgrees(loaded);
+  });
+});

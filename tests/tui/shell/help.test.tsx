@@ -51,6 +51,7 @@ describe("help", () => {
       "Syntax reference",
       "Tickets",
       "Milestones",
+      "Plans",
       "Docs",
       "Inbox",
       ",  Settings",
@@ -82,8 +83,8 @@ describe("help", () => {
     await step(setup, () => setup.renderer.resize(70, 9));
     await openHelp(setup);
     let frame = "";
-    // Docs is the eighteenth row, after the list's row keys and the page's and the global commands.
-    for (let row = 0; row < 17; row++) {
+    // Docs is the nineteenth row, after the list's row keys and the page's and the global commands.
+    for (let row = 0; row < 18; row++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
     const last = boxRows(frame, "Help").at(-1) ?? "";
