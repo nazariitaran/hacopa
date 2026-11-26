@@ -17,6 +17,46 @@ const MILESTONE_IF_ETAG: FlagSpec = {
   summary: "fail with conflict unless the milestone still has this etag",
 };
 
+const PLAN_ARG: ArgSpec = { name: "name", summary: "the plan's name" };
+const PLAN_IF_ETAG: FlagSpec = {
+  name: "if-etag",
+  kind: "string",
+  value: "etag",
+  summary: "fail with conflict unless the plan still has this etag",
+};
+const PLAN_FLAGS: readonly FlagSpec[] = [
+  {
+    name: "lanes",
+    kind: "string",
+    value: "lanes",
+    summary: "none, one lane; or assignee, a lane per assignee",
+  },
+  {
+    name: "include",
+    kind: "string",
+    value: "ids",
+    summary: 'the ticket ids it holds whatever their milestone, as in 2,3; "" clears them',
+  },
+  {
+    name: "exclude",
+    kind: "string",
+    value: "ids",
+    summary: 'the ticket ids it leaves out, as in 2,3; "" clears them',
+  },
+  {
+    name: "include-milestone",
+    kind: "strings",
+    value: "name",
+    summary: 'a milestone whose tickets it holds; "" alone clears the list',
+  },
+  {
+    name: "exclude-milestone",
+    kind: "strings",
+    value: "name",
+    summary: 'a milestone whose tickets it leaves out; "" alone clears the list',
+  },
+];
+
 const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
 const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
 const THREAD_ARG: ArgSpec = { name: "id", summary: "the thread's id" };
@@ -382,6 +422,60 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [MILESTONE_ARG],
     run: async (call) => (await import("./milestones.ts")).milestoneDelete(call),
+  },
+  {
+    name: "plan list",
+    summary: "list the plans by name, with their ticket counts",
+    needsProject: true,
+    run: async (call) => (await import("./plans.ts")).planList(call),
+  },
+  {
+    name: "plan show",
+    summary: "show a plan with its layout: lanes, steps and a card per ticket",
+    needsProject: true,
+    args: [PLAN_ARG],
+    run: async (call) => (await import("./plans.ts")).planShow(call),
+  },
+  {
+    name: "plan create",
+    summary: "create a plan; with no include filter it holds every ticket",
+    needsProject: true,
+    args: [PLAN_ARG],
+    flags: PLAN_FLAGS,
+    check: async (line) => (await import("./plans.ts")).checkPlanCreate(line),
+    run: async (call) => (await import("./plans.ts")).planCreate(call),
+  },
+  {
+    name: "plan update",
+    summary: "change the lanes or replace the lists named; the others stay",
+    needsProject: true,
+    args: [PLAN_ARG],
+    flags: [...PLAN_FLAGS, PLAN_IF_ETAG],
+    check: async (line) => (await import("./plans.ts")).checkPlanUpdate(line),
+    run: async (call) => (await import("./plans.ts")).planUpdate(call),
+  },
+  {
+    name: "plan rename",
+    summary: "rename a plan",
+    needsProject: true,
+    args: [PLAN_ARG, { name: "new name", summary: "its new name" }],
+    flags: [PLAN_IF_ETAG],
+    run: async (call) => (await import("./plans.ts")).planRename(call),
+  },
+  {
+    name: "plan delete",
+    summary: "delete a plan; its tickets stay",
+    needsProject: true,
+    args: [PLAN_ARG],
+    run: async (call) => (await import("./plans.ts")).planDelete(call),
+  },
+  {
+    name: "plan trace",
+    summary: "list what a ticket of the plan needs and what it unblocks",
+    needsProject: true,
+    args: [PLAN_ARG, { name: "ticket id", summary: "the ticket's id" }],
+    check: async (line) => (await import("./plans.ts")).checkPlanTrace(line),
+    run: async (call) => (await import("./plans.ts")).planTrace(call),
   },
   {
     name: "page list",

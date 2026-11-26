@@ -135,6 +135,35 @@ hacopa milestone delete Later --json
 hacopa ticket show 3 --json | jq .milestone
 ```
 
+## Plans
+
+A plan is `{id, name, lanes, include: {tickets, milestones}, exclude: {tickets, milestones},
+tickets, complete, etag}`, a set of tickets drawn as a dependency graph. The first that applies
+decides: an excluded id is out, an included id is in, an excluded milestone is out, an included
+milestone is in; a plan that includes nothing holds every ticket. `--include` and `--exclude` take
+ids as `--depends-on` does, `--include-milestone` and `--exclude-milestone` repeat; each flag
+replaces its list and `""` clears it. `--lanes assignee` gives a lane per assignee, `none` (the
+default) one lane. `plan show` adds `layout`: each node is `{ticket, lane, step, slot, readiness,
+outside}`, `readiness` one of `done`, `in-progress`, `ready`, `blocked`, and `outside` marks a
+ticket outside the plan that one in it depends on. `plan trace` gives `{origin, needs, unblocks}`.
+
+```sh
+hacopa plan create Release --include-milestone "Beta 1" --include 3 --json
+hacopa plan create release --json                         # exits 1, code: name-taken
+hacopa plan create Other --include 3 --exclude 3 --json   # exits 1, code: validation, rule: plan-overlap
+hacopa plan create Other --include 99 --json              # exits 1, code: validation, rule: unknown-ticket
+hacopa plan update Release --lanes assignee --exclude 4 --json
+hacopa plan update Release --json                         # exits 2, code: usage
+hacopa plan show Release --json | jq '[.layout.nodes[] | select(.readiness == "ready") | .ticket]'
+hacopa plan trace Release 1 --json
+hacopa plan trace Release 4 --json                        # exits 1, code: validation, rule: not-in-plan
+hacopa plan list --json
+loaded=$(hacopa plan show Release --json | jq -r .etag)
+hacopa plan rename Release "Release 1" --if-etag "$loaded" --json
+hacopa plan update "Release 1" --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
+hacopa plan delete "Release 1" --json
+```
+
 ## Statuses, tags, settings and logs
 
 A new project has Backlog (fixed), To do (starting), In progress and Done; removing a status moves

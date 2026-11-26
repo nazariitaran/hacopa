@@ -14,7 +14,7 @@ import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 const TICKET_ID = /^[1-9][0-9]*$/;
 
-function parsedId(text: string): number | undefined {
+export function parsedId(text: string): number | undefined {
   const id = Number(text);
   return TICKET_ID.test(text) && Number.isSafeInteger(id) ? id : undefined;
 }

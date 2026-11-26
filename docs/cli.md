@@ -69,7 +69,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   error becomes `unexpected` and its message is not printed; its stack goes to the log. The exit code
   comes from `exitCodeOf`.
 - A malformed argument (an `<id>` that is not a positive whole number, for one) is `usage`, and the
-  message does not echo it. A status, tag, milestone, page or folder that a command addresses and
+  message does not echo it. A status, tag, milestone, plan, page or folder that a command addresses and
   that does not exist is `not-found`; a status, milestone or folder named by a flag, and an unknown
   dependency or move target, is `validation`. A page name or folder path no page or folder could
   have is one that does not exist, not a rule broken; only a new name is checked against the name
@@ -82,6 +82,20 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `tests/workspace.ts` makes data folders, work folders and git repositories with a linked worktree.
   An agent session test runs its lines under `bash` with `jq` through `runSession` in
   `tests/cli/shell-session.ts`, against the CLI of this checkout and a temporary data folder.
+
+## Plan commands
+
+- `src/cli/plans.ts` only parses flags and formats output. Membership, the layout, the trace and the
+  text grid come from `src/core/plan/` over what `getPlan` returns, so `plan show`'s `layout` and
+  the TUI's picture agree, and no plan command loads OpenTUI (`tests/cli/import-closure.test.ts`).
+- The filter flags are parsed in the spec's `check`, so a malformed one is `usage` even where no
+  project opens: `--lanes` outside `LANE_CHOICES`; an id list that `--depends-on` would refuse; a
+  milestone flag given `""` beside a name (`""` alone clears the list). A flag left out is left out
+  of the `PlanChange`, so the store keeps that list; `[]` replaces it with none.
+- `plan update` with no change flag is `usage`; `--if-etag` alone is not a change.
+- `plan trace` lays the plan out and traces it. An id the layout does not draw is `not-in-plan`,
+  unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
+  read first, so a missing plan is reported before a missing ticket.
 
 ## CLI startup budget
 
