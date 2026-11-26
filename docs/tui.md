@@ -127,6 +127,12 @@ the keys; this file holds the mechanics behind them.
   save and close, so a key costs the same on the 1 MB page as on a short one. Nothing reads it on
   each key. A text area shows escape sequences as plain characters (row W4), so an editor's text is
   never stripped: it saves what it was given.
+- `Canvas` (`canvas.tsx`, element `kit-canvas`) copies a `CellPicture` from `src/core/plan/` into
+  a frame buffer, its tokens resolved in the theme. It copies characters as they are, so a picture
+  strips escape sequences from stored text where it is made, as `planPicture()` does. It calls its
+  painter with its size on a resize, a new painter or a new theme, and at no other time, so a
+  painter that draws other state is a new function. Laid out with no room, it keeps its last buffer:
+  a frame buffer cannot be empty.
 - Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
   their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
 

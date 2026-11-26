@@ -20,6 +20,16 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   error: "#d1242f", // fgColor-danger
   warning: "#bc4c00", // fgColor-severe
   success: "#1a7f37", // fgColor-success
+  planCardBacklog: "#e8e9eb", // fgColor-neutral (#59636e) lightened to a card background
+  planCardUnstarted: "#ddeafa", // fgColor-accent (#0969da) lightened to a card background
+  planCardStarted: "#f1eadb", // fgColor-attention (#9a6700) lightened to a card background
+  planCardComplete: "#dfede3", // fgColor-success (#1a7f37) lightened to a card background
+  planCardOutside: "#e6eaef", // bgColor-muted (#f6f8fa) darkened to set a card apart from both lanes
+  planCardFaded: "#e6eaef", // bgColor-muted (#f6f8fa) darkened to set a card apart from both lanes
+  planCardSelected: "#ddf4ff", // bgColor-accent-muted
+  planFaded: "#7d8794", // borderColor-emphasis (#818b98) darkened to meet the contrast check
+  planNeeds: "#bc4c00", // fgColor-severe
+  planUnblocks: "#8250df", // fgColor-done
   syntaxKeyword: "#cf222e", // prettylights-syntax-keyword
   syntaxString: "#0a3069", // prettylights-syntax-string
   syntaxEscape: "#116329", // prettylights-syntax-string-regexp

@@ -20,6 +20,16 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   error: "#d20f39", // red
   warning: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
   success: "#358524", // green (#40a02b) darkened to meet the contrast check
+  planCardBacklog: "#dfe1e7", // overlay 2 (#7c7f93) lightened to a card background
+  planCardUnstarted: "#d2def5", // blue (#1e66f5) lightened to a card background
+  planCardStarted: "#ede3d7", // yellow (#df8e1d) lightened to a card background
+  planCardComplete: "#d7e6d9", // green (#40a02b) lightened to a card background
+  planCardOutside: "#dce0e8", // crust
+  planCardFaded: "#dce0e8", // crust
+  planCardSelected: "#ccd0da", // surface 0
+  planFaded: "#7b7e92", // overlay 1 (#8c8fa1) darkened to meet the contrast check
+  planNeeds: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
+  planUnblocks: "#8839ef", // mauve
   syntaxKeyword: "#8839ef", // mauve
   syntaxString: "#358524", // green (#40a02b) darkened to meet the contrast check
   syntaxEscape: "#e243b8", // pink (#ea76cb) darkened to meet the contrast check

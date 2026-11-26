@@ -21,6 +21,16 @@ export const COLOUR_TOKENS = [
   "error",
   "warning",
   "success",
+  "planCardBacklog",
+  "planCardUnstarted",
+  "planCardStarted",
+  "planCardComplete",
+  "planCardOutside",
+  "planCardFaded",
+  "planCardSelected",
+  "planFaded",
+  "planNeeds",
+  "planUnblocks",
   "syntaxKeyword",
   "syntaxString",
   "syntaxEscape",
@@ -53,6 +63,14 @@ export const STATUS_TOKENS: { readonly [K in StatusCategory]: ColourToken } = {
   unstarted: "statusUnstarted",
   started: "statusStarted",
   complete: "statusComplete",
+};
+
+/** A plan card's background by its ticket's status category. */
+export const PLAN_CARD_TOKENS: { readonly [K in StatusCategory]: ColourToken } = {
+  backlog: "planCardBacklog",
+  unstarted: "planCardUnstarted",
+  started: "planCardStarted",
+  complete: "planCardComplete",
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;

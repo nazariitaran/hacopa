@@ -1,5 +1,12 @@
 import { HacopaError } from "../errors.ts";
-import { COLOUR_TOKENS, type ColourToken, type Theme } from "./tokens.ts";
+import { STATUS_CATEGORIES } from "../status.ts";
+import {
+  COLOUR_TOKENS,
+  type ColourToken,
+  PLAN_CARD_TOKENS,
+  STATUS_TOKENS,
+  type Theme,
+} from "./tokens.ts";
 
 export interface ContrastPair {
   readonly fg: ColourToken;
@@ -29,6 +36,40 @@ const COLOURED: readonly ColourToken[] = [
 /** The colours of highlighted code, which is drawn on `surface` and comment highlights. */
 const SYNTAX: readonly ColourToken[] = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
 
+const STATUSES: readonly ColourToken[] = STATUS_CATEGORIES.map(
+  (category) => STATUS_TOKENS[category],
+);
+
+/** The plan's lanes are bands of `background` and `surface`, which its edges cross. */
+const PLAN_LANES: readonly ColourToken[] = ["background", "surface"];
+const PLAN_EDGES: readonly ColourToken[] = ["planFaded", "planNeeds", "planUnblocks"];
+const TRACE_SIDES: readonly ColourToken[] = ["planNeeds", "planUnblocks"];
+
+/**
+ * A card draws its title in `text`, its second line in `mutedText`, its mark in its category's
+ * colour and its bar in that colour or a trace side's. The selected card can be of any category.
+ * A faded or outside card draws in `planFaded`, and an outside card can be on the needs side.
+ */
+const PLAN_CARD_PAIRS: readonly ContrastPair[] = [
+  ...STATUS_CATEGORIES.flatMap((category): ContrastPair[] => {
+    const bg = PLAN_CARD_TOKENS[category];
+    return [
+      { fg: "text", bg, minimum: 4.5 },
+      ...["mutedText" as const, STATUS_TOKENS[category], ...TRACE_SIDES].map(
+        (fg): ContrastPair => ({ fg, bg, minimum: 3 }),
+      ),
+    ];
+  }),
+  { fg: "text", bg: "planCardSelected", minimum: 4.5 },
+  ...["mutedText" as const, ...STATUSES, ...TRACE_SIDES].map(
+    (fg): ContrastPair => ({ fg, bg: "planCardSelected", minimum: 3 }),
+  ),
+  { fg: "planFaded", bg: "planCardFaded", minimum: 3 },
+  { fg: "planFaded", bg: "planCardOutside", minimum: 3 },
+  { fg: "planNeeds", bg: "planCardOutside", minimum: 3 },
+  ...PLAN_LANES.flatMap((bg) => PLAN_EDGES.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
+];
+
 /** The pairs the contrast check measures, with the WCAG ratio each needs. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
@@ -42,6 +83,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     SYNTAX.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
   ),
   { fg: "background", bg: "caret", minimum: 4.5 },
+  ...PLAN_CARD_PAIRS,
 ];
 
 function channel(value: number): number {

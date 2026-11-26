@@ -20,6 +20,16 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   error: "#f85149", // fgColor-danger
   warning: "#db6d28", // fgColor-severe
   success: "#3fb950", // fgColor-success
+  planCardBacklog: "#272c33", // fgColor-neutral (#9198a1) darkened to a card background
+  planCardUnstarted: "#182b44", // fgColor-accent (#4493f8) darkened to a card background
+  planCardStarted: "#342c19", // fgColor-attention (#d29922) darkened to a card background
+  planCardComplete: "#173322", // fgColor-success (#3fb950) darkened to a card background
+  planCardOutside: "#010409", // bgColor-inset
+  planCardFaded: "#010409", // bgColor-inset
+  planCardSelected: "#2a313c", // control-bgColor-active, a selected button's background
+  planFaded: "#656c76", // borderColor-emphasis
+  planNeeds: "#db6d28", // fgColor-severe
+  planUnblocks: "#ab7df8", // fgColor-done
   syntaxKeyword: "#ff7b72", // prettylights-syntax-keyword
   syntaxString: "#a5d6ff", // prettylights-syntax-string
   syntaxEscape: "#7ee787", // prettylights-syntax-string-regexp

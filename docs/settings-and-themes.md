@@ -35,14 +35,21 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   subdued text, accent and focus two different hues, selection its selection or highlight
   background, commentHighlight and commentActive warm tint backgrounds for anchored and active
   reader comments, caret a high-contrast block cursor background, and the status categories grey
-  (backlog), blue (unstarted), yellow or orange (started) and green (complete). A palette colour
+  (backlog), blue (unstarted), yellow or orange (started) and green (complete). The plan's tokens:
+  a card by category its status colour darkened (lightened in a light theme) toward the background
+  until it is a background, the selected card the selection, a faded card and an outside card one
+  background set apart from both lane bands (`background` and `surface`), `planFaded` a faint text
+  fainter than muted text, and the two sides of a trace two hues apart from the status categories
+  (orange for needs, purple for unblocks where the palette has them). A palette colour
   that fails the contrast check is replaced by another of the palette that fits the role, or else
   shifted in lightness by the least that passes, with a comment naming the original.
 - `checkContrast(theme)` (`contrast.ts`) measures each pair in `CONTRAST_PAIRS` on the background,
   the surface and the selection, since the widgets draw the cursor row on `selection` with focus and
   on `surface` without. The `syntax*` tokens colour code blocks, which are drawn on `surface` and
   comment highlights. On `commentHighlight` and `commentActive`, it measures `text`, the coloured
-  foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`.
+  foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`. On the plan's
+  card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`), and the plan's edge
+  colours on both lane bands.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
   markdown's headings and links. A theme from a published palette takes them from its syntax colours

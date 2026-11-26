@@ -12,7 +12,12 @@ import {
   DEFAULT_THEME,
 } from "../../src/core/themes/names.ts";
 import { findTheme, THEME_NAMES, THEMES } from "../../src/core/themes/registry.ts";
-import { COLOUR_TOKENS, defineTheme, STATUS_TOKENS } from "../../src/core/themes/tokens.ts";
+import {
+  COLOUR_TOKENS,
+  defineTheme,
+  PLAN_CARD_TOKENS,
+  STATUS_TOKENS,
+} from "../../src/core/themes/tokens.ts";
 
 function refusal(work: () => unknown): HacopaError {
   try {
@@ -88,6 +93,21 @@ describe("each theme", () => {
       expect(new Set(colours).size).toBe(4);
     });
 
+    test(`${theme.name} gives the plan's cards by category, the selected card and a faded card colours distinct from each other and from both lanes`, () => {
+      const cards = [
+        ...STATUS_CATEGORIES.map((category) => theme.colours[PLAN_CARD_TOKENS[category]]),
+        theme.colours.planCardSelected,
+        theme.colours.planCardFaded,
+        theme.colours.background,
+        theme.colours.surface,
+      ];
+      expect(new Set(cards).size).toBe(cards.length);
+    });
+
+    test(`${theme.name} draws the two sides of a trace in two colours`, () => {
+      expect(theme.colours.planNeeds).not.toBe(theme.colours.planUnblocks);
+    });
+
     test(`${theme.name} gives commentHighlight, commentActive, caret, selection, surface and background distinct colours`, () => {
       const surfaces = [
         theme.colours.background,
@@ -158,7 +178,7 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text at 4.5 and the other colours at 3 on background, surface, selection, commentHighlight and commentActive, syntax colours at 3 on surface and comment highlights, and background on caret at 4.5", () => {
+  test("measures text at 4.5 and the other colours at 3 on background, surface, selection, commentHighlight and commentActive, syntax colours at 3 on surface and comment highlights, background on caret at 4.5, and the plan's colours on its cards and lanes", () => {
     const coloured = [
       "mutedText",
       "accent",
@@ -174,6 +194,19 @@ describe("the contrast check", () => {
     const backgrounds = ["background", "surface", "selection"];
     const commentBackgrounds = ["commentHighlight", "commentActive"];
     const syntax = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
+    const categories = ["backlog", "unstarted", "started", "complete"] as const;
+    const planCards = {
+      backlog: "planCardBacklog",
+      unstarted: "planCardUnstarted",
+      started: "planCardStarted",
+      complete: "planCardComplete",
+    };
+    const statuses = {
+      backlog: "statusBacklog",
+      unstarted: "statusUnstarted",
+      started: "statusStarted",
+      complete: "statusComplete",
+    };
     expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
       ...backgrounds.map((bg) => `text/${bg}>=4.5`),
       ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
@@ -182,6 +215,23 @@ describe("the contrast check", () => {
       ...commentBackgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
       ...commentBackgrounds.flatMap((bg) => syntax.map((fg) => `${fg}/${bg}>=3`)),
       "background/caret>=4.5",
+      ...categories.flatMap((category) => [
+        `text/${planCards[category]}>=4.5`,
+        `mutedText/${planCards[category]}>=3`,
+        `${statuses[category]}/${planCards[category]}>=3`,
+        `planNeeds/${planCards[category]}>=3`,
+        `planUnblocks/${planCards[category]}>=3`,
+      ]),
+      "text/planCardSelected>=4.5",
+      ...["mutedText", ...Object.values(statuses), "planNeeds", "planUnblocks"].map(
+        (fg) => `${fg}/planCardSelected>=3`,
+      ),
+      "planFaded/planCardFaded>=3",
+      "planFaded/planCardOutside>=3",
+      "planNeeds/planCardOutside>=3",
+      ...["background", "surface"].flatMap((bg) =>
+        ["planFaded", "planNeeds", "planUnblocks"].map((fg) => `${fg}/${bg}>=3`),
+      ),
     ]);
   });
 

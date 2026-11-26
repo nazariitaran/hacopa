@@ -1,7 +1,5 @@
 import {
-  parseColor,
   type RenderContext,
-  type RGBA,
   StyledText,
   TextAttributes,
   type TextChunk,
@@ -11,24 +9,9 @@ import {
 import { extend } from "@opentui/react";
 import { sanitize } from "../../../core/sanitize.ts";
 import type { ColourToken, ThemeColours } from "../../../core/themes/tokens.ts";
+import { colourOf } from "../colours.ts";
 import type { ReaderModel, ShownLine } from "./reader-model.ts";
 import { padRuns, type Run, type RunStyle, sliceRuns } from "./runs.ts";
-
-const rgbaCache = new WeakMap<ThemeColours, Map<ColourToken, RGBA>>();
-
-function colourOf(colours: ThemeColours, token: ColourToken): RGBA {
-  let byToken = rgbaCache.get(colours);
-  if (byToken === undefined) {
-    byToken = new Map();
-    rgbaCache.set(colours, byToken);
-  }
-  let colour = byToken.get(token);
-  if (colour === undefined) {
-    colour = parseColor(colours[token]);
-    byToken.set(token, colour);
-  }
-  return colour;
-}
 
 function attributesOf(style: RunStyle): number {
   let attributes = TextAttributes.NONE;

@@ -20,6 +20,16 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   error: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   warning: "#fd971f", // orange
   success: "#a6e22e", // green
+  planCardBacklog: "#37372e", // comment (#75715e) darkened to a card background
+  planCardUnstarted: "#344b4b", // blue (#66d9ef) darkened to a card background
+  planCardStarted: "#494831", // yellow (#e6db74) darkened to a card background
+  planCardComplete: "#3f4b24", // green (#a6e22e) darkened to a card background
+  planCardOutside: "#1e1f1a", // background (#272822) darkened to set a card apart from both lanes
+  planCardFaded: "#1e1f1a", // background (#272822) darkened to set a card apart from both lanes
+  planCardSelected: "#49483e", // selection
+  planFaded: "#8a8776", // comment (#75715e) lightened to meet the contrast check
+  planNeeds: "#fd971f", // orange
+  planUnblocks: "#ae81ff", // purple
   syntaxKeyword: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   syntaxString: "#e6db74", // yellow
   syntaxEscape: "#ae81ff", // purple

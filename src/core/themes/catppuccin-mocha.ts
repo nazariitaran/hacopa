@@ -20,6 +20,16 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   error: "#f38ba8", // red
   warning: "#fab387", // peach
   success: "#a6e3a1", // green
+  planCardBacklog: "#353748", // overlay 2 (#9399b2) darkened to a card background
+  planCardUnstarted: "#333c57", // blue (#89b4fa) darkened to a card background
+  planCardStarted: "#4a4548", // yellow (#f9e2af) darkened to a card background
+  planCardComplete: "#394545", // green (#a6e3a1) darkened to a card background
+  planCardOutside: "#11111b", // crust
+  planCardFaded: "#11111b", // crust
+  planCardSelected: "#45475a", // surface 1
+  planFaded: "#777b92", // overlay 0 (#6c7086) lightened to meet the contrast check
+  planNeeds: "#fab387", // peach
+  planUnblocks: "#cba6f7", // mauve
   syntaxKeyword: "#cba6f7", // mauve
   syntaxString: "#a6e3a1", // green
   syntaxEscape: "#f5c2e7", // pink

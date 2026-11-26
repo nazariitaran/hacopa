@@ -410,8 +410,8 @@ const keyListenersStayInCommands: Rule = {
 const WIDGET_KIT = "src/tui/widgets/";
 
 /**
- * OpenTUI's text element and its inline nodes, its code element, and the kit's own line: each draws
- * strings.
+ * OpenTUI's text element and its inline nodes, its code element, and the kit's own lines and canvas:
+ * each draws strings.
  */
 const TEXT_ELEMENTS = new Set([
   "text",
@@ -425,6 +425,7 @@ const TEXT_ELEMENTS = new Set([
   "a",
   "kit-line",
   "kit-page-line",
+  "kit-canvas",
 ]);
 /** An element made from a tag name, as JSX transpiles to or as `createElement` makes it. */
 const ELEMENT_CALL = /\b(?:jsx\w*|createElement)\s*\(\s*(["'`])([a-z][\w-]*)\1\s*,\s*/g;
@@ -769,6 +770,7 @@ describe("fixtures", () => {
       `src/tui/frame.tsx passes content to <markdown>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <b>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <code>; ${rule}`,
+      `src/tui/screens/board.tsx draws a raw <kit-canvas>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-line>; ${rule}`,
       `src/tui/screens/board.tsx draws a raw <kit-page-line>; ${rule}`,
       `src/tui/screens/quotes.tsx draws OpenTUI's <markdown>; ${markdown}`,
