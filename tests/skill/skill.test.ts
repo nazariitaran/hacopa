@@ -142,6 +142,7 @@ function errorOf(stderr: string): { code?: string; details?: { rule?: string } }
 }
 
 describe.skipIf(bash === null || jq === null)("the skill's examples", () => {
+  // Every line starts the CLI afresh, so the run outlasts the default timeout under load.
   test("each line exits as the file states, and the working directory stays empty", async () => {
     const run = await runLines(LINES);
     expect({ exitCode: run.exitCode, stderr: run.stderr }).toEqual({ exitCode: 0, stderr: "" });
@@ -192,5 +193,5 @@ describe.skipIf(bash === null || jq === null)("the skill's examples", () => {
     });
 
     expect(readdirSync(run.work)).toEqual([]);
-  });
+  }, 30_000);
 });

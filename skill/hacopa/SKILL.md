@@ -76,7 +76,8 @@ hacopa ticket update 3 --remove-dep 2 --json
 ```
 
 A refused cycle's `details.path` is the shortest one, from the ticket and back: `[1, 3, 1]` here.
-Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `changedTicketIds`.
+Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `changedTicketIds`,
+and out of every plan's lists (see Plans).
 
 ## Milestones
 
@@ -120,8 +121,9 @@ since you loaded it. `milestone rename` returns `{milestone, previousName, chang
 changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds, changedPlanIds}`. Both change
 the `milestone` of every ticket in the milestone: each gets a new etag and `updated`,
 `changedTicketIds` lists them, and an update with an etag loaded before is `conflict`. A delete
-clears the milestone from its tickets and changes nothing else. `::ticket-list`, `::ticket-table`
-and `::progress` take `milestone=<name>` (see `hacopa syntax`).
+clears the milestone from its tickets, and both change the plans that name it, listed in
+`changedPlanIds` (see Plans). `::ticket-list`, `::ticket-table` and `::progress` take
+`milestone=<name>` (see `hacopa syntax`).
 
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
@@ -138,30 +140,105 @@ hacopa ticket show 3 --json | jq .milestone
 ## Plans
 
 A plan is `{id, name, lanes, include: {tickets, milestones}, exclude: {tickets, milestones},
-tickets, complete, etag}`, a set of tickets drawn as a dependency graph. The first that applies
-decides: an excluded id is out, an included id is in, an excluded milestone is out, an included
-milestone is in; a plan that includes nothing holds every ticket. `--include` and `--exclude` take
-ids as `--depends-on` does, `--include-milestone` and `--exclude-milestone` repeat; each flag
-replaces its list and `""` clears it. `--lanes assignee` gives a lane per assignee, `none` (the
-default) one lane. `plan show` adds `layout`: each node is `{ticket, lane, step, slot, readiness,
-outside}`, `readiness` one of `done`, `in-progress`, `ready`, `blocked`, and `outside` marks a
-ticket outside the plan that one in it depends on. `plan trace` gives `{origin, needs, unblocks}`.
+tickets, complete, etag}`: a saved set of tickets drawn as their dependency graph. Ticket ids are in
+id order, milestone names in milestone order; `tickets` counts what it holds, `complete` those in a
+`complete` status. The first rule that applies to a ticket decides: its id is excluded, out; its id
+is included, in; its milestone is excluded, out; its milestone is included, in; otherwise it is in
+only when the plan includes no ticket and no milestone. So a plan with no include holds every
+ticket, an id adds a ticket from elsewhere or keeps one out, and statuses filter nothing.
+`--include` and `--exclude` take ids as `--depends-on` does; `--include-milestone` and
+`--exclude-milestone` take one name each (ignoring case) and repeat. Each flag replaces its whole
+list and leaves the others; `""` alone clears one. A name follows the milestone name rules (rule
+`plan-name`); `plan list` sorts by name ignoring case. `--lanes assignee` gives a lane per assignee,
+`--lanes none` (the default) one lane.
 
 ```sh
-hacopa plan create Release --include-milestone "Beta 1" --include 3 --json
-hacopa plan create release --json                         # exits 1, code: name-taken
-hacopa plan create Other --include 3 --exclude 3 --json   # exits 1, code: validation, rule: plan-overlap
-hacopa plan create Other --include 99 --json              # exits 1, code: validation, rule: unknown-ticket
-hacopa plan update Release --lanes assignee --exclude 4 --json
-hacopa plan update Release --json                         # exits 2, code: usage
-hacopa plan show Release --json | jq '[.layout.nodes[] | select(.readiness == "ready") | .ticket]'
-hacopa plan trace Release 1 --json
-hacopa plan trace Release 4 --json                        # exits 1, code: validation, rule: not-in-plan
+hacopa milestone create Launch --json
+hacopa ticket update 4 --depends-on 2 --json
+hacopa ticket create --title "Write docs" --milestone Launch --assignee ada --depends-on 4 --json
+hacopa ticket create --title "Ship" --milestone Launch --depends-on 3,5 --json
+hacopa ticket create --title "Announce" --milestone Launch --depends-on 6 --json
+hacopa plan create Rollout --include-milestone launch --include 3 --exclude 7 --json
+hacopa plan create All --json | jq .tickets
+hacopa plan create rollout --json                          # exits 1, code: name-taken
+hacopa plan create " " --json                              # exits 1, code: validation, rule: plan-name
+hacopa plan create Other --include 3 --exclude 3 --json    # exits 1, code: validation, rule: plan-overlap
+hacopa plan create Other --include 99 --json               # exits 1, code: validation, rule: unknown-ticket
+hacopa plan create Other --include-milestone Nope --json   # exits 1, code: validation, rule: unknown-milestone
+hacopa plan update Rollout --lanes assignee --json
+hacopa plan update Rollout --json                          # exits 2, code: usage
+```
+
+Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan-overlap` is one ticket or
+milestone both included and excluded once the write applies (`details.tickets`,
+`details.milestones`). `plan show` adds `layout`: `{lanes, steps, nodes, problems}`, `steps` the
+number of steps (columns). `lanes` is `[{key, name}]` in order: assignees ignoring case, then
+`{key: "assignee", name: null}` for none; with lanes off, one `{key: null, name: null}`. A node is
+`{ticket, lane, step, slot, readiness, outside}`: `ticket` the id, `lane` an index into `lanes`,
+`step` the 0-based column (one past the deepest step of what it waits for; the text grid labels
+columns from "step 1"), `slot` its 0-based place in rank order within its lane and step. `readiness`
+comes from the status category: `complete` is `done`, `started` is `in-progress`, any other is
+`blocked` while a ticket it depends on is not complete, else `ready`. `problems`
+(`[{rule, ticket}]`, `cycle` or `unknown-dependency`) is normally empty. Without `--json`, the
+layout prints as a text grid to show the user.
+
+`outside: true` marks an outside card: a ticket not in the plan that one in it depends on directly,
+in step 0 of its own lane. Its `readiness` is its own state over its own dependencies: unless it is
+`done`, it still blocks the ticket that waits for it, `ready` included. Those dependencies are not
+drawn, nor anything further upstream, nor an outside ticket that waits for one in the plan. To pick
+work from a plan, take a `ready` node that is not outside and run the working loop on it; a ready
+outside card is work the plan waits for. Here 3 is ready; outside cards 1 (`done`) and 4 (`blocked`,
+on 2, which is not drawn).
+
+```sh
+hacopa plan show Rollout --json | jq -c .layout.lanes
+hacopa plan show Rollout --json | jq '[.layout.nodes[] | select(.readiness == "ready" and (.outside | not)) | .ticket]'
+hacopa plan show Rollout --json | jq -c '.layout.nodes[] | select(.outside) | {ticket, readiness}'
+hacopa plan trace Rollout 6 --json
+hacopa plan trace Rollout 4 --json
+hacopa plan trace Rollout 2 --json                         # exits 1, code: validation, rule: not-in-plan
+hacopa plan trace Rollout 99 --json                        # exits 1, code: not-found
+```
+
+`plan trace` gives `{origin, needs, unblocks}`, ticket ids in layout order: every ticket the origin
+waits for and every one that waits for it, directly or not, through the plan's edges. It stops at
+outside cards: 6 needs `[5, 1, 4, 3]`, 4 needs `[]` and unblocks `[5, 6]`. A ticket the layout does
+not draw is `not-in-plan`; an id no ticket has is `not-found`.
+
+A plan's etag works as a ticket's: every write that changes what its record shows gives it a new
+one. `plan update` and `plan rename` take `--if-etag`; on `conflict`, show the plan again, check
+your change still makes sense, retry with the new etag. A plan is addressed by name only: after a
+rename elsewhere, a write by the old name is `not-found` before any etag check, and `details.plans`
+lists the plans; find yours there (or in `plan list`), reload and retry. `ticket delete` takes the
+ticket out of every plan's lists, `milestone delete` the milestone, and `milestone rename` renames
+it there (the lists hold ids); each gives those plans a new etag and lists them in `changedPlanIds`.
+A status change gives none: the counts are not part of the record. A delete that takes a plan's last
+include leaves it holding every ticket; check `include` after one. Below, Rollout ends holding
+only 3. In jq, `include` is a keyword: write `.include`, never `{include}`.
+
+```sh
+loaded=$(hacopa plan show Rollout --json | jq -r .etag)
+hacopa ticket delete 7 --json | jq -c .changedPlanIds
+hacopa plan update Rollout --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
+loaded=$(hacopa plan show Rollout --json | jq -r .etag)
+hacopa plan update Rollout --lanes none --if-etag "$loaded" --json | jq -c .exclude
+hacopa milestone rename Launch "Launch 1" --json | jq -c .changedPlanIds
+hacopa milestone delete "Launch 1" --json | jq -c .changedPlanIds
+hacopa plan show Rollout --json | jq -c '[.tickets, .include]'
+```
+
+The block `::plan name=<plan>` draws a plan in a page (see `hacopa syntax`); the name matches
+ignoring case, and a plan rename leaves blocks with the old name unknown. `page check` reports a
+`::plan` with no `name` as `missing-attribute` and an unknown plan as `unknown-plan`. `plan rename`
+returns `{plan, previousName}` and `plan delete` `{deleted}`, the plan as it was; its tickets stay.
+
+```sh
+printf '::plan name=rollout\n' | hacopa page check --body - --json
+printf '::plan\n\n::plan name=Nope\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
+hacopa plan rename Rollout "Rollout 1" --json | jq -c '{name: .plan.name, previousName}'
+hacopa plan update Rollout --lanes assignee --json        # exits 1, code: not-found
 hacopa plan list --json
-loaded=$(hacopa plan show Release --json | jq -r .etag)
-hacopa plan rename Release "Release 1" --if-etag "$loaded" --json
-hacopa plan update "Release 1" --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
-hacopa plan delete "Release 1" --json
+hacopa plan delete All --json | jq .deleted.name
 ```
 
 ## Statuses, tags, settings and logs
