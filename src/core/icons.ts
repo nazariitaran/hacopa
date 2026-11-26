@@ -1,3 +1,4 @@
+import type { Readiness } from "./plan/readiness.ts";
 import type { StatusCategory } from "./status.ts";
 
 export const ICON_SETS = ["unicode", "nerd-font"] as const;
@@ -26,6 +27,7 @@ export const ICON_NAMES = [
   "danger",
   "openTab",
   "milestone",
+  "blocked",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -60,6 +62,7 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   danger: ["nf-cod-error", ""],
   openTab: ["nf-cod-circle_filled", ""],
   milestone: ["nf-cod-milestone", ""],
+  blocked: ["nf-cod-circle_slash", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -95,6 +98,7 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     danger: "✖",
     openTab: "◆",
     milestone: "⚑",
+    blocked: "⊘",
   },
   "nerd-font": nerdFont(1),
 };
@@ -104,4 +108,11 @@ export const STATUS_ICONS: { readonly [K in StatusCategory]: IconName } = {
   unstarted: "statusUnstarted",
   started: "statusStarted",
   complete: "statusComplete",
+};
+
+export const READINESS_ICONS: { readonly [K in Readiness]: IconName } = {
+  done: "check",
+  "in-progress": "statusStarted",
+  ready: "statusUnstarted",
+  blocked: "blocked",
 };
