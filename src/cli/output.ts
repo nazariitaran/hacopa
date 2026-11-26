@@ -17,6 +17,12 @@ export function encodeJson(value: unknown): string {
   return `${json}\n`;
 }
 
+/** The plans a ticket or milestone write gave new etags, as one line. */
+export function changedPlansText(ids: readonly number[]): string {
+  if (ids.length === 0) return "no plan changed";
+  return `${ids.length} ${ids.length === 1 ? "plan" : "plans"} changed: ${ids.join(", ")}`;
+}
+
 function line(text: string): string {
   return text === "" || text.endsWith("\n") ? text : `${text}\n`;
 }

@@ -28,20 +28,25 @@ export interface MilestoneChange {
 }
 
 /**
- * What renaming or updating a milestone did: every ticket in it, by id, shows the new name. A write
- * that keeps the name changes no ticket.
+ * What renaming or updating a milestone did: every ticket in it and every plan whose lists name it,
+ * by id, shows the new name. A write that keeps the name changes no ticket and no plan.
  */
 export interface MilestoneRename {
   readonly milestone: MilestoneRecord;
   /** The name the milestone had, as stored. */
   readonly previousName: string;
   readonly changedTicketIds: readonly number[];
+  readonly changedPlanIds: readonly number[];
 }
 
-/** What deleting a milestone did: the tickets that were in it, by id, are in none. */
+/**
+ * What deleting a milestone did: the tickets that were in it, by id, are in none, and the plans whose
+ * lists named it name it no more.
+ */
 export interface MilestoneDeletion {
   readonly deleted: MilestoneRecord;
   readonly changedTicketIds: readonly number[];
+  readonly changedPlanIds: readonly number[];
 }
 
 export type MilestonePlace = "before" | "after";

@@ -104,10 +104,14 @@ export interface TicketFilter {
   readonly milestone?: string;
 }
 
-/** What deleting a ticket did. `changedTicketIds` are the tickets whose `dependsOn` named it. */
+/**
+ * What deleting a ticket did. `changedTicketIds` are the tickets whose `dependsOn` named it, and
+ * `changedPlanIds` the plans whose lists named it.
+ */
 export interface TicketDeletion {
   readonly deleted: TicketRecord;
   readonly changedTicketIds: readonly number[];
+  readonly changedPlanIds: readonly number[];
 }
 
 /** Titles are one line in every view, so they follow the name rule. */

@@ -94,9 +94,14 @@ describe("the milestone service", () => {
       expect(JSON.parse(JSON.stringify(milestone))).toEqual(milestone);
       await createTicket(project, { title: "T", milestone: "Alpha" });
       const rename = await renameMilestone(project, "Alpha", "Beta");
-      expect(Object.keys(rename)).toEqual(["milestone", "previousName", "changedTicketIds"]);
+      expect(Object.keys(rename)).toEqual([
+        "milestone",
+        "previousName",
+        "changedTicketIds",
+        "changedPlanIds",
+      ]);
       const deletion = await deleteMilestone(project, "Beta");
-      expect(Object.keys(deletion)).toEqual(["deleted", "changedTicketIds"]);
+      expect(Object.keys(deletion)).toEqual(["deleted", "changedTicketIds", "changedPlanIds"]);
       expect(JSON.parse(JSON.stringify(deletion))).toEqual(deletion);
     });
   });

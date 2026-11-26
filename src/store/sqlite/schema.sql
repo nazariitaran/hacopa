@@ -163,3 +163,40 @@ CREATE TABLE ticket_comment (
 ) STRICT;
 
 CREATE INDEX ticket_comment_ticket ON ticket_comment (ticket_id, id);
+
+-- AUTOINCREMENT keeps a deleted plan's id from being given to a new one.
+CREATE TABLE plan (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  name  TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- The lane kind the plan's layout splits its tickets by.
+  lanes TEXT NOT NULL,
+  -- Changes with every write that changes what the plan shows, so a stale write can be refused.
+  etag  TEXT NOT NULL
+) STRICT;
+
+-- A ticket in one of a plan's lists: included is 1 for the include list, 0 for the exclude list.
+-- The key allows one row per plan and ticket, so no ticket is in both lists of a plan.
+CREATE TABLE plan_ticket (
+  plan_id   INTEGER NOT NULL REFERENCES plan (id) ON DELETE CASCADE,
+  -- No cascade: deleting a ticket gives the plans that list it new etags and removes its rows
+  -- first.
+  ticket_id INTEGER NOT NULL REFERENCES ticket (id),
+  included  INTEGER NOT NULL,
+  PRIMARY KEY (plan_id, ticket_id)
+) STRICT, WITHOUT ROWID;
+
+-- Finds the plans that list a ticket, for a ticket delete and its foreign key check.
+CREATE INDEX plan_ticket_by_ticket ON plan_ticket (ticket_id);
+
+-- A milestone in one of a plan's lists, as plan_ticket holds a ticket. It holds the id, so a
+-- rename shows in the plan.
+CREATE TABLE plan_milestone (
+  plan_id      INTEGER NOT NULL REFERENCES plan (id) ON DELETE CASCADE,
+  -- No cascade: deleting a milestone gives the plans that list it new etags and removes its rows
+  -- first.
+  milestone_id INTEGER NOT NULL REFERENCES milestone (id),
+  included     INTEGER NOT NULL,
+  PRIMARY KEY (plan_id, milestone_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX plan_milestone_by_milestone ON plan_milestone (milestone_id);

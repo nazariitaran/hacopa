@@ -5,6 +5,7 @@ import { dependencyContract } from "./dependencies.ts";
 import { folderContract } from "./folders.ts";
 import { milestoneContract } from "./milestones.ts";
 import { pageContract } from "./pages.ts";
+import { planContract } from "./plans.ts";
 import { projectContract } from "./project.ts";
 import { rankContract } from "./rank.ts";
 import { settingsContract } from "./settings.ts";
@@ -29,6 +30,7 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     ticketContract(factory);
     tagContract(factory);
     milestoneContract(factory);
+    planContract(factory);
     dependencyContract(factory);
     rankContract(factory);
     folderContract(factory);

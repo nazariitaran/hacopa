@@ -34,6 +34,13 @@ import {
   renamePage,
   writePageBody,
 } from "../../src/service/pages.ts";
+import {
+  createPlan,
+  deletePlan,
+  listPlans,
+  renamePlan,
+  updatePlan,
+} from "../../src/service/plans.ts";
 import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { listTickets, updateTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
@@ -158,7 +165,27 @@ async function build(place: Place): Promise<void> {
     await deleteMilestone(project, "Dropped");
     await moveMilestone(project, "über", "before", "Alpha");
     await renameMilestone(project, "Beta", "Beta 2");
+
+    await createPlan(project, {
+      name: "Launch",
+      lanes: "assignee",
+      include: { tickets: [3], milestones: ["Alpha", "über"] },
+      exclude: { tickets: [2] },
+    });
+    await createPlan(project, { name: "Gone", include: { tickets: [1] } });
+    await createPlan(project, { name: "Rest", exclude: { milestones: ["Beta 2"] } });
+    await updatePlan(project, "rest", { include: { tickets: [1] } });
+    await renamePlan(project, "Rest", "Ärger");
+    await deletePlan(project, "Gone");
   });
+}
+
+async function plansOf(home: string): Promise<unknown> {
+  let found: unknown;
+  await withHandle(home, async (project) => {
+    found = await listPlans(project);
+  });
+  return found;
 }
 
 async function milestonesOf(home: string): Promise<unknown> {
@@ -230,7 +257,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(5);
+    expect(data.version).toBe(6);
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -241,8 +268,27 @@ describe("dev-reload", () => {
       page_comment: 4,
       ticket_comment: 3,
       milestone: 4,
+      plan: 3,
     });
     for (const milestone of data.milestones) expect(milestone.etag).toMatch(/^[A-Za-z0-9]{6}$/);
+    expect(data.plans).toEqual([
+      {
+        id: 1,
+        name: "Launch",
+        lanes: "assignee",
+        etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
+        include: { tickets: [3], milestones: [1, 4] },
+        exclude: { tickets: [2], milestones: [] },
+      },
+      {
+        id: 3,
+        name: "Ärger",
+        lanes: "none",
+        etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
+        include: { tickets: [1], milestones: [] },
+        exclude: { tickets: [], milestones: [2] },
+      },
+    ]);
 
     const target = freshHome();
     const loaded = reload(["load", file], target, cwd);
@@ -271,6 +317,18 @@ describe("dev-reload", () => {
         [1, "Alpha"],
         [2, "Beta 2"],
       ],
+    ]);
+    const plans = await plansOf(source.home);
+    expect(await plansOf(target)).toEqual(plans);
+    expect(plans).toMatchObject([
+      {
+        name: "Launch",
+        include: { tickets: [3], milestones: ["Über", "Alpha"] },
+        exclude: { tickets: [2], milestones: [] },
+        tickets: 2,
+        complete: 1,
+      },
+      { name: "Ärger", exclude: { tickets: [], milestones: ["Beta 2"] }, tickets: 1 },
     ]);
 
     // The removed ids stay used: the next status, ticket, folder, page and comments get the same ids in both.
@@ -306,6 +364,7 @@ describe("dev-reload", () => {
         expect(nextThread.comments[0]?.id).toBe(5);
         expect((await addTicketComment(project, 1, "After load")).id).toBe(4);
         expect((await createMilestone(project, "Later")).id).toBe(5);
+        expect((await createPlan(project, { name: "Later" })).id).toBe(4);
       });
     }
     const statuses = (home: string) =>
@@ -336,7 +395,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4 and 5");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4, 5 and 6");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -356,10 +415,12 @@ describe("dev-reload", () => {
         [2, null],
       ],
     ]);
+    expect(await plansOf(target)).toEqual([]);
     await withHandle(target, async (project) => {
       expect((await createPage(project, { name: "First" })).id).toBe(1);
       expect((await addTicketComment(project, 1, "First")).id).toBe(1);
       expect((await createMilestone(project, "First")).id).toBe(1);
+      expect((await createPlan(project, { name: "First" })).id).toBe(1);
     });
     const created = ok(
       await run(["ticket", "create", "--title", "Next", "--json", "--project", "demo"], {
@@ -371,10 +432,17 @@ describe("dev-reload", () => {
   });
 
   /** The source's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(source: Place, version: 2 | 3 | 4): Promise<string> {
-    const v5File = join(workFolder(), "v5.json");
-    expect(reload(["dump", v5File], source.home, source.cwd).exitCode).toBe(0);
-    const v5 = await Bun.file(v5File).json();
+  async function olderDump(source: Place, version: 2 | 3 | 4 | 5): Promise<string> {
+    const v6File = join(workFolder(), "v6.json");
+    expect(reload(["dump", v6File], source.home, source.cwd).exitCode).toBe(0);
+    const { plans: _p, ...v6 } = await Bun.file(v6File).json();
+    const { plan: _ps, ...v5Sequences } = v6.sequences;
+    const v5 = { ...v6, version: 5, sequences: v5Sequences };
+    const file = join(workFolder(), `v${version}.json`);
+    if (version === 5) {
+      await Bun.write(file, JSON.stringify(v5));
+      return file;
+    }
     const v4 = {
       ...v5,
       version: 4,
@@ -382,7 +450,6 @@ describe("dev-reload", () => {
         ({ etag: _, ...milestone }: Record<string, unknown>) => milestone,
       ),
     };
-    const file = join(workFolder(), `v${version}.json`);
     if (version === 4) {
       await Bun.write(file, JSON.stringify(v4));
       return file;
@@ -482,6 +549,24 @@ describe("dev-reload", () => {
     for (const etag of etags) expect(etag).toMatch(/^[A-Za-z0-9]{6}$/);
     await withHandle(target, async (project) => {
       expect((await createMilestone(project, "Later")).id).toBe(5);
+    });
+  });
+
+  test("load takes a format 5 dump written before plans, as a project with none", async () => {
+    const source = await newProject();
+    await build(source);
+    const v5File = await olderDump(source, 5);
+    expect(await Bun.file(v5File).json()).not.toHaveProperty("plans");
+
+    const target = freshHome();
+    const loaded = reload(["load", v5File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await listings(target)).toEqual(await listings(source.home));
+    expect(await milestonesOf(target)).toEqual(await milestonesOf(source.home));
+    expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
+    expect(await plansOf(target)).toEqual([]);
+    await withHandle(target, async (project) => {
+      expect((await createPlan(project, { name: "First" })).id).toBe(1);
     });
   });
 
@@ -670,6 +755,47 @@ describe("dev-reload", () => {
         "a ticket in a milestone the dump lacks",
         (d) => (d.tickets[0].milestoneId = 99),
         "ticket 1 is in milestone 99, which the dump lacks",
+      ],
+      [
+        "two plans named apart only by case outside ASCII",
+        (d) => (d.plans[0].name = "ärger"),
+        "plans 1 and 3 have the same name",
+      ],
+      [
+        "a plan name holding a control character",
+        (d) => (d.plans[0].name = "a\tb"),
+        "plan 1: a plan name cannot contain a control character",
+      ],
+      [
+        "plan lanes of an unknown kind",
+        (d) => (d.plans[0].lanes = "status"),
+        "plan 1 has lanes of an unknown kind",
+      ],
+      ["a malformed plan etag", (d) => (d.plans[0].etag = ""), "plan 1 has a malformed etag"],
+      [
+        "a plan listing a ticket the dump lacks",
+        (d) => (d.plans[0].exclude.tickets = [99]),
+        "plan 1 lists ticket 99, which the dump lacks",
+      ],
+      [
+        "a plan listing a milestone the dump lacks",
+        (d) => (d.plans[1].include.milestones = [99]),
+        "plan 3 lists milestone 99, which the dump lacks",
+      ],
+      [
+        "a plan including and excluding one ticket",
+        (d) => (d.plans[0].exclude.tickets = [2, 3]),
+        "plan 1 lists ticket 3 twice",
+      ],
+      [
+        "a plan listing a milestone twice",
+        (d) => (d.plans[1].exclude.milestones = [2, 2]),
+        "plan 3 lists milestone 2 twice",
+      ],
+      [
+        "plan lists that are not lists of ids",
+        (d) => (d.plans[0].include = { tickets: [3] }),
+        "plans[0].include is missing or has the wrong type",
       ],
       [
         "a ticket comment with an empty author string",

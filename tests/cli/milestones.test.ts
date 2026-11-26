@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { createPlan } from "../../src/service/plans.ts";
 import {
   type ErrorRow,
   expectErrorRow,
@@ -11,6 +12,7 @@ import {
   run,
   stable,
   stableText,
+  withHandle,
 } from "./project-calls.ts";
 
 interface Milestone {
@@ -132,6 +134,7 @@ describe("the JSON contract", () => {
     const rename = ok(await run(["milestone", "rename", "alpha", "Launch", "--json"], place));
     expect(stable(rename)).toMatchInlineSnapshot(`
       {
+        "changedPlanIds": [],
         "changedTicketIds": [
           1,
           3,
@@ -278,6 +281,7 @@ describe("the JSON contract", () => {
     const deletion = ok(await run(["milestone", "delete", "ALPHA", "--json"], place));
     expect(stable(deletion)).toMatchInlineSnapshot(`
       {
+        "changedPlanIds": [],
         "changedTicketIds": [
           1,
           3,
@@ -301,6 +305,84 @@ describe("the JSON contract", () => {
     expect(await names(place)).toEqual(["Beta", "Gamma"]);
     const empty = ok(await run(["milestone", "delete", "Gamma", "--json"], place));
     expect(empty).toMatchObject({ changedTicketIds: [] });
+  });
+});
+
+describe("the plans a milestone write changes", () => {
+  async function withPlans(): Promise<Place> {
+    const place = await planned();
+    await withHandle(place, async (project) => {
+      await createPlan(project, { name: "Includes", include: { milestones: ["Alpha", "Beta"] } });
+      await createPlan(project, { name: "Other", include: { milestones: ["Beta"] } });
+      await createPlan(project, { name: "Excludes", exclude: { milestones: ["Alpha"] } });
+    });
+    return place;
+  }
+
+  test("rename and delete list them in JSON", async () => {
+    const place = await withPlans();
+    const rename = ok(await run(["milestone", "rename", "alpha", "Launch", "--json"], place));
+    expect(stable(rename)).toMatchInlineSnapshot(`
+      {
+        "changedPlanIds": [
+          1,
+          3,
+        ],
+        "changedTicketIds": [
+          1,
+          3,
+        ],
+        "milestone": {
+          "complete": 1,
+          "date": "2026-12-01",
+          "etag": "<etag>",
+          "id": 1,
+          "name": "Launch",
+          "position": 0,
+          "tickets": 2,
+        },
+        "previousName": "Alpha",
+      }
+    `);
+    const deletion = ok(await run(["milestone", "delete", "Beta", "--json"], place));
+    expect(stable(deletion)).toMatchInlineSnapshot(`
+      {
+        "changedPlanIds": [
+          1,
+          2,
+        ],
+        "changedTicketIds": [
+          2,
+        ],
+        "deleted": {
+          "complete": 0,
+          "date": null,
+          "etag": "<etag>",
+          "id": 2,
+          "name": "Beta",
+          "position": 1,
+          "tickets": 1,
+        },
+      }
+    `);
+  });
+
+  test("rename and delete list them in text", async () => {
+    const place = await withPlans();
+    expect(
+      (await run(["milestone", "rename", "ALPHA", "Launch"], place)).stdout,
+    ).toMatchInlineSnapshot(`
+      "renamed milestone Alpha to Launch
+      2 tickets changed: 1, 3
+      2 plans changed: 1, 3
+      "
+    `);
+    expect((await run(["milestone", "delete", "Beta"], place)).stdout).toMatchInlineSnapshot(`
+      "deleted milestone Beta
+      1 ticket changed: 2
+      2 plans changed: 1, 2
+      "
+    `);
   });
 });
 
@@ -346,6 +428,7 @@ describe("human-readable output", () => {
     ).toMatchInlineSnapshot(`
       "renamed milestone Alpha to Launch
       2 tickets changed: 1, 3
+      no plan changed
       "
     `);
     expect(
@@ -359,6 +442,7 @@ describe("human-readable output", () => {
     ).toMatchInlineSnapshot(`
       "renamed milestone Gamma to Later
       no ticket changed
+      no plan changed
       "
     `);
     expect(
@@ -384,6 +468,7 @@ describe("human-readable output", () => {
     expect((await run(["milestone", "delete", "Beta"], place)).stdout).toMatchInlineSnapshot(`
       "deleted milestone Beta
       1 ticket changed: 2
+      no plan changed
       "
     `);
     expect((await run(["milestone", "list"], await newProject())).stdout).toBe("no milestones\n");

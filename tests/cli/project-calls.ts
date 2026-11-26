@@ -6,6 +6,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { type ErrorCode, exitCodeOf } from "../../src/core/errors.ts";
+import type { ProjectHandle } from "../../src/service/handle.ts";
+import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { freshHome, registryOf, workFolder } from "../workspace.ts";
 import { type Result, run as runWith } from "./harness.ts";
@@ -24,6 +26,17 @@ export async function newProject(): Promise<Place> {
   const result = await run(["init", "--name", "demo"], place);
   if (result.exitCode !== 0) throw new Error(result.stderr);
   return place;
+}
+
+/** Runs `use` on the place's project through the service, for what no command writes yet. */
+export async function withHandle(place: Place, use: (project: ProjectHandle) => Promise<void>) {
+  const env = { HACOPA_HOME: place.home };
+  const project = await openProject(resolveProject({ cwd: place.cwd, env }), env);
+  try {
+    await use(project);
+  } finally {
+    await project.close();
+  }
 }
 
 /** A place in the same data folder whose working directory opens no project. */

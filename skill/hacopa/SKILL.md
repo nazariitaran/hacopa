@@ -116,12 +116,12 @@ hacopa milestone list --json
 
 A rename or a date change gives the milestone a new etag; a move does not. `milestone rename` and
 `milestone date` take `--if-etag` as `ticket update` does: `conflict` means the milestone changed
-since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds}` and
-`milestone delete` `{deleted, changedTicketIds}`. Both change the `milestone` of every ticket in the
-milestone: each gets a new etag and `updated`, `changedTicketIds` lists them, and an update with an
-etag loaded before is `conflict`. A delete clears the milestone from its tickets and changes nothing
-else. `::ticket-list`, `::ticket-table` and `::progress` take `milestone=<name>` (see `hacopa
-syntax`).
+since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds,
+changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds, changedPlanIds}`. Both change
+the `milestone` of every ticket in the milestone: each gets a new etag and `updated`,
+`changedTicketIds` lists them, and an update with an etag loaded before is `conflict`. A delete
+clears the milestone from its tickets and changes nothing else. `::ticket-list`, `::ticket-table`
+and `::progress` take `milestone=<name>` (see `hacopa syntax`).
 
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)

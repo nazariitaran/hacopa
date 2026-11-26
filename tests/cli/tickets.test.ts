@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { createPlan } from "../../src/service/plans.ts";
 import {
   databaseOf,
   type ErrorRow,
@@ -14,6 +15,7 @@ import {
   run,
   stable,
   stableText,
+  withHandle,
 } from "./project-calls.ts";
 
 describe("the JSON contract", () => {
@@ -144,6 +146,7 @@ describe("the JSON contract", () => {
       stable(ok(await run(["ticket", "delete", "2", "--json"], place))),
     ).toMatchInlineSnapshot(`
       {
+        "changedPlanIds": [],
         "changedTicketIds": [],
         "deleted": {
           "assignee": "ada",
@@ -162,6 +165,31 @@ describe("the JSON contract", () => {
           "updated": "<time>",
         },
       }
+    `);
+  });
+
+  test("delete lists the plans whose lists named the ticket", async () => {
+    const place = await newProject();
+    for (const title of ["First", "Second"]) {
+      ok(await run(["ticket", "create", "--title", title, "--json"], place));
+    }
+    await withHandle(place, async (project) => {
+      await createPlan(project, { name: "Includes", include: { tickets: [1, 2] } });
+      await createPlan(project, { name: "Other", include: { tickets: [2] } });
+      await createPlan(project, { name: "Excludes", exclude: { tickets: [1] } });
+    });
+    const deletion = ok(await run(["ticket", "delete", "1", "--json"], place));
+    expect((stable(deletion) as Record<string, unknown>).changedPlanIds).toMatchInlineSnapshot(`
+      [
+        1,
+        3,
+      ]
+    `);
+    expect((await run(["ticket", "delete", "2"], place)).stdout).toMatchInlineSnapshot(`
+      "deleted ticket 2: Second
+      no ticket lost a dependency
+      2 plans changed: 1, 2
+      "
     `);
   });
 
@@ -640,11 +668,13 @@ describe("human-readable output", () => {
     expect((await run(["ticket", "delete", "1"], place)).stdout).toMatchInlineSnapshot(`
       "deleted ticket 1: First
       2 tickets lost a dependency: 2, 3
+      no plan changed
       "
     `);
     expect((await run(["ticket", "delete", "2"], place)).stdout).toMatchInlineSnapshot(`
       "deleted ticket 2: Second
       no ticket lost a dependency
+      no plan changed
       "
     `);
   });
@@ -678,7 +708,9 @@ describe("human-readable output", () => {
     expect(json.stdout).toContain("\\u001b]52");
     expect((ok(json) as { title: string }).title).toBe(title);
     const deleted = await run(["ticket", "delete", "1"], place);
-    expect(deleted.stdout).toBe("deleted ticket 1: Evil title\nno ticket lost a dependency\n");
+    expect(deleted.stdout).toBe(
+      "deleted ticket 1: Evil title\nno ticket lost a dependency\nno plan changed\n",
+    );
   });
 });
 

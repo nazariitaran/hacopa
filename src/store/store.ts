@@ -16,6 +16,14 @@ import type {
   MilestoneRename,
 } from "../core/milestone.ts";
 import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
+import type {
+  NewPlan,
+  PlanChange,
+  PlanContents,
+  PlanDeletion,
+  PlanRecord,
+  PlanRename,
+} from "../core/plan/record.ts";
 import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
 import type { StoredProjectSettings } from "../core/settings.ts";
@@ -96,7 +104,8 @@ export interface Store {
   ): Promise<TicketRecord>;
   /**
    * Deletes the ticket, and every tag that no ticket uses any more. Each ticket whose `dependsOn`
-   * named it gets a new etag and is updated at `now`, as an update sets the time.
+   * named it gets a new etag and is updated at `now`, as an update sets the time. Each plan whose
+   * lists named it loses it from them and gets a new etag.
    */
   deleteTicket(id: number, now: number): Promise<TicketDeletion>;
 
@@ -136,8 +145,9 @@ export interface Store {
    * etag, in one statement that checks the etag the change was based on: `ifEtag` when given, so a
    * milestone with another etag fails with `conflict`, else the one read in the transaction. A
    * change that leaves both fields as stored writes nothing, but still checks `ifEtag`. A new name
-   * is an edit of every ticket in the milestone: each gets a new etag and is updated at `now`. An
-   * empty or null date clears it; a date change touches no ticket.
+   * is an edit of every ticket in the milestone: each gets a new etag and is updated at `now`; and
+   * every plan whose lists name it gets a new etag. An empty or null date clears it; a date change
+   * touches no ticket and no plan.
    */
   updateMilestone(
     name: string,
@@ -151,10 +161,33 @@ export interface Store {
    */
   moveMilestone(name: string, place: MilestonePlace, anchor: string): Promise<MilestoneRecord[]>;
   /**
-   * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, and
-   * deletes it, in one transaction.
+   * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, takes
+   * it out of the lists of every plan that names it, each getting a new etag, and deletes it, in one
+   * transaction.
    */
   deleteMilestone(name: string, now: number): Promise<MilestoneDeletion>;
+
+  // Plans. A plan is addressed by name, ignoring case, and looked up in the write's own
+  // transaction, as are the tickets and milestones its lists name. An addressed plan that does not
+  // exist is `not-found`; a taken name is `name-taken`; a list naming no ticket is `validation` with
+  // the rule `unknown-ticket`, one naming no milestone `unknown-milestone`, and a ticket or milestone
+  // both included and excluded once the write is applied `plan-overlap`. Each record carries the
+  // counts of the tickets the plan holds.
+
+  /** Every plan, sorted by name ignoring case. */
+  listPlans(): Promise<PlanRecord[]>;
+  /** The plan with the tickets its layout draws, read at one moment. */
+  getPlan(name: string): Promise<PlanContents>;
+  createPlan(plan: NewPlan): Promise<PlanRecord>;
+  /**
+   * Sets what `change` gives in one transaction: a list given replaces that list, and the others
+   * stay. A change of the name, the lanes or a list gives the plan a new etag, in one statement that
+   * checks the etag the change was based on: `ifEtag` when given, so a plan with another etag fails
+   * with `conflict` before any other rule, else the one read in the transaction. A change that
+   * leaves the plan as stored writes nothing, but still checks `ifEtag`.
+   */
+  updatePlan(name: string, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
+  deletePlan(name: string): Promise<PlanDeletion>;
 
   // Folders and pages. A page is addressed by its id or by its name, ignoring case, and a folder by
   // its id or its path, each name ignoring case; the place a page or a folder goes to is a folder's

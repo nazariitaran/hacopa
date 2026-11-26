@@ -9,6 +9,7 @@ import {
   setMilestoneDate,
 } from "../service/milestones.ts";
 import { usageError } from "./args.ts";
+import { changedPlansText } from "./output.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 function tickets(count: number): string {
@@ -40,10 +41,12 @@ export function milestoneText(milestone: MilestoneRecord): string {
   ].join("\n");
 }
 
-function changed(ids: readonly number[]): string {
-  return ids.length === 0
-    ? "no ticket changed"
-    : `${tickets(ids.length)} changed: ${ids.join(", ")}`;
+function changed(ticketIds: readonly number[], planIds: readonly number[]): string {
+  const changedTickets =
+    ticketIds.length === 0
+      ? "no ticket changed"
+      : `${tickets(ticketIds.length)} changed: ${ticketIds.join(", ")}`;
+  return `${changedTickets}\n${changedPlansText(planIds)}`;
 }
 
 function shownList(milestones: MilestoneRecord[]): CommandOutput {
@@ -79,7 +82,7 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
   const text =
     rename.previousName === rename.milestone.name
       ? `milestone ${rename.milestone.name} already has that name: no change`
-      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changed(rename.changedTicketIds)}`;
+      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changed(rename.changedTicketIds, rename.changedPlanIds)}`;
   return { value: rename, text };
 }
 
@@ -124,6 +127,6 @@ export async function milestoneDelete(call: Call): Promise<CommandOutput> {
   const deletion = await deleteMilestone(call.resolvedProject(), call.arg("name"));
   return {
     value: deletion,
-    text: `deleted milestone ${deletion.deleted.name}\n${changed(deletion.changedTicketIds)}`,
+    text: `deleted milestone ${deletion.deleted.name}\n${changed(deletion.changedTicketIds, deletion.changedPlanIds)}`,
   };
 }

@@ -5,7 +5,7 @@ import type { ProjectRecord } from "../store.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
 /** Raised by every change to `schema.sql`. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const BUSY_TIMEOUT_MS = 5000;
 const OPEN_DEADLINE_MS = 10_000;

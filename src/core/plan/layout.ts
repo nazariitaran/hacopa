@@ -63,11 +63,11 @@ const NO_IDS: readonly number[] = [];
  * What a plan draws, from every ticket of the project in rank order: the tickets it holds and the
  * outside tickets they depend on directly.
  */
-export function planInput(
+export function planInput<T extends PlanTicket>(
   filters: PlanFilters,
-  projectTickets: readonly PlanTicket[],
+  projectTickets: readonly T[],
   lanes: LaneKind,
-): PlanInput {
+): PlanInput & { readonly tickets: readonly T[] } {
   const holds = planMembership(filters);
   const byId = new Map(projectTickets.map((ticket) => [ticket.id, ticket]));
   const members = new Set<number>();

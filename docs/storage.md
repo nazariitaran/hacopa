@@ -48,7 +48,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 ## Names
 
-- Names (projects, statuses, tags, milestones, pages, folders) and the assignee filter ignore case.
+- Names (projects, statuses, tags, milestones, plans, pages, folders) and the assignee filter ignore
+  case.
   Every such match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags,
   pages and folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so the
   `NOCASE` unique indexes are a backstop, never the match.
@@ -105,6 +106,34 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   caller's etag. A move, a ticket write and a write to another milestone leave it.
 - The `tickets` and `complete` counts are read with the milestones, through `progressOf` in `core`;
   nothing stores them.
+
+## Plans
+
+- A plan is a row of `plan` (`AUTOINCREMENT`, so a deleted id is never given again). Its `lanes` is
+  a lane kind's name, checked by `checkPlanLanes` in `src/core/plan/record.ts`. Its four lists are
+  rows of `plan_ticket` and `plan_milestone`, `included` 1 for an include list and 0 for an exclude
+  list. They hold ids, so a milestone rename shows in the plan. The key is the plan and the ticket
+  or milestone, so a row cannot stand in both lists: the overlap rule (`checkPlanOverlap`) is in
+  code, and the key backs it up.
+- The link rows cascade on the plan key only. A ticket delete and a milestone delete first call
+  `editPlansListing` in `src/store/sqlite/plan-links.ts`, which gives every plan whose lists name
+  the row a new etag and deletes its link rows, in the same transaction, before the row itself is
+  deleted; a delete that skipped it fails on the foreign key. A milestone rename calls it too,
+  keeping the rows. Their results list those plans in `changedPlanIds`.
+- A plan's etag works as a milestone's: `createPlan` gives one, and `updatePlan`, the one write of
+  the name, the lanes and the lists, gives a new one in the `UPDATE` that checks the etag the
+  caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction. The caller's
+  etag is checked before every rule that reads the database (a taken name, an unknown ticket or
+  milestone, an overlap), so a stale write is always `conflict`. A write that leaves the plan as
+  stored writes nothing but still checks the caller's etag.
+- The etag follows what the record shows, not the counts: a ticket's status change, a ticket edit,
+  a move, and a milestone date change or move leave it.
+- An update replaces each list it gives and keeps the others; the overlap is judged on the lists
+  after the write. Every ticket id and milestone name a write gives is looked up in its own write
+  transaction (`unknown-ticket`, `unknown-milestone`).
+- The `tickets` and `complete` counts come from `planMembership` over every ticket, read in the
+  same transaction as the plans; nothing stores them. `getPlan` reads every ticket once and returns
+  what `planInput` keeps of them, so the plan, its tickets and its outside cards are of one moment.
 
 ## Pages and folders
 

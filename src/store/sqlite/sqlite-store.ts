@@ -30,6 +30,14 @@ import type {
   PageRecord,
   PageSummary,
 } from "../../core/page.ts";
+import type {
+  NewPlan,
+  PlanChange,
+  PlanContents,
+  PlanDeletion,
+  PlanRecord,
+  PlanRename,
+} from "../../core/plan/record.ts";
 import {
   checkProjectName,
   checkStartupPage,
@@ -113,6 +121,7 @@ import {
   renamePage,
   writePageBody,
 } from "./pages.ts";
+import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "./plans.ts";
 import { readStatuses } from "./status-rows.ts";
 import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
@@ -358,6 +367,26 @@ export class SqliteStore implements Store {
 
   async deleteMilestone(name: string, now: number): Promise<MilestoneDeletion> {
     return deleteMilestone(this.#db, name, now, this.#random);
+  }
+
+  async listPlans(): Promise<PlanRecord[]> {
+    return listPlans(this.#db);
+  }
+
+  async getPlan(name: string): Promise<PlanContents> {
+    return getPlan(this.#db, name);
+  }
+
+  async createPlan(plan: NewPlan): Promise<PlanRecord> {
+    return createPlan(this.#db, plan, this.#random);
+  }
+
+  async updatePlan(name: string, change: PlanChange, ifEtag?: string): Promise<PlanRename> {
+    return updatePlan(this.#db, name, change, ifEtag, this.#random);
+  }
+
+  async deletePlan(name: string): Promise<PlanDeletion> {
+    return deletePlan(this.#db, name);
   }
 
   async listFolders(): Promise<FolderRecord[]> {

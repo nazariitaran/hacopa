@@ -20,6 +20,7 @@ import {
 import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
 import { isEtag, newEtag, type RandomBytes } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
+import { editPlansListing } from "./plan-links.ts";
 
 export interface MilestoneRow {
   id: number;
@@ -171,7 +172,7 @@ export function createMilestone(
  * change was based on: `ifEtag` when given, else the one read in this transaction. `ifEtag` is
  * checked first, so a stale write is `conflict` before any other refusal, and when nothing is
  * written too. A new name, a change of case included, is an edit of every
- * ticket in the milestone.
+ * ticket in the milestone and gives every plan whose lists name it a new etag.
  */
 export function updateMilestone(
   db: Database,
@@ -200,6 +201,7 @@ export function updateMilestone(
         milestone: milestoneRecord(db, milestone),
         previousName: milestone.name,
         changedTicketIds: [],
+        changedPlanIds: [],
       };
     }
     if (renamed) checkMilestoneNameFree(newName, rows, milestone.id);
@@ -211,10 +213,14 @@ export function updateMilestone(
     const changedTicketIds = renamed
       ? editMilestoneTickets(db, milestone.id, now, false, random)
       : [];
+    const changedPlanIds = renamed
+      ? editPlansListing(db, "milestone", milestone.id, false, random)
+      : [];
     return {
       milestone: readMilestone(db, milestone.id),
       previousName: milestone.name,
       changedTicketIds,
+      changedPlanIds,
     };
   };
   return change.name === undefined ? writeTransaction(db, work) : writeName(db, change.name, work);
@@ -236,7 +242,10 @@ export function moveMilestone(
   });
 }
 
-/** Clears the milestone from its tickets, each an edit, then deletes it. */
+/**
+ * Clears the milestone from its tickets, each an edit, and from the lists of the plans that name it,
+ * each getting a new etag, then deletes it.
+ */
 export function deleteMilestone(
   db: Database,
   name: string,
@@ -246,11 +255,12 @@ export function deleteMilestone(
   return writeTransaction(db, () => {
     const deleted = milestoneRecord(db, addressedMilestone(readMilestoneRows(db), name));
     const changedTicketIds = editMilestoneTickets(db, deleted.id, now, true, random);
+    const changedPlanIds = editPlansListing(db, "milestone", deleted.id, true, random);
     db.run("DELETE FROM milestone WHERE id = ?", [deleted.id]);
     renumber(
       db,
       readMilestoneRows(db).map((m) => m.id),
     );
-    return { deleted, changedTicketIds };
+    return { deleted, changedTicketIds, changedPlanIds };
   });
 }

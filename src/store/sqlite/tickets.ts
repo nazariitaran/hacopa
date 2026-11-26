@@ -44,6 +44,7 @@ import {
 } from "../../core/ticket.ts";
 import { deleteUnusedTags, writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
+import { editPlansListing } from "./plan-links.ts";
 import { readStatuses } from "./status-rows.ts";
 import { readTags } from "./tags.ts";
 
@@ -269,14 +270,16 @@ export function listTickets(db: Database, filter: TicketFilter = {}): TicketReco
   return db.transaction(() => {
     if (filter.status !== undefined) namedStatus(readStatuses(db), filter.status);
     if (filter.milestone !== undefined) namedMilestone(readMilestoneRows(db), filter.milestone);
-    const rows = db.query<TicketRow, []>(`${SELECT_TICKETS} ORDER BY t.rank`).all();
-    const tags = tagsOf(db);
-    const dependencies = dependenciesOf(db);
-    return matchingTickets(
-      rows.map((row) => toTicket(row, tags, dependencies)),
-      filter,
-    );
+    return matchingTickets(readTickets(db), filter);
   })();
+}
+
+/** Every ticket in rank order. The caller holds a transaction, so the rows are of one moment. */
+export function readTickets(db: Database): TicketRecord[] {
+  const rows = db.query<TicketRow, []>(`${SELECT_TICKETS} ORDER BY t.rank`).all();
+  const tags = tagsOf(db);
+  const dependencies = dependenciesOf(db);
+  return rows.map((row) => toTicket(row, tags, dependencies));
 }
 
 export function updateTicket(
@@ -341,7 +344,8 @@ export function updateTicket(
 
 /**
  * Deletes the ticket. Each ticket whose `dependsOn` named it loses that dependency, which is an edit,
- * so it gets a new etag and update time.
+ * so it gets a new etag and update time. Each plan whose lists named it gets a new etag and loses it
+ * from them first, since that key has no cascade.
  */
 export function deleteTicket(
   db: Database,
@@ -358,11 +362,12 @@ export function deleteTicket(
          WHERE d.depends_on_id = ? AND d.ticket_id <> ? ORDER BY t.id`,
       )
       .all(id, id);
+    const changedPlanIds = editPlansListing(db, "ticket", id, true, random);
     db.run("DELETE FROM ticket WHERE id = ?", [id]);
     const edit = db.query("UPDATE ticket SET etag = ?, updated = max(?, updated + 1) WHERE id = ?");
     for (const ticket of dependents) edit.run(newEtag(ticket.etag, random), now, ticket.id);
     deleteUnusedTags(db);
-    return { deleted, changedTicketIds: dependents.map((t) => t.id) };
+    return { deleted, changedTicketIds: dependents.map((t) => t.id), changedPlanIds };
   });
 }
 

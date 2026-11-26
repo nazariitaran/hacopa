@@ -73,7 +73,7 @@ describe("the ticket service", () => {
       ]);
       expect(ticket.created).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
       const deletion = await deleteTicket(project, 1);
-      expect(Object.keys(deletion)).toEqual(["deleted", "changedTicketIds"]);
+      expect(Object.keys(deletion)).toEqual(["deleted", "changedTicketIds", "changedPlanIds"]);
     });
   });
 });

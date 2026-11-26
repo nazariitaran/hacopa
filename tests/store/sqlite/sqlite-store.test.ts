@@ -332,7 +332,16 @@ describe("the schema", () => {
       { id: 3, name: "In progress", category: "started", position: 2, is_fixed: 0, is_starting: 0 },
       { id: 4, name: "Done", category: "complete", position: 3, is_fixed: 0, is_starting: 0 },
     ]);
-    for (const table of ["ticket", "tag", "ticket_tag", "ticket_dependency", "milestone"]) {
+    for (const table of [
+      "ticket",
+      "tag",
+      "ticket_tag",
+      "ticket_dependency",
+      "milestone",
+      "plan",
+      "plan_ticket",
+      "plan_milestone",
+    ]) {
       expect(count(db, table)).toEqual({ n: 0 });
     }
     db.close();
@@ -480,6 +489,63 @@ describe("the schema", () => {
       expect([addMilestone(db, "a"), addMilestone(db, "b")]).toEqual([1, 2]);
       db.run("DELETE FROM milestone WHERE id = 2");
       expect(addMilestone(db, "c")).toBe(3);
+    });
+  });
+
+  function addPlan(db: Database, name: string): number {
+    const row = db
+      .query<{ id: number }, [string]>(
+        "INSERT INTO plan (name, lanes, etag) VALUES (?, 'none', 'AAAAAA') RETURNING id",
+      )
+      .get(name);
+    if (row === null) throw new Error("no plan id");
+    return row.id;
+  }
+
+  test("a plan name is unique ignoring case, and plan ids are never reused after a delete", async () => {
+    await withDatabase((db) => {
+      expect([addPlan(db, "a"), addPlan(db, "b")]).toEqual([1, 2]);
+      expect(() => addPlan(db, "A")).toThrow("UNIQUE");
+      db.run("DELETE FROM plan WHERE id = 2");
+      expect(addPlan(db, "c")).toBe(3);
+    });
+  });
+
+  test("a plan lists a ticket or a milestone once, in one of its lists", async () => {
+    await withDatabase((db) => {
+      const plan = addPlan(db, "p");
+      const ticket = addTicket(db, statusId(db, "To do"), "a");
+      const milestone = addMilestone(db, "Alpha");
+      db.run("INSERT INTO plan_ticket VALUES (?, ?, 1)", [plan, ticket]);
+      db.run("INSERT INTO plan_milestone VALUES (?, ?, 0)", [plan, milestone]);
+      expect(() => db.run("INSERT INTO plan_ticket VALUES (?, ?, 0)", [plan, ticket])).toThrow(
+        "UNIQUE",
+      );
+      expect(() =>
+        db.run("INSERT INTO plan_milestone VALUES (?, ?, 1)", [plan, milestone]),
+      ).toThrow("UNIQUE");
+      expect(() => db.run("INSERT INTO plan_ticket VALUES (?, 99, 1)", [plan])).toThrow(
+        "FOREIGN KEY",
+      );
+      expect(() => db.run("INSERT INTO plan_milestone VALUES (?, 99, 1)", [plan])).toThrow(
+        "FOREIGN KEY",
+      );
+    });
+  });
+
+  test("a ticket or milestone a plan lists cannot be deleted, and deleting the plan removes its rows", async () => {
+    await withDatabase((db) => {
+      const plan = addPlan(db, "p");
+      const ticket = addTicket(db, statusId(db, "To do"), "a");
+      const milestone = addMilestone(db, "Alpha");
+      db.run("INSERT INTO plan_ticket VALUES (?, ?, 1)", [plan, ticket]);
+      db.run("INSERT INTO plan_milestone VALUES (?, ?, 1)", [plan, milestone]);
+      expect(() => db.run("DELETE FROM ticket")).toThrow("FOREIGN KEY");
+      expect(() => db.run("DELETE FROM milestone")).toThrow("FOREIGN KEY");
+      db.run("DELETE FROM plan");
+      expect([count(db, "plan_ticket"), count(db, "plan_milestone")]).toEqual([{ n: 0 }, { n: 0 }]);
+      db.run("DELETE FROM ticket");
+      db.run("DELETE FROM milestone");
     });
   });
 

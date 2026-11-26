@@ -338,6 +338,7 @@ export function milestoneContract(factory: StoreFactory): void {
             },
             previousName: "Alpha",
             changedTicketIds: [1, 3],
+            changedPlanIds: [],
           });
           expect(await milestonesById(store)).toEqual({
             1: "First",
@@ -674,6 +675,7 @@ export function milestoneContract(factory: StoreFactory): void {
               etag: "",
             },
             changedTicketIds: [1, 3],
+            changedPlanIds: [],
           });
           expect(await milestonesById(store)).toEqual({ 1: null, 2: "Beta", 3: null, 4: null });
           expect(await positions(store)).toEqual([

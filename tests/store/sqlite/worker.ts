@@ -27,6 +27,19 @@
 //                                after "go": create the milestones "<name> <n>" for n below
 //                                <count>, each followed by putting ticket <first ticket id> + n in
 //                                it by its name in upper case, reply "ok"
+//   plans <project id> <name> <count> <offset> <kept ticket> <first doomed ticket>
+//         <doomed tickets> <doomed milestones>
+//                                after "go": create the plans "<name> <n>" for n below <count>,
+//                                each including <kept ticket> and the milestone Kept and naming
+//                                one doomed ticket and one doomed milestone ("Doomed <n>") in each
+//                                list, chosen by <offset> + n; a list item refused as unknown is
+//                                dropped and the create tried again. Then turn each plan's lanes
+//                                on against the etag its create gave, and again against the one
+//                                read after each conflict. Reply
+//                                "ok <conflicts>"
+//   delete-doomed <project id> <first doomed ticket> <doomed tickets> <doomed milestones>
+//                                after "go": delete the doomed tickets and milestones in turn,
+//                                reply "ok <plans changed>"
 //
 // A failure replies "error <code> <message>".
 
@@ -41,10 +54,12 @@ import {
   replyToPageThread,
 } from "../../../src/service/comments.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
-import { createMilestone } from "../../../src/service/milestones.ts";
+import { createMilestone, deleteMilestone } from "../../../src/service/milestones.ts";
 import { createPage, getPage, writePageBody } from "../../../src/service/pages.ts";
+import { createPlan, getPlan, updatePlan } from "../../../src/service/plans.ts";
 import {
   createTicket,
+  deleteTicket,
   listTickets,
   moveTicket,
   updateTicket,
@@ -297,6 +312,83 @@ async function writeMilestones(
   reply("ok");
 }
 
+function refusedItem(error: unknown): { id?: number; name?: string } | undefined {
+  if (!(error instanceof HacopaError) || error.code !== "validation") return undefined;
+  const { rule, id, name } = error.details;
+  if (rule === "unknown-ticket" && typeof id === "number") return { id };
+  if (rule === "unknown-milestone" && typeof name === "string") return { name };
+  return undefined;
+}
+
+async function writePlans(id: string, args: readonly number[], name: string): Promise<void> {
+  const [count = 0, offset = 0, kept = 0, firstDoomed = 0, doomed = 1, milestones = 1] = args;
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  const doomedTicket = (n: number) => firstDoomed + (n % doomed);
+  const doomedMilestone = (n: number) => `Doomed ${n % milestones}`;
+  const created: { name: string; etag: string }[] = [];
+  for (let n = 0; n < count; n++) {
+    const seed = offset + n;
+    let tickets = { include: [kept, doomedTicket(seed)], exclude: [doomedTicket(seed + 1)] };
+    let named = { include: ["Kept", doomedMilestone(seed)], exclude: [doomedMilestone(seed + 1)] };
+    for (;;) {
+      try {
+        const plan = await createPlan(project, {
+          name: `${name} ${n}`,
+          include: { tickets: tickets.include, milestones: named.include },
+          exclude: { tickets: tickets.exclude, milestones: named.exclude },
+        });
+        created.push({ name: plan.name, etag: plan.etag });
+        break;
+      } catch (error) {
+        const item = refusedItem(error);
+        if (item === undefined) throw error;
+        const keep = (each: number) => each !== item.id;
+        const keepName = (each: string) => each !== item.name;
+        tickets = { include: tickets.include.filter(keep), exclude: tickets.exclude.filter(keep) };
+        named = {
+          include: named.include.filter(keepName),
+          exclude: named.exclude.filter(keepName),
+        };
+      }
+    }
+  }
+  let conflicts = 0;
+  for (const plan of created) {
+    let etag = plan.etag;
+    for (;;) {
+      try {
+        await updatePlan(project, plan.name, { lanes: "assignee" }, etag);
+        break;
+      } catch (error) {
+        if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
+        conflicts++;
+        etag = (await getPlan(project, plan.name)).plan.etag;
+      }
+    }
+  }
+  await project.close();
+  reply(`ok ${conflicts}`);
+}
+
+async function deleteDoomed(id: string, args: readonly number[]): Promise<void> {
+  const [firstDoomed = 0, doomed = 0, milestones = 0] = args;
+  const project = await openHandle(id);
+  reply("ready");
+  await nextLine();
+  let changed = 0;
+  for (let n = 0; n < Math.max(doomed, milestones); n++) {
+    if (n < doomed) changed += (await deleteTicket(project, firstDoomed + n)).changedPlanIds.length;
+    if (n < milestones) {
+      changed += (await deleteMilestone(project, `Doomed ${n}`)).changedPlanIds.length;
+    }
+    await Bun.sleep(2);
+  }
+  await project.close();
+  reply(`ok ${changed}`);
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
@@ -318,7 +410,10 @@ try {
     );
   } else if (role === "milestones") {
     await writeMilestones(path, args[0] ?? "", Number(args[1] ?? 0), Number(args[2] ?? 0));
-  } else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
+  } else if (role === "plans") {
+    await writePlans(path, args.slice(1).map(Number), args[0] ?? "");
+  } else if (role === "delete-doomed") await deleteDoomed(path, args.map(Number));
+  else if (role === "write") await write(path, args[0] ?? "", Number(args[1] ?? 0));
   else if (role === "read") await read(path);
   else if (role === "rename") await rename(path, args[0] ?? "", args[1] ?? "", Number(args[2]));
   else throw new Error(`unknown role ${role}`);

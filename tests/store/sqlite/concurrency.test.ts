@@ -332,6 +332,72 @@ describe("several processes at once", () => {
     }
   }, 60_000);
 
+  test(`${PROCESSES} processes write plans while tickets and milestones they name are deleted: no lost write`, async () => {
+    const project = newProject();
+    const store = await createProjectDatabase(project);
+    try {
+      const count = 20;
+      const doomed = 40;
+      const doomedMilestones = 20;
+      await store.createMilestone("Kept");
+      for (let n = 0; n < doomedMilestones; n++) await store.createMilestone(`Doomed ${n}`);
+      for (let n = 0; n < PROCESSES + doomed; n++) {
+        await store.createTicket({ title: `t${n}` }, Date.now());
+      }
+      const firstDoomed = PROCESSES + 1;
+      const writers = Array.from({ length: PROCESSES }, (_, w) =>
+        start([
+          "plans",
+          project.id,
+          `w${w}`,
+          ...[count, w * count, w + 1, firstDoomed, doomed, doomedMilestones].map(String),
+        ]),
+      );
+      const deleter = start([
+        "delete-doomed",
+        project.id,
+        ...[firstDoomed, doomed, doomedMilestones].map(String),
+      ]);
+      const everyone = [...writers, deleter];
+      expect(await Promise.all(everyone.map((w) => w.receive()))).toEqual(
+        Array(PROCESSES + 1).fill("ready"),
+      );
+      for (const worker of everyone) worker.send("go");
+      const replies = await Promise.all(writers.map((w) => w.receive()));
+      for (const line of replies) expect(line).toMatch(/^ok \d+$/);
+      expect(await deleter.receive()).toMatch(/^ok [1-9]\d*$/);
+      expect(await Promise.all(everyone.map((w) => w.exited()))).toEqual(
+        Array(PROCESSES + 1).fill(0),
+      );
+
+      expect((await store.listTickets()).map((t) => t.id)).toEqual(
+        Array.from({ length: PROCESSES }, (_, n) => n + 1),
+      );
+      expect((await store.listMilestones()).map((m) => m.name)).toEqual(["Kept"]);
+      const plans = await store.listPlans();
+      const expected = writers.flatMap((_, w) =>
+        Array.from({ length: count }, (_, n) => `w${w} ${n}`),
+      );
+      expect(plans.map((p) => p.name).sort()).toEqual([...expected].sort());
+      for (const plan of plans) {
+        const writer = Number(plan.name.slice(1, plan.name.indexOf(" ")));
+        expect({
+          name: plan.name,
+          lanes: plan.lanes,
+          include: plan.include,
+          exclude: plan.exclude,
+        }).toEqual({
+          name: plan.name,
+          lanes: "assignee",
+          include: { tickets: [writer + 1], milestones: ["Kept"] },
+          exclude: { tickets: [], milestones: [] },
+        });
+      }
+    } finally {
+      await store.close();
+    }
+  }, 60_000);
+
   test("two processes update one ticket with the same etag at once: one succeeds, one conflicts", async () => {
     const project = newProject();
     const store = await createProjectDatabase(project);
