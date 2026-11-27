@@ -27,8 +27,8 @@ const PAGE_DOWN = "\x1b[6~";
 const SIZE = { width: 40, height: 12, ...rendererColours(DARK_LOOK) };
 const WIDTH = SIZE.width;
 const HEIGHT = SIZE.height;
-/** The border's two rows and the line above the page. */
-const VIEWPORT = HEIGHT - 3;
+/** The border's two rows. */
+const VIEWPORT = HEIGHT - 2;
 
 type Props = Partial<ReaderProps> & { readonly body: ReaderProps["body"] };
 
@@ -41,11 +41,11 @@ async function mountReader(props: Props) {
   return { setup, press };
 }
 
-/** The text inside the reader's border on each row of the viewport. */
+/** The text inside the reader's padded viewport on each row. */
 function shownRows(frame: string): string[] {
   return lines(frame)
-    .slice(2, 2 + VIEWPORT)
-    .map((line) => line.slice(1, -2).trimEnd());
+    .slice(1, 1 + VIEWPORT)
+    .map((line) => line.slice(2, -3).trimEnd());
 }
 
 function items(count: number): string {
@@ -72,19 +72,80 @@ describe("drawing", () => {
     expect(Math.max(...drawn.map((line) => line.pageLine ?? 0))).toBe(HEIGHT - 1);
   });
 
-  test("the line above the page has its name and, with problems, how many in warning", async () => {
+  test("the page name is in the border title and problems list with their lines in warning", async () => {
     const { setup } = await mountReader({ body: "text\n\n:::\n\n::: tabs" });
     const frame = setup.captureCharFrame();
-    const header = lineWith(frame, "A page");
-    expect(header).toMatch(/^│A page +▲ 2 problems│$/);
-    const row = rowOf(frame, "A page");
+    expect(lines(frame)[0]).toContain("┌─A page");
+    const header = lineWith(frame, "▲ 2 problems");
+    expect(header).toContain("▲ 2 problems");
+    expect(frame).toContain("line 3:");
+    expect(frame).toContain("line 5:");
+    const row = rowOf(frame, "▲ 2 problems");
     const warning = cellColours(setup.captureSpans(), row).filter((cell) => cell.char === "▲");
     expect(warning).toEqual([{ char: "▲", fg: DARK.colours.warning, bg: DARK.colours.background }]);
 
     const one = await mountReader({ body: "text\n\n:::" });
-    expect(lineWith(one.setup.captureCharFrame(), "A page")).toMatch(/▲ 1 problem│$/);
+    const oneFrame = one.setup.captureCharFrame();
+    expect(lines(oneFrame)[0]).toContain("┌─A page");
+    expect(lineWith(oneFrame, "▲ 1 problem")).toContain("line 3:");
     const none = await mountReader({ body: "text" });
-    expect(lineWith(none.setup.captureCharFrame(), "A page")).toMatch(/^│A page +│$/);
+    const noneFrame = none.setup.captureCharFrame();
+    expect(lines(noneFrame)[0]).toContain("┌─A page");
+    expect(noneFrame).not.toContain("▲");
+    // Side padding leaves one blank cell inside the left border before the text.
+    expect(lines(noneFrame)[1]).toMatch(/^│ text +│$/);
+  });
+
+  test("collapses problem list when over 3 problems or when the reader box is short (even after a body update)", async () => {
+    const many = await mountReader({
+      body: "::a\n\n::b\n\n::c\n\n::d\n\n::e",
+    });
+    const manyFrame = many.setup.captureCharFrame();
+    expect(manyFrame).toContain("▲ 5 problems");
+    expect(manyFrame).toContain("line 1:");
+    expect(manyFrame).toContain("line 3:");
+    expect(manyFrame).toContain("line 5:");
+    expect(manyFrame).toContain("and 2 more");
+
+    // Start healthy in a short box (< 8 rows), then update to 2 problems without resizing.
+    let body = "Healthy body";
+    const listeners = new Set<() => void>();
+    const store = {
+      get: () => body,
+      set(next: string) {
+        body = next;
+        for (const listener of listeners) listener();
+      },
+      subscribe(listener: () => void) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const short = await mount(inKit(<ShortReader store={store} />), { ...SIZE, height: 6 });
+    await step(short);
+    expect(short.captureCharFrame()).toContain("Healthy body");
+
+    await step(short, () => store.set("::a\n\n::b\n\nStill visible"));
+    await step(short);
+    const compactFrame = short.captureCharFrame();
+    expect(compactFrame).toContain("▲ 2 problems (lines 1, 3)");
+    expect(compactFrame).toContain("::a");
+  });
+
+  test("caps laid-out line width near 100 cells on wide viewports", async () => {
+    const longParagraph = Array.from({ length: 30 }, (_, n) => `word${n + 1}`).join(" ");
+    const setup = await mount(inKit(<Reader title="Wide" body={longParagraph} focused />), {
+      ...SIZE,
+      width: 150,
+      height: 12,
+    });
+    await step(setup);
+    const layout = pageLines(setup)[0]?.model.layout();
+    expect(layout?.width).toBe(100);
+    expect(layout?.lines.length).toBeGreaterThan(1);
+    for (const line of layout?.lines ?? []) {
+      expect(runsWidth(line.runs)).toBeLessThanOrEqual(100);
+    }
   });
 
   test("an empty page says so, and a page not read yet is blank", async () => {
@@ -118,6 +179,7 @@ describe("drawing", () => {
     expect(frame).not.toContain("52;c");
     expect(shownRows(frame)).toEqual([
       "A red title",
+      "─".repeat(WIDTH - 5),
       "",
       "A copied line",
       "",
@@ -131,7 +193,7 @@ describe("drawing", () => {
       ...SIZE,
       height: 20,
     });
-    expect(all.captureCharFrame()).toContain("│link text ");
+    expect(all.captureCharFrame()).toContain("│ link text ");
   });
 });
 
@@ -295,7 +357,8 @@ describe("focus stops", () => {
     const { setup } = await mountReader({ body: STOPS, views: views(clicks) });
     const frame = setup.captureCharFrame();
     const row = rowOf(frame, "+ Second");
-    await step(setup, () => setup.mockMouse.click(4, row));
+    // Left border (col 0) + 1 cell side padding (col 1) -> text starts at col 2, so col 5 is index 3.
+    await step(setup, () => setup.mockMouse.click(5, row));
     await step(setup);
     expect(clicks).toEqual([3]);
     expect(backgroundAt(setup, "+ Second")).toBe(DARK.colours.selection);
@@ -304,11 +367,11 @@ describe("focus stops", () => {
   test("a click outside the page's rows reaches no stop, though one lies past the edge", async () => {
     const clicks: number[] = [];
     const { setup, press } = await mountReader({ body: STOPS, views: views(clicks) });
-    // The first stop is the line just above the screen, under the line with the page's name.
+    // The first stop is the line just above the screen, under the top border.
     await press("ARROW_DOWN");
     expect(shownRows(setup.captureCharFrame())[0]).toBe("");
-    await step(setup, () => setup.mockMouse.click(2, 1));
     await step(setup, () => setup.mockMouse.click(2, 0));
+    await step(setup, () => setup.mockMouse.click(1, 1));
     const below = [...Array.from({ length: VIEWPORT - 1 }, (_, n) => `- ${n}`), "", STOPS].join(
       "\n",
     );
@@ -440,6 +503,15 @@ function focusStore() {
   };
 }
 
+function ShortReader({
+  store,
+}: {
+  store: { get(): string; subscribe(listener: () => void): () => void };
+}) {
+  const text = useSyncExternalStore(store.subscribe, store.get);
+  return <Reader title="Short" body={text} focused />;
+}
+
 function Switching({ store }: { store: ReturnType<typeof focusStore> }) {
   const focused = useSyncExternalStore(store.subscribe, store.get);
   return <Reader title="A page" body={STOPS} views={views()} focused={focused} />;
@@ -481,9 +553,9 @@ describe("hostile pages", () => {
       setup.captureCharFrame();
       expect(performance.now() - started).toBeLessThan(1000);
       const layout = pageLines(setup)[0]?.model.layout();
-      expect(layout?.width).toBe(80 - 3);
+      expect(layout?.width).toBe(80 - 5);
       for (const line of layout?.lines ?? []) {
-        if (runsWidth(line.runs) > 77) expect(line.runs.map((run) => run.text).join("")).toBe("");
+        if (runsWidth(line.runs) > 75) expect(line.runs.map((run) => run.text).join("")).toBe("");
       }
     }, 10_000);
   }

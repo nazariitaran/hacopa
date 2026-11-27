@@ -124,10 +124,7 @@ function Detail(props: {
     () => pageCheckProject({ statuses, milestones, plans, pages, tickets }),
     [statuses, milestones, plans, pages, tickets],
   );
-  const countProblems = useCallback(
-    (parsed: ParsedPage) => problemsOf(parsed, check).length,
-    [check],
-  );
+  const findProblems = useCallback((parsed: ParsedPage) => problemsOf(parsed, check), [check]);
 
   const dependencies: readonly Dependency[] = ticket.dependsOn.map((id) => ({
     id,
@@ -342,11 +339,10 @@ function Detail(props: {
       </box>
       <Reader
         title="Description"
-        borderTitle
         minHeight={4}
         body={ticket.description}
         empty="No description"
-        problems={countProblems}
+        problems={findProblems}
         data={data}
         readOnly
         {...(entry === undefined ? {} : { entry })}

@@ -94,7 +94,7 @@ test("on the 1,000 pages in 100 folders the Docs page draws and moves the tree's
     moves.push(performance.now() - started);
     const selected = app.getState().docsPage.selected;
     if (selected?.kind === "page") {
-      expect(setup.captureCharFrame()).toContain(`││Page ${selected.id} `);
+      expect(setup.captureCharFrame()).toContain(`┌─Page ${selected.id}`);
       expect(setup.captureCharFrame()).toContain("Some text.");
     }
   }

@@ -133,19 +133,28 @@ describe("tabs", () => {
     ]);
   });
 
-  test("what is not a tab draws below; a tab with no title is named by its place", () => {
+  test("what is not a tab draws below with an inline warning; a tab with no title is named by its place", () => {
     const source = "::: tabs\n::: tab\none\n:::\nloose text\n::: details Inside\n:::\n:::";
     expect(texts(laidOut(source, 40))).toEqual([
       "◆ Tab 1",
       "─".repeat(40),
       "one",
       "",
+      '▲ "tabs" holds only "tab", not markdown',
       "loose text",
       "",
+      '▲ "tabs" holds only "tab", not "details"',
       "▸ Inside",
     ]);
-    expect(texts(laidOut("::: tabs\nonly text\n:::", 40))).toEqual(["only text"]);
-    expect(texts(laidOut("::: tab Alone\nbody\n:::", 40))).toEqual(["Alone", "body"]);
+    expect(texts(laidOut("::: tabs\nonly text\n:::", 40))).toEqual([
+      '▲ "tabs" holds only "tab", not markdown',
+      "only text",
+    ]);
+    expect(texts(laidOut("::: tab Alone\nbody\n:::", 40))).toEqual([
+      '▲ "tab" stands only in "tabs"',
+      "Alone",
+      "body",
+    ]);
   });
 });
 
@@ -223,9 +232,15 @@ describe("callouts", () => {
     expect(stylesOf(layout, "Freeze")).toEqual(["text bold"]);
   });
 
-  test("a tone the spec does not allow draws as a note", () => {
-    const layout = laidOut("::: callout tone=loud Shout\nbody\n:::", 40);
-    expect(texts(layout)).toEqual(["┃ ℹ Shout", "┃ body"]);
+  test("a tone the spec does not allow draws as a note with an inline warning", () => {
+    const layout = laidOut("::: callout tone=loud Shout\nbody\n:::", 80);
+    expect(texts(layout)).toEqual([
+      '▲ tone="loud" is not allowed on "callout": it takes "note", "tip", "warning",',
+      '"danger"',
+      "┃ ℹ Shout",
+      "┃ body",
+    ]);
+    expect(stylesOf(layout, texts(layout)[0] ?? "")).toEqual(["warning"]);
     expect(stylesOf(layout, "ℹ")).toEqual(["accent"]);
   });
 
@@ -305,15 +320,14 @@ describe("task items", () => {
 });
 
 describe("nesting", () => {
-  test("32 nested blocks draw, and a 33rd shows as text", () => {
+  test("32 nested blocks draw, and a 33rd shows as text with an inline warning", () => {
     const opens = Array.from({ length: 33 }, (_, n) => `::: callout L${n + 1}`);
     const source = [...opens, "deepest", ...opens.map(() => ":::")].join("\n");
     const lines = texts(laidOut(source, 80));
     expect(lines[31]).toBe(`${"┃ ".repeat(32)}ℹ L32`.trimEnd());
-    expect(lines.slice(32, 34)).toEqual([
-      `${"┃ ".repeat(32)}::: callout L33`,
-      `${"┃ ".repeat(32)}deepest`,
-    ]);
+    expect(lines[32]).toContain(`${"┃ ".repeat(32)}▲`);
+    expect(lines.some((line) => line === `${"┃ ".repeat(32)}::: callout L33`)).toBe(true);
+    expect(lines.some((line) => line === `${"┃ ".repeat(32)}deepest`)).toBe(true);
   });
 });
 

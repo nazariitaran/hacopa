@@ -65,6 +65,8 @@ export function TextEditor(props: TextEditorProps) {
       flexDirection="column"
       flexGrow={1}
       flexBasis={0}
+      paddingLeft={1}
+      paddingRight={1}
       onMouseDown={() => latest.current.onFocusRequest?.()}
     >
       <textarea

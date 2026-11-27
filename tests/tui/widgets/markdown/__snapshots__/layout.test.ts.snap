@@ -3,176 +3,178 @@
 exports[`the sample pages Rich page syntax.md at 80 columns 1`] = `
 "   0 Rich page syntax
        accent bold: "Rich page syntax"
-   1 
-   2  A rich page is a markdown file that starts with the front matter "kind: rich". 
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3  A rich page is a markdown file that starts with the front matter "kind: rich". 
        text on surface: " "
        text on surface: "A rich page is a markdown file that starts with the front matter \\"kind: rich\\"."
        text on surface: " "
-   3                                                                                 
+   4                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-   4    ---                                                                          
+   5    ---                                                                          
        text on surface: " "
        text on surface: "  ---"
        text on surface: "                                                                          "
-   5    kind: rich                                                                   
+   6    kind: rich                                                                   
        text on surface: " "
        text on surface: "  kind: rich"
        text on surface: "                                                                   "
-   6    ---                                                                          
+   7    ---                                                                          
        text on surface: " "
        text on surface: "  ---"
        text on surface: "                                                                          "
-   7                                                                                 
+   8                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-   8  Containers open with "::: <type> [key=value ...] [title]" and close with a bar 
+   9  Containers open with "::: <type> [key=value ...] [title]" and close with a bar 
        text on surface: " "
        text on surface: "Containers open with \\"::: <type> [key=value ...] [title]\\" and close with a bar"
        text on surface: " "
-   9  e ":::". They nest.                                                            
+  10  e ":::". They nest.                                                            
        text on surface: " "
        text on surface: "e \\":::\\". They nest."
        text on surface: "                                                            "
-  10                                                                                 
+  11                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  11    ::: tabs                  holds only "::: tab <title>" blocks                
+  12    ::: tabs                  holds only "::: tab <title>" blocks                
        text on surface: " "
        text on surface: "  ::: tabs                  holds only \\"::: tab <title>\\" blocks"
        text on surface: "                "
-  12    ::: details <title>       an expander; open=yes starts it open               
+  13    ::: details <title>       an expander; open=yes starts it open               
        text on surface: " "
        text on surface: "  ::: details <title>       an expander; open=yes starts it open"
        text on surface: "               "
-  13    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger         
+  14    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger         
        text on surface: " "
        text on surface: "  ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger"
        text on surface: "         "
-  14    ::: columns               holds only "::: column" blocks                     
+  15    ::: columns               holds only "::: column" blocks                     
        text on surface: " "
        text on surface: "  ::: columns               holds only \\"::: column\\" blocks"
        text on surface: "                     "
-  15                                                                                 
+  16                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  16  Widgets take one line: "::<type> [key=value ...] [title]".                     
+  17  Widgets take one line: "::<type> [key=value ...] [title]".                     
        text on surface: " "
        text on surface: "Widgets take one line: \\"::<type> [key=value ...] [title]\\"."
        text on surface: "                     "
-  17                                                                                 
+  18                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  18    ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit= 
+  19    ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit= 
        text on surface: " "
        text on surface: "  ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit="
        text on surface: " "
-  19  <n>]   live work items                                                         
+  20  <n>]   live work items                                                         
        text on surface: " "
        text on surface: "<n>]   live work items"
        text on surface: "                                                         "
-  20    ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live      
+  21    ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live      
        text on surface: " "
        text on surface: "  ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live"
        text on surface: "      "
-  21    ::meter value=<n> max=<n>                   a fixed bar                      
+  22    ::meter value=<n> max=<n>                   a fixed bar                      
        text on surface: " "
        text on surface: "  ::meter value=<n> max=<n>                   a fixed bar"
        text on surface: "                      "
-  22    ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<colu 
+  23    ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<colu 
        text on surface: " "
        text on surface: "  ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<colu"
        text on surface: " "
-  23  mn>] [desc=yes] [limit=<n>]                                                    
+  24  mn>] [desc=yes] [limit=<n>]                                                    
        text on surface: " "
        text on surface: "mn>] [desc=yes] [limit=<n>]"
        text on surface: "                                                    "
-  24                                                a sortable table of work items;  
+  25                                                a sortable table of work items;  
        text on surface: " "
        text on surface: "                                              a sortable table of work items; "
        text on surface: " "
-  25  enter opens the row's item                                                     
+  26  enter opens the row's item                                                     
        text on surface: " "
        text on surface: "enter opens the row's item"
        text on surface: "                                                     "
-  26    ::plan [filters as ::items]                 the dependency plan of those ite 
+  27    ::plan [filters as ::items]                 the dependency plan of those ite 
        text on surface: " "
        text on surface: "  ::plan [filters as ::items]                 the dependency plan of those ite"
        text on surface: " "
-  27  ms; enter opens it full screen                                                 
+  28  ms; enter opens it full screen                                                 
        text on surface: " "
        text on surface: "ms; enter opens it full screen"
        text on surface: "                                                 "
-  28    ::image src=<path> [width=<cells>] [height=<rows>] [caption]                 
+  29    ::image src=<path> [width=<cells>] [height=<rows>] [caption]                 
        text on surface: " "
        text on surface: "  ::image src=<path> [width=<cells>] [height=<rows>] [caption]"
        text on surface: "                 "
-  29                                                a picture; the path is from the  
+  30                                                a picture; the path is from the  
        text on surface: " "
        text on surface: "                                              a picture; the path is from the "
        text on surface: " "
-  30  project folder, or from .projecttui/.                                          
+  31  project folder, or from .projecttui/.                                          
        text on surface: " "
        text on surface: "project folder, or from .projecttui/."
        text on surface: "                                          "
-  31                                                "![caption](path)" on a line of  
+  32                                                "![caption](path)" on a line of  
        text on surface: " "
        text on surface: "                                              \\"![caption](path)\\" on a line of "
        text on surface: " "
-  32  its own is the same thing                                                      
+  33  its own is the same thing                                                      
        text on surface: " "
        text on surface: "its own is the same thing"
        text on surface: "                                                      "
-  33                                                                                 
+  34                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  34  Links are markdown links. "[text](Guides/Setup)" opens that page (a path from  
+  35  Links are markdown links. "[text](Guides/Setup)" opens that page (a path from  
        text on surface: " "
        text on surface: "Links are markdown links. \\"[text](Guides/Setup)\\" opens that page (a path from "
        text on surface: " "
-  35  the docs folder, or next                                                       
+  36  the docs folder, or next                                                       
        text on surface: " "
        text on surface: "the docs folder, or next"
        text on surface: "                                                       "
-  36  to this page, or just a title); "[text](item:<id or title>)" opens a work item 
+  37  to this page, or just a title); "[text](item:<id or title>)" opens a work item 
        text on surface: " "
        text on surface: "to this page, or just a title); \\"[text](item:<id or title>)\\" opens a work item"
        text on surface: " "
-  37  . tab stops on them.                                                           
+  38  . tab stops on them.                                                           
        text on surface: " "
        text on surface: ". tab stops on them."
        text on surface: "                                                           "
-  38                                                                                 
+  39                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  39  Diagrams are fenced code blocks with the language "mermaid" (flowchart, state, 
+  40  Diagrams are fenced code blocks with the language "mermaid" (flowchart, state, 
        text on surface: " "
        text on surface: "Diagrams are fenced code blocks with the language \\"mermaid\\" (flowchart, state,"
        text on surface: " "
-  40   C4, sequence) or                                                              
+  41   C4, sequence) or                                                              
        text on surface: " "
        text on surface: " C4, sequence) or"
        text on surface: "                                                              "
-  41  "chart <name>". They are                                                       
+  42  "chart <name>". They are                                                       
        text on surface: " "
        text on surface: "\\"chart <name>\\". They are"
        text on surface: "                                                       "
-  42  drawn only in rich pages; in a markdown page they are code blocks.             
+  43  drawn only in rich pages; in a markdown page they are code blocks.             
        text on surface: " "
        text on surface: "drawn only in rich pages; in a markdown page they are code blocks."
        text on surface: "             "
-  43                                                                                 
+  44                                                                                 
        text on surface: " "
        text on surface: "                                                                               "
-  44  "- [ ] text" and "- [x] text" lines are checkboxes a reader can tick; ticking  
+  45  "- [ ] text" and "- [x] text" lines are checkboxes a reader can tick; ticking  
        text on surface: " "
        text on surface: "\\"- [ ] text\\" and \\"- [x] text\\" lines are checkboxes a reader can tick; ticking "
        text on surface: " "
-  45  rewrites the line.                                                             
+  46  rewrites the line.                                                             
        text on surface: " "
        text on surface: "rewrites the line."
        text on surface: "                                                             "
-  46  Everything else is markdown. A value with spaces is quoted: assignee="Ada L".  
+  47  Everything else is markdown. A value with spaces is quoted: assignee="Ada L".  
        text on surface: " "
        text on surface: "Everything else is markdown. A value with spaces is quoted: assignee=\\"Ada L\\"."
        text on surface: "  ""
@@ -181,132 +183,134 @@ exports[`the sample pages Rich page syntax.md at 80 columns 1`] = `
 exports[`the sample pages Rich page syntax.md at 120 columns 1`] = `
 "   0 Rich page syntax
        accent bold: "Rich page syntax"
-   1 
-   2  A rich page is a markdown file that starts with the front matter "kind: rich".                                         
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3  A rich page is a markdown file that starts with the front matter "kind: rich".                                         
        text on surface: " "
        text on surface: "A rich page is a markdown file that starts with the front matter \\"kind: rich\\"."
        text on surface: "                                         "
-   3                                                                                                                         
+   4                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-   4    ---                                                                                                                  
+   5    ---                                                                                                                  
        text on surface: " "
        text on surface: "  ---"
        text on surface: "                                                                                                                  "
-   5    kind: rich                                                                                                           
+   6    kind: rich                                                                                                           
        text on surface: " "
        text on surface: "  kind: rich"
        text on surface: "                                                                                                           "
-   6    ---                                                                                                                  
+   7    ---                                                                                                                  
        text on surface: " "
        text on surface: "  ---"
        text on surface: "                                                                                                                  "
-   7                                                                                                                         
+   8                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-   8  Containers open with "::: <type> [key=value ...] [title]" and close with a bare ":::". They nest.                      
+   9  Containers open with "::: <type> [key=value ...] [title]" and close with a bare ":::". They nest.                      
        text on surface: " "
        text on surface: "Containers open with \\"::: <type> [key=value ...] [title]\\" and close with a bare \\":::\\". They nest."
        text on surface: "                      "
-   9                                                                                                                         
+  10                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  10    ::: tabs                  holds only "::: tab <title>" blocks                                                        
+  11    ::: tabs                  holds only "::: tab <title>" blocks                                                        
        text on surface: " "
        text on surface: "  ::: tabs                  holds only \\"::: tab <title>\\" blocks"
        text on surface: "                                                        "
-  11    ::: details <title>       an expander; open=yes starts it open                                                       
+  12    ::: details <title>       an expander; open=yes starts it open                                                       
        text on surface: " "
        text on surface: "  ::: details <title>       an expander; open=yes starts it open"
        text on surface: "                                                       "
-  12    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger                                                 
+  13    ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger                                                 
        text on surface: " "
        text on surface: "  ::: callout [tone=<tone>] [title]   tone: note, tip, warning, danger"
        text on surface: "                                                 "
-  13    ::: columns               holds only "::: column" blocks                                                             
+  14    ::: columns               holds only "::: column" blocks                                                             
        text on surface: " "
        text on surface: "  ::: columns               holds only \\"::: column\\" blocks"
        text on surface: "                                                             "
-  14                                                                                                                         
+  15                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  15  Widgets take one line: "::<type> [key=value ...] [title]".                                                             
+  16  Widgets take one line: "::<type> [key=value ...] [title]".                                                             
        text on surface: " "
        text on surface: "Widgets take one line: \\"::<type> [key=value ...] [title]\\"."
        text on surface: "                                                             "
-  16                                                                                                                         
+  17                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  17    ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit=<n>]   live work items                   
+  18    ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit=<n>]   live work items                   
        text on surface: " "
        text on surface: "  ::items [status=todo|in-progress|done] [tag=<tag>] [assignee=<name>] [limit=<n>]   live work items"
        text on surface: "                   "
-  18    ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live                                              
+  19    ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live                                              
        text on surface: " "
        text on surface: "  ::progress [tag=<tag>] [assignee=<name>]    done / all work items, live"
        text on surface: "                                              "
-  19    ::meter value=<n> max=<n>                   a fixed bar                                                              
+  20    ::meter value=<n> max=<n>                   a fixed bar                                                              
        text on surface: " "
        text on surface: "  ::meter value=<n> max=<n>                   a fixed bar"
        text on surface: "                                                              "
-  20    ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<column>] [desc=yes] [limit=<n>]              
+  21    ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<column>] [desc=yes] [limit=<n>]              
        text on surface: " "
        text on surface: "  ::table [filters as ::items] [columns=status,title,assignee,tag] [sort=<column>] [desc=yes] [limit=<n>]"
        text on surface: "              "
-  21                                                a sortable table of work items; enter opens the row's item               
+  22                                                a sortable table of work items; enter opens the row's item               
        text on surface: " "
        text on surface: "                                              a sortable table of work items; enter opens the row's item"
        text on surface: "               "
-  22    ::plan [filters as ::items]                 the dependency plan of those items; enter opens it full screen           
+  23    ::plan [filters as ::items]                 the dependency plan of those items; enter opens it full screen           
        text on surface: " "
        text on surface: "  ::plan [filters as ::items]                 the dependency plan of those items; enter opens it full screen"
        text on surface: "           "
-  23    ::image src=<path> [width=<cells>] [height=<rows>] [caption]                                                         
+  24    ::image src=<path> [width=<cells>] [height=<rows>] [caption]                                                         
        text on surface: " "
        text on surface: "  ::image src=<path> [width=<cells>] [height=<rows>] [caption]"
        text on surface: "                                                         "
-  24                                                a picture; the path is from the project folder, or from .projecttui/.    
+  25                                                a picture; the path is from the project folder, or from .projecttui/.    
        text on surface: " "
        text on surface: "                                              a picture; the path is from the project folder, or from .projecttui/."
        text on surface: "    "
-  25                                                "![caption](path)" on a line of its own is the same thing                
+  26                                                "![caption](path)" on a line of its own is the same thing                
        text on surface: " "
        text on surface: "                                              \\"![caption](path)\\" on a line of its own is the same thing"
        text on surface: "                "
-  26                                                                                                                         
+  27                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  27  Links are markdown links. "[text](Guides/Setup)" opens that page (a path from the docs folder, or next                 
+  28  Links are markdown links. "[text](Guides/Setup)" opens that page (a path from the docs folder, or next                 
        text on surface: " "
        text on surface: "Links are markdown links. \\"[text](Guides/Setup)\\" opens that page (a path from the docs folder, or next"
        text on surface: "                 "
-  28  to this page, or just a title); "[text](item:<id or title>)" opens a work item. tab stops on them.                     
+  29  to this page, or just a title); "[text](item:<id or title>)" opens a work item. tab stops on them.                     
        text on surface: " "
        text on surface: "to this page, or just a title); \\"[text](item:<id or title>)\\" opens a work item. tab stops on them."
        text on surface: "                     "
-  29                                                                                                                         
+  30                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  30  Diagrams are fenced code blocks with the language "mermaid" (flowchart, state, C4, sequence) or                        
+  31  Diagrams are fenced code blocks with the language "mermaid" (flowchart, state, C4, sequence) or                        
        text on surface: " "
        text on surface: "Diagrams are fenced code blocks with the language \\"mermaid\\" (flowchart, state, C4, sequence) or"
        text on surface: "                        "
-  31  "chart <name>". They are                                                                                               
+  32  "chart <name>". They are                                                                                               
        text on surface: " "
        text on surface: "\\"chart <name>\\". They are"
        text on surface: "                                                                                               "
-  32  drawn only in rich pages; in a markdown page they are code blocks.                                                     
+  33  drawn only in rich pages; in a markdown page they are code blocks.                                                     
        text on surface: " "
        text on surface: "drawn only in rich pages; in a markdown page they are code blocks."
        text on surface: "                                                     "
-  33                                                                                                                         
+  34                                                                                                                         
        text on surface: " "
        text on surface: "                                                                                                                       "
-  34  "- [ ] text" and "- [x] text" lines are checkboxes a reader can tick; ticking rewrites the line.                       
+  35  "- [ ] text" and "- [x] text" lines are checkboxes a reader can tick; ticking rewrites the line.                       
        text on surface: " "
        text on surface: "\\"- [ ] text\\" and \\"- [x] text\\" lines are checkboxes a reader can tick; ticking rewrites the line."
        text on surface: "                       "
-  35  Everything else is markdown. A value with spaces is quoted: assignee="Ada L".                                          
+  36  Everything else is markdown. A value with spaces is quoted: assignee="Ada L".                                          
        text on surface: " "
        text on surface: "Everything else is markdown. A value with spaces is quoted: assignee=\\"Ada L\\"."
        text on surface: "                                          ""
@@ -315,15 +319,112 @@ exports[`the sample pages Rich page syntax.md at 120 columns 1`] = `
 exports[`the sample pages Rich page showcase.md at 80 columns 1`] = `
 "   0 Rich page showcase
        accent bold: "Rich page showcase"
-   1 
-   2 A rich page: markdown plus blocks. Press tab to move between the widgets, or
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A rich page: markdown plus blocks. Press tab to move between the widgets, or
        text: "A rich page: markdown plus blocks. Press "
        text bold: "tab"
        text: " to move between the widgets, or"
-   3 click them. The rollback is described in [the rollback plan](Rollback plan), and
+   4 click them. The rollback is described in [the rollback plan](Rollback plan), and
        text: "click them. The rollback is described in [the rollback plan](Rollback plan), and"
-   4 the riskiest ticket is [the importer bug](item:Fix the importer's
+   5 the riskiest ticket is [the importer bug](item:Fix the importer's
        text: "the riskiest ticket is [the importer bug](item:Fix the importer's"
+   6 missing-currency bug).
+       text: "missing-currency bug)."
+   7 
+   8 No tickets
+       mutedText: "No tickets"
+   9 
+  10 ◆ Summary   Checklist   Work   Plan   Flow   Picture
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+       mutedText: "Plan"
+       mutedText: "Flow"
+       mutedText: "Picture"
+  11 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+  12 The release moves billing to the new ledger and retires the legacy importer.
+       text: "The release moves billing to the new ledger and retires the legacy importer."
+  13 
+  14 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  15 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
+       warning: "┃ "
+       text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
+  16 ┃ that.
+       warning: "┃ "
+       text: "that."
+  17 
+  18 Goals                                   Not in scope
+       accent bold: "Goals"
+       accent bold: "Not in scope"
+  19 
+  20 • One ledger for every market           • The mobile client
+       mutedText: "• "
+       text: "One ledger for every market"
+       mutedText: "• "
+       text: "The mobile client"
+  21 • Imports under five minutes            • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
+       mutedText: "• "
+       text: "Price changes"
+  22 
+  23 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  24   ▲ unknown block "meter" is shown as text
+       warning: "▲ unknown block \\"meter\\" is shown as text"
+  25   ::meter value=6 max=10 Confidence in the date
+       text: "::meter value=6 max=10 Confidence in the date"
+  26   
+  27   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  28   ┃ The importer drops rows with a missing currency. This must be fixed before
+       error: "┃ "
+       text: "The importer drops rows with a missing currency. This must be fixed before"
+  29   ┃ the freeze.
+       error: "┃ "
+       text: "the freeze."
+  30 
+  31 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  32 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as
+       success: "┃ "
+       text: "Select any text with the mouse (or press "
+       text bold: "v"
+       text: ") and press "
+       text bold: "c"
+       text: " to comment, exactly as"
+  33 ┃ on a markdown page. A thread on text in a closed tab or expander opens it when
+       success: "┃ "
+       text: "on a markdown page. A thread on text in a closed tab or expander opens it when"
+  34 ┃ you jump to the thread.
+       success: "┃ "
+       text: "you jump to the thread.""
+`;
+
+exports[`the sample pages Rich page showcase.md at 120 columns 1`] = `
+"   0 Rich page showcase
+       accent bold: "Rich page showcase"
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A rich page: markdown plus blocks. Press tab to move between the widgets, or click them. The rollback is described in
+       text: "A rich page: markdown plus blocks. Press "
+       text bold: "tab"
+       text: " to move between the widgets, or click them. The rollback is described in"
+   4 [the rollback plan](Rollback plan), and the riskiest ticket is [the importer bug](item:Fix the importer's
+       text: "[the rollback plan](Rollback plan), and the riskiest ticket is [the importer bug](item:Fix the importer's"
    5 missing-currency bug).
        text: "missing-currency bug)."
    6 
@@ -338,8 +439,8 @@ exports[`the sample pages Rich page showcase.md at 80 columns 1`] = `
        mutedText: "Plan"
        mutedText: "Flow"
        mutedText: "Picture"
-  10 ────────────────────────────────────────────────────────────────────────────────
-       border: "────────────────────────────────────────────────────────────────────────────────"
+  10 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
   11 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
   12 
@@ -347,31 +448,160 @@ exports[`the sample pages Rich page showcase.md at 80 columns 1`] = `
        warning: "┃ "
        warning: "▲"
        text bold: "Freeze"
-  14 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
+  14 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
        warning: "┃ "
-       text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
-  15 ┃ that.
-       warning: "┃ "
-       text: "that."
-  16 
-  17 Goals                                   Not in scope
+       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
+  15 
+  16 Goals                                                       Not in scope
        accent bold: "Goals"
        accent bold: "Not in scope"
-  18 
-  19 • One ledger for every market           • The mobile client
+  17 
+  18 • One ledger for every market                               • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
        mutedText: "• "
        text: "The mobile client"
-  20 • Imports under five minutes            • Price changes
+  19 • Imports under five minutes                                • Price changes
        mutedText: "• "
        text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  21 
-  22 ▾ Risks
+  20 
+  21 ▾ Risks
        accent: "▾"
        text bold: "Risks"
+  22   ▲ unknown block "meter" is shown as text
+       warning: "▲ unknown block \\"meter\\" is shown as text"
+  23   ::meter value=6 max=10 Confidence in the date
+       text: "::meter value=6 max=10 Confidence in the date"
+  24   
+  25   ┃ ✖ Data loss
+       error: "┃ "
+       error: "✖"
+       text bold: "Data loss"
+  26   ┃ The importer drops rows with a missing currency. This must be fixed before the freeze.
+       error: "┃ "
+       text: "The importer drops rows with a missing currency. This must be fixed before the freeze."
+  27 
+  28 ┃ ★ Comments
+       success: "┃ "
+       success: "★"
+       text bold: "Comments"
+  29 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in
+       success: "┃ "
+       text: "Select any text with the mouse (or press "
+       text bold: "v"
+       text: ") and press "
+       text bold: "c"
+       text: " to comment, exactly as on a markdown page. A thread on text in"
+  30 ┃ a closed tab or expander opens it when you jump to the thread.
+       success: "┃ "
+       text: "a closed tab or expander opens it when you jump to the thread.""
+`;
+
+exports[`the sample pages Rollback plan.md at 80 columns 1`] = `
+"   0 Rollback plan
+       accent bold: "Rollback plan"
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A plain markdown page, reached by a link from the rich one. esc goes back to
+       text: "A plain markdown page, reached by a link from the rich one. "
+       text on surface: "esc"
+       text: " goes back to"
+   4 where you were.
+       text: "where you were."
+   5 
+   6 1. Stop the importer.
+       mutedText: "1. "
+       text: "Stop the importer."
+   7 2. Restore the ledger snapshot.
+       mutedText: "2. "
+       text: "Restore the ledger snapshot."
+   8 3. Replay the queue from the snapshot's offset.
+       mutedText: "3. "
+       text: "Replay the queue from the snapshot's offset.""
+`;
+
+exports[`the sample pages Rollback plan.md at 120 columns 1`] = `
+"   0 Rollback plan
+       accent bold: "Rollback plan"
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A plain markdown page, reached by a link from the rich one. esc goes back to where you were.
+       text: "A plain markdown page, reached by a link from the rich one. "
+       text on surface: "esc"
+       text: " goes back to where you were."
+   4 
+   5 1. Stop the importer.
+       mutedText: "1. "
+       text: "Stop the importer."
+   6 2. Restore the ledger snapshot.
+       mutedText: "2. "
+       text: "Restore the ledger snapshot."
+   7 3. Replay the queue from the snapshot's offset.
+       mutedText: "3. "
+       text: "Replay the queue from the snapshot's offset.""
+`;
+
+exports[`the sample pages Rich page demo.md at 80 columns 1`] = `
+"   0 Release 2.0 overview
+       accent bold: "Release 2.0 overview"
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A rich page: markdown plus blocks. Press tab to move between the widgets, or
+       text: "A rich page: markdown plus blocks. Press "
+       text bold: "tab"
+       text: " to move between the widgets, or"
+   4 click them.
+       text: "click them."
+   5 
+   6 No tickets
+       mutedText: "No tickets"
+   7 
+   8 ◆ Summary   Checklist   Work
+       accent: "◆"
+       accent bold: "Summary"
+       mutedText: "Checklist"
+       mutedText: "Work"
+   9 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+  10 The release moves billing to the new ledger and retires the legacy importer.
+       text: "The release moves billing to the new ledger and retires the legacy importer."
+  11 
+  12 ┃ ▲ Freeze
+       warning: "┃ "
+       warning: "▲"
+       text bold: "Freeze"
+  13 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
+       warning: "┃ "
+       text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
+  14 ┃ that.
+       warning: "┃ "
+       text: "that."
+  15 
+  16 Goals                                   Not in scope
+       accent bold: "Goals"
+       accent bold: "Not in scope"
+  17 
+  18 • One ledger for every market           • The mobile client
+       mutedText: "• "
+       text: "One ledger for every market"
+       mutedText: "• "
+       text: "The mobile client"
+  19 • Imports under five minutes            • Price changes
+       mutedText: "• "
+       text: "Imports under five minutes"
+       mutedText: "• "
+       text: "Price changes"
+  20 
+  21 ▾ Risks
+       accent: "▾"
+       text bold: "Risks"
+  22   ▲ unknown block "meter" is shown as text
+       warning: "▲ unknown block \\"meter\\" is shown as text"
   23   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
   24   
@@ -405,61 +635,58 @@ exports[`the sample pages Rich page showcase.md at 80 columns 1`] = `
        text: "you jump to the thread.""
 `;
 
-exports[`the sample pages Rich page showcase.md at 120 columns 1`] = `
-"   0 Rich page showcase
-       accent bold: "Rich page showcase"
-   1 
-   2 A rich page: markdown plus blocks. Press tab to move between the widgets, or click them. The rollback is described in
+exports[`the sample pages Rich page demo.md at 120 columns 1`] = `
+"   0 Release 2.0 overview
+       accent bold: "Release 2.0 overview"
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A rich page: markdown plus blocks. Press tab to move between the widgets, or click them.
        text: "A rich page: markdown plus blocks. Press "
        text bold: "tab"
-       text: " to move between the widgets, or click them. The rollback is described in"
-   3 [the rollback plan](Rollback plan), and the riskiest ticket is [the importer bug](item:Fix the importer's
-       text: "[the rollback plan](Rollback plan), and the riskiest ticket is [the importer bug](item:Fix the importer's"
-   4 missing-currency bug).
-       text: "missing-currency bug)."
-   5 
-   6 No tickets
+       text: " to move between the widgets, or click them."
+   4 
+   5 No tickets
        mutedText: "No tickets"
-   7 
-   8 ◆ Summary   Checklist   Work   Plan   Flow   Picture
+   6 
+   7 ◆ Summary   Checklist   Work
        accent: "◆"
        accent bold: "Summary"
        mutedText: "Checklist"
        mutedText: "Work"
-       mutedText: "Plan"
-       mutedText: "Flow"
-       mutedText: "Picture"
-   9 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   8 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
        border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
-  10 The release moves billing to the new ledger and retires the legacy importer.
+   9 The release moves billing to the new ledger and retires the legacy importer.
        text: "The release moves billing to the new ledger and retires the legacy importer."
-  11 
-  12 ┃ ▲ Freeze
+  10 
+  11 ┃ ▲ Freeze
        warning: "┃ "
        warning: "▲"
        text bold: "Freeze"
-  13 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
+  12 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
        warning: "┃ "
        text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
-  14 
-  15 Goals                                                       Not in scope
+  13 
+  14 Goals                                                       Not in scope
        accent bold: "Goals"
        accent bold: "Not in scope"
-  16 
-  17 • One ledger for every market                               • The mobile client
+  15 
+  16 • One ledger for every market                               • The mobile client
        mutedText: "• "
        text: "One ledger for every market"
        mutedText: "• "
        text: "The mobile client"
-  18 • Imports under five minutes                                • Price changes
+  17 • Imports under five minutes                                • Price changes
        mutedText: "• "
        text: "Imports under five minutes"
        mutedText: "• "
        text: "Price changes"
-  19 
-  20 ▾ Risks
+  18 
+  19 ▾ Risks
        accent: "▾"
        text bold: "Risks"
+  20   ▲ unknown block "meter" is shown as text
+       warning: "▲ unknown block \\"meter\\" is shown as text"
   21   ::meter value=6 max=10 Confidence in the date
        text: "::meter value=6 max=10 Confidence in the date"
   22   
@@ -487,234 +714,33 @@ exports[`the sample pages Rich page showcase.md at 120 columns 1`] = `
        text: "a closed tab or expander opens it when you jump to the thread.""
 `;
 
-exports[`the sample pages Rollback plan.md at 80 columns 1`] = `
-"   0 Rollback plan
-       accent bold: "Rollback plan"
-   1 
-   2 A plain markdown page, reached by a link from the rich one. esc goes back to
-       text: "A plain markdown page, reached by a link from the rich one. "
-       text on surface: "esc"
-       text: " goes back to"
-   3 where you were.
-       text: "where you were."
-   4 
-   5 1. Stop the importer.
-       mutedText: "1. "
-       text: "Stop the importer."
-   6 2. Restore the ledger snapshot.
-       mutedText: "2. "
-       text: "Restore the ledger snapshot."
-   7 3. Replay the queue from the snapshot's offset.
-       mutedText: "3. "
-       text: "Replay the queue from the snapshot's offset.""
-`;
-
-exports[`the sample pages Rollback plan.md at 120 columns 1`] = `
-"   0 Rollback plan
-       accent bold: "Rollback plan"
-   1 
-   2 A plain markdown page, reached by a link from the rich one. esc goes back to where you were.
-       text: "A plain markdown page, reached by a link from the rich one. "
-       text on surface: "esc"
-       text: " goes back to where you were."
-   3 
-   4 1. Stop the importer.
-       mutedText: "1. "
-       text: "Stop the importer."
-   5 2. Restore the ledger snapshot.
-       mutedText: "2. "
-       text: "Restore the ledger snapshot."
-   6 3. Replay the queue from the snapshot's offset.
-       mutedText: "3. "
-       text: "Replay the queue from the snapshot's offset.""
-`;
-
-exports[`the sample pages Rich page demo.md at 80 columns 1`] = `
-"   0 Release 2.0 overview
-       accent bold: "Release 2.0 overview"
-   1 
-   2 A rich page: markdown plus blocks. Press tab to move between the widgets, or
-       text: "A rich page: markdown plus blocks. Press "
-       text bold: "tab"
-       text: " to move between the widgets, or"
-   3 click them.
-       text: "click them."
-   4 
-   5 No tickets
-       mutedText: "No tickets"
-   6 
-   7 ◆ Summary   Checklist   Work
-       accent: "◆"
-       accent bold: "Summary"
-       mutedText: "Checklist"
-       mutedText: "Work"
-   8 ────────────────────────────────────────────────────────────────────────────────
-       border: "────────────────────────────────────────────────────────────────────────────────"
-   9 The release moves billing to the new ledger and retires the legacy importer.
-       text: "The release moves billing to the new ledger and retires the legacy importer."
-  10 
-  11 ┃ ▲ Freeze
-       warning: "┃ "
-       warning: "▲"
-       text bold: "Freeze"
-  12 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after
-       warning: "┃ "
-       text: "The code freeze starts on Friday. Only fixes for release blockers go in after"
-  13 ┃ that.
-       warning: "┃ "
-       text: "that."
-  14 
-  15 Goals                                   Not in scope
-       accent bold: "Goals"
-       accent bold: "Not in scope"
-  16 
-  17 • One ledger for every market           • The mobile client
-       mutedText: "• "
-       text: "One ledger for every market"
-       mutedText: "• "
-       text: "The mobile client"
-  18 • Imports under five minutes            • Price changes
-       mutedText: "• "
-       text: "Imports under five minutes"
-       mutedText: "• "
-       text: "Price changes"
-  19 
-  20 ▾ Risks
-       accent: "▾"
-       text bold: "Risks"
-  21   ::meter value=6 max=10 Confidence in the date
-       text: "::meter value=6 max=10 Confidence in the date"
-  22   
-  23   ┃ ✖ Data loss
-       error: "┃ "
-       error: "✖"
-       text bold: "Data loss"
-  24   ┃ The importer drops rows with a missing currency. This must be fixed before
-       error: "┃ "
-       text: "The importer drops rows with a missing currency. This must be fixed before"
-  25   ┃ the freeze.
-       error: "┃ "
-       text: "the freeze."
-  26 
-  27 ┃ ★ Comments
-       success: "┃ "
-       success: "★"
-       text bold: "Comments"
-  28 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as
-       success: "┃ "
-       text: "Select any text with the mouse (or press "
-       text bold: "v"
-       text: ") and press "
-       text bold: "c"
-       text: " to comment, exactly as"
-  29 ┃ on a markdown page. A thread on text in a closed tab or expander opens it when
-       success: "┃ "
-       text: "on a markdown page. A thread on text in a closed tab or expander opens it when"
-  30 ┃ you jump to the thread.
-       success: "┃ "
-       text: "you jump to the thread.""
-`;
-
-exports[`the sample pages Rich page demo.md at 120 columns 1`] = `
-"   0 Release 2.0 overview
-       accent bold: "Release 2.0 overview"
-   1 
-   2 A rich page: markdown plus blocks. Press tab to move between the widgets, or click them.
-       text: "A rich page: markdown plus blocks. Press "
-       text bold: "tab"
-       text: " to move between the widgets, or click them."
-   3 
-   4 No tickets
-       mutedText: "No tickets"
-   5 
-   6 ◆ Summary   Checklist   Work
-       accent: "◆"
-       accent bold: "Summary"
-       mutedText: "Checklist"
-       mutedText: "Work"
-   7 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
-   8 The release moves billing to the new ledger and retires the legacy importer.
-       text: "The release moves billing to the new ledger and retires the legacy importer."
-   9 
-  10 ┃ ▲ Freeze
-       warning: "┃ "
-       warning: "▲"
-       text bold: "Freeze"
-  11 ┃ The code freeze starts on Friday. Only fixes for release blockers go in after that.
-       warning: "┃ "
-       text: "The code freeze starts on Friday. Only fixes for release blockers go in after that."
-  12 
-  13 Goals                                                       Not in scope
-       accent bold: "Goals"
-       accent bold: "Not in scope"
-  14 
-  15 • One ledger for every market                               • The mobile client
-       mutedText: "• "
-       text: "One ledger for every market"
-       mutedText: "• "
-       text: "The mobile client"
-  16 • Imports under five minutes                                • Price changes
-       mutedText: "• "
-       text: "Imports under five minutes"
-       mutedText: "• "
-       text: "Price changes"
-  17 
-  18 ▾ Risks
-       accent: "▾"
-       text bold: "Risks"
-  19   ::meter value=6 max=10 Confidence in the date
-       text: "::meter value=6 max=10 Confidence in the date"
-  20   
-  21   ┃ ✖ Data loss
-       error: "┃ "
-       error: "✖"
-       text bold: "Data loss"
-  22   ┃ The importer drops rows with a missing currency. This must be fixed before the freeze.
-       error: "┃ "
-       text: "The importer drops rows with a missing currency. This must be fixed before the freeze."
-  23 
-  24 ┃ ★ Comments
-       success: "┃ "
-       success: "★"
-       text bold: "Comments"
-  25 ┃ Select any text with the mouse (or press v) and press c to comment, exactly as on a markdown page. A thread on text in
-       success: "┃ "
-       text: "Select any text with the mouse (or press "
-       text bold: "v"
-       text: ") and press "
-       text bold: "c"
-       text: " to comment, exactly as on a markdown page. A thread on text in"
-  26 ┃ a closed tab or expander opens it when you jump to the thread.
-       success: "┃ "
-       text: "a closed tab or expander opens it when you jump to the thread.""
-`;
-
 exports[`the sample pages Architecture.md at 80 columns 1`] = `
 "   0 Architecture
        accent bold: "Architecture"
-   1 
-   2 One command, two front ends, one storage layer. The picture below is drawn by
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 One command, two front ends, one storage layer. The picture below is drawn by
        text: "One command, two front ends, one storage layer. The picture below is drawn by"
-   3 the app itself: the document points at a chart, and the chart is rendered where
+   4 the app itself: the document points at a chart, and the chart is rendered where
        text: "the app itself: the document points at a chart, and the chart is rendered where"
-   4 the document is read.
+   5 the document is read.
        text: "the document is read."
-   5 
-   6  chart                                                                          
+   6 
+   7  chart                                                                          
        text on surface: " "
        mutedText on surface: "chart"
        text on surface: "                                                                          "
-   7 
-   8 The command
+   8 
+   9 The command
        accent bold: "The command"
-   9 
-  10 poc-projecttui starts in src/index.tsx. It splits the arguments in two: if there
+  10 
+  11 poc-projecttui starts in src/index.tsx. It splits the arguments in two: if there
        text on surface: "poc-projecttui"
        text: " starts in "
        text on surface: "src/index.tsx"
        text: ". It splits the arguments in two: if there"
-  11 is a command (issues, docs, chart), the CLI runs it and the process exits
+  12 is a command (issues, docs, chart), the CLI runs it and the process exits
        text: "is a command ("
        text on surface: "issues"
        text: ", "
@@ -722,38 +748,38 @@ exports[`the sample pages Architecture.md at 80 columns 1`] = `
        text: ", "
        text on surface: "chart"
        text: "), the CLI runs it and the process exits"
-  12 without ever touching the terminal. Anything else opens the renderer and mounts
+  13 without ever touching the terminal. Anything else opens the renderer and mounts
        text: "without ever touching the terminal. Anything else opens the renderer and mounts"
-  13 App.
+  14 App.
        text on surface: "App"
        text: "."
-  14 
-  15 That rule is the reason the same data can never disagree between the two front
+  15 
+  16 That rule is the reason the same data can never disagree between the two front
        text: "That rule is the reason the same data can never disagree between the two front"
-  16 ends: both go through ProjectStore, and neither keeps a cache.
+  17 ends: both go through ProjectStore, and neither keeps a cache.
        text: "ends: both go through "
        text on surface: "ProjectStore"
        text: ", and neither keeps a cache."
-  17 
-  18 The front ends
+  18 
+  19 The front ends
        accent bold: "The front ends"
-  19 
-  20 • CLI (src/cli/*) — a small argument parser, two command groups, and an io
+  20 
+  21 • CLI (src/cli/*) — a small argument parser, two command groups, and an io
        mutedText: "• "
        text bold: "CLI"
        text: " ("
        text on surface: "src/cli/*"
        text: ") — a small argument parser, two command groups, and an "
        text on surface: "io"
-  21   object with out and err so the tests can capture output instead of writing to
+  22   object with out and err so the tests can capture output instead of writing to
        text: "object with "
        text on surface: "out"
        text: " and "
        text on surface: "err"
        text: " so the tests can capture output instead of writing to"
-  22   the terminal.
+  23   the terminal.
        text: "the terminal."
-  23 • TUI (src/app.tsx, src/components/*) — the board, the docs and the chart. App
+  24 • TUI (src/app.tsx, src/components/*) — the board, the docs and the chart. App
        mutedText: "• "
        text bold: "TUI"
        text: " ("
@@ -761,69 +787,71 @@ exports[`the sample pages Architecture.md at 80 columns 1`] = `
        text: ", "
        text on surface: "src/components/*"
        text: ") — the board, the docs and the chart. App"
-  24   state lives in React, and a ref mirrors it so a key handler always reads the
+  25   state lives in React, and a ref mirrors it so a key handler always reads the
        text: "state lives in React, and a "
        text on surface: "ref"
        text: " mirrors it so a key handler always reads the"
-  25   current value.
+  26   current value.
        text: "current value."
-  26 
-  27 The models
+  27 
+  28 The models
        accent bold: "The models"
-  28 
-  29 src/lib/chart.ts and src/lib/markdown.ts are pure. They take items or text and
+  29 
+  30 src/lib/chart.ts and src/lib/markdown.ts are pure. They take items or text and
        text on surface: "src/lib/chart.ts"
        text: " and "
        text on surface: "src/lib/markdown.ts"
        text: " are pure. They take items or text and"
-  30 give a model back, with no OpenTUI import anywhere. That is what lets the chart
+  31 give a model back, with no OpenTUI import anywhere. That is what lets the chart
        text: "give a model back, with no OpenTUI import anywhere. That is what lets the chart"
-  31 be drawn twice, as coloured boxes in the UI and as block characters on the
+  32 be drawn twice, as coloured boxes in the UI and as block characters on the
        text: "be drawn twice, as coloured boxes in the UI and as block characters on the"
-  32 command line.
+  33 command line.
        text: "command line."
-  33 
-  34 The storage
+  34 
+  35 The storage
        accent bold: "The storage"
-  35 
-  36 src/storage.ts owns every write. Items live in items.jsonl, one per line; pages
+  36 
+  37 src/storage.ts owns every write. Items live in items.jsonl, one per line; pages
        text on surface: "src/storage.ts"
        text: " owns every write. Items live in "
        text on surface: "items.jsonl"
        text: ", one per line; pages"
-  37 live in docs/<name>.md. Writes are atomic: a sibling temp file, then a rename
+  38 live in docs/<name>.md. Writes are atomic: a sibling temp file, then a rename
        text: "live in "
        text on surface: "docs/<name>.md"
        text: ". Writes are atomic: a sibling temp file, then a rename"
-  38 over the target.
+  39 over the target.
        text: "over the target."
-  39 
-  40 The data is plain files in .projecttui/, which is the whole point of the PoC:
+  40 
+  41 The data is plain files in .projecttui/, which is the whole point of the PoC:
        text: "The data is plain files in "
        text on surface: ".projecttui/"
        text: ", which is the whole point of the PoC:"
-  41 you can read it, diff it and put it in git without the app.
+  42 you can read it, diff it and put it in git without the app.
        text: "you can read it, diff it and put it in git without the app.""
 `;
 
 exports[`the sample pages Architecture.md at 120 columns 1`] = `
 "   0 Architecture
        accent bold: "Architecture"
-   1 
-   2 One command, two front ends, one storage layer. The picture below is drawn by the app itself: the document points at a
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 One command, two front ends, one storage layer. The picture below is drawn by the app itself: the document points at a
        text: "One command, two front ends, one storage layer. The picture below is drawn by the app itself: the document points at a"
-   3 chart, and the chart is rendered where the document is read.
+   4 chart, and the chart is rendered where the document is read.
        text: "chart, and the chart is rendered where the document is read."
-   4 
-   5  chart                                                                                                                  
+   5 
+   6  chart                                                                                                                  
        text on surface: " "
        mutedText on surface: "chart"
        text on surface: "                                                                                                                  "
-   6 
-   7 The command
+   7 
+   8 The command
        accent bold: "The command"
-   8 
-   9 poc-projecttui starts in src/index.tsx. It splits the arguments in two: if there is a command (issues, docs, chart), the
+   9 
+  10 poc-projecttui starts in src/index.tsx. It splits the arguments in two: if there is a command (issues, docs, chart), the
        text on surface: "poc-projecttui"
        text: " starts in "
        text on surface: "src/index.tsx"
@@ -834,22 +862,22 @@ exports[`the sample pages Architecture.md at 120 columns 1`] = `
        text: ", "
        text on surface: "chart"
        text: "), the"
-  10 CLI runs it and the process exits without ever touching the terminal. Anything else opens the renderer and mounts App.
+  11 CLI runs it and the process exits without ever touching the terminal. Anything else opens the renderer and mounts App.
        text: "CLI runs it and the process exits without ever touching the terminal. Anything else opens the renderer and mounts "
        text on surface: "App"
        text: "."
-  11 
-  12 That rule is the reason the same data can never disagree between the two front ends: both go through ProjectStore, and
+  12 
+  13 That rule is the reason the same data can never disagree between the two front ends: both go through ProjectStore, and
        text: "That rule is the reason the same data can never disagree between the two front ends: both go through "
        text on surface: "ProjectStore"
        text: ", and"
-  13 neither keeps a cache.
+  14 neither keeps a cache.
        text: "neither keeps a cache."
-  14 
-  15 The front ends
+  15 
+  16 The front ends
        accent bold: "The front ends"
-  16 
-  17 • CLI (src/cli/*) — a small argument parser, two command groups, and an io object with out and err so the tests can
+  17 
+  18 • CLI (src/cli/*) — a small argument parser, two command groups, and an io object with out and err so the tests can
        mutedText: "• "
        text bold: "CLI"
        text: " ("
@@ -861,9 +889,9 @@ exports[`the sample pages Architecture.md at 120 columns 1`] = `
        text: " and "
        text on surface: "err"
        text: " so the tests can"
-  18   capture output instead of writing to the terminal.
+  19   capture output instead of writing to the terminal.
        text: "capture output instead of writing to the terminal."
-  19 • TUI (src/app.tsx, src/components/*) — the board, the docs and the chart. App state lives in React, and a ref mirrors
+  20 • TUI (src/app.tsx, src/components/*) — the board, the docs and the chart. App state lives in React, and a ref mirrors
        mutedText: "• "
        text bold: "TUI"
        text: " ("
@@ -873,61 +901,63 @@ exports[`the sample pages Architecture.md at 120 columns 1`] = `
        text: ") — the board, the docs and the chart. App state lives in React, and a "
        text on surface: "ref"
        text: " mirrors"
-  20   it so a key handler always reads the current value.
+  21   it so a key handler always reads the current value.
        text: "it so a key handler always reads the current value."
-  21 
-  22 The models
+  22 
+  23 The models
        accent bold: "The models"
-  23 
-  24 src/lib/chart.ts and src/lib/markdown.ts are pure. They take items or text and give a model back, with no OpenTUI import
+  24 
+  25 src/lib/chart.ts and src/lib/markdown.ts are pure. They take items or text and give a model back, with no OpenTUI import
        text on surface: "src/lib/chart.ts"
        text: " and "
        text on surface: "src/lib/markdown.ts"
        text: " are pure. They take items or text and give a model back, with no OpenTUI import"
-  25 anywhere. That is what lets the chart be drawn twice, as coloured boxes in the UI and as block characters on the command
+  26 anywhere. That is what lets the chart be drawn twice, as coloured boxes in the UI and as block characters on the command
        text: "anywhere. That is what lets the chart be drawn twice, as coloured boxes in the UI and as block characters on the command"
-  26 line.
+  27 line.
        text: "line."
-  27 
-  28 The storage
+  28 
+  29 The storage
        accent bold: "The storage"
-  29 
-  30 src/storage.ts owns every write. Items live in items.jsonl, one per line; pages live in docs/<name>.md. Writes are
+  30 
+  31 src/storage.ts owns every write. Items live in items.jsonl, one per line; pages live in docs/<name>.md. Writes are
        text on surface: "src/storage.ts"
        text: " owns every write. Items live in "
        text on surface: "items.jsonl"
        text: ", one per line; pages live in "
        text on surface: "docs/<name>.md"
        text: ". Writes are"
-  31 atomic: a sibling temp file, then a rename over the target.
+  32 atomic: a sibling temp file, then a rename over the target.
        text: "atomic: a sibling temp file, then a rename over the target."
-  32 
-  33 The data is plain files in .projecttui/, which is the whole point of the PoC: you can read it, diff it and put it in git
+  33 
+  34 The data is plain files in .projecttui/, which is the whole point of the PoC: you can read it, diff it and put it in git
        text: "The data is plain files in "
        text on surface: ".projecttui/"
        text: ", which is the whole point of the PoC: you can read it, diff it and put it in git"
-  34 without the app.
+  35 without the app.
        text: "without the app.""
 `;
 
 exports[`the sample pages Bubble sort.md at 80 columns 1`] = `
 "   0 Bubble sort
        accent bold: "Bubble sort"
-   1 
-   2 The classic bubble sort flowchart, drawn by the app. The document points at a
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 The classic bubble sort flowchart, drawn by the app. The document points at a
        text: "The classic bubble sort flowchart, drawn by the app. The document points at a"
-   3 chart and the chart is rendered in place.
+   4 chart and the chart is rendered in place.
        text: "chart and the chart is rendered in place."
-   4 
-   5  chart                                                                          
+   5 
+   6  chart                                                                          
        text on surface: " "
        mutedText on surface: "chart"
        text on surface: "                                                                          "
-   6 
-   7 How it reads
+   7 
+   8 How it reads
        accent bold: "How it reads"
-   8 
-   9 The outer loop walks i from 0 to n - 2. The inner loop walks j from 0 to n - i -
+   9 
+  10 The outer loop walks i from 0 to n - 2. The inner loop walks j from 0 to n - i -
        text: "The outer loop walks "
        text on surface: "i"
        text: " from "
@@ -940,99 +970,99 @@ exports[`the sample pages Bubble sort.md at 80 columns 1`] = `
        text on surface: "0"
        text: " to "
        text on surface: "n - i -"
-  10 2, and swaps arr[j] with arr[j+1] whenever they are out of order. Each pass
+  11 2, and swaps arr[j] with arr[j+1] whenever they are out of order. Each pass
        text on surface: "2"
        text: ", and swaps "
        text on surface: "arr[j]"
        text: " with "
        text on surface: "arr[j+1]"
        text: " whenever they are out of order. Each pass"
-  11 pushes the largest remaining value to the end, so after n - 1 passes the array
+  12 pushes the largest remaining value to the end, so after n - 1 passes the array
        text: "pushes the largest remaining value to the end, so after "
        text on surface: "n - 1"
        text: " passes the array"
-  12 is sorted.
+  13 is sorted.
        text: "is sorted."
-  13 
-  14 The two arrows that go back up the side are the loop backs: the inner one
+  14 
+  15 The two arrows that go back up the side are the loop backs: the inner one
        text: "The two arrows that go back up the side are the loop backs: the inner one"
-  15 returns to j < n - i - 1 ?, the outer one to i < n - 1 ?.
+  16 returns to j < n - i - 1 ?, the outer one to i < n - 1 ?.
        text: "returns to "
        text on surface: "j < n - i - 1 ?"
        text: ", the outer one to "
        text on surface: "i < n - 1 ?"
        text: "."
-  16 
-  17 What this version leaves out
+  17 
+  18 What this version leaves out
        accent bold: "What this version leaves out"
-  18 
-  19 The early exit. The textbook optimisation keeps a swapped flag, and stops as
+  19 
+  20 The early exit. The textbook optimisation keeps a swapped flag, and stops as
        text: "The early exit. The textbook optimisation keeps a "
        text on surface: "swapped"
        text: " flag, and stops as"
-  20 soon as a whole pass made no swaps, which is the case where the array was
+  21 soon as a whole pass made no swaps, which is the case where the array was
        text: "soon as a whole pass made no swaps, which is the case where the array was"
-  21 already sorted. That needs a third branch and a second merge point, so it is
+  22 already sorted. That needs a third branch and a second merge point, so it is
        text: "already sorted. That needs a third branch and a second merge point, so it is"
-  22 left out here: the flowchart above is the plain O(n²) version, and the
+  23 left out here: the flowchart above is the plain O(n²) version, and the
        text: "left out here: the flowchart above is the plain "
        text on surface: "O(n²)"
        text: " version, and the"
-  23 optimisation is three lines of code on top of it.
+  24 optimisation is three lines of code on top of it.
        text: "optimisation is three lines of code on top of it."
-  24 
-  25 The same algorithm, in code
+  25 
+  26 The same algorithm, in code
        accent bold: "The same algorithm, in code"
-  26 
-  27  ts                                                                             
+  27 
+  28  ts                                                                             
        text on surface: " "
        mutedText on surface: "ts"
        text on surface: "                                                                             "
-  28  function bubbleSort(arr: number[]): number[] {                                 
+  29  function bubbleSort(arr: number[]): number[] {                                 
        text on surface: " "
        text on surface: "function bubbleSort(arr: number[]): number[] {"
        text on surface: "                                 "
-  29    for (let i = 0; i < arr.length - 1; i++) {                                   
+  30    for (let i = 0; i < arr.length - 1; i++) {                                   
        text on surface: " "
        text on surface: "  for (let i = 0; i < arr.length - 1; i++) {"
        text on surface: "                                   "
-  30      for (let j = 0; j < arr.length - i - 1; j++) {                             
+  31      for (let j = 0; j < arr.length - i - 1; j++) {                             
        text on surface: " "
        text on surface: "    for (let j = 0; j < arr.length - i - 1; j++) {"
        text on surface: "                             "
-  31        if (arr[j] > arr[j + 1]) {                                               
+  32        if (arr[j] > arr[j + 1]) {                                               
        text on surface: " "
        text on surface: "      if (arr[j] > arr[j + 1]) {"
        text on surface: "                                               "
-  32          const swap = arr[j]                                                    
+  33          const swap = arr[j]                                                    
        text on surface: " "
        text on surface: "        const swap = arr[j]"
        text on surface: "                                                    "
-  33          arr[j] = arr[j + 1]                                                    
+  34          arr[j] = arr[j + 1]                                                    
        text on surface: " "
        text on surface: "        arr[j] = arr[j + 1]"
        text on surface: "                                                    "
-  34          arr[j + 1] = swap                                                      
+  35          arr[j + 1] = swap                                                      
        text on surface: " "
        text on surface: "        arr[j + 1] = swap"
        text on surface: "                                                      "
-  35        }                                                                        
+  36        }                                                                        
        text on surface: " "
        text on surface: "      }"
        text on surface: "                                                                        "
-  36      }                                                                          
+  37      }                                                                          
        text on surface: " "
        text on surface: "    }"
        text on surface: "                                                                          "
-  37    }                                                                            
+  38    }                                                                            
        text on surface: " "
        text on surface: "  }"
        text on surface: "                                                                            "
-  38    return arr                                                                   
+  39    return arr                                                                   
        text on surface: " "
        text on surface: "  return arr"
        text on surface: "                                                                   "
-  39  }                                                                              
+  40  }                                                                              
        text on surface: " "
        text on surface: "}"
        text on surface: "                                                                              ""
@@ -1041,19 +1071,21 @@ exports[`the sample pages Bubble sort.md at 80 columns 1`] = `
 exports[`the sample pages Bubble sort.md at 120 columns 1`] = `
 "   0 Bubble sort
        accent bold: "Bubble sort"
-   1 
-   2 The classic bubble sort flowchart, drawn by the app. The document points at a chart and the chart is rendered in place.
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 The classic bubble sort flowchart, drawn by the app. The document points at a chart and the chart is rendered in place.
        text: "The classic bubble sort flowchart, drawn by the app. The document points at a chart and the chart is rendered in place."
-   3 
-   4  chart                                                                                                                  
+   4 
+   5  chart                                                                                                                  
        text on surface: " "
        mutedText on surface: "chart"
        text on surface: "                                                                                                                  "
-   5 
-   6 How it reads
+   6 
+   7 How it reads
        accent bold: "How it reads"
-   7 
-   8 The outer loop walks i from 0 to n - 2. The inner loop walks j from 0 to n - i - 2, and swaps arr[j] with arr[j+1]
+   8 
+   9 The outer loop walks i from 0 to n - 2. The inner loop walks j from 0 to n - i - 2, and swaps arr[j] with arr[j+1]
        text: "The outer loop walks "
        text on surface: "i"
        text: " from "
@@ -1070,198 +1102,200 @@ exports[`the sample pages Bubble sort.md at 120 columns 1`] = `
        text on surface: "arr[j]"
        text: " with "
        text on surface: "arr[j+1]"
-   9 whenever they are out of order. Each pass pushes the largest remaining value to the end, so after n - 1 passes the array
+  10 whenever they are out of order. Each pass pushes the largest remaining value to the end, so after n - 1 passes the array
        text: "whenever they are out of order. Each pass pushes the largest remaining value to the end, so after "
        text on surface: "n - 1"
        text: " passes the array"
-  10 is sorted.
+  11 is sorted.
        text: "is sorted."
-  11 
-  12 The two arrows that go back up the side are the loop backs: the inner one returns to j < n - i - 1 ?, the outer one to i
+  12 
+  13 The two arrows that go back up the side are the loop backs: the inner one returns to j < n - i - 1 ?, the outer one to i
        text: "The two arrows that go back up the side are the loop backs: the inner one returns to "
        text on surface: "j < n - i - 1 ?"
        text: ", the outer one to "
        text on surface: "i"
-  13 < n - 1 ?.
+  14 < n - 1 ?.
        text on surface: "< n - 1 ?"
        text: "."
-  14 
-  15 What this version leaves out
+  15 
+  16 What this version leaves out
        accent bold: "What this version leaves out"
-  16 
-  17 The early exit. The textbook optimisation keeps a swapped flag, and stops as soon as a whole pass made no swaps, which
+  17 
+  18 The early exit. The textbook optimisation keeps a swapped flag, and stops as soon as a whole pass made no swaps, which
        text: "The early exit. The textbook optimisation keeps a "
        text on surface: "swapped"
        text: " flag, and stops as soon as a whole pass made no swaps, which"
-  18 is the case where the array was already sorted. That needs a third branch and a second merge point, so it is left out
+  19 is the case where the array was already sorted. That needs a third branch and a second merge point, so it is left out
        text: "is the case where the array was already sorted. That needs a third branch and a second merge point, so it is left out"
-  19 here: the flowchart above is the plain O(n²) version, and the optimisation is three lines of code on top of it.
+  20 here: the flowchart above is the plain O(n²) version, and the optimisation is three lines of code on top of it.
        text: "here: the flowchart above is the plain "
        text on surface: "O(n²)"
        text: " version, and the optimisation is three lines of code on top of it."
-  20 
-  21 The same algorithm, in code
+  21 
+  22 The same algorithm, in code
        accent bold: "The same algorithm, in code"
-  22 
-  23  ts                                                                                                                     
+  23 
+  24  ts                                                                                                                     
        text on surface: " "
        mutedText on surface: "ts"
        text on surface: "                                                                                                                     "
-  24  function bubbleSort(arr: number[]): number[] {                                                                         
+  25  function bubbleSort(arr: number[]): number[] {                                                                         
        text on surface: " "
        text on surface: "function bubbleSort(arr: number[]): number[] {"
        text on surface: "                                                                         "
-  25    for (let i = 0; i < arr.length - 1; i++) {                                                                           
+  26    for (let i = 0; i < arr.length - 1; i++) {                                                                           
        text on surface: " "
        text on surface: "  for (let i = 0; i < arr.length - 1; i++) {"
        text on surface: "                                                                           "
-  26      for (let j = 0; j < arr.length - i - 1; j++) {                                                                     
+  27      for (let j = 0; j < arr.length - i - 1; j++) {                                                                     
        text on surface: " "
        text on surface: "    for (let j = 0; j < arr.length - i - 1; j++) {"
        text on surface: "                                                                     "
-  27        if (arr[j] > arr[j + 1]) {                                                                                       
+  28        if (arr[j] > arr[j + 1]) {                                                                                       
        text on surface: " "
        text on surface: "      if (arr[j] > arr[j + 1]) {"
        text on surface: "                                                                                       "
-  28          const swap = arr[j]                                                                                            
+  29          const swap = arr[j]                                                                                            
        text on surface: " "
        text on surface: "        const swap = arr[j]"
        text on surface: "                                                                                            "
-  29          arr[j] = arr[j + 1]                                                                                            
+  30          arr[j] = arr[j + 1]                                                                                            
        text on surface: " "
        text on surface: "        arr[j] = arr[j + 1]"
        text on surface: "                                                                                            "
-  30          arr[j + 1] = swap                                                                                              
+  31          arr[j + 1] = swap                                                                                              
        text on surface: " "
        text on surface: "        arr[j + 1] = swap"
        text on surface: "                                                                                              "
-  31        }                                                                                                                
+  32        }                                                                                                                
        text on surface: " "
        text on surface: "      }"
        text on surface: "                                                                                                                "
-  32      }                                                                                                                  
+  33      }                                                                                                                  
        text on surface: " "
        text on surface: "    }"
        text on surface: "                                                                                                                  "
-  33    }                                                                                                                    
+  34    }                                                                                                                    
        text on surface: " "
        text on surface: "  }"
        text on surface: "                                                                                                                    "
-  34    return arr                                                                                                           
+  35    return arr                                                                                                           
        text on surface: " "
        text on surface: "  return arr"
        text on surface: "                                                                                                           "
-  35  }                                                                                                                      
+  36  }                                                                                                                      
        text on surface: " "
        text on surface: "}"
        text on surface: "                                                                                                                      ""
 `;
 
 exports[`the sample pages poc-projecttui report.md at 80 columns 1`] = `
-"1473 lines, hash 23f6591f7969b08d
+"1474 lines, hash 97b83a987da09642
    0 poc-projecttui — proof of concept report
        accent bold: "poc-projecttui — proof of concept report"
-   1 
-   2 A terminal project manager built with OpenTUI 0.8.1 and the React binding. This
+   1 ────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A terminal project manager built with OpenTUI 0.8.1 and the React binding. This
        text: "A terminal project manager built with "
        accent underline: "OpenTUI"
        text: " 0.8.1 and the React binding. This"
-   3 page is the report for the PoC: what was built, how it is put together, and what
+   4 page is the report for the PoC: what was built, how it is put together, and what
        text: "page is the report for the PoC: what was built, how it is put together, and what"
-   4 OpenTUI taught us.
+   5 OpenTUI taught us.
        text: "OpenTUI taught us."
-   5 
-   6 The short version
+   6 
+   7 The short version
        accent bold: "The short version"
-   7 
-   8 Eighteen things we learned the hard way, in order of how much they cost us:
+   8 
+   9 Eighteen things we learned the hard way, in order of how much they cost us:
        text: "Eighteen things we learned the hard way, in order of how much they cost us:"
-   9 
-  10 1. The built-in markdown renderer did not work here. It paints through a
+  10 
+  11 1. The built-in markdown renderer did not work here. It paints through a
        mutedText: "1. "
        text bold: "The built-in markdown renderer did not work here."
        text: " It paints through a"
-  11    Tree-sitter worker that never started, so the PoC ships its own markdown
+  12    Tree-sitter worker that never started, so the PoC ships its own markdown
        text: "Tree-sitter worker that never started, so the PoC ships its own markdown"
-  12    parser.
+  13    parser.
        text: "parser."
-  13 2. Global key handlers run before the focused component. Typing "n" in a text
+  14 2. Global key handlers run before the focused component. Typing "n" in a text
        mutedText: "2. "
        text bold: "Global key handlers run before the focused component."
        text: " Typing \\"n\\" in a text"
-  14    field would otherwise open the "new item" dialog. Shortcuts must be gated on
+  15    field would otherwise open the "new item" dialog. Shortcuts must be gated on
        text: "field would otherwise open the \\"new item\\" dialog. Shortcuts must be gated on"
-  15    "no modal is open".
+  16    "no modal is open".
        text: "\\"no modal is open\\"."
-  16 3. React state is not synchronously visible to the next keypress. The app keeps
+  17 3. React state is not synchronously visible to the next keypress. The app keeps
        mutedText: "3. "
        text bold: "React state is not synchronously visible to the next keypress."
        text: " The app keeps"
-  17    a ref mirror of its state and reads the mirror inside key handlers.
+  18    a ref mirror of its state and reads the mirror inside key handlers.
        text: "a "
        text on surface: "ref"
        text: " mirror of its state and reads the mirror inside key handlers."
-  18 4. React removes a prop by setting it to null, and OpenTUI's text renderable
+  19 4. React removes a prop by setting it to null, and OpenTUI's text renderable
        mutedText: "4. "
        text bold: "React removes a prop by setting it to "
        text on surface bold: "null"
        text bold: ","
        text: " and OpenTUI's text renderable"
-  19    rejects null content. Never mix the content prop and children in the same
+  20    rejects null content. Never mix the content prop and children in the same
        text: "rejects "
        text on surface: "null"
        text: " content. Never mix the "
        text on surface: "content"
        text: " prop and children in the same"
-  20    component.
+  21    component.
        text: "component."
-  21 5. With useMouse: true, copy and paste are the app's job. The terminal loses its
+  22 5. With useMouse: true, copy and paste are the app's job. The terminal loses its
        mutedText: "5. "
        text bold: "With "
        text on surface bold: "useMouse: true"
        text bold: ", copy and paste are the app's job."
        text: " The terminal loses its"
-  22    own selection, so the app must copy on select through OpenTUI's clipboard
+  23    own selection, so the app must copy on select through OpenTUI's clipboard
        text: "own selection, so the app must copy on select through OpenTUI's clipboard"
-  23    service. And turn off exitOnCtrlC: it quits from inside an unsaved form,
+  24    service. And turn off exitOnCtrlC: it quits from inside an unsaved form,
        text: "service. And turn off "
        text on surface: "exitOnCtrlC"
        text: ": it quits from inside an unsaved form,"
-  24    exactly where users press ctrl+c to copy.
+  25    exactly where users press ctrl+c to copy.
        text: "exactly where users press "
        text on surface: "ctrl+c"
        text: " to copy."
-  25 6. Click-to-place-the-cursor needs useMouse: true. The textarea has no click
+  26 6. Click-to-place-the-cursor needs useMouse: true. The textarea has no click
        mutedText: "6. "
        text bold: "Click-to-place-the-cursor needs "
        text on surface bold: "useMouse: true"
        text bold: "."
        text: " The textarea has no click"
-  26    handler of its own; the renderer's text selection system does the work.
+  27    handler of its own; the renderer's text selection system does the work.
        text: "handler of its own; the renderer's text selection system does the work."
-  27 7. ⌘+arrow only works in terminals that report the "super" modifier (kitty,
+  28 7. ⌘+arrow only works in terminals that report the "super" modifier (kitty,
        mutedText: "7. "
        text on surface bold: "⌘"
        text bold: "+arrow only works in terminals that report the \\"super\\" modifier"
        text: " (kitty,"
-  28    Ghostty, WezTerm, foot, Rio). macOS Terminal.app swallows those keys, so the
+  29    Ghostty, WezTerm, foot, Rio). macOS Terminal.app swallows those keys, so the
        text: "Ghostty, WezTerm, foot, Rio). macOS Terminal.app swallows those keys, so the"
-  29    app also ships ⌥+arrow and ctrl+arrow fallbacks. A terminal can also keep a ⌘
+  30    app also ships ⌥+arrow and ctrl+arrow fallbacks. A terminal can also keep a ⌘
        text: "app also ships "
        text on surface: "⌥"
        text: "+arrow and "
        text on surface: "ctrl"
        text: "+arrow fallbacks. A terminal can also keep a "
        text on surface: "⌘"
-  30    shortcut for itself: Rex opens its own palette on ⌘⇧P (section 32).
+  31    shortcut for itself: Rex opens its own palette on ⌘⇧P (section 32).
        text: "shortcut for itself: Rex opens its own palette on "
        text on surface: "⌘⇧P"
        text: " (section 32)."
-  31 8. OpenTUI's default editor keymap is the macOS one. Windows and Linux users
+  32 8. OpenTUI's default editor keymap is the macOS one. Windows and Linux users
        mutedText: "8. "
        text bold: "OpenTUI's default editor keymap is the macOS one."
        text: " Windows and Linux users"
-  32    need their own: ctrl+a, ctrl+z and Home/End mean something else there. Pick
+  33    need their own: ctrl+a, ctrl+z and Home/End mean something else there. Pick
        text: "need their own: "
        text on surface: "ctrl+a"
        text: ", "
@@ -1271,179 +1305,177 @@ exports[`the sample pages poc-projecttui report.md at 80 columns 1`] = `
        text: "/"
        text on surface: "End"
        text: " mean something else there. Pick"
-  33    by platform, with an override for SSH.
+  34    by platform, with an override for SSH.
        text: "by platform, with an override for SSH."
-  34 9. Focus is a prop (<input focused={...} />), which turns a multi-field form
+  35 9. Focus is a prop (<input focused={...} />), which turns a multi-field form
        mutedText: "9. "
        text bold: "Focus is a prop"
        text: " ("
        text on surface: "<input focused={...} />"
        text: "), which turns a multi-field form"
-  35    into a single index.
+  36    into a single index.
        text: "into a single index."
-  36 10. A mutable palette makes runtime theming almost free: mutate one object,
+  37 10. A mutable palette makes runtime theming almost free: mutate one object,
        mutedText: "10. "
        text bold: "A mutable palette makes runtime theming almost free:"
        text: " mutate one object,"
-  37     re-render, and every panel repaints.
+  38     re-render, and every panel repaints.
        text: "re-render, and every panel repaints."
-  38 11. A command should never start the renderer. The CLI shares the storage layer
+  39 11. A command should never start the renderer. The CLI shares the storage layer
        mutedText: "11. "
        text bold: "A command should never start the renderer."
        text: " The CLI shares the storage layer"
-  39     and answers in ~80 ms.
+  40     and answers in ~80 ms.
        text: "and answers in ~80 ms."
-  40 12. Real pictures work, with two settings that are not the defaults. Pan a big
+  41 12. Real pictures work, with two settings that are not the defaults. Pan a big
        mutedText: "12. "
        text bold: "Real pictures work, with two settings that are not the defaults."
        text: " Pan a big"
-  41     image with crop, and set kittyImageTransport: "zlib", or a zoomed-out
+  42     image with crop, and set kittyImageTransport: "zlib", or a zoomed-out
        text: "image with "
        text on surface: "crop"
        text: ", and set "
        text on surface: "kittyImageTransport: \\"zlib\\""
        text: ", or a zoomed-out"
-  42     picture silently degrades to block characters.
+  43     picture silently degrades to block characters.
        text: "picture silently degrades to block characters."
-  43 13. A picture is verified by looking at it. Correct escape sequences,
+  44 13. A picture is verified by looking at it. Correct escape sequences,
        mutedText: "13. "
        text bold: "A picture is verified by looking at it."
        text: " Correct escape sequences,"
-  44     effectiveProtocol: "kitty" and the terminal's OK all held while Rex showed
+  45     effectiveProtocol: "kitty" and the terminal's OK all held while Rex showed
        text on surface: "effectiveProtocol: \\"kitty\\""
        text: " and the terminal's OK all held while Rex showed"
-  45     nothing; only screenshots found it.
+  46     nothing; only screenshots found it.
        text: "nothing; only screenshots found it."
-  46 14. A diagram you interact with should be cells, not a picture. The plan drawn
+  47 14. A diagram you interact with should be cells, not a picture. The plan drawn
        mutedText: "14. "
        text bold: "A diagram you interact with should be cells, not a picture."
        text: " The plan drawn"
-  47     into a FrameBuffer redraws in under 1 ms where the picture took 80–200 ms,
+  48     into a FrameBuffer redraws in under 1 ms where the picture took 80–200 ms,
        text: "into a "
        text on surface: "FrameBuffer"
        text: " redraws in under 1 ms where the picture took 80–200 ms,"
-  48     works in every terminal, keeps its headers on screen while panning, and can
+  49     works in every terminal, keeps its headers on screen while panning, and can
        text: "works in every terminal, keeps its headers on screen while panning, and can"
-  49     be tested as a frame. The picture path was the source of items 12 and 13.
+  50     be tested as a frame. The picture path was the source of items 12 and 13.
        text: "be tested as a frame. The picture path was the source of items 12 and 13."
-  50     The same cells draw flowcharts, state, C4 and sequence diagrams, inline in a
+  51     The same cells draw flowcharts, state, C4 and sequence diagrams, inline in a
        text: "The same cells draw flowcharts, state, C4 and sequence diagrams, inline in a"
-  51     page as well as full screen (section 29). That path is deleted now: the app
+  52     page as well as full screen (section 29). That path is deleted now: the app
        text: "page as well as full screen (section 29). That path is deleted now: the app"
-  52     draws nothing as a picture, and items 12 and 13 apply only to picture files
+  53     draws nothing as a picture, and items 12 and 13 apply only to picture files
        text: "draws nothing as a picture, and items 12 and 13 apply only to picture files"
-  53     a page shows.
+  54     a page shows.
        text: "a page shows."
-  54 15. Expect to build your own widgets. OpenTUI's primitives are strong, but there
+  55 15. Expect to build your own widgets. OpenTUI's primitives are strong, but there
        mutedText: "15. "
        text bold: "Expect to build your own widgets."
        text: " OpenTUI's primitives are strong, but there"
-  55     is no toggle, checkbox, tree view or interactive table, and React props that
+  56     is no toggle, checkbox, tree view or interactive table, and React props that
        text: "is no toggle, checkbox, tree view or interactive table, and React props that"
-  56     a Core renderable reads only in its constructor (an input's enter binding, a
+  57     a Core renderable reads only in its constructor (an input's enter binding, a
        text: "a Core renderable reads only in its constructor (an input's enter binding, a"
-  57     slider's onChange) are silently lost.
+  58     slider's onChange) are silently lost.
        text: "slider's "
        text on surface: "onChange"
        text: ") are silently lost."
-  58 16. A TUI can be tested headlessly. testRender() gives real frames, and a pty
+  59 16. A TUI can be tested headlessly. testRender() gives real frames, and a pty
        mutedText: "16. "
        text bold: "A TUI can be tested headlessly."
        text on surface: "testRender()"
        text: " gives real frames, and a pty"
-  59     harness covers the rest.
+  60     harness covers the rest.
        text: "harness covers the rest."
-  60 17. Icons are the terminal font's job, not OpenTUI's. A Nerd Font icon is one
+  61 17. Icons are the terminal font's job, not OpenTUI's. A Nerd Font icon is one
        mutedText: "17. "
        text bold: "Icons are the terminal font's job, not OpenTUI's."
        text: " A Nerd Font icon is one"
-  61     Private Use Area character in a string; the app cannot tell whether the font
+  62     Private Use Area character in a string; the app cannot tell whether the font
        text: "Private Use Area character in a string; the app cannot tell whether the font"
-  62     has it, so the icon set is a setting with a Unicode fallback.
+  63     has it, so the icon set is a setting with a Unicode fallback.
        text: "has it, so the icon set is a setting with a Unicode fallback."
-  63 18. A selection reports where it is, in display columns. Each selected text node
+  64 18. A selection reports where it is, in display columns. Each selected text node
        mutedText: "18. "
        text bold: "A selection reports where it is, in display columns."
        text: " Each selected text node"
-  64     gives a start and an end over its own text, which is enough to build
+  65     gives a start and an end over its own text, which is enough to build
        text: "gives a start and an end over its own text, which is enough to build"
-  65     Google-Docs-style comments on a page with no library. The offsets count a
+  66     Google-Docs-style comments on a page with no library. The offsets count a
        text: "Google-Docs-style comments on a page with no library. The offsets count a"
-  66     wide character as two, so they are not string indices (section 30).
+  67     wide character as two, so they are not string indices (section 30).
        text: "wide character as two, so they are not string indices (section 30)."
-  67 19. A document can be a tree of widgets and still take comments, if the text is
+  68 19. A document can be a tree of widgets and still take comments, if the text is
        mutedText: "19. "
        text bold: "A document can be a tree of widgets and still take comments,"
        text: " if the text is"
-  68     known without drawing it. Tabs and expanders are plain conditionals over
+  69     known without drawing it. Tabs and expanders are plain conditionals over
        text: "known without drawing it. Tabs and expanders are plain conditionals over"
-  69     boxes; what is hidden has no nodes, so anything that must outlive a closed
+  70     boxes; what is hidden has no nodes, so anything that must outlive a closed
        text: "boxes; what is hidden has no nodes, so anything that must outlive a closed"
-  70     tab (comment anchors, focus stops) is computed from the source and the UI
+  71     tab (comment anchors, focus stops) is computed from the source and the UI
        text: "tab (comment anchors, focus stops) is computed from the source and the UI"
-  71     state, not from the mounted tree (section 31).
+  72     state, not from the mounted tree (section 31).
        text: "state, not from the mounted tree (section 31)."
-  72 
-  73 What we built
+  73 
+  74 What we built
        accent bold: "What we built"
-  74 
-  75 poc-projecttui is a command you can run in any folder. That folder becomes the
+  75 
+  76 poc-projecttui is a command you can run in any folder. That folder becomes the
        text on surface: "poc-projecttui"
        text: " is a command you can run in any folder. That folder becomes the"
-  76 project, and the app keeps everything in ./.projecttui:
+  77 project, and the app keeps everything in ./.projecttui:
        text: "project, and the app keeps everything in "
        text on surface: "./.projecttui"
        text: ":"
-  77 
-  78  <project>/.projecttui/                                                         
+  78 
+  79  <project>/.projecttui/                                                         
        text on surface: " "
        text on surface: "<project>/.projecttui/"
-       text on surface: "                                                         "
-  79    project.json        # project name and creation date                         
-       text on surface: " "
-       text on surface: "  project.json        # project name and creation date"
-       text on surface: "                         ""
+       text on surface: "                                                         ""
 `;
 
 exports[`the sample pages poc-projecttui report.md at 120 columns 1`] = `
-"1137 lines, hash 9d487e33031ef488
+"1138 lines, hash 9a95990962f99c9a
    0 poc-projecttui — proof of concept report
        accent bold: "poc-projecttui — proof of concept report"
-   1 
-   2 A terminal project manager built with OpenTUI 0.8.1 and the React binding. This page is the report for the PoC: what was
+   1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       border: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+   2 
+   3 A terminal project manager built with OpenTUI 0.8.1 and the React binding. This page is the report for the PoC: what was
        text: "A terminal project manager built with "
        accent underline: "OpenTUI"
        text: " 0.8.1 and the React binding. This page is the report for the PoC: what was"
-   3 built, how it is put together, and what OpenTUI taught us.
+   4 built, how it is put together, and what OpenTUI taught us.
        text: "built, how it is put together, and what OpenTUI taught us."
-   4 
-   5 The short version
+   5 
+   6 The short version
        accent bold: "The short version"
-   6 
-   7 Eighteen things we learned the hard way, in order of how much they cost us:
+   7 
+   8 Eighteen things we learned the hard way, in order of how much they cost us:
        text: "Eighteen things we learned the hard way, in order of how much they cost us:"
-   8 
-   9 1. The built-in markdown renderer did not work here. It paints through a Tree-sitter worker that never started, so the
+   9 
+  10 1. The built-in markdown renderer did not work here. It paints through a Tree-sitter worker that never started, so the
        mutedText: "1. "
        text bold: "The built-in markdown renderer did not work here."
        text: " It paints through a Tree-sitter worker that never started, so the"
-  10    PoC ships its own markdown parser.
+  11    PoC ships its own markdown parser.
        text: "PoC ships its own markdown parser."
-  11 2. Global key handlers run before the focused component. Typing "n" in a text field would otherwise open the "new item"
+  12 2. Global key handlers run before the focused component. Typing "n" in a text field would otherwise open the "new item"
        mutedText: "2. "
        text bold: "Global key handlers run before the focused component."
        text: " Typing \\"n\\" in a text field would otherwise open the \\"new item\\""
-  12    dialog. Shortcuts must be gated on "no modal is open".
+  13    dialog. Shortcuts must be gated on "no modal is open".
        text: "dialog. Shortcuts must be gated on \\"no modal is open\\"."
-  13 3. React state is not synchronously visible to the next keypress. The app keeps a ref mirror of its state and reads the
+  14 3. React state is not synchronously visible to the next keypress. The app keeps a ref mirror of its state and reads the
        mutedText: "3. "
        text bold: "React state is not synchronously visible to the next keypress."
        text: " The app keeps a "
        text on surface: "ref"
        text: " mirror of its state and reads the"
-  14    mirror inside key handlers.
+  15    mirror inside key handlers.
        text: "mirror inside key handlers."
-  15 4. React removes a prop by setting it to null, and OpenTUI's text renderable rejects null content. Never mix the content
+  16 4. React removes a prop by setting it to null, and OpenTUI's text renderable rejects null content. Never mix the content
        mutedText: "4. "
        text bold: "React removes a prop by setting it to "
        text on surface bold: "null"
@@ -1452,47 +1484,47 @@ exports[`the sample pages poc-projecttui report.md at 120 columns 1`] = `
        text on surface: "null"
        text: " content. Never mix the "
        text on surface: "content"
-  16    prop and children in the same component.
+  17    prop and children in the same component.
        text: "prop and children in the same component."
-  17 5. With useMouse: true, copy and paste are the app's job. The terminal loses its own selection, so the app must copy on
+  18 5. With useMouse: true, copy and paste are the app's job. The terminal loses its own selection, so the app must copy on
        mutedText: "5. "
        text bold: "With "
        text on surface bold: "useMouse: true"
        text bold: ", copy and paste are the app's job."
        text: " The terminal loses its own selection, so the app must copy on"
-  18    select through OpenTUI's clipboard service. And turn off exitOnCtrlC: it quits from inside an unsaved form, exactly
+  19    select through OpenTUI's clipboard service. And turn off exitOnCtrlC: it quits from inside an unsaved form, exactly
        text: "select through OpenTUI's clipboard service. And turn off "
        text on surface: "exitOnCtrlC"
        text: ": it quits from inside an unsaved form, exactly"
-  19    where users press ctrl+c to copy.
+  20    where users press ctrl+c to copy.
        text: "where users press "
        text on surface: "ctrl+c"
        text: " to copy."
-  20 6. Click-to-place-the-cursor needs useMouse: true. The textarea has no click handler of its own; the renderer's text
+  21 6. Click-to-place-the-cursor needs useMouse: true. The textarea has no click handler of its own; the renderer's text
        mutedText: "6. "
        text bold: "Click-to-place-the-cursor needs "
        text on surface bold: "useMouse: true"
        text bold: "."
        text: " The textarea has no click handler of its own; the renderer's text"
-  21    selection system does the work.
+  22    selection system does the work.
        text: "selection system does the work."
-  22 7. ⌘+arrow only works in terminals that report the "super" modifier (kitty, Ghostty, WezTerm, foot, Rio). macOS
+  23 7. ⌘+arrow only works in terminals that report the "super" modifier (kitty, Ghostty, WezTerm, foot, Rio). macOS
        mutedText: "7. "
        text on surface bold: "⌘"
        text bold: "+arrow only works in terminals that report the \\"super\\" modifier"
        text: " (kitty, Ghostty, WezTerm, foot, Rio). macOS"
-  23    Terminal.app swallows those keys, so the app also ships ⌥+arrow and ctrl+arrow fallbacks. A terminal can also keep a
+  24    Terminal.app swallows those keys, so the app also ships ⌥+arrow and ctrl+arrow fallbacks. A terminal can also keep a
        text: "Terminal.app swallows those keys, so the app also ships "
        text on surface: "⌥"
        text: "+arrow and "
        text on surface: "ctrl"
        text: "+arrow fallbacks. A terminal can also keep a"
-  24    ⌘ shortcut for itself: Rex opens its own palette on ⌘⇧P (section 32).
+  25    ⌘ shortcut for itself: Rex opens its own palette on ⌘⇧P (section 32).
        text on surface: "⌘"
        text: " shortcut for itself: Rex opens its own palette on "
        text on surface: "⌘⇧P"
        text: " (section 32)."
-  25 8. OpenTUI's default editor keymap is the macOS one. Windows and Linux users need their own: ctrl+a, ctrl+z and Home/End
+  26 8. OpenTUI's default editor keymap is the macOS one. Windows and Linux users need their own: ctrl+a, ctrl+z and Home/End
        mutedText: "8. "
        text bold: "OpenTUI's default editor keymap is the macOS one."
        text: " Windows and Linux users need their own: "
@@ -1503,158 +1535,158 @@ exports[`the sample pages poc-projecttui report.md at 120 columns 1`] = `
        text on surface: "Home"
        text: "/"
        text on surface: "End"
-  26    mean something else there. Pick by platform, with an override for SSH.
+  27    mean something else there. Pick by platform, with an override for SSH.
        text: "mean something else there. Pick by platform, with an override for SSH."
-  27 9. Focus is a prop (<input focused={...} />), which turns a multi-field form into a single index.
+  28 9. Focus is a prop (<input focused={...} />), which turns a multi-field form into a single index.
        mutedText: "9. "
        text bold: "Focus is a prop"
        text: " ("
        text on surface: "<input focused={...} />"
        text: "), which turns a multi-field form into a single index."
-  28 10. A mutable palette makes runtime theming almost free: mutate one object, re-render, and every panel repaints.
+  29 10. A mutable palette makes runtime theming almost free: mutate one object, re-render, and every panel repaints.
        mutedText: "10. "
        text bold: "A mutable palette makes runtime theming almost free:"
        text: " mutate one object, re-render, and every panel repaints."
-  29 11. A command should never start the renderer. The CLI shares the storage layer and answers in ~80 ms.
+  30 11. A command should never start the renderer. The CLI shares the storage layer and answers in ~80 ms.
        mutedText: "11. "
        text bold: "A command should never start the renderer."
        text: " The CLI shares the storage layer and answers in ~80 ms."
-  30 12. Real pictures work, with two settings that are not the defaults. Pan a big image with crop, and set
+  31 12. Real pictures work, with two settings that are not the defaults. Pan a big image with crop, and set
        mutedText: "12. "
        text bold: "Real pictures work, with two settings that are not the defaults."
        text: " Pan a big image with "
        text on surface: "crop"
        text: ", and set"
-  31     kittyImageTransport: "zlib", or a zoomed-out picture silently degrades to block characters.
+  32     kittyImageTransport: "zlib", or a zoomed-out picture silently degrades to block characters.
        text on surface: "kittyImageTransport: \\"zlib\\""
        text: ", or a zoomed-out picture silently degrades to block characters."
-  32 13. A picture is verified by looking at it. Correct escape sequences, effectiveProtocol: "kitty" and the terminal's OK
+  33 13. A picture is verified by looking at it. Correct escape sequences, effectiveProtocol: "kitty" and the terminal's OK
        mutedText: "13. "
        text bold: "A picture is verified by looking at it."
        text: " Correct escape sequences, "
        text on surface: "effectiveProtocol: \\"kitty\\""
        text: " and the terminal's OK"
-  33     all held while Rex showed nothing; only screenshots found it.
+  34     all held while Rex showed nothing; only screenshots found it.
        text: "all held while Rex showed nothing; only screenshots found it."
-  34 14. A diagram you interact with should be cells, not a picture. The plan drawn into a FrameBuffer redraws in under 1 ms
+  35 14. A diagram you interact with should be cells, not a picture. The plan drawn into a FrameBuffer redraws in under 1 ms
        mutedText: "14. "
        text bold: "A diagram you interact with should be cells, not a picture."
        text: " The plan drawn into a "
        text on surface: "FrameBuffer"
        text: " redraws in under 1 ms"
-  35     where the picture took 80–200 ms, works in every terminal, keeps its headers on screen while panning, and can be
+  36     where the picture took 80–200 ms, works in every terminal, keeps its headers on screen while panning, and can be
        text: "where the picture took 80–200 ms, works in every terminal, keeps its headers on screen while panning, and can be"
-  36     tested as a frame. The picture path was the source of items 12 and 13. The same cells draw flowcharts, state, C4 and
+  37     tested as a frame. The picture path was the source of items 12 and 13. The same cells draw flowcharts, state, C4 and
        text: "tested as a frame. The picture path was the source of items 12 and 13. The same cells draw flowcharts, state, C4 and"
-  37     sequence diagrams, inline in a page as well as full screen (section 29). That path is deleted now: the app draws
+  38     sequence diagrams, inline in a page as well as full screen (section 29). That path is deleted now: the app draws
        text: "sequence diagrams, inline in a page as well as full screen (section 29). That path is deleted now: the app draws"
-  38     nothing as a picture, and items 12 and 13 apply only to picture files a page shows.
+  39     nothing as a picture, and items 12 and 13 apply only to picture files a page shows.
        text: "nothing as a picture, and items 12 and 13 apply only to picture files a page shows."
-  39 15. Expect to build your own widgets. OpenTUI's primitives are strong, but there is no toggle, checkbox, tree view or
+  40 15. Expect to build your own widgets. OpenTUI's primitives are strong, but there is no toggle, checkbox, tree view or
        mutedText: "15. "
        text bold: "Expect to build your own widgets."
        text: " OpenTUI's primitives are strong, but there is no toggle, checkbox, tree view or"
-  40     interactive table, and React props that a Core renderable reads only in its constructor (an input's enter binding, a
+  41     interactive table, and React props that a Core renderable reads only in its constructor (an input's enter binding, a
        text: "interactive table, and React props that a Core renderable reads only in its constructor (an input's enter binding, a"
-  41     slider's onChange) are silently lost.
+  42     slider's onChange) are silently lost.
        text: "slider's "
        text on surface: "onChange"
        text: ") are silently lost."
-  42 16. A TUI can be tested headlessly. testRender() gives real frames, and a pty harness covers the rest.
+  43 16. A TUI can be tested headlessly. testRender() gives real frames, and a pty harness covers the rest.
        mutedText: "16. "
        text bold: "A TUI can be tested headlessly."
        text on surface: "testRender()"
        text: " gives real frames, and a pty harness covers the rest."
-  43 17. Icons are the terminal font's job, not OpenTUI's. A Nerd Font icon is one Private Use Area character in a string;
+  44 17. Icons are the terminal font's job, not OpenTUI's. A Nerd Font icon is one Private Use Area character in a string;
        mutedText: "17. "
        text bold: "Icons are the terminal font's job, not OpenTUI's."
        text: " A Nerd Font icon is one Private Use Area character in a string;"
-  44     the app cannot tell whether the font has it, so the icon set is a setting with a Unicode fallback.
+  45     the app cannot tell whether the font has it, so the icon set is a setting with a Unicode fallback.
        text: "the app cannot tell whether the font has it, so the icon set is a setting with a Unicode fallback."
-  45 18. A selection reports where it is, in display columns. Each selected text node gives a start and an end over its own
+  46 18. A selection reports where it is, in display columns. Each selected text node gives a start and an end over its own
        mutedText: "18. "
        text bold: "A selection reports where it is, in display columns."
        text: " Each selected text node gives a start and an end over its own"
-  46     text, which is enough to build Google-Docs-style comments on a page with no library. The offsets count a wide
+  47     text, which is enough to build Google-Docs-style comments on a page with no library. The offsets count a wide
        text: "text, which is enough to build Google-Docs-style comments on a page with no library. The offsets count a wide"
-  47     character as two, so they are not string indices (section 30).
+  48     character as two, so they are not string indices (section 30).
        text: "character as two, so they are not string indices (section 30)."
-  48 19. A document can be a tree of widgets and still take comments, if the text is known without drawing it. Tabs and
+  49 19. A document can be a tree of widgets and still take comments, if the text is known without drawing it. Tabs and
        mutedText: "19. "
        text bold: "A document can be a tree of widgets and still take comments,"
        text: " if the text is known without drawing it. Tabs and"
-  49     expanders are plain conditionals over boxes; what is hidden has no nodes, so anything that must outlive a closed tab
+  50     expanders are plain conditionals over boxes; what is hidden has no nodes, so anything that must outlive a closed tab
        text: "expanders are plain conditionals over boxes; what is hidden has no nodes, so anything that must outlive a closed tab"
-  50     (comment anchors, focus stops) is computed from the source and the UI state, not from the mounted tree (section 31).
+  51     (comment anchors, focus stops) is computed from the source and the UI state, not from the mounted tree (section 31).
        text: "(comment anchors, focus stops) is computed from the source and the UI state, not from the mounted tree (section 31)."
-  51 
-  52 What we built
+  52 
+  53 What we built
        accent bold: "What we built"
-  53 
-  54 poc-projecttui is a command you can run in any folder. That folder becomes the project, and the app keeps everything in
+  54 
+  55 poc-projecttui is a command you can run in any folder. That folder becomes the project, and the app keeps everything in
        text on surface: "poc-projecttui"
        text: " is a command you can run in any folder. That folder becomes the project, and the app keeps everything in"
-  55 ./.projecttui:
+  56 ./.projecttui:
        text on surface: "./.projecttui"
        text: ":"
-  56 
-  57  <project>/.projecttui/                                                                                                 
+  57 
+  58  <project>/.projecttui/                                                                                                 
        text on surface: " "
        text on surface: "<project>/.projecttui/"
        text on surface: "                                                                                                 "
-  58    project.json        # project name and creation date                                                                 
+  59    project.json        # project name and creation date                                                                 
        text on surface: " "
        text on surface: "  project.json        # project name and creation date"
        text on surface: "                                                                 "
-  59    config.json         # preferences, e.g. the active theme                                                             
+  60    config.json         # preferences, e.g. the active theme                                                             
        text on surface: " "
        text on surface: "  config.json         # preferences, e.g. the active theme"
        text on surface: "                                                             "
-  60    items.jsonl         # one work item per line                                                                         
+  61    items.jsonl         # one work item per line                                                                         
        text on surface: " "
        text on surface: "  items.jsonl         # one work item per line"
        text on surface: "                                                                         "
-  61    docs/<name>.md      # one markdown page per file, named after the document                                           
+  62    docs/<name>.md      # one markdown page per file, named after the document                                           
        text on surface: " "
        text on surface: "  docs/<name>.md      # one markdown page per file, named after the document"
        text on surface: "                                           "
-  62    docs/<folder>/…     # folders of pages, nested as deep as you like                                                   
+  63    docs/<folder>/…     # folders of pages, nested as deep as you like                                                   
        text on surface: " "
        text on surface: "  docs/<folder>/…     # folders of pages, nested as deep as you like"
        text on surface: "                                                   "
-  63    docs/<name>.comments.jsonl  # a page's comment threads (spike, section 30)                                           
+  64    docs/<name>.comments.jsonl  # a page's comment threads (spike, section 30)                                           
        text on surface: " "
        text on surface: "  docs/<name>.comments.jsonl  # a page's comment threads (spike, section 30)"
        text on surface: "                                           "
-  64    assets/…            # picture files a rich page shows (section 31)                                                   
+  65    assets/…            # picture files a rich page shows (section 31)                                                   
        text on surface: " "
        text on surface: "  assets/…            # picture files a rich page shows (section 31)"
        text on surface: "                                                   "
-  65 
-  66 The same data is also reachable from a shell, without starting the UI:
+  66 
+  67 The same data is also reachable from a shell, without starting the UI:
        text: "The same data is also reachable from a shell, without starting the UI:"
-  67 
-  68  poc-projecttui issues list --status=todo                                                                               
+  68 
+  69  poc-projecttui issues list --status=todo                                                                               
        text on surface: " "
        text on surface: "poc-projecttui issues list --status=todo"
        text on surface: "                                                                               "
-  69  poc-projecttui issues add "Ship the CLI" --tag=feature --assignee=ada                                                  
+  70  poc-projecttui issues add "Ship the CLI" --tag=feature --assignee=ada                                                  
        text on surface: " "
        text on surface: "poc-projecttui issues add \\"Ship the CLI\\" --tag=feature --assignee=ada"
        text on surface: "                                                  "
-  70  poc-projecttui issues move <id> in-progress                                                                            
+  71  poc-projecttui issues move <id> in-progress                                                                            
        text on surface: " "
        text on surface: "poc-projecttui issues move <id> in-progress"
        text on surface: "                                                                            "
-  71  poc-projecttui docs show "Release checklist" | grep -c "^-"                                                            
+  72  poc-projecttui docs show "Release checklist" | grep -c "^-"                                                            
        text on surface: " "
        text on surface: "poc-projecttui docs show \\"Release checklist\\" | grep -c \\"^-\\""
        text on surface: "                                                            "
-  72 
-  73 Three views, selected from the sidebar, plus what grew on them since:
+  73 
+  74 Three views, selected from the sidebar, plus what grew on them since:
        text: "Three views, selected from the sidebar, plus what grew on them since:"
-  74 
-  75 • Board — work items with title, description, tag, assignee and a status (todo, in-progress, done). Create, edit,
+  75 
+  76 • Board — work items with title, description, tag, assignee and a status (todo, in-progress, done). Create, edit,
        mutedText: "• "
        text bold: "Board"
        text: " — work items with "
@@ -1672,18 +1704,16 @@ exports[`the sample pages poc-projecttui report.md at 120 columns 1`] = `
        text: ", "
        text on surface: "done"
        text: "). Create, edit,"
-  76   inspect, change status, delete.
+  77   inspect, change status, delete.
        text: "inspect, change status, delete."
-  77 • Docs — markdown pages. Create, edit (raw markdown in a textarea), read (list preview or full screen), delete. A page
+  78 • Docs — markdown pages. Create, edit (raw markdown in a textarea), read (list preview or full screen), delete. A page
        mutedText: "• "
        text bold: "Docs"
        text: " — markdown pages. Create, edit (raw markdown in a textarea), read (list preview or full screen), delete. A page"
-  78   is a real file: the document name is the file name and is the title, so the list, the editor and the file on disk
+  79   is a real file: the document name is the file name and is the title, so the list, the editor and the file on disk
        text: "is a real file: the document name "
        text italic: "is"
        text: " the file name and "
        text italic: "is"
-       text: " the title, so the list, the editor and the file on disk"
-  79   never disagree. Renaming a page renames the file. Pages can live in folders, shown as a tree that opens and closes
-       text: "never disagree. Renaming a page renames the file. Pages can live in folders, shown as a tree that opens and closes""
+       text: " the title, so the list, the editor and the file on disk""
 `;

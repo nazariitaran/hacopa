@@ -42,11 +42,18 @@ function columnsOf(line: string, char: string): number[] {
 }
 
 describe("the blocks", () => {
-  test("a heading is bold in accent, its inline styles kept", () => {
-    const layout = laidOut("# Plan *now*", 40);
-    expect(texts(layout)).toEqual(["Plan now"]);
-    expect(stylesOf(layout, "Plan")).toEqual(["accent bold"]);
-    expect(stylesOf(layout, "now")).toEqual(["accent bold italic"]);
+  test("heading levels differ: h1 bold accent with a rule, h2 bold accent, h3 and below bold text", () => {
+    const h1 = laidOut("# Plan *now*", 40);
+    expect(texts(h1)).toEqual(["Plan now", "─".repeat(40)]);
+    expect(stylesOf(h1, "Plan")).toEqual(["accent bold"]);
+    expect(stylesOf(h1, "now")).toEqual(["accent bold italic"]);
+    expect(stylesOf(h1, "─".repeat(40))).toEqual(["border"]);
+
+    const levels = laidOut("## Section\n\n### Subsection\n\n#### Deep", 40);
+    expect(texts(levels)).toEqual(["Section", "", "Subsection", "", "Deep"]);
+    expect(stylesOf(levels, "Section")).toEqual(["accent bold"]);
+    expect(stylesOf(levels, "Subsection")).toEqual(["text bold"]);
+    expect(stylesOf(levels, "Deep")).toEqual(["text bold"]);
   });
 
   test("a paragraph wraps at word boundaries; a word wider than the line is cut", () => {
@@ -116,33 +123,74 @@ describe("the blocks", () => {
       "Intro.",
       "",
       "• plain",
+      "",
       "□ first task",
       "  ▣ nested and long",
       "    enough to wrap",
     ]);
     expect(seen).toEqual([3, 4]);
     expect(layout.stops.map(({ actions, ...stop }) => stop)).toEqual([
-      { key: "0:2:task", line: 3, height: 1, from: 0, to: 12 },
-      { key: "0:3:task", line: 4, height: 2, from: 2, to: 19 },
+      { key: "0:2:task", line: 4, height: 1, from: 0, to: 12 },
+      { key: "0:3:task", line: 5, height: 2, from: 2, to: 19 },
     ]);
     expect(laidOut("- [ ] t", 20, { markdownStops: { task: () => undefined } }).stops).toEqual([]);
   });
 
-  test("task items draw the checkbox icons", () => {
-    const layout = laidOut("- [x] done\n- [ ] open\n1. [ ] numbered", 20);
-    expect(texts(layout)).toEqual(["▣ done", "□ open", "", "1. □ numbered"]);
-    expect(stylesOf(layout, "▣")).toEqual(["accent"]);
-    expect(stylesOf(layout, "□")).toEqual(["mutedText", "mutedText"]);
+  test("task items draw the checkbox icons with open and done colours, including inside quotes", () => {
+    const layout = laidOut(
+      "- [x] done\n- [ ] open\n1. [ ] numbered\n\n> - [ ] quoted open\n> - [x] quoted done",
+      30,
+    );
+    expect(texts(layout)).toEqual([
+      "▣ done",
+      "□ open",
+      "",
+      "1. □ numbered",
+      "",
+      "│ □ quoted open",
+      "│ ▣ quoted done",
+    ]);
+    expect(stylesOf(layout, "▣")).toEqual(["success", "success"]);
+    expect(stylesOf(layout, "□")).toEqual(["accent", "accent", "accent"]);
+    expect(stylesOf(layout, "done")).toEqual(["mutedText"]);
+    expect(stylesOf(layout, "quoted done")).toEqual(["mutedText"]);
+    expect(stylesOf(layout, "open")).toEqual(["text"]);
+    expect(stylesOf(layout, "quoted open")).toEqual(["text"]);
   });
 
-  test("a quote is behind a bar in mutedText, a quote in an item under the item's text", () => {
+  test("a quote is behind a bar in mutedText with italic text, a quote in an item under the item's text", () => {
     const layout = laidOut("> quoted\n>\n> more\n> > deep", 20);
     expect(texts(layout)).toEqual(["│ quoted", "│", "│ more", "│", "│ │ deep"]);
     expect(stylesOf(layout, "│")).toEqual(Array(4).fill("mutedText"));
     expect(stylesOf(layout, "│ │")).toEqual(["mutedText"]);
-    expect(stylesOf(layout, "quoted")).toEqual(["mutedText"]);
+    expect(stylesOf(layout, "quoted")).toEqual(["text italic"]);
     expect(texts(laidOut("- item\n\n  > inner", 20))).toEqual(["• item", "", "  │ inner"]);
     expect(texts(laidOut("> - a\n>   - b", 20))).toEqual(["│ • a", "│   ◦ b"]);
+  });
+
+  test("refused and unknown blocks carry an inline warning mark", () => {
+    const unknown = laidOut("::bogus thing", 60);
+    expect(texts(unknown)).toEqual(['▲ unknown block "bogus" is shown as text', "::bogus thing"]);
+    expect(stylesOf(unknown, '▲ unknown block "bogus" is shown as text')).toEqual(["warning"]);
+
+    const badAttr = laidOut("::: callout tone=loud Shout\nbody\n:::", 80);
+    const warningLine = texts(badAttr)[0] ?? "";
+    expect(warningLine).toContain('▲ tone="loud" is not allowed on "callout"');
+    expect(stylesOf(badAttr, warningLine)).toEqual(["warning"]);
+    expect(texts(badAttr).slice(-2)).toEqual(["┃ ℹ Shout", "┃ body"]);
+
+    const embedded = laidOut("First line\n::bogus thing\nlast line", 60);
+    expect(texts(embedded)).toEqual([
+      '▲ unknown block "bogus" is shown as text',
+      "First line ::bogus thing last line",
+    ]);
+
+    const unclosed = laidOut("::: details Open open=yes\nbody", 60);
+    expect(texts(unclosed)).toEqual([
+      "▲ \"details\" is never closed with ':::'",
+      "▾ Open",
+      "  body",
+    ]);
   });
 
   test("a code block is on surface, its language named, its lines cut to fit", () => {
@@ -288,6 +336,7 @@ describe("stored content", () => {
     expect(texts(layout)).toEqual(
       [
         "A red heading",
+        "─".repeat(60),
         "",
         "A paragraph with colour.",
         "",

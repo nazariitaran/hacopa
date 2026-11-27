@@ -1,5 +1,7 @@
 // A parsed page and a width give the page's lines of runs. Pure: no OpenTUI or React.
 import type { Icons } from "../../../core/icons.ts";
+import { checkBlocks } from "../../../core/markdown/block-check.ts";
+import type { PageCheckProblem, PageCheckRule } from "../../../core/markdown/page-check.ts";
 import type {
   CodeBlock,
   Inline,
@@ -28,6 +30,7 @@ import {
   type Stop,
   type StopActions,
   type StopSpan,
+  stacked,
   type ViewContext,
   type ViewState,
 } from "./runs.ts";
@@ -63,13 +66,18 @@ export interface LayoutOptions {
   readonly sourceLine?: (line: number) => string;
   /** No code block is coloured unless given. */
   readonly code?: CodeColours;
+  /** Problems to mark inline on refused blocks; parser and block-spec problems unless given. */
+  readonly problems?: readonly PageCheckProblem[];
 }
 
 const TEXT: RunStyle = { fg: "text" };
+const QUOTE: RunStyle = { fg: "text", italic: true };
 const MUTED: RunStyle = { fg: "mutedText" };
-const HEADING: RunStyle = { fg: "accent", bold: true };
+const HEADING_MAJOR: RunStyle = { fg: "accent", bold: true };
+const HEADING_MINOR: RunStyle = { fg: "text", bold: true };
 const BAR: RunStyle = { fg: "mutedText" };
 const RULE: RunStyle = { fg: "border" };
+const WARNING: RunStyle = { fg: "warning" };
 const CODE: RunStyle = { fg: "text", bg: "surface" };
 const CODE_LABEL: RunStyle = { fg: "mutedText", bg: "surface" };
 /** One style object per token, so the wrapper joins neighbouring runs of one colour. */
@@ -131,9 +139,66 @@ function linePieces(
   if (at < end) pieces.push({ text: line.slice(at - start), style: CODE });
   return pieces;
 }
-const CHECKED: RunStyle = { fg: "accent" };
+const CHECKED: RunStyle = { fg: "success" };
+const UNCHECKED: RunStyle = { fg: "accent" };
 const BULLETS = ["•", "◦", "▪"];
 const BAR_TEXT = "│ ";
+
+/** Rules whose problems belong to a refused block and carry an inline warning mark. */
+const BLOCK_PROBLEM_RULES = new Set<PageCheckRule>([
+  "unknown-block",
+  "unclosed-block",
+  "too-deep",
+  "unknown-attribute",
+  "bad-value",
+  "missing-attribute",
+  "misplaced-block",
+  "unknown-status",
+  "unknown-milestone",
+  "unknown-plan",
+]);
+
+/** Rules emitted on markdown paragraphs/items where an unknown or over-nested block fell back to text. */
+const FALLBACK_BLOCK_RULES = new Set<PageCheckRule>(["unknown-block", "too-deep"]);
+
+/** Index inline block problems by 0-based page line. */
+function indexBlockProblems(
+  problems: readonly PageCheckProblem[],
+): ReadonlyMap<number, readonly PageCheckProblem[]> {
+  const byLine = new Map<number, PageCheckProblem[]>();
+  for (const problem of problems) {
+    if (!BLOCK_PROBLEM_RULES.has(problem.rule)) continue;
+    const line = problem.line - 1;
+    let list = byLine.get(line);
+    if (list === undefined) {
+      list = [];
+      byLine.set(line, list);
+    }
+    list.push(problem);
+  }
+  return byLine;
+}
+
+/** Warning lines drawn inline above a refused block. */
+function warningLines(
+  problems: readonly PageCheckProblem[],
+  width: number,
+  icons: Icons,
+  before: readonly Run[] = [],
+): PageLine[] {
+  const room = Math.max(1, width - runsWidth(before));
+  const lines: PageLine[] = [];
+  for (const problem of problems) {
+    const wrapped = wrapTokens(
+      [{ text: `${icons.warning} ${sanitize(problem.message)}` }],
+      WARNING,
+      room,
+      undefined,
+    );
+    withLead(wrapped, before, before, lines);
+  }
+  return lines;
+}
 
 /** A state that keeps nothing, for a layout with no reader around it. */
 const NO_STATE: ViewState = {
@@ -146,11 +211,12 @@ function textRoom(width: number): number {
   return Math.min(width, Math.max(8, Math.floor(width / 3)));
 }
 
-/** The item a list level belongs to: its quote level and the cells of its mark. */
+/** The item a list level belongs to: its quote level, mark width, and list kind. */
 interface Frame {
   readonly quote: number;
   readonly cells: number;
   readonly ordered: boolean;
+  readonly task: boolean;
 }
 
 /**
@@ -168,7 +234,7 @@ function lead(frames: readonly Frame[], depth: number, quote: number, width: num
   };
   let at = 0;
   for (let level = 0; level < depth && room > 0; level++) {
-    const frame = frames[level] ?? { quote: at, cells: 2, ordered: false };
+    const frame = frames[level] ?? { quote: at, cells: 2, ordered: false, task: false };
     if (frame.quote > at) add(BAR_TEXT.repeat(Math.min(frame.quote - at, room)), BAR);
     at = Math.max(at, frame.quote);
     add(" ".repeat(Math.min(frame.cells, room)), TEXT);
@@ -193,7 +259,7 @@ function itemMark(block: TextBlock, icons: Icons): Run[] {
     runs.push(
       block.checked
         ? { text: icons.checkboxOn, style: CHECKED }
-        : { text: icons.checkboxOff, style: MUTED },
+        : { text: icons.checkboxOff, style: UNCHECKED },
       { text: " ", style: TEXT },
     );
   }
@@ -210,20 +276,42 @@ interface Out {
 }
 
 /** One markdown block's lines, after the lead its list depth and quote level give. */
-function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): void {
+function blockLines(
+  block: PageBlock,
+  key: string,
+  frames: Frame[],
+  into: Out,
+  inlineProblems: readonly PageCheckProblem[] = [],
+): void {
   const { width, icons } = into.context;
   const out = into.lines;
   const before = lead(frames, block.depth, block.quote, width);
   const room = Math.max(1, width - runsWidth(before));
-  const base = block.quote > 0 ? MUTED : TEXT;
+  const base = block.quote > 0 ? QUOTE : TEXT;
+  if (inlineProblems.length > 0) {
+    out.push(...warningLines(inlineProblems, width, icons, before));
+  }
   switch (block.kind) {
-    case "heading":
-    case "paragraph": {
-      const style = block.kind === "heading" ? HEADING : base;
+    case "heading": {
+      const level = block.level ?? 1;
+      const style = level <= 2 ? HEADING_MAJOR : HEADING_MINOR;
       const links = holdsLink(block.tokens)
         ? linkPlan([{ tokens: block.tokens, base: style, key }], into)
         : undefined;
       const text = wrapTokens(block.tokens, style, room, `${key}:0`, links?.looks);
+      const first = out.length;
+      withLead(text, before, before, out);
+      linkStops(text, links, first, runsWidth(before), into);
+      if (level === 1) {
+        out.push({ runs: [...before, { text: "─".repeat(room), style: RULE }] });
+      }
+      return;
+    }
+    case "paragraph": {
+      const links = holdsLink(block.tokens)
+        ? linkPlan([{ tokens: block.tokens, base, key }], into)
+        : undefined;
+      const text = wrapTokens(block.tokens, base, room, `${key}:0`, links?.looks);
       const first = out.length;
       withLead(text, before, before, out);
       linkStops(text, links, first, runsWidth(before), into);
@@ -233,16 +321,19 @@ function blockLines(block: PageBlock, key: string, frames: Frame[], into: Out): 
       const mark = itemMark(block, icons);
       const markCells = Math.min(runsWidth(mark), Math.max(0, room - 1));
       const shownMark = cutRuns(mark, markCells);
+      const isTask = block.checked !== undefined;
       frames.length = block.depth;
       frames[block.depth] = {
         quote: block.quote,
         cells: markCells,
         ordered: block.ordered === true,
+        task: isTask,
       };
+      const itemBase = isTask ? (block.checked ? MUTED : TEXT) : base;
       const links = holdsLink(block.tokens)
-        ? linkPlan([{ tokens: block.tokens, base, key }], into)
+        ? linkPlan([{ tokens: block.tokens, base: itemBase, key }], into)
         : undefined;
-      const text = wrapTokens(block.tokens, base, room - markCells, `${key}:0`, links?.looks);
+      const text = wrapTokens(block.tokens, itemBase, room - markCells, `${key}:0`, links?.looks);
       const hang: Run[] = markCells > 0 ? [{ text: " ".repeat(markCells), style: TEXT }] : [];
       const first = out.length;
       withLead(text, [...before, ...shownMark], [...before, ...hang], out);
@@ -418,13 +509,17 @@ function linkStops(
 
 /**
  * Whether a blank line goes between two blocks: always, but between two items of one list. An item
- * at another quote level, or whose level held an item of the other kind, starts another list.
+ * at another quote level, or whose level held an item of another kind (ordered/unordered or
+ * bullet/task), starts another list.
  */
 function apart(previous: PageBlock, block: PageBlock, frames: readonly Frame[]): boolean {
   if (previous.kind !== "item" || block.kind !== "item") return true;
   if (previous.quote !== block.quote) return true;
   const level = frames[block.depth];
-  return level !== undefined && level.ordered !== (block.ordered === true);
+  return (
+    level !== undefined &&
+    (level.ordered !== (block.ordered === true) || level.task !== (block.checked !== undefined))
+  );
 }
 
 /** A run of markdown: a blank line between blocks, none between two items of one list. */
@@ -433,10 +528,18 @@ function markdownLaid(
   context: ViewContext,
   hooks: MarkdownStops,
   code: CodeColours | undefined,
+  problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
   const into: Out = { lines: [], stops: [], hooks, context, code };
+  const misplaced = (problemsByLine.get(node.line) ?? []).filter(
+    (problem) => problem.rule === "misplaced-block",
+  );
+  if (misplaced.length > 0) {
+    into.lines.push(...warningLines(misplaced, context.width, context.icons));
+  }
   const frames: Frame[] = [];
   let previous: PageBlock | undefined;
+  const matchedLines = new Set<number>();
   for (const [index, block] of node.blocks.entries()) {
     if (previous !== undefined && apart(previous, block, frames)) {
       const depth = Math.min(previous.depth, block.depth);
@@ -444,10 +547,53 @@ function markdownLaid(
       into.lines.push({ runs: lead(frames, depth, quote, context.width) });
     }
     if (block.kind !== "item") frames.length = Math.min(frames.length, block.depth);
-    blockLines(block, `${node.id}:${index}`, frames, into);
+    const inlineProblems: PageCheckProblem[] = [];
+    if (block.line !== undefined && problemsByLine.size > 0) {
+      let nextLine: number | undefined;
+      for (let i = index + 1; i < node.blocks.length; i++) {
+        const candidate = node.blocks[i]?.line;
+        if (candidate !== undefined && candidate > block.line) {
+          nextLine = candidate;
+          break;
+        }
+      }
+      const endLine = nextLine === undefined ? node.endLine : nextLine - 1;
+      for (let ln = block.line; ln <= endLine; ln++) {
+        if (matchedLines.has(ln)) continue;
+        const atLine = problemsByLine.get(ln);
+        if (atLine === undefined) continue;
+        for (const problem of atLine) {
+          if (FALLBACK_BLOCK_RULES.has(problem.rule)) {
+            inlineProblems.push(problem);
+            matchedLines.add(ln);
+          }
+        }
+      }
+    }
+    blockLines(block, `${node.id}:${index}`, frames, into, inlineProblems);
     previous = block;
   }
   return { lines: into.lines, stops: into.stops };
+}
+
+function nodeProblems(
+  node: Exclude<PageNode, MarkdownNode>,
+  context: ViewContext,
+  problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
+): readonly PageCheckProblem[] {
+  const atLine = problemsByLine.get(node.line);
+  if (atLine === undefined || atLine.length === 0) return [];
+  const planSelfReports = node.name === "plan" && context.data.project !== undefined;
+  return atLine.filter((problem) => {
+    if (FALLBACK_BLOCK_RULES.has(problem.rule)) return false;
+    if (
+      planSelfReports &&
+      (problem.rule === "missing-attribute" || problem.rule === "unknown-plan")
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
 
 function nodeLaid(
@@ -456,16 +602,24 @@ function nodeLaid(
   views: BlockViews,
   hooks: MarkdownStops,
   code: CodeColours | undefined,
+  problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
-  if (node.kind === "markdown") return markdownLaid(node, context, hooks, code);
+  if (node.kind === "markdown") return markdownLaid(node, context, hooks, code, problemsByLine);
   const view = views[node.name];
-  if (view !== undefined) return view.layout(node, context);
-  if (node.kind === "container") return context.nodes(node.children, context.width);
-  const source = context.sourceLine(node.line);
-  return {
-    lines: wrapChars(source, MUTED, context.width, undefined).map((runs) => ({ runs })),
-    stops: [],
-  };
+  let laid: Laid;
+  if (view !== undefined) laid = view.layout(node, context);
+  else if (node.kind === "container") laid = context.nodes(node.children, context.width);
+  else {
+    const source = context.sourceLine(node.line);
+    laid = {
+      lines: wrapChars(source, MUTED, context.width, undefined).map((runs) => ({ runs })),
+      stops: [],
+    };
+  }
+  const inline = nodeProblems(node, context, problemsByLine);
+  if (inline.length === 0) return laid;
+  const warn: Laid = { lines: warningLines(inline, context.width, context.icons), stops: [] };
+  return stacked([warn, laid]);
 }
 
 /** Nodes one below the other with a blank line between each two that draw something. */
@@ -475,11 +629,12 @@ function nodesLaid(
   views: BlockViews,
   hooks: MarkdownStops,
   code: CodeColours | undefined,
+  problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
   const lines: PageLine[] = [];
   const stops: Stop[] = [];
   for (const node of nodes) {
-    const laid = nodeLaid(node, context, views, hooks, code);
+    const laid = nodeLaid(node, context, views, hooks, code, problemsByLine);
     if (laid.lines.length === 0) continue;
     if (lines.length > 0) lines.push({ runs: [] });
     const at = lines.length;
@@ -497,6 +652,8 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
   const state = options.state ?? NO_STATE;
   const data = options.data ?? {};
   const sourceLine = (line: number) => sanitize(options.sourceLine?.(line) ?? "");
+  const problems = options.problems ?? [...page.problems, ...checkBlocks(page)];
+  const problemsByLine = indexBlockProblems(problems);
   const contextAt = (at: number): ViewContext => ({
     width: at,
     icons: options.icons,
@@ -504,8 +661,18 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     data,
     readOnly: options.readOnly === true,
     nodes: (nodes, nodesWidth) =>
-      nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), views, hooks, options.code),
+      nodesLaid(
+        nodes,
+        contextAt(Math.max(1, nodesWidth)),
+        views,
+        hooks,
+        options.code,
+        problemsByLine,
+      ),
     sourceLine,
   });
-  return { width, ...nodesLaid(page.nodes, contextAt(width), views, hooks, options.code) };
+  return {
+    width,
+    ...nodesLaid(page.nodes, contextAt(width), views, hooks, options.code, problemsByLine),
+  };
 }

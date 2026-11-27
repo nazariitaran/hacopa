@@ -15,11 +15,11 @@ afterEach(closeHandles);
 
 const LONG = Array.from({ length: 60 }, (_, n) => `- Item ${n + 1}`).join("\n");
 
-/** The rows of the reader beside the tree: what is right of the tree's border. */
+/** The rows of the reader beside the tree: what is right of the tree's border and left padding. */
 function readerRows(frame: string): string[] {
   return lines(frame)
     .filter((line) => line.includes("││"))
-    .map((line) => line.slice(line.indexOf("││") + 2).replace(/[│ ]+$/, ""));
+    .map((line) => line.slice(line.indexOf("││") + 3).replace(/[│ ]+$/, ""));
 }
 
 /** A `::progress`, the test's own, that counts the project's pages from the reader's data. */
@@ -52,21 +52,17 @@ describe("the reader on the Docs page", () => {
     else views.progress = progress;
   });
 
-  test("draws the selected page from its markdown, under its name", async () => {
+  test("draws the selected page from its markdown, with its name in the border", async () => {
     const loaded = await docsProject({
       pages: [{ name: "Guide", body: "# Setting up\n\nRun **this** first.\n\n- one\n- two" }],
     });
     const { setup } = await mountDocs(mount, loaded);
-    const rows = readerRows(setup.captureCharFrame());
-    expect(rows.slice(0, 7)).toEqual([
-      "Guide",
-      "Setting up",
-      "",
-      "Run this first.",
-      "",
-      "• one",
-      "• two",
-    ]);
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("┌─Guide");
+    const rows = readerRows(frame);
+    expect(rows[0]).toBe("Setting up");
+    expect(rows[1]).toMatch(/^─+$/);
+    expect(rows.slice(2, 7)).toEqual(["", "Run this first.", "", "• one", "• two"]);
   });
 
   test("scroll, cover the reader with another page, come back: the same lines are on screen", async () => {
@@ -75,7 +71,7 @@ describe("the reader on the Docs page", () => {
     await tab();
     for (let n = 0; n < 7; n++) await arrow("down");
     const scrolled = setup.captureCharFrame();
-    expect(readerRows(scrolled)[1]).toBe("• Item 8");
+    expect(readerRows(scrolled)[0]).toBe("• Item 8");
     await step(setup, () => app.actions.pushScreen("settings"));
     expect(setup.captureCharFrame()).not.toContain("Item 8");
     await step(setup, () => app.actions.popScreen());
@@ -125,10 +121,11 @@ describe("the reader on the Docs page", () => {
     const body = "::progress\n\n- [ ] Ship it\n- plain item";
     const loaded = await docsProject({ pages: [{ name: "A tasks", body }, { name: "B other" }] });
     const { app, setup, tab, enter } = await mountDocs(mount, loaded);
-    expect(readerRows(setup.captureCharFrame()).slice(1, 5)).toEqual([
+    expect(readerRows(setup.captureCharFrame()).slice(0, 5)).toEqual([
       "2 pages here",
       "",
       "□ Ship it",
+      "",
       "• plain item",
     ]);
     await tab();
@@ -142,7 +139,7 @@ describe("the reader on the Docs page", () => {
     );
     const shown = (await cliJson(loaded, ["page", "show", "A tasks"])) as { body: string };
     expect(shown.body).toBe("::progress\n\n- [x] Ship it\n- plain item");
-    expect(readerRows(setup.captureCharFrame())[3]).toBe("▣ Ship it");
+    expect(readerRows(setup.captureCharFrame())[2]).toBe("▣ Ship it");
   });
 
   test("the doc screen draws the page in the reader", async () => {
@@ -153,9 +150,9 @@ describe("the reader on the Docs page", () => {
     await enter();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
     const frame = setup.captureCharFrame();
-    expect(frame).toContain("│Guide ");
-    expect(frame).toContain("│Setting up ");
-    expect(frame).toContain("││ quoted ");
+    expect(frame).toContain("┌─Guide");
+    expect(frame).toContain("│ Setting up ");
+    expect(frame).toContain("│ │ quoted ");
     expect(frame).not.toContain("# Setting up");
   });
 

@@ -97,6 +97,7 @@ describe("opening the editor", () => {
       "doc-editor",
     ]);
     expect(lineWith(frame, "Setup")).toBeDefined();
+    expect(lineWith(frame, "Line one")).toContain("│ Line one");
     expect(editor.text()).toBe("Line one\nLine two");
     expect(footerOf(frame)).toBe("ctrl+s Save  esc Close  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste");
     await editor.pressEscape();

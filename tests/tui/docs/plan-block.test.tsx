@@ -43,7 +43,7 @@ function planProject(
   });
 }
 
-async function docsOn(loaded: LoadedApp, name: string, size = { width: 120, height: 30 }) {
+async function docsOn(loaded: LoadedApp, name: string, size = { width: 122, height: 30 }) {
   const docs = await mountDocs(mount, loaded, size);
   const { app } = loaded;
   const page = pageNamed(app, name);
@@ -71,7 +71,7 @@ describe("the plan block in a page", () => {
 
   test("a reader too narrow for the normal cards draws the compact ones", async () => {
     const loaded = await planProject(DIAMOND, [{ name: "Roadmap", body: "::plan name=Launch" }]);
-    const { frame } = await docsOn(loaded, "Roadmap", { width: 120, height: 30 });
+    const { frame } = await docsOn(loaded, "Roadmap", { width: 122, height: 30 });
     expect(lineWith(frame, "▌ ✓ #1 Root")).toContain("▶▌ ◐ #2 Upper");
     expect(lineWith(frame, "▌ ○ #3 Lower")).toBeDefined();
     expect(frame).not.toContain("· done");
@@ -105,7 +105,7 @@ describe("the plan block in a page", () => {
     const loaded = await planProject(DIAMOND, [
       { name: "Roadmap", body: `${intro}\n\n::plan name=Launch\n\nAfter the plan.` },
     ]);
-    const docs = await docsOn(loaded, "Roadmap", { width: 120, height: 24 });
+    const docs = await docsOn(loaded, "Roadmap", { width: 122, height: 24 });
     const { app } = loaded;
     // Into the reader, then scroll the plan into sight and walk to its stop.
     await docs.tab();
@@ -146,9 +146,12 @@ describe("the plan block in a page", () => {
       { name: "Broken", body: "::plan name=Ghost\n\n::plan Launch" },
     ]);
     const { frame, tab, enter } = await docsOn(loaded, "Broken");
-    expect(lineWith(frame, "Broken")).toContain("▲ 2 problems");
-    expect(lineWith(frame, 'plan "Ghost" does not exist')).toContain("▲");
-    expect(lineWith(frame, '"plan" needs name=<plan>')).toContain("▲");
+    expect(lineWith(frame, "┌─Broken")).toBeDefined();
+    expect(frame).toContain("▲ 2 problems");
+    expect(frame).toContain("line 1:");
+    expect(frame).toContain("line 3:");
+    expect(frame).toContain('▲ plan "Ghost" does not exist');
+    expect(frame).toContain('▲ "plan" needs name=<plan>');
     // Neither is a stop.
     await tab();
     await enter();

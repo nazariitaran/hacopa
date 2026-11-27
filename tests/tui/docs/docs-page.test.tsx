@@ -78,7 +78,7 @@ describe("the Docs page at start", () => {
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
     expect(cursorRow(frame)).toContain("Inner");
-    expect(frame).toContain("││Inner ");
+    expect(lineWith(frame, "┌─Pages")).toContain("┌─Inner");
     expect(frame).toContain("Deep inside");
     await app.getState().project?.handle.close();
   });
@@ -263,7 +263,7 @@ describe("the tree's commands", () => {
       () => app.getState().project?.pages.some((p) => p.name === "Core") === true,
     );
     expect(selectedDoc(app)).toEqual({ kind: "page", id: inner.id });
-    expect(renamed).toContain("││Core ");
+    expect(lineWith(renamed, "┌─Pages")).toContain("┌─Core");
     await expectCliAgrees(loaded);
 
     await arrow("up");
@@ -377,11 +377,11 @@ describe("the tree's commands", () => {
     const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });
     const { tab, arrow, app, setup } = await mountDocs(mount, loaded, { height: 16 });
     const long = { kind: "page" as const, id: pageNamed(app, "Long").id };
-    expect(setup.captureCharFrame()).toContain("││line 1 ");
+    expect(setup.captureCharFrame()).toContain("││ line 1 ");
     await tab();
     const scrolled = await arrow("down");
-    expect(scrolled).not.toContain("││line 1 ");
-    expect(scrolled).toContain("││line 2 ");
+    expect(scrolled).not.toContain("││ line 1 ");
+    expect(scrolled).toContain("││ line 2 ");
     expect(selectedDoc(app)).toEqual(long);
     await tab();
     await arrow("down");
@@ -435,7 +435,7 @@ describe("outside changes", () => {
     );
     const frame = await refresh();
     expect(frame).toContain("≡ a red name!");
-    expect(frame).toContain("││a red name! ");
+    expect(lineWith(frame, "┌─Pages")).toContain("┌─a red name!");
     expect(frame).toContain("red and copied");
     expect(frame).not.toContain("\x1b");
     expect(frame).not.toContain("52;c");
@@ -456,7 +456,7 @@ describe("the narrow layout", () => {
     expect(await tab()).toBe(frame);
     const opened = await enter();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
-    expect(opened).toContain("│Inner ");
+    expect(opened).toContain("┌─Inner");
     expect(opened).toContain("Deep inside");
     await pressEscape();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
@@ -581,8 +581,8 @@ describe("focus and enter", () => {
     const { enter, arrow } = await mountDocs(mount, loaded, { height: 16 });
     await enter();
     const scrolled = await arrow("down");
-    expect(scrolled).toContain("││line 2 ");
-    expect(scrolled).not.toContain("││line 1 ");
+    expect(scrolled).toContain("││ line 2 ");
+    expect(scrolled).not.toContain("││ line 1 ");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Long").id });
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
   });
@@ -603,14 +603,25 @@ describe("the layout", () => {
   for (const [width, tree] of [
     [80, 26],
     [120, 30],
+    [160, 44],
   ] as const) {
-    test(`at ${width} columns the tree is ${tree} cells wide, at most a third of the page`, async () => {
+    test(`at ${width} columns the tree is ${tree} cells wide`, async () => {
       const loaded = await docsProject(GUIDES);
       const { setup } = await mountDocs(mount, loaded, { width });
       const top = lineWith(setup.captureCharFrame(), "┌─Pages");
       expect(/┌─Pages─*┐/.exec(top)?.[0]).toHaveLength(tree);
     });
   }
+
+  test("at 160 columns typical page names and thread counts fit without truncation", async () => {
+    const loaded = await docsProject({
+      pages: [{ name: "Notes for implementation", body: "Alpha beta." }],
+    });
+    const { setup } = await mountDocs(mount, loaded, { width: 160, height: 24 });
+    const row = lineWith(setup.captureCharFrame(), "≡ Notes for implementation");
+    expect(row).toContain("≡ Notes for implementation");
+    expect(row).not.toContain("…");
+  });
 });
 
 describe("moving into a closed folder", () => {

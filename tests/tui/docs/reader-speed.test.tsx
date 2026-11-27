@@ -102,7 +102,7 @@ test("the 1 MB page shows from the tree, scrolls and resizes within budget", asy
     await setup.renderOnce();
     resizes.push(performance.now() - started);
   }
-  expect(setup.captureCharFrame()).toContain("││B big");
+  expect(setup.captureCharFrame()).toContain("┌─B big");
 
   report("show the 1 MB page from the tree", shows);
   report("scroll the 1 MB page by a line", lines);
@@ -138,7 +138,7 @@ test("moving the tree's cursor to another 10 KB page draws it within budget", as
     await setup.renderOnce();
     moves.push(performance.now() - started);
     const frame = setup.captureCharFrame();
-    expect(frame).toContain(`││${next.name} `);
+    expect(frame).toContain(`┌─${next.name}`);
     expect(frame).toContain(FIRST_LINE);
   }
   report("tree cursor to another 10 KB page", moves);

@@ -9,6 +9,7 @@ import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer, useTerminalDimensions } from "@opentui/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
+import { checkPage, type PageCheckProblem } from "../../../core/markdown/page-check.ts";
 import { type ParsedPage, parsePage } from "../../../core/markdown/segments.ts";
 import { notifyAvailability } from "../../commands/availability.ts";
 import { useCommandLayer } from "../../commands/layers.tsx";
@@ -30,18 +31,16 @@ import {
 import type { BlockViews, MarkdownStops, ReaderData } from "./runs.ts";
 
 export interface ReaderProps extends FocusProps {
-  /** The page's name, on the line above it (or in the border when `borderTitle` is true). */
+  /** The page's name, drawn in the pane's border title. */
   readonly title: string;
-  /** Draw `title` as the box's border title instead of an inner heading line. */
-  readonly borderTitle?: boolean;
   /** Minimum height of the reader box, in terminal rows. */
   readonly minHeight?: number;
   /** The page's source: null for an empty page, undefined while it has not been read. */
   readonly body: string | null | undefined;
   /** Shown for an empty page. */
   readonly empty?: string;
-  /** How many problems the page has, for the line above it; the parser's unless given. */
-  readonly problems?: (page: ParsedPage) => number;
+  /** Problems the page has, listed with their lines above the page; `checkPage()` unless given. */
+  readonly problems?: (page: ParsedPage) => readonly PageCheckProblem[];
   /** `BLOCK_VIEWS` unless given. */
   readonly views?: BlockViews;
   /** `MARKDOWN_STOPS` unless given. */
@@ -71,10 +70,19 @@ export interface ReaderProps extends FocusProps {
 
 export const EMPTY_PAGE = "This page is empty";
 
-const parserProblems = (page: ParsedPage): number => page.problems.length;
+/** Most individual problem lines shown in the header before collapsing the rest. */
+const MAX_SHOWN_PROBLEMS = 3;
 
-function problemText(count: number, icon: string): string {
+const defaultProblems = (page: ParsedPage): readonly PageCheckProblem[] => checkPage(page);
+
+function problemSummary(count: number, icon: string): string {
   return `${icon} ${count} ${count === 1 ? "problem" : "problems"}`;
+}
+
+function uniqueProblemLines(problems: readonly PageCheckProblem[]): string {
+  const seen = new Set<number>();
+  for (const problem of problems) seen.add(problem.line);
+  return [...seen].sort((a, b) => a - b).join(", ");
 }
 
 function combineMatchers(a: ReactiveMatcher, b: ReactiveMatcher | undefined): ReactiveMatcher {
@@ -135,11 +143,25 @@ export function Reader(props: ReaderProps) {
   const viewport = useRef<BoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);
   const pointerDown = useRef<PointerDown | null>(null);
+  const boxHeightRef = useRef<number | undefined>(undefined);
+  const [boxHeight, setBoxHeight] = useState<number | undefined>(undefined);
+  const problemCountRef = useRef(0);
   const latest = useLatest(props);
 
   const page = useMemo(() => parsePage(body ?? ""), [body]);
-  const countProblems = props.problems ?? parserProblems;
-  const count = useMemo(() => countProblems(page), [countProblems, page]);
+  const findProblems = props.problems ?? defaultProblems;
+  const problemList = useMemo(() => {
+    const found = findProblems(page);
+    return found.length <= 1 ? found : [...found].sort((a, b) => a.line - b.line);
+  }, [findProblems, page]);
+  const problemCount = problemList.length;
+  problemCountRef.current = problemCount;
+  useLayoutEffect(() => {
+    const measured = boxHeightRef.current;
+    if (problemCount > 1 && measured !== undefined && measured !== boxHeight) {
+      setBoxHeight(measured);
+    }
+  }, [problemCount, boxHeight]);
   const input: ReaderInput = {
     page,
     source: body ?? "",
@@ -150,6 +172,7 @@ export function Reader(props: ReaderProps) {
     markdownStops: props.markdownStops,
     data: props.data,
     readOnly: props.readOnly,
+    problems: problemList,
     focused,
     entry: props.entry,
     reading: body === undefined,
@@ -266,6 +289,12 @@ export function Reader(props: ReaderProps) {
   useCommandLayer(READER_LAYER, layer);
   useCommandLayer(READER_SELECT_LAYER, { target, active: selectActive });
 
+  const onBoxSize = useCallback(function (this: BoxRenderable) {
+    if (this.height <= 0) return;
+    boxHeightRef.current = this.height;
+    if (problemCountRef.current <= 1) return;
+    setBoxHeight((was) => (was === this.height ? was : this.height));
+  }, []);
   const onSize = useCallback(
     function (this: BoxRenderable) {
       model.setHeight(this.height);
@@ -331,12 +360,17 @@ export function Reader(props: ReaderProps) {
   for (let slot = 0; slot < screenHeight; slot++) {
     slots.push(<kit-page-line key={slot} model={model} slot={slot} height={1} flexShrink={0} />);
   }
-  const problems = count > 0 ? problemText(count, icons.warning) : "";
-  const borderHeading = props.borderTitle
-    ? count > 0
-      ? `${title}  ${problems}`
-      : title
-    : undefined;
+  const compactProblems = boxHeight !== undefined && boxHeight < 8;
+  const shownProblems = (() => {
+    const seen = new Map<string, number>();
+    return problemList.slice(0, MAX_SHOWN_PROBLEMS).map((problem) => {
+      const base = `${problem.line}:${problem.rule}:${problem.message}`;
+      const count = (seen.get(base) ?? 0) + 1;
+      seen.set(base, count);
+      return { problem, key: `${base}#${count}` };
+    });
+  })();
+  const extraProblems = Math.max(0, problemCount - shownProblems.length);
 
   return (
     <kit-box
@@ -344,42 +378,56 @@ export function Reader(props: ReaderProps) {
       focusable
       focused={focused}
       border
-      {...(borderHeading === undefined
-        ? {}
-        : {
-            fittedTitle: borderHeading,
-            titleColor: focused ? colours.focus : colours.accent,
-          })}
+      fittedTitle={title}
+      titleColor={focused ? colours.focus : colours.accent}
       borderColor={focused ? colours.focus : colours.border}
       focusedBorderColor={colours.focus}
       flexDirection="column"
       flexGrow={1}
       flexBasis={0}
       {...(props.minHeight === undefined ? {} : { minHeight: props.minHeight })}
+      onSizeChange={onBoxSize}
       onMouseDown={onMouseDown}
       onMouseDrag={onMouseDrag}
       onMouseUp={onMouseUp}
       onMouseScroll={onWheel}
     >
-      {props.borderTitle !== true && (
-        <box flexDirection="row" height={1} flexShrink={0} gap={2}>
-          <Line grow bold fg={focused ? colours.focus : colours.accent}>
-            {title}
-          </Line>
-          {count > 0 && (
-            <Line width={Bun.stringWidth(problems)} shrink fg={colours.warning}>
-              {problems}
+      {problemCount > 0 && (
+        <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingRight={1}>
+          {problemCount === 1 ? (
+            <Line fg={colours.warning}>
+              {`${problemSummary(1, icons.warning)} · line ${problemList[0]?.line ?? 1}: ${problemList[0]?.message ?? ""}`}
             </Line>
+          ) : compactProblems ? (
+            <Line fg={colours.warning}>
+              {`${problemSummary(problemCount, icons.warning)} (lines ${uniqueProblemLines(problemList)})`}
+            </Line>
+          ) : (
+            <>
+              <Line bold fg={colours.warning}>
+                {problemSummary(problemCount, icons.warning)}
+              </Line>
+              {shownProblems.map(({ problem, key }) => (
+                <Line
+                  key={key}
+                  fg={colours.warning}
+                >{`  line ${problem.line}: ${problem.message}`}</Line>
+              ))}
+              {extraProblems > 0 && (
+                <Line fg={colours.mutedText}>{`  and ${extraProblems} more`}</Line>
+              )}
+            </>
           )}
         </box>
       )}
-      <box flexDirection="row" flexGrow={1} flexBasis={0}>
+      <box flexDirection="row" flexGrow={1} flexBasis={0} paddingLeft={1}>
         <box
           ref={viewport}
           flexDirection="column"
           flexGrow={1}
           flexBasis={0}
           minWidth={0}
+          marginRight={1}
           overflow="hidden"
           onSizeChange={onSize}
         >

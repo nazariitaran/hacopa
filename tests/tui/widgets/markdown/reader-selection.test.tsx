@@ -27,12 +27,12 @@ import { cellColours, inKit, lines, rowOf } from "../helpers.tsx";
 const mount = mountPerTest();
 
 const SIZE = { width: 40, height: 12, ...rendererColours(DARK_LOOK) };
-const VIEWPORT = SIZE.height - 3;
+const VIEWPORT = SIZE.height - 2;
 
 function shownRows(frame: string): string[] {
   return lines(frame)
-    .slice(2, 2 + VIEWPORT)
-    .map((line) => line.slice(1, -2).trimEnd());
+    .slice(1, 1 + VIEWPORT)
+    .map((line) => line.slice(2, -3).trimEnd());
 }
 
 /** Builds a PageThread anchored to the first occurrence of `quote` in `body`. */
@@ -609,7 +609,7 @@ describe("keyboard select mode", () => {
     const commented: (readonly PageThreadAnchor[])[] = [];
     const { press } = await mountReader(
       { body, onComment: (anchors) => commented.push(anchors) },
-      { width: 16, height: 10 },
+      { width: 18, height: 10 },
     );
 
     await press("v");

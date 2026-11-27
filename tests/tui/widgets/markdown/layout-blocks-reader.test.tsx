@@ -9,10 +9,10 @@ import { cellColours, columnOf, inKit, lines, lineWith, rowOf } from "../helpers
 const mount = mountPerTest();
 
 const SIZE = { width: 40, height: 16, ...rendererColours(DARK_LOOK) };
-/** The tab row's rule: the width less the border and the scrollbar's column. */
-const RULE = "─".repeat(SIZE.width - 3);
-/** The border's two rows and the line above the page. */
-const VIEWPORT = SIZE.height - 3;
+/** The tab row's rule: the width less the borders, side padding and the scrollbar's column. */
+const RULE = "─".repeat(SIZE.width - 5);
+/** The border's two rows. */
+const VIEWPORT = SIZE.height - 2;
 
 type Props = Partial<ReaderProps> & { readonly body: ReaderProps["body"] };
 
@@ -31,11 +31,11 @@ async function mountReader(props: Props, size = SIZE) {
   return { setup, press, click };
 }
 
-/** The text inside the reader's border on each row of the viewport. */
+/** The text inside the reader's padded viewport on each row. */
 function shownRows(frame: string, viewport = VIEWPORT): string[] {
   return lines(frame)
-    .slice(2, 2 + viewport)
-    .map((line) => line.slice(1, -2).trimEnd())
+    .slice(1, 1 + viewport)
+    .map((line) => line.slice(2, -3).trimEnd())
     .filter((line, index, all) => line !== "" || all.slice(index).some((rest) => rest !== ""));
 }
 
@@ -214,15 +214,16 @@ describe("read-only", () => {
 });
 
 describe("nesting", () => {
-  test("32 nested blocks draw, and a 33rd shows as text", async () => {
+  test("32 nested blocks draw, and a 33rd shows as text with warnings", async () => {
     const opens = Array.from({ length: 33 }, (_, n) => `::: details L${n + 1} open=yes`);
     const body = [...opens, "deepest", ...opens.map(() => ":::")].join("\n");
-    const size = { ...SIZE, width: 100, height: 40 };
+    const size = { ...SIZE, width: 100, height: 46 };
     const { setup } = await mountReader({ body }, size);
-    const rows = shownRows(setup.captureCharFrame(), size.height - 3);
-    expect(rows[0]).toBe("▾ L1");
-    expect(rows[31]).toBe(`${"  ".repeat(31)}▾ L32`);
-    expect(rows[32]).toBe(`${"  ".repeat(32)}::: details L33 open=yes deepest`);
-    expect(lineWith(setup.captureCharFrame(), "A page")).toContain("▲ 2 problems");
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("▲ 2 problems");
+    expect(frame).toContain("line 33:");
+    expect(frame).toContain("▾ L1");
+    expect(frame).toContain(`${"  ".repeat(31)}▾ L32`);
+    expect(frame).toContain(`${"  ".repeat(32)}::: details L33`);
   });
 });

@@ -497,14 +497,14 @@ describe("the description as markdown", () => {
     ]);
     const { app } = loaded;
     const { frame, setup, pressTab, enter, pressEscape } = await openDetail(loaded, 2);
-    const shown = rowsBetween(frame, "│Plan ", "See setup");
+    const shown = rowsBetween(frame, "│ Plan ", "See setup");
     expect(shown.join("\n")).toContain("const a = 1;");
     expect(lineWith(frame, "See setup")).toContain("See setup and #1 Fix the login.");
     expect(cellOf(setup, "setup and")?.fg).toBe(app.getState().theme.colours.accent);
 
     await step(setup, () => app.actions.pushDoc(pageNamed(app, "Same").id));
     const page = await until(setup, () => setup.captureCharFrame().includes("See setup"));
-    expect(rowsBetween(page, "│Plan ", "See setup")).toEqual(shown);
+    expect(rowsBetween(page, "│ Plan ", "See setup")).toEqual(shown);
     await pressEscape();
     expect(topTicket(loaded)).toBe(2);
 
@@ -544,14 +544,16 @@ describe("the description as markdown", () => {
     expect(loaded.app.getState().project?.tickets[1]?.description).toBe(description);
   });
 
-  test("a description with problems draws, and the detail says how many", async () => {
+  test("a description with problems draws, and the detail lists them with lines", async () => {
     const loaded = await described(
       "::: callout tone=loud\nFirst body\n:::\n\n::: callout tone=quiet\nSecond body\n:::",
     );
     const { frame } = await openDetail(loaded, 2);
     expect(frame).toContain("First body");
     expect(frame).toContain("Second body");
-    expect(lineWith(frame, "Description")).toContain("▲ 2 problems");
+    expect(frame).toContain("▲ 2 problems");
+    expect(frame).toContain("line 1:");
+    expect(frame).toContain("line 5:");
   });
 
   test("a link inside a closed expander is no focus stop until the expander opens", async () => {
@@ -588,16 +590,16 @@ describe("the description as markdown", () => {
     await pressTab();
     expect(cellOf(setup, "#1 Base then")?.bg).toBe(selection);
     await pressTab();
-    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    expect(cellOf(setup, "#9 unknown ticket")?.bg).toBe(selection);
     await pressTab();
     // The list has focus: enter opens the dependency, and the description shows no stop.
-    expect(cellOf(setup, "#9")?.bg).not.toBe(selection);
+    expect(cellOf(setup, "#9 unknown ticket")?.bg).not.toBe(selection);
     await pressTab();
     expect(cellOf(setup, "#1 Base then")?.bg).toBe(selection);
     await step(setup, () => setup.mockInput.pressTab({ shift: true }));
     await arrow("down");
     await step(setup, () => setup.mockInput.pressTab({ shift: true }));
-    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    expect(cellOf(setup, "#9 unknown ticket")?.bg).toBe(selection);
     await pressTab();
     await enter();
     expect(topTicket(loaded)).toBe(1);
@@ -611,7 +613,7 @@ describe("the description as markdown", () => {
     const { app } = loaded;
     const { setup, pressTab, pressEscape } = await openDetail(loaded, 2);
     await pressTab();
-    expect(cellOf(setup, "#9")?.bg).toBe(app.getState().theme.colours.selection);
+    expect(cellOf(setup, "#9 unknown ticket")?.bg).toBe(app.getState().theme.colours.selection);
     // Past the last stop to the list, then enter at once: the dependency opens.
     await step(setup, () => {
       setup.mockInput.pressTab();
@@ -636,7 +638,7 @@ describe("the description as markdown", () => {
     const selection = app.getState().theme.colours.selection;
     await pressTab();
     await pressTab();
-    expect(cellOf(setup, "#9")?.bg).toBe(selection);
+    expect(cellOf(setup, "#9 unknown ticket")?.bg).toBe(selection);
     const screens = app.getState().screens;
     await pressTab();
     expect(app.getState().screens).toBe(screens);

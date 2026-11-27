@@ -144,7 +144,7 @@ describe("page links", () => {
     await enter();
     const frame = await tab();
     const row = rowOf(frame, "Inside Setup");
-    const column = columnOf(lines(frame)[row] ?? "", "Setup");
+    const column = columnOf(lines(frame)[row] ?? "", "Inside Setup") + "Inside ".length;
     expect(cellColours(setup.captureSpans(), row)[column]?.bg).toBe(selection);
   });
 
@@ -242,7 +242,7 @@ describe("ticket links", () => {
     if (ticket === undefined) throw new Error("no ticket");
     const colour = DARK.colours[STATUS_TOKENS[ticket.category]];
     expect(cellOf(setup, "Fix the login")?.fg).toBe(colour);
-    expect(cellOf(setup, "#7")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "#7 unknown ticket")?.fg).toBe(DARK.colours.error);
     await cliJson(loaded, ["ticket", "update", "1", "--title", "Login works"]);
     const frame = await refresh();
     expect(frame).toContain("Work on #1 Login works and #7 unknown ticket");

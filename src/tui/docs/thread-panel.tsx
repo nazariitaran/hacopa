@@ -96,7 +96,7 @@ export function ThreadPanel(props: ThreadPanelProps) {
   const [viewportWidth, setViewportWidth] = useState<number | undefined>(undefined);
   const viewportHeightRef = useRef<number | undefined>(undefined);
 
-  const effectiveWidth = viewportWidth ?? Math.max(16, Math.floor(screenWidth / 3) - 3);
+  const effectiveWidth = viewportWidth ?? Math.max(16, Math.floor(screenWidth / 3) - 5);
   const bodyWidth = Math.max(10, effectiveWidth - 2);
 
   const rows = useMemo<readonly PanelRow[]>(() => {
@@ -266,6 +266,8 @@ export function ThreadPanel(props: ThreadPanelProps) {
       flexDirection="column"
       flexGrow={1}
       flexBasis={0}
+      paddingLeft={1}
+      paddingRight={1}
       minHeight={0}
       minWidth={0}
       onMouseDown={() => {
@@ -316,6 +318,7 @@ export function ThreadPanel(props: ThreadPanelProps) {
             flexGrow={1}
             flexBasis={0}
             minWidth={0}
+            marginRight={1}
             overflow="hidden"
             onSizeChange={onSize}
           >

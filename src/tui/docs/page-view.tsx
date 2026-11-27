@@ -177,10 +177,7 @@ export function PageView(
     () => pageCheckProject({ statuses, milestones, plans, pages, tickets }),
     [statuses, milestones, plans, pages, tickets],
   );
-  const countProblems = useCallback(
-    (parsed: ParsedPage) => problemsOf(parsed, check).length,
-    [check],
-  );
+  const findProblems = useCallback((parsed: ParsedPage) => problemsOf(parsed, check), [check]);
 
   const activateAndReveal = useCallback(
     (threadId: number) => {
@@ -410,7 +407,7 @@ export function PageView(
           key={page.id}
           title={page.name}
           body={body === undefined ? undefined : body.body}
-          problems={countProblems}
+          problems={findProblems}
           data={data}
           threads={sortedThreads}
           activeThreadId={activeThread?.id ?? null}

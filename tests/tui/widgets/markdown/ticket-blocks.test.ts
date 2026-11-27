@@ -262,16 +262,19 @@ describe("::ticket-table", () => {
     // sort=<col> still sorts even when that column is omitted from columns=.
     expect(idsOf("::ticket-table columns=id,title sort=status")).toEqual([1, 3, 2]);
 
-    // Invalid attributes fall back gracefully (default columns, rank order, no limit).
+    // Invalid attributes fall back gracefully (default columns, rank order, no limit) and carry inline warnings.
     const fallback = textLines("::ticket-table columns=nope sort=rank desc=maybe limit=0", 80, {
       data: dataFor(timed),
     });
-    expect(fallback.lines[0]).toContain("#");
-    expect(fallback.lines[0]).toContain("Title");
-    expect(fallback.lines[0]).toContain("Updated");
-    expect(fallback.lines.slice(2).map((line) => Number(line.trim().split(/\s+/)[0]))).toEqual([
-      1, 2, 3,
-    ]);
+    const headerRow = fallback.lines.findIndex((line) => line.includes("Title"));
+    expect(headerRow).toBeGreaterThan(0);
+    expect(fallback.lines[0]).toStartWith("▲ ");
+    expect(fallback.lines[headerRow]).toContain("#");
+    expect(fallback.lines[headerRow]).toContain("Title");
+    expect(fallback.lines[headerRow]).toContain("Updated");
+    expect(
+      fallback.lines.slice(headerRow + 2).map((line) => Number(line.trim().split(/\s+/)[0])),
+    ).toEqual([1, 2, 3]);
   });
 
   test("strips escape sequences from title, status, tags and assignee", () => {

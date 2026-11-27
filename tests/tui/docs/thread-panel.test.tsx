@@ -97,7 +97,9 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(frame).toContain('"Alpha"');
     expect(frame).toContain("Ada");
     expect(frame).toContain("Check rx][qe ok");
-    expect(lineWith(frame, "Spec")).toContain("(1)");
+    expect(lineWith(frame, "≡ Spec")).toContain("1 thread");
+    // Thread pane has side padding inside its left border.
+    expect(lineWith(frame, "Open")).toContain("│ Open ");
 
     // Highlight is drawn in commentActive colour for the active thread
     const colours = loaded.app.getState().theme.colours;
@@ -186,7 +188,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     const { setup, tab, press } = await mountDocs(mount, loaded, { width: 120, height: 28 });
     const colours = loaded.app.getState().theme.colours;
 
-    expect(lineWith(setup.captureCharFrame(), "Guide")).toContain("(1)");
+    expect(lineWith(setup.captureCharFrame(), "≡ Guide")).toContain("1 thread");
     await tab();
     await press("]");
     expect(setup.captureCharFrame()).toContain("Open");
@@ -199,7 +201,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
       () => loaded.app.getState().project?.pageThreads.get(pageId)?.[0]?.resolved === true,
     );
     expect(frame).toContain("Resolved");
-    expect(lineWith(frame, "Guide")).not.toContain("(1)");
+    expect(lineWith(frame, "≡ Guide")).not.toContain("1 thread");
     // Resolved thread highlight is removed from the reader
     expect(cellOf(setup, "Target phrase")?.bg).not.toBe(colours.commentActive);
     expect(cellOf(setup, "Target phrase")?.bg).not.toBe(colours.commentHighlight);
@@ -211,7 +213,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
       () => loaded.app.getState().project?.pageThreads.get(pageId)?.[0]?.resolved === false,
     );
     expect(frame).toContain("Open");
-    expect(lineWith(frame, "Guide")).toContain("(1)");
+    expect(lineWith(frame, "≡ Guide")).toContain("1 thread");
     expect(cellOf(setup, "Target phrase")?.bg).toBe(colours.commentActive);
   });
 
@@ -251,7 +253,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
       () => (loaded.app.getState().project?.pageThreads.get(pageId)?.length ?? -1) === 0,
     );
     expect(frame).not.toContain("Thread 1/1");
-    expect(lineWith(frame, "Clean")).not.toContain("(1)");
+    expect(lineWith(frame, "Clean")).not.toContain("1 thread");
 
     const fromCli = (await cliJson(loaded, [
       "comment",
@@ -481,32 +483,32 @@ describe("page thread panel and Docs tree open-thread counts", () => {
 
     // Open folders hide their count; pages show theirs; Top (0) shows none
     const icons = loaded.app.getState().icons;
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("(3)");
-    expect(lineWith(frame, `${icons.folder} Deep`)).not.toContain("(2)");
-    expect(lineWith(frame, `${icons.page} Intro`)).toContain("(1)");
-    expect(lineWith(frame, `${icons.page} Nested`)).toContain("(2)");
-    expect(lineWith(frame, `${icons.page} Top`)).not.toContain("(");
+    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
+    expect(lineWith(frame, `${icons.folder} Deep`)).not.toContain("2 threads");
+    expect(lineWith(frame, `${icons.page} Intro`)).toContain("1 thread");
+    expect(lineWith(frame, `${icons.page} Nested`)).toContain("2 threads");
+    expect(lineWith(frame, `${icons.page} Top`)).not.toContain("thread");
     expect(topId).toBeGreaterThan(0);
 
-    // Close Deep -> shows (2); Guides still open so no count on Guides
+    // Close Deep -> shows 2 threads; Guides still open so no count on Guides
     const deepFolder = loaded.app.getState().project?.folders.find((f) => f.name === "Deep");
     const guidesFolder = loaded.app.getState().project?.folders.find((f) => f.name === "Guides");
     if (deepFolder === undefined || guidesFolder === undefined) throw new Error("missing folders");
 
     await step(setup, () => loaded.app.actions.setFolderOpen(deepFolder.id, false));
     frame = setup.captureCharFrame();
-    expect(lineWith(frame, `${icons.folder} Deep`)).toContain("(2)");
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("(3)");
+    expect(lineWith(frame, `${icons.folder} Deep`)).toContain("2 threads");
+    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
 
-    // Close Guides -> shows recursive sum (3)
+    // Close Guides -> shows recursive sum 3 threads
     await step(setup, () => loaded.app.actions.setFolderOpen(guidesFolder.id, false));
     frame = setup.captureCharFrame();
-    expect(lineWith(frame, `${icons.folder} Guides`)).toContain("(3)");
+    expect(lineWith(frame, `${icons.folder} Guides`)).toContain("3 threads");
 
     // Reopen Guides via arrow right -> Guides hides count again
     await arrow("right");
     frame = setup.captureCharFrame();
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("(3)");
+    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
   });
 
   test("ctrl+r refresh picks up threads, replies, and resolves made outside via CLI, and respects read-only mode", async () => {
@@ -518,7 +520,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
       width: 120,
       height: 28,
     });
-    expect(lineWith(setup.captureCharFrame(), "Sync")).not.toContain("(");
+    expect(lineWith(setup.captureCharFrame(), "≡ Sync")).not.toContain("thread");
 
     // Create thread outside via CLI
     const createdRes = await cliComment(
@@ -531,7 +533,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
 
     // Refresh picks up thread and tree count
     let frame = await refresh();
-    expect(lineWith(frame, "Sync")).toContain("(1)");
+    expect(lineWith(frame, "≡ Sync")).toContain("1 thread");
     await tab();
     frame = await press("]");
     expect(frame).toContain("CLIUser");
@@ -551,7 +553,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(frame).toContain("Reviewer");
     expect(frame).toContain("Outside reply");
     expect(frame).toContain("Resolved");
-    expect(lineWith(frame, "Sync")).not.toContain("(1)");
+    expect(lineWith(frame, "≡ Sync")).not.toContain("1 thread");
 
     // Newer schema version puts state in read-only mode and refuses thread writes
     const db = new Database(projectDatabasePath(loaded.fixture.id, loaded.fixture.env));
@@ -774,7 +776,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(await loaded.app.actions.refresh()).toBe(true);
 
     const { setup, tab, press } = await mountDocs(mount, loaded, { width: 120, height: 28 });
-    expect(lineWith(setup.captureCharFrame(), "Stale")).toContain("(1)");
+    expect(lineWith(setup.captureCharFrame(), "≡ Stale")).toContain("1 thread");
     await tab();
     expect(await press("]")).toContain("Thread 1/1");
 
@@ -792,7 +794,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(loaded.app.getState().notice).toContain(`${thread.id}`);
     expect(loaded.app.getState().noticeKind).toBe("error");
     expect(frame).not.toContain("Thread 1/1");
-    expect(lineWith(frame, "Stale")).not.toContain("(1)");
+    expect(lineWith(frame, "≡ Stale")).not.toContain("1 thread");
   });
 
   test("x pressed twice before the first write lands resolves the thread once", async () => {

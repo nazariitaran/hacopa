@@ -16,6 +16,7 @@ import {
   spanRanges,
   wordSpan,
 } from "../../../core/markdown/caret.ts";
+import type { PageCheckProblem } from "../../../core/markdown/page-check.ts";
 import { type ParsedPage, type Segment, segmentsOf } from "../../../core/markdown/segments.ts";
 import type { CodeFiletype, SyntaxSpan } from "../../../core/syntax.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
@@ -52,6 +53,9 @@ import {
 
 /** Notice emitted when `c` is pressed on whitespace in keyboard select mode. */
 export const MOVE_ONTO_WORD_NOTICE = "move onto a word to comment";
+
+/** Maximum laid-out line width in the reader so lines stay readable on wide terminals. */
+export const MAX_READER_WIDTH = 100;
 
 /** Request to reveal a thread in the reader: either a thread id or `{ id, seq }` to re-reveal. */
 export type RevealThreadRequest = number | { readonly id: number; readonly seq: number };
@@ -93,6 +97,8 @@ export interface ReaderInput {
   readonly markdownStops?: MarkdownStops | undefined;
   readonly data?: Partial<ReaderData> | undefined;
   readonly readOnly?: boolean | undefined;
+  /** Problems to mark inline on refused blocks. */
+  readonly problems?: readonly PageCheckProblem[] | undefined;
   readonly focused: boolean;
   /** Where focus lands as the reader takes it: the first stop on screen for 1, the last for -1. */
   readonly entry?: Step | undefined;
@@ -241,6 +247,7 @@ export class ReaderModel {
       was.markdownStops !== next.markdownStops ||
       was.data !== next.data ||
       was.readOnly !== next.readOnly ||
+      was.problems !== next.problems ||
       was.highlighter !== next.highlighter;
 
     const highlightsChanged =
@@ -964,16 +971,18 @@ export class ReaderModel {
   // Layout & lifecycle
 
   private layOut(width: number): PageLayout {
-    const { message, icons, views, markdownStops, data, readOnly, page, highlighter } = this.input;
+    const contentWidth = Math.min(width, MAX_READER_WIDTH);
+    const { message, icons, views, markdownStops, data, readOnly, problems, page, highlighter } =
+      this.input;
     if (message !== undefined) {
       return {
-        width,
+        width: contentWidth,
         lines: [{ runs: [{ text: message, style: { fg: "mutedText" } }] }],
         stops: [],
       };
     }
     const options: LayoutOptions = {
-      width,
+      width: contentWidth,
       icons,
       state: this.state,
       sourceLine: (line) => this.sourceLine(line),
@@ -981,6 +990,7 @@ export class ReaderModel {
       ...(markdownStops === undefined ? {} : { markdownStops }),
       ...(data === undefined ? {} : { data }),
       ...(readOnly === undefined ? {} : { readOnly }),
+      ...(problems === undefined ? {} : { problems }),
     };
     if (highlighter === undefined) return layoutPage(page, options);
     const known = this.code;

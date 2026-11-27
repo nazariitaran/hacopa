@@ -20,6 +20,7 @@ import {
 import { useColours, useIcons } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
+import { MAX_READER_WIDTH } from "../widgets/markdown/reader-model.ts";
 import type { RowKey } from "../widgets/rows.tsx";
 import { ScrollText } from "../widgets/scroll-text.tsx";
 import { Tree, type TreeNode } from "../widgets/tree.tsx";
@@ -29,13 +30,28 @@ import { PageView } from "./page-view.tsx";
 
 /** Below this width the tree fills the page, and a page opens on a screen of its own. */
 export const NARROW_BELOW = 72;
-/** The tree's width beside the page, at most a third of it. */
+/** The tree's baseline width beside the page, at most a third of it. */
 export const TREE_WIDTH = 30;
+/** The tree's widest width once the page has slack past a full-width reader. */
+export const WIDE_TREE_WIDTH = 44;
+/** Outer shell borders (2) plus reader borders, side padding and scrollbar (5). */
+const READER_CHROME = 7;
+
+/** Tree width beside the page: baseline 30 (at most 1/3), growing up to 44 once the reader reaches its cap. */
+export function treeWidthFor(width: number): number {
+  const third = Math.floor(width / 3);
+  const spare = width - (MAX_READER_WIDTH + READER_CHROME);
+  return Math.min(WIDE_TREE_WIDTH, third, Math.max(TREE_WIDTH, spare));
+}
 
 type Part = "tree" | "page";
 
 interface DocNode extends TreeNode {
   readonly key: string;
+}
+
+function threadBadge(openCount: number): string {
+  return openCount === 1 ? "1 thread" : `${openCount} threads`;
 }
 
 function nodeOf(row: DocTreeRow, icons: Icons, closed: ReadonlySet<number>): DocNode {
@@ -45,14 +61,14 @@ function nodeOf(row: DocTreeRow, icons: Icons, closed: ReadonlySet<number>): Doc
       key: rowKey({ kind: "folder", id: row.folder.id }),
       depth: row.depth,
       label: `${icons.folder} ${row.folder.name}`,
-      ...(isClosed && row.openThreadCount > 0 ? { badge: `(${row.openThreadCount})` } : {}),
+      ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
   }
   return {
     key: rowKey({ kind: "page", id: row.page.id }),
     depth: row.depth,
     label: `${icons.page} ${row.page.name}`,
-    ...(row.openThreadCount > 0 ? { badge: `(${row.openThreadCount})` } : {}),
+    ...(row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
   };
 }
 
@@ -181,7 +197,7 @@ function Docs(props: {
     />
   );
 
-  const treeWidth = Math.min(TREE_WIDTH, Math.floor(width / 3));
+  const treeWidth = treeWidthFor(width);
 
   return (
     <box ref={box} flexDirection="row" flexGrow={1} flexBasis={0}>
