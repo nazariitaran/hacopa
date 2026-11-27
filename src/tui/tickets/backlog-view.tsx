@@ -30,7 +30,7 @@ function columnsFor(widestId: number): readonly Column<TicketRecord>[] {
   return [
     {
       id: "id",
-      title: "Id",
+      title: "#",
       value: (ticket) => String(ticket.id),
       width: Math.max(2, String(widestId).length),
       align: "right",

@@ -208,17 +208,17 @@ describe("the board card", () => {
     const { setup } = await mountTickets(mount, loaded);
     const frame = setup.captureCharFrame();
     const [one, two, , four] = loaded.ids.map((id) => rowOf(frame, `#${id} `));
-    // Ticket 1's card has a milestone line, so ticket 2's starts five lines below it; ticket 2's
-    // has none, so ticket 4's starts four below that.
-    expect(two).toBe((one ?? 0) + 5);
-    expect(four).toBe((two ?? 0) + 4);
-    expect(lines(frame)[(one ?? 0) + 2]).toContain("⚑ Alpha");
-    expect(lines(frame)[(two ?? 0) + 2]).not.toContain("⚑");
+    // Ticket 1's card has a milestone line (4 rows), so ticket 2's starts four lines below it;
+    // ticket 2's has no tags, assignee or milestone (3 rows), so ticket 4's starts three below.
+    expect(two).toBe((one ?? 0) + 4);
+    expect(four).toBe((two ?? 0) + 3);
+    expect(lines(frame)[(one ?? 0) + 1]).toContain("⚑ Alpha");
+    expect(lines(frame)[(two ?? 0) + 1]).not.toContain("⚑");
     expect(frame.split("⚑").length - 1).toBe(3);
 
-    const line = lines(frame)[(one ?? 0) + 2] ?? "";
+    const line = lines(frame)[(one ?? 0) + 1] ?? "";
     const from = columnOf(line, "⚑ Alpha");
-    const cells = cellColours(setup.captureSpans(), (one ?? 0) + 2).slice(from, from + 7);
+    const cells = cellColours(setup.captureSpans(), (one ?? 0) + 1).slice(from, from + 7);
     expect(cells.map((cell) => cell.char).join("")).toBe("⚑ Alpha");
     expect(new Set(cells.filter((cell) => cell.char !== " ").map((cell) => cell.fg))).toEqual(
       new Set([DARK.colours.mutedText]),
@@ -249,11 +249,11 @@ describe("the board card", () => {
       const id = ids[at] ?? -1;
       expect(boardCursor(setup)).toBe(id);
       const row = rowOf(frame, `#${id} `);
-      const height = at % 3 === 0 ? 4 : 5;
+      const height = at % 3 === 0 ? 3 : 4;
       const all = lines(frame);
       expect(all[row - 1]).toContain("│┌");
       expect(all[row + height - 2]).toContain("│└");
-      if (height === 5) expect(all[row + 2]).toContain("⚑ Alpha");
+      if (height === 4) expect(all[row + 1]).toContain("⚑ Alpha");
     }
     // Back up to the top, the first card shown each time the cursor reaches it.
     for (let at = ids.length - 2; at >= 0; at--) await arrow("up");
@@ -271,7 +271,8 @@ describe("the board card", () => {
   test("the cursor's card stays whole on screen when it gains a milestone through a save", async () => {
     const loaded = await ticketsProject(spread(12, ["To do"]), [], ["Alpha"]);
     const { app } = loaded;
-    const { setup } = await mountTickets(mount, loaded, { height: 29 });
+    // Height 26 -> room 17; with 1 below cue -> budget 16 -> 5 plain cards (15 rows) fit.
+    const { setup } = await mountTickets(mount, loaded, { height: 26 });
     const id = loaded.ids[4] ?? -1;
     const before = await step(setup, () => app.actions.selectTicket(id));
     expect(columnsOf(before, ["To do"])[0]?.at(-1)).toBe(id);
@@ -279,14 +280,14 @@ describe("the board card", () => {
     await app.actions.updateTicket(id, { milestone: "Alpha" });
     const frame = await step(setup);
     expect(boardCursor(setup)).toBe(id);
-    expectWhole(frame, id, 5);
+    expectWhole(frame, id, 4);
     expect(columnsOf(frame, ["To do"])[0]?.at(-1)).toBe(id);
   });
 
   test("the cursor's card stays whole on screen when the cards above it gain a milestone elsewhere", async () => {
     const loaded = await ticketsProject(spread(12, ["To do"]), [], ["Alpha"]);
     const { app, ids } = loaded;
-    const mounted = await mountTickets(mount, loaded, { height: 30 });
+    const mounted = await mountTickets(mount, loaded, { height: 26 });
     const id = ids[4] ?? -1;
     await step(mounted.setup, () => app.actions.selectTicket(id));
     for (const above of ids.slice(0, 2)) {
@@ -294,7 +295,7 @@ describe("the board card", () => {
     }
     const frame = await mounted.refresh();
     expect(boardCursor(mounted.setup)).toBe(id);
-    expectWhole(frame, id, 4);
+    expectWhole(frame, id, 3);
     await mounted.enter();
     expect(app.getState().screens.at(-1)?.ticketId).toBe(id);
   });
@@ -309,7 +310,8 @@ describe("the board card", () => {
       ["Alpha"],
     );
     const { app, ids } = loaded;
-    const { arrow, setup } = await mountTickets(mount, loaded, { height: 30 });
+    // Height 26 -> room 17, budget 16: To do shows 5 plain cards (3 rows each), In progress shows 4 milestone cards (4 rows each).
+    const { arrow, setup } = await mountTickets(mount, loaded, { height: 26 });
     const start = ids[4] ?? -1;
     const before = await step(setup, () => app.actions.selectTicket(start));
     const shownBefore = columnsOf(before, ["To do", "In progress"]);
@@ -323,7 +325,7 @@ describe("the board card", () => {
     const row = rowOf(before, `#${start} `);
     const landedRow = rowOf(right, `#${landed} `);
     expect(landedRow).toBeLessThanOrEqual(row);
-    expect(landedRow + 4).toBeGreaterThan(row);
+    expect(landedRow + 3).toBeGreaterThan(row);
 
     await arrow("left");
     expect(boardCursor(setup)).toBe(start);
@@ -344,7 +346,7 @@ describe("the table", () => {
     const loaded = await project();
     const { setup } = await mountTickets(mount, loaded, { view: "table" });
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, " Title ")).toMatch(/ Status +Milestone +Tags /);
+    expect(lineWith(frame, " Title ")).toMatch(/ Status +Milestone +Updated /);
     const header = lineWith(frame, " Title ");
     const at = columnOf(header, "Milestone");
     const cell = (title: string) =>
@@ -407,8 +409,8 @@ describe("a refresh after a write elsewhere", () => {
     expect([alpha?.name, alpha?.tickets, alpha?.complete]).toEqual(["Alef", 1, 1]);
     const zeta = app.getState().project?.milestones.find((each) => each.id === 1);
     expect([zeta?.tickets, zeta?.complete]).toEqual([2, 0]);
-    expect(lines(board)[rowOf(board, `#${one} `) + 2]).toContain("⚑ Alef");
-    expect(lines(board)[rowOf(board, `#${two} `) + 2]).toContain("⚑ Zeta");
+    expect(lines(board)[rowOf(board, `#${one} `) + 1]).toContain("⚑ Alef");
+    expect(lines(board)[rowOf(board, `#${two} `) + 1]).toContain("⚑ Zeta");
     expect(board).not.toContain("Alpha");
 
     const table = await step(mounted.setup, () => app.actions.showTicketsView("table"));

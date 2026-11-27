@@ -98,7 +98,7 @@ describe("the backlog view", () => {
     expect(lineWith(frame, "Ticket 1")).toMatch(
       new RegExp(`› +${ids[0]} Ticket 1 +perf, tui +ada +│$`),
     );
-    expect(lineWith(frame, "Title")).toMatch(/Id Title +Tags +Assignee/);
+    expect(lineWith(frame, "Title")).toMatch(/# Title +Tags +Assignee/);
   });
 
   test("an empty backlog says so", async () => {

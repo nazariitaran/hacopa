@@ -111,18 +111,32 @@ export function ScrollBar(props: {
   readonly size: number;
   readonly position: number;
   readonly onScroll: (position: number) => void;
+  /** True while the caller is syncing scrollbar geometry so programmatic updates do not echo. */
+  readonly syncing?: RefObject<boolean>;
 }) {
-  const { bar, size, position, onScroll } = props;
+  const { bar, size, position, onScroll, syncing } = props;
   const colours = useColours();
   const latest = useRef(onScroll);
+  const ownSyncing = useRef(false);
+  const guard = syncing ?? ownSyncing;
   useLayoutEffect(() => {
     latest.current = onScroll;
   });
-  const onChange = useCallback((value: number) => latest.current(value), []);
+  const onChange = useCallback(
+    (value: number) => {
+      if (!guard.current) latest.current(value);
+    },
+    [guard],
+  );
   useLayoutEffect(() => {
     if (bar.current === null) return;
-    bar.current.scrollSize = size;
-    bar.current.scrollPosition = position;
+    guard.current = true;
+    try {
+      bar.current.scrollSize = size;
+      bar.current.scrollPosition = position;
+    } finally {
+      guard.current = false;
+    }
   });
   const track = useMemo(
     () => ({ backgroundColor: colours.surface, foregroundColor: colours.mutedText }),
@@ -174,6 +188,7 @@ export function RowsView(props: RowsViewProps) {
   const target = props.target ?? ownTarget;
   const viewport = useRef<BoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);
+  const syncingBar = useRef(false);
   // Rows past the viewport are clipped, so a screen's height of rows is enough before it is measured.
   const { height: screenHeight } = useTerminalDimensions();
 
@@ -183,16 +198,32 @@ export function RowsView(props: RowsViewProps) {
   }, []);
 
   // The stored first row is kept clamped, so rows that come back after a filter do not scroll it.
-  const [view, setView] = useState({ top: 0, cursor });
-  const moved = view.cursor !== cursor;
-  const top = clampTop(moved ? reveal(view.top, cursor, measured()) : view.top, count, measured());
-  if (moved || top !== view.top) setView({ top, cursor });
+  // A cursor change while hidden (height unknown) stays pending until the viewport lays out again.
+  const cursorKey = cursor >= 0 && cursor < count ? rowKey(cursor) : undefined;
+  const [view, setView] = useState<{
+    readonly top: number;
+    readonly cursor: number;
+    readonly key: RowKey | undefined;
+    readonly reveal: boolean;
+  }>({ top: 0, cursor, key: cursorKey, reveal: false });
+  const height = measured();
+  const moved = view.cursor !== cursor || view.key !== cursorKey;
+  const needReveal = moved || view.reveal;
+  const revealedTop =
+    needReveal && height !== undefined ? reveal(view.top, cursor, height) : view.top;
+  const top = clampTop(revealedTop, count, height);
+  const stillPending = needReveal && height === undefined;
+  if (moved || top !== view.top || stillPending !== view.reveal) {
+    setView({ top, cursor, key: cursorKey, reveal: stillPending });
+  }
 
   const latest = useRef(props);
   const shownTop = useRef(top);
+  const pendingReveal = useRef(stillPending);
   useLayoutEffect(() => {
     latest.current = props;
     shownTop.current = top;
+    pendingReveal.current = stillPending;
   });
 
   const control = useMemo<RowsControl>(() => {
@@ -228,9 +259,12 @@ export function RowsView(props: RowsViewProps) {
   const scrollTo = useCallback(
     (next: number) => {
       const { count: rows } = latest.current;
+      pendingReveal.current = false;
       setView((current) => {
         const clamped = clampTop(Math.round(next), rows, measured());
-        return clamped === current.top ? current : { ...current, top: clamped };
+        return clamped === current.top && !current.reveal
+          ? current
+          : { ...current, top: clamped, reveal: false };
       });
     },
     [measured],
@@ -254,15 +288,26 @@ export function RowsView(props: RowsViewProps) {
   const laidOut = useRef<number | undefined>(undefined);
   const onSize = useCallback(function (this: BoxRenderable) {
     const height = this.height;
-    if (bar.current !== null) bar.current.viewportSize = height;
+    if (bar.current !== null) {
+      syncingBar.current = true;
+      try {
+        bar.current.viewportSize = height;
+      } finally {
+        syncingBar.current = false;
+      }
+    }
     if (height <= 0) return;
     const before = laidOut.current;
     laidOut.current = height;
     const { cursor: at, count: rows } = latest.current;
     const shown = shownTop.current;
-    const wasShown = before === undefined || (at >= shown && at < shown + before);
+    const pending = pendingReveal.current;
+    pendingReveal.current = false;
+    const wasShown = pending || before === undefined || (at >= shown && at < shown + before);
     const next = clampTop(wasShown ? reveal(shown, at, height) : shown, rows, height);
-    if (next !== shown) setView({ top: next, cursor: at });
+    if (next !== shown) {
+      setView((current) => ({ ...current, top: next, cursor: at, reveal: false }));
+    }
   }, []);
 
   const rows: ReactNode[] = [];
@@ -335,7 +380,7 @@ export function RowsView(props: RowsViewProps) {
           )}
         </box>
       </box>
-      <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} />
+      <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} syncing={syncingBar} />
       {props.children}
     </kit-box>
   );

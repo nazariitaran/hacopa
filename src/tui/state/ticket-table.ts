@@ -63,8 +63,12 @@ export function sortByColumn(sort: TicketTableSort | null, column: TableColumn):
 }
 
 /** The next column in turn, each in its first direction; after the last, rank order again. */
-export function nextSort(sort: TicketTableSort | null): TicketTableSort | null {
-  const column = TABLE_COLUMNS[sort === null ? 0 : TABLE_COLUMNS.indexOf(sort.column) + 1];
+export function nextSort(
+  sort: TicketTableSort | null,
+  columns: readonly TableColumn[] = TABLE_COLUMNS,
+): TicketTableSort | null {
+  const start = sort === null ? 0 : TABLE_COLUMNS.indexOf(sort.column) + 1;
+  const column = TABLE_COLUMNS.slice(start).find((each) => columns.includes(each));
   return column === undefined ? null : { column, direction: firstDirection(column) };
 }
 
@@ -244,6 +248,13 @@ function sameSort(a: TicketTableSort | null, b: TicketTableSort | null): boolean
 
 function twoDigits(value: number): string {
   return String(value).padStart(2, "0");
+}
+
+/** An ISO time's local date: `2026-11-23`. */
+export function shortLocalDate(iso: string): string {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) return "";
+  return `${time.getFullYear()}-${twoDigits(time.getMonth() + 1)}-${twoDigits(time.getDate())}`;
 }
 
 /** An ISO time in local time, to the minute: `2026-11-23 14:05`. */

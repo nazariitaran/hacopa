@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { act, useState } from "react";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
-import { boardColumns } from "../../../src/tui/tickets/board-layout.ts";
+import { boardColumns, initialBoardCursor } from "../../../src/tui/tickets/board-layout.ts";
 import { BoardView } from "../../../src/tui/tickets/board-view.tsx";
 import { TICKET_VIEW_DEFINITIONS, TicketsPageOf } from "../../../src/tui/tickets/tickets-page.tsx";
 import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
@@ -59,7 +59,7 @@ test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the boa
     await act(async () => show(true));
     await setup.renderOnce();
     firstFrames.push(performance.now() - started);
-    expect(setup.captureCharFrame()).toContain("○ TO DO");
+    expect(setup.captureCharFrame()).toContain("○ To do");
     expect(setup.captureCharFrame()).toContain("⚑ Milestone ");
     await step(setup, () => show(false));
   }
@@ -67,10 +67,10 @@ test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the boa
   await step(setup, () => show(true));
   // The board's layer registers in an effect; the next frame has it.
   await step(setup);
-  const { columns, places } = boardColumns(tickets, statuses);
-  const start = places.get(tickets.find((ticket) => ticket.category !== "backlog")?.id ?? -1);
-  const column = columns[start?.column ?? -1]?.tickets ?? [];
-  expect(column.length).toBeGreaterThan((start?.card ?? 0) + RUNS);
+  const board = boardColumns(tickets, statuses);
+  const start = initialBoardCursor(board);
+  const column = board.columns[start.column]?.tickets ?? [];
+  expect(column.length).toBeGreaterThan(start.card + RUNS);
 
   const moves: number[] = [];
   for (let run = 0; run < RUNS; run++) {
@@ -79,7 +79,7 @@ test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the boa
     await setup.renderOnce();
     moves.push(performance.now() - started);
   }
-  const reached = column[(start?.card ?? 0) + RUNS]?.id ?? -1;
+  const reached = column[start.card + RUNS]?.id ?? -1;
   expect(selectedId(app)).toBe(reached);
   expect(boardCursor(setup)).toBe(reached);
 

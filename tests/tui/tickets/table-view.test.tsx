@@ -84,20 +84,22 @@ describe("the table view", () => {
     const listed = await cliRankOrder(loaded);
     expect(listed).not.toEqual([...ids].sort((a, b) => a - b));
     expect(rowIds(frame)).toEqual(listed);
-    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Milestone +Tags +Assignee +Updated +│$/);
+    // EIGHT has no milestones, so Milestone is hidden.
+    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Tags +Assignee +Updated +│$/);
     expect(filterLine(frame)).toContain("8 tickets");
   });
 
-  test("shows each column: the id, the title, the status, the tags, the assignee and the time", async () => {
+  test("shows each non-empty column: id, title, status, tags, assignee and date-only updated", async () => {
     const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { setup } = await mountTable(loaded);
     const frame = setup.captureCharFrame();
     const [ticket] = ticketsOf(loaded).filter((each) => each.title === "Ticket 3");
     const time = new Date(ticket?.updated ?? "");
-    const minute = `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}`;
+    const date = `${time.getFullYear()}-${String(time.getMonth() + 1).padStart(2, "0")}-${String(time.getDate()).padStart(2, "0")}`;
     expect(lineWith(frame, "Ticket 3")).toMatch(
-      new RegExp(`Ticket 3 +◐ In progress +docs, tui +\\d{4}-\\d\\d-\\d\\d ${minute}`),
+      new RegExp(`Ticket 3 +◐ In progress +docs, tui +${date}`),
     );
+    expect(lineWith(frame, "Ticket 3")).not.toMatch(/\d{4}-\d\d-\d\d \d\d:\d\d/);
     expect(lineWith(frame, "Ticket 2")).toMatch(/Ticket 2 +○ To do +cli +ada /);
 
     const row = rowOf(frame, "Ticket 3");
@@ -126,7 +128,7 @@ describe("the table view", () => {
     const byStatus = await press("o");
     expect(app.getState().ticketTable.sort).toEqual({ column: "status", direction: "ascending" });
     expect(rowIds(byStatus)).toEqual(inStatusOrder);
-    expect(headerOf(byStatus)).toMatch(/Status +↑ Milestone/);
+    expect(headerOf(byStatus)).toMatch(/Status +↑ Tags/);
 
     const byUpdated = await click("Updated", rowOf(byStatus, " Title "));
     expect(app.getState().ticketTable.sort).toEqual({ column: "updated", direction: "descending" });
@@ -155,7 +157,7 @@ describe("the table view", () => {
     await press("o", { shift: true });
     expect(app.getState().ticketTable.sort).toEqual({ column: "title", direction: "descending" });
 
-    for (let turn = 0; turn < 5; turn++) await press("o");
+    for (let turn = 0; turn < 4; turn++) await press("o");
     expect(app.getState().ticketTable.sort?.column).toBe("updated");
     const rank = await press("o");
     expect(app.getState().ticketTable.sort).toBeNull();
@@ -303,7 +305,10 @@ describe("the filter", () => {
   });
 
   test("a sorted Status, Milestone or Assignee header keeps its whole title beside the sort mark", async () => {
-    const loaded = await ticketsProject(EIGHT, [WONT_DO]);
+    const withMilestone = EIGHT.map((each, i) =>
+      i === 0 ? { ...each, milestone: "Alpha" } : each,
+    );
+    const loaded = await ticketsProject(withMilestone, [WONT_DO], ["Alpha"]);
     const { press } = await mountTable(loaded);
     await press("o");
     await press("o");
@@ -457,7 +462,7 @@ describe("the table view in a narrow terminal", () => {
       ...(index === 1 ? { tags: ["cli", "tui", "docs"], assignee: "ada lovelace the first" } : {}),
     }));
   }
-  const TIME = String.raw`\d{4}-\d\d-\d\d \d\d:\d\d`;
+  const DATE = String.raw`\d{4}-\d\d-\d\d`;
 
   async function narrowTable(width: number, statuses: readonly AddedStatus[] = []) {
     const third = statuses[0]?.name ?? "In progress";
@@ -469,39 +474,33 @@ describe("the table view in a narrow terminal", () => {
     return lines(frame).filter((line) => /^│[ ›]+\d+ Ticket/.test(line));
   }
 
-  test("at 80 columns Updated is whole: the columns of stored text give up cells", async () => {
+  test("at 80 columns Updated is whole (date only) and Title takes spare width", async () => {
     const { setup } = await narrowTable(80);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title {5}Status {4}Milestone {5}Tags {3}Assignee {5}Updated {9}.│$/,
+      /^│ {5}# Title +Status +Milestone +Tags +Assignee +Updated {3}.│$/,
     );
-    expect(lineWith(frame, "ada")).toMatch(
-      new RegExp(`^│ +2 Ticket 2… ● Done +Milestone 1:… cli, … ada lovelac… ${TIME}.│$`),
-    );
-    expect(lineWith(frame, " 3 Ticket")).toMatch(/ Ticket 3… ◐ In pro… Milestone 1:… /);
+    expect(lineWith(frame, "ada")).toMatch(new RegExp(`${DATE}.│$`));
     const rows = rowLines(frame);
     expect(rows.length).toBeGreaterThan(10);
-    for (const row of rows) expect(row).toMatch(new RegExp(`Milestone 1:… .+ ${TIME}.│$`));
+    for (const row of rows) expect(row).toMatch(new RegExp(` ${DATE}.│$`));
   });
 
   test("at 80 columns a long status name is cut with the others, and Updated is whole", async () => {
     const { setup } = await narrowTable(80, [READY]);
     const frame = setup.captureCharFrame();
-    expect(headerOf(frame)).toMatch(/ Status {6}Milestone .+ Updated {9}.│$/);
-    expect(lineWith(frame, " 3 Ticket")).toMatch(
-      new RegExp(`^│ +3 Ticket … ◐ Ready fo… Milestone 1… +${TIME}.│$`),
-    );
-    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${TIME}.│$`));
+    expect(headerOf(frame)).toMatch(/ Status +Milestone .+ Updated {3}.│$/);
+    expect(lineWith(frame, " 3 Ticket")).toMatch(new RegExp(`◐ Ready.* ${DATE}.│$`));
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE}.│$`));
   });
 
-  test("at 73 columns each of them is down to its header and the sort mark, and Updated is whole", async () => {
-    const { setup, press } = await narrowTable(73, [READY]);
+  test("at 67 columns each column shrinks down to its header and the sort mark, and Updated is whole", async () => {
+    const { setup, press } = await narrowTable(67, [READY]);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {9}.│$/,
+      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {3}.│$/,
     );
-    expect(lineWith(frame, " 3 Ticket")).toMatch(/ Ticket… ◐ Ready… Milestone … /);
-    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${TIME}.│$`));
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE}.│$`));
     await press("o");
     expect(headerOf(await press("o"))).toMatch(/ Title ↑ Status /);
     expect(headerOf(await press("o"))).toMatch(/ Status ↑ Milestone /);
@@ -511,13 +510,101 @@ describe("the table view in a narrow terminal", () => {
   });
 
   test("narrower still, the header and the rows are clipped together at the end", async () => {
-    const { setup } = await narrowTable(70);
+    const { setup } = await narrowTable(64);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {6}.│$/,
+      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated.│$/,
     );
-    expect(lineWith(frame, "ada")).toMatch(
-      /^│ +2 Ticket… ● Done {3}Milestone … cli, … ada lovel… \d{4}-\d\d-\d\d \d\d.│$/,
+    expect(lineWith(frame, "ada")).toMatch(/ \d{4}-\d\d.│$/);
+  });
+
+  test("at 160 columns Title takes all spare width and empty columns are hidden", async () => {
+    const longTitle = "A".repeat(90);
+    const loaded = await ticketsProject([
+      { title: longTitle, status: "To do", tags: ["ux"] },
+      { title: "Second", status: "Done" },
+    ]);
+    const { setup } = await mountTable(loaded, { width: 160, height: 24 });
+    const frame = setup.captureCharFrame();
+    const header = headerOf(frame);
+    expect(header).toContain("Tags");
+    expect(header).not.toContain("Milestone");
+    expect(header).not.toContain("Assignee");
+    expect(lineWith(frame, longTitle)).toContain(longTitle);
+  });
+
+  test("at 80 columns with no milestone, tags or assignee, Title keeps the freed space", async () => {
+    const loaded = await ticketsProject([
+      { title: "M1-2 CLI skeleton and argument parsing", status: "To do" },
+      { title: "M1-4 CLI rank, deps, statuses and tags", status: "Done" },
+    ]);
+    const { setup } = await mountTable(loaded, { width: 80, height: 24 });
+    const frame = setup.captureCharFrame();
+    const header = headerOf(frame);
+    expect(header).not.toContain("Milestone");
+    expect(header).not.toContain("Tags");
+    expect(header).not.toContain("Assignee");
+    expect(frame).toContain("M1-2 CLI skeleton and argument parsing");
+    expect(frame).toContain("M1-4 CLI rank, deps, statuses and tags");
+  });
+
+  test("creating a ticket in a long table scrolls the new row into view when the form closes", async () => {
+    const loaded = await ticketsProject(
+      Array.from({ length: 60 }, (_, index) => ({
+        title: `Ticket ${index + 1}`,
+        status: "To do",
+      })),
     );
+    const { press, type, setup } = await mountTable(loaded, { width: 120, height: 24 });
+    await press("n");
+    await type("Brand new bottom ticket");
+    await press("s", { ctrl: true });
+    let frame = setup.captureCharFrame();
+    for (let tries = 0; tries < 200; tries++) {
+      frame = await step(setup, () => Bun.sleep(2));
+      if (
+        loaded.app.getState().screens.at(-1)?.kind === "tickets" &&
+        frame.includes("Brand new bottom ticket")
+      ) {
+        break;
+      }
+    }
+    expect(loaded.app.getState().screens.at(-1)?.kind).toBe("tickets");
+    expect(frame).toContain("Brand new bottom ticket");
+    expect(lineWith(frame, "Brand new bottom ticket")).toMatch(/^│ › +61 Brand new bottom ticket/);
+  });
+
+  test("editing a ticket so it moves off screen in a sorted table scrolls its new row into view", async () => {
+    const loaded = await ticketsProject(
+      Array.from({ length: 50 }, (_, index) => ({
+        title: `Item ${String(index + 1).padStart(2, "0")}`,
+        status: "To do",
+      })),
+    );
+    const { press, type, setup } = await mountTable(loaded, { width: 120, height: 24 });
+    // Sort by Title ascending: Item 01 is at row 0.
+    await press("o");
+    await press("o");
+    expect(loaded.app.getState().ticketTable.sort).toEqual({
+      column: "title",
+      direction: "ascending",
+    });
+    await press("e");
+    // Prefix title with "Zzz " so it sorts to the very bottom (row 49).
+    await press("HOME");
+    await type("Zzz ");
+    await press("s", { ctrl: true });
+    let frame = setup.captureCharFrame();
+    for (let tries = 0; tries < 200; tries++) {
+      frame = await step(setup, () => Bun.sleep(2));
+      if (
+        loaded.app.getState().screens.at(-1)?.kind === "tickets" &&
+        frame.includes("Zzz Item 01")
+      ) {
+        break;
+      }
+    }
+    expect(frame).toContain("Zzz Item 01");
+    expect(lineWith(frame, "Zzz Item 01")).toMatch(/^│ › +1 Zzz Item 01/);
   });
 });

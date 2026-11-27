@@ -6,6 +6,7 @@ import {
   firstDirection,
   nextSort,
   reverseSort,
+  shortLocalDate,
   shortLocalTime,
   sortByColumn,
   sortTickets,
@@ -138,6 +139,20 @@ describe("choosing the sort", () => {
     ]);
   });
 
+  test("the sort key steps through only the visible columns when given a subset", () => {
+    const shown = ["id", "title", "status", "updated"] as const;
+    const seen: (TicketTableSort | null)[] = [];
+    let sort: TicketTableSort | null = null;
+    for (let turn = 0; turn <= shown.length; turn++) {
+      sort = nextSort(sort, shown);
+      seen.push(sort);
+    }
+    expect(seen).toEqual([
+      ...shown.map((column) => ({ column, direction: firstDirection(column) })),
+      null,
+    ]);
+  });
+
   test("reverse turns the sort round, and leaves rank order as it is", () => {
     expect(reverseSort(null)).toBeNull();
     expect(reverseSort({ column: "updated", direction: "descending" })).toEqual({
@@ -255,6 +270,13 @@ describe("the rows", () => {
     expect(tableRows(DATA, { ...table, sort: { ...table.sort } })).toBe(first);
     expect(tableRows(DATA, { ...table, filter: "b" })).not.toBe(first);
   });
+});
+
+test("a date shows in local time as YYYY-MM-DD", () => {
+  const time = new Date(2026, 10, 23, 14, 5, 59);
+  expect(shortLocalDate(time.toISOString())).toBe("2026-11-23");
+  expect(shortLocalDate(new Date(2026, 0, 2, 3, 4).toISOString())).toBe("2026-01-02");
+  expect(shortLocalDate("not-a-date")).toBe("");
 });
 
 test("a time shows in local time to the minute", () => {

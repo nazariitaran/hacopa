@@ -21,17 +21,21 @@ import {
   COLUMN_GAP,
   cardAtLine,
   cardHeight,
+  cardInnerWidth,
   cardLine,
   cardRoom,
   cardsFrom,
   clampFirst,
   clampTop,
   clampTops,
+  columnSlice,
   columnsShown,
+  initialBoardCursor,
   linesThrough,
   reveal,
   revealCard,
   SIDE_MARK,
+  wrapCardTitle,
 } from "./board-layout.ts";
 import { useShownTicket } from "./shown.ts";
 import type { TicketViewProps } from "./view.ts";
@@ -57,7 +61,7 @@ interface Cursor {
 interface Parked {
   readonly status: number;
   readonly selected: number | null;
-  /** The cursor's line on screen, from the column's first card shown, for the next move. */
+  /** The cursor's line on screen, from the top of the column's card area, for the next move. */
   readonly slot: number;
 }
 
@@ -74,7 +78,7 @@ interface Aim {
 interface Scroll {
   readonly left: number;
   readonly tops: ReadonlyMap<number, number>;
-  /** The cursor, its column and the columns that fit, as they were last revealed for. */
+  /** The cursor, its column and the layout dimensions, as they were last revealed for. */
   readonly revealed: string;
 }
 
@@ -87,6 +91,7 @@ function parkedColumn(board: BoardColumns, parked: Parked | null, selected: numb
 
 function boardCursor(board: BoardColumns, props: TicketViewProps, parkedAt: number): Cursor {
   if (parkedAt >= 0) return { column: parkedAt, card: -1, id: null };
+  if (props.selected === null) return initialBoardCursor(board);
   const id = cursorTicket(viewTickets("board", props.tickets), props.tickets, props.selected);
   const place = id === undefined ? undefined : board.places.get(id);
   return id === undefined || place === undefined
@@ -135,31 +140,36 @@ export function BoardView(props: TicketViewProps) {
   const cursor = boardCursor(board, props, parkedAt);
   useShownTicket(() => cursor.id);
 
-  // The body's size is read from its last layout. Before the first one it is the screen's less the
-  // shell's and the page's rows around it, which a wrong guess costs one more frame.
+  // The body's size is read from its last layout. Before the first one (or while hidden under a
+  // pushed screen) it is the screen's less the shell's and the page's rows around it.
   const body = useRef<BoxRenderable | null>(null);
   const [, relayout] = useReducer((count: number) => count + 1, 0);
   const layoutRoom = useCallback(() => cardRoom(body.current?.height), []);
-  const laidOut = body.current !== null && body.current.width > 0 ? body.current : undefined;
+  const laidOut =
+    body.current !== null && body.current.width > 0 && body.current.height > 0
+      ? body.current
+      : undefined;
   const width = laidOut?.width ?? Math.max(0, screenWidth - SHELL_SIDES);
   const room = laidOut === undefined ? cardRoom(screenHeight - SHELL_ROWS) : layoutRoom();
   const shown = columnsShown(width, columns.length);
   const sideways = shown < columns.length;
+  const titleWidth = cardInnerWidth(width, shown, sideways);
 
   const [scroll, setScroll] = useState<Scroll>({ left: 0, tops: new Map(), revealed: "" });
   const cursorGroup = columns[cursor.column];
   // The lines through the cursor's card change when a card at or above it grows or shrinks, which
   // moves it on screen though the cursor stays; a wheel scroll leaves them.
-  const through = cursorGroup === undefined ? 0 : linesThrough(cursorGroup.tickets, cursor.card);
-  const revealed = `${cursor.column}:${cursorGroup?.status.id}:${cursor.id}:${cursor.card}:${through}:${shown}`;
+  const through =
+    cursorGroup === undefined ? 0 : linesThrough(cursorGroup.tickets, cursor.card, titleWidth);
+  const revealed = `${cursor.column}:${cursorGroup?.status.id}:${cursor.id}:${cursor.card}:${through}:${shown}:${titleWidth}`;
   let left = scroll.left;
   // Kept clamped, so a column that shrinks and grows again does not jump back.
-  let tops = clampTops(scroll.tops, columns, room);
+  let tops = clampTops(scroll.tops, columns, room, titleWidth);
   if (scroll.revealed !== revealed) {
     left = reveal(left, cursor.column, shown, columns.length);
     if (cursorGroup !== undefined && cursor.card >= 0) {
       const id = cursorGroup.status.id;
-      const top = revealCard(tops.get(id) ?? 0, cursor.card, cursorGroup.tickets, room);
+      const top = revealCard(tops.get(id) ?? 0, cursor.card, cursorGroup.tickets, room, titleWidth);
       tops = withTop(tops, id, top);
     }
   }
@@ -179,6 +189,7 @@ export function BoardView(props: TicketViewProps) {
     parked,
     shown,
     room,
+    titleWidth,
     topOf,
     scroll: { left, tops },
   });
@@ -186,10 +197,10 @@ export function BoardView(props: TicketViewProps) {
   const control = useMemo<BoardControl>(
     () => ({
       move(to) {
-        const { board: now, cursor: at, props: view } = latest.current;
+        const { board: now, cursor: at, props: view, titleWidth: tw } = latest.current;
         const cards = now.columns[at.column]?.tickets ?? [];
         if (at.card < 0) return false;
-        const page = cardsFrom(cards, latest.current.topOf(at.column), layoutRoom()) ?? 1;
+        const page = cardsFrom(cards, latest.current.topOf(at.column), layoutRoom(), tw) ?? 1;
         const next = nextIndex(at.card, to, cards.length, page);
         const ticket = cards[next];
         if (next === at.card || ticket === undefined) return false;
@@ -197,7 +208,14 @@ export function BoardView(props: TicketViewProps) {
         return true;
       },
       side(step) {
-        const { board: now, cursor: at, parked: rest, props: view, topOf: first } = latest.current;
+        const {
+          board: now,
+          cursor: at,
+          parked: rest,
+          props: view,
+          topOf: first,
+          titleWidth: tw,
+        } = latest.current;
         const to = at.column + step;
         const group = now.columns[to];
         if (group === undefined) return false;
@@ -208,13 +226,13 @@ export function BoardView(props: TicketViewProps) {
         let slot = rest?.slot ?? 0;
         if (at.card >= 0) {
           const from = now.columns[at.column]?.tickets ?? [];
-          const start = cardLine(from, first(at.column), at.card, lines);
-          const height = cardHeight(from[at.card] as TicketRecord);
+          const start = cardLine(from, first(at.column), at.card, lines, tw);
+          const height = cardHeight(from[at.card] as TicketRecord, tw);
           const aimed = aim.current;
           const onCard = aimed !== null && aimed.id === at.id && aimed.line >= start;
           slot = onCard && aimed.line < start + height ? aimed.line : start;
         }
-        const ticket = group.tickets[cardAtLine(group.tickets, first(to), slot, lines)];
+        const ticket = group.tickets[cardAtLine(group.tickets, first(to), slot, lines, tw)];
         if (ticket === undefined) {
           aim.current = null;
           setParked({ status: group.status.id, selected: view.selected, slot });
@@ -269,19 +287,24 @@ export function BoardView(props: TicketViewProps) {
       if (right !== 0) scrollSideways(right);
       if (down === 0) return;
       const lines = layoutRoom();
+      const tw = latest.current.titleWidth;
       setScroll((current) => {
         const cards = group.tickets;
-        const from = clampTop(current.tops.get(group.status.id) ?? 0, cards, lines);
-        const tops = withTop(current.tops, group.status.id, clampTop(from + down, cards, lines));
+        const from = clampTop(current.tops.get(group.status.id) ?? 0, cards, lines, tw);
+        const tops = withTop(
+          current.tops,
+          group.status.id,
+          clampTop(from + down, cards, lines, tw),
+        );
         return tops === current.tops ? current : { ...current, tops };
       });
     },
-    [layoutRoom, scrollSideways],
+    [latest, layoutRoom, scrollSideways],
   );
 
-  // A new width redraws when it changes the columns that fit. A new height redraws, keeps every
-  // column's first card within it, so a taller board has no blank rows, and scrolls the cursor's
-  // column to show its card.
+  // A new width redraws when it changes the columns that fit or the card text width. A new height
+  // redraws, keeps every column's first card within it, so a taller board has no blank rows, and
+  // scrolls the cursor's column to show its card.
   const onSize = useCallback(
     function (this: BoxRenderable) {
       if (this.width <= 0 || this.height <= 0) return;
@@ -290,9 +313,13 @@ export function BoardView(props: TicketViewProps) {
         cursor: at,
         shown: fits,
         room: drawnRoom,
+        titleWidth: drawnTitleWidth,
         scroll: drawn,
       } = latest.current;
-      if (columnsShown(this.width, now.columns.length) !== fits) {
+      const nextShown = columnsShown(this.width, now.columns.length);
+      const nextSideways = nextShown < now.columns.length;
+      const nextTitleWidth = cardInnerWidth(this.width, nextShown, nextSideways);
+      if (nextShown !== fits || nextTitleWidth !== drawnTitleWidth) {
         relayout();
         return;
       }
@@ -300,10 +327,14 @@ export function BoardView(props: TicketViewProps) {
       if (lines !== drawnRoom) relayout();
       const group = now.columns[at.column];
       const fitted = (from: ReadonlyMap<number, number>) => {
-        const clamped = clampTops(from, now.columns, lines);
+        const clamped = clampTops(from, now.columns, lines, nextTitleWidth);
         if (group === undefined || at.card < 0) return clamped;
         const top = clamped.get(group.status.id) ?? 0;
-        return withTop(clamped, group.status.id, revealCard(top, at.card, group.tickets, lines));
+        return withTop(
+          clamped,
+          group.status.id,
+          revealCard(top, at.card, group.tickets, lines, nextTitleWidth),
+        );
       };
       if (fitted(drawn.tops) === drawn.tops) return;
       setScroll((current) => {
@@ -317,22 +348,20 @@ export function BoardView(props: TicketViewProps) {
   const lit = focused;
   const cursorBackground = lit ? colours.selection : colours.surface;
   const cursorBorder = lit ? colours.focus : colours.mutedText;
-  // Once laid out, a column draws only the whole cards that fit, so no part card shows at its
-  // bottom. Before that a screen's height of them, clipped, is always enough.
-  const most = (cards: readonly TicketRecord[], top: number) =>
-    cardsFrom(cards, top, room) ?? Math.ceil(screenHeight / CARD_HEIGHT);
 
   const card = (ticket: TicketRecord, here: boolean): ReactNode => {
+    const id = `#${ticket.id}`;
+    const [firstTitle, secondTitle] = wrapCardTitle(id, ticket.title, titleWidth);
     const tags = ticket.tags.map((tag) => `#${tag}`).join(" ");
     const assignee = ticket.assignee === null ? "" : `@${ticket.assignee}`;
-    const id = `#${ticket.id}`;
+    const hasMeta = tags !== "" || assignee !== "";
     return (
       <box
         key={ticket.id}
         border
         borderColor={here ? cursorBorder : colours.border}
         flexDirection="column"
-        height={cardHeight(ticket)}
+        height={cardHeight(ticket, titleWidth)}
         flexShrink={0}
         paddingX={1}
         {...given({ backgroundColor: here ? cursorBackground : undefined })}
@@ -343,19 +372,28 @@ export function BoardView(props: TicketViewProps) {
             {id}
           </Line>
           <Line grow bold>
-            {ticket.title}
+            {firstTitle}
           </Line>
         </box>
-        <box flexDirection="row" height={1} columnGap={1}>
-          <Line grow fg={colours.accent}>
-            {tags}
-          </Line>
-          {assignee !== "" && (
-            <Line width={lineWidth(assignee)} shrink fg={colours.focus}>
-              {assignee}
+        {secondTitle !== undefined && (
+          <box flexDirection="row" height={1}>
+            <Line grow bold>
+              {secondTitle}
             </Line>
-          )}
-        </box>
+          </box>
+        )}
+        {hasMeta && (
+          <box flexDirection="row" height={1} columnGap={1}>
+            <Line grow fg={colours.accent}>
+              {tags}
+            </Line>
+            {assignee !== "" && (
+              <Line width={lineWidth(assignee)} shrink fg={colours.focus}>
+                {assignee}
+              </Line>
+            )}
+          </box>
+        )}
         {ticket.milestone !== null && (
           <box flexDirection="row" height={1}>
             <Line grow fg={colours.mutedText}>{`${icons.milestone} ${ticket.milestone}`}</Line>
@@ -371,8 +409,10 @@ export function BoardView(props: TicketViewProps) {
     const count = String(group.tickets.length);
     const here = index === cursor.column;
     const top = topOf(index);
+    const slice = columnSlice(group.tickets, top, room, titleWidth);
+    const visibleCount = slice.count ?? Math.ceil(screenHeight / CARD_HEIGHT);
     const cards: ReactNode[] = [];
-    const end = Math.min(group.tickets.length, top + most(group.tickets, top));
+    const end = Math.min(group.tickets.length, top + visibleCount);
     for (let at = top; at < end; at++) {
       const ticket = group.tickets[at] as TicketRecord;
       cards.push(card(ticket, here && at === cursor.card));
@@ -396,7 +436,7 @@ export function BoardView(props: TicketViewProps) {
             {icons[STATUS_ICONS[status.category]]}
           </Line>
           <Line grow bold fg={tone}>
-            {status.name.toUpperCase()}
+            {status.name}
           </Line>
           <Line width={lineWidth(count)} fg={colours.mutedText}>
             {count}
@@ -416,7 +456,23 @@ export function BoardView(props: TicketViewProps) {
               </Line>
             </box>
           ) : (
-            cards
+            <>
+              {slice.above > 0 && (
+                <box flexDirection="row" height={1} flexShrink={0} paddingX={1}>
+                  <Line grow fg={colours.mutedText}>
+                    {`${slice.above} more above`}
+                  </Line>
+                </box>
+              )}
+              {cards}
+              {slice.below > 0 && (
+                <box flexDirection="row" height={1} flexShrink={0} paddingX={1}>
+                  <Line grow fg={colours.mutedText}>
+                    {`${slice.below} more below`}
+                  </Line>
+                </box>
+              )}
+            </>
           )}
         </box>
       </box>

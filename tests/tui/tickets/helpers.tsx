@@ -115,7 +115,7 @@ export async function cliRankOrder(loaded: LoadedApp): Promise<number[]> {
 
 /** A status's name as a board column's header shows it. */
 export function heading(name: string): string {
-  return name.toUpperCase();
+  return name;
 }
 
 /**
