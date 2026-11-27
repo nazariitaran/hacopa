@@ -13,6 +13,7 @@ import { localDateTime } from "../../core/local-time.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
+import { ChangedMark } from "../widgets/changed-mark.tsx";
 import { ROWS_LAYER, type RowsControl, registerRows } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
@@ -48,6 +49,8 @@ export interface ThreadPanelProps {
   readonly threadIndex: number;
   /** Total number of threads on the page. */
   readonly totalThreads: number;
+  /** Thread comment ids added on the last manual refresh. */
+  readonly changedCommentIds?: ReadonlySet<number>;
   /** Non-null when composing a new thread or replying to the active thread. */
   readonly composer: ThreadComposerMode | null;
   readonly draft: string;
@@ -337,8 +340,15 @@ export function ThreadPanel(props: ThreadPanelProps) {
               if (row.kind === "header") {
                 const author = row.comment.author ?? "Anonymous";
                 const timestamp = ` ${localDateTime(row.comment.created)}`;
+                const isNew = props.changedCommentIds?.has(row.comment.id) === true;
                 return (
                   <box key={row.key} flexDirection="row" height={1} flexShrink={0}>
+                    {isNew ? (
+                      <>
+                        <ChangedMark />
+                        <Line width={1}>{""}</Line>
+                      </>
+                    ) : null}
                     <Line grow bold fg={colours.accent}>
                       {author}
                     </Line>

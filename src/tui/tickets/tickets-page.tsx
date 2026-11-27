@@ -63,6 +63,7 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
             focused={isTop}
             onFocusRequest={KEEP_FOCUS}
             active={active}
+            changedTickets={state.refreshChanges.tickets}
           />
         );
       }}

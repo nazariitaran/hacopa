@@ -7,6 +7,7 @@ import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { cursorTicket, type StatusGroup, viewTickets } from "../state/tickets.ts";
 import { useColours, useIcons } from "../theme.tsx";
+import { ChangedMark } from "../widgets/changed-mark.tsx";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
 import { given } from "../widgets/given.ts";
@@ -351,6 +352,7 @@ export function BoardView(props: TicketViewProps) {
 
   const card = (ticket: TicketRecord, here: boolean): ReactNode => {
     const id = `#${ticket.id}`;
+    const changed = props.changedTickets?.has(ticket.id) === true;
     const [firstTitle, secondTitle] = wrapCardTitle(id, ticket.title, titleWidth);
     const tags = ticket.tags.map((tag) => `#${tag}`).join(" ");
     const assignee = ticket.assignee === null ? "" : `@${ticket.assignee}`;
@@ -363,27 +365,30 @@ export function BoardView(props: TicketViewProps) {
         flexDirection="column"
         height={cardHeight(ticket, titleWidth)}
         flexShrink={0}
-        paddingX={1}
+        paddingRight={1}
         {...given({ backgroundColor: here ? cursorBackground : undefined })}
         onMouseDown={() => onCard(ticket.id)}
       >
-        <box flexDirection="row" height={1} columnGap={1}>
-          <Line width={lineWidth(id)} fg={colours.mutedText}>
-            {id}
-          </Line>
-          <Line grow bold>
-            {firstTitle}
-          </Line>
+        <box flexDirection="row" height={1}>
+          {changed ? <ChangedMark /> : <Line width={1}>{""}</Line>}
+          <box flexDirection="row" flexGrow={1} columnGap={1}>
+            <Line width={lineWidth(id)} fg={colours.mutedText}>
+              {id}
+            </Line>
+            <Line grow bold>
+              {firstTitle}
+            </Line>
+          </box>
         </box>
         {secondTitle !== undefined && (
-          <box flexDirection="row" height={1}>
+          <box flexDirection="row" height={1} paddingLeft={1}>
             <Line grow bold>
               {secondTitle}
             </Line>
           </box>
         )}
         {hasMeta && (
-          <box flexDirection="row" height={1} columnGap={1}>
+          <box flexDirection="row" height={1} columnGap={1} paddingLeft={1}>
             <Line grow fg={colours.accent}>
               {tags}
             </Line>
@@ -395,7 +400,7 @@ export function BoardView(props: TicketViewProps) {
           </box>
         )}
         {ticket.milestone !== null && (
-          <box flexDirection="row" height={1}>
+          <box flexDirection="row" height={1} paddingLeft={1}>
             <Line grow fg={colours.mutedText}>{`${icons.milestone} ${ticket.milestone}`}</Line>
           </box>
         )}

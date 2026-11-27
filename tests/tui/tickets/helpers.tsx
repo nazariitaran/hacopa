@@ -137,7 +137,7 @@ export function columnsOf(frame: string, names: readonly string[]): number[][] {
       .map((line) => [...line].slice(starts[index], starts[index + 1]).join(""));
     return cells.flatMap((line, at) => {
       const id =
-        at > 0 && cells[at - 1]?.startsWith("│┌") ? /^││ #(\d+) /.exec(line)?.[1] : undefined;
+        at > 0 && cells[at - 1]?.startsWith("│┌") ? /^││[ ✦]#(\d+) /.exec(line)?.[1] : undefined;
       return id === undefined ? [] : [Number(id)];
     });
   });

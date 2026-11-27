@@ -84,6 +84,9 @@ export function BacklogView(props: TicketViewProps) {
         rows={list}
         rowKey={(ticket) => ticket.id}
         columns={columns}
+        {...(props.changedTickets === undefined
+          ? {}
+          : { isChanged: (ticket: TicketRecord) => props.changedTickets?.has(ticket.id) === true })}
         cursor={cursor}
         onCursorChange={(key) => onSelect(Number(key))}
         empty={BACKLOG_EMPTY}

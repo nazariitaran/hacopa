@@ -91,3 +91,7 @@ export function deleteTicketComment(
 export function countTicketComments(project: ProjectHandle, ticketId: number): Promise<number> {
   return storeOf(project).countTicketComments(ticketId);
 }
+
+export function lastTicketCommentIds(project: ProjectHandle): Promise<Record<number, number>> {
+  return storeOf(project).lastTicketCommentIds();
+}

@@ -13,6 +13,7 @@ import {
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
+import { ChangedMark } from "./changed-mark.tsx";
 import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
 import { given } from "./given.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
@@ -168,6 +169,8 @@ export interface RowsViewProps extends RowsProps {
   /** One row, a single line, drawn only while it is on screen. */
   readonly renderRow: (index: number, selected: boolean) => ReactNode;
   readonly rowKey: (index: number) => RowKey;
+  /** True for a row changed by the last manual refresh; draws the one-cell mark in the margin. */
+  readonly isChanged?: (index: number) => boolean;
   /** The focus target, for a widget that adds a layer of its own. */
   readonly target?: RefObject<KitBoxRenderable | null>;
   /** The cells before the empty text, so it starts where a row's text does; the mark's unless given. */
@@ -314,6 +317,7 @@ export function RowsView(props: RowsViewProps) {
   const end = Math.min(count, top + screenHeight);
   for (let index = top; index < end; index++) {
     const selected = index === cursor;
+    const changed = props.isChanged?.(index) === true;
     rows.push(
       <box
         key={rowKey(index)}
@@ -325,9 +329,18 @@ export function RowsView(props: RowsViewProps) {
         })}
         onMouseDown={() => onRowDown(index)}
       >
-        <Line width={MARK_WIDTH} fg={lit ? colours.focus : colours.mutedText}>
-          {selected ? icons.cursor : ""}
-        </Line>
+        {changed ? (
+          <box flexDirection="row" width={MARK_WIDTH} flexShrink={0}>
+            <Line width={1} fg={lit ? colours.focus : colours.mutedText}>
+              {selected ? icons.cursor : ""}
+            </Line>
+            <ChangedMark />
+          </box>
+        ) : (
+          <Line width={MARK_WIDTH} fg={lit ? colours.focus : colours.mutedText}>
+            {selected ? icons.cursor : ""}
+          </Line>
+        )}
         {renderRow(index, selected)}
       </box>,
     );

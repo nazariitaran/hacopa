@@ -314,6 +314,11 @@ export function TableView(props: TicketViewProps) {
           rows={rows}
           rowKey={(ticket) => ticket.id}
           columns={columns}
+          {...(props.changedTickets === undefined
+            ? {}
+            : {
+                isChanged: (ticket: TicketRecord) => props.changedTickets?.has(ticket.id) === true,
+              })}
           {...(table.sort === null ? {} : { sort: table.sort })}
           onSortRequest={(column) => {
             if (app !== undefined && isTableColumn(column)) {

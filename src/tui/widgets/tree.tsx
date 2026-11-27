@@ -15,6 +15,8 @@ export interface TreeNode {
   readonly label: string;
   /** Optional muted badge drawn at the right end of the row. */
   readonly badge?: string;
+  /** True when the row changed on the last manual refresh. */
+  readonly changed?: boolean;
 }
 
 export interface TreeProps<N extends TreeNode> extends RowsProps {
@@ -116,6 +118,7 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
         else if (row.parent >= 0) onCursorChange(keyAt(row.parent));
       }}
       rowKey={keyAt}
+      isChanged={(index) => rows[index]?.node.changed === true}
       renderRow={(index) => {
         const row = rows[index] as TreeRow<N>;
         const mark = row.hasChildren ? (row.isOpen ? icons.expanded : icons.collapsed) : "";

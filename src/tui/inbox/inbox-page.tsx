@@ -209,6 +209,7 @@ export function InboxPage() {
             rows={rows}
             rowKey={(thread) => thread.id}
             columns={columns}
+            isChanged={(thread) => state.refreshChanges.threads.has(thread.id)}
             cursor={cursor}
             onCursorChange={(key) => {
               const id = Number(key);

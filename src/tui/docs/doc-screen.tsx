@@ -26,6 +26,7 @@ export function DocScreen() {
         project={project}
         page={page}
         initialThreadId={screen.threadId}
+        changedThreadComments={state?.refreshChanges.threadComments}
         standalone
         focused={isTop}
         onFocusRequest={KEEP_FOCUS}

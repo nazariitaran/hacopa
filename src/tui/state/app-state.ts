@@ -43,6 +43,7 @@ import {
   createPageThread,
   deletePageThread,
   deleteTicketComment,
+  lastTicketCommentIds,
   listPageThreads,
   listTicketComments,
   reopenPageThread,
@@ -125,6 +126,14 @@ import {
   removesLastInclude,
 } from "./plan-view.ts";
 import { PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
+import {
+  diffRefresh,
+  EMPTY_REFRESH_CHANGES,
+  type RefreshChanges,
+  resolvePendingTicketComments,
+  threadCommentMap,
+  withHeldComments,
+} from "./refresh-changes.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
 import { selectionAfterChange } from "./ticket-selection.ts";
 import {
@@ -283,6 +292,8 @@ export interface AppState {
   readonly milestonesPage: MilestonesPageState;
   /** The Plans page's selected plan; loading another project starts it afresh. */
   readonly plansPage: PlansPageState;
+  /** What changed on the last manual refresh; cleared on the next refresh or project load. */
+  readonly refreshChanges: RefreshChanges;
 }
 
 export interface AppActions {
@@ -781,6 +792,39 @@ export function createAppStore(options: {
    */
   const tickedFrom = new Map<string, string>();
   const tickRoot = (etag: string) => tickedFrom.get(etag) ?? etag;
+  /** Known comment ids per page thread across the open project, for diffing manual refreshes. */
+  let knownThreads: ReadonlyMap<number, ReadonlySet<number>> = new Map();
+  /** The highest known comment id per ticket across the open project, for diffing manual refreshes. */
+  let knownLastTicketComments: Readonly<Record<number, number>> = {};
+
+  function knowTicketComments(ticketId: number, comments: readonly TicketComment[]): void {
+    knownLastTicketComments = withHeldComments(
+      knownLastTicketComments,
+      new Map([[ticketId, comments]]),
+    );
+  }
+
+  function recordThread(thread: PageThread): void {
+    const next = new Map(knownThreads);
+    next.set(thread.id, new Set(thread.comments.map((comment) => comment.id)));
+    knownThreads = next;
+  }
+
+  function forgetThread(id: number): void {
+    if (!knownThreads.has(id)) return;
+    const next = new Map(knownThreads);
+    next.delete(id);
+    knownThreads = next;
+  }
+
+  function mergePageThreads(threads: readonly PageThread[]): void {
+    if (threads.length === 0) return;
+    const next = new Map(knownThreads);
+    for (const thread of threads) {
+      next.set(thread.id, new Set(thread.comments.map((comment) => comment.id)));
+    }
+    knownThreads = next;
+  }
 
   function set(patch: Partial<AppState>): void {
     const before = state;
@@ -858,6 +902,7 @@ export function createAppStore(options: {
     inboxPage: INBOX_PAGE_START,
     milestonesPage: MILESTONES_PAGE_START,
     plansPage: PLANS_PAGE_START,
+    refreshChanges: EMPTY_REFRESH_CHANGES,
     ...appearance(null, null).look,
   };
 
@@ -970,13 +1015,6 @@ export function createAppStore(options: {
     return { ...project, pageThreads, inboxThreads };
   }
 
-  /** The project with every page's threads when the Inbox is on show. */
-  async function withInbox(project: ProjectState): Promise<ProjectState> {
-    if (state.project?.handle !== project.handle || !inboxOnShow()) return project;
-    const threads = await listPageThreads(project.handle, { status: "all" });
-    return inboxOnShow() ? withInboxThreads(project, threads) : project;
-  }
-
   /** Reads every page's threads through the service in its turn, while the Inbox is on show. */
   function showInbox(): Promise<void> {
     return queued(async () => {
@@ -987,6 +1025,7 @@ export function createAppStore(options: {
         const inboxThreads = await listPageThreads(project.handle, { status: "all" });
         const current = state.project;
         if (current?.handle !== project.handle || !inboxOnShow()) return;
+        knownThreads = threadCommentMap(inboxThreads);
         set({ project: withInboxThreads(current, inboxThreads) });
       } catch (error) {
         fail(error, project.handle);
@@ -1040,7 +1079,12 @@ export function createAppStore(options: {
           [...current.ticketComments].filter(([each]) => shown.has(each)),
         );
         ticketComments.set(id, comments);
-        set({ project: { ...current, ticketComments } });
+        knowTicketComments(id, comments);
+        const refreshChanges = resolvePendingTicketComments(state.refreshChanges, id, comments);
+        set({
+          project: { ...current, ticketComments },
+          ...(refreshChanges === state.refreshChanges ? {} : { refreshChanges }),
+        });
       } catch (error) {
         fail(error, project.handle);
       }
@@ -1058,6 +1102,7 @@ export function createAppStore(options: {
   async function withBodies(
     project: ProjectState,
     selected: DocSelection | null,
+    allThreads: readonly PageThread[],
   ): Promise<ProjectState> {
     const bodies = new Map<number, PageBody>();
     const pageThreads = new Map<number, readonly PageThread[]>();
@@ -1065,12 +1110,12 @@ export function createAppStore(options: {
     for (const id of views ? pagesOnShow(selected) : pagesOnShow(selected, false)) {
       if (pageOf(project, id) === undefined) continue;
       try {
-        const [page, threads] = await Promise.all([
-          getPage(project.handle, id),
-          listPageThreads(project.handle, { page: id, status: "all" }),
-        ]);
+        const page = await getPage(project.handle, id);
         bodies.set(id, { etag: page.etag, body: page.body });
-        pageThreads.set(id, threads);
+        pageThreads.set(
+          id,
+          allThreads.filter((thread) => thread.pageId === id),
+        );
       } catch (error) {
         if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
       }
@@ -1078,11 +1123,26 @@ export function createAppStore(options: {
     return { ...project, bodies, pageThreads };
   }
 
-  /** `read`, with the bodies and ticket comments that will be on show once it is the state's. */
-  async function readShown(handle: ProjectHandle): Promise<ProjectState> {
-    const project = await read(handle);
-    const loaded = await withBodies(project, withProject(project).docsPage.selected);
-    return withInbox(await withTicketComments(loaded));
+  /** `read`, with the bodies, threads and ticket comments that will be on show once it is the state's. */
+  async function readShown(handle: ProjectHandle): Promise<{
+    readonly project: ProjectState;
+    readonly allThreads: readonly PageThread[];
+    readonly lastTicketComments: Readonly<Record<number, number>>;
+  }> {
+    const [base, allThreads, lastIds] = await Promise.all([
+      read(handle),
+      listPageThreads(handle, { status: "all" }),
+      lastTicketCommentIds(handle),
+    ]);
+    const loaded = await withBodies(base, withProject(base).docsPage.selected, allThreads);
+    const withComments = await withTicketComments(loaded);
+    const project =
+      state.project?.handle === withComments.handle && inboxOnShow()
+        ? withInboxThreads(withComments, allThreads)
+        : withComments;
+    // A comment written after the ids were read but before the lists were is held, so known.
+    const lastTicketComments = withHeldComments(lastIds, project.ticketComments);
+    return { project, allThreads, lastTicketComments };
   }
 
   /** Reads the page's body and threads through the service in its turn, keeping only those on show. */
@@ -1105,6 +1165,7 @@ export function createAppStore(options: {
         bodies.set(id, { etag: page.etag, body: page.body });
         const pageThreads = new Map([...current.pageThreads].filter(([each]) => shown.has(each)));
         pageThreads.set(id, threads);
+        mergePageThreads(threads);
         set({ project: { ...current, bodies, pageThreads } });
       } catch (error) {
         fail(error, project.handle);
@@ -1151,6 +1212,8 @@ export function createAppStore(options: {
         : undefined;
     const latest = state.project;
     if (latest?.handle !== handle) return result;
+    if (refreshedThreads !== undefined) mergePageThreads(refreshedThreads);
+    if (inboxThreads !== undefined) knownThreads = threadCommentMap(inboxThreads);
     const written =
       body === undefined
         ? latest.bodies
@@ -1360,15 +1423,22 @@ export function createAppStore(options: {
     const previous = state.project?.handle;
     log.setProject(handle.id);
     try {
-      const project = await readShown(handle);
+      const { project, allThreads, lastTicketComments } = await readShown(handle);
+      knownThreads = threadCommentMap(allThreads);
+      knownLastTicketComments = lastTicketComments;
       if (previous === handle) {
-        set({ ...withProject(project), ...appearance(project, state.notice).look });
+        set({
+          ...withProject(project),
+          ...appearance(project, state.notice).look,
+          refreshChanges: EMPTY_REFRESH_CHANGES,
+        });
       } else {
         readOnlyNotice = null;
         set({
           ...withProject(project),
           readOnly: false,
           ...appearance(project, state.notice).look,
+          refreshChanges: EMPTY_REFRESH_CHANGES,
         });
       }
       return true;
@@ -1790,15 +1860,41 @@ export function createAppStore(options: {
     },
     refresh() {
       return queued(async () => {
-        const handle = state.project?.handle;
-        if (handle === undefined) {
+        const before = state.project;
+        if (before === null) {
           const { look, read } = appearance(null, state.notice);
-          set(look);
+          set({ ...look, refreshChanges: EMPTY_REFRESH_CHANGES });
           return read;
         }
+        const handle = before.handle;
+        const beforeThreads = knownThreads;
+        const beforeLastComments = knownLastTicketComments;
         try {
-          const project = await readShown(handle);
-          set({ ...withProject(project), ...appearance(project, state.notice).look });
+          const { project, allThreads, lastTicketComments } = await readShown(handle);
+          const afterThreads = threadCommentMap(allThreads);
+          const refreshChanges = diffRefresh(
+            {
+              tickets: before.tickets,
+              pages: before.pages,
+              lastTicketCommentIds: beforeLastComments,
+              ticketComments: before.ticketComments,
+              threadComments: beforeThreads,
+            },
+            {
+              tickets: project.tickets,
+              pages: project.pages,
+              lastTicketCommentIds: lastTicketComments,
+              ticketComments: project.ticketComments,
+              threadComments: afterThreads,
+            },
+          );
+          knownThreads = afterThreads;
+          knownLastTicketComments = lastTicketComments;
+          set({
+            ...withProject(project),
+            ...appearance(project, state.notice).look,
+            refreshChanges,
+          });
           return true;
         } catch (error) {
           fail(error, handle);
@@ -2116,6 +2212,7 @@ export function createAppStore(options: {
           return { thread, openThreadCounts };
         },
         (project, { thread, openThreadCounts }) => {
+          recordThread(thread);
           // A list never read stays unread, so a later read is not cut short.
           const list = project.pageThreads.get(pageId);
           const pageThreads =
@@ -2138,7 +2235,10 @@ export function createAppStore(options: {
         threadWork(threadId, (handle) =>
           replyToPageThread(handle, threadId, body, state.user.name ?? null),
         ),
-        (project, updated) => withThread(project, updated),
+        (project, updated) => {
+          recordThread(updated);
+          return withThread(project, updated);
+        },
       );
     },
     async resolvePageThread(threadId) {
@@ -2176,10 +2276,13 @@ export function createAppStore(options: {
           const openThreadCounts = await countOpenPageThreads(handle);
           return { deletion, openThreadCounts };
         }),
-        (project, { deletion, openThreadCounts }) => ({
-          ...withoutThread(project, deletion.deleted.id),
-          openThreadCounts,
-        }),
+        (project, { deletion, openThreadCounts }) => {
+          forgetThread(deletion.deleted.id);
+          return {
+            ...withoutThread(project, deletion.deleted.id),
+            openThreadCounts,
+          };
+        },
         () => ({ notice: "thread deleted", noticeKind: "info" }),
       );
       return result?.deletion;
@@ -2445,8 +2548,11 @@ export function createAppStore(options: {
       return write(
         (handle) => addTicketComment(handle, ticketId, body, state.user.name ?? null),
         (project, created) => {
+          knowTicketComments(ticketId, [created]);
+          const list = project.ticketComments.get(ticketId);
+          if (list === undefined) return project;
           const ticketComments = new Map(project.ticketComments);
-          ticketComments.set(ticketId, [...(ticketComments.get(ticketId) ?? []), created]);
+          ticketComments.set(ticketId, [...list, created]);
           return { ...project, ticketComments };
         },
       );

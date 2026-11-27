@@ -74,13 +74,25 @@ export function TicketDetail() {
   const project = state?.project ?? undefined;
   const ticket = project === undefined ? undefined : ticketOf(project.tickets, screen.ticketId);
   if (app === undefined || project === undefined || ticket === undefined) return null;
-  return <Detail app={app} ticket={ticket} project={project} isTop={isTop} active={active} />;
+  return (
+    <Detail
+      app={app}
+      ticket={ticket}
+      project={project}
+      {...(state?.refreshChanges.ticketComments === undefined
+        ? {}
+        : { changedCommentIds: state.refreshChanges.ticketComments })}
+      isTop={isTop}
+      active={active}
+    />
+  );
 }
 
 function Detail(props: {
   app: AppStore;
   ticket: TicketRecord;
   project: ProjectState;
+  changedCommentIds?: ReadonlySet<number>;
   isTop: boolean;
   active: ReactiveMatcher;
 }) {
@@ -389,6 +401,9 @@ function Detail(props: {
       </box>
       <TicketComments
         comments={comments}
+        {...(props.changedCommentIds === undefined
+          ? {}
+          : { changedCommentIds: props.changedCommentIds })}
         cursor={shownCommentCursor}
         onCursorChange={setCommentCursor}
         focused={shownPart === "comments"}

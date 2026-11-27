@@ -279,6 +279,8 @@ export interface Store {
   ): Promise<TicketComment>;
   deleteTicketComment(id: number): Promise<TicketCommentDeletion>;
   countTicketComments(ticketId: number): Promise<number>;
+  /** The highest comment id of each ticket that has a comment, by ticket id. */
+  lastTicketCommentIds(): Promise<Record<number, number>>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
   // default applies. A write changes its own row and reads no other.

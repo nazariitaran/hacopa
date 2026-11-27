@@ -47,6 +47,8 @@ export interface TableProps<T> extends RowsProps {
   readonly onSortRequest?: (column: string) => void;
   readonly cursor: RowKey | undefined;
   readonly onCursorChange: (key: RowKey) => void;
+  /** True for a row changed by the last manual refresh. */
+  readonly isChanged?: (row: T) => boolean;
 }
 
 const GAP = 1;
@@ -57,7 +59,7 @@ function columnSize(column: Column<unknown>) {
 }
 
 export function Table<T>(props: TableProps<T>) {
-  const { rows, rowKey, columns, sort, onSortRequest } = props;
+  const { rows, rowKey, columns, sort, onSortRequest, isChanged, ...rowsProps } = props;
   const colours = useColours();
   const icons = useIcons();
   const keyAt = (index: number) => rowKey(rows[index] as T);
@@ -104,12 +106,13 @@ export function Table<T>(props: TableProps<T>) {
 
   return (
     <RowsView
-      {...props}
+      {...rowsProps}
       header={header}
       count={rows.length}
       cursor={cursor}
       onCursor={(index) => props.onCursorChange(keyAt(index))}
       rowKey={keyAt}
+      {...(isChanged === undefined ? {} : { isChanged: (index) => isChanged(rows[index] as T) })}
       renderRow={(index) => {
         const row = rows[index] as T;
         return (

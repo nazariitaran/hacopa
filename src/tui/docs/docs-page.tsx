@@ -54,7 +54,12 @@ function threadBadge(openCount: number): string {
   return openCount === 1 ? "1 thread" : `${openCount} threads`;
 }
 
-function nodeOf(row: DocTreeRow, icons: Icons, closed: ReadonlySet<number>): DocNode {
+function nodeOf(
+  row: DocTreeRow,
+  icons: Icons,
+  closed: ReadonlySet<number>,
+  changedPages: ReadonlySet<number>,
+): DocNode {
   if (row.kind === "folder") {
     const isClosed = closed.has(row.folder.id);
     return {
@@ -69,6 +74,7 @@ function nodeOf(row: DocTreeRow, icons: Icons, closed: ReadonlySet<number>): Doc
     depth: row.depth,
     label: `${icons.page} ${row.page.name}`,
     ...(row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
+    ...(changedPages.has(row.page.id) ? { changed: true } : {}),
   };
 }
 
@@ -113,17 +119,29 @@ export function DocsPage() {
   const { isTop, active } = useScreen();
   const project = state?.project ?? null;
   if (app === undefined || state === undefined || project === null) return null;
-  return <Docs app={app} project={project} page={state.docsPage} isTop={isTop} active={active} />;
+  return (
+    <Docs
+      app={app}
+      project={project}
+      page={state.docsPage}
+      changedPages={state.refreshChanges.pages}
+      changedThreadComments={state.refreshChanges.threadComments}
+      isTop={isTop}
+      active={active}
+    />
+  );
 }
 
 function Docs(props: {
   app: AppStore;
   project: ProjectState;
   page: DocsPageState;
+  changedPages: ReadonlySet<number>;
+  changedThreadComments: ReadonlySet<number>;
   isTop: boolean;
   active: ReactiveMatcher;
 }) {
-  const { app, project, page, isTop, active } = props;
+  const { app, project, page, changedPages, changedThreadComments, isTop, active } = props;
   const icons = useIcons();
   const { width } = useTerminalDimensions();
   const narrow = width < NARROW_BELOW;
@@ -167,7 +185,10 @@ function Docs(props: {
     () => docRowsWithCounts({ folders, pages }, openThreadCounts),
     [folders, pages, openThreadCounts],
   );
-  const nodes = useMemo(() => rows.map((row) => nodeOf(row, icons, closed)), [rows, icons, closed]);
+  const nodes = useMemo(
+    () => rows.map((row) => nodeOf(row, icons, closed, changedPages)),
+    [rows, icons, closed, changedPages],
+  );
   const open = useMemo(
     () =>
       new Set<RowKey>(
@@ -216,6 +237,7 @@ function Docs(props: {
             selected={page.selected}
             hint={hint}
             availableWidth={Math.max(0, width - treeWidth)}
+            changedThreadComments={changedThreadComments}
             focused={pageFocused}
             entry={entry}
             onFocusRequest={() => {
@@ -237,12 +259,14 @@ function Beside(props: {
   selected: DocSelection | null;
   hint: ReturnType<typeof useCreateHint>;
   availableWidth: number;
+  changedThreadComments: ReadonlySet<number>;
   focused: boolean;
   entry: Step | undefined;
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { app, project, selected, hint, availableWidth, entry, ...focus } = props;
+  const { app, project, selected, hint, availableWidth, changedThreadComments, entry, ...focus } =
+    props;
   const colours = useColours();
   if (selected?.kind === "page") {
     const shown = pageOf(project, selected.id);
@@ -254,6 +278,7 @@ function Beside(props: {
           project={project}
           page={shown}
           availableWidth={availableWidth}
+          changedThreadComments={changedThreadComments}
           entry={entry}
           {...focus}
         />

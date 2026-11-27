@@ -63,6 +63,8 @@ export function PageView(
     readonly standalone?: boolean | undefined;
     /** Available width in columns for choosing side-by-side vs stacked thread panel layout. */
     readonly availableWidth?: number | undefined;
+    /** Page thread comment ids added on the last manual refresh. */
+    readonly changedThreadComments?: ReadonlySet<number> | undefined;
   },
 ) {
   const {
@@ -73,6 +75,7 @@ export function PageView(
     initialThreadId,
     standalone = false,
     availableWidth: givenWidth,
+    changedThreadComments,
     focused = false,
     onFocusRequest,
     active,
@@ -438,6 +441,9 @@ export function PageView(
             thread={activeThread}
             threadIndex={activeIndex + 1}
             totalThreads={sortedThreads.length}
+            {...(changedThreadComments === undefined
+              ? {}
+              : { changedCommentIds: changedThreadComments })}
             composer={composer}
             draft={draft}
             onDraftChange={updateDraft}

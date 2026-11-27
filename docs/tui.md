@@ -193,6 +193,10 @@ the keys; this file holds the mechanics behind them.
   milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
+- A manual refresh marks what changed against what the state already knew (`refreshChanges`, from
+  `src/tui/state/refresh-changes.ts`): what the TUI wrote or read since the last refresh is known.
+  So a write that adds or removes a page-thread comment or a ticket comment updates the known
+  comment ids or counts in `app-state.ts`, or the next refresh marks the TUI's own work.
 - The project's milestones carry counts that follow the tickets, so they are read with them: on
   open, on refresh, and after every write that changes tickets. Such a write reads the milestones
   after its work, in its turn, and puts them in the state in the same change as the tickets:

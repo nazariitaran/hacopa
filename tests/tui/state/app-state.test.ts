@@ -16,6 +16,7 @@ import {
   NO_PROJECT_NOTICE,
   RESTART_NOTICE,
 } from "../../../src/tui/state/app-state.ts";
+import { EMPTY_REFRESH_CHANGES } from "../../../src/tui/state/refresh-changes.ts";
 import { freshHome } from "../../workspace.ts";
 import {
   closeHandles,
@@ -53,6 +54,7 @@ describe("the app state", () => {
       inboxPage: { filter: "open", selected: null, index: 0 },
       milestonesPage: { selected: null, index: 0, ticket: null, ticketIndex: 0 },
       plansPage: { selected: null, index: 0 },
+      refreshChanges: EMPTY_REFRESH_CHANGES,
     });
   });
 

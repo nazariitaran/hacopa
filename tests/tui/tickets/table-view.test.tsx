@@ -23,7 +23,7 @@ import {
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-const ROW = /^│[ ›]+(\d+) (Ticket \d+)/;
+const ROW = /^│[ ›✦]+(\d+) (Ticket \d+)/;
 
 /** The ids of the table's rows, top to bottom. */
 function rowIds(frame: string): number[] {
@@ -35,7 +35,7 @@ function rowIds(frame: string): number[] {
 
 /** The id on the cursor's row. */
 function cursorId(frame: string): number {
-  return Number(/›\s+(\d+) Ticket/.exec(frame)?.[1] ?? -1);
+  return Number(/›[\s✦]+(\d+) Ticket/.exec(frame)?.[1] ?? -1);
 }
 
 function headerOf(frame: string): string {

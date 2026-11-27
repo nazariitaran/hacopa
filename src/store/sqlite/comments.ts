@@ -419,3 +419,14 @@ export function countTicketComments(db: Database, ticketId: number): number {
     return row?.count ?? 0;
   })();
 }
+
+export function lastTicketCommentIds(db: Database): Record<number, number> {
+  const rows = db
+    .query<{ ticketId: number; last: number }, []>(
+      "SELECT ticket_id AS ticketId, max(id) AS last FROM ticket_comment GROUP BY ticket_id",
+    )
+    .all();
+  const last: Record<number, number> = {};
+  for (const row of rows) last[row.ticketId] = row.last;
+  return last;
+}

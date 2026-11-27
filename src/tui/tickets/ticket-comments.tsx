@@ -7,6 +7,7 @@ import { localDateTime } from "../../core/local-time.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
+import { ChangedMark } from "../widgets/changed-mark.tsx";
 import { ROWS_LAYER, type RowsControl, registerRows, type Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
@@ -30,6 +31,8 @@ import {
 
 export interface TicketCommentsProps {
   readonly comments: readonly TicketComment[];
+  /** Comment ids added on the last manual refresh. */
+  readonly changedCommentIds?: ReadonlySet<number>;
   readonly cursor: number | undefined;
   readonly onCursorChange: (id: number) => void;
   readonly focused: boolean;
@@ -360,6 +363,7 @@ export function TicketComments(props: TicketCommentsProps) {
                   if (row.kind === "header") {
                     const timestamp = ` ${localDateTime(row.comment.created)}`;
                     const author = row.comment.author ?? "Anonymous";
+                    const isNew = props.changedCommentIds?.has(row.comment.id) === true;
                     return (
                       <box
                         key={row.key}
@@ -375,9 +379,18 @@ export function TicketComments(props: TicketCommentsProps) {
                         })}
                         onMouseDown={onRowDown}
                       >
-                        <Line width={2} fg={boxFocused ? colours.focus : colours.mutedText}>
-                          {selected ? icons.cursor : ""}
-                        </Line>
+                        {isNew ? (
+                          <box flexDirection="row" width={2} flexShrink={0}>
+                            <Line width={1} fg={boxFocused ? colours.focus : colours.mutedText}>
+                              {selected ? icons.cursor : ""}
+                            </Line>
+                            <ChangedMark />
+                          </box>
+                        ) : (
+                          <Line width={2} fg={boxFocused ? colours.focus : colours.mutedText}>
+                            {selected ? icons.cursor : ""}
+                          </Line>
+                        )}
                         <Line grow bold fg={colours.accent}>
                           {author}
                         </Line>

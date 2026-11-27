@@ -82,6 +82,7 @@ import {
   deletePageThread,
   deleteTicketComment,
   getPageThread,
+  lastTicketCommentIds,
   listPageThreads,
   listTicketComments,
   replyToPageThread,
@@ -509,6 +510,10 @@ export class SqliteStore implements Store {
 
   async countTicketComments(ticketId: number): Promise<number> {
     return countTicketComments(this.#db, ticketId);
+  }
+
+  async lastTicketCommentIds(): Promise<Record<number, number>> {
+    return lastTicketCommentIds(this.#db);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

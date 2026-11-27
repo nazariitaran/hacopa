@@ -30,4 +30,6 @@ export interface TicketViewProps {
   readonly onFocusRequest: () => void;
   /** False while the page is not on top. */
   readonly active: ReactiveMatcher;
+  /** Ticket ids changed by the last manual refresh. */
+  readonly changedTickets?: ReadonlySet<number>;
 }
