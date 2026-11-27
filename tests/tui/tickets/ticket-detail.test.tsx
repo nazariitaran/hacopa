@@ -215,6 +215,21 @@ async function chain(): Promise<LoadedApp> {
 }
 
 describe("dependencies", () => {
+  test("hopping between a ticket and its dependency keeps one resize listener however deep the stack", async () => {
+    const loaded = await chain();
+    const { setup, pressTab, enter } = await openDetail(loaded, 3);
+    for (let hop = 0; hop < 6; hop++) {
+      await pressTab();
+      await enter();
+      expect(topTicket(loaded)).toBe(1);
+      await pressTab();
+      await enter();
+      expect(topTicket(loaded)).toBe(3);
+    }
+    expect(loaded.app.getState().screens.length).toBeGreaterThan(12);
+    expect(setup.renderer.listenerCount("resize")).toBeLessThanOrEqual(2);
+  });
+
   test("each dependency shows its id, title and status; enter opens it on top and esc comes back", async () => {
     const loaded = await chain();
     const { frame, pressTab, arrow, enter, pressEscape } = await openDetail(loaded, 3);

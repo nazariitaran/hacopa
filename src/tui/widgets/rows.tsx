@@ -1,6 +1,5 @@
 import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useTerminalDimensions } from "@opentui/react";
 import {
   type ReactNode,
   type RefObject,
@@ -17,6 +16,7 @@ import { ChangedMark } from "./changed-mark.tsx";
 import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
 import { given } from "./given.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
+import { useScreenSize } from "./screen-size.ts";
 import { Line } from "./text.tsx";
 
 export type RowKey = string | number;
@@ -193,7 +193,7 @@ export function RowsView(props: RowsViewProps) {
   const bar = useRef<ScrollBarRenderable | null>(null);
   const syncingBar = useRef(false);
   // Rows past the viewport are clipped, so a screen's height of rows is enough before it is measured.
-  const { height: screenHeight } = useTerminalDimensions();
+  const { height: screenHeight } = useScreenSize();
 
   const measured = useCallback((): number | undefined => {
     const height = viewport.current?.height ?? 0;

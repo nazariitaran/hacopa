@@ -179,7 +179,6 @@ describe("drawing", () => {
     expect(frame).not.toContain("52;c");
     expect(shownRows(frame)).toEqual([
       "A red title",
-      "─".repeat(WIDTH - 5),
       "",
       "A copied line",
       "",
@@ -188,6 +187,7 @@ describe("drawing", () => {
       "head",
       "──────",
       "a cell",
+      "",
     ]);
     const all = await mount(inKit(<Reader title="A page" body={body} focused />), {
       ...SIZE,

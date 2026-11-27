@@ -1,6 +1,5 @@
 import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TicketComment } from "../../core/comment.ts";
 import { localDateTime } from "../../core/local-time.ts";
@@ -18,6 +17,7 @@ import type { PageLine, ReaderData } from "../widgets/markdown/runs.ts";
 import "../widgets/renderables.ts";
 import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { nextIndex, ScrollBar, wheelRows } from "../widgets/rows.tsx";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { Line } from "../widgets/text.tsx";
 import { TextArea } from "../widgets/text-field.tsx";
 import {
@@ -114,7 +114,7 @@ export function TicketComments(props: TicketCommentsProps) {
   } = props;
   const colours = useColours();
   const icons = useIcons();
-  const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
+  const { width: screenWidth, height: screenHeight } = useScreenSize();
   const target = useRef<KitBoxRenderable | null>(null);
   const viewport = useRef<BoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);

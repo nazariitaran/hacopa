@@ -60,9 +60,7 @@ describe("the reader on the Docs page", () => {
     const frame = setup.captureCharFrame();
     expect(frame).toContain("┌─Guide");
     const rows = readerRows(frame);
-    expect(rows[0]).toBe("Setting up");
-    expect(rows[1]).toMatch(/^─+$/);
-    expect(rows.slice(2, 7)).toEqual(["", "Run this first.", "", "• one", "• two"]);
+    expect(rows.slice(0, 6)).toEqual(["Setting up", "", "Run this first.", "", "• one", "• two"]);
   });
 
   test("scroll, cover the reader with another page, come back: the same lines are on screen", async () => {

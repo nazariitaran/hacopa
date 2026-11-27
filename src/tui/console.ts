@@ -32,8 +32,16 @@ export function captureConsole(log: Logger): () => void {
       } catch {}
     };
   }
+  // Process warnings bypass console.* and print to stderr, over the drawn screen.
+  const emitWarning = process.emitWarning;
+  process.emitWarning = ((warning: string | Error) => {
+    try {
+      log.logConsole("warn", formatted([warning]));
+    } catch {}
+  }) as typeof process.emitWarning;
   return () => {
     for (const [method, write] of original) console[method] = write;
+    process.emitWarning = emitWarning;
   };
 }
 

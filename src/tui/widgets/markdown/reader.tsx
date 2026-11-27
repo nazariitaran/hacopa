@@ -6,7 +6,7 @@ import {
   type ScrollBarRenderable,
 } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useRenderer, useTerminalDimensions } from "@opentui/react";
+import { useRenderer } from "@opentui/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
 import { checkPage, type PageCheckProblem } from "../../../core/markdown/page-check.ts";
@@ -18,6 +18,7 @@ import { ROWS_LAYER, type RowsControl, registerRows, type Step } from "../comman
 import { type FocusProps, useLatest } from "../controls.ts";
 import type { KitBoxRenderable } from "../renderables.ts";
 import { wheelRows } from "../rows.tsx";
+import { useScreenSize } from "../screen-size.ts";
 import { Line } from "../text.tsx";
 import { READER_LAYER, READER_SELECT_LAYER, READERS, type ReaderControl } from "./commands.ts";
 import { useHighlighter } from "./highlighter-context.tsx";
@@ -138,7 +139,7 @@ export function Reader(props: ReaderProps) {
   const icons = useIcons();
   const highlighter = useHighlighter();
   const renderer = useRenderer();
-  const { height: screenHeight } = useTerminalDimensions();
+  const { height: screenHeight } = useScreenSize();
   const target = useRef<KitBoxRenderable | null>(null);
   const viewport = useRef<BoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);

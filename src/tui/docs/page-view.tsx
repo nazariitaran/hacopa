@@ -1,6 +1,5 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { comparePageThreads, type PageThread, type PageThreadAnchor } from "../../core/comment.ts";
 import { pageCheckProject } from "../../core/markdown/page-check.ts";
@@ -17,6 +16,7 @@ import type { Step } from "../widgets/commands.ts";
 import { type FocusProps, useControl, useLatest } from "../widgets/controls.ts";
 import { Reader } from "../widgets/markdown/reader.tsx";
 import type { RevealThreadRequest } from "../widgets/markdown/reader-model.ts";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { usePageData } from "./reader-data.ts";
 import { PAGE_THREADS, PAGE_THREADS_LAYER, type PageThreadsControl } from "./thread-commands.ts";
 import { type ThreadComposerMode, ThreadPanel } from "./thread-panel.tsx";
@@ -81,7 +81,7 @@ export function PageView(
     active,
   } = props;
   const { statuses, milestones, plans, pages, tickets } = project;
-  const { width: terminalWidth } = useTerminalDimensions();
+  const { width: terminalWidth } = useScreenSize();
   const container = useRef<BoxRenderable | null>(null);
 
   const body: PageBody | undefined = project.bodies.get(page.id);

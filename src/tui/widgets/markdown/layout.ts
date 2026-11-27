@@ -302,9 +302,6 @@ function blockLines(
       const first = out.length;
       withLead(text, before, before, out);
       linkStops(text, links, first, runsWidth(before), into);
-      if (level === 1) {
-        out.push({ runs: [...before, { text: "─".repeat(room), style: RULE }] });
-      }
       return;
     }
     case "paragraph": {

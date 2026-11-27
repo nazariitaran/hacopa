@@ -1,6 +1,5 @@
 import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   isThreadDetached,
@@ -29,6 +28,7 @@ import { TextArea } from "../widgets/text-field.tsx";
 /** What marks a thread whose quoted text is gone from the page. */
 export const TEXT_REMOVED = "Text removed";
 
+import { useScreenSize } from "../widgets/screen-size.ts";
 import {
   THREAD_COMPOSER_LAYER,
   THREAD_COMPOSERS,
@@ -97,7 +97,7 @@ export function ThreadPanel(props: ThreadPanelProps) {
   } = props;
   const colours = useColours();
   const icons = useIcons();
-  const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
+  const { width: screenWidth, height: screenHeight } = useScreenSize();
   const target = useRef<KitBoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number | undefined>(undefined);

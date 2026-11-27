@@ -1,10 +1,10 @@
 import { type BoxRenderable, TextAttributes } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useMemo, useState } from "react";
 import { parsePage } from "../../../core/markdown/segments.ts";
 import { sanitize } from "../../../core/sanitize.ts";
 import { useColours, useIcons } from "../../theme.tsx";
 import { given } from "../given.ts";
+import { useScreenSize } from "../screen-size.ts";
 import { layoutPage } from "./layout.ts";
 import type { PageLayout, PageLine, ReaderData, RunStyle } from "./runs.ts";
 
@@ -69,7 +69,7 @@ export interface MarkdownLinesProps {
 export function MarkdownLines(props: MarkdownLinesProps) {
   const { body, data, bg } = props;
   const icons = useIcons();
-  const { width: screenWidth } = useTerminalDimensions();
+  const { width: screenWidth } = useScreenSize();
   const [measured, setMeasured] = useState<number | undefined>(undefined);
   const width = props.width ?? measured ?? Math.max(10, screenWidth - 6);
 

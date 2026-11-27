@@ -95,9 +95,23 @@ describe("console output", () => {
 
   test("the methods are put back", () => {
     const original = console.log;
+    const originalWarning = process.emitWarning;
     const { log } = testLog();
     captureConsole(log)();
     expect(console.log).toBe(original);
+    expect(process.emitWarning).toBe(originalWarning);
+  });
+
+  test("a process warning goes to the log with its name, not its message", () => {
+    const { log, lines } = testLog();
+    restoreConsole = captureConsole(log);
+    const warning = new Error("11 resize listeners added");
+    warning.name = "MaxListenersExceededWarning";
+    process.emitWarning(warning);
+    const [line] = lines();
+    expect(line).toMatchObject({ level: "warn", event: "console.output" });
+    expect(String(line?.text)).toStartWith("MaxListenersExceededWarning");
+    expect(String(line?.text)).not.toContain("resize listeners");
   });
 });
 

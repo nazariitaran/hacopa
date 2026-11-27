@@ -42,12 +42,11 @@ function columnsOf(line: string, char: string): number[] {
 }
 
 describe("the blocks", () => {
-  test("heading levels differ: h1 bold accent with a rule, h2 bold accent, h3 and below bold text", () => {
+  test("heading levels differ: h1 and h2 bold accent, h3 and below bold text", () => {
     const h1 = laidOut("# Plan *now*", 40);
-    expect(texts(h1)).toEqual(["Plan now", "─".repeat(40)]);
+    expect(texts(h1)).toEqual(["Plan now"]);
     expect(stylesOf(h1, "Plan")).toEqual(["accent bold"]);
     expect(stylesOf(h1, "now")).toEqual(["accent bold italic"]);
-    expect(stylesOf(h1, "─".repeat(40))).toEqual(["border"]);
 
     const levels = laidOut("## Section\n\n### Subsection\n\n#### Deep", 40);
     expect(texts(levels)).toEqual(["Section", "", "Subsection", "", "Deep"]);
@@ -336,7 +335,6 @@ describe("stored content", () => {
     expect(texts(layout)).toEqual(
       [
         "A red heading",
-        "─".repeat(60),
         "",
         "A paragraph with colour.",
         "",

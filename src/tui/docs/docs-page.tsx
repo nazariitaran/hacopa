@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useRenderer, useTerminalDimensions } from "@opentui/react";
+import { useRenderer } from "@opentui/react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocSelection, DocTreeRow } from "../../core/doc-tree.ts";
 import type { Icons } from "../../core/icons.ts";
@@ -22,6 +22,7 @@ import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
 import { MAX_READER_WIDTH } from "../widgets/markdown/reader-model.ts";
 import type { RowKey } from "../widgets/rows.tsx";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { ScrollText } from "../widgets/scroll-text.tsx";
 import { Tree, type TreeNode } from "../widgets/tree.tsx";
 import { DOCS_PAGES, type DocsPageControl } from "./commands.ts";
@@ -143,7 +144,7 @@ function Docs(props: {
 }) {
   const { app, project, page, changedPages, changedThreadComments, isTop, active } = props;
   const icons = useIcons();
-  const { width } = useTerminalDimensions();
+  const { width } = useScreenSize();
   const narrow = width < NARROW_BELOW;
   const box = useRef<BoxRenderable | null>(null);
   const renderer = useRenderer();

@@ -1,5 +1,4 @@
 import type { BoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isThreadDetached, type PageThread, threadQuote } from "../../core/comment.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
@@ -12,6 +11,7 @@ import { INBOX_FILTERS, inboxCursor, inboxRows, isInboxFilter } from "../state/i
 import { shortLocalDate } from "../state/ticket-table.ts";
 import { useControl } from "../widgets/controls.ts";
 import { lineWidth, oneLine } from "../widgets/cut.ts";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { type Column, Table } from "../widgets/table.tsx";
 import { type Tab, Tabs } from "../widgets/tabs.tsx";
 import { INBOXES, type InboxControl } from "./commands.ts";
@@ -76,7 +76,7 @@ export function InboxPage() {
   const state = useAppState();
   const { isTop, active } = useScreen();
   const box = useRef<BoxRenderable | null>(null);
-  const { width: screenWidth } = useTerminalDimensions();
+  const { width: screenWidth } = useScreenSize();
   const [measuredWidth, setMeasuredWidth] = useState<number | undefined>(undefined);
   const paneWidth = measuredWidth ?? Math.max(0, screenWidth - SHELL_SIDES);
 

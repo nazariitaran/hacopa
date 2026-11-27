@@ -1,5 +1,4 @@
 import type { BoxRenderable, MouseEvent } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/react";
 import { type ReactNode, useCallback, useMemo, useReducer, useRef, useState } from "react";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
@@ -13,6 +12,7 @@ import { lineWidth } from "../widgets/cut.ts";
 import { given } from "../widgets/given.ts";
 import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { nextIndex } from "../widgets/rows.tsx";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { Line } from "../widgets/text.tsx";
 import { BOARD_LAYER, BOARDS, type BoardControl } from "./board-commands.ts";
 import {
@@ -130,7 +130,7 @@ export function BoardView(props: TicketViewProps) {
   const colours = useColours();
   const icons = useIcons();
   const target = useRef<KitBoxRenderable | null>(null);
-  const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
+  const { width: screenWidth, height: screenHeight } = useScreenSize();
 
   const board = boardColumns(tickets, statuses);
   const { columns } = board;

@@ -3956,17 +3956,11 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      accent|syntaxFunction|syntaxHeading on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "A paragraph with bold, italic, struck and "
@@ -3978,70 +3972,70 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      text on background: ". 日"
      on background: "  "
      focus|planUnblocks on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "• "
      text on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "   "
      mutedText|statusBacklog|syntaxComment on background: "◦ "
      text on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks on background: "│"
      on background: "     "
      mutedText|statusBacklog|syntaxComment on background: "▪ "
      text on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "1. "
      text on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "2. "
      text on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks on background: "│"
      on background: " "
      statusComplete|success on background: "▣"
@@ -4049,29 +4043,29 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      mutedText|statusBacklog|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "□"
      text on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4079,7 +4073,7 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4087,7 +4081,7 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4109,7 +4103,7 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: "   "
@@ -4140,7 +4134,7 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4148,11 +4142,11 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "Left"
@@ -4163,13 +4157,13 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "a                                      "
@@ -4179,7 +4173,7 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      text on background: "    1"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "a cell long enough to be cut at the end"
@@ -4189,45 +4183,49 @@ exports[`the gallery's markdown page in the dark theme, every colour a token of 
      text on background: "   22"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks on background: "│"
@@ -4310,17 +4308,11 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      accent|syntaxFunction|syntaxHeading on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "A paragraph with bold, italic, struck and "
@@ -4332,70 +4324,70 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      text on background: ". 日"
      on background: "  "
      focus|planUnblocks on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "• "
      text on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "   "
      mutedText|syntaxComment on background: "◦ "
      text on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks on background: "│"
      on background: "     "
      mutedText|syntaxComment on background: "▪ "
      text on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "1. "
      text on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "2. "
      text on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks on background: "│"
      on background: " "
      statusComplete|success on background: "▣"
@@ -4403,29 +4395,29 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      mutedText|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "□"
      text on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4433,7 +4425,7 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4441,7 +4433,7 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4463,7 +4455,7 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: "   "
@@ -4494,7 +4486,7 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -4502,11 +4494,11 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "Left"
@@ -4517,13 +4509,13 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "a                                      "
@@ -4533,7 +4525,7 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      text on background: "    1"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text on background: "a cell long enough to be cut at the end"
@@ -4543,45 +4535,49 @@ exports[`the gallery's markdown page in the light theme, every colour a token of
      text on background: "   22"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks on background: "│"
@@ -4664,17 +4660,11 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      accent|statusUnstarted|planReady|syntaxFunction on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks|syntaxKeyword on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks|syntaxKeyword on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "A paragraph with bold, italic, struck and "
@@ -4686,70 +4676,70 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      text on background: ". 日"
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "• "
      text on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks|syntaxKeyword on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "   "
      mutedText|statusBacklog on background: "◦ "
      text on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "     "
      mutedText|statusBacklog on background: "▪ "
      text on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks|syntaxKeyword on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "1. "
      text on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "2. "
      text on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks|syntaxKeyword on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      statusComplete|success|syntaxString on background: "▣"
@@ -4757,29 +4747,29 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      mutedText|statusBacklog on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction on background: "□"
      text on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks|syntaxKeyword on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks|syntaxKeyword on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -4787,7 +4777,7 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -4795,7 +4785,7 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -4817,7 +4807,7 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: "   "
@@ -4848,7 +4838,7 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -4856,11 +4846,11 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "Left"
@@ -4871,13 +4861,13 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "a                                      "
@@ -4887,7 +4877,7 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      text on background: "    1"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "a cell long enough to be cut at the end"
@@ -4897,45 +4887,49 @@ exports[`the gallery's markdown page in the catppuccin-latte theme, every colour
      text on background: "   22"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks|syntaxKeyword on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks|syntaxKeyword on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText|statusBacklog on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks|syntaxKeyword on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
@@ -5018,17 +5012,11 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      accent|statusUnstarted|planReady|syntaxFunction on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks|syntaxKeyword on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks|syntaxKeyword on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "A paragraph with bold, italic, struck and "
@@ -5040,70 +5028,70 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      text on background: ". 日"
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks|syntaxKeyword on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "• "
      text on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks|syntaxKeyword on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "   "
      mutedText on background: "◦ "
      text on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "     "
      mutedText on background: "▪ "
      text on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks|syntaxKeyword on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "1. "
      text on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "2. "
      text on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks|syntaxKeyword on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      statusComplete|success|syntaxString on background: "▣"
@@ -5111,29 +5099,29 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      mutedText on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction on background: "□"
      text on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks|syntaxKeyword on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks|syntaxKeyword on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -5141,7 +5129,7 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -5149,7 +5137,7 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -5171,7 +5159,7 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: "   "
@@ -5202,7 +5190,7 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      on surface: " "
@@ -5210,11 +5198,11 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "Left"
@@ -5225,13 +5213,13 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "a                                      "
@@ -5241,7 +5229,7 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      text on background: "    1"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      text on background: "a cell long enough to be cut at the end"
@@ -5251,45 +5239,49 @@ exports[`the gallery's markdown page in the catppuccin-mocha theme, every colour
      text on background: "   22"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks|syntaxKeyword on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks|syntaxKeyword on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks|syntaxKeyword on background: "│"
      on background: " "
      mutedText on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks|syntaxKeyword on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks|syntaxKeyword on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword on background: "│"
@@ -5372,17 +5364,11 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      accent|statusUnstarted|planReady on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "A paragraph with bold, italic, struck and "
@@ -5394,70 +5380,70 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on background: ". 日"
      on background: "  "
      focus|planUnblocks on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|statusUnstarted|planReady on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "• "
      text|syntaxPunctuation on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "   "
      mutedText|statusBacklog|syntaxComment on background: "◦ "
      text|syntaxPunctuation on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks on background: "│"
      on background: "     "
      mutedText|statusBacklog|syntaxComment on background: "▪ "
      text|syntaxPunctuation on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "1. "
      text|syntaxPunctuation on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "2. "
      text|syntaxPunctuation on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks on background: "│"
      on background: " "
      statusComplete|success on background: "▣"
@@ -5465,29 +5451,29 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      mutedText|statusBacklog|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|statusUnstarted|planReady on background: "□"
      text|syntaxPunctuation on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "│ "
      text|syntaxPunctuation on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5495,7 +5481,7 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5503,7 +5489,7 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5519,7 +5505,7 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on surface: " {                                                 "
      on background: "  "
      focus|planUnblocks on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: "   "
@@ -5547,17 +5533,17 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on surface: ";                                       "
      on background: "  "
      focus|planUnblocks on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on surface: " }                                                                                             "
      on background: "  "
      focus|planUnblocks on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "Left"
@@ -5568,13 +5554,13 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on background: "Right"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a                                      "
@@ -5584,7 +5570,7 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on background: "    1"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a cell long enough to be cut at the end"
@@ -5594,45 +5580,49 @@ exports[`the gallery's markdown page in the github-dark theme, every colour a to
      text|syntaxPunctuation on background: "   22"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks on background: "│"
@@ -5715,17 +5705,11 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      accent|statusUnstarted|planReady on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "A paragraph with bold, italic, struck and "
@@ -5737,70 +5721,70 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on background: ". 日"
      on background: "  "
      focus|planUnblocks on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|statusUnstarted|planReady on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "• "
      text|syntaxPunctuation on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "   "
      mutedText|statusBacklog|syntaxComment on background: "◦ "
      text|syntaxPunctuation on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks on background: "│"
      on background: "     "
      mutedText|statusBacklog|syntaxComment on background: "▪ "
      text|syntaxPunctuation on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "1. "
      text|syntaxPunctuation on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "2. "
      text|syntaxPunctuation on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks on background: "│"
      on background: " "
      statusComplete|success on background: "▣"
@@ -5808,29 +5792,29 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      mutedText|statusBacklog|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      accent|statusUnstarted|planReady on background: "□"
      text|syntaxPunctuation on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "│ "
      text|syntaxPunctuation on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5838,7 +5822,7 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5846,7 +5830,7 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: " "
@@ -5862,7 +5846,7 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on surface: " {                                                 "
      on background: "  "
      focus|planUnblocks on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      on surface: "   "
@@ -5890,17 +5874,17 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on surface: ";                                       "
      on background: "  "
      focus|planUnblocks on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on surface: " }                                                                                             "
      on background: "  "
      focus|planUnblocks on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "Left"
@@ -5911,13 +5895,13 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on background: "Right"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a                                      "
@@ -5927,7 +5911,7 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on background: "    1"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a cell long enough to be cut at the end"
@@ -5937,45 +5921,49 @@ exports[`the gallery's markdown page in the github-light theme, every colour a t
      text|syntaxPunctuation on background: "   22"
      on background: "                                         "
      focus|planUnblocks on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks on background: "│"
@@ -6058,17 +6046,11 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      accent|syntaxFunction|syntaxHeading on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-     on background: " "
-     border|fieldBorder on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      text on background: " A paragraph with bold, italic, struck and "
      text on surface: "code"
@@ -6078,63 +6060,63 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      accent|syntaxFunction|syntaxHeading on background: "Another page"
      text on background: ". 日  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      text on background: " 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "• "
      text on background: "A bullet                                                                                       "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "   "
      mutedText|syntaxComment on background: "◦ "
      text on background: "nested once                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "     "
      mutedText|syntaxComment on background: "▪ "
      text on background: "nested twice                                                                               "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "1. "
      text on background: "First                                                                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "2. "
      text on background: "Second                                                                                        "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      statusComplete|success|syntaxString on background: "▣"
@@ -6142,28 +6124,28 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      mutedText|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      accent|syntaxFunction|syntaxHeading on background: "□"
      text on background: " An open task                                                                                   "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6171,7 +6153,7 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6179,7 +6161,7 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6201,7 +6183,7 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: "   "
@@ -6232,7 +6214,7 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6240,11 +6222,11 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "Left"
@@ -6255,13 +6237,13 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      border|fieldBorder on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      text on background: " a                                      "
      border|fieldBorder on background: " │ "
@@ -6269,7 +6251,7 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      border|fieldBorder on background: " │ "
      text on background: "    1                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      text on background: " a cell long enough to be cut at the end"
      border|fieldBorder on background: " │ "
@@ -6277,45 +6259,49 @@ exports[`the gallery's markdown page in the high-contrast-dark theme, every colo
      border|fieldBorder on background: " │ "
      text on background: "   22                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      border|fieldBorder on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
@@ -6398,17 +6384,11 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      accent|statusUnstarted|planReady|syntaxFunction|syntaxHeading|syntaxLink on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-     on background: " "
-     border|fieldBorder on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "A paragraph with bold, italic, struck and "
@@ -6420,70 +6400,70 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      text on background: ". 日"
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction|syntaxHeading|syntaxLink on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "• "
      text on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "   "
      mutedText|syntaxComment on background: "◦ "
      text on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "     "
      mutedText|syntaxComment on background: "▪ "
      text on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "1. "
      text on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "2. "
      text on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      statusComplete|success|syntaxString on background: "▣"
@@ -6491,29 +6471,29 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      mutedText|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxFunction|syntaxHeading|syntaxLink on background: "□"
      text on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "│ "
      text on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6521,7 +6501,7 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6529,7 +6509,7 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6551,7 +6531,7 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      on surface: "                                                 "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: "   "
@@ -6582,7 +6562,7 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      on surface: "                                       "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      on surface: " "
@@ -6590,11 +6570,11 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      on surface: "                                                                                             "
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "Left"
@@ -6605,13 +6585,13 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      text on background: "Right"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      border|fieldBorder on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "a                                      "
@@ -6621,7 +6601,7 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      text on background: "    1"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      text on background: "a cell long enough to be cut at the end"
@@ -6631,45 +6611,49 @@ exports[`the gallery's markdown page in the high-contrast-light theme, every col
      text on background: "   22"
      on background: "                                         "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      border|fieldBorder on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
      on background: " "
      mutedText|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
@@ -6752,17 +6736,11 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      accent|statusUnstarted|planReady|syntaxType|syntaxLink on background: "The reader: every block it draws"
      on background: "                                                                 "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 3 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
-     focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-     on background: " "
-     border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
-     on background: "  "
-     focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 4 │                                                                                                  │
+ 3 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 5 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
+ 4 │ A paragraph with bold, italic, struck and code text, a link and a wiki link to Another page. 日  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "A paragraph with bold, italic, struck and "
@@ -6774,70 +6752,70 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on background: ". 日"
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 6 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
+ 5 │ 本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain.                 │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "本語のテキストも幅で折り返します 👩‍💻 and café. A hostile red stretch draws plain."
      on background: "                 "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 7 │                                                                                                  │
+ 6 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 8 │ Lists                                                                                            │
+ 7 │ Lists                                                                                            │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxType|syntaxLink on background: "Lists"
      on background: "                                                                                            "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
- 9 │                                                                                                  │
+ 8 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-10 │ • A bullet                                                                                       │
+ 9 │ • A bullet                                                                                       │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "• "
      text|syntaxPunctuation on background: "A bullet"
      on background: "                                                                                       "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-11 │   ◦ nested once                                                                                  │
+10 │   ◦ nested once                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "   "
      mutedText|statusBacklog|syntaxComment on background: "◦ "
      text|syntaxPunctuation on background: "nested once"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-12 │     ▪ nested twice                                                                               │
+11 │     ▪ nested twice                                                                               │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "     "
      mutedText|statusBacklog|syntaxComment on background: "▪ "
      text|syntaxPunctuation on background: "nested twice"
      on background: "                                                                               "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-13 │                                                                                                  │
+12 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-14 │ 1. First                                                                                         │
+13 │ 1. First                                                                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "1. "
      text|syntaxPunctuation on background: "First"
      on background: "                                                                                         "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-15 │ 2. Second                                                                                        │
+14 │ 2. Second                                                                                        │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "2. "
      text|syntaxPunctuation on background: "Second"
      on background: "                                                                                        "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-16 │                                                                                                  │
+15 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-17 │ ▣ A ticked task                                                                                  │
+16 │ ▣ A ticked task                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      statusComplete|success|syntaxFunction on background: "▣"
@@ -6845,29 +6823,29 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      mutedText|statusBacklog|syntaxComment on background: "A ticked task"
      on background: "                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-18 │ □ An open task                                                                                   │
+17 │ □ An open task                                                                                   │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      accent|statusUnstarted|planReady|syntaxType|syntaxLink on background: "□"
      text|syntaxPunctuation on background: " An open task"
      on background: "                                                                                   "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-19 │                                                                                                  │
+18 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-20 │ │ A quote behind a bar, with a second line.                                                      │
+19 │ │ A quote behind a bar, with a second line.                                                      │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "│ "
      text|syntaxPunctuation on background: "A quote behind a bar, with a second line."
      on background: "                                                      "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-21 │                                                                                                  │
+20 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-22 │  ts                                                                                              │
+21 │  ts                                                                                              │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      on surface: " "
@@ -6875,7 +6853,7 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      on surface: "                                                                                            "
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-23 │  // The lines of a page, counted                                                                 │
+22 │  // The lines of a page, counted                                                                 │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      on surface: " "
@@ -6883,7 +6861,7 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      on surface: "                                                               "
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-24 │  export function count(text: string): number {                                                   │
+23 │  export function count(text: string): number {                                                   │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      on surface: " "
@@ -6899,7 +6877,7 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on surface: " {                                                 "
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-25 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
+24 │    return text.length > 0 ? text.split("\\n").length : 0;                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      on surface: "   "
@@ -6927,17 +6905,17 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on surface: ";                                       "
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-26 │  }                                                                                               │
+25 │  }                                                                                               │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on surface: " }                                                                                             "
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-27 │                                                                                                  │
+26 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-28 │ Left                                    │ Centre │ Right                                         │
+27 │ Left                                    │ Centre │ Right                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "Left"
@@ -6948,13 +6926,13 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on background: "Right"
      on background: "                                         "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-29 │ ────────────────────────────────────────┼────────┼──────                                         │
+28 │ ────────────────────────────────────────┼────────┼──────                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      border on background: "────────────────────────────────────────┼────────┼──────"
      on background: "                                         "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-30 │ a                                       │ 日本語 │     1                                         │
+29 │ a                                       │ 日本語 │     1                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a                                      "
@@ -6964,7 +6942,7 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on background: "    1"
      on background: "                                         "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-31 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
+30 │ a cell long enough to be cut at the end │   👩‍💻   │    22                                         │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      text|syntaxPunctuation on background: "a cell long enough to be cut at the end"
@@ -6974,45 +6952,49 @@ exports[`the gallery's markdown page in the monokai theme, every colour a token 
      text|syntaxPunctuation on background: "   22"
      on background: "                                         "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-32 │                                                                                                  │
+31 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-33 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
+32 │ ───────────────────────────────────────────────────────────────────────────────────────────────  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      border on background: "───────────────────────────────────────────────────────────────────────────────────────────────"
      on background: "  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-34 │                                                                                                  │
+33 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-35 │ <div class="raw">Raw HTML stays text</div>                                                       │
+34 │ <div class="raw">Raw HTML stays text</div>                                                       │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "<div class=\\"raw\\">Raw HTML stays text</div>"
      on background: "                                                       "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-36 │                                                                                                  │
+35 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-37 │ An image draws its alt text                                                                      │
+36 │ An image draws its alt text                                                                      │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "An image draws its alt text"
      on background: "                                                                      "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-38 │                                                                                                  │
+37 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
-39 │ No tickets                                                                                       │
+38 │ No tickets                                                                                       │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
      on background: " "
      mutedText|statusBacklog|syntaxComment on background: "No tickets"
      on background: "                                                                                       "
+     focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
+39 │                                                                                                  │
+     focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
+     on background: "                                                                                                  "
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
 40 │                                                                                                  │
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
