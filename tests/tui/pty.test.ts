@@ -250,6 +250,23 @@ describe("the theme", () => {
     },
     TIMEOUT,
   );
+
+  test(
+    "the terminal's own background takes the theme's while the app runs, and is reset on quit",
+    async () => {
+      const light = (home: string) => {
+        writeFileSync(join(home, "settings.json"), '{ "theme": "light" }\n');
+      };
+      const run = await runTui({ kitty: false, actions: send(false, CTRL_C), before: light });
+      const set = run.output.indexOf("\x1b]11;rgb:fb/fa/f7\x07");
+      expect(set).toBeGreaterThan(run.output.indexOf("\x1b[?1049h"));
+      expect(set).toBeLessThan(run.output.indexOf(FIRST_FRAME));
+      expect(run.output.lastIndexOf("\x1b]111\x07")).toBeGreaterThan(
+        run.output.lastIndexOf("\x1b[?1049l"),
+      );
+    },
+    TIMEOUT,
+  );
 });
 
 describe("signals", () => {

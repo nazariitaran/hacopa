@@ -50,6 +50,16 @@ const SAVE_TITLE = "\x1b[22;0t";
 const RESTORE_TITLE = "\x1b[23;0t";
 const ENTER_ALTERNATE = "\x1b[?1049h";
 const LEAVE_ALTERNATE = "\x1b[?1049l";
+const RESET_BACKGROUND = "\x1b]111\x07";
+
+/**
+ * OSC 11: the terminal's own background. Terminal.app and others paint the margin around the cell
+ * grid in it, which no cell the renderer draws reaches.
+ */
+function terminalBackground(colour: string): string {
+  const hex = colour.slice(1);
+  return `\x1b]11;rgb:${hex.slice(0, 2)}/${hex.slice(2, 4)}/${hex.slice(4, 6)}\x07`;
+}
 
 type Ending = { kind: "quit" } | { kind: "signal"; signal: SignalName } | { kind: "crash" };
 const QUIT: Ending = { kind: "quit" };
@@ -185,7 +195,7 @@ export async function runTui(
     const exitCode = endingExitCode(final);
     if (!exiting) {
       exiting = true;
-      write(1, RESTORE_TITLE);
+      write(1, RESET_BACKGROUND + RESTORE_TITLE);
       log.info("tui.exit", {
         durationMs: Math.round((performance.now() - started) * 100) / 100,
         exitCode,
@@ -237,7 +247,7 @@ export async function runTui(
   process.on("unhandledRejection", crash);
 
   const look = startLook(env);
-  write(1, SAVE_TITLE + ENTER_ALTERNATE);
+  write(1, SAVE_TITLE + ENTER_ALTERNATE + terminalBackground(look.theme.colours.background));
   try {
     renderer = await createCliRenderer({
       exitOnCtrlC: false,
@@ -272,7 +282,13 @@ export async function runTui(
 
   try {
     const active = renderer;
-    const looks = createLookStore(look, active);
+    const looks = createLookStore(look, {
+      setBackgroundColor(colour) {
+        active.setBackgroundColor(colour);
+        // Written between frames, so it never lands inside one of the renderer's sequences.
+        void active.idle().then(() => write(1, terminalBackground(colour)));
+      },
+    });
     const keymap = createKeymap(active);
     logKeymapDiagnostics(keymap, log);
     const keyBindings = userKeyBindings(env);
