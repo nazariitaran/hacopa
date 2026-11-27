@@ -248,6 +248,21 @@ export function cardsFrom(
   return columnSlice(cards, top, room, titleWidth).count;
 }
 
+/**
+ * How far page-up moves from card `at`: to the first card of the screenful that ends just above
+ * it. Counting from the current top instead would make page-up shorter than the page-down before
+ * it, since a scrolled column gives a row to the cue of the cards above.
+ */
+export function pageUpFrom(
+  cards: readonly TicketRecord[],
+  at: number,
+  room: number | undefined,
+  titleWidth?: number,
+): number | undefined {
+  if (room === undefined || at <= 0) return undefined;
+  return Math.max(1, at - topEndingAt(cards, at - 1, room, titleWidth));
+}
+
 /** The first card of the cards that fit in `room` and end with card `last`. */
 function topEndingAt(
   cards: readonly TicketRecord[],

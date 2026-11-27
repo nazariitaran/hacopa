@@ -537,7 +537,7 @@ function focusedPart(mounted: { setup: Mounted }, height: number): string {
   if (focused === null) return "nothing";
   const frame = setup.captureCharFrame();
   const top = rowOf(frame, "Edit ticket #") + 1;
-  if (focused.y - 1 < top || focused.y + focused.height > height - 3) {
+  if (focused.y - 1 < top || focused.y + focused.height > height - 2) {
     return `off the page at row ${focused.y}`;
   }
   const cells = (row: number, from = focused.x, width = focused.width) =>
@@ -626,8 +626,8 @@ describe("a form taller than the page", () => {
           const all = lines(frame);
           const row = all.findIndex((line) => line.includes("› "));
           const top = rowOf(frame, "Edit ticket #") + 1;
-          if (row <= top || row >= height - 3) return `off the page at row ${row}`;
-          return /› (.*?) {2,}/.exec(all[row] ?? "")?.[1] ?? "";
+          if (row <= top || row >= height - 2) return `off the page at row ${row}`;
+          return /› (.*?)(?: {2,}|$)/.exec(all[row] ?? "")?.[1] ?? "";
         };
         seen.push(look());
         for (let i = 0; i < list.start; i++) {
@@ -663,7 +663,7 @@ describe("a form taller than the page", () => {
       };
       const frame = form.setup.captureCharFrame();
       const row = editor.y + editor.visualCursor.visualRow;
-      if (row <= rowOf(frame, "Edit ticket #") + 1 || row >= height - 3) {
+      if (row <= rowOf(frame, "Edit ticket #") + 1 || row >= height - 2) {
         return `off the page at row ${row}`;
       }
       return [...(lines(frame)[row] ?? "")]

@@ -66,7 +66,7 @@ describe("the plan block in a page", () => {
     expect(lineWith(wide.frame, "Launch")).toBeDefined();
     expect(wide.frame).not.toContain("cut at right");
     // Untraced: the edges are light.
-    expect(wide.frame).not.toContain("━");
+    expect(lines(wide.frame).slice(2).join("\n")).not.toContain("━");
   });
 
   test("a reader too narrow for the normal cards draws the compact ones", async () => {

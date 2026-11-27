@@ -118,8 +118,8 @@ function columnBorder(setup: Mounted, name: string): string | undefined {
 /** The rows of the board, from its first panel's top border to its last's bottom one. */
 function boardRows(frame: string): string[] {
   const all = lines(frame);
-  const top = all.findIndex((line) => line.includes("┌", 2));
-  const bottom = all.findLastIndex((line) => line.includes("┘", 2) && !line.startsWith("└"));
+  const top = all.findIndex((line) => line.includes("┌"));
+  const bottom = all.findLastIndex((line) => line.includes("┘"));
   return all.slice(top, bottom + 1);
 }
 
@@ -171,44 +171,46 @@ const SAMPLE = [
 /** The board of `SAMPLE` with the cursor on its second card, by the terminal's width. */
 const BOARD_AT: Record<number, string[]> = {
   80: [
-    "│ ┌───────────────────────┐ ┌──────────────────────┐ ┌───────────────────────┐ │",
-    "│ │ ○ To do             3 │ │ ◐ In progress      1 │ │ ● Done              0 │ │",
-    "│ │┌─────────────────────┐│ │┌────────────────────┐│ │ No tickets            │ │",
-    "│ ││ #1 Fix the parser   ││ ││ #4 Started         ││ │                       │ │",
-    "│ ││ #bug #cli      @ada ││ ││             @grace ││ │                       │ │",
-    "│ │└─────────────────────┘│ │└────────────────────┘│ │                       │ │",
-    "│ │┌─────────────────────┐│ │                      │ │                       │ │",
-    "│ ││ #2 Draw the board   ││ │                      │ │                       │ │",
-    "│ ││ as cards in borde…  ││ │                      │ │                       │ │",
-    "│ ││ #tui                ││ │                      │ │                       │ │",
-    "│ │└─────────────────────┘│ │                      │ │                       │ │",
-    "│ │┌─────────────────────┐│ │                      │ │                       │ │",
-    "│ ││ #3 Plain            ││ │                      │ │                       │ │",
-    "│ │└─────────────────────┘│ │                      │ │                       │ │",
-    "│ │                       │ │                      │ │                       │ │",
-    "│ │                       │ │                      │ │                       │ │",
-    "│ │                       │ │                      │ │                       │ │",
-    "│ └───────────────────────┘ └──────────────────────┘ └───────────────────────┘ │",
+    " ┌───────────────────────┐ ┌────────────────────────┐ ┌───────────────────────┐",
+    " │ ○ To do             3 │ │ ◐ In progress        1 │ │ ● Done              0 │",
+    " │┌─────────────────────┐│ │┌──────────────────────┐│ │ No tickets            │",
+    " ││ #1 Fix the parser   ││ ││ #4 Started           ││ │                       │",
+    " ││ #bug #cli      @ada ││ ││               @grace ││ │                       │",
+    " │└─────────────────────┘│ │└──────────────────────┘│ │                       │",
+    " │┌─────────────────────┐│ │                        │ │                       │",
+    " ││ #2 Draw the board   ││ │                        │ │                       │",
+    " ││ as cards in border… ││ │                        │ │                       │",
+    " ││ #tui                ││ │                        │ │                       │",
+    " │└─────────────────────┘│ │                        │ │                       │",
+    " │┌─────────────────────┐│ │                        │ │                       │",
+    " ││ #3 Plain            ││ │                        │ │                       │",
+    " │└─────────────────────┘│ │                        │ │                       │",
+    " │                       │ │                        │ │                       │",
+    " │                       │ │                        │ │                       │",
+    " │                       │ │                        │ │                       │",
+    " │                       │ │                        │ │                       │",
+    " └───────────────────────┘ └────────────────────────┘ └───────────────────────┘",
   ],
   120: [
-    "│ ┌────────────────────────────────────┐ ┌────────────────────────────────────┐ ┌────────────────────────────────────┐ │",
-    "│ │ ○ To do                          3 │ │ ◐ In progress                    1 │ │ ● Done                           0 │ │",
-    "│ │┌──────────────────────────────────┐│ │┌──────────────────────────────────┐│ │ No tickets                         │ │",
-    "│ ││ #1 Fix the parser                ││ ││ #4 Started                       ││ │                                    │ │",
-    "│ ││ #bug #cli                   @ada ││ ││                           @grace ││ │                                    │ │",
-    "│ │└──────────────────────────────────┘│ │└──────────────────────────────────┘│ │                                    │ │",
-    "│ │┌──────────────────────────────────┐│ │                                    │ │                                    │ │",
-    "│ ││ #2 Draw the board as cards in    ││ │                                    │ │                                    │ │",
-    "│ ││ bordered panels                  ││ │                                    │ │                                    │ │",
-    "│ ││ #tui                             ││ │                                    │ │                                    │ │",
-    "│ │└──────────────────────────────────┘│ │                                    │ │                                    │ │",
-    "│ │┌──────────────────────────────────┐│ │                                    │ │                                    │ │",
-    "│ ││ #3 Plain                         ││ │                                    │ │                                    │ │",
-    "│ │└──────────────────────────────────┘│ │                                    │ │                                    │ │",
-    "│ │                                    │ │                                    │ │                                    │ │",
-    "│ │                                    │ │                                    │ │                                    │ │",
-    "│ │                                    │ │                                    │ │                                    │ │",
-    "│ └────────────────────────────────────┘ └────────────────────────────────────┘ └────────────────────────────────────┘ │",
+    " ┌─────────────────────────────────────┐ ┌────────────────────────────────────┐ ┌─────────────────────────────────────┐",
+    " │ ○ To do                           3 │ │ ◐ In progress                    1 │ │ ● Done                            0 │",
+    " │┌───────────────────────────────────┐│ │┌──────────────────────────────────┐│ │ No tickets                          │",
+    " ││ #1 Fix the parser                 ││ ││ #4 Started                       ││ │                                     │",
+    " ││ #bug #cli                    @ada ││ ││                           @grace ││ │                                     │",
+    " │└───────────────────────────────────┘│ │└──────────────────────────────────┘│ │                                     │",
+    " │┌───────────────────────────────────┐│ │                                    │ │                                     │",
+    " ││ #2 Draw the board as cards in     ││ │                                    │ │                                     │",
+    " ││ bordered panels                   ││ │                                    │ │                                     │",
+    " ││ #tui                              ││ │                                    │ │                                     │",
+    " │└───────────────────────────────────┘│ │                                    │ │                                     │",
+    " │┌───────────────────────────────────┐│ │                                    │ │                                     │",
+    " ││ #3 Plain                          ││ │                                    │ │                                     │",
+    " │└───────────────────────────────────┘│ │                                    │ │                                     │",
+    " │                                     │ │                                    │ │                                     │",
+    " │                                     │ │                                    │ │                                     │",
+    " │                                     │ │                                    │ │                                     │",
+    " │                                     │ │                                    │ │                                     │",
+    " └─────────────────────────────────────┘ └────────────────────────────────────┘ └─────────────────────────────────────┘",
   ],
 };
 
@@ -304,10 +306,10 @@ describe("the board's columns", () => {
     // #1 is 4 rows (1 title + meta), #2 is 5 rows (2 title + meta), #3 is 3 rows (1 title, no meta).
     expect(rows).toEqual([rows[0] ?? 0, (rows[0] ?? 0) + 4, (rows[0] ?? 0) + 9]);
     // One card's bottom border sits right above the next one's top border.
-    expect(lines(frame)[(rows[1] ?? 0) - 2]).toMatch(/^│ │└─+┘│ │/);
-    expect(lines(frame)[(rows[1] ?? 0) - 1]).toMatch(/^│ │┌─+┐│ │/);
+    expect(lines(frame)[(rows[1] ?? 0) - 2]).toMatch(/^ │└─+┘│ │/);
+    expect(lines(frame)[(rows[1] ?? 0) - 1]).toMatch(/^ │┌─+┐│ │/);
     // The third card has neither tags nor assignee: its bottom border sits directly below its title.
-    expect(lines(frame)[(rows[2] ?? 0) + 1]).toMatch(/^│ │└─+┘│ │/);
+    expect(lines(frame)[(rows[2] ?? 0) + 1]).toMatch(/^ │└─+┘│ │/);
   });
 
   test("the title is bold and the id is not; tags are in the accent colour, the assignee in focus", async () => {
@@ -632,7 +634,7 @@ describe("the board when the columns do not fit", () => {
     const first = setup.captureCharFrame();
     expect(first).toContain(" To do ");
     expect(first).not.toContain("Won't do");
-    expect(headerLine(first, "To do")).toMatch(/│ » │$/);
+    expect(headerLine(first, "To do")).toMatch(/│ »$/);
 
     const statuses = [...FOUR];
     for (const [step, status] of statuses.entries()) {
@@ -647,7 +649,7 @@ describe("the board when the columns do not fit", () => {
     }
     const last = setup.captureCharFrame();
     expect(last).not.toContain(" To do ");
-    expect(headerLine(last, "Won't do")).toMatch(/^│ « │/);
+    expect(headerLine(last, "Won't do")).toMatch(/^ « │/);
 
     for (const status of [...statuses].reverse().slice(1)) {
       const frame = await arrow("left");
@@ -714,10 +716,10 @@ function cardEdges(frame: string, name: string): { tops: number; bottoms: number
 }
 
 describe("the board's scrolling", () => {
-  // The column's cards get the terminal's height less 9 rows (the shell's 6 and the panel's 3),
+  // The column's cards get the terminal's height less 8 rows (the shell's 5 and the panel's 3),
   // minus 1 row for the below cue while cards sit below. Plain cards take 3 rows:
-  // height 30 -> room 21 -> budget 20 -> 6 cards; 31 -> 21 -> 7; 32 -> 22 -> 7; 33 -> 23 -> 7; 34 -> 24 -> 8.
-  const WHOLE_CARDS = { 30: 6, 31: 7, 32: 7, 33: 7, 34: 8 } as const;
+  // height 30 -> room 22 -> budget 21 -> 7 cards; 31 -> 22 -> 7; 32 -> 23 -> 7; 33 -> 24 -> 8; 34 -> 25 -> 8.
+  const WHOLE_CARDS = { 30: 7, 31: 7, 32: 7, 33: 8, 34: 8 } as const;
   const HEIGHTS = [30, 31, 32, 33, 34] as const;
 
   test.each(HEIGHTS)("at a height of %i only whole cards are drawn", async (height) => {
@@ -735,17 +737,17 @@ describe("the board's scrolling", () => {
     const loaded = await ticketsProject(spread(20, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     const atTop = setup.captureCharFrame();
-    expect(atTop).toContain("14 more below");
+    expect(atTop).toContain("13 more below");
     expect(atTop).not.toContain("more above");
 
     const mid = await wheel(setup, "To do", "down", 5);
-    // room 21, above cue (1) + below cue (1) -> budget 19 -> 6 cards (indices 5..10), 5 above, 9 below.
+    // room 22, above cue (1) + below cue (1) -> budget 20 -> 6 cards (indices 5..10), 5 above, 9 below.
     expect(mid).toContain("5 more above");
     expect(mid).toContain("9 more below");
 
     const atEnd = await press(END);
-    // room 21, above cue (1) -> budget 20 -> 6 cards (indices 14..19), 14 above, 0 below.
-    expect(atEnd).toContain("14 more above");
+    // room 22, above cue (1) -> budget 21 -> 7 cards (indices 13..19), 13 above, 0 below.
+    expect(atEnd).toContain("13 more above");
     expect(atEnd).not.toContain("more below");
   });
 
@@ -787,13 +789,13 @@ describe("the board's scrolling", () => {
     }
   });
 
-  // At height 30 (room 21, 1 cue -> budget 20) plain cards hold 6; at 50 (room 41, 1 cue -> 40), 13.
+  // At height 30 (room 22, 1 cue -> budget 21) plain cards hold 7; at 50 (room 42, 1 cue -> 41), 13.
   test("a taller terminal fills every column, the cursor's and the others", async () => {
     const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     await press(END);
     const [shown] = columnsOf(setup.captureCharFrame(), ["To do"]);
-    expect(shown).toEqual(loaded.ids.slice(34));
+    expect(shown).toEqual(loaded.ids.slice(33));
 
     const frame = await resize(setup, 120, 50);
     expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(27));
@@ -803,7 +805,7 @@ describe("the board's scrolling", () => {
   test("a taller terminal draws more cards of a column scrolled to its top", async () => {
     const loaded = await ticketsProject(spread(40, ["To do"]));
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
-    expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]).toEqual(loaded.ids.slice(0, 6));
+    expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]).toEqual(loaded.ids.slice(0, 7));
     const frame = await resize(setup, 120, 50);
     expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, 13));
     expect(boardCursor(setup)).toBe(1);
@@ -839,7 +841,7 @@ describe("the board's scrolling", () => {
     for (let turn = 0; turn < 3; turn++) await arrow("right");
     expect(boardCursor(setup)).toBe(4);
     const frame = await resize(setup, 60, 30);
-    expect(headerLine(frame, "Won't do")).toMatch(/│ « │ .*Won't do/);
+    expect(headerLine(frame, "Won't do")).toMatch(/^ « │ .*Won't do/);
     expect(frame).not.toContain(" To do ");
     expect(boardCursor(setup)).toBe(4);
   });
@@ -851,7 +853,7 @@ describe("the board's scrolling", () => {
     await runElsewhere(loaded, ["status", "move", "Won't do", "--before", "To do"]);
     const frame = await refresh();
     expect(boardCursor(setup)).toBe(4);
-    expect(headerLine(frame, "Won't do")).toMatch(/^│ {3}│ ● Won't do/);
+    expect(headerLine(frame, "Won't do")).toMatch(/^ {3}│ ● Won't do/);
     expect(columnsOf(frame, ["Won't do"])[0]).toContain(4);
   });
 
@@ -891,15 +893,15 @@ describe("the board's scrolling", () => {
     const todo = ids.slice(1);
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     const scrolled = await wheel(setup, "To do", "down", 30);
-    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(todo[24]);
+    expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(todo[23]);
 
     for (const id of todo.slice(10)) await deleteTicket(handle, id);
     const shrunk = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(shrunk, ["To do"])[0]?.[0]).toBe(todo[4]);
+    expect(columnsOf(shrunk, ["To do"])[0]?.[0]).toBe(todo[3]);
     for (let n = 0; n < 20; n++)
       await createTicket(handle, { title: `More ${n}`, status: "To do" });
     const grown = await step(setup, () => app.actions.refresh());
-    expect(columnsOf(grown, ["To do"])[0]?.[0]).toBe(todo[4]);
+    expect(columnsOf(grown, ["To do"])[0]?.[0]).toBe(todo[3]);
   });
 
   test("a wheel scroll queued before a resize that moves another column is kept", async () => {
@@ -934,9 +936,9 @@ describe("the board's scrolling", () => {
     expect(columnsOf(scrolled, ["To do"])[0]?.[0]).toBe(1);
     expect(boardCursor(setup)).toBeNull();
 
-    // The cursor was on the last card shown (index 5), so it lands on In progress's sixth (id 12).
+    // The cursor was on the last card shown (index 6), so it lands on In progress's seventh (id 14).
     const frame = await arrow("right");
-    expect(boardCursor(setup)).toBe(12);
+    expect(boardCursor(setup)).toBe(14);
     expect(columnsOf(frame, ["In progress"])[0]?.[0]).toBe(2);
   });
 
@@ -963,15 +965,15 @@ describe("the board's scrolling", () => {
     const { app } = loaded;
     const { click, setup } = await mountTickets(mount, loaded, { width: 60 });
     let frame = await click("»");
-    expect(headerLine(frame, "In progress")).toMatch(/│ « │ ◐ In progress .* Done .*│ » │$/);
+    expect(headerLine(frame, "In progress")).toMatch(/^ « │ ◐ In progress .* Done .*│ »$/);
     frame = await click("»");
-    expect(headerLine(frame, "Done")).toMatch(/│ « │ ● Done .* Won't do +2 │ {3}│$/);
+    expect(headerLine(frame, "Done")).toMatch(/^ « │ ● Done .* Won't do +2 │$/);
     frame = await click("«");
     expect(headerLine(frame, "In progress")).toMatch(/◐ In progress .* Done /);
     frame = await wheel(setup, "Done", "left");
-    expect(headerLine(frame, "To do")).toMatch(/│ {3}│ ○ To do .* In progress .*» │$/);
+    expect(headerLine(frame, "To do")).toMatch(/^ {3}│ ○ To do .* In progress .*»$/);
     frame = await wheel(setup, "To do", "right");
-    expect(headerLine(frame, "In progress")).toMatch(/│ « │ ◐ In progress/);
+    expect(headerLine(frame, "In progress")).toMatch(/^ « │ ◐ In progress/);
     // Scrolling sideways moves no cursor.
     expect(selectedId(app)).toBeNull();
     expect(boardCursor(setup)).toBeNull();

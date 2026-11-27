@@ -126,11 +126,12 @@ describe("the Tickets page", () => {
         app,
         followLook: true,
         screens: PLACEHOLDER_SCREENS,
+        renderer: { width: 100, height: 30 },
       });
       const frame = setup.captureCharFrame();
       expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
       expect(viewOf(app)).toBe("board");
-      expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
+      expect(lines(frame)[0]).toMatch(/ +Board +Table +Backlog$/);
       expect(viewLine(frame)).toContain("Board: 4 tickets; selected: None");
     } finally {
       await app.getState().project?.handle.close();

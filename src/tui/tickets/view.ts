@@ -8,7 +8,10 @@ import type { TicketRecord } from "../../core/ticket.ts";
  * with `useShownTicket()`, which the page's commands act on.
  */
 export interface TicketViewProps {
-  /** Every ticket of the open project, in rank order. */
+  /**
+   * The open project's tickets in rank order: every one for the table, which filters its rows
+   * itself, and the ones the page's filter matches for the board and the backlog.
+   */
   readonly tickets: readonly TicketRecord[];
   /** The project's statuses, in status order. */
   readonly statuses: readonly StatusRecord[];

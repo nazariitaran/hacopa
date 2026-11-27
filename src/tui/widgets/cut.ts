@@ -56,6 +56,8 @@ export interface LinePart {
   readonly text: string;
   /** A part with a lower one is left out first. */
   readonly keep: number;
+  /** The cells at the part's start drawn in the line's lead colour, such as a hint's key. */
+  readonly lead?: number;
 }
 
 /**
@@ -65,6 +67,16 @@ export interface LinePart {
  * is always there, cut with `…` when it alone is too wide.
  */
 export function fitParts(parts: readonly LinePart[], width: number, gap = 2): string {
+  const taken = new Set(takenParts(parts, width, gap));
+  const text = parts
+    .filter((_, index) => taken.has(index))
+    .map((part) => oneLine(part.text))
+    .join(" ".repeat(gap));
+  return cut(text, width);
+}
+
+/** The indexes of the parts `fitParts` takes, in order. */
+export function takenParts(parts: readonly LinePart[], width: number, gap = 2): number[] {
   const cells = parts.map((part) => Bun.stringWidth(oneLine(part.text)));
   const byKeep = parts
     .map((part, index) => ({ keep: part.keep, index }))
@@ -82,9 +94,5 @@ export function fitParts(parts: readonly LinePart[], width: number, gap = 2): st
     taken.add(index);
     used += needed;
   }
-  const text = parts
-    .filter((_, index) => taken.has(index))
-    .map((part) => oneLine(part.text))
-    .join(" ".repeat(gap));
-  return cut(text, width);
+  return parts.flatMap((_, index) => (taken.has(index) ? [index] : []));
 }

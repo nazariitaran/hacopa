@@ -1,18 +1,32 @@
 import {
   type BoxOptions,
   BoxRenderable,
+  parseColor,
   type RenderContext,
   ScrollBarRenderable,
+  StyledText,
+  type TextChunk,
   type TextOptions,
   TextRenderable,
 } from "@opentui/core";
 import { extend } from "@opentui/react";
-import { type Align, fit, fitParts, fitTitle, type LinePart, oneLine } from "./cut.ts";
+import {
+  type Align,
+  fit,
+  fitParts,
+  fitTitle,
+  type LinePart,
+  lineWidth,
+  oneLine,
+  takenParts,
+} from "./cut.ts";
 
 export interface KitLineOptions extends TextOptions {
   text?: string;
   /** In place of `text`: as many of the parts as fit, by `keep` (`fitParts`). */
   parts?: readonly LinePart[] | undefined;
+  /** The colour of each part's `lead` cells. */
+  leadFg?: string | undefined;
   align?: Align;
 }
 
@@ -23,13 +37,15 @@ export interface KitLineOptions extends TextOptions {
 export class KitLineRenderable extends TextRenderable {
   private full: string;
   private partList: readonly LinePart[] | undefined;
+  private lead: string | undefined;
   private alignment: Align;
   private shown: string;
 
-  constructor(ctx: RenderContext, { text, parts, align, ...options }: KitLineOptions) {
+  constructor(ctx: RenderContext, { text, parts, leadFg, align, ...options }: KitLineOptions) {
     super(ctx, { wrapMode: "none", ...options });
     this.full = oneLine(text ?? "");
     this.partList = parts;
+    this.lead = leadFg;
     this.alignment = align ?? "left";
     this.shown = "";
     this.refit();
@@ -44,6 +60,13 @@ export class KitLineRenderable extends TextRenderable {
 
   set parts(value: readonly LinePart[] | undefined) {
     this.partList = value;
+    this.refit();
+  }
+
+  set leadFg(value: string | undefined) {
+    if (value === this.lead) return;
+    this.lead = value;
+    this.shown = "";
     this.refit();
   }
 
@@ -64,7 +87,30 @@ export class KitLineRenderable extends TextRenderable {
     const next = fit(text, this.width, this.alignment);
     if (next === this.shown) return;
     this.shown = next;
-    this.content = next;
+    this.content = this.leadChunks(next) ?? next;
+  }
+
+  /** The fitted parts with each one's lead in the lead colour, while every part shows whole. */
+  private leadChunks(shown: string): StyledText | undefined {
+    const parts = this.partList;
+    if (parts === undefined || this.lead === undefined || this.alignment !== "left")
+      return undefined;
+    const taken = takenParts(parts, this.width).map((index) => parts[index] as LinePart);
+    const joined = taken.map((part) => oneLine(part.text)).join("  ");
+    if (!shown.startsWith(joined)) return undefined;
+    const lead = parseColor(this.lead);
+    const chunks: TextChunk[] = [];
+    for (const [index, part] of taken.entries()) {
+      const text = oneLine(part.text);
+      const cells = Math.min(part.lead ?? 0, lineWidth(text));
+      const head = [...text].slice(0, cells).join("");
+      if (index > 0) chunks.push({ __isChunk: true, text: "  " });
+      if (head !== "") chunks.push({ __isChunk: true, text: head, fg: lead });
+      chunks.push({ __isChunk: true, text: text.slice(head.length) });
+    }
+    const rest = shown.slice(joined.length);
+    if (rest !== "") chunks.push({ __isChunk: true, text: rest });
+    return new StyledText(chunks);
   }
 }
 

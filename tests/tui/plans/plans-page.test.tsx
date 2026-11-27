@@ -3,6 +3,7 @@ import type { PlanRecord } from "../../../src/core/plan/record.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
+import { footerOf } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
 import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
@@ -115,7 +116,7 @@ async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
 
 /** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
 function cursorLine(frame: string): string {
-  return lines(frame).find((line) => /^│ │› /.test(line)) ?? "";
+  return lines(frame).find((line) => /^ │› /.test(line)) ?? "";
 }
 
 /** The line under the first one that holds `label`. */
@@ -124,13 +125,13 @@ function lineAfter(frame: string, label: string): string {
 }
 
 describe("the Plans page", () => {
-  test("is the header's third tab, and says how to create a plan in a project with none", async () => {
+  test("is the header's fourth tab, and says how to create a plan in a project with none", async () => {
     const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
     const { frame, press, screens } = await mountPlans(loaded);
-    expect(lines(frame)[1]).toMatch(/^│ demo +Tickets +Milestones +Plans +Docs +Inbox +│$/);
+    expect(lines(frame)[0]).toMatch(/^ demo +│ +Tickets +Docs +Milestones +Plans +Inbox$/);
     expect(screens()).toEqual(["plans"]);
     expect(frame).toContain("No plans: n makes one");
-    const footer = lines(frame).at(-3) ?? "";
+    const footer = footerOf(frame);
     expect(footer).toContain("n New");
     expect(footer).not.toContain("Edit");
     expect(footer).not.toContain("Delete");
@@ -142,13 +143,13 @@ describe("the Plans page", () => {
     expect(screens()).toEqual(["plans"]);
   });
 
-  test("lists the plans by name, each with its lanes, a bar and complete/tickets", async () => {
+  test("lists the plans by name, each with a bar and complete/tickets", async () => {
     const loaded = await project();
     const { frame, setup } = await mountPlans(loaded);
-    expect(lineWith(frame, " Plan ")).toMatch(/Plan +Lanes +Progress +Done/);
+    expect(frame).not.toContain("Progress");
     expect(rowOf(frame, " Everything ")).toBeLessThan(rowOf(frame, " Launch "));
-    expect(lineWith(frame, "Everything")).toMatch(/Everything +Assignee +[█░]{20} +1\/5 │/);
-    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +1\/3 │/);
+    expect(lineWith(frame, "Everything")).toMatch(/Everything +[█░]{20} +1\/5 │/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +[█░]{20} +1\/3 │/);
     // One of three is done: a third of the bar, in the success colour, the rest in the border's.
     const launch = lineWith(frame, "Launch");
     const bar = columnOf(launch, "█");
@@ -239,7 +240,7 @@ describe("a new plan", () => {
       complete: 1,
     });
     expect(loaded.app.getState().plansPage.selected).toBe(created?.id ?? -1);
-    expect(cursorLine(frame)).toMatch(/Release +Assignee +[█░]{20} +1\/4/);
+    expect(cursorLine(frame)).toMatch(/Release +[█░]{20} +1\/4/);
     expect(loaded.app.getState().notice).toBe('plan "Release" created');
     await expectCliAgrees(loaded);
   });
@@ -773,8 +774,8 @@ describe("a refresh after a write elsewhere", () => {
     await runElsewhere(loaded, ["plan", "delete", "Everything"]);
     const frame = await page.refresh();
     expect(plans(loaded).map((each) => each.name)).toEqual(["Beta work", "Launch"]);
-    expect(lineWith(frame, "Beta work")).toMatch(/Beta work +None +[█░]{20} +0\/1 │/);
-    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +2\/2 │/);
+    expect(lineWith(frame, "Beta work")).toMatch(/Beta work +[█░]{20} +0\/1 │/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +[█░]{20} +2\/2 │/);
     expect(plan(loaded, "Launch")?.include.milestones).toEqual(["First"]);
     expect(frame).not.toContain("Everything");
     expect(cursorLine(frame)).toContain("Launch");

@@ -9,38 +9,45 @@ import { type Controls, createControls } from "../widgets/controls.ts";
 
 /** Active while focus is in the table view's table, below the table's own row keys. */
 export const TICKET_TABLE_LAYER = "field:ticket-table" satisfies LayerId;
-/** Active while focus is in the table view's filter field, over the field's own keys. */
+/** Active while focus is in any view of the Tickets page, below the view's own keys. */
+export const TICKET_VIEW_LAYER = "field:ticket-view" satisfies LayerId;
+/** Active while focus is in the Tickets page's filter field, over the field's own keys. */
 export const TICKET_FILTER_LAYER = "field:ticket-filter" satisfies LayerId;
 
-/** What the table view's commands do; false when there was nothing to do, so the key goes on. */
+/** What the table view's sort commands do; false when there was nothing to do. */
 export interface TicketTableControl {
+  nextSort(): boolean;
+  reverseSort(): boolean;
+  hasSort(): boolean;
+}
+
+/** What the Tickets page's filter commands do; false when there was nothing to do. */
+export interface TicketFilterControl {
   focusFilter(): boolean;
   leaveFilter(): boolean;
   clearFilter(): boolean;
   hasFilter(): boolean;
-  nextSort(): boolean;
-  reverseSort(): boolean;
-  hasSort(): boolean;
-  /** Whether the filter leaves any row to move over. */
+  /** Whether the filter leaves any ticket in the view to move over. */
   hasRows(): boolean;
-  /** Moves the table's cursor while the filter field has focus. */
+  /** Moves the view's cursor while the filter field has focus. */
   move(step: Step): boolean;
 }
 
 export const TICKET_TABLES: Controls<TicketTableControl> = createControls();
+export const TICKET_FILTERS: Controls<TicketFilterControl> = createControls();
 
-function onTable(run: (table: TicketTableControl) => boolean) {
+function on<C>(controls: Controls<C>, run: (control: C) => boolean) {
   return (context: CommandContext): boolean | undefined => {
-    const table = TICKET_TABLES.nearest(context.renderer);
-    if (table === undefined) return false;
-    return run(table) ? undefined : false;
+    const control = controls.nearest(context.renderer);
+    if (control === undefined) return false;
+    return run(control) ? undefined : false;
   };
 }
 
-function tableHas(check: (table: TicketTableControl) => boolean) {
+function has<C>(controls: Controls<C>, check: (control: C) => boolean) {
   return (context: CommandContext): boolean => {
-    const table = TICKET_TABLES.nearest(context.renderer);
-    return table !== undefined && check(table);
+    const control = controls.nearest(context.renderer);
+    return control !== undefined && check(control);
   };
 }
 
@@ -48,18 +55,18 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
   {
     id: "ticket-table.filter",
     title: "Filter tickets",
-    layer: TICKET_TABLE_LAYER,
+    layer: TICKET_VIEW_LAYER,
     keys: ["/"],
     footer: { title: "Filter" },
-    run: onTable((table) => table.focusFilter()),
+    run: on(TICKET_FILTERS, (filter) => filter.focusFilter()),
   },
   {
     id: "ticket-table.clear-filter",
     title: "Clear filter",
-    layer: TICKET_TABLE_LAYER,
+    layer: TICKET_VIEW_LAYER,
     keys: ["escape"],
-    available: tableHas((table) => table.hasFilter()),
-    run: onTable((table) => table.clearFilter()),
+    available: has(TICKET_FILTERS, (filter) => filter.hasFilter()),
+    run: on(TICKET_FILTERS, (filter) => filter.clearFilter()),
   },
   {
     id: "ticket-table.next-sort",
@@ -67,7 +74,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_TABLE_LAYER,
     keys: ["o"],
     footer: { title: "Sort" },
-    run: onTable((table) => table.nextSort()),
+    run: on(TICKET_TABLES, (table) => table.nextSort()),
   },
   {
     id: "ticket-table.reverse-sort",
@@ -75,15 +82,15 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_TABLE_LAYER,
     keys: ["shift+o"],
     footer: { title: "Reverse" },
-    available: tableHas((table) => table.hasSort()),
-    run: onTable((table) => table.reverseSort()),
+    available: has(TICKET_TABLES, (table) => table.hasSort()),
+    run: on(TICKET_TABLES, (table) => table.reverseSort()),
   },
   {
     id: "ticket-filter.leave",
     title: "Leave filter",
     layer: TICKET_FILTER_LAYER,
     keys: ["escape"],
-    run: onTable((table) => table.leaveFilter()),
+    run: on(TICKET_FILTERS, (filter) => filter.leaveFilter()),
   },
   {
     id: "ticket-filter.up",
@@ -91,8 +98,8 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_FILTER_LAYER,
     keys: ["up"],
     footer: FOOTER_MOVE,
-    available: tableHas((table) => table.hasRows()),
-    run: onTable((table) => table.move(-1)),
+    available: has(TICKET_FILTERS, (filter) => filter.hasRows()),
+    run: on(TICKET_FILTERS, (filter) => filter.move(-1)),
   },
   {
     id: "ticket-filter.down",
@@ -100,7 +107,7 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_FILTER_LAYER,
     keys: ["down"],
     footer: FOOTER_MOVE,
-    available: tableHas((table) => table.hasRows()),
-    run: onTable((table) => table.move(1)),
+    available: has(TICKET_FILTERS, (filter) => filter.hasRows()),
+    run: on(TICKET_FILTERS, (filter) => filter.move(1)),
   },
 ];

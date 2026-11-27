@@ -135,12 +135,11 @@ import {
   withHeldComments,
 } from "./refresh-changes.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
-import { selectionAfterChange } from "./ticket-selection.ts";
+import { selectionAfterChange, viewOrder } from "./ticket-selection.ts";
 import {
   TICKET_TABLE_START,
   type TicketTableSort,
   type TicketTableState,
-  tableRows,
   tableSelection,
 } from "./ticket-table.ts";
 import {
@@ -279,7 +278,7 @@ export interface AppState {
   readonly settingsFile: string;
   /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
   readonly ticketsPage: TicketsPageState;
-  /** The table view's sort and filter; they last until hacopa quits. */
+  /** The table view's sort, and the filter every view applies; they last until hacopa quits. */
   readonly ticketTable: TicketTableState;
   /** The Docs page's selection and closed folders; loading another project starts them afresh. */
   readonly docsPage: DocsPageState;
@@ -768,10 +767,6 @@ function planDeleted(id: number, held: { readonly name: string } | undefined): H
 }
 
 /** The table view's rows of the project under the sort and filter, with every ticket. */
-function tableOf(project: ProjectState, table: TicketTableState) {
-  return { rows: tableRows(project, table), tickets: project.tickets };
-}
-
 export function createAppStore(options: {
   readonly log: Logger;
   readonly env: Env;
@@ -928,8 +923,17 @@ export function createAppStore(options: {
     const page = same ? state.ticketsPage : TICKETS_PAGE_START;
     const table = same ? state.ticketTable : TICKET_TABLE_START;
     let selected = selectionAfter(before?.tickets ?? [], project.tickets, page.selected);
-    if (before !== null && same && page.view === "table" && selected === page.selected) {
-      selected = tableSelection(tableOf(before, table), tableOf(project, table), selected);
+    if (
+      before !== null &&
+      same &&
+      (page.view === "table" || table.filter !== "") &&
+      selected === page.selected
+    ) {
+      selected = tableSelection(
+        { rows: viewOrder(page.view, before, table), tickets: before.tickets },
+        { rows: viewOrder(page.view, project, table), tickets: project.tickets },
+        selected,
+      );
     }
     const docsPage =
       before !== null && same
@@ -1986,8 +1990,8 @@ export function createAppStore(options: {
         project === null
           ? page.selected
           : tableSelection(
-              tableOf(project, state.ticketTable),
-              tableOf(project, table),
+              { rows: viewOrder(page.view, project, state.ticketTable), tickets: project.tickets },
+              { rows: viewOrder(page.view, project, table), tickets: project.tickets },
               page.selected,
             );
       set({

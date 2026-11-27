@@ -7,16 +7,17 @@ import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppState } from "../state/app-state.ts";
 import { pageOf } from "../state/docs.ts";
-import { INBOX_FILTERS, inboxCursor, inboxRows, isInboxFilter } from "../state/inbox.ts";
+import { INBOX_FILTERS, inboxCursor, inboxRows } from "../state/inbox.ts";
 import { shortLocalDate } from "../state/ticket-table.ts";
 import { useControl } from "../widgets/controls.ts";
 import { lineWidth, oneLine } from "../widgets/cut.ts";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { type Column, Table } from "../widgets/table.tsx";
-import { type Tab, Tabs } from "../widgets/tabs.tsx";
+import type { Tab } from "../widgets/tabs.tsx";
 import { INBOXES, type InboxControl } from "./commands.ts";
 
-const TABS: readonly Tab[] = INBOX_FILTERS.map((filter) => ({
+/** The Inbox's filters as the header's view tabs. */
+export const INBOX_TABS: readonly Tab[] = INBOX_FILTERS.map((filter) => ({
   key: filter,
   label: filter === "open" ? "Open" : filter === "resolved" ? "Resolved" : "All",
 }));
@@ -197,34 +198,25 @@ export function InboxPage() {
   if (app === undefined || state === undefined || project === null) return null;
   return (
     <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0} onSizeChange={onSize}>
-      <Tabs
-        tabs={TABS}
-        selected={filter}
-        onSelect={(key) => {
-          if (isInboxFilter(key)) app.actions.filterInbox(key);
+      <Table
+        title="Inbox"
+        rows={rows}
+        rowKey={(thread) => thread.id}
+        columns={columns}
+        isChanged={(thread) => state.refreshChanges.threads.has(thread.id)}
+        cursor={cursor}
+        onCursorChange={(key) => {
+          const id = Number(key);
+          app.actions.selectInboxThread(
+            id,
+            rows.findIndex((thread) => thread.id === id),
+          );
         }}
-        body={() => (
-          <Table
-            title="Inbox"
-            rows={rows}
-            rowKey={(thread) => thread.id}
-            columns={columns}
-            isChanged={(thread) => state.refreshChanges.threads.has(thread.id)}
-            cursor={cursor}
-            onCursorChange={(key) => {
-              const id = Number(key);
-              app.actions.selectInboxThread(
-                id,
-                rows.findIndex((thread) => thread.id === id),
-              );
-            }}
-            // Blank until the list is read, so no empty message shows before it.
-            empty={threads === undefined ? "" : EMPTY[filter]}
-            focused={isTop}
-            onFocusRequest={KEEP_FOCUS}
-            active={active}
-          />
-        )}
+        // Blank until the list is read, so no empty message shows before it.
+        empty={threads === undefined ? "" : EMPTY[filter]}
+        focused={isTop}
+        onFocusRequest={KEEP_FOCUS}
+        active={active}
       />
     </box>
   );

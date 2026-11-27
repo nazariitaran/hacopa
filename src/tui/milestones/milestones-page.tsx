@@ -83,6 +83,7 @@ export function MilestonesPage() {
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
       <Table
         title="Milestones"
+        columnTitles={false}
         rows={milestones}
         rowKey={(milestone) => milestone.id}
         columns={columns}

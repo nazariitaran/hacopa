@@ -43,7 +43,7 @@ test("with 4,000 tickets in 50 milestones, the Milestones page and a milestone's
   const firstFrames: number[] = [];
   for (let run = 0; run < RUNS; run++) {
     firstFrames.push(await timed(setup, () => app.actions.showPage("milestones")));
-    expect(setup.captureCharFrame()).toContain(" Progress ");
+    expect(setup.captureCharFrame()).toContain(" Milestone 1 ");
     await step(setup, () => app.actions.showPage("tickets"));
   }
 
@@ -68,7 +68,7 @@ test("with 4,000 tickets in 50 milestones, the Milestones page and a milestone's
     expect(tickets).not.toBe(before);
     before = tickets;
     screenFrames.push(await timed(setup, () => app.actions.pushMilestone(second)));
-    expect(setup.captureCharFrame()).toContain(" Tickets ");
+    expect(setup.captureCharFrame()).toContain("┌─Tickets─");
     await step(setup, () => app.actions.popScreen());
   }
 

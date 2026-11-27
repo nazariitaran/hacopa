@@ -33,6 +33,7 @@ import {
   columnsShown,
   initialBoardCursor,
   linesThrough,
+  pageUpFrom,
   reveal,
   revealCard,
   SIDE_MARK,
@@ -42,10 +43,10 @@ import { useShownTicket } from "./shown.ts";
 import type { TicketViewProps } from "./view.ts";
 
 const EMPTY_COLUMN = "No tickets";
-/** The root frame's border on each side and its left padding. */
-const SHELL_SIDES = 3;
-/** The root frame's borders, header, notice line and footer, and the Tickets page's view tabs. */
-const SHELL_ROWS = 6;
+/** The root frame's gutter on each side. */
+const SHELL_SIDES = 2;
+/** The header's two rows, the notice line and the footer, and the Tickets page's filter row. */
+const SHELL_ROWS = 5;
 
 /** Where the cursor is: a column, and a card in it or none. */
 interface Cursor {
@@ -201,7 +202,10 @@ export function BoardView(props: TicketViewProps) {
         const { board: now, cursor: at, props: view, titleWidth: tw } = latest.current;
         const cards = now.columns[at.column]?.tickets ?? [];
         if (at.card < 0) return false;
-        const page = cardsFrom(cards, latest.current.topOf(at.column), layoutRoom(), tw) ?? 1;
+        const page =
+          (to === "page-up" ? pageUpFrom(cards, at.card, layoutRoom(), tw) : undefined) ??
+          cardsFrom(cards, latest.current.topOf(at.column), layoutRoom(), tw) ??
+          1;
         const next = nextIndex(at.card, to, cards.length, page);
         const ticket = cards[next];
         if (next === at.card || ticket === undefined) return false;

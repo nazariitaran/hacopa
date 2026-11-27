@@ -96,7 +96,7 @@ describe("the backlog view", () => {
     const frame = setup.captureCharFrame();
     expect(listedIds(frame, ids)).toEqual([ids[0] ?? -1, ids[2] ?? -1]);
     expect(lineWith(frame, "Ticket 1")).toMatch(
-      new RegExp(`› +${ids[0]} Ticket 1 +perf, tui +ada +│$`),
+      new RegExp(`› +${ids[0]} Ticket 1 +perf, tui +ada$`),
     );
     expect(lineWith(frame, "Title")).toMatch(/# Title +Tags +Assignee/);
   });

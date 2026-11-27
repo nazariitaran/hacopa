@@ -40,6 +40,6 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `PtySession.resize()` sends `SIGWINCH` itself: resizing a `Bun.Terminal` does not signal the
   child.
 - `tests/tui/pty.test.ts` runs `src/main.ts` under a pty, each run with its own `HACOPA_HOME`. It
-  waits for the word `hacopa` as the first frame: the first frame can arrive as changes to a blank
+  waits for a run of the header's rule (`─`) as the first frame: the first frame can arrive as changes to a blank
   one, so text with spaces is not one run of bytes. In a Kitty-protocol terminal it also waits for
   the protocol push (`\e[>5u`) before it sends a key or a signal.

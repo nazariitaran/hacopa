@@ -18,16 +18,16 @@ afterEach(closeHandles);
 
 const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   board: {
-    80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  del Delete  ? Help  q Quit",
-    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  del Delete  [] View  1 Board  2 Table  3 Backlog  ? Help  q Quit",
+    80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  ? Help  q Quit",
+    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
   },
   backlog: {
     80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  ? Help  q Quit",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  / Filter  del Delete  [] View  1 Board  ? Help  q Quit",
   },
   table: {
-    80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  ? Help  q Quit",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  ? Help  q Quit",
+    80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  ? Help  q Quit",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
   },
 };
 
@@ -80,7 +80,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject([]);
     const { setup } = await mountTickets(mount, loaded, { width: 80 });
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  [] View  1 Board  2 Table  3 Backlog  ? Help  q Quit",
+      "↑↓←→ Move  n New  / Filter  [] View  1 Board  2 Table  ? Help  q Quit",
     );
   });
 
@@ -114,7 +114,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject(spread(2, ["To do"]));
     const { setup } = await mountTickets(mount, loaded, { view: "backlog", width: 120 });
     const footer = footerOf(setup.captureCharFrame());
-    expect(footer).toStartWith("n New  [] View");
+    expect(footer).toStartWith("n New  / Filter  [] View");
     expect(footer).not.toContain("Reorder");
     expect(footer).not.toContain("Move");
   });
@@ -122,11 +122,11 @@ describe("the Tickets page's footer", () => {
   test("follows the board's cursor onto an empty column and back", async () => {
     const loaded = await ticketsProject(spread(2, ["To do"]));
     const { setup, arrow } = await mountTickets(mount, loaded, { width: 120 });
-    expect(footerOf(setup.captureCharFrame())).toContain("e Edit  s Status  del Delete");
+    expect(footerOf(setup.captureCharFrame())).toContain("e Edit  s Status  / Filter  del Delete");
     const parked = footerOf(await arrow("right"));
-    expect(parked).toStartWith("↑↓←→ Move  n New  [] View");
+    expect(parked).toStartWith("↑↓←→ Move  n New  / Filter  [] View");
     expect(parked).not.toContain("Edit");
-    expect(footerOf(await arrow("left"))).toContain("e Edit  s Status  del Delete");
+    expect(footerOf(await arrow("left"))).toContain("e Edit  s Status  / Filter  del Delete");
   });
 
   test("drops the ticket actions once the board's last ticket is deleted", async () => {
@@ -136,13 +136,13 @@ describe("the Tickets page's footer", () => {
     await focusConfirm(setup);
     await enter();
     const frame = await until(setup, () => loaded.app.getState().project?.tickets.length === 0);
-    expect(footerOf(frame)).toStartWith("↑↓←→ Move  n New  [] View");
+    expect(footerOf(frame)).toStartWith("↑↓←→ Move  n New  / Filter  [] View");
     expect(footerOf(frame)).not.toContain("Edit");
   });
 
   test("brings the ticket actions back when the table's filter that showed no row is cleared", async () => {
     const loaded = await ticketsProject(spread(3, ["To do"]));
-    const { setup, press, pressEscape } = await mountTickets(mount, loaded, {
+    const { press, pressEscape } = await mountTickets(mount, loaded, {
       view: "table",
       width: 120,
     });

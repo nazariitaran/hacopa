@@ -25,8 +25,9 @@ import {
 
 const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
-// The title is drawn in one piece even when the first frame comes as a change to a blank one.
-const FIRST_FRAME = "hacopa";
+// The rule under the header is drawn in one piece even when the first frame comes as a change to a
+// blank one.
+const FIRST_FRAME = "─".repeat(8);
 const KITTY_PUSH = "\x1b[>5u";
 const CTRL_C = "\x03";
 const TIMEOUT = 20_000;
@@ -216,10 +217,11 @@ describe("refresh", () => {
           Array.from({ length: 80 }, (_, col) => cells.get(`${row + 1},${col + 1}`)).join(""),
         );
         const shown = cellsWritten(run.output.slice(0, from), 80);
-        const footer = Array.from({ length: 80 }, (_, col) => shown.get(`23,${col + 1}`)).join("");
-        expect(rows[0]).toStartWith("┌─hacopa─");
-        expect(footer).toMatch(/^│ \S/);
-        expect(rows[22]).toBe(footer);
+        const footer = Array.from({ length: 80 }, (_, col) => shown.get(`24,${col + 1}`)).join("");
+        expect(rows[0]).toStartWith(" demo  │  Tickets");
+        expect(rows[1]).toMatch(/^─+━+─+$/);
+        expect(footer).toMatch(/^ \S/);
+        expect(rows[23]).toBe(footer);
         expect(repaint).not.toContain("\x1b[?1049l");
         expect(repaint).not.toContain("\x1b[?1049h");
       },
@@ -566,8 +568,9 @@ describe("the plan view", () => {
       // At 120 columns every cell is written again, and the plan fits with its largest cards.
       const after = rowsWritten(run.output.slice(opened, resized), 120, 30);
       const rows = after.split("\n");
-      expect(rows[0]).toMatch(/^┌─hacopa · Launch─+┐$/);
-      expect(rows[29]).toMatch(/^└─+┘$/);
+      expect(rows[0]).toMatch(/^ demo +│ +Tickets .* ‹ Launch $/);
+      expect(rows[1]).toMatch(/^─+━+─+$/);
+      expect(rows[1]?.indexOf("━")).toBe((rows[0]?.indexOf("Plans") ?? 0) - 1);
       expect(after).toContain("▌ Root");
       expect(after).toContain("▌ ● #1 · done");
       expect(after).toContain("▌ ⊘ #4 · blocked");

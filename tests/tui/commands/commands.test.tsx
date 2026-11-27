@@ -42,7 +42,8 @@ describe("a focused field", () => {
 
   test("hides the global hints from the footer", async () => {
     const { setup } = await mountApp(mount, { children: <Field focused /> });
-    expect(footerOf(await step(setup))).toBe("");
+    const rows = (await step(setup)).replace(/\n$/, "").split("\n");
+    expect(rows.at(-1)?.trim()).toBe("");
   });
 
   test("with no field focused, q quits and r is no key", async () => {
@@ -194,7 +195,7 @@ describe("the footer", () => {
       children: <RankedLayers />,
     });
     expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
+      "b Higher  a Lower  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
     );
   });
 });

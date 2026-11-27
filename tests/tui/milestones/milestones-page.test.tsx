@@ -9,6 +9,7 @@ import {
 } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
+import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
 import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
@@ -112,17 +113,17 @@ function dialogText(frame: string, after: string, before: string): string {
 
 /** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
 function cursorLine(frame: string): string {
-  return lines(frame).find((line) => /^│ │› /.test(line)) ?? "";
+  return lines(frame).find((line) => /^ │› /.test(line)) ?? "";
 }
 
 describe("the Milestones page", () => {
-  test("is the header's second tab, and shows No milestones in a project with none", async () => {
+  test("is the header's third tab, and shows No milestones in a project with none", async () => {
     const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
     const { frame, press, screens } = await mountMilestones(loaded);
-    expect(lines(frame)[1]).toMatch(/^│ demo +Tickets +Milestones +Plans +Docs +Inbox +│$/);
+    expect(lines(frame)[0]).toMatch(/^ demo +│ +Tickets +Docs +Milestones +Plans +Inbox$/);
     expect(screens()).toEqual(["milestones"]);
     expect(frame).toContain("No milestones");
-    const footer = lines(frame).at(-3) ?? "";
+    const footer = footerOf(frame);
     expect(footer).toContain("n New");
     expect(footer).not.toContain("Edit");
     expect(footer).not.toContain("Delete");
@@ -136,9 +137,9 @@ describe("the Milestones page", () => {
   test("lists the milestones in order, each with its date or nothing, a bar and complete/tickets, or that it has no ticket", async () => {
     const loaded = await project();
     const { frame, setup } = await mountMilestones(loaded);
-    expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Date +Progress +Done/);
+    expect(frame).not.toContain("Progress");
     const order = ["Alpha", "Beta", "Gamma"].map((name) => rowOf(frame, ` ${name} `));
-    expect(order).toEqual([4, 5, 6]);
+    expect(order).toEqual([3, 4, 5]);
     expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3 │/);
     expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1 │/);
     expect(lineWith(frame, "Gamma")).toMatch(/Gamma +No tickets +│/);
@@ -157,8 +158,7 @@ describe("the Milestones page", () => {
   test("the table's last column ends one cell before its border", async () => {
     const loaded = await project();
     const { frame } = await mountMilestones(loaded);
-    expect(lineWith(frame, " Milestone ")).toEndWith("Done │ │");
-    expect(lineWith(frame, "Alpha")).toEndWith("1/3 │ │");
+    expect(lineWith(frame, "Alpha")).toEndWith("1/3 │");
   });
 
   test("the page and a milestone's screen draw only the theme's colours", async () => {
@@ -177,8 +177,8 @@ describe("the Date column", () => {
     await cliJson(loaded, ["milestone", "date", "Alpha", ""]);
     await page.press("r", { ctrl: true });
     const frame = await page.wait(() => milestones(loaded).every((each) => each.date === null));
-    expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Progress +Done/);
-    expect(frame).not.toContain("Date");
+    expect(lineWith(frame, "Alpha")).toMatch(/^ │› Alpha +[█░]{20} +1\/3 │$/);
+    expect(frame).not.toContain("2026-12-01");
   });
 });
 
@@ -277,7 +277,7 @@ describe("the form", () => {
     const page = await mountMilestones(loaded);
     let frame = await page.press("e");
     expect(frame).toContain("Edit milestone");
-    expect(rowOf(frame, "2026-12-01")).toBe(rowOf(frame, "Date ") + 1);
+    expect(lines(frame)[rowOf(frame, "Date ") + 1]).toContain("2026-12-01");
     await page.erase("Alpha".length);
     await page.type("Launch");
     await page.tab();
@@ -493,10 +493,10 @@ describe("moving", () => {
   test("the footer keeps the reorder keys where one of the two cannot act", async () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
-    expect(lines(page.frame).at(-3)).toContain("⇧↑↓ Reorder");
+    expect(footerOf(page.frame)).toContain("⇧↑↓ Reorder");
     await page.arrow("down");
     await page.arrow("down");
-    expect(lines(page.setup.captureCharFrame()).at(-3)).toContain("⇧↑↓ Reorder");
+    expect(footerOf(page.setup.captureCharFrame())).toContain("⇧↑↓ Reorder");
   });
 
   test("moves made in a row each see the one before", async () => {
@@ -557,7 +557,7 @@ describe("the milestone screen", () => {
     const page = await mountMilestones(loaded);
     const frame = await page.enter();
     expect(page.screens()).toEqual(["milestones", "milestone"]);
-    const name = rowOf(frame, " Alpha ");
+    const name = lines(frame).findIndex((line) => line.trim() === "Alpha");
     expect(lines(frame)[name + 1]).toContain("2026-12-01");
     expect(lines(frame)[name + 2]).toMatch(/[█░]{20} 1\/3/);
     const rows = [one, two, five].map((id) => rowOf(frame, ` ${id} `));
@@ -592,8 +592,8 @@ describe("the milestone screen", () => {
       columnOf(lineWith(full, " Three "), String(three)),
     );
     expect(rowOf(empty, " Title ")).toBe(rowOf(full, " Title "));
-    expect(lines(full).at(-3)).toContain("↑↓ Move");
-    expect(lines(empty).at(-3)).not.toContain("Move");
+    expect(footerOf(full)).toContain("↑↓ Move");
+    expect(footerOf(empty)).not.toContain("Move");
   });
 
   test("enter opens a ticket's detail, and escape goes back to the ticket, then to the milestone", async () => {
@@ -661,7 +661,7 @@ describe("a refresh after a write elsewhere", () => {
     const frame = await page.refresh();
     expect(names(loaded)).toEqual(["Gamma", "Alpha", "Second", "Delta"]);
     const rows = ["Gamma", "Alpha", "Second", "Delta"].map((name) => rowOf(frame, ` ${name} `));
-    expect(rows).toEqual([4, 5, 6, 7]);
+    expect(rows).toEqual([3, 4, 5, 6]);
     expect(lineWith(frame, "Alpha")).not.toContain("2026-12-01");
     expect(lineWith(frame, "Delta")).toMatch(/Delta +2027-02-01 ░{20} +0\/1/);
     expect(frame).not.toContain("Beta");
@@ -696,7 +696,7 @@ describe("a refresh after a write elsewhere", () => {
     }
     const frame = await page.refresh();
     expect(page.screens()).toEqual(["milestones", "milestone"]);
-    expect(rowOf(frame, " Launch ")).toBeGreaterThan(1);
+    expect(lines(frame).findIndex((line) => line.trim() === "Launch")).toBeGreaterThan(1);
     expect(lineWith(frame, " One ")).toMatch(/One +○ To do/);
   });
 });

@@ -50,7 +50,7 @@ function Frame({ store, app, children }: FrameProps) {
     <LookProvider store={store}>
       <WithCommands>
         <AppSlotProvider slot={slot}>
-          <box height={5} flexShrink={0}>
+          <box height={4} flexShrink={0}>
             <RootFrame />
           </box>
           {children}
@@ -156,6 +156,8 @@ function tokenColours(theme: Theme, tokens: readonly ColourToken[]): Set<string>
 }
 
 describe("the first frame", () => {
+  afterEach(closeHandles);
+
   test("with no settings file, the background is the dark theme's", async () => {
     const { setup } = await mountFrame(startLook({ HACOPA_HOME: freshHome() }));
     expect(backgrounds(setup.captureSpans())).toEqual(new Set([DARK.colours.background]));
@@ -163,9 +165,15 @@ describe("the first frame", () => {
 
   for (const theme of THEMES) {
     test(`with the ${theme.name} theme set, the background, text, border, accent, selection and focus are its tokens`, async () => {
-      const { setup } = await mountFrame(startLook(homeWith(theme.name)), {
+      const { app, fixture } = await loadedApp(0, (_handle, env) => {
+        setUserSetting(env, "theme", theme.name);
+      });
+      const { setup } = await mountFrame(startLook(fixture.env), {
+        app,
+        width: 80,
         children: <FocusedList />,
       });
+      await step(setup, () => app.actions.showPage("tickets"));
       const frame = setup.captureSpans();
       expect(strayColours(frame, theme)).toEqual([]);
       expect(backgrounds(frame)).toEqual(tokenColours(theme, ["background", "selection"]));
@@ -175,19 +183,25 @@ describe("the first frame", () => {
       const { colours } = theme;
       const roles = {
         "the empty area": { bg: cellAt(frame, 9, 0).bg },
-        "the frame's border": cellAt(frame, 0, 0),
-        "the frame's title": cellAt(frame, 0, 2),
-        "a footer key": cellAt(frame, 3, 2),
-        "the focused list's border": cellAt(frame, 5, 0),
-        "the cursor mark": cellAt(frame, 6, 1),
-        "the cursor row's text": cellAt(frame, 6, 3),
-        "another row's text": cellAt(frame, 7, 3),
+        "the project's name": cellAt(frame, 0, 1),
+        "the lit tab": cellAt(frame, 0, 10),
+        "the header's rule": cellAt(frame, 1, 0),
+        "the lit tab's mark": cellAt(frame, 1, 9),
+        "the selected view's mark": cellAt(frame, 1, 56),
+        "a footer key": cellAt(frame, 3, 1),
+        "the focused list's border": cellAt(frame, 4, 0),
+        "the cursor mark": cellAt(frame, 5, 1),
+        "the cursor row's text": cellAt(frame, 5, 3),
+        "another row's text": cellAt(frame, 6, 3),
       };
       expect(roles).toEqual({
         "the empty area": { bg: colours.background },
-        "the frame's border": { char: "┌", fg: colours.border, bg: colours.background },
-        "the frame's title": { char: "h", fg: colours.accent, bg: colours.background },
-        "a footer key": { char: "↑", fg: colours.mutedText, bg: colours.background },
+        "the project's name": { char: "d", fg: colours.accent, bg: colours.background },
+        "the lit tab": { char: "T", fg: colours.text, bg: colours.background },
+        "the header's rule": { char: "─", fg: colours.border, bg: colours.background },
+        "the lit tab's mark": { char: "━", fg: colours.accent, bg: colours.background },
+        "the selected view's mark": { char: "─", fg: colours.focus, bg: colours.background },
+        "a footer key": { char: "↑", fg: colours.accent, bg: colours.background },
         "the focused list's border": { char: "┌", fg: colours.focus, bg: colours.background },
         "the cursor mark": { char: "›", fg: colours.focus, bg: colours.selection },
         "the cursor row's text": { char: "o", fg: colours.text, bg: colours.selection },
@@ -238,7 +252,8 @@ describe("which theme the frame is drawn in", () => {
     const { setup } = await mountFrame(startLook(env), { app, width: 80 });
     const notice = lineWith(setup.captureCharFrame(), 'there is no theme "nope"');
     expect(notice).toContain('there is no theme "nope"; showing dark; the themes: dark, light,');
-    expect(notice.trimEnd()).toEndWith("… │");
+    expect(notice.trimEnd()).toEndWith("…");
+    expect(notice.trimEnd()).toHaveLength(79);
     const frame = setup.captureSpans();
     expect(strayColours(frame, DARK)).toEqual([]);
     expect(backgrounds(frame)).toEqual(new Set([DARK.colours.background]));
@@ -268,7 +283,7 @@ describe("a theme switch", () => {
       new Set([LIGHT.colours.background]),
     );
     expect(textColours(frame)).toEqual(
-      new Set([LIGHT.colours.mutedText, LIGHT.colours.accent, LIGHT.colours.border]),
+      new Set([LIGHT.colours.accent, LIGHT.colours.mutedText, LIGHT.colours.border]),
     );
   });
 

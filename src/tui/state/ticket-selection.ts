@@ -1,13 +1,13 @@
 import type { TicketRecord } from "../../core/ticket.ts";
-import { type TableData, type TicketTableState, tableRows } from "./ticket-table.ts";
+import { filterTickets, type TableData, type TicketTableState, tableRows } from "./ticket-table.ts";
 import { selectionAfter, type TicketView, ticketsByStatus, viewTickets } from "./tickets.ts";
 
 /** The tickets, statuses and milestones a view is drawn from. */
 export type ShownTickets = TableData;
 
 /**
- * A view's tickets in the order it shows them: the board column by column, each in rank order; the
- * table its rows under the sort and filter; the backlog in rank order.
+ * A view's tickets in the order it shows them, each matching the filter: the board column by
+ * column, each in rank order; the table its rows under the sort; the backlog in rank order.
  */
 export function viewOrder(
   view: TicketView,
@@ -16,14 +16,18 @@ export function viewOrder(
 ): readonly TicketRecord[] {
   switch (view) {
     case "board":
-      return ticketsByStatus(
+      return filterTickets(
+        ticketsByStatus(
+          shown.tickets,
+          shown.statuses.filter((status) => status.category !== "backlog"),
+        ).flatMap((group) => group.tickets),
         shown.tickets,
-        shown.statuses.filter((status) => status.category !== "backlog"),
-      ).flatMap((group) => group.tickets);
+        table.filter,
+      );
     case "table":
       return tableRows(shown, table);
     case "backlog":
-      return viewTickets("backlog", shown.tickets);
+      return filterTickets(viewTickets("backlog", shown.tickets), shown.tickets, table.filter);
   }
 }
 

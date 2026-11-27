@@ -191,8 +191,8 @@ the keys; this file holds the mechanics behind them.
   and a `kind`; a ticket's detail and form also have a `ticketId`, a page's view and editor a
   `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`, a plan's screen a `planId` and
   what it shows, `planView`), the notice line, `readOnly`, the look, the
-  Tickets page's view and selection, the table's sort and filter, the Docs page's selection and
-  closed folders, the Inbox's filter and selection, the Milestones page's selection with the
+  Tickets page's view and selection, the table's sort, the filter every Tickets view applies, the
+  Docs page's selection and closed folders, the Inbox's filter and selection, the Milestones page's selection with the
   milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
@@ -237,12 +237,16 @@ the keys; this file holds the mechanics behind them.
 
 ## The shell and the screen stack
 
-- The root frame is a column: the header, the page area, the notice line, the footer, with one cell
-  of gutter on each side inside the border, so a page draws no gutter of its own at its edges. The page area grows
-  (`flexGrow: 1, flexBasis: 0`); the other three are one row each with `flexShrink: 0`.
-- A screen pushed over a page keeps the tab of the nearest page under it lit, and the frame's border
-  names it (`screenName()` in `src/tui/shell/screen-names.ts`): its ticket, page, milestone or plan,
-  else its title.
+- The root frame draws no border: the terminal window is the frame. It is a column: the header (two
+  rows, the tabs and the rule under them, across the whole width), then the page area, the notice
+  line and the footer with one cell of gutter on each side, so a page draws no gutter of its own at
+  its edges. The page area grows (`flexGrow: 1, flexBasis: 0`); the notice line and the footer are
+  one row each with `flexShrink: 0`.
+- A page's views (the Tickets page's, the Inbox's filters) are tabs in the header, from the page's
+  `views` in its `ScreenSet` entry; the page draws no tab row of its own.
+- A screen pushed over a page keeps the tab of the nearest page under it marked, and the header
+  names it where the views would be (`screenName()` in `src/tui/shell/screen-names.ts`): its
+  ticket, page, milestone or plan, else its title.
 - Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty
   for the first frame and filled once the state opens.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to a title, its command layer and

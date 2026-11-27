@@ -232,7 +232,7 @@ describe("the key layers", () => {
 });
 
 describe("the page area", () => {
-  test("clips a page and an overlay too big for it, so the notice line, the footer and the border stay", async () => {
+  test("clips a page and an overlay too big for it, so the rule, the notice line and the footer stay", async () => {
     const harness = await mountApp(mount, {
       commands: SCREEN_COMMANDS,
       screens: TALL_THEN_DIALOG,
@@ -246,12 +246,14 @@ describe("the page area", () => {
       app.actions.showNotice("a notice");
     });
     const lines = (await step(setup)).split("\n");
-    expect(lines[0]).toStartWith("┌─hacopa─");
+    expect(lines[1]).toMatch(/^─+$/);
     expect(lines[2]).toContain("tall row 1");
-    expect(lines.join("\n")).not.toContain("tall row 6");
-    expect(lines[7]).toMatch(/^│ a notice +│$/);
-    expect(lines[8]).toMatch(/^│ esc Back {2}o Ok .*│$/);
-    expect(lines[9]).toMatch(/^└─+┘$/);
-    expect(lines.slice(1, 9).every((line) => /^│.*│$/.test(line))).toBe(true);
+    expect(lines[7]).toContain("tall row 6");
+    expect(lines.join("\n")).not.toContain("tall row 7");
+    expect(lines[8]).toMatch(/^ a notice +$/);
+    expect(lines[9]).toMatch(/^ esc Back {2}o Ok .* $/);
+    expect(lines.slice(2, 10).every((line) => line.startsWith(" ") && line.endsWith(" "))).toBe(
+      true,
+    );
   });
 });

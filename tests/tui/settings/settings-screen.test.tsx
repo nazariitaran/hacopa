@@ -57,14 +57,13 @@ type Settings = Awaited<ReturnType<typeof openSettings>>;
 
 /** The option under the open select's cursor. */
 function optionUnderCursor(frame: string): string | undefined {
-  return frame.match(/^│ › (\S+)/m)?.[1];
+  return frame.match(/^ › (\S+)/m)?.[1];
 }
 
 /** The row of an open select's option, or -1 when no row shows it. */
 function optionRow(frame: string, label: string): number {
-  return lines(frame).findIndex(
-    (line) => line.startsWith(`│ › ${label} `) || line.startsWith(`│   ${label} `),
-  );
+  const row = new RegExp(`^ [› ] ${label}(?: |$)`);
+  return lines(frame).findIndex((line) => row.test(line));
 }
 
 /** Every option of the open select, first to last. */
@@ -204,7 +203,7 @@ describe("the user tab", () => {
     for (const level of ["error", "warn", "info", "debug"]) {
       expect(optionRow(frame, level)).toBeGreaterThan(0);
     }
-    await step(settings.setup, () => settings.setup.mockMouse.click(4, optionRow(frame, "debug")));
+    await step(settings.setup, () => settings.setup.mockMouse.click(3, optionRow(frame, "debug")));
     await settings.until(() => loaded.app.getState().user.logLevel === "debug");
 
     await settings.tab();
@@ -212,7 +211,7 @@ describe("the user tab", () => {
     for (const family of ["Automatic", "mac", "pc"]) {
       expect(optionRow(frame, family)).toBeGreaterThan(0);
     }
-    await step(settings.setup, () => settings.setup.mockMouse.click(4, optionRow(frame, "pc")));
+    await step(settings.setup, () => settings.setup.mockMouse.click(3, optionRow(frame, "pc")));
     await settings.until(() => loaded.app.getState().user.editingKeys === "pc");
     expect(userSettingsFile(loaded)).toEqual({ editingKeys: "pc", logLevel: "debug" });
   });

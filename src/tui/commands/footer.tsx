@@ -5,6 +5,7 @@ import { useRenderer } from "@opentui/react";
 import { useLayoutEffect, useMemo, useReducer, useSyncExternalStore } from "react";
 import { useAppState } from "../shell/app-slot.tsx";
 import { useColours } from "../theme.tsx";
+import { lineWidth } from "../widgets/cut.ts";
 import { PartsLine } from "../widgets/text.tsx";
 import { availabilityVersion, subscribeAvailability } from "./availability.ts";
 import { formatKey, formatKeyGroup } from "./key-format.ts";
@@ -319,11 +320,12 @@ export function Footer() {
     return footerHints(keymap, available, context).map(({ key, title, keep }) => ({
       text: `${key} ${title}`,
       keep,
+      lead: lineWidth(key),
     }));
   }, [keymap, context, version, state, reported]);
   return (
     <box flexShrink={0} height={1}>
-      <PartsLine parts={parts} fg={colours.mutedText} />
+      <PartsLine parts={parts} fg={colours.mutedText} leadFg={colours.accent} />
     </box>
   );
 }

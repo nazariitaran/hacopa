@@ -57,6 +57,11 @@ async function elsewhere(
 }
 
 describe("the form", () => {
+  /** The row of the form's Milestone label, told from the header's Milestones tab. */
+  function labelRow(frame: string): number {
+    return lines(frame).findIndex((line) => line.trim() === "Milestone");
+  }
+
   /** The form on ticket `id`, opened by `e` from the table, with focus on its Milestone select. */
   async function milestoneField(
     loaded: LoadedApp,
@@ -84,11 +89,11 @@ describe("the form", () => {
     const id = loaded.ids[0] ?? -1;
     const form = await milestoneField(loaded, id);
     const line = lineWith(form.frame, "Alpha");
-    expect(rowOf(form.frame, "Alpha")).toBe(rowOf(form.frame, "Milestone ") + 1);
+    expect(rowOf(form.frame, "Alpha")).toBe(labelRow(form.frame) + 1);
     expect(line).not.toContain("Zeta");
 
     const open = await form.enter();
-    const below = lines(open).slice(rowOf(open, "Milestone ") + 2);
+    const below = lines(open).slice(labelRow(open) + 2);
     // None first, then the milestones in order, the cursor on the ticket's.
     expect(below.slice(0, 3).map((each) => each.replace(/[│\s]+/g, " ").trim())).toEqual([
       "None",
@@ -120,7 +125,7 @@ describe("the form", () => {
     const loaded = await project();
     const id = loaded.ids[1] ?? -1;
     const form = await milestoneField(loaded, id);
-    expect(rowOf(form.frame, "None")).toBe(rowOf(form.frame, "Milestone ") + 1);
+    expect(rowOf(form.frame, "None")).toBe(labelRow(form.frame) + 1);
     await form.enter();
     await form.arrow("down");
     await form.arrow("down");
@@ -141,7 +146,7 @@ describe("the form", () => {
     const frame = await until(form.setup, () =>
       form.setup.captureCharFrame().includes('no milestone is named "Zeta"'),
     );
-    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(rowOf(frame, "Milestone ") + 2);
+    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(labelRow(frame) + 2);
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
     expect((await shown(loaded, id)).milestone).toBeNull();
   });
@@ -172,7 +177,7 @@ describe("the form", () => {
       const row = cursorRow(frame);
       expect({ up, line: lines(frame)[row] }).toEqual({
         up,
-        line: expect.stringContaining(`› ${names[10 - up]} `),
+        line: expect.stringMatching(new RegExp(`› ${names[10 - up]}( |$)`)),
       });
       expect(row).toBeGreaterThanOrEqual(field - 6);
       expect(row).toBeLessThan(field);
@@ -333,7 +338,7 @@ describe("the board card", () => {
 });
 
 describe("the table", () => {
-  const ROW = /^│[ ›]+(\d+) (Ticket \d+)/;
+  const ROW = /^[ ›]+(\d+) (Ticket \d+)/;
 
   function rowIds(frame: string): number[] {
     return lines(frame).flatMap((line) => {
@@ -346,7 +351,7 @@ describe("the table", () => {
     const loaded = await project();
     const { setup } = await mountTickets(mount, loaded, { view: "table" });
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, " Title ")).toMatch(/ Status +Milestone +Updated /);
+    expect(lineWith(frame, " Title ")).toMatch(/ Status +Milestone +Updated$/);
     const header = lineWith(frame, " Title ");
     const at = columnOf(header, "Milestone");
     const cell = (title: string) =>

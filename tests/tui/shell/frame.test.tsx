@@ -41,6 +41,11 @@ function colourOf(frame: CapturedFrame, text: string): { fg: string; bg: string 
   return undefined;
 }
 
+/** The column where the rule's heavy mark starts, a cell before the lit tab's title. */
+function markColumn(frame: string): number {
+  return frame.split("\n")[1]?.indexOf("━") ?? -1;
+}
+
 describe("the shell frame", () => {
   for (const [width, height] of [
     [80, 24],
@@ -59,24 +64,24 @@ describe("the shell frame", () => {
         app.actions.showNotice("a notice");
       });
       const lines = (await step(setup)).split("\n");
-      expect(lines[0]).toStartWith("┌─hacopa─");
-      expect(lines[1]).toMatch(/^│ demo +A +│$/);
-      expect(lines[2]).toStartWith("│ ┌");
-      expect(lines[height - 4]).toStartWith("│ └");
-      expect(lines.slice(3, height - 4).every((line) => line.startsWith("│ │"))).toBe(true);
+      expect(lines[0]).toMatch(/^ demo {2}│ {2}A +$/);
+      expect(lines[1]).toMatch(/^─+━+─+$/);
+      expect(lines[2]).toStartWith(" ┌");
+      expect(lines[height - 3]).toStartWith(" └");
+      expect(lines.slice(3, height - 3).every((line) => line.startsWith(" │"))).toBe(true);
       expect(lines.join("\n")).toContain("dialog 2");
-      expect(lines[height - 3]).toMatch(/^│ a notice +│$/);
+      expect(lines[height - 2]).toMatch(/^ a notice +$/);
       expect(footerOf(lines.join("\n"))).toContain("esc Back");
-      expect(lines[height - 2]).toContain("q Quit");
-      expect(lines[height - 1]).toStartWith("└");
+      expect(lines[height - 1]).toContain("q Quit");
     });
   }
 
   test("with no project and no screen, the header and the page area are empty", async () => {
     const { setup } = await mountApp(mount, { renderer: { width: 40, height: 8 } });
     const lines = setup.captureCharFrame().split("\n");
-    expect(lines[1]).toMatch(/^│ +│$/);
-    expect(lines[2]).toMatch(/^│ +│$/);
+    expect(lines[0]).toMatch(/^ +$/);
+    expect(lines[1]).toMatch(/^─+$/);
+    expect(lines[2]).toMatch(/^ +$/);
   });
 });
 
@@ -84,41 +89,53 @@ describe("the header", () => {
   test("selects the tab of the page on show; a click on a tab opens its page", async () => {
     const { app } = await loadedApp(0);
     const { setup } = await mountApp(mount, { app, renderer: { width: 41, height: 8 } });
-    await step(setup, () => app.actions.pushScreen("tickets"));
+    const shown = await step(setup, () => app.actions.pushScreen("tickets"));
     const spans = setup.captureSpans();
     expect(colourOf(spans, "Tickets")).toEqual({
       fg: DARK.colours.text,
-      bg: DARK.colours.selection,
+      bg: DARK.colours.background,
     });
     expect(colourOf(spans, "Docs")?.fg).toBe(DARK.colours.mutedText);
+    expect(colourOf(spans, "━")?.fg).toBe(DARK.colours.accent);
+    expect(markColumn(shown)).toBe((shown.split("\n")[0]?.indexOf("Tickets") ?? 0) - 1);
 
-    const docsAt = setup.captureCharFrame().split("\n")[1]?.indexOf("Docs") ?? -1;
-    const frame = await step(setup, () => setup.mockMouse.click(docsAt, 1));
+    const docsAt = shown.split("\n")[0]?.indexOf("Docs") ?? -1;
+    const frame = await step(setup, () => setup.mockMouse.click(docsAt, 0));
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     expect(frame.split("\n")[2]).toContain("Pages");
-    expect(colourOf(setup.captureSpans(), "Docs")?.bg).toBe(DARK.colours.selection);
+    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.text);
+    expect(colourOf(setup.captureSpans(), "Tickets")?.fg).toBe(DARK.colours.mutedText);
+    expect(markColumn(frame)).toBe(docsAt - 1);
   });
 
-  test("a screen pushed over a page keeps that page's tab lit and names itself in the border, which an overlay leaves", async () => {
+  test("a screen pushed over a page keeps that page's tab lit and names itself at the header's right, which an overlay leaves", async () => {
     const loaded = await ticketsProject([{ title: "Fix the parser", status: "To do" }]);
     const { setup, enter, press, pressEscape } = await mountTickets(mount, loaded, {
       width: 80,
       height: 24,
       view: "table",
     });
-    expect(lines(setup.captureCharFrame())[0]).toStartWith("┌─hacopa─");
+    const page = setup.captureCharFrame();
+    const ticketsAt = lines(page)[0]?.indexOf("Tickets") ?? -1;
+    expect(lines(page)[0]).toStartWith(" demo  │  Tickets");
+    expect(lines(page)[0]).toEndWith("Board   Table   Backlog");
+    expect(markColumn(page)).toBe(ticketsAt - 1);
     const detail = await enter();
-    expect(lines(detail)[0]).toStartWith("┌─hacopa · #1 Fix the parser─");
-    const lit = { fg: DARK.colours.text, bg: DARK.colours.selection };
+    expect(lines(detail)[0]).toMatch(/^ demo {2}│ {2}Tickets .* ‹ #1 Fix the parser$/);
+    expect(lines(detail)[0]).not.toContain("Backlog");
+    expect(markColumn(detail)).toBe(ticketsAt - 1);
+    const lit = { fg: DARK.colours.text, bg: DARK.colours.background };
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
-    expect(colourOf(setup.captureSpans(), "Docs")?.bg).not.toBe(DARK.colours.selection);
+    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.mutedText);
     const help = await press("?");
     expect(help).toContain("Help");
-    expect(lines(help)[0]).toStartWith("┌─hacopa · #1 Fix the parser─");
+    expect(lines(help)[0]).toEndWith(" ‹ #1 Fix the parser");
+    expect(markColumn(help)).toBe(ticketsAt - 1);
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
     await pressEscape();
     await pressEscape();
-    expect(lines(setup.captureCharFrame())[0]).toStartWith("┌─hacopa─");
+    expect(lines(setup.captureCharFrame())[0]).not.toContain("‹");
+    expect(lines(setup.captureCharFrame())[0]).toEndWith("Backlog");
   });
 
   test("shift+m, shift+d and shift+i open their pages from the Tickets page, and a page key does nothing while a text field has focus", async () => {
@@ -169,7 +186,8 @@ describe("the header", () => {
     await step(setup, () => app.actions.showStart());
     const frame = await step(setup, () => keymap.dispatchCommand("page.docs"));
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
-    expect(frame.split("\n")[1]).toMatch(/^│ +│$/);
+    expect(frame.split("\n")[0]).toMatch(/^ +$/);
+    expect(frame.split("\n")[1]).toMatch(/^─+$/);
     expect(frame).not.toContain("Tickets");
   });
 });

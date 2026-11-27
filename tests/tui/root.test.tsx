@@ -43,7 +43,7 @@ describe("the root frame", () => {
   test("is the first frame, with the footer's hints", async () => {
     const { setup } = await mountApp(mount);
     const frame = setup.captureCharFrame();
-    expect(frame).toContain("hacopa");
+    expect(frame.split("\n")[1]).toMatch(/^─+$/);
     expect(footerOf(frame)).toBe("? Help  ctrl+k Commands  q Quit");
   });
 });

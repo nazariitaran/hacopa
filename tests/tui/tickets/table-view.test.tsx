@@ -23,7 +23,7 @@ import {
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-const ROW = /^│[ ›✦]+(\d+) (Ticket \d+)/;
+const ROW = /^[ ›✦]+(\d+) (Ticket \d+)/;
 
 /** The ids of the table's rows, top to bottom. */
 function rowIds(frame: string): number[] {
@@ -85,7 +85,7 @@ describe("the table view", () => {
     expect(listed).not.toEqual([...ids].sort((a, b) => a - b));
     expect(rowIds(frame)).toEqual(listed);
     // EIGHT has no milestones, so Milestone is hidden.
-    expect(headerOf(frame)).toMatch(/^│ +# Title +Status +Tags +Assignee +Updated +│$/);
+    expect(headerOf(frame)).toMatch(/^ +# Title +Status +Tags +Assignee +Updated$/);
     expect(filterLine(frame)).toContain("8 tickets");
   });
 
@@ -135,7 +135,7 @@ describe("the table view", () => {
     const latest = [...tickets].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
     expect(rowIds(byUpdated)).toEqual(latest.map((ticket) => ticket.id));
     expect(rowIds(byUpdated).slice(0, 3)).toEqual([ids[6], ids[0], ids[4]].map(Number));
-    expect(headerOf(byUpdated)).toMatch(/Updated +↓ ? {2}│$/);
+    expect(headerOf(byUpdated)).toMatch(/Updated +↓$/);
     expect(headerOf(byUpdated)).not.toContain("↑");
     expect(setup.captureCharFrame()).toBe(byUpdated);
   });
@@ -193,7 +193,7 @@ describe("the filter", () => {
     const tagged = ticketsOf(loaded).filter((ticket) => ticket.tags.includes("docs"));
     expect(tagged).toHaveLength(2);
     expect(rowIds(frame)).toEqual(tagged.map((ticket) => ticket.id));
-    expect(filterLine(frame)).toMatch(/^│ Filter ┃docs +2 of 8 tickets │$/);
+    expect(filterLine(frame)).toMatch(/^ Filter ┃docs +2 of 8 tickets$/);
   });
 
   test("every word must match the title, a tag or the assignee, ignoring case", async () => {
@@ -471,36 +471,36 @@ describe("the table view in a narrow terminal", () => {
   }
 
   function rowLines(frame: string): string[] {
-    return lines(frame).filter((line) => /^│[ ›]+\d+ Ticket/.test(line));
+    return lines(frame).filter((line) => /^[ ›]+\d+ Ticket/.test(line));
   }
 
   test("at 80 columns Updated is whole (date only) and Title takes spare width", async () => {
     const { setup } = await narrowTable(80);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title +Status +Milestone +Tags +Assignee +Updated {4}. │$/,
+      /^ {5}# Title +Status +Milestone +Tags +Assignee +Updated {4}.$/,
     );
-    expect(lineWith(frame, "ada")).toMatch(new RegExp(`${DATE} . │$`));
+    expect(lineWith(frame, "ada")).toMatch(new RegExp(`${DATE} .$`));
     const rows = rowLines(frame);
     expect(rows.length).toBeGreaterThan(10);
-    for (const row of rows) expect(row).toMatch(new RegExp(` ${DATE} . │$`));
+    for (const row of rows) expect(row).toMatch(new RegExp(` ${DATE}( .)?$`));
   });
 
   test("at 80 columns a long status name is cut with the others, and Updated is whole", async () => {
     const { setup } = await narrowTable(80, [READY]);
     const frame = setup.captureCharFrame();
-    expect(headerOf(frame)).toMatch(/ Status +Milestone .+ Updated {4}. │$/);
-    expect(lineWith(frame, " 3 Ticket")).toMatch(new RegExp(`◐ Ready.* ${DATE} . │$`));
-    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE} . │$`));
+    expect(headerOf(frame)).toMatch(/ Status +Milestone .+ Updated {4}.$/);
+    expect(lineWith(frame, " 3 Ticket")).toMatch(new RegExp(`◐ Ready.* ${DATE} .$`));
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE}( .)?$`));
   });
 
-  test("at 69 columns each column shrinks down to its header and the sort mark, and Updated is whole", async () => {
-    const { setup, press } = await narrowTable(69, [READY]);
+  test("at 67 columns each column shrinks down to its header and the sort mark, and Updated is whole", async () => {
+    const { setup, press } = await narrowTable(67, [READY]);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {4}. │$/,
+      /^ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated {4}.$/,
     );
-    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE} . │$`));
+    for (const row of rowLines(frame)) expect(row).toMatch(new RegExp(` ${DATE}( .)?$`));
     await press("o");
     expect(headerOf(await press("o"))).toMatch(/ Title ↑ Status /);
     expect(headerOf(await press("o"))).toMatch(/ Status ↑ Milestone /);
@@ -510,12 +510,12 @@ describe("the table view in a narrow terminal", () => {
   });
 
   test("narrower still, the header and the rows are clipped together at the end", async () => {
-    const { setup } = await narrowTable(66);
+    const { setup } = await narrowTable(64);
     const frame = setup.captureCharFrame();
     expect(headerOf(frame)).toMatch(
-      /^│ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated . │$/,
+      /^ {5}# Title {3}Status {3}Milestone {3}Tags {3}Assignee {3}Updated .$/,
     );
-    expect(lineWith(frame, "ada")).toMatch(/ \d{4}-\d\d . │$/);
+    expect(lineWith(frame, "ada")).toMatch(/ \d{4}-\d\d .$/);
   });
 
   test("at 160 columns Title takes all spare width and empty columns are hidden", async () => {
@@ -571,7 +571,7 @@ describe("the table view in a narrow terminal", () => {
     }
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("tickets");
     expect(frame).toContain("Brand new bottom ticket");
-    expect(lineWith(frame, "Brand new bottom ticket")).toMatch(/^│ › +61 Brand new bottom ticket/);
+    expect(lineWith(frame, "Brand new bottom ticket")).toMatch(/^ › +61 Brand new bottom ticket/);
   });
 
   test("editing a ticket so it moves off screen in a sorted table scrolls its new row into view", async () => {
@@ -605,6 +605,6 @@ describe("the table view in a narrow terminal", () => {
       }
     }
     expect(frame).toContain("Zzz Item 01");
-    expect(lineWith(frame, "Zzz Item 01")).toMatch(/^│ › +1 Zzz Item 01/);
+    expect(lineWith(frame, "Zzz Item 01")).toMatch(/^ › +1 Zzz Item 01/);
   });
 });

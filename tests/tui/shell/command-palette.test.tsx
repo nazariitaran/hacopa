@@ -102,12 +102,17 @@ describe("the command palette", () => {
     const { setup, enter, pressEscape } = await mountThings();
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("#2"));
+    const underTickets = (shown: string) =>
+      lines(shown)[1]?.indexOf("━") === (lines(shown)[0]?.indexOf("Tickets") ?? 0) - 1;
     const frame = await enter();
-    expect(lines(frame)[0]).toStartWith("┌─hacopa · #2 Draw the board─");
+    expect(lines(frame)[0]).toEndWith(" ‹ #2 Draw the board");
+    expect(underTickets(frame)).toBe(true);
     await pressEscape();
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("guide"));
-    expect(lines(await enter())[0]).toStartWith("┌─hacopa · Guide─");
+    const doc = await enter();
+    expect(lines(doc)[0]).toEndWith(" ‹ Guide");
+    expect(underTickets(doc)).toBe(true);
   });
 
   test("the footer shows ctrl+k for it, where the terminal reports the command key too, and ? for help", async () => {

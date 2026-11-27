@@ -84,7 +84,7 @@ function selected(loaded: LoadedApp): number | null {
 
 /** The line under the plan's name: the selected card and what its trace reaches. */
 function about(frame: string): string {
-  return (lines(frame)[3] ?? "").replace(/^│ +| +│$/g, "");
+  return (lines(frame)[3] ?? "").trim();
 }
 
 function footer(frame: string): string {
@@ -117,9 +117,7 @@ describe("the plan view", () => {
     const loaded = await planProject(DIAMOND);
     const { frame, screens, setup } = await openPlan(loaded);
     expect(screens()).toEqual(["plans", "plan"]);
-    expect(lines(frame)[2]).toMatch(
-      /^│ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked {2}│$/,
-    );
+    expect(lines(frame)[2]).toMatch(/^ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked$/);
     const legendLine = lines(frame)[2] ?? "";
     const legendSpans = setup.captureSpans().lines[2]?.spans ?? [];
     const colourAt = (col: number) => {
@@ -296,7 +294,7 @@ describe("the plan view", () => {
     expect(view(loaded).traced).toBe(false);
     expect(selected(loaded)).toBe(2);
     expect(about(cleared)).toBe("#2 Upper");
-    expect(cleared).not.toContain("━");
+    expect(lines(cleared).slice(2).join("\n")).not.toContain("━");
     expect(cardBackground(setup, "▌ Upper")).toBe(DARK.colours.planCardSelected);
     expect(footer(cleared)).toContain("esc Back");
     await pressEscape();
@@ -347,7 +345,7 @@ describe("the plan view", () => {
   test("the wheel pans by whole cells, summing a burst; shift and the arrows pan too", async () => {
     const loaded = await planProject(WIDE_AND_TALL);
     const { setup, frame } = await openPlan(loaded);
-    const row = rowOf(frame, "▌#15 ");
+    const row = rowOf(frame, "▌#15");
     const y = row;
     const x = 20;
     const scroll = (direction: "up" | "down" | "left" | "right", times = 1, shift = false) =>
@@ -362,7 +360,7 @@ describe("the plan view", () => {
     // The burst's four events together make three rows.
     const down = await scroll("down", 3);
     expect(view(loaded).top).toBe(3);
-    expect(rowOf(down, "▌#15 ")).toBe(row - 3);
+    expect(rowOf(down, "▌#15")).toBe(row - 3);
     expect(view(loaded).wheelY).toBe(0);
     // Sideways, an event is two columns; shift turns the wheel sideways.
     await scroll("right");
@@ -375,11 +373,11 @@ describe("the plan view", () => {
     await scroll("left", 10);
     expect(view(loaded).left).toBe(0);
 
-    // The plan is 8 columns wider than the view, and a shift+arrow pans a tenth of it.
+    // The plan is 6 columns wider than the view, and a shift+arrow pans a tenth of it.
     const shift = (direction: "up" | "down" | "left" | "right") =>
       step(setup, () => setup.mockInput.pressArrow(direction, { shift: true }));
     await shift("right");
-    expect(view(loaded).left).toBe(8);
+    expect(view(loaded).left).toBe(6);
     await shift("down");
     expect(view(loaded).top).toBe(2);
     await shift("left");
@@ -581,19 +579,19 @@ describe("refresh", () => {
     await step(setup, async () => {
       for (let i = 0; i < 100; i++) await setup.mockMouse.scroll(20, 10, "down");
     });
-    expect(view(loaded).top).toBe(45);
-    // 12 loose tickets stay: 13 rows of cards, nine more than the view shows.
+    expect(view(loaded).top).toBe(44);
+    // 12 loose tickets stay: 13 rows of cards, eight more than the view shows.
     const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
     await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", loose]);
     const frame = await page.refresh();
-    expect(view(loaded).top).toBe(9);
-    const at = rowOf(frame, "▌#35 ");
+    expect(view(loaded).top).toBe(8);
+    const at = rowOf(frame, "▌#35");
     await step(setup, () =>
-      setup.mockMouse.click(columnOf(lineWith(frame, "▌#35 "), "▌#35 ") + 2, at),
+      setup.mockMouse.click(columnOf(lineWith(frame, "▌#35"), "▌#35") + 2, at),
     );
     expect(selected(loaded)).toBe(35);
     await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
-    expect(view(loaded).top).toBe(7);
+    expect(view(loaded).top).toBe(6);
   });
 
   test("a selected card that leaves the plan hands the selection to the first card", async () => {

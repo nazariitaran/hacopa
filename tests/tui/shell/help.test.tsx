@@ -184,18 +184,17 @@ describe("help", () => {
     const loaded = await ticketsProject(spread(3, ["To do"]));
     const page = await mountTickets(mount, loaded, { view: "table", height: 50 });
     const unsorted = boxRows(await openHelp(page.setup), "Help");
+    const view = unsorted.indexOf("Ticket view");
     const table = unsorted.indexOf("Ticket table");
+    expect(view).toBeGreaterThan(0);
+    expect(unsorted.slice(view + 1, view + 2)).toEqual(["/  Filter tickets"]);
     expect(table).toBeGreaterThan(0);
-    expect(unsorted.slice(table + 1, table + 3)).toEqual([
-      "/  Filter tickets",
-      "o  Sort by next column",
-    ]);
+    expect(unsorted.slice(table + 1, table + 3)).toEqual(["o  Sort by next column", "Tickets"]);
     expect(unsorted.some((row) => /Reverse sort|Clear filter/.test(row))).toBe(false);
     await openHelp(page.setup);
     await page.press("o");
     const sorted = boxRows(await openHelp(page.setup), "Help");
-    expect(sorted.slice(table + 1, table + 4)).toEqual([
-      "/  Filter tickets",
+    expect(sorted.slice(table + 1, table + 3)).toEqual([
       "o  Sort by next column",
       "⇧o  Reverse sort",
     ]);

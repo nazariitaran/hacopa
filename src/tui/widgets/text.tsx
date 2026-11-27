@@ -154,13 +154,15 @@ export interface PartsLineProps {
   readonly parts: readonly LinePart[];
   /** The theme's text colour unless given. */
   readonly fg?: string;
+  /** The colour of each part's `lead` cells, such as a hint's key. */
+  readonly leadFg?: string;
 }
 
 /**
  * One line of parts two spaces apart, taking its column's width: as many as fit, by `keep`, highest
  * first (`fitParts`), at every layout.
  */
-export function PartsLine({ parts, fg }: PartsLineProps) {
+export function PartsLine({ parts, fg, leadFg }: PartsLineProps) {
   const colours = useColours();
-  return <kit-line parts={parts} fg={fg ?? colours.text} height={1} />;
+  return <kit-line parts={parts} fg={fg ?? colours.text} {...given({ leadFg })} height={1} />;
 }

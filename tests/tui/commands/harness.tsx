@@ -113,8 +113,8 @@ function Root({
           <EditingKeysProvider family={family}>
             <HighlighterProvider highlighter={highlighter}>
               <SelectionClipboard />
-              <RootFrame {...(screens === undefined ? {} : { screens })} />
               {children}
+              <RootFrame {...(screens === undefined ? {} : { screens })} />
             </HighlighterProvider>
           </EditingKeysProvider>
         </CommandsProvider>
@@ -229,9 +229,10 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
   return { setup, keymap, registry, app, ran, clipboard, log, logLines };
 }
 
-/** The footer: the frame's last line inside the border. */
+/** The footer: the frame's last line with text, or the line above a bordered harness's bottom. */
 export function footerOf(frame: string): string {
-  const lines = frame.split("\n");
-  const bottom = lines.findLastIndex((line) => line.trimStart().startsWith("└"));
-  return (lines[bottom - 1] ?? "").replace(/│/g, "").trim();
+  const lines = frame.split("\n").filter((line) => line.trim() !== "");
+  const last = lines.at(-1) ?? "";
+  const footer = last.trimStart().startsWith("└") ? (lines.at(-2) ?? "") : last;
+  return footer.replace(/│/g, "").trim();
 }

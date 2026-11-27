@@ -63,7 +63,7 @@ test("with 50 plans over 4,000 tickets, the Plans page draws and moves its curso
   const firstFrames: number[] = [];
   for (let run = 0; run < RUNS; run++) {
     firstFrames.push(await timed(setup, () => app.actions.showPage("plans")));
-    expect(setup.captureCharFrame()).toContain(" Progress ");
+    expect(setup.captureCharFrame()).toContain(" Plan 1 ");
     await step(setup, () => app.actions.showPage("tickets"));
   }
 

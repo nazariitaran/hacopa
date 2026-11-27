@@ -16,8 +16,6 @@ export const LANE_LABELS: Readonly<Record<LaneChoice, string>> = {
   assignee: "Assignee",
 };
 
-const LANES_WIDTH = Math.max(lineWidth("Lanes"), ...Object.values(LANE_LABELS).map(lineWidth));
-
 // The table is the page's one part that takes focus, so it holds it whenever the page is on top.
 const KEEP_FOCUS = () => {};
 
@@ -26,8 +24,8 @@ function progressText(plan: PlanRecord): string {
 }
 
 /**
- * The project's plans by name, each with its lane choice, a bar of its complete tickets and the
- * count. The selected plan is the app state's, so it lasts through the form and another page.
+ * The project's plans by name, each with a bar of its complete tickets and the count. The selected
+ * plan is the app state's, so it lasts through the form and another page.
  */
 export function PlansPage() {
   const app = useAppStore();
@@ -42,13 +40,6 @@ export function PlansPage() {
     for (const plan of plans ?? []) widest = Math.max(widest, lineWidth(progressText(plan)));
     return [
       { id: "name", title: "Plan", minWidth: 12, value: (plan) => plan.name },
-      {
-        id: "lanes",
-        title: "Lanes",
-        width: LANES_WIDTH,
-        value: (plan) => LANE_LABELS[plan.lanes],
-        tone: () => "mutedText",
-      },
       {
         id: "progress",
         title: "Progress",
@@ -65,6 +56,7 @@ export function PlansPage() {
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
       <Table
         title="Plans"
+        columnTitles={false}
         rows={plans}
         rowKey={(plan) => plan.id}
         columns={columns}

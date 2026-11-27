@@ -50,20 +50,18 @@ describe("the Docs page's footer", () => {
     );
   });
 
-  test("at every width a cell stays blank before the frame's border, and each hint shows whole", async () => {
+  test("at every width the gutter cell after the footer stays blank, and each hint shows whole", async () => {
     const body = "- [ ] Write notes\n- [x] Tag the build";
     const loaded = await docsProject({ pages: [{ name: "Release", body }] });
     const { setup, tab } = await mountDocs(mount, loaded, { width: 130 });
-    const footerLine = () => {
-      const all = setup.captureCharFrame().split("\n");
-      return all[all.findLastIndex((line) => line.startsWith("└")) - 1] ?? "";
-    };
+    const footerLine = () => setup.captureCharFrame().split("\n")[29] ?? "";
     const check = async (widths: readonly number[]) => {
       for (const width of widths) {
         await step(setup, () => setup.renderer.resize(width, 30));
         await step(setup);
         const line = footerLine();
-        expect(`${width}: ${line.slice(-2)}`).toBe(`${width}:  │`);
+        expect(`${width}: ${line.length} ${line.slice(-1)}`).toBe(`${width}: ${width}  `);
+        expect(line.trim()).not.toBe("");
         expect(footerOf(setup.captureCharFrame())).not.toContain("…");
       }
     };

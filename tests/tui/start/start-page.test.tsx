@@ -75,8 +75,18 @@ async function registered(home: string, name: string) {
   return project;
 }
 
+/** The header of a project open on the Tickets page: its name, the page tabs and the views. */
+function headerFor(name: string): RegExp {
+  return new RegExp(
+    `^ ${name} {2}│ {2}Tickets {3}Docs {3}Milestones {3}Plans {3}Inbox +Board {3}Table {3}Backlog $`,
+  );
+}
+
+/** The top of the board's first column. */
+const BOARD = "│ ○ To do";
+
 function pageArea(frame: string): string {
-  return frame.split("\n").slice(2, -3).join("\n");
+  return frame.split("\n").slice(2, -2).join("\n");
 }
 
 function nothingCreated(home: string): void {
@@ -91,8 +101,8 @@ describe("in a registered folder", () => {
     await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });
     const { frame } = await start(cwd, home);
     const lines = (await frame()).split("\n");
-    expect(lines[1]).toMatch(/^│ demo +Tickets +Milestones +Plans +Docs +Inbox +│$/);
-    expect(pageArea(lines.join("\n"))).toContain("Board");
+    expect(lines[0]).toMatch(headerFor("demo"));
+    expect(pageArea(lines.join("\n"))).toContain(BOARD);
   });
 
   test("with the startup page set to docs, it shows the Docs placeholder", async () => {
@@ -107,16 +117,14 @@ describe("in a registered folder", () => {
     const shown = await frame();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     expect(pageArea(shown)).toContain("Docs");
-    expect(pageArea(shown)).not.toContain("Board");
+    expect(pageArea(shown)).not.toContain(BOARD);
   });
 
   test("--project opens the named project from a folder that opens none", async () => {
     const home = freshHome();
     await registered(home, "alpha");
     const { frame } = await start(workFolder("elsewhere"), home, "ALPHA");
-    expect((await frame()).split("\n")[1]).toMatch(
-      /^│ alpha +Tickets +Milestones +Plans +Docs +Inbox +│$/,
-    );
+    expect((await frame()).split("\n")[0]).toMatch(headerFor("alpha"));
   });
 });
 
@@ -136,7 +144,8 @@ describe("the start page", () => {
     const { frame, app } = await start(cwd, home);
     const shown = await frame();
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
-    expect(shown.split("\n")[1]).toMatch(/^│ +│$/);
+    expect(shown.split("\n")[0]).toMatch(/^ +$/);
+    expect(shown.split("\n")[1]).toMatch(/^─+$/);
     expect(shown).toContain("No project opens this folder.");
     expect(shown).toContain("Create a project here");
     expect(shown).toContain(defaultNameFor(cwd).slice(-30));
@@ -154,8 +163,8 @@ describe("the start page", () => {
     const shown = await untilOpen();
     expect(registryOf(home).projects).toMatchObject([{ name, folders: [realpathSync(cwd)] }]);
     expect(resolveProject({ cwd, env: { HACOPA_HOME: home } }).name).toBe(name);
-    expect(shown.split("\n")[1]).toContain(name.slice(0, 20));
-    expect(pageArea(shown)).toContain("Board");
+    expect(shown.split("\n")[0]).toContain(name.slice(0, 20));
+    expect(pageArea(shown)).toContain(BOARD);
     expect(shown).not.toContain("Create a project here");
   });
 
@@ -168,7 +177,7 @@ describe("the start page", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     const shown = await untilOpen();
     expect(registryOf(home).projects.map((project) => project.name)).toEqual(["fresh"]);
-    expect(shown.split("\n")[1]).toMatch(/^│ fresh +Tickets +Milestones +Plans +Docs +Inbox +│$/);
+    expect(shown.split("\n")[0]).toMatch(headerFor("fresh"));
   });
 
   test("create: a taken name shows the refusal under the field, creates nothing and logs no name or path", async () => {
@@ -235,8 +244,8 @@ describe("the start page", () => {
     expect(registryOf(home).projects.find((project) => project.id === beta.id)?.folders).toContain(
       realpathSync(cwd),
     );
-    expect(shown.split("\n")[1]).toMatch(/^│ beta +Tickets +Milestones +Plans +Docs +Inbox +│$/);
-    expect(pageArea(shown)).toContain("Board");
+    expect(shown.split("\n")[0]).toMatch(headerFor("beta"));
+    expect(pageArea(shown)).toContain(BOARD);
   });
 
   test("link: tab moves from the list to the Link button, which links the project under the cursor", async () => {

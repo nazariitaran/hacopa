@@ -5,6 +5,7 @@ import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppStore } from "../shell/app-slot.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import { placeInList } from "../state/ticket-moves.ts";
+import { filterTickets } from "../state/ticket-table.ts";
 import { cursorTicket, viewTickets } from "../state/tickets.ts";
 import { useControl } from "../widgets/controls.ts";
 import { type Column, Table } from "../widgets/table.tsx";
@@ -18,11 +19,17 @@ function backlogOf(tickets: readonly TicketRecord[]): readonly TicketRecord[] {
   return viewTickets("backlog", tickets);
 }
 
+/** The backlog's tickets that the page's filter matches, as the app state stands now. */
+function shownOf(app: AppStore) {
+  return (tickets: readonly TicketRecord[]) =>
+    filterTickets(backlogOf(tickets), tickets, app.getState().ticketTable.filter);
+}
+
 /** The ticket under the cursor as the app state stands now, which a key may have just changed. */
 function cursorNow(app: AppStore): { backlog: readonly TicketRecord[]; id: number | undefined } {
   const { project, ticketsPage } = app.getState();
   const tickets = project?.tickets ?? [];
-  const backlog = backlogOf(tickets);
+  const backlog = shownOf(app)(tickets);
   return { backlog, id: cursorTicket(backlog, tickets, ticketsPage.selected) };
 }
 
@@ -42,8 +49,9 @@ function columnsFor(widestId: number): readonly Column<TicketRecord>[] {
 }
 
 /**
- * The tickets in the Backlog status, in rank order. Its commands move the ticket under the cursor
- * within the backlog, one service call each; tickets of other statuses keep their places.
+ * The tickets in the Backlog status that the page's filter matches, in rank order. Its commands move
+ * the ticket under the cursor within that list, one service call each; other tickets keep their
+ * places.
  */
 export function BacklogView(props: TicketViewProps) {
   const { tickets, selected, onSelect, active } = props;
@@ -65,7 +73,8 @@ export function BacklogView(props: TicketViewProps) {
         if (id === undefined) return false;
         if (pending === 0 && placeInList(backlog, id, move) === undefined) return false;
         pending++;
-        void app.actions.moveTicket(id, move, backlogOf).finally(() => {
+        // A move steps past the tickets the filter hides, as the user sees the list.
+        void app.actions.moveTicket(id, move, shownOf(app)).finally(() => {
           pending--;
         });
         return true;
