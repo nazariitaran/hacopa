@@ -1,4 +1,5 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
+import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { TICKET_DETAILS, TICKET_LAYER } from "./detail-commands.ts";
 
@@ -16,6 +17,7 @@ export interface TicketCommentsControl {
 export interface CommentComposerControl {
   submit(): void;
   cancel(): void;
+  nextPart(step: Step): void;
 }
 
 export const TICKET_COMMENTS: Controls<TicketCommentsControl> = createControls();
@@ -110,6 +112,31 @@ export const TICKET_COMMENT_COMMANDS: readonly CommandSpec[] = [
       const composer = composerOf(context);
       if (composer === undefined) return false;
       composer.cancel();
+    },
+  },
+  {
+    id: "ticket.comment-next-part",
+    title: "Next part",
+    layer: COMMENT_COMPOSER_LAYER,
+    keys: ["tab", "shift+tab"],
+    footer: "hide",
+    run(context, key) {
+      const composer = composerOf(context);
+      if (composer === undefined) return false;
+      composer.nextPart(key?.shift === true ? -1 : 1);
+    },
+  },
+  {
+    id: "ticket.comment-close",
+    title: "Cancel comment",
+    layer: TICKET_LAYER,
+    keys: ["escape"],
+    footer: "hide",
+    available: (context) => detailOf(context)?.isComposing() === true,
+    run(context) {
+      const detail = detailOf(context);
+      if (detail === undefined || !detail.isComposing()) return false;
+      detail.cancelCommentComposer();
     },
   },
 ];

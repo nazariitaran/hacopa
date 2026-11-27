@@ -274,22 +274,33 @@ export function ThreadPanel(props: ThreadPanelProps) {
       onMouseScroll={onWheel}
     >
       {composer?.kind !== "new" && thread !== undefined ? (
-        <box flexDirection="row" height={1} flexShrink={0} gap={1}>
-          <Line
-            width={lineWidth(statusLabel)}
-            bold
-            fg={thread.resolved ? colours.mutedText : colours.accent}
-          >
-            {statusLabel}
-          </Line>
-          {detached ? (
-            <Line width={lineWidth("Detached")} bold fg={colours.warning}>
-              Detached
+        <box flexDirection="column" flexShrink={0}>
+          <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+            <Line
+              width={lineWidth(statusLabel)}
+              bold
+              fg={thread.resolved ? colours.mutedText : colours.accent}
+            >
+              {statusLabel}
             </Line>
+            {detached ? (
+              <>
+                <Line width={1} fg={colours.mutedText}>
+                  ·
+                </Line>
+                <Line width={lineWidth("Detached")} bold fg={colours.warning}>
+                  Detached
+                </Line>
+              </>
+            ) : null}
+          </box>
+          {quote !== "" ? (
+            <box flexDirection="row" height={1} flexShrink={0}>
+              <Line grow fg={colours.mutedText}>
+                {quote}
+              </Line>
+            </box>
           ) : null}
-          <Line grow fg={colours.mutedText}>
-            {quote}
-          </Line>
         </box>
       ) : (
         <box flexDirection="row" height={1} flexShrink={0}>

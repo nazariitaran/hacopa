@@ -331,10 +331,11 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(frame).toContain("Third in page");
     expect(frame).toContain("Inside closed details.");
 
-    // 3rd ]: Detached thread is last with Detached badge and its original quote
+    // 3rd ]: Detached thread is last with separated status, Detached badge and its original quote
     frame = await press("]");
     expect(frame).toContain("Thread 3/3");
-    expect(frame).toContain("Detached");
+    expect(lineWith(frame, "Detached")).toContain("Open · Detached");
+    expect(frame).not.toContain("Open Detached");
     expect(frame).toContain('"Vanishing quote"');
     expect(frame).toContain("Detached note");
 

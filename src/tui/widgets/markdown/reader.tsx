@@ -30,8 +30,12 @@ import {
 import type { BlockViews, MarkdownStops, ReaderData } from "./runs.ts";
 
 export interface ReaderProps extends FocusProps {
-  /** The page's name, on the line above it. */
+  /** The page's name, on the line above it (or in the border when `borderTitle` is true). */
   readonly title: string;
+  /** Draw `title` as the box's border title instead of an inner heading line. */
+  readonly borderTitle?: boolean;
+  /** Minimum height of the reader box, in terminal rows. */
+  readonly minHeight?: number;
   /** The page's source: null for an empty page, undefined while it has not been read. */
   readonly body: string | null | undefined;
   /** Shown for an empty page. */
@@ -328,6 +332,11 @@ export function Reader(props: ReaderProps) {
     slots.push(<kit-page-line key={slot} model={model} slot={slot} height={1} flexShrink={0} />);
   }
   const problems = count > 0 ? problemText(count, icons.warning) : "";
+  const borderHeading = props.borderTitle
+    ? count > 0
+      ? `${title}  ${problems}`
+      : title
+    : undefined;
 
   return (
     <kit-box
@@ -335,26 +344,35 @@ export function Reader(props: ReaderProps) {
       focusable
       focused={focused}
       border
+      {...(borderHeading === undefined
+        ? {}
+        : {
+            fittedTitle: borderHeading,
+            titleColor: focused ? colours.focus : colours.accent,
+          })}
       borderColor={focused ? colours.focus : colours.border}
       focusedBorderColor={colours.focus}
       flexDirection="column"
       flexGrow={1}
       flexBasis={0}
+      {...(props.minHeight === undefined ? {} : { minHeight: props.minHeight })}
       onMouseDown={onMouseDown}
       onMouseDrag={onMouseDrag}
       onMouseUp={onMouseUp}
       onMouseScroll={onWheel}
     >
-      <box flexDirection="row" height={1} flexShrink={0} gap={2}>
-        <Line grow bold fg={focused ? colours.focus : colours.accent}>
-          {title}
-        </Line>
-        {count > 0 && (
-          <Line width={Bun.stringWidth(problems)} shrink fg={colours.warning}>
-            {problems}
+      {props.borderTitle !== true && (
+        <box flexDirection="row" height={1} flexShrink={0} gap={2}>
+          <Line grow bold fg={focused ? colours.focus : colours.accent}>
+            {title}
           </Line>
-        )}
-      </box>
+          {count > 0 && (
+            <Line width={Bun.stringWidth(problems)} shrink fg={colours.warning}>
+              {problems}
+            </Line>
+          )}
+        </box>
+      )}
       <box flexDirection="row" flexGrow={1} flexBasis={0}>
         <box
           ref={viewport}

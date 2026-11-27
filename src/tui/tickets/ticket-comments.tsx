@@ -7,7 +7,7 @@ import { localDateTime } from "../../core/local-time.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
-import { ROWS_LAYER, type RowsControl, registerRows } from "../widgets/commands.ts";
+import { ROWS_LAYER, type RowsControl, registerRows, type Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
 import { given } from "../widgets/given.ts";
@@ -35,6 +35,11 @@ export interface TicketCommentsProps {
   readonly focused: boolean;
   readonly onFocusRequest: () => void;
   readonly composing: boolean;
+  readonly composerFocused?: boolean;
+  readonly composerAreaHeight?: number;
+  readonly commentsMinHeight?: number;
+  readonly onComposerFocusRequest?: () => void;
+  readonly onComposerNextPart?: (step: Step) => void;
   readonly draft: string;
   readonly onDraftChange: (value: string) => void;
   readonly onSubmit: () => void;
@@ -254,7 +259,8 @@ export function TicketComments(props: TicketCommentsProps) {
     () => ({
       move: moveBy,
       hasSelection: () =>
-        !latest.current.props.composing && latest.current.props.comments.length > 0,
+        !(latest.current.props.composerFocused ?? latest.current.props.composing) &&
+        latest.current.props.comments.length > 0,
       deleteSelected: () => latest.current.props.onDeleteRequest(),
     }),
     [latest, moveBy],
@@ -293,12 +299,16 @@ export function TicketComments(props: TicketCommentsProps) {
   );
 
   const title = comments.length > 0 ? `Comments (${comments.length})` : "Comments";
-  const boxFocused = isTop && focused && !composing;
-  const borderLit = isTop && (focused || composing);
+  const composerFocused = props.composerFocused ?? (isTop && composing);
+  const boxFocused = isTop && focused && !composerFocused;
+  const borderLit = isTop && (focused || composerFocused);
+  const composerAreaHeight = props.composerAreaHeight ?? (screenHeight <= 26 ? 2 : 3);
+  const composerRows = composerAreaHeight + 1;
+  const minHeight = props.commentsMinHeight ?? (composing ? composerRows + 2 : 5);
   const layoutProps =
     comments.length === 0
-      ? { flexShrink: 0, height: composing ? 6 : 3 }
-      : { flexGrow: 1, flexBasis: 0, minHeight: composing ? 9 : 5 };
+      ? { flexShrink: 0, height: composing ? composerRows + 2 : 3 }
+      : { flexGrow: 1, flexBasis: 0, minHeight };
 
   const visibleEnd = Math.min(
     totalRows,
@@ -321,7 +331,7 @@ export function TicketComments(props: TicketCommentsProps) {
         flexGrow={1}
         flexBasis={0}
         onMouseDown={() => {
-          if (latest.current.props.comments.length > 0 && !latest.current.props.composing) {
+          if (latest.current.props.comments.length > 0) {
             latest.current.props.onFocusRequest();
           }
         }}
@@ -345,7 +355,7 @@ export function TicketComments(props: TicketCommentsProps) {
                   const selected = row.index === selectedIndex;
                   const onRowDown = () => {
                     onCursorChange(row.comment.id);
-                    if (!latest.current.props.composing) latest.current.props.onFocusRequest();
+                    latest.current.props.onFocusRequest();
                   };
                   if (row.kind === "header") {
                     const timestamp = ` ${localDateTime(row.comment.created)}`;
@@ -402,7 +412,10 @@ export function TicketComments(props: TicketCommentsProps) {
             onDraftChange={onDraftChange}
             onSubmit={props.onSubmit}
             onCancel={props.onCancel}
-            focused={isTop}
+            onNextPart={props.onComposerNextPart}
+            height={composerAreaHeight}
+            focused={composerFocused}
+            onFocusRequest={props.onComposerFocusRequest}
             active={active}
           />
         ) : null}
@@ -416,10 +429,13 @@ function CommentComposer(props: {
   readonly onDraftChange: (value: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
+  readonly onNextPart?: ((step: Step) => void) | undefined;
+  readonly height: number;
   readonly focused: boolean;
+  readonly onFocusRequest?: (() => void) | undefined;
   readonly active: ReactiveMatcher;
 }) {
-  const { draft, onDraftChange, focused, active } = props;
+  const { draft, onDraftChange, height, focused, active } = props;
   const colours = useColours();
   const boxRef = useRef<BoxRenderable | null>(null);
   const latest = useLatest(props);
@@ -427,20 +443,30 @@ function CommentComposer(props: {
     () => ({
       submit: () => latest.current.onSubmit(),
       cancel: () => latest.current.onCancel(),
+      nextPart: (step) => latest.current.onNextPart?.(step),
     }),
     [latest],
   );
   useControl(COMMENT_COMPOSERS, boxRef, control);
   useCommandLayer(COMMENT_COMPOSER_LAYER, { target: boxRef, within: true, active });
   return (
-    <box ref={boxRef} flexDirection="column" flexShrink={0}>
+    <box
+      ref={boxRef}
+      flexDirection="column"
+      flexShrink={0}
+      onMouseDown={(event: MouseEvent) => {
+        event.stopPropagation();
+        latest.current.onFocusRequest?.();
+      }}
+    >
       <Line fg={colours.mutedText}>New comment</Line>
       <TextArea
         value={draft}
         onChange={onDraftChange}
         placeholder="Write a comment..."
-        height={3}
+        height={height}
         focused={focused}
+        onFocusRequest={() => latest.current.onFocusRequest?.()}
         active={active}
       />
     </box>

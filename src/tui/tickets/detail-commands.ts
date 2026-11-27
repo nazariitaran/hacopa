@@ -21,8 +21,12 @@ export interface TicketDetailControl {
   dependencyToOpen(): number | undefined;
   /** Opens a ticket's detail on top. */
   open(id: number): void;
-  /** Opens the inline comment composer. */
+  /** Opens the inline comment composer (or focuses it when already open). */
   openCommentComposer(): void;
+  /** Whether the inline comment composer is currently open. */
+  isComposing(): boolean;
+  /** Cancels the open inline comment composer. */
+  cancelCommentComposer(): void;
 }
 
 export const TICKET_DETAILS: Controls<TicketDetailControl> = createControls();

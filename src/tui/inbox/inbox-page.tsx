@@ -1,5 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
-import { useMemo, useRef } from "react";
+import { useTerminalDimensions } from "@opentui/react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { isThreadDetached, type PageThread, threadQuote } from "../../core/comment.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -7,9 +8,9 @@ import { useScreen } from "../shell/screen-place.tsx";
 import type { AppState } from "../state/app-state.ts";
 import { pageOf } from "../state/docs.ts";
 import { INBOX_FILTERS, inboxCursor, inboxRows, isInboxFilter } from "../state/inbox.ts";
-import { shortLocalTime } from "../state/ticket-table.ts";
+import { shortLocalDate } from "../state/ticket-table.ts";
 import { useControl } from "../widgets/controls.ts";
-import { lineWidth } from "../widgets/cut.ts";
+import { lineWidth, oneLine } from "../widgets/cut.ts";
 import { type Column, Table } from "../widgets/table.tsx";
 import { type Tab, Tabs } from "../widgets/tabs.tsx";
 import { INBOXES, type InboxControl } from "./commands.ts";
@@ -26,9 +27,10 @@ const EMPTY = {
 } as const;
 
 const DETACHED = "Detached";
-const UPDATED_WIDTH = 16;
-const MOST_PAGE_WIDTH = 24;
-const MOST_AUTHOR_WIDTH = 16;
+const UPDATED_WIDTH = 10;
+/** Minimum inbox width to include the anchor quote alongside the latest comment. */
+const QUOTE_MIN_WIDTH = 100;
+const SHELL_SIDES = 3;
 
 // The table is the page's one part that takes focus, so it holds it whenever the page is on top.
 const KEEP_FOCUS = () => {};
@@ -37,12 +39,31 @@ function rowsOf(state: AppState): readonly PageThread[] {
   return inboxRows(state.project?.inboxThreads ?? [], state.inboxPage.filter);
 }
 
+function latestCommentOf(thread: PageThread) {
+  return thread.comments.at(-1);
+}
+
+/** The first non-blank line of the thread's latest comment, sanitized to one line. */
+function latestLineOf(thread: PageThread): string {
+  const body = latestCommentOf(thread)?.body ?? "";
+  for (const line of body.split(/\r?\n/)) {
+    const clean = oneLine(line).trim();
+    if (clean !== "") return clean;
+  }
+  return oneLine(body).trim();
+}
+
 function authorOf(thread: PageThread): string {
-  return thread.comments[0]?.author ?? "Anonymous";
+  return latestCommentOf(thread)?.author ?? "Anonymous";
 }
 
 function repliesOf(thread: PageThread): number {
   return Math.max(0, thread.comments.length - 1);
+}
+
+function quoteTextOf(thread: PageThread): string {
+  const quote = threadQuote(thread.anchors);
+  return isThreadDetached(thread) ? `${DETACHED} ${quote}` : quote;
 }
 
 /**
@@ -55,6 +76,14 @@ export function InboxPage() {
   const state = useAppState();
   const { isTop, active } = useScreen();
   const box = useRef<BoxRenderable | null>(null);
+  const { width: screenWidth } = useTerminalDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState<number | undefined>(undefined);
+  const paneWidth = measuredWidth ?? Math.max(0, screenWidth - SHELL_SIDES);
+
+  const onSize = useCallback(function (this: BoxRenderable) {
+    if (this.width > 0) setMeasuredWidth((was) => (was === this.width ? was : this.width));
+  }, []);
+
   const project = state?.project ?? null;
   const threads = project?.inboxThreads;
   const filter = state?.inboxPage.filter ?? "open";
@@ -78,32 +107,61 @@ export function InboxPage() {
   );
   useControl(INBOXES, box, control);
 
+  const showQuote = paneWidth >= QUOTE_MIN_WIDTH;
+  const showStatus = filter === "all";
+  const pageCap = paneWidth >= 140 ? 36 : paneWidth >= 100 ? 28 : 16;
+  const authorCap = paneWidth >= 100 ? 16 : 12;
+  const quoteCap = paneWidth >= 140 ? 32 : 24;
+
   const columns = useMemo((): readonly Column<PageThread>[] => {
     const pageName = (thread: PageThread) =>
       project === null ? "" : (pageOf(project, thread.pageId)?.name ?? "");
+    const source = rows.length > 0 ? rows : (threads ?? []);
     let widestPage = lineWidth("Page");
     let widestAuthor = lineWidth("Author");
-    for (const thread of threads ?? []) {
+    let widestQuote = lineWidth("Quote");
+    for (const thread of source) {
       widestPage = Math.max(widestPage, lineWidth(pageName(thread)));
       widestAuthor = Math.max(widestAuthor, lineWidth(authorOf(thread)));
+      if (showQuote) widestQuote = Math.max(widestQuote, lineWidth(quoteTextOf(thread)));
     }
-    return [
+    const list: Column<PageThread>[] = [
       {
         id: "page",
         title: "Page",
-        width: Math.min(widestPage, MOST_PAGE_WIDTH),
+        width: Math.min(widestPage, pageCap),
+        shrinkTo: Math.min(widestPage, 10),
         value: pageName,
         sortable: false,
       },
       {
+        id: "comment",
+        title: "Comment",
+        minWidth: 18,
+        shrinkTo: 12,
+        value: latestLineOf,
+        tone: (thread) => (!showQuote && isThreadDetached(thread) ? "warning" : undefined),
+        sortable: false,
+      },
+    ];
+    if (showQuote) {
+      list.push({
         id: "quote",
         title: "Quote",
-        minWidth: 12,
-        value: (thread) =>
-          isThreadDetached(thread)
-            ? `${DETACHED} ${threadQuote(thread.anchors)}`
-            : threadQuote(thread.anchors),
-        tone: (thread) => (isThreadDetached(thread) ? "warning" : undefined),
+        width: Math.min(widestQuote, quoteCap),
+        shrinkTo: Math.min(widestQuote, 12),
+        value: quoteTextOf,
+        tone: (thread) => (isThreadDetached(thread) ? "warning" : "mutedText"),
+        sortable: false,
+      });
+    }
+    list.push(
+      {
+        id: "author",
+        title: "Author",
+        width: Math.min(widestAuthor, authorCap),
+        shrinkTo: lineWidth("Author"),
+        value: authorOf,
         sortable: false,
       },
       {
@@ -114,35 +172,31 @@ export function InboxPage() {
         value: (thread) => String(repliesOf(thread)),
         sortable: false,
       },
-      {
+    );
+    if (showStatus) {
+      list.push({
         id: "status",
         title: "Status",
         width: lineWidth("Resolved"),
         value: (thread) => (thread.resolved ? "Resolved" : "Open"),
         tone: (thread) => (thread.resolved ? "mutedText" : undefined),
         sortable: false,
-      },
-      {
-        id: "author",
-        title: "Author",
-        width: Math.min(widestAuthor, MOST_AUTHOR_WIDTH),
-        value: authorOf,
-        sortable: false,
-      },
-      {
-        id: "updated",
-        title: "Updated",
-        width: UPDATED_WIDTH,
-        value: (thread) => shortLocalTime(thread.updated),
-        tone: () => "mutedText",
-        sortable: false,
-      },
-    ];
-  }, [project, threads]);
+      });
+    }
+    list.push({
+      id: "updated",
+      title: "Updated",
+      width: UPDATED_WIDTH,
+      value: (thread) => shortLocalDate(thread.updated),
+      tone: () => "mutedText",
+      sortable: false,
+    });
+    return list;
+  }, [project, threads, rows, showQuote, showStatus, pageCap, authorCap, quoteCap]);
 
   if (app === undefined || state === undefined || project === null) return null;
   return (
-    <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0}>
+    <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0} onSizeChange={onSize}>
       <Tabs
         tabs={TABS}
         selected={filter}

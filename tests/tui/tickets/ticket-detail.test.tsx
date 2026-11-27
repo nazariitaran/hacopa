@@ -268,14 +268,36 @@ describe("dependencies", () => {
     expect(topTicket(loaded)).toBe(2);
   });
 
-  test("tab does nothing for a ticket with no dependencies, and enter opens nothing", async () => {
-    const loaded = await chain();
+  test("tab does nothing for a ticket with no dependencies and nothing blocked, and enter opens nothing", async () => {
+    const loaded = await ticketsProject([{ title: "Solo", description: numbered(200) }]);
     const { pressTab, arrow, enter } = await openDetail(loaded, 1);
     await pressTab();
     expect(topLine(await arrow("down"))).toBe(2);
     await enter();
     expect(topTicket(loaded)).toBe(1);
     expect(loaded.app.getState().screens).toHaveLength(2);
+  });
+
+  test("Blocks lists tickets that depend on this ticket, tab focuses it, and enter opens the blocked ticket", async () => {
+    const loaded = await chain();
+    const { frame, pressTab, enter, pressEscape } = await openDetail(loaded, 1);
+    expect(lineWith(frame, "Blocks")).toBeDefined();
+    expect(lineWith(frame, "#3 Top")).toContain("○ To do");
+    await pressTab();
+    const opened = await enter();
+    expect(topTicket(loaded)).toBe(3);
+    expect(opened).toContain("#3 Top");
+    await pressEscape();
+    expect(topTicket(loaded)).toBe(1);
+  });
+
+  test("Description is drawn as a border title like Depends on, Blocks and Comments", async () => {
+    const loaded = await ticketsProject([{ title: "Titled", description: "Body text" }]);
+    const { frame } = await openDetail(loaded, 1);
+    expect(lineWith(frame, "Description")).toContain("┌─Description");
+    expect(lineWith(frame, "Depends on")).toContain("┌─Depends on");
+    expect(lineWith(frame, "Blocks")).toContain("┌─Blocks");
+    expect(lineWith(frame, "Comments")).toContain("┌─Comments");
   });
 });
 
@@ -408,8 +430,8 @@ describe("commands", () => {
     expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "Open dependency"));
   });
 
-  test("with no dependencies, help leaves out the next part and opening a dependency", async () => {
-    const loaded = await chain();
+  test("with no dependencies or blocked tickets, help leaves out the next part and opening a dependency", async () => {
+    const loaded = await ticketsProject([{ title: "Solo", description: "Body" }]);
     const { press } = await openDetail(loaded, 1, 60);
     const help = await press("?");
     expect(help).toContain("Change status");

@@ -9,7 +9,7 @@ import {
 } from "../../../src/service/comments.ts";
 import type { ProjectHandle } from "../../../src/service/handle.ts";
 import { writePageBody } from "../../../src/service/pages.ts";
-import { shortLocalTime } from "../../../src/tui/state/ticket-table.ts";
+import { shortLocalDate } from "../../../src/tui/state/ticket-table.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { docsProject, mountDocs, pageNamed } from "../docs/helpers.tsx";
 import { mountPerTest, step } from "../render.ts";
@@ -54,7 +54,7 @@ function cursorLine(frame: string): string {
 }
 
 describe("the Inbox page", () => {
-  test("lists the threads of every page, latest first, with page, quote, replies, status, author and time", async () => {
+  test("lists the threads of every page, latest first, with page, latest comment, quote where room, author, replies, status under All only, and date", async () => {
     const alphaBody = "Alpha first line.";
     const betaBody = "Beta gone soon.\n\nBeta stays.";
     const loaded = await docsProject({
@@ -74,7 +74,13 @@ describe("the Inbox page", () => {
       "One",
       "Ada",
     );
-    await createPageThread(handle, beta, [anchorFor(betaBody, "gone soon")], "Two", null);
+    await createPageThread(
+      handle,
+      beta,
+      [anchorFor(betaBody, "gone soon")],
+      "Two\nSecond line",
+      null,
+    );
     const resolved = await createPageThread(
       handle,
       beta,
@@ -83,44 +89,90 @@ describe("the Inbox page", () => {
       "Cal",
     );
     await resolvePageThread(handle, resolved.id);
-    const replied = await replyToPageThread(handle, first.id, "A reply", "Ben");
+    const replied = await replyToPageThread(handle, first.id, "A reply\nMore detail", "Ben");
     await writePageBody(handle, beta, "Beta stays.");
 
     const { setup, frame, press } = await mountInbox(loaded, { width: 120, height: 24 });
     expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
     expect(frame).toContain("Inbox");
-    // The resolved thread is filtered out.
-    const alphaRow = lineWith(frame, "Alpha first");
+    // Open filter hides the redundant Status column.
+    expect(lineWith(frame, "Page")).not.toContain("Status");
+    // The resolved thread is filtered out; rows show the latest comment's first line and author.
+    const alphaRow = lineWith(frame, "A reply");
     expect(alphaRow).toContain("Alpha");
-    expect(alphaRow).toMatch(/ 1 Open /);
-    expect(alphaRow).toContain("Ada");
-    expect(alphaRow).toContain(shortLocalTime(replied.updated));
-    const detachedRow = lineWith(frame, "gone soon");
+    expect(alphaRow).toContain('"Alpha first"');
+    expect(alphaRow).toContain("Ben");
+    expect(alphaRow).toMatch(/ Ben +1 /);
+    expect(alphaRow).toContain(shortLocalDate(replied.updated));
+    expect(alphaRow).not.toContain("More detail");
+    const detachedRow = lineWith(frame, "Two");
     expect(detachedRow).toContain("Beta");
     expect(detachedRow).toContain('Detached "gone soon"');
     expect(detachedRow).toContain("Anonymous");
-    expect(detachedRow).toMatch(/ 0 Open /);
+    expect(detachedRow).toMatch(/ Anonymous +0 /);
     expect(frame).not.toContain('"stays"');
 
     let shown = await press("2");
     expect(loaded.app.getState().inboxPage.filter).toBe("resolved");
-    expect(lineWith(shown, '"stays"')).toContain("Resolved");
-    expect(shown).not.toContain("Alpha first");
+    expect(lineWith(shown, "Page")).not.toContain("Status");
+    expect(lineWith(shown, "Three")).toContain('"stays"');
+    expect(shown).not.toContain("A reply");
 
     shown = await press("]");
     expect(loaded.app.getState().inboxPage.filter).toBe("all");
+    // Status column appears only under the All filter.
+    expect(lineWith(shown, "Page")).toContain("Status");
+    expect(lineWith(shown, "Three")).toContain("Resolved");
+    expect(lineWith(shown, "A reply")).toContain("Open");
     expect(shown).toContain('"stays"');
     expect(shown).toContain('"Alpha first"');
     expect(shown).toContain('"gone soon"');
 
     shown = await press("]");
     expect(loaded.app.getState().inboxPage.filter).toBe("open");
+    expect(lineWith(shown, "Page")).not.toContain("Status");
     expect(shown).not.toContain('"stays"');
     shown = await press("[");
     expect(loaded.app.getState().inboxPage.filter).toBe("all");
     await press("1");
     expect(loaded.app.getState().inboxPage.filter).toBe("open");
-    expect(setup.captureCharFrame()).toContain('"Alpha first"');
+    expect(setup.captureCharFrame()).toContain("A reply");
+  });
+
+  test("at 80 columns two detached threads on the same long page show distinct comments, and at 160 the page name is not cut", async () => {
+    const pageName = "Notes for implementation";
+    const body = "The first anchor.\n\nThe second anchor.";
+    const loaded = await docsProject({ pages: [{ name: pageName, body }] });
+    const handle = handleOf(loaded);
+    const pageId = pageNamed(loaded.app, pageName).id;
+    await createPageThread(
+      handle,
+      pageId,
+      [anchorFor(body, "The first anchor.")],
+      "Clarify the timeout budget",
+      "Ada",
+    );
+    await createPageThread(
+      handle,
+      pageId,
+      [anchorFor(body, "The second anchor.")],
+      "Rename this flag before release",
+      "Ada",
+    );
+    await writePageBody(handle, pageId, "Rewritten page.");
+
+    const narrow = await mountInbox(loaded, { width: 80, height: 24 });
+    expect(lineWith(narrow.frame, "Page")).not.toContain("Quote");
+    expect(lineWith(narrow.frame, "Page")).not.toContain("Status");
+    const firstRow = lineWith(narrow.frame, "Clarify the");
+    const secondRow = lineWith(narrow.frame, "Rename this");
+    expect(firstRow).not.toBe(secondRow);
+    expect(narrow.frame).not.toContain('Detached "T…');
+
+    const wide = await mountInbox(loaded, { width: 160, height: 24 });
+    expect(lineWith(wide.frame, "Page")).toContain("Quote");
+    expect(lineWith(wide.frame, "Clarify the timeout budget")).toContain(pageName);
+    expect(lineWith(wide.frame, "Rename this flag before release")).toContain(pageName);
   });
 
   test("an empty inbox says so for each filter", async () => {
@@ -199,12 +251,12 @@ describe("the Inbox page", () => {
       "From the CLI",
     );
     let shown = await refresh();
-    expect(lineWith(shown, '"Outside world"')).toContain("Cli");
-    expect(lineWith(shown, '"Outside world"')).toMatch(/ 0 Open /);
+    expect(lineWith(shown, "From the CLI")).toContain("Cli");
+    expect(lineWith(shown, "From the CLI")).toMatch(/ Cli +0 /);
 
     await cliComment(loaded, ["reply", String(created.id), "--body", "-"], "Reply");
     shown = await refresh();
-    expect(lineWith(shown, '"Outside world"')).toMatch(/ 1 Open /);
+    expect(lineWith(shown, "Reply")).toMatch(/ Anonymous +1 /);
 
     await cliComment(loaded, ["resolve", String(created.id)]);
     shown = await refresh();

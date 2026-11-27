@@ -369,6 +369,80 @@ describe("ticket comments in Ticket Detail", () => {
     expect(back).not.toContain("tall line 14");
   });
 
+  test("at 80x24 with the composer open, the description stays visible and scrollable", async () => {
+    const body = Array.from(
+      { length: 30 },
+      (_, i) => `- desc line ${String(i + 1).padStart(2, "0")}`,
+    ).join("\n");
+    const loaded = await ticketsProject([{ title: "Compact", description: body }]);
+    const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height: 24 });
+    const { setup, press, arrow } = mounted;
+    await mounted.enter();
+    await until(setup, () => loaded.app.getState().project?.ticketComments.has(1) === true);
+
+    const opened = await press("c");
+    expect(opened).toContain("New comment");
+    expect(opened).toContain("┌─Description");
+    expect(opened).toContain("desc line 01");
+    expect(opened).toContain("desc line 02");
+
+    // Mouse wheel scrolls the description while the composer stays open.
+    const descRow = rowOf(opened, "desc line 01");
+    let scrolled = opened;
+    for (let i = 0; i < 3; i++) {
+      scrolled = await step(setup, () => setup.mockMouse.scroll(10, descRow, "down"));
+    }
+    expect(scrolled).toContain("New comment");
+    expect(scrolled).not.toContain("desc line 01");
+
+    // Clicking the description focuses it for keyboard scrolling without discarding the draft.
+    await step(setup, () => setup.mockMouse.click(10, descRow));
+    const afterKey = await arrow("down");
+    expect(afterKey).toContain("New comment");
+    expect(afterKey).toContain("desc line 05");
+
+    // Tab cycles back to the composer, and tab from inside the composer leaves it to Description.
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.typeText("draft"));
+    expect(setup.captureCharFrame()).toContain("draft");
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(await arrow("down")).toContain("desc line 06");
+
+    // Escape while on Description with the composer open cancels the composer without popping detail.
+    const afterEsc = await mounted.pressEscape();
+    expect(topTicket(loaded)).toBe(1);
+    expect(afterEsc).not.toContain("New comment");
+  });
+
+  test("at 80x24 and 80x27 with dependencies and existing comments, opening the composer keeps both description and composer visible", async () => {
+    const body = Array.from({ length: 10 }, (_, i) => `- line ${i + 1}`).join("\n");
+    const loaded = await ticketsProject([
+      { title: "Dep 1" },
+      { title: "Dep 2" },
+      { title: "Dep 3" },
+      { title: "Main", description: body, dependsOn: [1, 2, 3] },
+    ]);
+    const handle = loaded.app.getState().project?.handle;
+    if (handle === undefined) throw new Error("missing project handle");
+    await addTicketComment(handle, 4, "Existing note", "Ada");
+
+    for (const height of [24, 27]) {
+      const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height });
+      await step(mounted.setup, () => loaded.app.actions.selectTicket(4));
+      await mounted.enter();
+      await until(
+        mounted.setup,
+        () => loaded.app.getState().project?.ticketComments.has(4) === true,
+      );
+      const opened = await mounted.press("c");
+      expect(opened).toContain("┌─Description");
+      expect(opened).toContain("line 1");
+      expect(opened).toContain("line 2");
+      expect(opened).toContain("New comment");
+      expect(opened).toContain("Write a comment...");
+    }
+  });
+
   test("rapid double ctrl+s posts only one comment", async () => {
     const loaded = await ticketsProject([{ title: "No dupes" }]);
     const { setup, press, typeText } = await openDetail(loaded, 1, 36);
