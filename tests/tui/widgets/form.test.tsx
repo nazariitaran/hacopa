@@ -121,11 +121,11 @@ async function mountForm(buttons = false, options: Options = {}) {
   return { setup, seen, pressEscape };
 }
 
-/** The frame line where the focused renderable starts. */
+/** The frame line where the focused renderable starts, without a text field's left edge bar. */
 function focusedLine(setup: Mounted): string {
   const focused = setup.renderer.currentFocusedRenderable;
   if (focused === null) return "nothing";
-  return lines(setup.captureCharFrame())[focused.y]?.trim() ?? "";
+  return (lines(setup.captureCharFrame())[focused.y]?.trim() ?? "").replace(/^[│┃]/, "");
 }
 
 describe("a form", () => {
@@ -133,10 +133,10 @@ describe("a form", () => {
     const { setup } = await mountForm();
     expect(lines(setup.captureCharFrame()).slice(0, 8)).toEqual([
       "Title",
-      "Fix bug",
+      "┃Fix bug",
       "Notes",
-      "Some notes",
-      "",
+      "│Some notes",
+      "│",
       "Status",
       "To do                        ▾",
       "□ Urgent",
@@ -369,7 +369,7 @@ function focusedInView(setup: Mounted, rows: number): string {
   if (focused === null) return "nothing";
   if (focused.y < 0 || focused.y + focused.height > rows) return `off screen at row ${focused.y}`;
   const shown = lines(setup.captureCharFrame());
-  const field = shown[focused.y]?.trim() ?? "";
+  const field = (shown[focused.y]?.trim() ?? "").replace(/^[│┃]/, "");
   if (field.startsWith("[")) return focusedButton(setup);
   // A field's label is the line above it, a checkbox its own.
   return field.startsWith("□") ? field : `${shown[focused.y - 1]}: ${field}`;
@@ -406,14 +406,14 @@ describe("a form taller than its room", () => {
   test("a click on a field partly in view focuses it and scrolls all of it into view", async () => {
     const { setup } = await mountInRoom(ROOM);
     const frame = setup.captureCharFrame();
-    expect(lines(frame).slice(0, ROOM)).toEqual(["Title", "Fix bug", "Notes", "Some notes"]);
+    expect(lines(frame).slice(0, ROOM)).toEqual(["Title", "┃Fix bug", "Notes", "│Some notes"]);
     await step(setup, () => setup.mockMouse.click(2, rowOf(frame, "Some notes")));
     expect(focusedInView(setup, ROOM)).toBe("Notes: Some notes");
     expect(lines(setup.captureCharFrame()).slice(0, ROOM)).toEqual([
-      "Fix bug",
+      "│Fix bug",
       "Notes",
-      "Some notes",
-      "",
+      "┃Some notes",
+      "┃",
     ]);
   });
 
@@ -532,7 +532,7 @@ describe("a form's messages", () => {
     const { setup } = await mountForm();
     await step(setup, () => setup.mockInput.pressTab());
     const frame = await step(setup, () => setMessages({ title: "", notes: "" }));
-    expect(lines(frame).slice(0, 4)).toEqual(["Title", "Fix bug", "Notes", "Some notes"]);
+    expect(lines(frame).slice(0, 4)).toEqual(["Title", "│Fix bug", "Notes", "┃Some notes"]);
     expect(focusedLine(setup)).toBe("Some notes");
   });
 
@@ -542,7 +542,7 @@ describe("a form's messages", () => {
     const frame = await step(setup, () => setMessages({ title: message }));
     expect(lines(frame).slice(0, 5)).toEqual([
       "Title",
-      "Fix bug",
+      "┃Fix bug",
       "a title is one line of at most",
       "two hundred characters",
       "Notes",

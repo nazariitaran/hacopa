@@ -193,7 +193,7 @@ describe("the filter", () => {
     const tagged = ticketsOf(loaded).filter((ticket) => ticket.tags.includes("docs"));
     expect(tagged).toHaveLength(2);
     expect(rowIds(frame)).toEqual(tagged.map((ticket) => ticket.id));
-    expect(filterLine(frame)).toMatch(/^│ Filter docs +2 of 8 tickets│$/);
+    expect(filterLine(frame)).toMatch(/^│ Filter ┃docs +2 of 8 tickets│$/);
   });
 
   test("every word must match the title, a tag or the assignee, ignoring case", async () => {
@@ -324,7 +324,7 @@ describe("the filter", () => {
     const { press, type, arrow } = await mountTable(loaded);
     await press("/");
     const typed = await type("o1q/");
-    expect(filterLine(typed)).toContain("Filter o1q/");
+    expect(filterLine(typed)).toContain("Filter ┃o1q/");
     expect(app.getState().ticketTable).toEqual({ sort: null, filter: "o1q/" });
     expect(viewOf(app)).toBe("table");
     expect(app.getState().screens).toHaveLength(1);
@@ -341,7 +341,7 @@ describe("the filter", () => {
     await arrow("up");
     await arrow("up");
     expect(selectedId(app)).toBe(ids[0] ?? -1);
-    expect(filterLine(await arrow("down"))).toContain("Filter t ");
+    expect(filterLine(await arrow("down"))).toContain("Filter ┃t ");
   });
 
   test("escape leaves the field and keeps the filter; a second escape clears it", async () => {
@@ -421,14 +421,14 @@ describe("the sort and the filter", () => {
     expect(viewOf(app)).toBe("board");
     const back = await press("2");
     expect(rowIds(back)).toEqual(rows);
-    expect(filterLine(back)).toMatch(/Filter ada +2 of 8 tickets/);
+    expect(filterLine(back)).toMatch(/Filter │ada +2 of 8 tickets/);
     expect(headerOf(back)).toMatch(/Title +↓/);
 
     await click("Docs");
     const again = await click("Tickets");
     expect(app.getState().ticketTable).toEqual(after);
     expect(rowIds(again)).toEqual(rows);
-    expect(filterLine(again)).toContain("Filter ada");
+    expect(filterLine(again)).toContain("Filter │ada");
   });
 
   test("hold after a refresh that follows another process's change", async () => {

@@ -60,7 +60,7 @@ test(`a filter keystroke over ${LISTED} listed commands draws its frame within b
     });
     await setup.renderOnce();
     strokes.push(performance.now() - started);
-    expect(boxRows(setup.captureCharFrame(), "Commands")[0]).toBe(run % 2 === 0 ? "ti" : "t");
+    expect(boxRows(setup.captureCharFrame(), "Commands")[0]).toBe(run % 2 === 0 ? "┃ti" : "┃t");
   }
 
   const report = `median ${median(strokes).toFixed(2)} ms, min ${Math.min(...strokes).toFixed(2)} ms, max ${Math.max(...strokes).toFixed(2)} ms`;

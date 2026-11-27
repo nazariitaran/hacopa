@@ -43,7 +43,7 @@ describe("the command palette", () => {
     const frame = await openPalette(harness.setup);
     expect(kinds(harness)).toEqual(["tickets", "palette"]);
     expect(boxRows(frame, "Commands")).toEqual([
-      "Type a command",
+      "┃Type a command",
       "› Quit  q",
       "Refresh  ctrl+r",
       "Help  ?",
@@ -104,7 +104,7 @@ describe("the command palette", () => {
     expect(ran).toEqual([]);
     expect(pageRan).toEqual([]);
     expect(kinds(harness)).toEqual(["tickets", "palette"]);
-    expect(boxRows(frame, "Commands")[0]).toBe("q?m");
+    expect(boxRows(frame, "Commands")[0]).toBe("┃q?m");
   });
 
   test("down moves the cursor while typing, and the chosen command acts on the screen under the palette", async () => {
@@ -324,7 +324,7 @@ describe("over the start page", () => {
     const palette = boxRows(await openPalette(setup), "Commands");
     expect(kinds(harness)).toEqual(["start", "palette"]);
     expect(palette).toEqual([
-      "Type a command",
+      "┃Type a command",
       "› Quit  q",
       "Refresh  ctrl+r",
       "Help  ?",

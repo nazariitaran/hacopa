@@ -5,7 +5,7 @@ import { useColours } from "../theme.tsx";
 import { TEXT_EDITOR_LAYER, TEXT_EDITORS } from "./commands.ts";
 import { type FocusProps, useControl, useLatest } from "./controls.ts";
 import "./renderables.ts";
-import { fieldColours } from "./text-field.tsx";
+import { editorColours } from "./text-field.tsx";
 
 export interface TextEditorProps extends FocusProps {
   /** The text it opens with; it holds its own text from then on, and a new `key` opens it afresh. */
@@ -72,7 +72,7 @@ export function TextEditor(props: TextEditorProps) {
         keyBindings={field.keyBindings}
         focused={focused}
         initialValue={text}
-        {...fieldColours(colours)}
+        {...editorColours(colours)}
         flexGrow={1}
         flexBasis={0}
       />

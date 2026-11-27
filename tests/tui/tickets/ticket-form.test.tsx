@@ -527,13 +527,17 @@ function focusedPart(mounted: { setup: Mounted }, height: number): string {
   if (focused.y - 1 < top || focused.y + focused.height > height - 3) {
     return `off the page at row ${focused.y}`;
   }
-  const cells = (row: number) =>
+  const cells = (row: number, from = focused.x, width = focused.width) =>
     [...(lines(frame)[row] ?? "")]
-      .slice(focused.x, focused.x + focused.width)
+      .slice(from, from + width)
       .join("")
       .trim();
   const shown = cells(focused.y);
-  return shown.startsWith("[") ? focusedButton(setup) : `${cells(focused.y - 1)}: ${shown}`;
+  const labelFrom = focused.parent?.x ?? focused.x;
+  const labelWidth = focused.parent?.width ?? focused.width;
+  return shown.startsWith("[")
+    ? focusedButton(setup)
+    : `${cells(focused.y - 1, labelFrom, labelWidth)}: ${shown}`;
 }
 
 describe("a form taller than the page", () => {

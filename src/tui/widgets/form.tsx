@@ -118,10 +118,13 @@ const NO_MESSAGES: Readonly<Record<string, string>> = {};
 /** The row of a field's focused text area cursor, from the top of the field's box. */
 function caretRow(part: Renderable): number | undefined {
   for (const child of part.getChildren()) {
-    if (!isEditBufferRenderable(child) || !child.focused) continue;
-    const { top, height } = child.getLayout();
-    // The text area scrolls its cursor into its own rows on the frame after a move.
-    return top + Math.max(0, Math.min(child.visualCursor.visualRow, height - 1));
+    if (isEditBufferRenderable(child) && child.focused) {
+      const { top, height } = child.getLayout();
+      // The text area scrolls its cursor into its own rows on the frame after a move.
+      return top + Math.max(0, Math.min(child.visualCursor.visualRow, height - 1));
+    }
+    const nested = caretRow(child);
+    if (nested !== undefined) return child.getLayout().top + nested;
   }
   return undefined;
 }

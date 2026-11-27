@@ -3,13 +3,14 @@ import { defineTheme } from "./tokens.ts";
 
 export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   background: "#ffffff", // bgColor-default
-  surface: "#f6f8fa", // bgColor-muted
+  surface: "#eaeef2", // bgColor-neutral-muted (replaces bgColor-muted #f6f8fa for visibility on white)
   border: "#d1d9e0", // borderColor-default
+  fieldBorder: "#808a97", // borderColor-emphasis (#818b98) darkened to meet the non-text contrast check
   text: "#1f2328", // fgColor-default
   mutedText: "#59636e", // fgColor-muted
   accent: "#0969da", // fgColor-accent
   focus: "#8250df", // fgColor-done
-  selection: "#ddf4ff", // bgColor-accent-muted
+  selection: "#b6e3ff", // blue-1 (replaces bgColor-accent-muted #ddf4ff for visibility on white)
   commentHighlight: "#fff8c5", // bgColor-attention-muted
   commentActive: "#fae17d", // yellow-1
   caret: "#25292e", // bgColor-emphasis
@@ -26,8 +27,10 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   planCardComplete: "#dfede3", // fgColor-success (#1a7f37) lightened to a card background
   planCardOutside: "#e6eaef", // bgColor-muted (#f6f8fa) darkened to set a card apart from both lanes
   planCardFaded: "#e6eaef", // bgColor-muted (#f6f8fa) darkened to set a card apart from both lanes
-  planCardSelected: "#ddf4ff", // bgColor-accent-muted
+  planCardSelected: "#b6e3ff", // blue-1 (replaces bgColor-accent-muted #ddf4ff for visibility on white)
   planFaded: "#7d8794", // borderColor-emphasis (#818b98) darkened to meet the contrast check
+  planReady: "#0969da", // fgColor-accent
+  planBlocked: "#d1242f", // fgColor-danger
   planNeeds: "#bc4c00", // fgColor-severe
   planUnblocks: "#8250df", // fgColor-done
   syntaxKeyword: "#cf222e", // prettylights-syntax-keyword

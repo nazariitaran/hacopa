@@ -4,6 +4,7 @@ export const DARK = defineTheme("dark", "dark", {
   background: "#16181d",
   surface: "#20232a",
   border: "#4a505e",
+  fieldBorder: "#686d78", // border (#4a505e) lightened to meet the non-text contrast check
   text: "#d9dde4",
   mutedText: "#8b93a1",
   accent: "#5fb0de",
@@ -27,6 +28,8 @@ export const DARK = defineTheme("dark", "dark", {
   planCardFaded: "#101216",
   planCardSelected: "#2d4766",
   planFaded: "#666d79",
+  planReady: "#78a6de",
+  planBlocked: "#ee7b7b",
   planNeeds: "#f0875a",
   planUnblocks: "#b39cf0",
   syntaxKeyword: "#c792ea",

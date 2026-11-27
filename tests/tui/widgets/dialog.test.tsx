@@ -362,7 +362,7 @@ describe("a form dialog", () => {
     expect(lineWith(frame, "New tag")).toContain("┌─New tag─");
     expect(lineWith(frame, "A tag groups")).toContain("│ A tag groups tickets.");
     expect(rowOf(frame, "A tag groups")).toBeLessThan(rowOf(frame, "Name"));
-    expect(lines(frame)[rowOf(frame, "Name") + 1]).toContain("│ ui");
+    expect(lines(frame)[rowOf(frame, "Name") + 1]).toContain("│ ┃ui");
     expect(lineWith(frame, "Colour")).toContain("│ Colour");
     expect(lineWith(frame, "OK ]")).toContain("[ OK ] [ Cancel ]");
   });

@@ -108,6 +108,17 @@ describe("each theme", () => {
       expect(theme.colours.planNeeds).not.toBe(theme.colours.planUnblocks);
     });
 
+    test(`${theme.name} gives ready and blocked distinct colours, and four distinct legend colours`, () => {
+      expect(theme.colours.planReady).not.toBe(theme.colours.planBlocked);
+      const legend = [
+        theme.colours.statusComplete,
+        theme.colours.statusStarted,
+        theme.colours.planReady,
+        theme.colours.planBlocked,
+      ];
+      expect(new Set(legend).size).toBe(4);
+    });
+
     test(`${theme.name} gives commentHighlight, commentActive, caret, selection, surface and background distinct colours`, () => {
       const surfaces = [
         theme.colours.background,
@@ -178,7 +189,7 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text at 4.5 and the other colours at 3 on background, surface, selection, commentHighlight and commentActive, syntax colours at 3 on surface and comment highlights, background on caret at 4.5, and the plan's colours on its cards and lanes", () => {
+  test("measures text at 4.5, coloured tokens and non-text indicators at 3, syntax colours at 3, background on caret at 4.5, and the plan's colours on its cards and lanes", () => {
     const coloured = [
       "mutedText",
       "accent",
@@ -190,6 +201,8 @@ describe("the contrast check", () => {
       "statusUnstarted",
       "statusStarted",
       "statusComplete",
+      "planReady",
+      "planBlocked",
     ];
     const backgrounds = ["background", "surface", "selection"];
     const commentBackgrounds = ["commentHighlight", "commentActive"];
@@ -215,6 +228,10 @@ describe("the contrast check", () => {
       ...commentBackgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
       ...commentBackgrounds.flatMap((bg) => syntax.map((fg) => `${fg}/${bg}>=3`)),
       "background/caret>=4.5",
+      "fieldBorder/background>=3",
+      "fieldBorder/surface>=3",
+      ...backgrounds.map((bg) => `caret/${bg}>=3`),
+      ...commentBackgrounds.map((bg) => `caret/${bg}>=3`),
       ...categories.flatMap((category) => [
         `text/${planCards[category]}>=4.5`,
         `mutedText/${planCards[category]}>=3`,
@@ -262,6 +279,42 @@ describe("the contrast check", () => {
     expect(refused.code).toBe("validation");
     expect(refused.details).toEqual({ rule: "theme-contrast", fg: "background", bg: "caret" });
     expect(refused.message).toStartWith('the theme "dim": background on caret has a contrast of ');
+  });
+
+  test("a fieldBorder under 3:1 on background or surface fails, while decorative border stays subtle", () => {
+    const subtle = defineTheme("subtle", "dark", { ...DARK.colours, border: "#2a2d34" });
+    expect(contrastRatio(subtle.colours.border, subtle.colours.background)).toBeLessThan(3);
+    expect(() => checkContrast(subtle)).not.toThrow();
+
+    const faintBg = defineTheme("faint-bg", "dark", { ...DARK.colours, fieldBorder: "#2a2d34" });
+    expect(refusal(() => checkContrast(faintBg)).details).toEqual({
+      rule: "theme-contrast",
+      fg: "fieldBorder",
+      bg: "background",
+    });
+
+    const faintSurface = defineTheme("faint-surface", "dark", {
+      ...DARK.colours,
+      fieldBorder: "#646974",
+    });
+    expect(
+      contrastRatio(faintSurface.colours.fieldBorder, DARK.colours.background),
+    ).toBeGreaterThan(3);
+    expect(refusal(() => checkContrast(faintSurface)).details).toEqual({
+      rule: "theme-contrast",
+      fg: "fieldBorder",
+      bg: "surface",
+    });
+  });
+
+  test("a caret under 3:1 on selection fails even when background on caret passes 4.5:1", () => {
+    const dimCaret = defineTheme("dim-caret", "dark", { ...DARK.colours, caret: "#868b96" });
+    expect(contrastRatio(dimCaret.colours.background, dimCaret.colours.caret)).toBeGreaterThan(4.5);
+    expect(refusal(() => checkContrast(dimCaret)).details).toEqual({
+      rule: "theme-contrast",
+      fg: "caret",
+      bg: "selection",
+    });
   });
 });
 

@@ -4,6 +4,7 @@ export const LIGHT = defineTheme("light", "light", {
   background: "#fbfaf7",
   surface: "#efede8",
   border: "#b5b0a6",
+  fieldBorder: "#8c8881", // border (#b5b0a6) darkened to meet the non-text contrast check
   text: "#22252b",
   mutedText: "#656b76",
   accent: "#1d6cae",
@@ -27,6 +28,8 @@ export const LIGHT = defineTheme("light", "light", {
   planCardFaded: "#e6e3dc",
   planCardSelected: "#cddff2",
   planFaded: "#7d828a",
+  planReady: "#2e68b0",
+  planBlocked: "#bf3636",
   planNeeds: "#b4501f",
   planUnblocks: "#7449c4",
   syntaxKeyword: "#8a3fb5",

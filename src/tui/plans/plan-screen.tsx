@@ -27,12 +27,12 @@ import { lineWidth } from "../widgets/cut.ts";
 import { Line, Span, Text } from "../widgets/text.tsx";
 import { planScreenNow, shownPlan } from "./plan-commands.ts";
 
-/** Each readiness mark's colour in the legend: that of the status category it stands for. */
+/** Each readiness mark's colour in the legend: ready and blocked have distinct tokens. */
 const LEGEND_TOKENS: { readonly [K in Readiness]: ColourToken } = {
   done: "statusComplete",
   "in-progress": "statusStarted",
-  ready: "statusUnstarted",
-  blocked: "statusUnstarted",
+  ready: "planReady",
+  blocked: "planBlocked",
 };
 
 const LEGEND_LABELS: { readonly [K in Readiness]: string } = {

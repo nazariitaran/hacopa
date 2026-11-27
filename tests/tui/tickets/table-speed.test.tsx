@@ -94,7 +94,7 @@ test("on the 4,000-ticket fixture, every ticket in one of 20 milestones, the tab
     strokes.push(performance.now() - started);
     expect(app.getState().ticketTable.filter).toBe(run % 2 === 0 ? "12" : "1");
   }
-  expect(lineWith(setup.captureCharFrame(), "Filter 1 ")).toMatch(/\d+ of 4000 tickets/);
+  expect(lineWith(setup.captureCharFrame(), "Filter ┃1 ")).toMatch(/\d+ of 4000 tickets/);
 
   report("first frame", firstFrames);
   report("cursor move", moves);

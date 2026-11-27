@@ -31,7 +31,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   then check it.
 - A theme taken from a published palette names the palette and its version at the top of its file,
   and each token's line names the palette colour it takes. Tokens map by role: background the
-  palette's base, surface its slightly raised background, text its foreground, muted text its
+  palette's base, surface its slightly raised background, border decorative borders, fieldBorder
+  the 3:1 edge on fields that have no other boundary, text its foreground, muted text its
   subdued text, accent and focus two different hues, selection its selection or highlight
   background, commentHighlight and commentActive warm tint backgrounds for anchored and active
   reader comments, caret a high-contrast block cursor background, and the status categories grey
@@ -39,17 +40,21 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   a card by category its status colour darkened (lightened in a light theme) toward the background
   until it is a background, the selected card the selection, a faded card and an outside card one
   background set apart from both lane bands (`background` and `surface`), `planFaded` a faint text
-  fainter than muted text, and the two sides of a trace two hues apart from the status categories
-  (orange for needs, purple for unblocks where the palette has them). A palette colour
+  fainter than muted text, `planReady` and `planBlocked` distinct colours for the ready and blocked
+  readiness marks, and the two sides of a trace two hues apart from the status categories (orange
+  for needs, purple for unblocks where the palette has them). A palette colour
   that fails the contrast check is replaced by another of the palette that fits the role, or else
   shifted in lightness by the least that passes, with a comment naming the original.
 - `checkContrast(theme)` (`contrast.ts`) measures each pair in `CONTRAST_PAIRS` on the background,
   the surface and the selection, since the widgets draw the cursor row on `selection` with focus and
   on `surface` without. The `syntax*` tokens colour code blocks, which are drawn on `surface` and
   comment highlights. On `commentHighlight` and `commentActive`, it measures `text`, the coloured
-  foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`. On the plan's
-  card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`), and the plan's edge
-  colours on both lane bands.
+  foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`. Non-text UI
+  indicators that carry meaning on their own (`fieldBorder` on `background` and `surface`, `caret`
+  on `background`, `surface`, `selection`, `commentHighlight` and `commentActive`, and `focus` via
+  the coloured tokens) are checked at 3:1 (4.5:1 in high-contrast themes), while decorative
+  `border` stays subtle. On the plan's card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`),
+  and the plan's edge colours on both lane bands.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
   markdown's headings and links. A theme from a published palette takes them from its syntax colours

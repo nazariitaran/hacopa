@@ -117,6 +117,21 @@ describe("the plan view", () => {
     expect(lines(frame)[2]).toMatch(
       /^│ {2}Launch +✓ done · ◐ in progress · ○ ready · ⊘ blocked │$/,
     );
+    const legendLine = lines(frame)[2] ?? "";
+    const legendSpans = setup.captureSpans().lines[2]?.spans ?? [];
+    const colourAt = (col: number) => {
+      let at = 0;
+      for (const span of legendSpans) {
+        if (col < at + span.width) return rgbToHex(span.fg);
+        at += span.width;
+      }
+      return "";
+    };
+    const readyColour = colourAt(columnOf(legendLine, "○"));
+    const blockedColour = colourAt(columnOf(legendLine, "⊘"));
+    expect(readyColour).toBe(DARK.colours.planReady);
+    expect(blockedColour).toBe(DARK.colours.planBlocked);
+    expect(readyColour).not.toBe(blockedColour);
     expect(frame).not.toContain("step 1");
     expect(selected(loaded)).toBe(1);
     expect(view(loaded).traced).toBe(true);

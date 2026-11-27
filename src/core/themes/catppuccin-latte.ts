@@ -5,6 +5,7 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   background: "#eff1f5", // base
   surface: "#e6e9ef", // mantle
   border: "#9ca0b0", // overlay 0
+  fieldBorder: "#7c7f93", // overlay 2
   text: "#4c4f69", // text
   mutedText: "#6c6f85", // subtext 0
   accent: "#1e66f5", // blue
@@ -28,6 +29,8 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   planCardFaded: "#dce0e8", // crust
   planCardSelected: "#ccd0da", // surface 0
   planFaded: "#7b7e92", // overlay 1 (#8c8fa1) darkened to meet the contrast check
+  planReady: "#1e66f5", // blue
+  planBlocked: "#d20f39", // red
   planNeeds: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
   planUnblocks: "#8839ef", // mauve
   syntaxKeyword: "#8839ef", // mauve

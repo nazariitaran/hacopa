@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useState } from "react";
-import { TextArea, TextField } from "../../../src/tui/widgets/text-field.tsx";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import {
+  editorColours,
+  fieldColours,
+  TextArea,
+  TextField,
+} from "../../../src/tui/widgets/text-field.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { settle } from "../editing/fields.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { lineWith, rowOf } from "./helpers.tsx";
+import { cellColours, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -77,7 +83,7 @@ describe("a text field", () => {
     const { setup, seen } = await mountField("input");
     expect(setup.captureCharFrame()).toContain("Type here");
     const frame = await step(setup, () => setup.mockInput.typeText("q n?"));
-    expect(lineWith(frame, "q n?")).toStartWith("q n?");
+    expect(lineWith(frame, "q n?")).toStartWith("┃q n?");
     expect(seen.values.at(-1)).toBe("q n?");
   });
 
@@ -160,8 +166,49 @@ describe("both fields", () => {
   test("a click in a focused text area puts the cursor at the clicked cell", async () => {
     const { setup, seen } = await mountField("textarea");
     const frame = await step(setup, () => setOutside("one two\nthree four"));
-    await step(setup, () => setup.mockMouse.click(3, rowOf(frame, "three")));
+    // Column 0 is the field's left edge bar; column 4 is the fourth cell of "three".
+    await step(setup, () => setup.mockMouse.click(4, rowOf(frame, "three")));
     await step(setup, () => setup.mockInput.typeText("X"));
     expect(seen.values.at(-1)).toBe("one two\nthrXee four");
+  });
+
+  for (const kind of ["input", "textarea"] as const) {
+    test(`a focused ${kind} differs from an unfocused one by both its left edge and its background`, async () => {
+      const unfocused = await mountField(kind, false);
+      const unfocusedRow = rowOf(unfocused.setup.captureCharFrame(), "Type here");
+      const unfocusedCells = cellColours(unfocused.setup.captureSpans(), unfocusedRow);
+      expect(lineWith(unfocused.setup.captureCharFrame(), "Type here")).toStartWith("│Type here");
+      expect(unfocusedCells[0]?.fg).toBe(DARK.colours.fieldBorder);
+      expect(unfocusedCells[1]?.bg).toBe(DARK.colours.surface);
+
+      const focused = await mountField(kind, true);
+      const focusedRow = rowOf(focused.setup.captureCharFrame(), "Type here");
+      const focusedCells = cellColours(focused.setup.captureSpans(), focusedRow);
+      expect(lineWith(focused.setup.captureCharFrame(), "Type here")).toStartWith("┃Type here");
+      expect(focusedCells[0]?.fg).toBe(DARK.colours.focus);
+      expect(focusedCells[1]?.bg).toBe(DARK.colours.selection);
+    });
+
+    test(`a click on the left edge bar of an unfocused ${kind} asks for focus once`, async () => {
+      const { setup, seen } = await mountField(kind, false);
+      const frame = setup.captureCharFrame();
+      await step(setup, () => setup.mockMouse.click(0, rowOf(frame, "Type here")));
+      expect(seen.focusRequests).toBe(1);
+    });
+  }
+
+  test("fieldColours uses selection on focus with caret text selection, while editorColours keeps surface", () => {
+    expect(fieldColours(DARK.colours)).toMatchObject({
+      backgroundColor: DARK.colours.surface,
+      focusedBackgroundColor: DARK.colours.selection,
+      selectionBg: DARK.colours.caret,
+      selectionFg: DARK.colours.background,
+    });
+    expect(editorColours(DARK.colours)).toMatchObject({
+      backgroundColor: DARK.colours.surface,
+      focusedBackgroundColor: DARK.colours.surface,
+      selectionBg: DARK.colours.selection,
+      selectionFg: DARK.colours.text,
+    });
   });
 });

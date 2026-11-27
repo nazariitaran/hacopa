@@ -5,6 +5,7 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   background: "#1e1e2e", // base
   surface: "#313244", // surface 0
   border: "#6c7086", // overlay 0
+  fieldBorder: "#7f849c", // overlay 1
   text: "#cdd6f4", // text
   mutedText: "#a6adc8", // subtext 0
   accent: "#89b4fa", // blue
@@ -28,6 +29,8 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   planCardFaded: "#11111b", // crust
   planCardSelected: "#45475a", // surface 1
   planFaded: "#777b92", // overlay 0 (#6c7086) lightened to meet the contrast check
+  planReady: "#89b4fa", // blue
+  planBlocked: "#f38ba8", // red
   planNeeds: "#fab387", // peach
   planUnblocks: "#cba6f7", // mauve
   syntaxKeyword: "#cba6f7", // mauve

@@ -5,6 +5,7 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   background: "#0d1117", // bgColor-default
   surface: "#151b23", // bgColor-muted
   border: "#3d444d", // borderColor-default
+  fieldBorder: "#656c76", // borderColor-emphasis
   text: "#f0f6fc", // fgColor-default
   mutedText: "#9198a1", // fgColor-muted
   accent: "#4493f8", // fgColor-accent
@@ -28,6 +29,8 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   planCardFaded: "#010409", // bgColor-inset
   planCardSelected: "#2a313c", // control-bgColor-active, a selected button's background
   planFaded: "#656c76", // borderColor-emphasis
+  planReady: "#4493f8", // fgColor-accent
+  planBlocked: "#f85149", // fgColor-danger
   planNeeds: "#db6d28", // fgColor-severe
   planUnblocks: "#ab7df8", // fgColor-done
   syntaxKeyword: "#ff7b72", // prettylights-syntax-keyword

@@ -5,6 +5,7 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   background: "#272822", // background
   surface: "#3e3d32", // line highlight
   border: "#75715e", // comment
+  fieldBorder: "#8a8776", // comment (#75715e) lightened to meet the non-text contrast check
   text: "#f8f8f2", // foreground
   mutedText: "#98947f", // comment (#75715e) lightened to meet the contrast check
   accent: "#66d9ef", // blue
@@ -28,6 +29,8 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   planCardFaded: "#1e1f1a", // background (#272822) darkened to set a card apart from both lanes
   planCardSelected: "#49483e", // selection
   planFaded: "#8a8776", // comment (#75715e) lightened to meet the contrast check
+  planReady: "#66d9ef", // blue
+  planBlocked: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   planNeeds: "#fd971f", // orange
   planUnblocks: "#ae81ff", // purple
   syntaxKeyword: "#fa5792", // pink (#f92672) lightened to meet the contrast check
