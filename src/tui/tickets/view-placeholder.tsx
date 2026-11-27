@@ -20,7 +20,7 @@ export function ViewPlaceholder(
   useShownTicket(() => cursor ?? null);
   const at = selected === null ? undefined : rankPositions(tickets).get(selected);
   const chosen = at === undefined ? undefined : tickets[at];
-  const summary = chosen === undefined ? "none" : `#${chosen.id} ${chosen.title}`;
+  const summary = chosen === undefined ? "None" : `#${chosen.id} ${chosen.title}`;
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
       <Line fg={colours.mutedText}>

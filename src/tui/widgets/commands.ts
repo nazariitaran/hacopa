@@ -63,7 +63,7 @@ type Act = () => boolean;
 export type Step = 1 | -1;
 
 export const CHECKBOXES: Controls<{ toggle(): void }> = createControls();
-export const BUTTONS: Controls<{ press(): void }> = createControls();
+export const BUTTONS: Controls<{ press(): void; label(): string }> = createControls();
 export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
 export const SELECTS: Controls<{ open: Act }> = createControls();
 export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
@@ -159,8 +159,9 @@ function command(
   layer: LayerId,
   keys: readonly string[],
   run: CommandSpec["run"],
+  footer?: FooterSpec,
 ): CommandSpec {
-  return { id, title, layer, keys, run };
+  return { id, title, layer, keys, run, ...(footer === undefined ? {} : { footer }) };
 }
 
 export const WIDGET_COMMANDS: readonly CommandSpec[] = [
@@ -192,15 +193,16 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     "checkbox.toggle",
     "Toggle",
     CHECKBOX_LAYER,
-    ["space", "return"],
+    ["return", "space"],
     on(CHECKBOXES, (box) => box.toggle()),
   ),
   command(
     "button.press",
-    "Press",
+    "Press button",
     BUTTON_LAYER,
     ["return", "space"],
     on(BUTTONS, (button) => button.press()),
+    { title: (context) => BUTTONS.nearest(context.renderer)?.label() ?? "Press button" },
   ),
   command(
     "tabs.previous",
@@ -208,6 +210,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     TABS_LAYER,
     ["left"],
     on(TABS, (tabs) => tabs.move(-1)),
+    { group: "tabs", title: "Switch tab" },
   ),
   command(
     "tabs.next",
@@ -215,13 +218,15 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     TABS_LAYER,
     ["right"],
     on(TABS, (tabs) => tabs.move(1)),
+    { group: "tabs", title: "Switch tab" },
   ),
   command(
     "select.open",
-    "Open",
+    "Open the list",
     SELECT_LAYER,
     ["return", "space"],
     on(SELECTS, (select) => select.open()),
+    { title: "Choose" },
   ),
   command(
     "select.choose",
@@ -239,7 +244,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
   ),
   command(
     "picker.open",
-    "Pick",
+    "Choose",
     PICKER_FIELD_LAYER,
     ["return", "space"],
     on(PICKER_FIELDS, (field) => field.open()),
@@ -250,6 +255,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     FORM_LAYER,
     ["tab"],
     on(FORMS, (form) => form.move(1)),
+    { title: "Next" },
   ),
   command(
     "form.previous",
@@ -257,6 +263,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     FORM_LAYER,
     ["shift+tab"],
     on(FORMS, (form) => form.move(-1)),
+    { title: "Previous" },
   ),
   command(
     "form.submit",
@@ -272,17 +279,20 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     ["escape"],
     on(FORMS, (form) => form.cancel()),
   ),
-  command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right"], moveInDialog(1)),
+  command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right"], moveInDialog(1), {
+    title: "Next",
+  }),
   command(
     "dialog.previous",
     "Previous button",
     DIALOG_LAYER,
     ["shift+tab", "left"],
     moveInDialog(-1),
+    { title: "Previous" },
   ),
   command(
     "dialog.accept",
-    "Accept",
+    "Choose",
     DIALOG_LAYER,
     ["return"],
     on(DIALOGS, (dialog) => dialog.accept()),
@@ -329,9 +339,10 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
   ),
   command(
     "editor.close",
-    "Close",
+    "Close the editor",
     TEXT_EDITOR_LAYER,
     ["escape"],
     on(TEXT_EDITORS, (editor) => editor.close()),
+    { title: "Cancel" },
   ),
 ];

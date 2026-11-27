@@ -72,10 +72,10 @@ export const INBOX_COMMANDS: readonly CommandSpec[] = [
   },
   {
     id: "inbox.open",
-    title: "Go to thread",
+    title: "Open thread",
     layer: INBOX_LAYER,
     keys: ["return"],
-    footer: { title: "Go to", order: 5 },
+    footer: { title: "Open", order: 5 },
     available: (context) => INBOXES.nearest(context.renderer)?.cursorThread() !== undefined,
     run(context) {
       const app = withProject(context);

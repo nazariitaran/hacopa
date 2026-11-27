@@ -74,12 +74,12 @@ describe("painting", () => {
   test("normal shows titles and readiness; compact one line per card; mini only labels", () => {
     const normal = pictureText(paint(graph, { density: "normal" }));
     expect(normal).toContain("Auth service");
-    expect(normal).toContain("✓ #11 · @ana · done");
+    expect(normal).toContain("● #11 · @ana · done");
     expect(normal).not.toContain("step 1");
     expect(normal).toContain("▶");
 
     const compact = pictureText(paint(graph, { density: "compact" }));
-    expect(compact).toContain("✓ #11 Auth service");
+    expect(compact).toContain("● #11 Auth service");
 
     const mini = pictureText(paint(graph, { density: "mini" }));
     expect(mini).toContain("#11");
@@ -118,7 +118,7 @@ describe("frames", () => {
     ).toMatchInlineSnapshot(`
       "                                                                                                 
       ▌ Design the API            ─┬───▶▌ Build the API             ─┬───▶▌ Ship it                    
-      ▌ ✓ #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │    ▌ ⊘ #4 · blocked             
+      ▌ ● #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │    ▌ ⊘ #4 · blocked             
                                    │                                 │                                 
       ╎ Vendor SDK                ─┴───▶▌ Build the UI              ─╯                                 
       ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked                                         
@@ -132,7 +132,7 @@ describe("frames", () => {
     ).toMatchInlineSnapshot(`
       "                                                                                                              
        ana         ▌ Design the API            ─┬───▶▌ Build the API             ─╮                                 
-                   ▌ ✓ #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │                                 
+                   ▌ ● #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │                                 
                                                 │                                 │                                 
                                                 │                                 │                                 
        bo                                       ╰┬──▶▌ Build the UI              ─┼╮                                
@@ -153,7 +153,7 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.none), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      "▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
+      "▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
                                │                            │                            
       ╎ ⊘ #9 Vendor SDK       ─┴──▶▌ ⊘ #3 Build the UI     ─╯                            
                                                                                          "
@@ -164,7 +164,7 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      " ana         ▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
+      " ana         ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
                                             │                            │                            
        bo                                   ╰┬─▶▌ ⊘ #3 Build the UI     ─┼╮                           
                                              │                           ││                           
@@ -208,13 +208,13 @@ describe("frames", () => {
     expect(frames.join("\n\n")).toMatchInlineSnapshot(`
       "                                                                                                 
       ▌ Design the API            ━┓───▶▌ Build the API             ─┏━━━▶▌ Ship it                    
-      ▌ ✓ #1 · @ana · done         ┃    ▌ ◐ #2 · @ana · in-progress  ┃    ▌ ⊘ #4 · blocked             
+      ▌ ● #1 · @ana · done         ┃    ▌ ◐ #2 · @ana · in-progress  ┃    ▌ ⊘ #4 · blocked             
                                    ┃                                 ┃                                 
       ╎ Vendor SDK                ━┻━━━▶▌ Build the UI              ━┛                                 
       ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked                                         
                                                                                                        
 
-      ▌ ✓ #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
+      ▌ ● #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
                                ┃                            ┃                            
       ╎ ⊘ #9 Vendor SDK       ━┻━━▶▌ ⊘ #3 Build the UI     ━┛                            
                                                                                          
@@ -332,7 +332,7 @@ describe("cards", () => {
       expect(pictureCell(picture, x - 2, y)).toMatchObject({ fg: status, bg: card });
       expect(pictureCell(picture, x - 4, y)).toMatchObject({ char: "▌", fg: status, bg: card });
     }
-    expect(pictureCell(picture, at("#1 Design").x - 2, at("#1 Design").y).char).toBe("✓");
+    expect(pictureCell(picture, at("#1 Design").x - 2, at("#1 Design").y).char).toBe("●");
     expect(pictureCell(picture, at("#2 Build").x - 2, at("#2 Build").y).char).toBe("◐");
     expect(pictureCell(picture, at("#3 Build").x - 2, at("#3 Build").y).char).toBe("⊘");
   });
@@ -341,7 +341,7 @@ describe("cards", () => {
     const nerd = ICONS["nerd-font"];
     const picture = paint(graph, { density: "compact", icons: nerd });
     const { x, y } = find(picture, "#1 Design");
-    expect(pictureCell(picture, x - 2, y).char).toBe(nerd.check);
+    expect(pictureCell(picture, x - 2, y).char).toBe(nerd.statusComplete);
   });
 
   test("an outside card is faded, with a dashed bar, and its edges are faded", () => {

@@ -25,10 +25,11 @@ export interface RunContext extends CommandContext {
 }
 
 /**
- * Where a command's footer hint goes: the cursor moves first, then the actions, then the keys that
- * switch the view. A global command's hint goes after them all, whatever its place.
+ * Where a command's footer hint goes: the cursor moves first, then the actions, then a text field's
+ * editing keys, then the keys that switch the view. A global command's hint goes after them all,
+ * whatever its place.
  */
-export type FooterPlace = "move" | "action" | "view";
+export type FooterPlace = "move" | "action" | "edit" | "view";
 
 /** How the footer shows a command: `hide` leaves it out; help and the palette list it still. */
 export type FooterSpec =
@@ -41,8 +42,14 @@ export type FooterSpec =
        * keys together, then the first one's title.
        */
       readonly group?: string;
-      /** The hint's title, shorter than the command's. */
-      readonly title?: string;
+      /**
+       * The hint's title, shorter than the command's. A function reads what the title depends on
+       * when the footer is drawn, as a button's label; what it reads must notify the footer as an
+       * `available` check's does.
+       */
+      readonly title?: string | ((context: CommandContext) => string);
+      /** False while the hint would mislead, though the command still runs from another key. */
+      readonly when?: (context: CommandContext) => boolean;
       /**
        * Its order among the hints of its layer, lower first; 0 unless given. A function reads what
        * the order depends on when the footer is drawn, as a layout that gives a key another job.

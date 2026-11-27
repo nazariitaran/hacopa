@@ -31,7 +31,7 @@ describe("ticket details on the stack", () => {
     await deleteTicket(handle, 3);
     expect(await app.actions.refresh()).toBe(true);
     expect(stack(app)).toEqual(["tickets", 2, "help"]);
-    expect(app.getState().notice).toBe("tickets 1, 3 were deleted");
+    expect(app.getState().notice).toBe("#1, #3 were deleted");
     expect(app.getState().noticeKind).toBe("info");
   });
 
@@ -65,7 +65,7 @@ describe("ticket details on the stack", () => {
     app.actions.showNotice("an earlier failure", "error");
     await deleteTicket(handle, 3);
     expect(await app.actions.refresh()).toBe(true);
-    expect(app.getState().notice).toBe("ticket 3 was deleted");
+    expect(app.getState().notice).toBe("#3 was deleted");
     expect(app.getState().noticeKind).toBe("info");
   });
 

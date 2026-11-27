@@ -40,7 +40,7 @@ describe("help", () => {
     expect(rows).toEqual([
       "› Other",
       "h  Go elsewhere",
-      "Idle",
+      "palette  Idle",
       "Screens",
       "esc  Back",
       "General",
@@ -48,12 +48,12 @@ describe("help", () => {
       "ctrl+g  Refresh",
       "ctrl+k  Commands",
       "?  Help",
-      "Syntax reference",
-      "Tickets",
-      "Milestones",
-      "Plans",
-      "Docs",
-      "Inbox",
+      "palette  Syntax reference",
+      "palette  Tickets",
+      "palette  Milestones",
+      "palette  Plans",
+      "palette  Docs",
+      "palette  Inbox",
       ",  Settings",
     ]);
     const active = new Set(["page:other", "stack", "global"]);
@@ -144,7 +144,7 @@ describe("help", () => {
     expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
     expect(rows.slice(0, 9)).toEqual([
       "› Select",
-      "enter, space  Open",
+      "enter, space  Open the list",
       "Form",
       "tab  Next field",
       "⇧tab  Previous field",

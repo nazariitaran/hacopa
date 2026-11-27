@@ -626,7 +626,7 @@ describe("the footer over a form", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     const hints = hintsOf(keymap);
     expect(hints).toContain("esc Close");
-    expect(hints.indexOf("esc Close")).toBeLessThan(hints.indexOf("tab Next field"));
+    expect(hints.indexOf("esc Close")).toBeLessThan(hints.indexOf("tab Next"));
     expect(hints).not.toContain("esc Cancel");
   });
 });

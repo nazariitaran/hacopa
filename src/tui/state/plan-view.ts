@@ -353,7 +353,7 @@ export function removesLastInclude(plan: PlanRecord, ticket: number): boolean {
 }
 
 export const LAST_INCLUDE_NOTICE =
-  "cannot take out the last included ticket; edit or delete the plan";
+  "cannot remove the last included ticket; edit or delete the plan";
 
 /** The card that takes the selection when this one leaves: the next in layout order, else the one before. */
 export function cardAfter(graph: PlanGraph, card: number): number | null {

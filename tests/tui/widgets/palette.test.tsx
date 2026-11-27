@@ -192,11 +192,11 @@ describe("the palette", () => {
     expect(lineWith(frame, "q?")).toContain("q?");
     expect(hintsOf(keymap)).toEqual([
       "↑↓ Move",
+      "enter Choose",
+      "esc Close",
       "ctrl+c Copy",
       "ctrl+x Cut",
       "ctrl+v Paste",
-      "enter Choose",
-      "esc Close",
     ]);
   });
 });

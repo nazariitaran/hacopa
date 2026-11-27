@@ -21,7 +21,7 @@ import {
 type AppEntry = CommandEntry<Renderable, KeyEvent>;
 
 /** Rex, tmux and Terminal.app keep `cmd+` these letters, so their hints show the `ctrl+` key. */
-const TERMINAL_KEEPS = new Set(["r", "k"]);
+export const TERMINAL_KEEPS: ReadonlySet<string> = new Set(["r", "k"]);
 
 function hidesSuper(binding: ActiveBinding<Renderable, KeyEvent>, superReported: boolean): boolean {
   return binding.sequence.some(
@@ -136,10 +136,69 @@ export interface FooterHint {
 
 type HintPlace = FooterPlace | "global";
 
-const PLACES: readonly HintPlace[] = ["move", "action", "view", "global"];
+const PLACES: readonly HintPlace[] = ["move", "action", "edit", "view", "global"];
 
-/** The moves stay longest, then the actions and the global keys; the view keys go first. */
-const KEEP: Readonly<Record<HintPlace, number>> = { move: 3, action: 2, global: 1, view: 0 };
+/**
+ * The moves and the essential hints stay longest, then the actions, then the editing and view keys;
+ * the global keys go first.
+ */
+const KEEP: Readonly<Record<HintPlace, number>> = {
+  move: 3,
+  action: 2,
+  edit: 1,
+  view: 1,
+  global: 0,
+};
+
+/**
+ * The order of the actions' hints by title, the same on every page: what `enter` does first, then
+ * saving, the actions on the thing under the cursor, deleting, then leaving and moving focus. A
+ * title not here comes after these, by its layer and `order`. A title given as a function ranks by
+ * the command's own title.
+ */
+export const HINT_ORDER: readonly string[] = [
+  "Open",
+  "Choose",
+  "Toggle",
+  "Open or toggle",
+  "Press button",
+  "Save",
+  "Post",
+  "New",
+  "Folder",
+  "Edit",
+  "Comment",
+  "Reply",
+  "Status",
+  "Rename",
+  "Move",
+  "Reorder",
+  "Filter",
+  "Sort",
+  "Reverse",
+  "Select",
+  "Done",
+  "Next thread",
+  "Resolve",
+  "Remove",
+  "Clear trace",
+  "Delete",
+  "Delete thread",
+  "Delete comment",
+  "Cancel",
+  "Back",
+  "Close",
+  "Next",
+  "Previous",
+];
+
+function rankOf(command: ActiveCommand, place: HintPlace): number {
+  if (place !== "action") return 0;
+  const footer = command.footer === "hide" ? undefined : command.footer;
+  const title = typeof footer?.title === "string" ? footer.title : command.title;
+  const rank = HINT_ORDER.indexOf(title);
+  return rank === -1 ? HINT_ORDER.length : rank;
+}
 
 interface Shown {
   readonly place: HintPlace;
@@ -159,10 +218,12 @@ function hintKey(sequences: readonly Sequence[], platform: HostPlatform): string
 }
 
 /**
- * The footer's hints: the moves, the actions, the view keys, then the global keys; within each the
- * top layer first, then by the commands' `order`, an order that is a function read with `context`.
- * A command's first key is its hint, and a group's commands share one; a hidden command, one with no
- * key and one that is not `available` show none.
+ * The footer's hints: the moves, the actions, the editing keys, the view keys, then the global keys;
+ * the actions by `HINT_ORDER`, then each place by the top layer first, then by the commands' `order`, an order or
+ * a title that is a function read with `context`. A command's first key is its hint, and a group's
+ * commands share one, with the keys of every member a higher layer left it, so a group shows the
+ * same keys wherever its cursor is. A hidden command, one with no key, one whose `when` is false and
+ * a group none of whose members is `available` show none.
  */
 export function footerHints(
   keymap: AppKeymap,
@@ -173,34 +234,52 @@ export function footerHints(
   const commands = activeCommands(keymap, available).flatMap((command, index) => {
     const { footer, sequences, layer } = command;
     const [sequence] = sequences;
-    if (footer === "hide" || sequence === undefined || !available(command.id)) return [];
+    if (footer === "hide" || sequence === undefined) return [];
+    if (context !== undefined && footer?.when?.(context) === false) return [];
     const place: HintPlace = layer === "global" ? "global" : (footer?.place ?? "action");
     const given = footer?.order ?? 0;
     const order = typeof given === "number" ? given : context === undefined ? 0 : given(context);
-    return [{ command, sequence, place, order, index }];
+    const shown = available(command.id);
+    return [{ command, sequence, place, order, index, shown, rank: rankOf(command, place) }];
   });
   commands.sort(
     (a, b) =>
       PLACES.indexOf(a.place) - PLACES.indexOf(b.place) ||
+      a.rank - b.rank ||
       b.command.priority - a.command.priority ||
       a.order - b.order ||
       a.index - b.index,
   );
+  // A member that is not available keeps its key in its group's hint, as the top row's move up.
+  const groupsShown = new Set(
+    commands.flatMap(({ command, place, shown }) => {
+      const group = command.footer === "hide" ? undefined : command.footer?.group;
+      return shown && group !== undefined ? [`${place}:${group}`] : [];
+    }),
+  );
   const hints: Shown[] = [];
   const groups = new Map<string, Shown>();
-  for (const { command, sequence, place } of commands) {
+  for (const { command, sequence, place, shown } of commands) {
     const footer = command.footer === "hide" ? undefined : command.footer;
     const group = footer?.group;
+    const key = group === undefined ? undefined : `${place}:${group}`;
+    if (!shown && (key === undefined || !groupsShown.has(key))) continue;
     const keep = footer?.essential === true ? KEEP.move : KEEP[place];
-    const joined = group === undefined ? undefined : groups.get(`${place}:${group}`);
+    const joined = key === undefined ? undefined : groups.get(key);
     if (joined !== undefined) {
       joined.sequences.push(sequence);
       joined.keep = Math.max(joined.keep, keep);
       continue;
     }
-    const title = footer?.title ?? command.title;
+    const given = footer?.title;
+    const title =
+      typeof given === "function"
+        ? context === undefined
+          ? command.title
+          : given(context)
+        : (given ?? command.title);
     const hint = { place, keep, group, title, sequences: [sequence] };
-    if (group !== undefined) groups.set(`${place}:${group}`, hint);
+    if (key !== undefined) groups.set(key, hint);
     hints.push(hint);
   }
   return hints.map(({ keep, title, sequences }) => ({

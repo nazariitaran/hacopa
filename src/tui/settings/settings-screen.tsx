@@ -1,7 +1,8 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useCommandRegistry } from "../commands/layers.tsx";
+import { formatKeys } from "../commands/key-hint.ts";
+import { useCommandContext, useCommandRegistry } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
@@ -48,7 +49,7 @@ const BINDING_COLUMNS: readonly Column<BindingRow>[] = [
   {
     id: "keys",
     title: "Keys",
-    value: (row) => (row.keys.length === 0 ? "none" : row.keys.join(", ")),
+    value: (row) => (row.keys.length === 0 ? "None" : row.keys.join(", ")),
     tone: (row) => (row.keys.length === 0 ? "mutedText" : undefined),
   },
 ];
@@ -65,7 +66,11 @@ function BindingsTable(props: {
   active: ReactiveMatcher;
 }) {
   const registry = useCommandRegistry();
-  const rows = useMemo(() => bindingRows(registry), [registry]);
+  const { keymap } = useCommandContext();
+  const rows = useMemo(
+    () => bindingRows(registry, (keys) => formatKeys(keymap, keys)),
+    [registry, keymap],
+  );
   const [cursor, setCursor] = useState<RowKey | undefined>(rows[0]?.id);
   return (
     <Table

@@ -138,12 +138,19 @@ export function isEmptyChange(change: TicketChange): boolean {
   return Object.keys(change).length === 0;
 }
 
-/** What the form shows for a refusal: a cycle's path as `#1 → #2 → #1`. */
+/** What the form shows for a refusal, tickets named `#1`: a cycle's path as `#1 → #2 → #1`. */
 export function refusalMessage(error: HacopaError): string {
-  const { rule, id, path } = error.details;
+  const { rule, id, path, ids } = error.details;
+  if (rule === "self-dependency") return `#${String(id)} cannot depend on itself`;
+  if (rule === "unknown-dependency" && Array.isArray(ids) && ids.length > 0) {
+    const named = ids.map((each) => `#${String(each)}`).join(", ");
+    return ids.length === 1
+      ? `cannot depend on ${named}: it does not exist`
+      : `cannot depend on ${named}: they do not exist`;
+  }
   if (rule !== "cycle" || !Array.isArray(path) || path.length < 2) return error.message;
-  const ids = path.map(Number);
-  return `ticket ${String(id)} cannot depend on ticket ${ids[1]}: it would make the cycle ${cyclePath(ids)}`;
+  const steps = path.map(Number);
+  return `#${String(id)} cannot depend on #${steps[1]}: it would make the cycle ${cyclePath(steps)}`;
 }
 
 /** The field a refusal is about, when one of the form's fields is. */

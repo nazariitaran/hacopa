@@ -669,9 +669,9 @@ describe("human-readable output", () => {
     expect((await run(["plan", "show", "Launch"], place)).stdout).toMatchInlineSnapshot(`
       "step 1                      step 2                      step 3                      step 4
       ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ✓ #1 Design schema          ○ #2 Write store            ◐ #4 CLI commands           ⊘ #5 Docs
+      ● #1 Design schema          ▷ #2 Write store            ◐ #4 CLI commands           ⊘ #5 Docs
                                     ← #1                        ← #2, #3                    ← #4
-      ○ #3 Outside prep
+      ▷ #3 Outside prep
         outside the plan
       "
     `);
@@ -679,13 +679,13 @@ describe("human-readable output", () => {
     expect((await run(["plan", "show", "Launch"], place)).stdout).toMatchInlineSnapshot(`
       "             step 1                      step 2                      step 3                      step 4
       ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ada          ✓ #1 Design schema                                      ◐ #4 CLI commands
+      ada          ● #1 Design schema                                      ◐ #4 CLI commands
                                                                              ← #2, #3
       ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      bob                                      ○ #2 Write store
+      bob                                      ▷ #2 Write store
                                                  ← #1
       ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      no assignee  ○ #3 Outside prep                                                                   ⊘ #5 Docs
+      no assignee  ▷ #3 Outside prep                                                                   ⊘ #5 Docs
                      outside the plan                                                                    ← #4
       "
     `);
@@ -708,9 +708,9 @@ describe("human-readable output", () => {
 
       step 1                      step 2                      step 3                      step 4
       ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ↑✓ #1 Design schema         »○ #2 Write store           ↓◐ #4 CLI commands          ↓⊘ #5 Docs
+      ↑● #1 Design schema         »▷ #2 Write store           ↓◐ #4 CLI commands          ↓⊘ #5 Docs
                                     ← #1                        ← #2, #3                    ← #4
-       ○ #3 Outside prep
+       ▷ #3 Outside prep
         outside the plan
       "
     `);

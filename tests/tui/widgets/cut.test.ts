@@ -66,13 +66,16 @@ describe("fitParts", () => {
     expect(fitParts(parts, 9)).toBe("a1  a2");
   });
 
-  test("takes a later part with a lower keep where a wider one did not fit", () => {
+  test("stops taking a keep level at its first part that does not fit, and goes on to a lower one", () => {
     const wide = [
       { text: "aa", keep: 2 },
       { text: "wide one", keep: 1 },
       { text: "b", keep: 1 },
+      { text: "c", keep: 0 },
     ];
-    expect(fitParts(wide, 6)).toBe("aa  b");
+    expect(fitParts(wide, 7)).toBe("aa  c");
+    expect(fitParts(wide, 6)).toBe("aa  c");
+    expect(fitParts(wide, 15)).toBe("aa  wide one  b");
   });
 
   test("cuts the first part taken when it alone is too wide, and strips escape sequences", () => {

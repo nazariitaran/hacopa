@@ -439,7 +439,7 @@ describe("ticket comments in Ticket Detail", () => {
       expect(opened).toContain("line 1");
       expect(opened).toContain("line 2");
       expect(opened).toContain("New comment");
-      expect(opened).toContain("Write a comment...");
+      expect(opened).toContain("Write a comment…");
     }
   });
 

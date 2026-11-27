@@ -61,7 +61,7 @@ describe("the plan block in a page", () => {
     // Wide enough for the normal cards: each has its title, then its mark, id and readiness.
     const wide = await docsOn(loaded, "Roadmap", { width: 160, height: 30 });
     expect(lineWith(wide.frame, "▌ Root")).toContain("▶▌ Upper");
-    expect(lineWith(wide.frame, "▌ ✓ #1 · done")).toContain("▌ ◐ #2 · in-progress");
+    expect(lineWith(wide.frame, "▌ ● #1 · done")).toContain("▌ ◐ #2 · in-progress");
     expect(lineWith(wide.frame, "▶▌ Lower")).toBeDefined();
     expect(lineWith(wide.frame, "Launch")).toBeDefined();
     expect(wide.frame).not.toContain("cut at right");
@@ -72,8 +72,8 @@ describe("the plan block in a page", () => {
   test("a reader too narrow for the normal cards draws the compact ones", async () => {
     const loaded = await planProject(DIAMOND, [{ name: "Roadmap", body: "::plan name=Launch" }]);
     const { frame } = await docsOn(loaded, "Roadmap", { width: 122, height: 30 });
-    expect(lineWith(frame, "▌ ✓ #1 Root")).toContain("▶▌ ◐ #2 Upper");
-    expect(lineWith(frame, "▌ ○ #3 Lower")).toBeDefined();
+    expect(lineWith(frame, "▌ ● #1 Root")).toContain("▶▌ ◐ #2 Upper");
+    expect(lineWith(frame, "▌ ▷ #3 Lower")).toBeDefined();
     expect(frame).not.toContain("· done");
     expect(frame).not.toContain("cut at right");
   });

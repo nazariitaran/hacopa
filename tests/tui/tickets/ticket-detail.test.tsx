@@ -131,8 +131,8 @@ describe("the fields", () => {
   test("a ticket with no description, tags, assignee or dependencies says so", async () => {
     const loaded = await ticketsProject(spread(1, ["To do"]));
     const { frame } = await openDetail(loaded, loaded.ids[0] ?? -1);
-    expect(lineWith(frame, "Tags")).toContain("none");
-    expect(lineWith(frame, "Assignee")).toContain("none");
+    expect(lineWith(frame, "Tags")).toContain("None");
+    expect(lineWith(frame, "Assignee")).toContain("None");
     expect(frame).toContain("No description");
     expect(lineWith(frame, "Depends on")).toBeDefined();
     expect(frame).toContain("None");
@@ -308,7 +308,7 @@ describe("after a refresh", () => {
     await runElsewhere(loaded, ["ticket", "delete", "3"]);
     const frame = await refresh();
     expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
-    expect(lineWith(frame, "ticket 3 was deleted")).toBeDefined();
+    expect(lineWith(frame, "#3 was deleted")).toBeDefined();
     expect(frame).not.toContain("Description");
   });
 
@@ -358,7 +358,7 @@ describe("after a refresh", () => {
     await runElsewhere(loaded, ["ticket", "delete", "1"]);
     const frame = await refresh();
     expect(topTicket(loaded)).toBe(3);
-    expect(lineWith(frame, "ticket 1 was deleted")).toBeDefined();
+    expect(lineWith(frame, "#1 was deleted")).toBeDefined();
     expect(frame).toContain("#3 Top");
     await pressEscape();
     expect(topKind(loaded)).toBe("tickets");
@@ -373,7 +373,7 @@ describe("after a refresh", () => {
     const frame = await refresh();
     expect(loaded.app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 1]);
     expect(frame).toContain("#1 Base");
-    expect(lineWith(frame, "ticket 3 was deleted")).toBeDefined();
+    expect(lineWith(frame, "#3 was deleted")).toBeDefined();
     await pressEscape();
     expect(topKind(loaded)).toBe("tickets");
   });

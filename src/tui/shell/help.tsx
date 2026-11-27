@@ -25,7 +25,8 @@ export function helpRows(commands: readonly AvailableCommand[]): HelpRow[] {
     { key: `layer ${group.layer}`, heading: group.title },
     ...group.commands.map(({ spec, keys }) => ({
       key: spec.id,
-      keys: keys.join(", "),
+      // A command with no key runs from the palette.
+      keys: keys.length === 0 ? "palette" : keys.join(", "),
       title: spec.title,
     })),
   ]);

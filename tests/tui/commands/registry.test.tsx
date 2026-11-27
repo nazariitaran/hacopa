@@ -331,9 +331,7 @@ describe("layers", () => {
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(handled).toEqual(["test.page"]);
     expect(ran).toEqual([]);
-    expect(footerOf(setup.captureCharFrame())).toBe(
-      "q Page  ? Help  ctrl+k Commands  ctrl+c Quit  , Settings",
-    );
+    expect(footerOf(setup.captureCharFrame())).toBe("q Page  ? Help  ctrl+k Commands  ctrl+c Quit");
   });
 
   test("a layer that is not on top gives its keys back and leaves the footer", async () => {

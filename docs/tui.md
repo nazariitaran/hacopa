@@ -71,12 +71,20 @@ the keys; this file holds the mechanics behind them.
   Every command that acts on "the ticket under the cursor", and its `available` check, goes through
   `shownTicket(app)`.
 - The footer shows one hint per command of the active layers, skipping a key a higher layer took,
-  and a spec's `footer` field says how. What does not fit is left out a whole hint at a time
-  (`fitParts()`); the moves and the `essential` hints stay longest. The footer's text in each view
-  at 80 and 120 columns is pinned by `tests/tui/tickets/tickets-footer.test.tsx`.
+  and a spec's `footer` field says how. The actions come in `HINT_ORDER` (`footer.tsx`) by title on
+  every page, so a new action's hint title is one of its words or goes into that list. What does
+  not fit is left out a whole hint at a time (`fitParts()`): the moves and the `essential` hints
+  stay longest, then the actions, then the editing and view keys, then the global keys, and within
+  one of these the first hint that does not fit drops every later one. The footer's text in each
+  view at 80 and 120 columns is pinned by `tests/tui/tickets/tickets-footer.test.tsx`.
+- One word per role in hint titles: `enter` is Open on a list of things, Choose in a picker, a
+  select or the palette, and a button's own label on a button; `esc` is Back on a pushed screen,
+  Cancel in a dialog, a form or an editor, and Close on an overlay; `tab` and `shift+tab` that move
+  focus are Next and Previous. Keys show through `formatKey()`, `formatKeys()` for a list of key strings.
 - A `footer.order` given as a function is read with the command context on each footer draw, so
   what it reads must notify the footer as an `available` check's does.
-- A user's key strings are shown by `formatKey()` in `src/tui/commands/key-format.ts`.
+- A user's key strings are shown by `formatKeys()` in `src/tui/commands/key-hint.ts`, which drops
+  the `cmd+` keys the footer drops.
 
 ## Widget kit
 
@@ -203,7 +211,7 @@ the keys; this file holds the mechanics behind them.
   editor to ask about; those are logged as `tui.error` with no notice.
 - Every change that puts the project into the state closes the details of tickets, the views of
   pages (`doc` screens) and the screens of milestones and plans it no longer holds, wherever they
-  stand on the stack, with the notice `ticket N was deleted`, `page "Name" was deleted`, `milestone
+  stand on the stack, with the notice `#N was deleted`, `page "Name" was deleted`, `milestone
   "Name" was deleted` or `plan "Name" was deleted`. Loading another project closes every one of
   them, with no notice.
 - The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no

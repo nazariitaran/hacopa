@@ -70,6 +70,14 @@ async function confirmQuit(app: AppStore): Promise<boolean> {
   }
 }
 
+function inDialogOrForm(context: CommandContext): boolean {
+  return (
+    context.app()?.getState().screens.at(-1)?.kind === "dialog" ||
+    DIALOGS.nearest(context.renderer) !== undefined ||
+    FORMS.nearest(context.renderer) !== undefined
+  );
+}
+
 function isInterrupt(key: KeyEvent | undefined): boolean {
   return key?.ctrl === true && key.name === "c";
 }
@@ -90,12 +98,8 @@ function quit(context: CommandContext, key: KeyEvent | undefined): void {
     if (interrupt) context.quit();
     return;
   }
-  const inDialogOrForm =
-    app.getState().screens.at(-1)?.kind === "dialog" ||
-    DIALOGS.nearest(context.renderer) !== undefined ||
-    FORMS.nearest(context.renderer) !== undefined;
   // The palette runs a command with no key: choosing Quit there is meant.
-  if (inDialogOrForm && key !== undefined && !interrupt) return;
+  if (inDialogOrForm(context) && key !== undefined && !interrupt) return;
   if (!holdsUnsavedWork(app)) {
     context.quit();
     return;
@@ -112,7 +116,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Quit",
     layer: "global",
     keys: ["q", "ctrl+c"],
-    footer: { order: 3 },
+    // In a dialog or a form only ctrl+c quits, and only after asking when there are changes.
+    footer: { order: 3, essential: true, when: (context) => !inDialogOrForm(context) },
     run: quit,
   },
   {
@@ -212,9 +217,22 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     keys: ["mod+c"],
     run: copySelection,
   },
-  { id: "field.copy", title: "Copy", layer: "field:text", keys: ["mod+c"], run: copySelection },
-  { id: "field.cut", title: "Cut", layer: "field:text", keys: ["mod+x"], run: cutSelection },
-  { id: "field.paste", title: "Paste", layer: "field:text", keys: ["mod+v"], run: pasteIntoField },
+  ...(
+    [
+      ["field.copy", "Copy", "mod+c", copySelection],
+      ["field.cut", "Cut", "mod+x", cutSelection],
+      ["field.paste", "Paste", "mod+v", pasteIntoField],
+    ] as const
+  ).map(
+    ([id, title, key, run]): CommandSpec => ({
+      id,
+      title,
+      layer: "field:text",
+      keys: [key],
+      footer: { place: "edit" },
+      run,
+    }),
+  ),
   ...WIDGET_COMMANDS,
   ...READER_COMMANDS,
   ...BLOCK_COMMANDS,

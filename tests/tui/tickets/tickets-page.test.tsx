@@ -131,7 +131,7 @@ describe("the Tickets page", () => {
       expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
       expect(viewOf(app)).toBe("board");
       expect(lines(frame)[2]).toMatch(/^│ +Board +Table +Backlog +│$/);
-      expect(viewLine(frame)).toContain("Board: 4 tickets; selected: none");
+      expect(viewLine(frame)).toContain("Board: 4 tickets; selected: None");
     } finally {
       await app.getState().project?.handle.close();
     }
@@ -304,7 +304,7 @@ describe("the selection", () => {
     await runElsewhere(loaded, ["ticket", "delete", String(ids[0])]);
     const frame = await refresh();
     expect(selectedId(app)).toBeNull();
-    expect(viewLine(frame)).toContain("Table: 0 tickets; selected: none");
+    expect(viewLine(frame)).toContain("Table: 0 tickets; selected: None");
     expect(frame).toContain("No tickets");
     expect(runOpen(app)).toBe(false);
     await enter();

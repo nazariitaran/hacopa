@@ -275,7 +275,7 @@ function Detail(props: {
 
   const statusColour = colours[STATUS_TOKENS[ticket.category]];
   const label = (text: string) => <Span fg={colours.mutedText}>{text.padEnd(LABEL)}</Span>;
-  const none = <Span fg={colours.mutedText}>none</Span>;
+  const none = <Span fg={colours.mutedText}>None</Span>;
 
   // Fit Description, Depends on/Blocks and Comments within the measured page height so the
   // description and open composer stay visible on 80x24 and 80x27 without clipping.

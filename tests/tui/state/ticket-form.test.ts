@@ -152,13 +152,18 @@ test("a cycle's refusal shows its path with ids and arrows; any other refusal it
     path: [1, 2, 5, 1],
   });
   expect(refusalMessage(cycle)).toBe(
-    "ticket 1 cannot depend on ticket 2: it would make the cycle #1 → #2 → #5 → #1",
+    "#1 cannot depend on #2: it would make the cycle #1 → #2 → #5 → #1",
   );
   const unknown = new HacopaError("validation", "cannot depend on ticket 9: it does not exist", {
     rule: "unknown-dependency",
     ids: [9],
   });
-  expect(refusalMessage(unknown)).toBe("cannot depend on ticket 9: it does not exist");
+  expect(refusalMessage(unknown)).toBe("cannot depend on #9: it does not exist");
+  const self = new HacopaError("validation", "ticket 4 cannot depend on itself", {
+    rule: "self-dependency",
+    id: 4,
+  });
+  expect(refusalMessage(self)).toBe("#4 cannot depend on itself");
 });
 
 describe("the form's writes", () => {

@@ -213,8 +213,8 @@ describe("a new plan", () => {
       expect(rowOf(frame, label)).toBeGreaterThan(rowOf(frame, "New plan"));
     }
     expect(lineAfter(frame, "Lanes")).toContain("None");
-    expect(lineAfter(frame, "Include milestones")).toContain("none");
-    expect(lineAfter(frame, "Include tickets")).toContain("none");
+    expect(lineAfter(frame, "Include milestones")).toContain("None");
+    expect(lineAfter(frame, "Include tickets")).toContain("None");
 
     await page.type("Release");
     await page.tab();
@@ -394,7 +394,7 @@ describe("an edit", () => {
     expect(lineAfter(frame, "Name")).toContain("Launch");
     expect(lineAfter(frame, "Lanes")).toContain("None");
     expect(lineAfter(frame, "Include milestones")).toContain("Alpha");
-    expect(lineAfter(frame, "Exclude milestones")).toContain("none");
+    expect(lineAfter(frame, "Exclude milestones")).toContain("None");
     expect(lineAfter(frame, "Include tickets")).toContain("#4 Four");
     expect(lineAfter(frame, "Exclude tickets")).toContain("#5 Five");
   });

@@ -46,6 +46,7 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     id: "ticket.next-part",
     title: "Next part",
     layer: TICKET_LAYER,
+    footer: { title: "Next" },
     keys: ["tab", "shift+tab"],
     available: (context) => detailOf(context)?.hasNextPart() === true,
     run(context, key) {

@@ -123,7 +123,7 @@ describe("a new ticket", () => {
     expect(ticket.milestone).toBe("Beta");
     expect((await listed(loaded)).map((each) => each.id).at(-1)).toBe(id);
     expect(topKind(loaded)).toBe("tickets");
-    expect(loaded.app.getState().notice).toBe(`ticket ${id} created`);
+    expect(loaded.app.getState().notice).toBe(`#${id} created`);
     expect(frame).toContain("Fix the login page");
   });
 
@@ -237,7 +237,7 @@ describe("an edit", () => {
     const table = await form.closed();
     expect(lineWith(table, "Renamed")).toBeDefined();
     expect((await shown(loaded, id)).title).toBe("Renamed");
-    expect(loaded.app.getState().notice).toBe(`ticket ${id} saved`);
+    expect(loaded.app.getState().notice).toBe(`#${id} saved`);
 
     const board = await form.press("1");
     expect(lineWith(board, "Renamed")).toBeDefined();

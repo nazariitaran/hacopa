@@ -232,10 +232,10 @@ describe("a dialog's keys", () => {
     });
     await step(setup);
     expect(hintsOf(keymap).slice(0, 4)).toEqual([
-      "enter Press",
-      "tab Next button",
-      "⇧tab Previous button",
+      "enter Press button",
       "esc Cancel",
+      "tab Next",
+      "⇧tab Previous",
     ]);
   });
 

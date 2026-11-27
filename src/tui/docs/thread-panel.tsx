@@ -24,6 +24,10 @@ import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { ScrollBar, wheelRows } from "../widgets/rows.tsx";
 import { Line } from "../widgets/text.tsx";
 import { TextArea } from "../widgets/text-field.tsx";
+
+/** What marks a thread whose quoted text is gone from the page. */
+export const TEXT_REMOVED = "Text removed";
+
 import {
   THREAD_COMPOSER_LAYER,
   THREAD_COMPOSERS,
@@ -290,8 +294,8 @@ export function ThreadPanel(props: ThreadPanelProps) {
                 <Line width={1} fg={colours.mutedText}>
                   ·
                 </Line>
-                <Line width={lineWidth("Detached")} bold fg={colours.warning}>
-                  Detached
+                <Line width={lineWidth(TEXT_REMOVED)} bold fg={colours.warning}>
+                  {TEXT_REMOVED}
                 </Line>
               </>
             ) : null}
@@ -401,7 +405,7 @@ function ThreadComposer(props: {
       <TextArea
         value={draft}
         onChange={onDraftChange}
-        placeholder="Write a comment..."
+        placeholder="Write a comment…"
         height={3}
         focused={focused}
         {...(active === undefined ? {} : { active })}

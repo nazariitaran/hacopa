@@ -607,13 +607,13 @@ function nameFieldMessage(error: HacopaError): string {
 
 function deletedNotice(ids: readonly number[]): string {
   return ids.length === 1
-    ? `ticket ${ids[0]} was deleted`
-    : `tickets ${ids.join(", ")} were deleted`;
+    ? `#${ids[0]} was deleted`
+    : `${ids.map((id) => `#${id}`).join(", ")} were deleted`;
 }
 
 function deletionNotice(deletion: TicketDeletion): string {
   const lost = deletion.changedTicketIds.length;
-  const deleted = `ticket ${deletion.deleted.id} deleted`;
+  const deleted = `#${deletion.deleted.id} deleted`;
   if (lost === 0) return deleted;
   return `${deleted}; ${lost} ${lost === 1 ? "ticket" : "tickets"} lost a dependency`;
 }
@@ -624,7 +624,7 @@ function tickConflictNotice(name: string | undefined): string {
 }
 
 function statusConflictNotice(id: number): string {
-  return `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`;
+  return `#${id} changed elsewhere, so its status was not changed; it now shows as saved`;
 }
 
 /** A written page's body, as the state keeps it. */
@@ -2411,7 +2411,7 @@ export function createAppStore(options: {
             ...selectionPatch(current, id),
             ...(conflict
               ? { notice: statusConflictNotice(id), noticeKind: "error" }
-              : { notice: `ticket ${id} is now in ${ticket.status}`, noticeKind: "info" }),
+              : { notice: `#${id} moved to ${ticket.status}`, noticeKind: "info" }),
           }),
         );
         return conflict ? undefined : changed;
@@ -2687,7 +2687,7 @@ export function createAppStore(options: {
           if (current?.handle === handle) {
             set({
               ...withProject({ ...current, plans }),
-              notice: `ticket ${ticketId} taken out of plan "${plan.name}"`,
+              notice: `#${ticketId} removed from plan "${plan.name}"`,
               noticeKind: "info",
             });
           }
@@ -2711,8 +2711,8 @@ export function createAppStore(options: {
               set({
                 ...withProject({ ...current, tickets, milestones, plans }),
                 notice: deleted
-                  ? `ticket ${ticketId} was deleted elsewhere; the plan was read again`
-                  : `plan "${plan.name}" changed elsewhere and was read again; nothing was taken out`,
+                  ? `#${ticketId} was deleted elsewhere; the plan was read again`
+                  : `plan "${plan.name}" changed elsewhere and was read again; nothing was removed`,
                 noticeKind: "info",
               });
             }

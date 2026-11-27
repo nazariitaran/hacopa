@@ -471,6 +471,15 @@ describe("moving", () => {
     await expectCliAgrees(loaded);
   });
 
+  test("the footer keeps the reorder keys where one of the two cannot act", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    expect(lines(page.frame).at(-3)).toContain("⇧↑↓ Reorder");
+    await page.arrow("down");
+    await page.arrow("down");
+    expect(lines(page.setup.captureCharFrame()).at(-3)).toContain("⇧↑↓ Reorder");
+  });
+
   test("moves made in a row each see the one before", async () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);

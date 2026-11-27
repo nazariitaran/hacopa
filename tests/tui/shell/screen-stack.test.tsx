@@ -175,7 +175,7 @@ describe("the key layers", () => {
       app.actions.pushScreen("docs");
       app.actions.pushScreen("tickets");
     });
-    expect(footerOf(frame)).toStartWith("m Mark  esc Back  ? Help");
+    expect(footerOf(frame)).toStartWith("esc Back  m Mark  ? Help");
   });
 
   test("a page that binds escape itself takes it from Back", async () => {
@@ -250,7 +250,7 @@ describe("the page area", () => {
     expect(lines[2]).toContain("tall row 1");
     expect(lines.join("\n")).not.toContain("tall row 6");
     expect(lines[7]).toMatch(/^│ a notice +│$/);
-    expect(lines[8]).toMatch(/^│ o Ok {2}esc Back .*│$/);
+    expect(lines[8]).toMatch(/^│ esc Back {2}o Ok .*│$/);
     expect(lines[9]).toMatch(/^└─+┘$/);
     expect(lines.slice(1, 9).every((line) => /^│.*│$/.test(line))).toBe(true);
   });

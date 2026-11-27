@@ -115,7 +115,7 @@ describe("the plan view", () => {
     const { frame, screens, setup } = await openPlan(loaded);
     expect(screens()).toEqual(["plans", "plan"]);
     expect(lines(frame)[2]).toMatch(
-      /^│ {2}Launch +✓ done · ◐ in progress · ○ ready · ⊘ blocked │$/,
+      /^│ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked │$/,
     );
     const legendLine = lines(frame)[2] ?? "";
     const legendSpans = setup.captureSpans().lines[2]?.spans ?? [];
@@ -127,7 +127,7 @@ describe("the plan view", () => {
       }
       return "";
     };
-    const readyColour = colourAt(columnOf(legendLine, "○"));
+    const readyColour = colourAt(columnOf(legendLine, "▷"));
     const blockedColour = colourAt(columnOf(legendLine, "⊘"));
     expect(readyColour).toBe(DARK.colours.planReady);
     expect(blockedColour).toBe(DARK.colours.planBlocked);
@@ -305,8 +305,8 @@ describe("the plan view", () => {
     const { press, frame } = await openPlan(loaded);
     const density = () => densityOf(shown(loaded).graph, view(loaded));
     expect(density()).toBe("normal");
-    expect(frame).toContain("▌ ✓ #1 · done");
-    expect(await press("-")).toContain("▌ ✓ #1 Root");
+    expect(frame).toContain("▌ ● #1 · done");
+    expect(await press("-")).toContain("▌ ● #1 Root");
     expect(density()).toBe("compact");
     const mini = await press("-");
     expect(density()).toBe("mini");
@@ -338,7 +338,7 @@ describe("the plan view", () => {
     const diamond = await planProject(DIAMOND);
     const { frame } = await openPlan(diamond, { width: 90, height: 24 });
     expect(densityOf(shown(diamond).graph, view(diamond))).toBe("compact");
-    expect(frame).toContain("▌ ✓ #1 Root");
+    expect(frame).toContain("▌ ● #1 Root");
   });
 
   test("the wheel pans by whole cells, summing a burst; shift and the arrows pan too", async () => {
@@ -405,7 +405,7 @@ describe("the plan view", () => {
   });
 });
 
-describe("taking a ticket out", () => {
+describe("removing a ticket", () => {
   test("of one included by id drops it from the include list, after asking", async () => {
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [1, 2, 3] } });
     const before = storedPlan(loaded);
@@ -414,9 +414,9 @@ describe("taking a ticket out", () => {
     await page.arrow("down");
     const asked = await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan", "dialog"]);
-    expect(asked).toContain("Take out of plan");
-    expect(asked).toContain("Take #3 Lower out?");
-    expect(await focusConfirm(page.setup)).toBe("[ Take out ]");
+    expect(asked).toContain("Remove from plan");
+    expect(asked).toContain("Remove #3 Lower?");
+    expect(await focusConfirm(page.setup)).toBe("[ Remove ]");
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.etag !== before?.etag);
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -424,7 +424,7 @@ describe("taking a ticket out", () => {
       include: { tickets: [1, 2] },
       exclude: { tickets: [] },
     });
-    expect(loaded.app.getState().notice).toBe('ticket 3 taken out of plan "Launch"');
+    expect(loaded.app.getState().notice).toBe('#3 removed from plan "Launch"');
     expect(frame).not.toContain("Lower");
     // The next card in layout order takes the selection.
     expect(selected(loaded)).toBe(2);
@@ -457,7 +457,7 @@ describe("taking a ticket out", () => {
     expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [4] } });
   });
 
-  test("escape in the question takes nothing out", async () => {
+  test("escape in the question removes nothing", async () => {
     const loaded = await planProject(DIAMOND);
     const before = storedPlan(loaded);
     const page = await openPlan(loaded);
@@ -467,7 +467,7 @@ describe("taking a ticket out", () => {
     expect(storedPlan(loaded)).toEqual(before);
   });
 
-  test("a plan changed elsewhere is read again, and nothing is taken out", async () => {
+  test("a plan changed elsewhere is read again, and nothing is removed", async () => {
     const loaded = await planProject(DIAMOND);
     const page = await openPlan(loaded);
     await page.arrow("right");
@@ -477,7 +477,7 @@ describe("taking a ticket out", () => {
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.name === "Renamed");
     expect(loaded.app.getState().notice).toBe(
-      'plan "Launch" changed elsewhere and was read again; nothing was taken out',
+      'plan "Launch" changed elsewhere and was read again; nothing was removed',
     );
     expect(storedPlan(loaded)).toMatchObject({ exclude: { tickets: [] } });
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -506,16 +506,14 @@ describe("taking a ticket out", () => {
     const frame = await page.wait(
       () => !loaded.app.getState().project?.tickets.some((ticket) => ticket.id === 4),
     );
-    expect(loaded.app.getState().notice).toBe(
-      "ticket 4 was deleted elsewhere; the plan was read again",
-    );
+    expect(loaded.app.getState().notice).toBe("#4 was deleted elsewhere; the plan was read again");
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(frame).not.toContain("Next");
     expect(selected(loaded)).toBe(1);
     expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [] } });
   });
 
-  test("the last ticket a plan includes is not taken out, and the full notice fits at 80 columns", async () => {
+  test("the last ticket a plan includes is not removed, and the full notice fits at 80 columns", async () => {
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2] } });
     const before = storedPlan(loaded);
     const page = await openPlan(loaded, { width: 80, height: 24 });
@@ -537,15 +535,15 @@ describe("taking a ticket out", () => {
     expect(selected(loaded)).toBe(1);
     expect(shown(loaded).graph.nodes.get(1)?.outside).toBe(true);
     expect(about(page.frame)).toBe("#1 Root · outside the plan · needs 0 · unblocks 2");
-    expect(page.frame).toContain("╎ ✓ #1 · outside");
-    expect(footer(page.frame)).not.toContain("Take out");
+    expect(page.frame).toContain("╎ ● #1 · outside");
+    expect(footer(page.frame)).not.toContain("Remove");
     const before = storedPlan(loaded);
     await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(storedPlan(loaded)).toBe(before);
     await page.arrow("right");
     expect(selected(loaded)).toBe(2);
-    expect(footer(await step(page.setup))).toContain("x Take out");
+    expect(footer(await step(page.setup))).toContain("x Remove");
   });
 });
 
@@ -558,7 +556,7 @@ describe("refresh", () => {
     await runElsewhere(loaded, ["ticket", "update", "2", "--status", "Done"]);
     const frame = await page.refresh();
     expect(frame).not.toContain("Lower");
-    expect(frame).toContain("▌ ✓ #2 · done");
+    expect(frame).toContain("▌ ● #2 · done");
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(selected(loaded)).toBe(2);
   });

@@ -141,8 +141,7 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     title: "Open",
     layer: DOCS_LAYER,
     keys: ["return"],
-    // On a narrow page enter is the one key that opens a page, so its hint comes first there.
-    footer: { title: "Open", order: (context) => (docsPageOf(context)?.narrow() ? -1 : 6) },
+    footer: { title: "Open" },
     available: (context) => openAction(context) !== undefined,
     run(context) {
       const act = openAction(context);
@@ -155,7 +154,7 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     title: "Switch between the tree and the page",
     layer: DOCS_LAYER,
     keys: ["tab", "shift+tab"],
-    footer: { title: "Switch", order: 7 },
+    footer: { title: "Next", order: 7 },
     available: (context) => docsPageOf(context)?.narrow() === false,
     run(context, key) {
       const page = docsPageOf(context);

@@ -107,7 +107,7 @@ describe("the Inbox page", () => {
     expect(alphaRow).not.toContain("More detail");
     const detachedRow = lineWith(frame, "Two");
     expect(detachedRow).toContain("Beta");
-    expect(detachedRow).toContain('Detached "gone soon"');
+    expect(detachedRow).toContain('Text removed "gone soon"');
     expect(detachedRow).toContain("Anonymous");
     expect(detachedRow).toMatch(/ Anonymous +0 /);
     expect(frame).not.toContain('"stays"');
@@ -167,7 +167,7 @@ describe("the Inbox page", () => {
     const firstRow = lineWith(narrow.frame, "Clarify the");
     const secondRow = lineWith(narrow.frame, "Rename this");
     expect(firstRow).not.toBe(secondRow);
-    expect(narrow.frame).not.toContain('Detached "T…');
+    expect(narrow.frame).not.toContain('Text removed "T…');
 
     const wide = await mountInbox(loaded, { width: 160, height: 24 });
     expect(lineWith(wide.frame, "Page")).toContain("Quote");

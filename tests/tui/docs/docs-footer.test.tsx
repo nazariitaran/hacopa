@@ -8,9 +8,9 @@ const mount = mountPerTest();
 afterEach(closeHandles);
 
 const FOOTERS: Record<60 | 80 | 120, string> = {
-  60: "↑↓←→ Move  enter Open  e Edit  n New  ⇧n Folder  ? Help",
-  80: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  ? Help",
-  120: "↑↓←→ Move  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  enter Open  tab Switch  ? Help  ctrl+k Commands",
+  60: "↑↓←→ Move  enter Open  n New  ⇧n Folder  ? Help  q Quit",
+  80: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  ? Help  q Quit",
+  120: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  m Move  del Delete  tab Next  ? Help  q Quit",
 };
 
 const SAMPLE = { folders: ["Guides"], pages: [{ name: "Setup", folder: "Guides", body: "Body" }] };
@@ -28,7 +28,7 @@ describe("the Docs page's footer", () => {
     const loaded = await docsProject();
     const { setup } = await mountDocs(mount, loaded, { width: 80 });
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "n New  ⇧n Folder  tab Switch  ? Help  ctrl+k Commands  q Quit  , Settings",
+      "n New  ⇧n Folder  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
     );
   });
 
@@ -37,7 +37,7 @@ describe("the Docs page's footer", () => {
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     await tab();
     expect(footerOf(setup.captureCharFrame())).toStartWith(
-      "↑↓ Move  v Select  e Edit  n New  ⇧n Folder  r Rename  m Move  del Delete  tab Switch",
+      "↑↓ Move  n New  ⇧n Folder  e Edit  r Rename  m Move  v Select  del Delete  tab Next",
     );
   });
 
@@ -46,7 +46,7 @@ describe("the Docs page's footer", () => {
     const { setup, arrow } = await mountDocs(mount, loaded, { width: 71 });
     await arrow("down");
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  enter Open  e Edit  n New  ⇧n Folder  r Rename  ? Help",
+      "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  ? Help  q Quit",
     );
   });
 
@@ -69,12 +69,12 @@ describe("the Docs page's footer", () => {
     };
     const wide = Array.from({ length: 59 }, (_, n) => 130 - n);
     await tab();
-    expect(footerOf(setup.captureCharFrame())).toContain("enter Act");
+    expect(footerOf(setup.captureCharFrame())).toContain("enter Toggle");
     await check(wide);
     await step(setup, () => setup.renderer.resize(130, 30));
     await tab();
     await tab();
-    expect(footerOf(setup.captureCharFrame())).toContain("tab Switch");
+    expect(footerOf(setup.captureCharFrame())).toContain("tab Next");
     await check([...wide, ...Array.from({ length: 42 }, (_, n) => 71 - n)]);
   });
 });

@@ -75,7 +75,7 @@ function formFields(
 
 /** The picked tickets as `#2 Fix the login, #3 Add tests`; an id the state lacks is unknown. */
 function describeDependencies(ids: readonly number[], tickets: readonly TicketRecord[]): string {
-  if (ids.length === 0) return "none";
+  if (ids.length === 0) return "None";
   return ids
     .map((id) => {
       const ticket = tickets.find((each) => each.id === id);
@@ -203,7 +203,7 @@ function TicketForm(props: {
       if (result === undefined) return;
       if ("refused" in result) return refuse(result.refused);
       close();
-      app.actions.showNotice(`ticket ${result.saved.id} created`);
+      app.actions.showNotice(`#${result.saved.id} created`);
       return;
     }
     const change = ticketChangeOf(base, fields);
@@ -212,13 +212,13 @@ function TicketForm(props: {
     if (result === undefined) return;
     if ("saved" in result) {
       close();
-      app.actions.showNotice(`ticket ${base.id} saved`);
+      app.actions.showNotice(`#${base.id} saved`);
       return;
     }
     if (result.refused.code !== "conflict") return refuse(result.refused);
     const answer = await ask(app, {
       title: "Ticket changed",
-      body: `Ticket ${base.id} changed after this form loaded it. Overwrite it with the form's values, reload the form with the ticket's values, or keep editing?`,
+      body: `#${base.id} changed after this form loaded it. Overwrite it with the form's values, reload the form with the ticket's values, or keep editing?`,
       buttons: CONFLICT_BUTTONS,
       initialButton: "keep",
     });

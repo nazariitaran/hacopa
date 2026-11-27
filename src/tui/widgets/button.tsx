@@ -19,7 +19,10 @@ export function Button(props: ButtonProps) {
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const latest = useLatest(props);
-  const control = useMemo(() => ({ press: () => latest.current.onPress() }), [latest]);
+  const control = useMemo(
+    () => ({ press: () => latest.current.onPress(), label: () => latest.current.label }),
+    [latest],
+  );
   useControl(BUTTONS, target, control);
   useCommandLayer(BUTTON_LAYER, { target, ...given({ active }) });
   const text = `[ ${label} ]`;

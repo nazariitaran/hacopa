@@ -60,8 +60,9 @@ export interface LinePart {
 
 /**
  * The parts joined by `gap` spaces, in their order, as many as fit `width`: taken by `keep`, highest
- * first, an earlier part before a later one with the same, each that still fits. The first taken is
- * always there, cut with `…` when it alone is too wide.
+ * first, an earlier part before a later one with the same. Once a part does not fit, no later part
+ * of its `keep` is taken, so a short part never shows without the ones before it. The first taken
+ * is always there, cut with `…` when it alone is too wide.
  */
 export function fitParts(parts: readonly LinePart[], width: number, gap = 2): string {
   const cells = parts.map((part) => Bun.stringWidth(oneLine(part.text)));
@@ -69,10 +70,15 @@ export function fitParts(parts: readonly LinePart[], width: number, gap = 2): st
     .map((part, index) => ({ keep: part.keep, index }))
     .sort((a, b) => b.keep - a.keep || a.index - b.index);
   const taken = new Set<number>();
+  const full = new Set<number>();
   let used = 0;
-  for (const { index } of byKeep) {
+  for (const { keep, index } of byKeep) {
+    if (full.has(keep)) continue;
     const needed = (taken.size === 0 ? 0 : gap) + (cells[index] ?? 0);
-    if (taken.size > 0 && used + needed > width) continue;
+    if (taken.size > 0 && used + needed > width) {
+      full.add(keep);
+      continue;
+    }
     taken.add(index);
     used += needed;
   }

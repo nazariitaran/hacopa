@@ -152,10 +152,10 @@ describe("the plan block", () => {
       "Launch
 
       ▌ Root                      ─┬───▶▌ Upper                     ─────▶▌ Next
-      ▌ ✓ #1 · done                │    ▌ ◐ #2 · in-progress              ▌ ⊘ #4 · blocked
+      ▌ ● #1 · done                │    ▌ ◐ #2 · in-progress              ▌ ⊘ #4 · blocked
                                    │
                                    ╰───▶▌ Lower
-                                        ▌ ○ #3 · ready
+                                        ▌ ▷ #3 · ready
       "
     `);
     // No card is selected and nothing is traced: every card is drawn in its category's colour.

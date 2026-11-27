@@ -325,7 +325,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     let frame = await press("]");
     expect(frame).toContain("Thread 1/3");
     expect(frame).toContain("First in page");
-    expect(frame).not.toContain("Detached");
+    expect(frame).not.toContain("Text removed");
 
     // 2nd ]: Inside closed details -> expander opens automatically!
     frame = await press("]");
@@ -333,11 +333,11 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     expect(frame).toContain("Third in page");
     expect(frame).toContain("Inside closed details.");
 
-    // 3rd ]: Detached thread is last with separated status, Detached badge and its original quote
+    // 3rd ]: the detached thread is last, its status apart from the Text removed badge, with its quote
     frame = await press("]");
     expect(frame).toContain("Thread 3/3");
-    expect(lineWith(frame, "Detached")).toContain("Open · Detached");
-    expect(frame).not.toContain("Open Detached");
+    expect(lineWith(frame, "Text removed")).toContain("Open · Text removed");
+    expect(frame).not.toContain("Open Text removed");
     expect(frame).toContain('"Vanishing quote"');
     expect(frame).toContain("Detached note");
 
@@ -401,11 +401,11 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     await docs.tab();
     await docs.press("]");
     await docs.press("r");
-    expect(docs.setup.captureCharFrame()).toContain("Write a comment...");
+    expect(docs.setup.captureCharFrame()).toContain("Write a comment…");
 
     // 1. Escape closes reply composer, keeping active thread open
     let frame = await docs.pressEscape();
-    expect(frame).not.toContain("Write a comment...");
+    expect(frame).not.toContain("Write a comment…");
     expect(frame).toContain("Thread 1/1");
 
     // 2. Escape closes active thread, keeping reader focused (v Select still in footer)
@@ -424,11 +424,11 @@ describe("page thread panel and Docs tree open-thread counts", () => {
 
     // Open reply composer on DocScreen
     await docs.press("r");
-    expect(docs.setup.captureCharFrame()).toContain("Write a comment...");
+    expect(docs.setup.captureCharFrame()).toContain("Write a comment…");
 
     // 1. Escape closes composer, does NOT close thread or pop DocScreen
     frame = await docs.pressEscape();
-    expect(frame).not.toContain("Write a comment...");
+    expect(frame).not.toContain("Write a comment…");
     expect(frame).toContain("Thread 1/1");
     expect(loaded.app.getState().screens.map((s) => s.kind)).toEqual(["docs", "doc"]);
 
@@ -747,7 +747,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     await tab();
     let frame = await press("]");
     expect(frame).toContain("Thread 1/1");
-    expect(frame).not.toContain("Detached");
+    expect(frame).not.toContain("Text removed");
 
     const etag = loaded.app.getState().project?.bodies.get(pageId)?.etag ?? "";
     await step(setup, () => loaded.app.actions.savePageBody(pageId, "Keep this part.", etag));
@@ -756,7 +756,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
       () =>
         loaded.app.getState().project?.pageThreads.get(pageId)?.[0]?.anchors[0]?.detached === true,
     );
-    expect(frame).toContain("Detached");
+    expect(frame).toContain("Text removed");
     expect(frame).toContain('"Drop this"');
   });
 

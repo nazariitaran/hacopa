@@ -173,8 +173,8 @@ describe("plan trace", () => {
 
   test("the text version marks the origin, what it needs and what it unblocks", () => {
     const text = planText(graph, traceOf(graph, 2));
-    expect(text).toContain("»○ #2 Item b");
-    expect(text).toContain("↑✓ #1 Item a");
+    expect(text).toContain("»▷ #2 Item b");
+    expect(text).toContain("↑● #1 Item a");
     expect(text).toContain("↓⊘ #4 Item d");
     expect(text).toContain(" ◐ #3 Item c");
   });
@@ -291,7 +291,7 @@ describe("lanes", () => {
     }
     const text = planText(graph);
     expect(text.split("\n")[0]).toBe("step 1");
-    expect(text).toContain("\n○ #1 Ticket 1");
+    expect(text).toContain("\n▷ #1 Ticket 1");
   });
 
   test("by assignee: one lane per assignee ignoring case, sorted, with no assignee last", () => {
@@ -309,7 +309,7 @@ describe("lanes", () => {
       [2, 2],
     ]);
     expect(cellGeometry(graph, "normal").labelW).toBeGreaterThan(0);
-    expect(planText(graph)).toContain("\nno assignee  ○ #2");
+    expect(planText(graph)).toContain("\nno assignee  ▷ #2");
   });
 
   test("an assignee's name never takes the no-assignee lane", () => {

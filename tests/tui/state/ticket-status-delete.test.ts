@@ -21,7 +21,7 @@ describe("changeTicketStatus", () => {
     expect(changed).toEqual(await getTicket(handle, id));
     expect(app.getState().project?.tickets).toEqual(await listTickets(handle));
     expect(app.getState().ticketsPage.selected).toBe(id);
-    expect(app.getState().notice).toBe(`ticket ${id} is now in Done`);
+    expect(app.getState().notice).toBe(`#${id} moved to Done`);
   });
 
   test("the status the ticket is in writes nothing and selects it", async () => {
@@ -75,7 +75,7 @@ describe("changeTicketStatus", () => {
     ]);
     expect(deleted?.deleted.id).toBe(id);
     expect(changed).toBeUndefined();
-    expect(app.getState().notice).toBe(`ticket ${id} deleted`);
+    expect(app.getState().notice).toBe(`#${id} deleted`);
   });
 
   test("a ticket changed elsewhere keeps its status and is read again, with a notice", async () => {
@@ -89,7 +89,7 @@ describe("changeTicketStatus", () => {
     expect(held).toEqual(elsewhere);
     expect(held?.status).toBe("To do");
     expect(app.getState().notice).toBe(
-      `ticket ${id} changed elsewhere, so its status was not changed; it now shows as saved`,
+      `#${id} changed elsewhere, so its status was not changed; it now shows as saved`,
     );
     expect(app.getState().noticeKind).toBe("error");
     const logged = logLines(loaded.logText()).filter((line) => line.event === "tui.error");
@@ -123,7 +123,7 @@ describe("deleteTicket", () => {
     const tickets = app.getState().project?.tickets ?? [];
     expect(tickets).toEqual(await listTickets(handle));
     expect(tickets.map((ticket) => ticket.dependsOn)).toEqual([[], [other], []]);
-    expect(app.getState().notice).toBe(`ticket ${target} deleted; 2 tickets lost a dependency`);
+    expect(app.getState().notice).toBe(`#${target} deleted; 2 tickets lost a dependency`);
     expect(app.getState().ticketsPage.selected).toBe(other);
   });
 
@@ -131,10 +131,10 @@ describe("deleteTicket", () => {
     const { app, ids } = await ticketsProject(spread(3, ["To do"]));
     const [first = -1, second = -1] = ids;
     await app.actions.deleteTicket(first);
-    expect(app.getState().notice).toBe(`ticket ${first} deleted`);
+    expect(app.getState().notice).toBe(`#${first} deleted`);
     await app.actions.createTicket({ title: "Needs it", dependsOn: [second] });
     await app.actions.deleteTicket(second);
-    expect(app.getState().notice).toBe(`ticket ${second} deleted; 1 ticket lost a dependency`);
+    expect(app.getState().notice).toBe(`#${second} deleted; 1 ticket lost a dependency`);
   });
 
   test("closes every detail of the ticket, with its own notice, and leaves the others", async () => {
@@ -150,7 +150,7 @@ describe("deleteTicket", () => {
       ["tickets", undefined],
       ["ticket", first],
     ]);
-    expect(app.getState().notice).toBe(`ticket ${second} deleted`);
+    expect(app.getState().notice).toBe(`#${second} deleted`);
   });
 
   test("another detail's ticket deleted elsewhere closes too, and the notice stays the delete's", async () => {
@@ -162,7 +162,7 @@ describe("deleteTicket", () => {
     await deleteTicket(handle, second);
     await app.actions.deleteTicket(first);
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
-    expect(app.getState().notice).toBe(`ticket ${first} deleted`);
+    expect(app.getState().notice).toBe(`#${first} deleted`);
   });
 
   test("a ticket that is gone already fails with the service's message", async () => {

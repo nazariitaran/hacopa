@@ -463,7 +463,7 @@ function CommentComposer(props: {
       <TextArea
         value={draft}
         onChange={onDraftChange}
-        placeholder="Write a comment..."
+        placeholder="Write a comment…"
         height={height}
         focused={focused}
         onFocusRequest={() => latest.current.onFocusRequest?.()}

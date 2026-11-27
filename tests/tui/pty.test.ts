@@ -569,7 +569,7 @@ describe("the plan view", () => {
       expect(rows[0]).toMatch(/^┌─hacopa─+┐$/);
       expect(rows[29]).toMatch(/^└─+┘$/);
       expect(after).toContain("▌ Root");
-      expect(after).toContain("▌ ✓ #1 · done");
+      expect(after).toContain("▌ ● #1 · done");
       expect(after).toContain("▌ ⊘ #4 · blocked");
     },
     TIMEOUT,

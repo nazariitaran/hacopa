@@ -81,7 +81,7 @@ describe("change status", () => {
     expect(boardCursor(page.setup)).toBe(id);
     expect(selectedId(page.app)).toBe(id);
     expect((await cliTicket(page, id)).status).toBe("In progress");
-    expect(frame).toContain(`ticket ${id} is now in In progress`);
+    expect(frame).toContain(`#${id} moved to In progress`);
   });
 
   test("on the table sorted by status: the row moves with its new status, the cursor on it, and the CLI agrees", async () => {
@@ -195,7 +195,7 @@ describe("delete", () => {
     expect(await cliRankOrder(page)).toEqual([2, 3, 4]);
     expect((await cliTicket(page, 2)).dependsOn).toEqual([]);
     expect((await cliTicket(page, 4)).dependsOn).toEqual([3]);
-    expect(frame).toContain("ticket 1 deleted; 2 tickets lost a dependency");
+    expect(frame).toContain("#1 deleted; 2 tickets lost a dependency");
     expect(frame).not.toContain("Fix the login");
     expect(selectedId(app)).toBe(2);
   });
@@ -296,7 +296,7 @@ describe("delete", () => {
     expect(await pressDelete()).toContain("Delete #1 Fix the login?");
     const frame = await confirmDelete();
     expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 4]);
-    expect(frame).toContain("ticket 1 deleted; 2 tickets lost a dependency");
+    expect(frame).toContain("#1 deleted; 2 tickets lost a dependency");
     expect(frame).not.toContain("was deleted");
     expect((await cliTicket(page, 4)).dependsOn).toEqual([3]);
   });

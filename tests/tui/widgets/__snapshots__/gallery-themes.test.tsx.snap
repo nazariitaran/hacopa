@@ -7048,8 +7048,8 @@ exports[`the gallery's layout blocks page in the dark theme, every colour a toke
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -7325,8 +7325,8 @@ exports[`the gallery's layout blocks page in the light theme, every colour a tok
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -7602,8 +7602,8 @@ exports[`the gallery's layout blocks page in the catppuccin-latte theme, every c
      focus|planUnblocks|syntaxKeyword on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -7879,8 +7879,8 @@ exports[`the gallery's layout blocks page in the catppuccin-mocha theme, every c
      focus|planUnblocks|syntaxKeyword on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -8156,8 +8156,8 @@ exports[`the gallery's layout blocks page in the github-dark theme, every colour
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -8433,8 +8433,8 @@ exports[`the gallery's layout blocks page in the github-light theme, every colou
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -8701,8 +8701,8 @@ exports[`the gallery's layout blocks page in the high-contrast-dark theme, every
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -8978,8 +8978,8 @@ exports[`the gallery's layout blocks page in the high-contrast-light theme, ever
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -9255,8 +9255,8 @@ exports[`the gallery's layout blocks page in the monokai theme, every colour a t
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -9546,8 +9546,8 @@ exports[`the gallery's ticket blocks page in the dark theme, every colour a toke
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -9837,8 +9837,8 @@ exports[`the gallery's ticket blocks page in the light theme, every colour a tok
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -10128,8 +10128,8 @@ exports[`the gallery's ticket blocks page in the catppuccin-latte theme, every c
      focus|planUnblocks|syntaxKeyword on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -10419,8 +10419,8 @@ exports[`the gallery's ticket blocks page in the catppuccin-mocha theme, every c
      focus|planUnblocks|syntaxKeyword on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -10710,8 +10710,8 @@ exports[`the gallery's ticket blocks page in the github-dark theme, every colour
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -11001,8 +11001,8 @@ exports[`the gallery's ticket blocks page in the github-light theme, every colou
      focus|planUnblocks on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -11286,8 +11286,8 @@ exports[`the gallery's ticket blocks page in the high-contrast-dark theme, every
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -11577,8 +11577,8 @@ exports[`the gallery's ticket blocks page in the high-contrast-light theme, ever
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxKeyword|syntaxOperator on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;
 
@@ -11868,7 +11868,7 @@ exports[`the gallery's ticket blocks page in the monokai theme, every colour a t
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "│"
 44 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
      focus|planUnblocks|syntaxEscape|syntaxNumber on background: "└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
-45 ↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                      
-     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings                     "
+45 ↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings       
+     mutedText|statusBacklog|syntaxComment on background: "↑↓ Move  tab Next  ⇧tab Previous  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings      "
      on background: " ""
 `;

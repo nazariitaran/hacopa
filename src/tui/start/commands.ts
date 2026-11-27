@@ -19,6 +19,7 @@ export const START_COMMANDS: readonly CommandSpec[] = [
     id: "start.next-part",
     title: "Next part",
     layer: START_LAYER,
+    footer: { title: "Next" },
     keys: ["tab"],
     run(context) {
       const page = START_PAGES.nearest(context.renderer);

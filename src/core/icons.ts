@@ -28,6 +28,7 @@ export const ICON_NAMES = [
   "openTab",
   "milestone",
   "blocked",
+  "ready",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -63,6 +64,7 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   openTab: ["nf-cod-circle_filled", ""],
   milestone: ["nf-cod-milestone", ""],
   blocked: ["nf-cod-circle_slash", ""],
+  ready: ["nf-cod-play", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -99,6 +101,7 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     openTab: "◆",
     milestone: "⚑",
     blocked: "⊘",
+    ready: "▷",
   },
   "nerd-font": nerdFont(1),
 };
@@ -110,9 +113,10 @@ export const STATUS_ICONS: { readonly [K in StatusCategory]: IconName } = {
   complete: "statusComplete",
 };
 
+/** Done and in progress share the status icons; `check` and the unstarted circle mean one thing. */
 export const READINESS_ICONS: { readonly [K in Readiness]: IconName } = {
-  done: "check",
+  done: "statusComplete",
   "in-progress": "statusStarted",
-  ready: "statusUnstarted",
+  ready: "ready",
   blocked: "blocked",
 };

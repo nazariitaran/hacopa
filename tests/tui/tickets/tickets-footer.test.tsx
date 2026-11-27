@@ -18,16 +18,16 @@ afterEach(closeHandles);
 
 const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   board: {
-    80: "↑↓←→ Move  n New  e Edit  s Status  del Delete  enter Open  ? Help  q Quit",
-    120: "↑↓←→ Move  n New  e Edit  s Status  del Delete  enter Open  [] View  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
+    80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  del Delete  ? Help  q Quit",
+    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  del Delete  [] View  1 Board  2 Table  3 Backlog  ? Help  q Quit",
   },
   backlog: {
-    80: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  enter Open  ? Help  q Quit",
-    120: "↑↓ Move  ⇧↑↓ Reorder  n New  e Edit  s Status  enter Open  del Delete  ? Help  ctrl+k Commands  q Quit  , Settings",
+    80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  ? Help  q Quit",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
   },
   table: {
-    80: "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete  ? Help",
-    120: "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete  enter Open  [] View  ? Help  ctrl+k Commands  q Quit",
+    80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  ? Help  q Quit",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  ? Help  q Quit",
   },
 };
 
@@ -50,11 +50,37 @@ describe("the Tickets page's footer", () => {
     }
   }
 
+  test("orders the same hints the same way on the board, the backlog and the Milestones page", async () => {
+    const loaded = await ticketsProject(spread(4, ["To do", "Backlog"]), [], ["Alpha", "Beta"]);
+    const { setup } = await mountTickets(mount, loaded, { width: 120 });
+    const footers = [footerOf(setup.captureCharFrame())];
+    footers.push(footerOf(await step(setup, () => loaded.app.actions.showTicketsView("backlog"))));
+    footers.push(footerOf(await step(setup, () => loaded.app.actions.showPage("milestones"))));
+    for (const footer of footers) {
+      expect(footer.indexOf("enter Open")).toBeGreaterThanOrEqual(0);
+      expect(footer.indexOf("enter Open")).toBeLessThan(footer.indexOf("n New"));
+      expect(footer.indexOf("n New")).toBeLessThan(footer.indexOf("e Edit"));
+    }
+  });
+
+  test("shows no Quit hint over a form or a dialog", async () => {
+    const loaded = await ticketsProject(spread(2, ["To do"]));
+    const { setup, press, pressEscape } = await mountTickets(mount, loaded, { width: 120 });
+    expect(footerOf(setup.captureCharFrame())).toContain("q Quit");
+    await press("n");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    expect(footerOf(setup.captureCharFrame())).not.toContain("Quit");
+    expect(footerOf(await pressEscape())).toContain("q Quit");
+    await press("DELETE");
+    expect(loaded.app.getState().screens.at(-1)?.kind).toBe("dialog");
+    expect(footerOf(setup.captureCharFrame())).not.toContain("Quit");
+  });
+
   test("shows a command only while it can act: no edit, status or delete on an empty board", async () => {
     const loaded = await ticketsProject([]);
     const { setup } = await mountTickets(mount, loaded, { width: 80 });
     expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  [] View  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
+      "↑↓←→ Move  n New  [] View  1 Board  2 Table  3 Backlog  ? Help  q Quit",
     );
   });
 
@@ -65,20 +91,22 @@ describe("the Tickets page's footer", () => {
       width: 120,
     });
     expect(footerOf(setup.captureCharFrame())).not.toContain("Reverse");
-    expect(footerOf(await press("o"))).toStartWith("↑↓ Move  / Filter  o Sort  ⇧o Reverse  n New");
+    expect(footerOf(await press("o"))).toStartWith(
+      "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  ⇧o Reverse  del Delete",
+    );
     await press("/");
     await press("x");
     // The filter shows no row, so the table has nothing to move over.
     expect(footerOf(setup.captureCharFrame())).toStartWith(
-      "ctrl+c Copy  ctrl+x Cut  ctrl+v Paste  esc Leave filter",
+      "esc Leave filter  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste",
     );
     await press("BACKSPACE");
     expect(footerOf(setup.captureCharFrame())).toStartWith(
-      "↑↓ Move  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste  esc Leave filter",
+      "↑↓ Move  esc Leave filter  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste",
     );
     await press("x");
     expect(footerOf(await pressEscape())).toStartWith(
-      "/ Filter  esc Clear filter  o Sort  ⇧o Reverse  n New",
+      "n New  / Filter  o Sort  ⇧o Reverse  esc Clear filter",
     );
   });
 
@@ -121,9 +149,11 @@ describe("the Tickets page's footer", () => {
     await press("/");
     for (const letter of "zzz") await press(letter);
     const empty = footerOf(await pressEscape());
-    expect(empty).toStartWith("/ Filter  esc Clear filter  o Sort  n New  [] View  ? Help");
+    expect(empty).toStartWith(
+      "n New  / Filter  o Sort  esc Clear filter  [] View  1 Board  2 Table  3 Backlog  ? Help",
+    );
     expect(footerOf(await pressEscape())).toStartWith(
-      "↑↓ Move  / Filter  o Sort  n New  e Edit  s Status  del Delete",
+      "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete",
     );
   });
 

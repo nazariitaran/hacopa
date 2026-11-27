@@ -256,7 +256,7 @@ describe("closing the picker", () => {
   test("a click on the field opens the picker", async () => {
     const loaded = await ticketsProject(NAMED);
     const form = await formOn(loaded, 1);
-    await form.click("none");
+    await form.click("None", rowIn(form.setup.captureCharFrame(), "Depends on"));
     await until(form.setup, () => topKind(loaded) === "dialog");
     expect(pickerOf(form.setup.captureCharFrame()).rows).toHaveLength(3);
   });
@@ -265,11 +265,9 @@ describe("closing the picker", () => {
     const loaded = await ticketsProject(NAMED);
     const form = await formOn(loaded, 1);
     const frame = form.setup.captureCharFrame();
+    const row = rowIn(frame, "Depends on") + 1;
     await step(form.setup, () =>
-      form.setup.mockMouse.doubleClick(
-        columnOf(lineWith(frame, "none"), "none"),
-        rowIn(frame, "none"),
-      ),
+      form.setup.mockMouse.doubleClick(columnOf(lines(frame)[row] ?? "", "None"), row),
     );
     await until(form.setup, () => topKind(loaded) === "dialog");
     await step(form.setup);
@@ -319,7 +317,7 @@ describe("a picked ticket deleted elsewhere", () => {
     expect(rowOf(frame, 3)).toBeUndefined();
     const back = await form.enter();
     const all = lines(back);
-    expect(all[all.findIndex((line) => line.includes("Depends on")) + 1]).toContain("none");
+    expect(all[all.findIndex((line) => line.includes("Depends on")) + 1]).toContain("None");
   });
 });
 
@@ -335,7 +333,7 @@ describe("the service's check on save", () => {
     await form.enter();
     await runElsewhere(loaded, ["ticket", "update", "2", "--add-dep", "1"]);
     await form.save();
-    const message = "ticket 1 cannot depend on ticket 2: it would make the cycle #1 → #2 → #1";
+    const message = "#1 cannot depend on #2: it would make the cycle #1 → #2 → #1";
     const frame = await until(form.setup, () => form.setup.captureCharFrame().includes(message));
     expect(topKind(loaded)).toBe("ticket-form");
     const all = lines(frame);
@@ -358,7 +356,7 @@ describe("the service's check on save", () => {
     await runElsewhere(loaded, ["ticket", "delete", "3"]);
     await form.save();
     const frame = await until(form.setup, () =>
-      form.setup.captureCharFrame().includes("cannot depend on ticket 3: it does not exist"),
+      form.setup.captureCharFrame().includes("cannot depend on #3: it does not exist"),
     );
     expect(topKind(loaded)).toBe("ticket-form");
     expect(frame).toContain("#3 Test the store");

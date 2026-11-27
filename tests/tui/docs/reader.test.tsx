@@ -103,17 +103,20 @@ describe("the reader on the Docs page", () => {
     const loaded = await docsProject({ pages: [{ name: "A stops", body }] });
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     const footer = () => footerOf(setup.captureCharFrame());
-    expect(footer()).toContain("tab Switch");
+    expect(footer()).toContain("tab Next");
+    expect(footer()).toContain("enter Open");
+    expect(footer()).not.toContain("enter Toggle");
     await tab();
     expect(footer()).toContain("tab Next");
-    expect(footer()).toContain("enter Act");
+    expect(footer()).toContain("enter Toggle");
     await tab();
     // On the last stop, tab goes back to the tree.
-    expect(footer()).toContain("tab Switch");
-    expect(footer()).toContain("enter Act");
+    expect(footer()).toContain("tab Next");
+    expect(footer()).toContain("enter Toggle");
     await tab();
-    expect(footer()).not.toContain("enter Act");
-    expect(footer()).toContain("tab Switch");
+    expect(footer()).not.toContain("enter Toggle");
+    expect(footer()).toContain("enter Open");
+    expect(footer()).toContain("tab Next");
   });
 
   test("a block view reads the app's data, and a task item is a stop that ticks the page", async () => {
@@ -322,7 +325,7 @@ describe("ticking a task on the Docs page", () => {
   /** The app over the page, with the reader's focus on the second task of the Checks tab. */
   async function onSecondTask() {
     const loaded = await docsProject({ pages: [{ name: "Release", body: CHECKS }] });
-    const mounted = await mountDocs(mount, loaded);
+    const mounted = await mountDocs(mount, loaded, { width: 160 });
     const { tab, arrow } = mounted;
     await tab();
     expect(footerOf(mounted.setup.captureCharFrame())).toContain("Switch tab");

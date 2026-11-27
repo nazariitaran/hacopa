@@ -111,8 +111,14 @@ function caretCommand(
 
 export const READER_COMMANDS: readonly CommandSpec[] = [
   walkCommand("reader.next-stop", "Next stop", ["tab"], 1, { title: "Next", order: 1 }),
-  walkCommand("reader.previous-stop", "Previous stop", ["shift+tab"], -1, "hide"),
-  stopCommand("reader.act", "Act on the stop", ["return"], "act", { title: "Act", order: 2 }),
+  walkCommand("reader.previous-stop", "Previous stop", ["shift+tab"], -1, {
+    title: "Previous",
+    order: 1,
+  }),
+  stopCommand("reader.act", "Open or toggle", ["return"], "act", {
+    title: (context) => (readerOf(context)?.canAct("toggle") === true ? "Toggle" : "Open"),
+    order: 2,
+  }),
   {
     id: "reader.select",
     title: "Select text",

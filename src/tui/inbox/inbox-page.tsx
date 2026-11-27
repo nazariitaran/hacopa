@@ -3,6 +3,7 @@ import { useTerminalDimensions } from "@opentui/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isThreadDetached, type PageThread, threadQuote } from "../../core/comment.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
+import { TEXT_REMOVED } from "../docs/thread-panel.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppState } from "../state/app-state.ts";
@@ -26,7 +27,6 @@ const EMPTY = {
   all: "No threads",
 } as const;
 
-const DETACHED = "Detached";
 const UPDATED_WIDTH = 10;
 /** Minimum inbox width to include the anchor quote alongside the latest comment. */
 const QUOTE_MIN_WIDTH = 100;
@@ -63,7 +63,7 @@ function repliesOf(thread: PageThread): number {
 
 function quoteTextOf(thread: PageThread): string {
   const quote = threadQuote(thread.anchors);
-  return isThreadDetached(thread) ? `${DETACHED} ${quote}` : quote;
+  return isThreadDetached(thread) ? `${TEXT_REMOVED} ${quote}` : quote;
 }
 
 /**

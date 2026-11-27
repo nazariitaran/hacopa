@@ -72,12 +72,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     title: "Open ticket",
     layer: TICKETS_LAYER,
     keys: ["return"],
-    footer: {
-      title: "Open",
-      // The backlog's reorder hint leaves no room for both Open and Delete at 80 columns, so Open
-      // comes before Delete there.
-      order: (context) => (context.app()?.getState().ticketsPage.view === "backlog" ? 3.5 : 5),
-    },
+    footer: { title: "Open" },
     available(context) {
       const app = context.app();
       return app !== undefined && shownTicket(app) !== undefined;

@@ -87,12 +87,12 @@ function describeMilestones(
   const names = milestones
     .filter((milestone) => picked.has(milestone.id))
     .map((milestone) => milestone.name);
-  return names.length === 0 ? "none" : names.join(", ");
+  return names.length === 0 ? "None" : names.join(", ");
 }
 
 /** The picked tickets as `#2 Fix the login, #3 Add tests`; an id the state lacks is unknown. */
 function describeTickets(ids: readonly number[], tickets: readonly TicketRecord[]): string {
-  if (ids.length === 0) return "none";
+  if (ids.length === 0) return "None";
   return ids
     .map((id) => {
       const ticket = tickets.find((each) => each.id === id);

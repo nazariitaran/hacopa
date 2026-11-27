@@ -126,7 +126,7 @@ describe("opening the settings", () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app, { renderer: { width: 140, height: 40 } });
     expect(footerOf(settings.frame)).toStartWith(
-      "← Previous tab  → Next tab  tab Next part  ⇧tab Previous part  esc Back",
+      "esc Back  tab Next  ⇧tab Previous  ←→ Switch tab",
     );
   });
 });
@@ -188,7 +188,7 @@ describe("the user tab", () => {
 
     await settings.tab();
     frame = await settings.enter();
-    for (const family of ["this platform's", "mac", "pc"]) {
+    for (const family of ["Automatic", "mac", "pc"]) {
       expect(optionRow(frame, family)).toBeGreaterThan(0);
     }
     await step(settings.setup, () => settings.setup.mockMouse.click(4, optionRow(frame, "pc")));
@@ -311,6 +311,17 @@ describe("the user tab", () => {
     expect(lines(settings.frame).join("").replace(/[│ ]/g, "")).toContain(path.replace(/ /g, ""));
   });
 
+  test("shows the keys as the footer does: enter, esc and ctrl+r, never return or mod+r", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app, { renderer: { width: 100, height: 60 } });
+    expect(lineWith(settings.frame, "app.refresh")).toMatch(/Refresh\s+app\.refresh\s+ctrl\+r\s/);
+    expect(lineWith(settings.frame, "button.press")).toMatch(/button\.press\s+enter, space\s/);
+    expect(lineWith(settings.frame, "dialog.cancel")).toMatch(/dialog\.cancel\s+esc\s/);
+    expect(lineWith(settings.frame, "dialog.previous")).toMatch(/dialog\.previous\s+⇧tab, ←\s/);
+    expect(settings.frame).not.toContain("return");
+    expect(settings.frame).not.toContain("mod+r");
+  });
+
   test("tab walks the tab row, the form and the bindings, and wraps; shift+tab walks back", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
@@ -346,7 +357,7 @@ describe("the project tab", () => {
     await projectField(settings, 2);
     await settings.enter();
     const offered = await optionsOfOpenSelect(settings);
-    expect(offered).toEqual(["none", ...THEME_NAMES]);
+    expect(offered).toEqual(["None", ...THEME_NAMES]);
   });
 
   test("a startup page chosen here is what `hacopa settings get` prints", async () => {

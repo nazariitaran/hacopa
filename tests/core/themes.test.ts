@@ -370,6 +370,7 @@ describe("icon sets", () => {
       "nf-cod-circle_filled": 0xea71,
       "nf-cod-milestone": 0xeb20,
       "nf-cod-circle_slash": 0xeabd,
+      "nf-cod-play": 0xeb2c,
     };
     for (const name of ICON_NAMES) {
       const glyph = NERD_FONT_GLYPHS[name];

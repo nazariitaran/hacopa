@@ -186,7 +186,7 @@ describe("the form", () => {
 });
 
 describe("the detail", () => {
-  test("has a Milestone row after Status, with the name or none", async () => {
+  test("has a Milestone row after Status, with the name or None", async () => {
     const loaded = await project();
     const { app } = loaded;
     const mounted = await mountTickets(mount, loaded, { view: "table" });
@@ -198,7 +198,7 @@ describe("the detail", () => {
     await mounted.pressEscape();
     await step(mounted.setup, () => app.actions.selectTicket(loaded.ids[1] ?? -1));
     const none = await mounted.enter();
-    expect(lineWith(none, "Milestone ")).toMatch(/Milestone +none/);
+    expect(lineWith(none, "Milestone ")).toMatch(/Milestone +None/);
   });
 });
 

@@ -89,8 +89,8 @@ function viewChange(
 
 function removeQuestion(plan: PlanRecord, card: number, title: string): string {
   const name = cut(oneLine(plan.name), BODY_WIDTH - Bun.stringWidth("From plan :"));
-  const ticket = cut(`#${card} ${oneLine(title)}`, BODY_WIDTH - Bun.stringWidth("Take  out?"));
-  return `Take ${ticket} out?\n\nFrom plan ${name}: the ticket stays as it is.`;
+  const ticket = cut(`#${card} ${oneLine(title)}`, BODY_WIDTH - Bun.stringWidth("Remove ?"));
+  return `Remove ${ticket}?\n\nFrom plan ${name}: the ticket stays as it is.`;
 }
 
 async function removeWithConfirm(shown: ShownPlan & { readonly card: number }): Promise<void> {
@@ -101,9 +101,9 @@ async function removeWithConfirm(shown: ShownPlan & { readonly card: number }): 
   }
   const title = graph.tickets.get(card)?.title ?? "";
   const sure = await confirm(app, {
-    title: "Take out of plan",
+    title: "Remove from plan",
     body: removeQuestion(plan, card, title),
-    confirmLabel: "Take out",
+    confirmLabel: "Remove",
   });
   if (!sure) return;
   const next = cardAfter(graph, card);
@@ -159,10 +159,10 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
   },
   {
     id: "plan.take-out",
-    title: "Take ticket out of plan",
+    title: "Remove ticket from plan",
     layer: PLAN_LAYER,
     keys: ["x"],
-    footer: { title: "Take out", order: 2 },
+    footer: { title: "Remove", order: 2 },
     // An outside card is drawn for a dependency; the plan's filters do not hold it.
     available: (context) => {
       const shown = withCard(context);

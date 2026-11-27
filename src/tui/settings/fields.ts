@@ -27,7 +27,7 @@ const THEME_OPTIONS: readonly SelectOption[] = THEME_NAMES.map((name) => ({
 }));
 
 /** The project theme's "none" clears the override, so the user's theme applies. */
-export const NO_THEME: SelectOption = { value: "", label: "none" };
+export const NO_THEME: SelectOption = { value: "", label: "None" };
 
 const ICON_OPTIONS = options<IconSet>({ unicode: "Unicode", "nerd-font": "Nerd Font" });
 const LOG_LEVEL_OPTIONS = options<LogLevel>({
@@ -37,7 +37,7 @@ const LOG_LEVEL_OPTIONS = options<LogLevel>({
   debug: "debug",
 });
 const EDITING_KEY_OPTIONS = options<EditingKeys>({
-  platform: "this platform's",
+  platform: "Automatic",
   mac: "mac",
   pc: "pc",
 });
@@ -120,13 +120,16 @@ export function projectFields(project: ProjectState, actions: AppActions): Setti
 export interface BindingRow {
   readonly id: string;
   readonly title: string;
-  /** As `keyBindings` in `settings.json` takes them. */
+  /** As the footer and help show them. */
   readonly keys: readonly string[];
 }
 
-/** Every command with its current keys, by id. */
-export function bindingRows(registry: CommandRegistry): BindingRow[] {
+/** Every command with its current keys, shown by `format`, by id. */
+export function bindingRows(
+  registry: CommandRegistry,
+  format: (keys: readonly string[]) => readonly string[],
+): BindingRow[] {
   return registry.commands
-    .map((spec) => ({ id: spec.id, title: spec.title, keys: registry.keysOf(spec.id) }))
+    .map((spec) => ({ id: spec.id, title: spec.title, keys: format(registry.keysOf(spec.id)) }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
