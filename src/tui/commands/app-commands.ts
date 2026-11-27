@@ -1,4 +1,4 @@
-import type { CliRenderer } from "@opentui/core";
+import type { CliRenderer, KeyEvent } from "@opentui/core";
 import { DOCS_COMMANDS } from "../docs/commands.ts";
 import { DOC_EDITOR_COMMANDS } from "../docs/editor-commands.ts";
 import { PAGE_THREAD_COMMANDS } from "../docs/thread-commands.ts";
@@ -10,8 +10,10 @@ import { PLAN_VIEW_COMMANDS } from "../plans/plan-commands.ts";
 import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
+import { confirm } from "../shell/dialogs.tsx";
+import { holdsUnsavedWork } from "../shell/unsaved-work.ts";
 import { START_COMMANDS } from "../start/commands.ts";
-import type { PlainScreenKind } from "../state/app-state.ts";
+import type { AppStore, PlainScreenKind } from "../state/app-state.ts";
 import { BACKLOG_COMMANDS } from "../tickets/backlog-commands.ts";
 import { BOARD_COMMANDS } from "../tickets/board-commands.ts";
 import { TICKETS_COMMANDS } from "../tickets/commands.ts";
@@ -20,7 +22,7 @@ import { TICKET_DETAIL_COMMANDS } from "../tickets/detail-commands.ts";
 import { TICKET_FORM_COMMANDS } from "../tickets/form-commands.ts";
 import { TICKET_TABLE_COMMANDS } from "../tickets/table-commands.ts";
 import { TICKET_ACTION_COMMANDS } from "../tickets/ticket-actions.ts";
-import { WIDGET_COMMANDS } from "../widgets/commands.ts";
+import { DIALOGS, FORMS, WIDGET_COMMANDS } from "../widgets/commands.ts";
 import { BLOCK_COMMANDS } from "../widgets/markdown/block-commands.ts";
 import { READER_COMMANDS } from "../widgets/markdown/commands.ts";
 import type { CommandContext, CommandSpec } from "./registry.ts";
@@ -51,6 +53,58 @@ function showPage(kind: PlainScreenKind): CommandSpec["run"] {
   };
 }
 
+/** The apps whose quit question is on screen, so a second `ctrl+c` quits. */
+const askingToQuit = new WeakSet<AppStore>();
+
+async function confirmQuit(app: AppStore): Promise<boolean> {
+  askingToQuit.add(app);
+  try {
+    return await confirm(app, {
+      title: "Quit hacopa?",
+      body: "Changes that are not saved will be lost.",
+      confirmLabel: "Quit",
+      cancelLabel: "Keep editing",
+    });
+  } finally {
+    askingToQuit.delete(app);
+  }
+}
+
+function isInterrupt(key: KeyEvent | undefined): boolean {
+  return key?.ctrl === true && key.name === "c";
+}
+
+/**
+ * Quits, asking first while a form or an editor holds unsaved work. In a dialog or a form only
+ * `ctrl+c` of the keys quits, so a `q` meant for the dialog never ends the app; `ctrl+c` in the quit
+ * question quits at once.
+ */
+function quit(context: CommandContext, key: KeyEvent | undefined): void {
+  const app = context.app();
+  if (app === undefined) {
+    context.quit();
+    return;
+  }
+  const interrupt = isInterrupt(key);
+  if (askingToQuit.has(app)) {
+    if (interrupt) context.quit();
+    return;
+  }
+  const inDialogOrForm =
+    app.getState().screens.at(-1)?.kind === "dialog" ||
+    DIALOGS.nearest(context.renderer) !== undefined ||
+    FORMS.nearest(context.renderer) !== undefined;
+  // The palette runs a command with no key: choosing Quit there is meant.
+  if (inDialogOrForm && key !== undefined && !interrupt) return;
+  if (!holdsUnsavedWork(app)) {
+    context.quit();
+    return;
+  }
+  confirmQuit(app).then((yes) => {
+    if (yes) context.quit();
+  }, app.actions.showError);
+}
+
 /** Every command of the app; a later one adds its entry here. */
 export const APP_COMMANDS: readonly CommandSpec[] = [
   {
@@ -59,7 +113,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     layer: "global",
     keys: ["q", "ctrl+c"],
     footer: { order: 3 },
-    run: (context) => context.quit(),
+    run: quit,
   },
   {
     id: "app.refresh",

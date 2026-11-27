@@ -9,6 +9,7 @@ import type { PageSummary } from "../../core/page.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { confirm } from "../shell/dialogs.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, PageBody, ProjectState } from "../state/app-state.ts";
 import { problemsOf } from "../state/doc-editor.ts";
 import { useDescriptionData } from "../tickets/description-data.ts";
@@ -115,6 +116,7 @@ export function PageView(
     draftNow.current = next;
     setDraft(next);
   }, []);
+  useUnsavedWork(() => draftNow.current.trim() !== "");
 
   // Once the page's threads have loaded, drop an active thread id that no longer exists.
   const activeIndex =
@@ -277,9 +279,10 @@ export function PageView(
     if (deleted !== undefined) {
       setActiveThreadId(null);
       setComposer(null);
+      updateDraft("");
       setSubFocus("reader");
     }
-  }, [app, page.id, activeNow, setActiveThreadId, setSubFocus]);
+  }, [app, page.id, activeNow, setActiveThreadId, setSubFocus, updateDraft]);
 
   const handleToggleResolved = useCallback(async () => {
     if (togglingRef.current) return;

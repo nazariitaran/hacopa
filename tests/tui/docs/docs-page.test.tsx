@@ -8,7 +8,7 @@ import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
 import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
-import { lines, lineWith } from "../widgets/helpers.tsx";
+import { focusConfirm, focusedButton, lines, lineWith } from "../widgets/helpers.tsx";
 import {
   cliDocs,
   docsProject,
@@ -332,6 +332,7 @@ describe("the tree's commands", () => {
     const { press, enter, arrow, setup } = await mountDocs(mount, loaded);
     await press("DELETE");
     expect(setup.captureCharFrame()).toContain('Delete page "Inner"?');
+    await focusConfirm(setup);
     await enter();
     const gone = await until(setup, () => app.getState().project?.pages.length === 2);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
@@ -343,6 +344,7 @@ describe("the tree's commands", () => {
     const asked = await press("DELETE");
     expect(asked).toContain('Delete folder "Guides"?');
     expect(asked).toContain("The 1 folder and 1 page in it are deleted");
+    await focusConfirm(setup);
     await enter();
     const after = await until(setup, () => app.getState().project?.folders.length === 1);
     expect(after).toContain('folder "Guides" deleted with 1 folder and 1 page');
@@ -362,7 +364,7 @@ describe("the tree's commands", () => {
     await pressEscape();
     await arrow("up");
     await press("DELETE");
-    await step(setup, () => setup.mockInput.pressTab());
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     await step(setup, () => app.actions.refresh());

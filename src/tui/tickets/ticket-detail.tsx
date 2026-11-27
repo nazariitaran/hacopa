@@ -11,6 +11,7 @@ import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import { problemsOf } from "../state/doc-editor.ts";
 import { rankPositions } from "../state/tickets.ts";
@@ -99,6 +100,7 @@ function Detail(props: {
     draftNow.current = next;
     setDraft(next);
   }, []);
+  useUnsavedWork(() => draftNow.current.trim() !== "");
   // Where focus lands in the description when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
   const data = useDescriptionData(app, project);

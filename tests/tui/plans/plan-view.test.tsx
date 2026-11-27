@@ -16,7 +16,7 @@ import {
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
-import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, focusConfirm, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -401,7 +401,7 @@ describe("taking a ticket out", () => {
     expect(page.screens()).toEqual(["plans", "plan", "dialog"]);
     expect(asked).toContain("Take out of plan");
     expect(asked).toContain("Take #3 Lower out?");
-    expect(focusedButton(page.setup)).toBe("[ Take out ]");
+    expect(await focusConfirm(page.setup)).toBe("[ Take out ]");
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.etag !== before?.etag);
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -429,6 +429,7 @@ describe("taking a ticket out", () => {
     await page.arrow("right");
     expect(selected(loaded)).toBe(4);
     await page.press("x");
+    await focusConfirm(page.setup);
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.exclude.tickets.length === 1);
     expect(storedPlan(loaded)).toMatchObject({
@@ -457,6 +458,7 @@ describe("taking a ticket out", () => {
     await page.arrow("right");
     await page.press("x");
     await runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]);
+    await focusConfirm(page.setup);
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.name === "Renamed");
     expect(loaded.app.getState().notice).toBe(
@@ -484,6 +486,7 @@ describe("taking a ticket out", () => {
     await page.press("x");
     // The plan's lists do not name #4, so the delete leaves its etag as the view drew it.
     await runElsewhere(loaded, ["ticket", "delete", "4"]);
+    await focusConfirm(page.setup);
     await page.enter();
     const frame = await page.wait(
       () => !loaded.app.getState().project?.tickets.some((ticket) => ticket.id === 4),

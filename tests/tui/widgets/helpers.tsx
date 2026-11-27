@@ -1,3 +1,4 @@
+import { expect } from "bun:test";
 import { type CapturedFrame, rgbToHex } from "@opentui/core";
 import type { ReactNode } from "react";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
@@ -5,7 +6,7 @@ import { footerHints } from "../../../src/tui/commands/footer.tsx";
 import type { AppKeymap } from "../../../src/tui/commands/keymap.ts";
 import type { Look } from "../../../src/tui/theme.tsx";
 import { WithCommands } from "../commands/harness.tsx";
-import { DARK_LOOK, type Mounted, withLook } from "../render.ts";
+import { DARK_LOOK, type Mounted, step, withLook } from "../render.ts";
 
 /** The node with a look and the app's commands, the widgets' keys among them. */
 export function inKit(node: ReactNode, look: Look = DARK_LOOK): ReactNode {
@@ -83,6 +84,19 @@ export function focusedButton(setup: Mounted): string {
   const line = lines(setup.captureCharFrame())[focused.y] ?? "";
   const from = [...line].slice(focused.x).join("");
   return from.slice(0, from.indexOf("]") + 1);
+}
+
+/**
+ * Moves a confirm dialog's focus from its cancel button, where it opens, to the confirm button
+ * before it, and returns that button.
+ */
+export async function focusConfirm(setup: Mounted, cancelLabel = "Cancel"): Promise<string> {
+  const cancel = `[ ${cancelLabel} ]`;
+  expect(focusedButton(setup)).toBe(cancel);
+  await step(setup, () => setup.mockInput.pressArrow("left"));
+  const confirm = focusedButton(setup);
+  expect(confirm).not.toBe(cancel);
+  return confirm;
 }
 
 /** The footer's hints, top layer first, each as its key and title. */

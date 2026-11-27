@@ -382,7 +382,7 @@ describe("commands", () => {
     const loaded = await chain();
     const { press, pressEscape } = await openDetail(loaded, 3, 40);
     for (const key of ["DELETE", "BACKSPACE"] as const) {
-      expect(await press(key)).toContain("Delete ticket 3,");
+      expect(await press(key)).toContain("Delete #3 ");
       expect(topKind(loaded)).toBe("dialog");
       await pressEscape();
       expect(topTicket(loaded)).toBe(3);

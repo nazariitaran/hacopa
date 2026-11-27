@@ -21,6 +21,7 @@ import { cliJson, until } from "../tickets/helpers.tsx";
 import {
   cellColours,
   columnOf,
+  focusConfirm,
   lines,
   lineWith,
   rowOf,
@@ -243,6 +244,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     // Confirm deletion
     await press("DELETE");
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("dialog");
+    await focusConfirm(setup);
     await enter();
     frame = await until(
       setup,

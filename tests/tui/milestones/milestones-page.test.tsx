@@ -15,6 +15,7 @@ import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../t
 import {
   cellColours,
   columnOf,
+  focusConfirm,
   focusedButton,
   lines,
   lineWith,
@@ -494,6 +495,7 @@ describe("deleting", () => {
     expect(lines(frame)[body + 3]).toContain(`#${one} One`);
     expect(lines(frame)[body + 4]).toContain(`#${two} Two`);
     expect(lines(frame)[body + 5]).toContain(`#${five} Five`);
+    expect(await focusConfirm(page.setup)).toBe("[ Delete ]");
     await page.enter();
     frame = await page.wait(() => page.screens().length === 1 && names(loaded).length === 2);
     expect(names(loaded)).toEqual(["Beta", "Gamma"]);

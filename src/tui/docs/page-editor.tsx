@@ -4,6 +4,7 @@ import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, PageBody } from "../state/app-state.ts";
 import {
   editorText,
@@ -15,7 +16,7 @@ import {
 import { pageOf } from "../state/docs.ts";
 import { useColours } from "../theme.tsx";
 import { Line } from "../widgets/text.tsx";
-import { TextEditor } from "../widgets/text-editor.tsx";
+import { TextEditor, type TextEditorHandle } from "../widgets/text-editor.tsx";
 
 const CONFLICT_BUTTONS = [
   { key: "overwrite", label: "Overwrite" },
@@ -83,6 +84,11 @@ function PageEditor(props: {
 
   const close = () => app.actions.closeScreen(screenId);
   const unchanged = (text: string) => text === editorText(record.current.body);
+  const editor = useRef<TextEditorHandle | null>(null);
+  useUnsavedWork(() => {
+    const text = editor.current?.text();
+    return text !== undefined && !unchanged(text);
+  });
 
   const reload = (fresh: PageBody, name: string) => {
     record.current = fresh;
@@ -154,6 +160,7 @@ function PageEditor(props: {
         title={name}
         onSave={submit}
         onClose={cancel}
+        handle={editor}
         focused={isTop}
         active={active}
       />

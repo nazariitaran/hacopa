@@ -7,7 +7,7 @@ import { settle } from "../editing/fields.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
-import { focusedButton, lineWith } from "../widgets/helpers.tsx";
+import { focusConfirm, focusedButton, lineWith } from "../widgets/helpers.tsx";
 import { type DocsSpec, docsProject, mountDocs, pageNamed } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -461,7 +461,6 @@ describe("escape", () => {
     const frame = await editor.pressEscape();
     expect(topKind(loaded)).toBe("dialog");
     expect(frame).toContain("Discard the changes?");
-    await editor.arrow("right");
     expect(focusedButton(editor.setup)).toBe("[ Keep editing ]");
     await editor.enter();
     expect(topKind(loaded)).toBe("doc-editor");
@@ -469,7 +468,7 @@ describe("escape", () => {
     expect(editor.text()).toBe("Draft more Old");
 
     await editor.pressEscape();
-    expect(focusedButton(editor.setup)).toBe("[ Discard ]");
+    expect(await focusConfirm(editor.setup, "Keep editing")).toBe("[ Discard ]");
     await editor.enter();
     expect(topKind(loaded)).toBe("docs");
     expect(await shown(loaded, "Setup")).toEqual(before);

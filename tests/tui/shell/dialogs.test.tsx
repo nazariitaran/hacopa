@@ -21,7 +21,7 @@ import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { columnOf, focusedButton, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, focusConfirm, focusedButton, lineWith, rowOf } from "../widgets/helpers.tsx";
 import { Dialog as SmallOverlay } from "./screens.tsx";
 
 const mount = mountPerTest();
@@ -130,7 +130,7 @@ describe("a dialog over a page", () => {
     const { setup, app, list } = await mountPage();
     const { answer } = await opened(setup, () => confirm(app, { title: "Delete ticket 3?" }));
     await step(setup);
-    expect(focusedButton(setup)).toBe("[ OK ]");
+    expect(await focusConfirm(setup)).toBe("[ OK ]");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toBe(true);
     const frame = await step(setup);
@@ -141,13 +141,12 @@ describe("a dialog over a page", () => {
     expect(cursors).toEqual(["ticket 2"]);
   });
 
-  test("the cancel button answers false", async () => {
+  test("a confirm opens on its cancel button, which answers false", async () => {
     const { setup, app } = await mountPage();
     const { answer } = await opened(setup, () =>
       confirm(app, { title: "Delete ticket 3?", confirmLabel: "Delete" }),
     );
     await step(setup);
-    await step(setup, () => setup.mockInput.pressTab());
     expect(focusedButton(setup)).toBe("[ Cancel ]");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toBe(false);
@@ -240,9 +239,9 @@ describe("a dialog over a page", () => {
     const { setup, app, list } = await mountPage();
     const { answer: lower } = await opened(setup, () => confirm(app, { title: "Lower" }));
     await step(setup);
-    await step(setup, () => setup.mockInput.pressTab());
     const { answer: upper } = await opened(setup, () => confirm(app, { title: "Upper" }));
     await step(setup);
+    await focusConfirm(setup);
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await upper).toBe(true);
     await step(setup);
@@ -280,6 +279,7 @@ describe("a dialog over a page", () => {
     const before = count.listeners;
     const { answer } = await opened(setup, () => confirm(app, { title: "Delete?" }));
     expect(count.listeners).toBeGreaterThan(before);
+    await focusConfirm(setup);
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toBe(true);
     await step(setup);

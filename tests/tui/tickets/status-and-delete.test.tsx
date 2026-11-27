@@ -4,7 +4,14 @@ import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { BACKLOG_EMPTY } from "../../../src/tui/tickets/backlog-view.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
-import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import {
+  columnOf,
+  focusConfirm,
+  focusedButton,
+  lines,
+  lineWith,
+  rowOf,
+} from "../widgets/helpers.tsx";
 import {
   boardCursor,
   cliJson,
@@ -55,9 +62,9 @@ async function ticketsPage(
   };
   const pressDelete = (key: "DELETE" | "BACKSPACE" = "DELETE") =>
     step(setup, () => setup.mockInput.pressKey(key));
-  /** The delete dialog's own `Delete` button, focused as it opens. */
+  /** Moves the delete dialog's focus from Cancel, where it opens, to its own `Delete` button, and presses it. */
   const confirmDelete = written(async () => {
-    expect(focusedButton(setup)).toBe("[ Delete ]");
+    expect(await focusConfirm(setup)).toBe("[ Delete ]");
     await page.enter();
   });
   return { ...loaded, ...page, held, changeStatus, pressDelete, confirmDelete };
@@ -178,8 +185,8 @@ describe("delete", () => {
     const { ids, pressDelete, confirmDelete, app } = page;
     expect(ids).toEqual([1, 2, 3, 4]);
     const dialog = await pressDelete();
-    expect(dialog).toContain("Delete ticket 1, Fix the login?");
-    expect(dialog).toContain("These tickets depend on it:");
+    expect(dialog).toContain("Delete #1 Fix the login?");
+    expect(dialog).toContain("2 tickets depend on it and lose the");
     expect(dialog).toContain("#2 Ship the release");
     expect(dialog).toContain("#4 Write the notes");
     expect(dialog).not.toContain("#3 Unrelated");
@@ -193,6 +200,15 @@ describe("delete", () => {
     expect(selectedId(app)).toBe(2);
   });
 
+  test("a long title wraps in the question, whole, up to its question mark", async () => {
+    const title = `Comment anchoring ${"across many blocks ".repeat(4)}ends here`;
+    const page = await ticketsPage([{ title, status: "To do" }], { view: "table" });
+    const dialog = await page.pressDelete();
+    expect(dialog).toContain("Delete #1 Comment anchoring");
+    expect(dialog).toContain("ends here?");
+    expect(dialog).not.toContain("…?");
+  });
+
   test("cancelling the dialog leaves the database file as it was", async () => {
     const page = await ticketsPage(WITH_DEPENDENTS);
     const path = page.fixture.databasePath;
@@ -200,7 +216,6 @@ describe("delete", () => {
     await page.pressDelete();
     await page.pressEscape();
     await page.pressDelete();
-    await step(page.setup, () => page.setup.mockInput.pressTab());
     expect(focusedButton(page.setup)).toBe("[ Cancel ]");
     await page.enter();
     await step(page.setup, () => page.app.actions.refresh());
@@ -260,10 +275,10 @@ describe("delete", () => {
       const page = await ticketsPage(spread(4, ["Backlog", "To do"]), { view });
       const { pressDelete, confirmDelete, app } = page;
       const [first, second] = FIRST_TWO[view];
-      expect(await pressDelete()).toContain(`Delete ticket ${first},`);
+      expect(await pressDelete()).toContain(`Delete #${first} `);
       await confirmDelete();
       expect(selectedId(app)).toBe(second);
-      expect(await pressDelete("BACKSPACE")).toContain(`Delete ticket ${second},`);
+      expect(await pressDelete("BACKSPACE")).toContain(`Delete #${second} `);
       await confirmDelete();
       const left = [1, 2, 3, 4].filter((id) => id !== first && id !== second);
       expect(rankOrder(app)).toEqual(left);
@@ -278,7 +293,7 @@ describe("delete", () => {
     await step(setup, () => app.actions.pushTicket(4));
     await step(setup, () => app.actions.pushTicket(1));
     expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 1, 4, 1]);
-    expect(await pressDelete()).toContain("Delete ticket 1, Fix the login?");
+    expect(await pressDelete()).toContain("Delete #1 Fix the login?");
     const frame = await confirmDelete();
     expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 4]);
     expect(frame).toContain("ticket 1 deleted; 2 tickets lost a dependency");

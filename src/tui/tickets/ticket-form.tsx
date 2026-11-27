@@ -7,6 +7,7 @@ import { checkTitle, type TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore } from "../state/app-state.ts";
 import {
   idsOf,
@@ -20,7 +21,7 @@ import {
   ticketFields,
 } from "../state/ticket-form.ts";
 import { useColours } from "../theme.tsx";
-import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
+import { Form, type FormField, type FormValues, formChanged } from "../widgets/form.tsx";
 import { Line } from "../widgets/text.tsx";
 import { pickDependencies } from "./dependency-picker.tsx";
 
@@ -172,9 +173,11 @@ function TicketForm(props: {
   const [values, setValues] = useState<FormValues>(() =>
     valuesOf(ticketFields(props.opened, statuses)),
   );
+  const [openedValues, setOpenedValues] = useState(values);
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  useUnsavedWork(() => formChanged(shape, openedValues, values));
 
   const close = () => app.actions.closeScreen(screenId);
 
@@ -187,7 +190,9 @@ function TicketForm(props: {
 
   const reload = (fresh: TicketRecord) => {
     setLoaded(fresh);
-    setValues(valuesOf(ticketFields(fresh, app.getState().project?.statuses ?? statuses)));
+    const reloaded = valuesOf(ticketFields(fresh, app.getState().project?.statuses ?? statuses));
+    setValues(reloaded);
+    setOpenedValues(reloaded);
     setMessages({});
     setGeneration((was) => was + 1);
   };

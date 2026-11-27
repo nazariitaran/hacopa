@@ -9,7 +9,7 @@ import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { focusConfirm, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -290,7 +290,7 @@ describe("each action, and `hacopa status list` agrees", () => {
     await cursorTo(statuses, loaded, "Done");
     const frame = await statuses.press("DELETE");
     expect(frame).toContain("No ticket is in it.");
-    expect(focusedButton(statuses.setup)).toBe("[ Remove ]");
+    expect(await focusConfirm(statuses.setup)).toBe("[ Remove ]");
     await statuses.enter();
     await statuses.until(() => !statusNames(loaded).includes("Done"));
     expect(loaded.app.getState().notice).toBe("Done removed");

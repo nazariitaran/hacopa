@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCommandRegistry } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppState, AppStore } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
@@ -104,6 +105,8 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const draftsNow = useRef<Readonly<Record<string, string>>>({});
   const [drafts, setShownDrafts] = useState(draftsNow.current);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  // A draft that stays after its field is left is one its save refused.
+  useUnsavedWork(() => Object.keys(draftsNow.current).length > 0);
 
   const { project, user } = state;
   const parts = partsOf(tab, project !== null);

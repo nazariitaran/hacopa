@@ -6,7 +6,7 @@ import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { settle } from "../editing/fields.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
-import { focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { focusConfirm, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   cliJson,
   mountTickets,
@@ -500,7 +500,6 @@ describe("escape", () => {
     const frame = await form.pressEscape();
     expect(topKind(loaded)).toBe("dialog");
     expect(frame).toContain("Discard the changes?");
-    await form.arrow("right");
     expect(focusedButton(form.setup)).toBe("[ Keep editing ]");
     await form.enter();
     expect(topKind(loaded)).toBe("ticket-form");
@@ -508,7 +507,7 @@ describe("escape", () => {
     expect(focusedText(form)).toBe("Draft more");
 
     await form.pressEscape();
-    expect(focusedButton(form.setup)).toBe("[ Discard ]");
+    expect(await focusConfirm(form.setup, "Keep editing")).toBe("[ Discard ]");
     await form.enter();
     expect(topKind(loaded)).toBe("tickets");
     expect(await listed(loaded)).toHaveLength(1);

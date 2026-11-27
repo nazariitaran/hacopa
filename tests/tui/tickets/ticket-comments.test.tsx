@@ -13,6 +13,7 @@ import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import {
   cellColours,
   columnOf,
+  focusConfirm,
   lines,
   lineWith,
   rowOf,
@@ -229,7 +230,7 @@ describe("ticket comments in Ticket Detail", () => {
 
     // While Description is focused, delete asks to delete the ticket, not a comment
     let frame = await press("DELETE");
-    expect(frame).toContain("Delete ticket 1,");
+    expect(frame).toContain("Delete #1 ");
     await pressEscape();
     expect(topTicket(loaded)).toBe(1);
 
@@ -248,6 +249,7 @@ describe("ticket comments in Ticket Detail", () => {
     // Confirm deletion of first comment
     await press("DELETE");
     expect(topKind(loaded)).toBe("dialog");
+    await focusConfirm(setup);
     await enter();
     frame = await until(
       setup,
@@ -259,6 +261,7 @@ describe("ticket comments in Ticket Detail", () => {
 
     // Delete last remaining comment -> returns to empty state
     await press("DELETE");
+    await focusConfirm(setup);
     await enter();
     frame = await until(
       setup,

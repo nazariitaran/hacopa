@@ -45,22 +45,21 @@ export async function changeStatus(app: AppStore, id: number): Promise<void> {
   if (chosen !== undefined) await app.actions.changeTicketStatus(id, chosen);
 }
 
-/** What the delete dialog says: the ticket, then the tickets that depend on it. */
+/**
+ * What the delete dialog says: the ticket, its whole title wrapping, then how many tickets lose the
+ * dependency on it and which.
+ */
 export function deleteQuestion(ticket: TicketRecord, tickets: readonly TicketRecord[]): string {
-  const title = oneLine(ticket.title);
-  const room = BODY_WIDTH - Bun.stringWidth(`Delete ticket ${ticket.id}, ?`);
-  const question = `Delete ticket ${ticket.id}, ${cut(title, room)}?`;
+  const question = `Delete #${ticket.id} ${oneLine(ticket.title)}?`;
   const dependents = tickets.filter((each) => each.dependsOn.includes(ticket.id));
   if (dependents.length === 0) return question;
   const shown = dependents.slice(0, DEPENDENTS_SHOWN).map(ticketLine);
   const more = dependents.length - shown.length;
-  return [
-    question,
-    "",
-    dependents.length === 1 ? "This ticket depends on it:" : "These tickets depend on it:",
-    ...shown,
-    ...(more > 0 ? [`and ${more} more`] : []),
-  ].join("\n");
+  const lose =
+    dependents.length === 1
+      ? "1 ticket depends on it and loses the dependency:"
+      : `${dependents.length} tickets depend on it and lose the dependency:`;
+  return [question, "", lose, ...shown, ...(more > 0 ? [`and ${more} more`] : [])].join("\n");
 }
 
 /** Asks to delete the ticket, naming the tickets that depend on it, and deletes it on yes. */

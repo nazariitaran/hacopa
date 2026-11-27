@@ -8,6 +8,7 @@ import type { TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore } from "../state/app-state.ts";
 import {
   isEmptyPlanChange,
@@ -21,7 +22,7 @@ import { idsOf, idsText } from "../state/ticket-form.ts";
 import { useColours } from "../theme.tsx";
 import { pickDependencies } from "../tickets/dependency-picker.tsx";
 import { useLatest } from "../widgets/controls.ts";
-import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
+import { Form, type FormField, type FormValues, formChanged } from "../widgets/form.tsx";
 import { Line } from "../widgets/text.tsx";
 import { pickMilestones } from "./milestone-picker.tsx";
 import { LANE_LABELS } from "./plans-page.tsx";
@@ -185,9 +186,11 @@ function PlanForm(props: {
     valuesOf(planFields(props.opened, milestones)),
   );
   const latestValues = useLatest(values);
+  const [openedValues, setOpenedValues] = useState(values);
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  useUnsavedWork(() => formChanged(shape, openedValues, values));
 
   const shape = useMemo(() => {
     const canOpen = () => !busy.current && app.getState().screens.at(-1)?.id === screenId;
@@ -248,7 +251,9 @@ function PlanForm(props: {
 
   const reload = (fresh: PlanRecord) => {
     setLoaded(fresh);
-    setValues(valuesOf(planFields(fresh, heldMilestones())));
+    const reloaded = valuesOf(planFields(fresh, heldMilestones()));
+    setValues(reloaded);
+    setOpenedValues(reloaded);
     setMessages({});
     setGeneration((was) => was + 1);
   };

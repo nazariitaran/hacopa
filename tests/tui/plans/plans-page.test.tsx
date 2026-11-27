@@ -9,6 +9,7 @@ import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../t
 import {
   cellColours,
   columnOf,
+  focusConfirm,
   focusedButton,
   lines,
   lineWith,
@@ -367,7 +368,7 @@ describe("a new plan", () => {
     await page.type("Release");
     const frame = await page.pressEscape();
     expect(frame).toContain("Discard the changes?");
-    expect(focusedButton(page.setup)).toBe("[ Discard ]");
+    expect(await focusConfirm(page.setup, "Keep editing")).toBe("[ Discard ]");
     await page.enter();
     await page.closed();
     expect(plans(loaded)).toHaveLength(2);
@@ -684,6 +685,7 @@ describe("deleting", () => {
     expect(frame).toContain("Delete plan");
     const body = rowOf(frame, "Delete Everything?");
     expect(lines(frame)[body + 2]).toContain("Its tickets stay as they are.");
+    expect(await focusConfirm(page.setup)).toBe("[ Delete ]");
     await page.enter();
     frame = await page.wait(() => page.screens().length === 1 && plans(loaded).length === 1);
     expect(plans(loaded).map((each) => each.name)).toEqual(["Launch"]);
@@ -710,6 +712,7 @@ describe("deleting", () => {
     const page = await mountPlans(loaded);
     await runElsewhere(loaded, ["plan", "delete", "Everything"]);
     await page.press("DELETE");
+    await focusConfirm(page.setup);
     await page.enter();
     await page.wait(() => loaded.app.getState().notice === 'plan "Everything" was deleted');
     expect(plans(loaded).map((each) => each.name)).toEqual(["Launch"]);

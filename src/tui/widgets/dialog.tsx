@@ -166,7 +166,10 @@ export interface ConfirmDialogProps {
   readonly active?: ReactiveMatcher;
 }
 
-/** A question with a confirm and a cancel button, the confirm button focused. */
+/**
+ * A question with a confirm and a cancel button, the cancel button focused: every confirm in the app
+ * guards a delete, a discard or a quit, so a stray `enter` keeps things as they are.
+ */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const { confirmLabel = "OK", cancelLabel = "Cancel", onAnswer } = props;
   return (
@@ -177,6 +180,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         { key: "confirm", label: confirmLabel },
         { key: "cancel", label: cancelLabel },
       ]}
+      initialButton="cancel"
       onButton={(key) => onAnswer(key === "confirm")}
       onCancel={() => onAnswer(false)}
     />
@@ -255,6 +259,8 @@ export interface FormDialogProps {
   readonly onSubmit: (values: FormValues) => void;
   /** `escape`, or the cancel button. */
   readonly onCancel: () => void;
+  /** The values after each edit. */
+  readonly onChange?: (values: FormValues) => void;
   readonly focused?: boolean;
   readonly active?: ReactiveMatcher;
   readonly width?: number;
@@ -272,13 +278,20 @@ export function FormDialog(props: FormDialogProps) {
     width = DIALOG_WIDTH,
   } = props;
   const [values, setValues] = useState(props.values);
+  // Two keys between frames must each build on the one before.
+  const valuesNow = useRef(values);
   return (
     <DialogFrame title={props.title} focused={focused} width={width}>
       {props.body === undefined ? null : <Text>{props.body}</Text>}
       <Form
         fields={props.fields}
         values={values}
-        onChange={(key, value) => setValues((was) => ({ ...was, [key]: value }))}
+        onChange={(key, value) => {
+          const next = { ...valuesNow.current, [key]: value };
+          valuesNow.current = next;
+          setValues(next);
+          props.onChange?.(next);
+        }}
         onSubmit={(submitted) => props.onSubmit(submitted)}
         onCancel={() => props.onCancel()}
         submitLabel={submitLabel}

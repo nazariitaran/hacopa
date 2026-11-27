@@ -5,6 +5,7 @@ import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
 import {
   ChoiceDialog,
+  ConfirmDialog,
   Dialog,
   FormDialog,
   type FormDialogProps,
@@ -47,6 +48,43 @@ async function mountDialog(initialButton?: string) {
   };
   return { setup, seen, pressEscape };
 }
+
+describe("a confirm dialog", () => {
+  async function mountConfirm() {
+    const answers: boolean[] = [];
+    const setup = await mount(
+      inKit(
+        <ConfirmDialog
+          title="Delete it?"
+          confirmLabel="Delete"
+          onAnswer={(a) => answers.push(a)}
+        />,
+      ),
+      { width: 60, height: 14 },
+    );
+    await step(setup);
+    return { setup, answers };
+  }
+
+  test("opens on its cancel button, so enter keeps things as they are", async () => {
+    const { setup, answers } = await mountConfirm();
+    expect(lineWith(setup.captureCharFrame(), "Delete ]")).toContain("[ Delete ] [ Cancel ]");
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(answers).toEqual([false]);
+  });
+
+  test("shift+tab and the left arrow move to the confirm button, which enter presses", async () => {
+    const { setup, answers } = await mountConfirm();
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    expect(focusedButton(setup)).toBe("[ Delete ]");
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(answers).toEqual([true]);
+  });
+});
 
 describe("a dialog", () => {
   test("draws a title, a body and its buttons in a box, centred", async () => {

@@ -11,9 +11,10 @@ import {
   FormDialog,
   type FormDialogProps,
 } from "../widgets/dialog.tsx";
-import type { FormValues } from "../widgets/form.tsx";
+import { type FormValues, formChanged } from "../widgets/form.tsx";
 import { useAppStore } from "./app-slot.tsx";
 import { useScreen } from "./screen-place.tsx";
+import { useUnsavedWork } from "./unsaved-work.ts";
 
 export type ConfirmSpec = Pick<
   ConfirmDialogProps,
@@ -284,8 +285,13 @@ function FormScreen(props: {
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const busy = useRef(false);
+  const typed = useRef(spec.values);
+  const openedNow = useRef(spec.values);
+  useUnsavedWork(() => formChanged(spec.fields, openedNow.current, typed.current));
   const form: AskedForm = {
     reload(values) {
+      openedNow.current = values;
+      typed.current = values;
       setOpened(values);
       setMessages({});
       setGeneration((was) => was + 1);
@@ -312,6 +318,9 @@ function FormScreen(props: {
       {...spec}
       values={opened}
       messages={messages}
+      onChange={(values) => {
+        typed.current = values;
+      }}
       onSubmit={(values) => void submit(values)}
       onCancel={() => {
         if (!busy.current) props.answer(undefined);

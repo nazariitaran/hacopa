@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type Ref, useImperativeHandle, useMemo } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useTextField } from "../editing/field.tsx";
 import { useColours } from "../theme.tsx";
@@ -16,6 +16,12 @@ export interface TextEditorProps extends FocusProps {
   readonly onSave: (text: string) => void;
   /** `escape`, given the text as it stands. */
   readonly onClose: (text: string) => void;
+  /** Reads the text as it stands, for a caller that needs it between a save and a close. */
+  readonly handle?: Ref<TextEditorHandle>;
+}
+
+export interface TextEditorHandle {
+  text(): string | undefined;
 }
 
 /**
@@ -42,6 +48,9 @@ export function TextEditor(props: TextEditorProps) {
     [field.ref, latest],
   );
   useControl(TEXT_EDITORS, field.ref, control);
+  useImperativeHandle(props.handle, () => ({ text: () => field.ref.current?.plainText }), [
+    field.ref,
+  ]);
   useCommandLayer(TEXT_EDITOR_LAYER, {
     target: field.ref,
     ...(active === undefined ? {} : { active }),

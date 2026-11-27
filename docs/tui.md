@@ -48,7 +48,12 @@ the keys; this file holds the mechanics behind them.
 - `mod+<letter>` is also bound to `ctrl+<letter>` (`registerModBindings`), since without the Kitty
   keyboard protocol `cmd+r` arrives as a plain `r`.
 - `ctrl+c` copies while there is a selection (`selection.copy`, which returns `false` when empty)
-  and quits otherwise; in a focused field it never quits.
+  and quits otherwise; in a focused field it never quits. In a dialog or a form, `ctrl+c` is the
+  only key that quits; the palette's Quit still does.
+- Quit asks first while any component on the stack that calls `useUnsavedWork()`
+  (`src/tui/shell/unsaved-work.ts`) holds work, and `ctrl+c` in that question quits. A new form,
+  editor or composer that holds typed text calls it, or quit loses the text without asking.
+- `ConfirmDialog` opens on its cancel button: every confirm guards a delete, a discard or a quit.
 - The keymap is the registry: `keymap.getCommandEntries()` lists the commands with their bindings,
   and help, the footer and the palette read it; none has a list of its own.
 - Rebinding: `keyBindings` in `settings.json` replaces a command's default keys. A key string must

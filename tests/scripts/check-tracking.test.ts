@@ -63,11 +63,12 @@ describe("check-tracking", () => {
 
   test("reads each milestone's name from the plan's headings", async () => {
     const milestones = parseMilestones(await Bun.file(PLAN).text());
-    expect([...milestones.keys()]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([...milestones.keys()]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(milestones.get(0)).toBe("Milestone 0: groundwork");
-    expect(milestones.get(8)).toBe("Milestone 8: integration and release");
+    expect(milestones.get(8)).toBe("Milestone 8: polish and fixes");
+    expect(milestones.get(9)).toBe("Milestone 9: integration and release");
     expect(milestoneOf("M1-13", milestones)).toBe("Milestone 1: core, storage and CLI");
-    expect(() => milestoneOf("M9-1", milestones)).toThrow("no heading for milestone 9");
+    expect(() => milestoneOf("M10-1", milestones)).toThrow("no heading for milestone 10");
     const twice = "## 5. Milestone 7: plans\n\n### Milestone 7: plans\n\n### Milestone 7: graphs\n";
     expect(() => parseMilestones(twice)).toThrow(
       'both "Milestone 7: plans" and "Milestone 7: graphs"',
@@ -101,7 +102,7 @@ describe("check-tracking", () => {
     const extra = await call(place, "ticket", "create", "--title", "Unplanned work");
     await call(place, "milestone", "move", core, "--before", "Milestone 0: groundwork");
     await call(place, "milestone", "date", "Milestone 7: plans", "2027-01-15");
-    await call(place, "milestone", "delete", "Milestone 8: integration and release");
+    await call(place, "milestone", "delete", "Milestone 9: integration and release");
     await call(place, "milestone", "create", "Stretch goals");
     await call(
       place,
@@ -122,9 +123,9 @@ describe("check-tracking", () => {
         `check-tracking: ticket ${id("M2-3")} "M2-3 Task" has the milestone tags m2`,
         `check-tracking: ticket ${parked.id} "Parked idea" has the milestone tags M5`,
         "check-tracking: M3-8: no ticket",
-        "check-tracking: the plan's milestones are in the order 1, 0, 2, 3, 4, 5, 6, 7 by number",
+        "check-tracking: the plan's milestones are in the order 1, 0, 2, 3, 4, 5, 6, 7, 8 by number",
         `check-tracking: milestone "Milestone 7: plans" has the date 2027-01-15; the plan's have none`,
-        `check-tracking: no milestone "Milestone 8: integration and release"`,
+        `check-tracking: no milestone "Milestone 9: integration and release"`,
         `check-tracking: milestone "Stretch goals" is no milestone of the plan`,
       ].sort(),
     );

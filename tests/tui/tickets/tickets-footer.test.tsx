@@ -3,6 +3,7 @@ import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
+import { focusConfirm } from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   mountTickets,
@@ -104,6 +105,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject(spread(1, ["To do"]));
     const { setup, press, enter } = await mountTickets(mount, loaded, { width: 120 });
     await press("DELETE");
+    await focusConfirm(setup);
     await enter();
     const frame = await until(setup, () => loaded.app.getState().project?.tickets.length === 0);
     expect(footerOf(frame)).toStartWith("↑↓←→ Move  n New  [] View");
