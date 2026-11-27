@@ -23,6 +23,7 @@ import {
 } from "../state/plan-view.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { Canvas, type Painter } from "../widgets/canvas.tsx";
+import { lineWidth } from "../widgets/cut.ts";
 import { Line, Span, Text } from "../widgets/text.tsx";
 import { planScreenNow, shownPlan } from "./plan-commands.ts";
 
@@ -133,27 +134,55 @@ export function PlanScreen() {
   const card = shownCard(graph, view);
   const ticket = card === null ? undefined : graph.tickets.get(card);
   const trace = traceShown(graph, view);
-  const about =
+  const head = card === null || ticket === undefined ? "" : `${cardLabel(card)} ${ticket.title}`;
+  const tail =
     card === null || ticket === undefined
       ? ""
       : [
-          `${cardLabel(card)} ${ticket.title}`,
           ...(graph.nodes.get(card)?.outside === true ? ["outside the plan"] : []),
           ...(trace === null
             ? []
             : [`needs ${trace.needs.length}`, `unblocks ${trace.unblocks.length}`]),
         ].join(" · ");
+  const suffix = tail === "" ? "" : ` · ${tail}`;
 
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
-      <box flexDirection="row" flexShrink={0} height={1} paddingLeft={1} paddingRight={1}>
+      <box
+        flexDirection="row"
+        flexShrink={0}
+        height={1}
+        paddingLeft={1}
+        paddingRight={1}
+        overflow="hidden"
+      >
         <Line bold grow fg={colours.accent}>
           {shown.plan.name}
         </Line>
         <Legend />
       </box>
-      <box flexShrink={0} height={1} paddingLeft={1} paddingRight={1}>
-        <Line fg={colours.mutedText}>{about}</Line>
+      <box
+        flexDirection="row"
+        flexShrink={0}
+        height={1}
+        paddingLeft={1}
+        paddingRight={1}
+        overflow="hidden"
+      >
+        {suffix === "" ? (
+          <Line grow fg={colours.mutedText}>
+            {head}
+          </Line>
+        ) : (
+          <>
+            <Line width={lineWidth(head)} shrink fg={colours.mutedText}>
+              {head}
+            </Line>
+            <Line width={lineWidth(suffix)} fg={colours.mutedText}>
+              {suffix}
+            </Line>
+          </>
+        )}
       </box>
       {painter === undefined || graph.layout.nodes.length === 0 ? (
         <box flexGrow={1} paddingLeft={1}>

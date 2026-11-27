@@ -75,7 +75,7 @@ describe("painting", () => {
     const normal = pictureText(paint(graph, { density: "normal" }));
     expect(normal).toContain("Auth service");
     expect(normal).toContain("✓ #11 · @ana · done");
-    expect(normal).toContain("step 1");
+    expect(normal).not.toContain("step 1");
     expect(normal).toContain("▶");
 
     const compact = pictureText(paint(graph, { density: "compact" }));
@@ -116,8 +116,7 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.none), { density: "normal" })),
     ).toMatchInlineSnapshot(`
-      "           step 1                            step 2                            step 3            
-                                                                                                       
+      "                                                                                                 
       ▌ Design the API            ─┬───▶▌ Build the API             ─┬───▶▌ Ship it                    
       ▌ ✓ #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │    ▌ ⊘ #4 · blocked             
                                    │                                 │                                 
@@ -131,23 +130,22 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "normal" })),
     ).toMatchInlineSnapshot(`
-      "                      step 1                            step 2                            step 3            
-                                                                                                                  
-       ana       ▌ Design the API            ─┬───▶▌ Build the API             ─╮                                 
-                 ▌ ✓ #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │                                 
-                                              │                                 │                                 
-                                              │                                 │                                 
-       bo                                     ╰┬──▶▌ Build the UI              ─┼╮                                
-                                               │   ▌ ⊘ #3 · @bo · blocked       ││                                
-                                               │                                ││                                
-                                               │                                ││                                
-       cy        ╎ Vendor SDK                ──╯                                ││                                
-                 ╎ ⊘ #9 · @cy · outside                                         ││                                
-                                                                                ││                                
-                                                                                ││                                
-       no assig…                                                                ╰┴──▶▌ Ship it                    
-                                                                                     ▌ ⊘ #4 · blocked             
-                                                                                                                  "
+      "                                                                                                              
+       ana         ▌ Design the API            ─┬───▶▌ Build the API             ─╮                                 
+                   ▌ ✓ #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │                                 
+                                                │                                 │                                 
+                                                │                                 │                                 
+       bo                                       ╰┬──▶▌ Build the UI              ─┼╮                                
+                                                 │   ▌ ⊘ #3 · @bo · blocked       ││                                
+                                                 │                                ││                                
+                                                 │                                ││                                
+       cy          ╎ Vendor SDK                ──╯                                ││                                
+                   ╎ ⊘ #9 · @cy · outside                                         ││                                
+                                                                                  ││                                
+                                                                                  ││                                
+       no assignee                                                                ╰┴──▶▌ Ship it                    
+                                                                                       ▌ ⊘ #4 · blocked             
+                                                                                                                    "
     `);
   });
 
@@ -155,8 +153,7 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.none), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      "         step 1                       step 2                       step 3          
-      ▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
+      "▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
                                │                            │                            
       ╎ ⊘ #9 Vendor SDK       ─┴──▶▌ ⊘ #3 Build the UI     ─╯                            
                                                                                          "
@@ -167,22 +164,20 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      "                    step 1                       step 2                       step 3          
-       ana       ▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
-                                          │                            │                            
-       bo                                 ╰┬─▶▌ ⊘ #3 Build the UI     ─┼╮                           
-                                           │                           ││                           
-       cy        ╎ ⊘ #9 Vendor SDK       ──╯                           ││                           
-                                                                       ││                           
-       no assig…                                                       ╰┴─▶▌ ⊘ #4 Ship it           
-                                                                                                    "
+      " ana         ▌ ✓ #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
+                                            │                            │                            
+       bo                                   ╰┬─▶▌ ⊘ #3 Build the UI     ─┼╮                           
+                                             │                           ││                           
+       cy          ╎ ⊘ #9 Vendor SDK       ──╯                           ││                           
+                                                                         ││                           
+       no assignee                                                       ╰┴─▶▌ ⊘ #4 Ship it           
+                                                                                                      "
     `);
   });
 
   test("mini, lanes off", () => {
     expect(pictureText(paint(small(LANE_KINDS.none), { density: "mini" }))).toMatchInlineSnapshot(`
-      " 1       2       3   
-      ▌#1 ─┬─▶▌#2 ─┬─▶▌#4  
+      "▌#1 ─┬─▶▌#2 ─┬─▶▌#4  
            │       │       
       ╎#9 ─┴─▶▌#3 ─╯       
                            "
@@ -193,15 +188,14 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "mini" })),
     ).toMatchInlineSnapshot(`
-      "            1        2        3   
-       ana       ▌#1 ─┬──▶▌#2 ─╮        
-                      │        │        
-       bo             ╰┬─▶▌#3 ─┼╮       
-                       │       ││       
-       cy        ╎#9 ──╯       ││       
-                               ││       
-       no assig…               ╰┴─▶▌#4  
-                                        "
+      " ana         ▌#1 ─┬──▶▌#2 ─╮        
+                        │        │        
+       bo               ╰┬─▶▌#3 ─┼╮       
+                         │       ││       
+       cy          ╎#9 ──╯       ││       
+                                 ││       
+       no assignee               ╰┴─▶▌#4  
+                                          "
     `);
   });
 
@@ -212,8 +206,7 @@ describe("frames", () => {
       pictureText(paint(graph, { density, trace, selected: 3 })),
     );
     expect(frames.join("\n\n")).toMatchInlineSnapshot(`
-      "           step 1                            step 2                            step 3            
-                                                                                                       
+      "                                                                                                 
       ▌ Design the API            ━┓───▶▌ Build the API             ─┏━━━▶▌ Ship it                    
       ▌ ✓ #1 · @ana · done         ┃    ▌ ◐ #2 · @ana · in-progress  ┃    ▌ ⊘ #4 · blocked             
                                    ┃                                 ┃                                 
@@ -221,13 +214,11 @@ describe("frames", () => {
       ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked                                         
                                                                                                        
 
-               step 1                       step 2                       step 3          
       ▌ ✓ #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
                                ┃                            ┃                            
       ╎ ⊘ #9 Vendor SDK       ━┻━━▶▌ ⊘ #3 Build the UI     ━┛                            
                                                                                          
 
-       1       2       3   
       ▌#1 ━┓─▶▌#2 ─┏━▶▌#4  
            ┃       ┃       
       ╎#9 ━┻━▶▌#3 ━┛       
@@ -235,7 +226,7 @@ describe("frames", () => {
     `);
   });
 
-  test("a plan wider than the view is cut at its edges, and the header and lane names stay", () => {
+  test("a plan wider than the view is cut at its edges, with cues where it continues and lane names kept", () => {
     const graph = small(LANE_KINDS.assignee);
     const frames = (["normal", "compact", "mini"] as const).map((density) => {
       const whole = cellGeometry(graph, density);
@@ -245,38 +236,80 @@ describe("frames", () => {
       return pictureText(paint(graph, { density, width, height: whole.height - 2, left, top: 2 }));
     });
     expect(frames.join("\n\n")).toMatchInlineSnapshot(`
-      "                    step 2                            
-       ana       ◐ #2 · @ana · in-progress  │               
-                                            │               
-                                            │               
-       bo        Build the UI              ─┼╮              
-                 ⊘ #3 · @bo · blocked       ││              
-                                            ││              
-                                            ││              
-       cy                                   ││              
-                                            ││              
-                                            ││              
-                                            ││              
-       no assig…                            ╰┴──▶▌ Ship it  
-                                                 ▌ ⊘ #4 · bl
-                                                            
+      " ana         « #2 · @ana · in-progress  │             »
+                                              │              
+                                              │              
+       bo          «uild the UI              ─┼╮            »
+                     #3 · @bo · blocked       ││             
+                                              ││             
+                                              ││             
+       cy          «                          ││            »
+                                              ││             
+                                              ││             
+                                              ││             
+       no assignee «                          ╰┴──▶▌ Ship it»
+                                                   ▌ ⊘ #4 ·  
+                                                             
 
-                        step 2                       
-       bo        ⊘ #3 Build the UI     ─┼╮           
-                                        ││           
-       cy                               ││           
-                                        ││           
-       no assig…                        ╰┴─▶▌ ⊘ #4 Sh
-                                                     
+       bo          «#3 Build the UI     ─┼╮          »
+                                         ││           
+       cy          «                     ││          »
+                                         ││           
+       no assignee «                     ╰┴─▶▌ ⊘ #4 S»
+                                                      
 
-                       
-       bo        3 ─┼╮ 
-                    ││ 
-       cy           ││ 
-                    ││ 
-       no assig…    ╰┴─
-                       "
+       bo          «─┼╮»
+                     ││ 
+       cy          « ││»
+                     ││ 
+       no assignee « ╰┴»
+                        "
     `);
+  });
+
+  test("sideways overflow cues appear only on the sides where the graph continues, using the icon set", () => {
+    const graph = small(LANE_KINDS.none);
+    const whole = cellGeometry(graph, "normal");
+    const width = 40;
+    const maxLeft = whole.width - width;
+
+    const full = paint(graph, { density: "normal" });
+    expect(pictureText(full)).not.toContain("«");
+    expect(pictureText(full)).not.toContain("»");
+
+    const atLeft = paint(graph, { density: "normal", width, left: 0 });
+    expect(pictureText(atLeft)).not.toContain("«");
+    expect(pictureText(atLeft)).toContain("»");
+    const rightCue = find(atLeft, "»");
+    expect(rightCue.x).toBe(width - 1);
+    expect(pictureCell(atLeft, rightCue.x, rightCue.y)).toMatchObject({
+      char: "»",
+      fg: "accent",
+      attributes: CELL_BOLD,
+    });
+
+    const middle = paint(graph, { density: "normal", width, left: 10 });
+    expect(find(middle, "«").x).toBe(0);
+    expect(find(middle, "»").x).toBe(width - 1);
+
+    const atRight = paint(graph, { density: "normal", width, left: maxLeft });
+    expect(pictureText(atRight)).toContain("«");
+    expect(pictureText(atRight)).not.toContain("»");
+
+    const nerd = ICONS["nerd-font"];
+    const nerdMid = paint(graph, { density: "normal", width, left: 10, icons: nerd });
+    expect(pictureText(nerdMid)).toContain(nerd.moreLeft);
+    expect(pictureText(nerdMid)).toContain(nerd.moreRight);
+
+    // Narrow views: when only 1 column lies past lane labels, right cue wins; with 0, neither draws.
+    const laned = small(LANE_KINDS.assignee);
+    const labelW = cellGeometry(laned, "normal").labelW;
+    const oneCol = pictureText(paint(laned, { density: "normal", width: labelW + 1, left: 5 }));
+    expect(oneCol).toContain("»");
+    expect(oneCol).not.toContain("«");
+    const noRoom = pictureText(paint(laned, { density: "normal", width: labelW, left: 5 }));
+    expect(noRoom).not.toContain("«");
+    expect(noRoom).not.toContain("»");
   });
 });
 

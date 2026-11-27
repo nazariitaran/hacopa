@@ -8,10 +8,7 @@ import {
   type PlanFields,
   planChangeOf,
   planFields,
-  refusedIds,
   refusedPlanField,
-  ticketIdsText,
-  typedTicketIds,
 } from "../../../src/tui/state/plans-page.ts";
 import { runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { closeHandles } from "./helpers.ts";
@@ -35,46 +32,35 @@ const PLAN = {
   etag: "AAAAAA",
 } as PlanRecord;
 
-describe("ticket ids in the form", () => {
-  test("read separated by commas, spaces or both, with or without #, in id order once each", () => {
-    expect(typedTicketIds("12, 4,#7  4")).toEqual([4, 7, 12]);
-    expect(typedTicketIds("  ")).toEqual([]);
-    expect(ticketIdsText([12, 4, 4])).toBe("4, 12");
-  });
-
-  test.each(["x", "1.5", "0", "-3", "#", "12a"])("refuse %p", (text) => {
-    expect(() => typedTicketIds(`1, ${text}`)).toThrow(`"${text}" is not a ticket id`);
-  });
-});
-
 describe("the form's values", () => {
-  test("show a plan's lists, its milestones by id and ignoring case, and blank for neither", () => {
+  test("show a plan's lists, its milestones by id and ignoring case, and empty lists for a new plan", () => {
     const fields = planFields(PLAN, MILESTONES);
     expect(fields).toEqual({
       name: "Launch",
       lanes: "none",
-      milestones: new Map([
-        [7, "include"],
-        [3, ""],
-        [9, "exclude"],
-      ]),
-      include: "4, 12",
-      exclude: "",
+      includeMilestones: [7],
+      excludeMilestones: [9],
+      includeTickets: [4, 12],
+      excludeTickets: [],
     });
-    expect(planFields(undefined, MILESTONES).milestones.get(7)).toBe("");
+    expect(planFields(undefined, MILESTONES)).toEqual({
+      name: "",
+      lanes: "none",
+      includeMilestones: [],
+      excludeMilestones: [],
+      includeTickets: [],
+      excludeTickets: [],
+    });
   });
 
   test("give a new plan its milestones in milestone order", () => {
     const fields: PlanFields = {
       name: "New",
       lanes: "assignee",
-      milestones: new Map([
-        [9, "include"],
-        [7, "include"],
-        [3, "exclude"],
-      ]),
-      include: "2",
-      exclude: "",
+      includeMilestones: [9, 7],
+      excludeMilestones: [3],
+      includeTickets: [2],
+      excludeTickets: [],
     };
     expect(newPlanOf(fields, MILESTONES)).toEqual({
       name: "New",
@@ -87,30 +73,36 @@ describe("the form's values", () => {
   test("change only what differs; the same names in another case are no change", () => {
     const fields = planFields(PLAN, MILESTONES);
     expect(planChangeOf(PLAN, fields, MILESTONES)).toEqual({});
-    expect(planChangeOf(PLAN, { ...fields, lanes: "assignee", exclude: "5" }, MILESTONES)).toEqual({
+    expect(
+      planChangeOf(PLAN, { ...fields, lanes: "assignee", excludeTickets: [5] }, MILESTONES),
+    ).toEqual({
       lanes: "assignee",
       exclude: { tickets: [5] },
     });
-    const milestones = new Map(fields.milestones).set(3, "include");
-    expect(planChangeOf(PLAN, { ...fields, milestones }, MILESTONES)).toEqual({
+    expect(planChangeOf(PLAN, { ...fields, includeMilestones: [7, 3] }, MILESTONES)).toEqual({
       include: { milestones: ["Alpha", "Beta"] },
     });
   });
 
   test("a refusal goes under the field it is about", () => {
-    const fields = { ...planFields(PLAN, MILESTONES), include: "4, 12, 99", exclude: "12" };
+    const fields: PlanFields = {
+      ...planFields(PLAN, MILESTONES),
+      includeTickets: [4, 12, 99],
+      excludeTickets: [12],
+    };
     const refused = (code: string, details: ErrorDetails) =>
       refusedPlanField(new HacopaError(code as "validation", "no", details), fields);
     expect(refused("name-taken", {})).toBe("name");
     expect(refused("validation", { rule: "plan-name" })).toBe("name");
-    expect(refused("validation", { rule: "unknown-ticket", id: 99 })).toBe("include");
-    expect(refused("validation", { rule: "unknown-ticket", id: 98 })).toBe("exclude");
+    expect(refused("validation", { rule: "unknown-ticket", id: 99 })).toBe("includeTickets");
+    expect(refused("validation", { rule: "unknown-ticket", id: 98 })).toBe("excludeTickets");
     expect(refused("validation", { rule: "plan-overlap", tickets: [12], milestones: [] })).toBe(
-      "exclude",
+      "excludeTickets",
     );
+    expect(
+      refused("validation", { rule: "plan-overlap", tickets: [], milestones: ["Alpha"] }),
+    ).toBe("excludeMilestones");
     expect(refused("validation", { rule: "unknown-milestone" })).toBeUndefined();
-    expect(refusedIds({ ...fields, exclude: "one" })?.field).toBe("exclude");
-    expect(refusedIds(fields)).toBeUndefined();
   });
 });
 

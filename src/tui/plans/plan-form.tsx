@@ -4,23 +4,26 @@ import type { HacopaError } from "../../core/errors.ts";
 import type { MilestoneRecord } from "../../core/milestone.ts";
 import { isLaneChoice, LANE_CHOICES } from "../../core/plan/lanes.ts";
 import type { PlanRecord } from "../../core/plan/record.ts";
+import type { TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import {
   isEmptyPlanChange,
-  type MilestoneChoice,
   newPlanOf,
   type PlanFields,
   planChangeOf,
   planFields,
-  refusedIds,
   refusedPlanField,
 } from "../state/plans-page.ts";
+import { idsOf, idsText } from "../state/ticket-form.ts";
 import { useColours } from "../theme.tsx";
+import { pickDependencies } from "../tickets/dependency-picker.tsx";
+import { useLatest } from "../widgets/controls.ts";
 import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
 import { Line } from "../widgets/text.tsx";
+import { pickMilestones } from "./milestone-picker.tsx";
 import { LANE_LABELS } from "./plans-page.tsx";
 
 const CONFLICT_BUTTONS = [
@@ -29,20 +32,16 @@ const CONFLICT_BUTTONS = [
   { key: "keep", label: "Keep editing" },
 ] as const;
 
-const IDS_PLACEHOLDER = "ticket ids, as 12, 14";
+type PickerSpec = Pick<Extract<FormField, { kind: "picker" }>, "describe" | "onOpen">;
 
-const CHOICES: readonly { value: MilestoneChoice; label: string }[] = [
-  { value: "", label: "" },
-  { value: "include", label: "Include" },
-  { value: "exclude", label: "Exclude" },
-];
-
-/** A milestone's select is keyed by its id, so a rename elsewhere keeps its value. */
-function milestoneKey(id: number): string {
-  return `milestone-${id}`;
+interface PlanPickers {
+  readonly includeMilestones: PickerSpec;
+  readonly excludeMilestones: PickerSpec;
+  readonly includeTickets: PickerSpec;
+  readonly excludeTickets: PickerSpec;
 }
 
-function formFields(milestones: readonly MilestoneRecord[]): readonly FormField[] {
+function formFields(pickers: PlanPickers): readonly FormField[] {
   return [
     { kind: "text", key: "name", label: "Name" },
     {
@@ -51,55 +50,93 @@ function formFields(milestones: readonly MilestoneRecord[]): readonly FormField[
       label: "Lanes",
       options: LANE_CHOICES.map((lanes) => ({ value: lanes, label: LANE_LABELS[lanes] })),
     },
-    ...milestones.map(
-      (milestone): FormField => ({
-        kind: "select",
-        key: milestoneKey(milestone.id),
-        label: milestone.name,
-        options: CHOICES,
-      }),
-    ),
-    { kind: "text", key: "include", label: "Include tickets", placeholder: IDS_PLACEHOLDER },
-    { kind: "text", key: "exclude", label: "Exclude tickets", placeholder: IDS_PLACEHOLDER },
+    {
+      kind: "picker",
+      key: "includeMilestones",
+      label: "Include milestones",
+      ...pickers.includeMilestones,
+    },
+    {
+      kind: "picker",
+      key: "excludeMilestones",
+      label: "Exclude milestones",
+      ...pickers.excludeMilestones,
+    },
+    {
+      kind: "picker",
+      key: "includeTickets",
+      label: "Include tickets",
+      ...pickers.includeTickets,
+    },
+    {
+      kind: "picker",
+      key: "excludeTickets",
+      label: "Exclude tickets",
+      ...pickers.excludeTickets,
+    },
   ];
 }
 
-function valuesOf(fields: PlanFields): FormValues {
-  const values: Record<string, string> = {
-    name: fields.name,
-    lanes: fields.lanes,
-    include: fields.include,
-    exclude: fields.exclude,
-  };
-  for (const [id, choice] of fields.milestones) values[milestoneKey(id)] = choice;
-  return values;
+/** The picked milestones in milestone order, dropping any deleted elsewhere. */
+function describeMilestones(
+  ids: readonly number[],
+  milestones: readonly MilestoneRecord[],
+): string {
+  const picked = new Set(ids);
+  const names = milestones
+    .filter((milestone) => picked.has(milestone.id))
+    .map((milestone) => milestone.name);
+  return names.length === 0 ? "none" : names.join(", ");
 }
 
-/** The form's values over the milestones the state holds as it runs. */
-function fieldsOf(values: FormValues, milestones: readonly MilestoneRecord[]): PlanFields {
+/** The picked tickets as `#2 Fix the login, #3 Add tests`; an id the state lacks is unknown. */
+function describeTickets(ids: readonly number[], tickets: readonly TicketRecord[]): string {
+  if (ids.length === 0) return "none";
+  return ids
+    .map((id) => {
+      const ticket = tickets.find((each) => each.id === id);
+      return `#${id} ${ticket?.title ?? "unknown ticket"}`;
+    })
+    .join(", ");
+}
+
+function valuesOf(fields: PlanFields): FormValues {
+  return {
+    name: fields.name,
+    lanes: fields.lanes,
+    includeMilestones: idsText(fields.includeMilestones),
+    excludeMilestones: idsText(fields.excludeMilestones),
+    includeTickets: idsText(fields.includeTickets),
+    excludeTickets: idsText(fields.excludeTickets),
+  };
+}
+
+function fieldsOf(values: FormValues): PlanFields {
   const text = (key: string) => {
     const value = values[key];
     return typeof value === "string" ? value : "";
   };
-  const choices = new Map<number, MilestoneChoice>();
-  for (const milestone of milestones) {
-    const choice = text(milestoneKey(milestone.id));
-    choices.set(milestone.id, choice === "include" || choice === "exclude" ? choice : "");
-  }
   const lanes = text("lanes");
   return {
     name: text("name"),
     lanes: isLaneChoice(lanes) ? lanes : "none",
-    milestones: choices,
-    include: text("include"),
-    exclude: text("exclude"),
+    includeMilestones: idsOf(text("includeMilestones")),
+    excludeMilestones: idsOf(text("excludeMilestones")),
+    includeTickets: idsOf(text("includeTickets")),
+    excludeTickets: idsOf(text("excludeTickets")),
   };
+}
+
+function oppositeIds(values: FormValues, key: string, reason: string): Map<number, string> {
+  const raw = values[key];
+  const ids = typeof raw === "string" ? idsOf(raw) : [];
+  return new Map(ids.map((id) => [id, reason]));
 }
 
 /**
  * The page `plan-form`: a new plan, or an edit of the plan its screen names, as the state held it
- * when the form opened. The edit is saved against that record's etag. Its milestones are the
- * state's, so one deleted elsewhere leaves the form with the next read.
+ * when the form opened. The edit is saved against that record's etag. Its milestones and tickets
+ * come from the state, so one renamed or deleted elsewhere updates with the next read.
  */
 export function PlanFormScreen() {
   const app = useAppStore();
@@ -142,20 +179,68 @@ function PlanForm(props: {
   const colours = useColours();
   // One save at a time; a cancel while one runs does nothing, since its write may still land.
   const busy = useRef(false);
-  const shape = useMemo(() => formFields(milestones), [milestones]);
   // Read once: the form saves against the record it loaded, whatever the state holds since.
   const [loaded, setLoaded] = useState(props.opened);
   const [values, setValues] = useState<FormValues>(() =>
     valuesOf(planFields(props.opened, milestones)),
   );
+  const latestValues = useLatest(values);
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+
+  const shape = useMemo(() => {
+    const canOpen = () => !busy.current && app.getState().screens.at(-1)?.id === screenId;
+    const milestonePicker = (title: string, otherKey: string, reason: string): PickerSpec => ({
+      describe: (value) =>
+        describeMilestones(idsOf(value), app.getState().project?.milestones ?? []),
+      onOpen: (value, change) => {
+        if (!canOpen()) return;
+        pickMilestones(app, {
+          title,
+          picked: idsOf(value),
+          unavailable: oppositeIds(latestValues.current, otherKey, reason),
+        }).then((ids) => {
+          if (ids !== undefined && idsText(ids) !== value) change(idsText(ids));
+        }, app.actions.showError);
+      },
+    });
+    const ticketPicker = (title: string, otherKey: string, reason: string): PickerSpec => ({
+      describe: (value) => describeTickets(idsOf(value), app.getState().project?.tickets ?? []),
+      onOpen: (value, change) => {
+        if (!canOpen()) return;
+        pickDependencies(app, {
+          editing: undefined,
+          title,
+          picked: idsOf(value),
+          unavailable: oppositeIds(latestValues.current, otherKey, reason),
+        }).then((ids) => {
+          if (ids !== undefined && idsText(ids) !== value) change(idsText(ids));
+        }, app.actions.showError);
+      },
+    });
+    return formFields({
+      includeMilestones: milestonePicker("Include milestones", "excludeMilestones", "excluded"),
+      excludeMilestones: milestonePicker("Exclude milestones", "includeMilestones", "included"),
+      includeTickets: ticketPicker("Include tickets", "excludeTickets", "excluded"),
+      excludeTickets: ticketPicker("Exclude tickets", "includeTickets", "included"),
+    });
+  }, [app, screenId, latestValues]);
 
   const close = () => app.actions.closeScreen(screenId);
   const heldMilestones = () => app.getState().project?.milestones ?? milestones;
 
   const refuse = (error: HacopaError, fields: PlanFields) => {
+    if (error.details.rule === "unknown-milestone") {
+      const known = new Set(heldMilestones().map((milestone) => milestone.id));
+      const prune = (raw: unknown) =>
+        idsText((typeof raw === "string" ? idsOf(raw) : []).filter((id) => known.has(id)));
+      setValues((was) => ({
+        ...was,
+        includeMilestones: prune(was.includeMilestones),
+        excludeMilestones: prune(was.excludeMilestones),
+      }));
+    }
     const field = refusedPlanField(error, fields);
     setMessages(field === undefined ? {} : { [field]: error.message });
     if (field === undefined) app.actions.showNotice(error.message, "error");
@@ -171,7 +256,7 @@ function PlanForm(props: {
   const save = async (submitted: FormValues, base: PlanRecord | undefined): Promise<void> => {
     // The milestones as the state holds them when the write is sent, which a reload reads again.
     const held = heldMilestones();
-    const fields = fieldsOf(submitted, held);
+    const fields = fieldsOf(submitted);
     if (base === undefined) {
       const result = await app.actions.createPlan(newPlanOf(fields, held));
       if (result === undefined) return;
@@ -206,11 +291,6 @@ function PlanForm(props: {
 
   const submit = (submitted: FormValues) => {
     if (busy.current) return;
-    const typed = refusedIds(fieldsOf(submitted, heldMilestones()));
-    if (typed !== undefined) {
-      setMessages({ [typed.field]: typed.error.message });
-      return;
-    }
     // An earlier refusal would show again after this submit, whatever the save comes to.
     setMessages({});
     busy.current = true;

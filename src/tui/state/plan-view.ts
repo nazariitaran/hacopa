@@ -26,7 +26,7 @@ export interface PlanViewState {
   readonly traced: boolean;
   /** Null for the densest one at which the plan fits the view. */
   readonly density: Density | null;
-  /** The plan cell drawn in the canvas's top-left corner, right of the lane names and below the header. */
+  /** The plan cell drawn in the canvas's top-left corner, right of the lane names. */
   readonly left: number;
   readonly top: number;
   /** The wheel's pan not yet a whole cell. */
@@ -175,12 +175,14 @@ function revealed(graph: PlanGraph, view: PlanViewState): PlanViewState {
   const p = card === null ? undefined : geometry.positions.get(card);
   let { left, top } = view;
   if (p !== undefined) {
-    const { nodeW, nodeH, labelW, headerH } = geometry;
-    if (p.x < left + labelW || p.x + nodeW > left + size.width) {
+    const { nodeW, nodeH, labelW } = geometry;
+    const leftCue = left > 0 ? 1 : 0;
+    const rightCue = left + size.width < geometry.width ? 1 : 0;
+    if (p.x < left + labelW + leftCue || p.x + nodeW > left + size.width - rightCue) {
       left = Math.round(p.x + nodeW / 2 - (size.width + labelW) / 2);
     }
-    if (p.y < top + headerH || p.y + nodeH > top + size.height) {
-      top = Math.round(p.y + nodeH / 2 - (size.height + headerH) / 2);
+    if (p.y < top || p.y + nodeH > top + size.height) {
+      top = Math.round(p.y + nodeH / 2 - size.height / 2);
     }
   }
   return { ...view, ...clampedPan(geometry, { left, top }, size) };
@@ -298,7 +300,7 @@ export function sized(graph: PlanGraph, view: PlanViewState, size: ViewSize): Pl
   return { ...view, size: sameSize ? view.size : size, ...pan };
 }
 
-/** The card under a cell of the canvas, or null on the header, the lane names or a gap. */
+/** The card under a cell of the canvas, or null on the lane names, overflow cues or a gap. */
 export function cardUnder(
   graph: PlanGraph,
   view: PlanViewState,
@@ -306,8 +308,18 @@ export function cardUnder(
   y: number,
 ): number | null {
   const geometry = geometryOf(graph, densityOf(graph, view));
-  if (x < geometry.labelW || y < geometry.headerH) return null;
+  if (x < geometry.labelW || y < 0) return null;
   const { left, top } = drawnPan(graph, view);
+  const moreLeft = left > 0;
+  const moreRight = view.size !== null && left + view.size.width < geometry.width;
+  if (moreRight && view.size !== null && x === view.size.width - 1) return null;
+  if (
+    moreLeft &&
+    (!moreRight || (view.size !== null && view.size.width >= geometry.labelW + 2)) &&
+    x === geometry.labelW
+  ) {
+    return null;
+  }
   return cardAt(geometry, x + left, y + top);
 }
 
@@ -341,7 +353,7 @@ export function removesLastInclude(plan: PlanRecord, ticket: number): boolean {
 }
 
 export const LAST_INCLUDE_NOTICE =
-  "the last ticket a plan includes cannot be taken out here; use the plan form or delete the plan";
+  "cannot take out the last included ticket; edit or delete the plan";
 
 /** The card that takes the selection when this one leaves: the next in layout order, else the one before. */
 export function cardAfter(graph: PlanGraph, card: number): number | null {

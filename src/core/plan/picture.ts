@@ -60,7 +60,7 @@ export interface PictureOptions {
   readonly icons: Icons;
   readonly width: number;
   readonly height: number;
-  /** The plan cell drawn in the picture's top-left corner, below the header and right of the lane names. */
+  /** The plan cell drawn in the picture's top-left corner, right of the lane names. */
   readonly left?: number;
   readonly top?: number;
 }
@@ -107,15 +107,14 @@ function textCells(text: string, max: number): string[] {
 }
 
 /**
- * The visible part of the plan as cells. The step header and the lane names do not scroll: they are
- * drawn last, over the cards and edges that pass under them.
+ * The visible part of the plan as cells. The lane names do not scroll: they are drawn last, over
+ * the cards and edges that pass under them, with overflow cues where the graph continues sideways.
  */
 export function planPicture(options: PictureOptions): CellPicture {
   const { graph, geometry, edges, trace, selected, icons, width: viewW, height: viewH } = options;
   const ox = options.left ?? 0;
   const oy = options.top ?? 0;
-  const { width, height, nodeW, nodeH, labelW, headerH, laneTop, laneHeight, rowLane, density } =
-    geometry;
+  const { width, height, nodeW, nodeH, labelW, laneTop, laneHeight, rowLane, density } = geometry;
   const size = Math.max(0, viewW * viewH);
   const chars: string[] = new Array<string>(size).fill(" ");
   const fg: ColourToken[] = new Array<ColourToken>(size).fill("text");
@@ -178,7 +177,7 @@ export function planPicture(options: PictureOptions): CellPicture {
     fill(0, (laneTop[lane] ?? 0) - oy, viewW, laneHeight[lane] ?? 0, laneBg(lane));
   });
 
-  for (let sy = headerH; sy < viewH; sy++) {
+  for (let sy = 0; sy < viewH; sy++) {
     const y = sy + oy;
     if (y < 0) continue;
     if (y >= height) break;
@@ -202,7 +201,7 @@ export function planPicture(options: PictureOptions): CellPicture {
     if (p === undefined || ticket === undefined) continue;
     const x = p.x - ox;
     const y = p.y - oy;
-    if (x + nodeW <= labelW || x >= viewW || y + nodeH <= headerH || y >= viewH) continue;
+    if (x + nodeW <= labelW || x >= viewW || y + nodeH <= 0 || y >= viewH) continue;
 
     const id = node.ticket;
     const side: ColourToken | null = needs.has(id)
@@ -249,15 +248,8 @@ export function planPicture(options: PictureOptions): CellPicture {
     }
   }
 
-  fill(0, 0, viewW, headerH, "background");
-  for (let step = 0; step < graph.layout.steps; step++) {
-    const text = density === "mini" ? `${step + 1}` : `step ${step + 1}`;
-    const x = (geometry.colX[step] ?? 0) - ox + Math.max(0, Math.floor((nodeW - text.length) / 2));
-    if (x >= labelW && x < viewW) write(text, x, 0, viewW - x, "mutedText", "background");
-  }
-
+  const laneAnchorRows: number[] = [];
   if (labelW > 0) {
-    fill(0, 0, labelW, headerH, "background");
     const firstRow = laneTop.map((top) => top);
     const seen = new Set<number>();
     for (const node of graph.layout.nodes) {
@@ -268,14 +260,33 @@ export function planPicture(options: PictureOptions): CellPicture {
     }
     graph.laneLabels.forEach((name, lane) => {
       const laneStart = laneTop[lane] ?? 0;
-      const rowsTop = Math.max(headerH, laneStart - oy);
+      const rowsTop = Math.max(0, laneStart - oy);
       const rowsBottom = Math.min(viewH, laneStart + (laneHeight[lane] ?? 0) - oy);
       if (rowsBottom <= rowsTop) return;
       fill(0, rowsTop, labelW, rowsBottom - rowsTop, laneBg(lane));
       // The name sits on the lane's first card row while that row is on screen, then sticks to the top.
       const row = Math.min(rowsBottom - 1, Math.max(rowsTop, (firstRow[lane] ?? laneStart) - oy));
+      laneAnchorRows.push(row);
       write(oneLine(name), 1, row, labelW - 2, "text", laneBg(lane), CELL_BOLD);
     });
+  }
+
+  const contentBottom = Math.min(viewH, Math.max(0, height - oy));
+  const moreLeft = ox > 0;
+  const moreRight = ox + viewW < width;
+  if (graph.layout.nodes.length > 0 && contentBottom > 0 && viewW > labelW) {
+    const cueRows = labelW > 0 ? laneAnchorRows : [Math.floor((contentBottom - 1) / 2)];
+    const drawCue = (col: number, glyph: string) => {
+      for (let sy = 0; sy < contentBottom; sy++) {
+        put(col, sy, " ", "text", laneBg(rowLane[sy + oy] ?? -1));
+      }
+      for (const row of cueRows) {
+        if (row < 0 || row >= contentBottom) continue;
+        put(col, row, glyph, "accent", laneBg(rowLane[row + oy] ?? -1), CELL_BOLD);
+      }
+    };
+    if (moreLeft && (!moreRight || viewW >= labelW + 2)) drawCue(labelW, icons.moreLeft);
+    if (moreRight) drawCue(viewW - 1, icons.moreRight);
   }
 
   // Half a wide grapheme, cut by the picture's edge or drawn over, is a blank.

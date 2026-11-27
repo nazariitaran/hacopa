@@ -113,9 +113,7 @@ const PLAN: BlockView = {
     const { geometry, cut } = fittingGeometry(graph, width);
     const lines = [title, ...pictureOf(graph, geometry, width, context.icons)];
     if (cut) {
-      lines.push(
-        line(`cut at the right edge: the plan is ${geometry.width} columns wide`, MUTED, width),
-      );
+      lines.push(line(`cut at right: ${geometry.width} columns wide`, MUTED, width));
     }
     return { lines, stops };
   },

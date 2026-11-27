@@ -26,6 +26,10 @@ export interface DependencyPickerSpec {
   readonly editing: number | undefined;
   /** The ids picked when it opens. */
   readonly picked: readonly number[];
+  /** The picker's title before the picked count; defaults to `"Depends on"` or `"#<id> depends on"`. */
+  readonly title?: string;
+  /** Tickets that cannot be picked, with the reason shown on the row (in addition to cycles). */
+  readonly unavailable?: ReadonlyMap<number, string>;
 }
 
 /**
@@ -47,7 +51,7 @@ const ticketKey = (ticket: TicketRecord) => ticket.id;
  * a cycle is muted with the reason and cannot be picked; one picked already can be dropped.
  */
 function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
-  const { editing, focused, active, answer } = props;
+  const { editing, title, unavailable, focused, active, answer } = props;
   const colours = useColours();
   const icons = useIcons();
   const tickets = useAppState()?.project?.tickets ?? NO_TICKETS;
@@ -69,7 +73,9 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
 
   const toggle = (ticket: TicketRecord): boolean => {
     const was = pickedNow.current;
-    if (!was.has(ticket.id) && blocked.has(ticket.id)) return false;
+    if (!was.has(ticket.id) && (blocked.has(ticket.id) || unavailable?.has(ticket.id) === true)) {
+      return false;
+    }
     const next = new Set(was);
     if (next.has(ticket.id)) next.delete(ticket.id);
     else next.add(ticket.id);
@@ -82,13 +88,15 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
     answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 
-  const base = editing === undefined ? "Depends on" : `#${editing} depends on`;
+  const base = title ?? (editing === undefined ? "Depends on" : `#${editing} depends on`);
+  const emptyList =
+    editing === undefined && title !== undefined ? "No tickets" : "No other tickets";
   return (
     <box width="100%" height="100%" alignItems="center" paddingTop={1}>
       <Palette<TicketRecord>
         title={`${base} (${[...picked].filter((id) => known.has(id)).length} picked)`}
         placeholder="Filter by id or title"
-        empty={items.length === 0 ? "No other tickets" : "No ticket matches"}
+        empty={items.length === 0 ? emptyList : "No ticket matches"}
         items={items}
         itemKey={ticketKey}
         rank={rankTickets}
@@ -96,7 +104,7 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
         renderItem={(ticket) => {
           const reason = blocked.has(ticket.id)
             ? unavailableReason(graph, editing, ticket.id)
-            : undefined;
+            : unavailable?.get(ticket.id);
           const muted = reason === undefined ? undefined : colours.mutedText;
           const end = reason ?? ticket.status;
           return (

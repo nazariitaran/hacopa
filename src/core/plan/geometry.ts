@@ -25,12 +25,10 @@ export interface DensityMetrics {
 
 // rowGap and padBottom stay at 1 or more: the row under every card must be free for tracks.
 export const DENSITY_METRICS: { readonly [K in Density]: DensityMetrics } = {
-  normal: { nodeW: 28, nodeH: 2, rowGap: 1, padTop: 1, padBottom: 1, labelW: 11, minGutter: 6 },
-  compact: { nodeW: 24, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 11, minGutter: 5 },
-  mini: { nodeW: 5, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 11, minGutter: 4 },
+  normal: { nodeW: 28, nodeH: 2, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 6 },
+  compact: { nodeW: 24, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 13, minGutter: 5 },
+  mini: { nodeW: 5, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 13, minGutter: 4 },
 };
-
-const HEADER_H = 1;
 
 export interface CellPosition {
   readonly x: number;
@@ -41,7 +39,6 @@ export interface CellGeometry {
   readonly density: Density;
   readonly width: number;
   readonly height: number;
-  readonly headerH: number;
   /** The column of lane names; 0 when lanes are off. */
   readonly labelW: number;
   readonly nodeW: number;
@@ -50,7 +47,7 @@ export interface CellGeometry {
   readonly colX: readonly number[];
   readonly laneTop: readonly number[];
   readonly laneHeight: readonly number[];
-  /** The lane index of every row, -1 above the lanes. */
+  /** The lane index of every row, -1 outside the lanes. */
   readonly rowLane: Int16Array;
   /** The top-left cell of each card, by ticket id, in layout order. */
   readonly positions: ReadonlyMap<number, CellPosition>;
@@ -88,7 +85,7 @@ export function cellGeometry(graph: PlanGraph, density: Density): CellGeometry {
 
   const laneTop: number[] = [];
   const laneHeight: number[] = [];
-  let y = HEADER_H;
+  let y = 0;
   for (const rows of graph.laneRows) {
     const h = m.padTop + rows * m.nodeH + (rows - 1) * m.rowGap + m.padBottom;
     laneTop.push(y);
@@ -170,7 +167,7 @@ export function cellGeometry(graph: PlanGraph, density: Density): CellGeometry {
     const x2 = (colX[lastStep] ?? 0) - 1;
     const candidates = (
       rows / targets.length < y1 ? [y1 - 1, y1 + m.nodeH] : [y1 + m.nodeH, y1 - 1]
-    ).filter((row) => row >= HEADER_H && row < height);
+    ).filter((row) => row >= 0 && row < height);
     const free = (row: number) => !(taken.get(row) ?? []).some(([a, b]) => a <= x2 && b >= x1);
     const track = candidates.find(free) ?? (candidates[0] as number);
     const spans = taken.get(track);
@@ -198,7 +195,6 @@ export function cellGeometry(graph: PlanGraph, density: Density): CellGeometry {
     density,
     width,
     height,
-    headerH: HEADER_H,
     labelW,
     nodeW,
     nodeH: m.nodeH,

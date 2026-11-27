@@ -134,8 +134,8 @@ describe("the plan view's state", () => {
 
   test("the wheel sums its parts of a cell and pans by the whole ones", () => {
     const graph = planGraphOf(TICKETS, PLAN);
-    // A view smaller than the plan, which is 5 rows high at the smallest density.
-    let view = sizedView(10, 2);
+    // A view smaller than the plan, which is 4 rows high at the smallest density.
+    let view = sizedView(10, 1);
     for (let i = 0; i < 3; i++) view = wheeled(graph, view, "down", false);
     expect(view.top).toBe(2);
     expect(view.wheelY).toBeCloseTo(0.25);

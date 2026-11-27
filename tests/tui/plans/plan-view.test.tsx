@@ -117,12 +117,70 @@ describe("the plan view", () => {
     expect(lines(frame)[2]).toMatch(
       /^│ {2}Launch +✓ done · ◐ in progress · ○ ready · ⊘ blocked │$/,
     );
+    expect(frame).not.toContain("step 1");
     expect(selected(loaded)).toBe(1);
     expect(view(loaded).traced).toBe(true);
     expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 3");
     expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
     // The traced edges are drawn heavy.
     expect(lineWith(frame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
+  });
+
+  test("at 80x24: keeps needs/unblocks with a long title, shows full no assignee, and shows pan cues", async () => {
+    const longTitle =
+      "A remarkably long ticket title that would otherwise push the trace counts right off the screen";
+    const loaded = await planProject(
+      [
+        { title: longTitle, status: "Done", assignee: "ana" },
+        { title: "Unassigned follow-up", status: "To do", dependsOn: [1] },
+        { title: "Step three work", status: "To do", dependsOn: [2] },
+        { title: "Step four work", status: "To do", dependsOn: [3] },
+      ],
+      { name: "Launch", lanes: "assignee" },
+    );
+    const { frame, press, setup } = await openPlan(loaded, { width: 80, height: 24 });
+    // The title is cut with …, while the trace counts stay visible at 80 columns.
+    expect(about(frame)).toMatch(/^#1 A remarkably long.*… · needs 0 · unblocks 3$/);
+    // The "no assignee" lane label is not truncated.
+    expect(frame).toContain(" no assignee ");
+    expect(frame).not.toContain("no assig…");
+    // Zoom to normal so the 4-step graph overflows 80 columns horizontally.
+    const zoomed = await press("+");
+    expect(zoomed).toContain("»");
+    expect(zoomed).not.toContain("«");
+    // Pan right: now both left and right cues appear.
+    const mid = await step(setup, () => setup.mockInput.pressArrow("right", { shift: true }));
+    expect(mid).toContain("«");
+    expect(mid).toContain("»");
+    // Pan all the way right: only the left cue stays.
+    let far = mid;
+    for (let i = 0; i < 30; i++) {
+      far = await step(setup, () => setup.mockInput.pressArrow("right", { shift: true }));
+    }
+    expect(far).toContain("«");
+    expect(far).not.toContain("»");
+    // Clicking on a cue cell does not select an occluded card underneath.
+    const beforeClick = selected(loaded);
+    const cueRow = rowOf(mid, "«");
+    const cueCol = columnOf(lineWith(mid, "«"), "«");
+    await step(setup, () => setup.mockMouse.click(cueCol, cueRow));
+    expect(selected(loaded)).toBe(beforeClick);
+  });
+
+  test("at 80x24: an outside card with a long title keeps outside the plan and trace counts", async () => {
+    const longTitle =
+      "A remarkably long upstream dependency title that would otherwise cut off the outside label";
+    const loaded = await planProject(
+      [
+        { title: longTitle, status: "Done" },
+        { title: "Downstream", status: "To do", dependsOn: [1] },
+      ],
+      { name: "Launch", include: { tickets: [2] } },
+    );
+    const { frame } = await openPlan(loaded, { width: 80, height: 24 });
+    expect(about(frame)).toMatch(
+      /^#1 A remarkably long.*… · outside the plan · needs 0 · unblocks 1$/,
+    );
   });
 
   test("an arrow moves to the nearest card that way and traces it", async () => {
@@ -439,15 +497,16 @@ describe("taking a ticket out", () => {
     expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [] } });
   });
 
-  test("the last ticket a plan includes is not taken out, and the notice says why", async () => {
+  test("the last ticket a plan includes is not taken out, and the full notice fits at 80 columns", async () => {
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2] } });
     const before = storedPlan(loaded);
-    const page = await openPlan(loaded);
+    const page = await openPlan(loaded, { width: 80, height: 24 });
     await page.arrow("right");
     expect(selected(loaded)).toBe(2);
-    await page.press("x");
+    const frame = await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(loaded.app.getState().notice).toBe(LAST_INCLUDE_NOTICE);
+    expect(frame).toContain(LAST_INCLUDE_NOTICE);
     expect(loaded.app.getState().noticeKind).toBe("error");
     expect(storedPlan(loaded)).toBe(before);
     expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [2] } });
@@ -503,19 +562,19 @@ describe("refresh", () => {
     await step(setup, async () => {
       for (let i = 0; i < 100; i++) await setup.mockMouse.scroll(20, 10, "down");
     });
-    expect(view(loaded).top).toBe(46);
-    // 12 loose tickets stay: 13 rows of cards, ten more than the view shows.
+    expect(view(loaded).top).toBe(45);
+    // 12 loose tickets stay: 13 rows of cards, nine more than the view shows.
     const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
     await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", loose]);
     const frame = await page.refresh();
-    expect(view(loaded).top).toBe(10);
+    expect(view(loaded).top).toBe(9);
     const at = rowOf(frame, "▌#35 ");
     await step(setup, () =>
       setup.mockMouse.click(columnOf(lineWith(frame, "▌#35 "), "▌#35 ") + 2, at),
     );
     expect(selected(loaded)).toBe(35);
     await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
-    expect(view(loaded).top).toBe(8);
+    expect(view(loaded).top).toBe(7);
   });
 
   test("a selected card that leaves the plan hands the selection to the first card", async () => {

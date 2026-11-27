@@ -1634,8 +1634,8 @@ export function createAppStore(options: {
 
   /**
    * A plan write that, when its plan is gone (deleted elsewhere), reads the plans again before the
-   * failure becomes the notice, so the page drops it; an unknown milestone reads the milestones and
-   * the tickets with them, so the form shows the milestones as they are.
+   * failure becomes the notice, so the page drops it; an unknown milestone or ticket reads the
+   * tickets, milestones and plans again, so the form shows them as they are.
    */
   function planWork<T>(
     work: (handle: ProjectHandle) => Promise<T>,
@@ -1649,7 +1649,10 @@ export function createAppStore(options: {
           const plans = await listPlans(handle);
           const current = state.project;
           if (current?.handle === handle) set(withProject({ ...current, plans }));
-        } else if (error.details.rule === "unknown-milestone") {
+        } else if (
+          error.details.rule === "unknown-milestone" ||
+          error.details.rule === "unknown-ticket"
+        ) {
           const [tickets, milestones, plans] = await Promise.all([
             listTickets(handle),
             listMilestones(handle),

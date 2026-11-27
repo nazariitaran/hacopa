@@ -349,10 +349,10 @@ the keys; this file holds the mechanics behind them.
 - A plan action takes the plan's id and finds its name in the store's list in its own turn, as a
   milestone action does. One deleted elsewhere is read away before its failure is the notice; an
   unknown milestone reads the milestones again, so the form's selects show them as they are.
-- The plan form keys each milestone's select by the milestone's id and takes its selects from the
-  state's milestones as it draws, so a rename elsewhere keeps the choice and a delete drops the
-  select with the next read. A save names the milestones as the state holds them when it is sent,
-  so after Reload or Overwrite it sends the names `readPlan()` read.
+- The plan form holds its included and excluded milestones by milestone id in two multiselect
+  pickers and reads the state's milestones as it draws, so a rename elsewhere keeps the choice and
+  a delete drops it with the next read. A save names the milestones as the state holds them when
+  it is sent, so after Reload or Overwrite it sends the names `readPlan()` read.
 
 ## The plan view
 

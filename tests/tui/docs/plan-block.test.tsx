@@ -64,7 +64,7 @@ describe("the plan block in a page", () => {
     expect(lineWith(wide.frame, "▌ ✓ #1 · done")).toContain("▌ ◐ #2 · in-progress");
     expect(lineWith(wide.frame, "▶▌ Lower")).toBeDefined();
     expect(lineWith(wide.frame, "Launch")).toBeDefined();
-    expect(wide.frame).not.toContain("cut at the right edge");
+    expect(wide.frame).not.toContain("cut at right");
     // Untraced: the edges are light.
     expect(wide.frame).not.toContain("━");
   });
@@ -75,16 +75,17 @@ describe("the plan block in a page", () => {
     expect(lineWith(frame, "▌ ✓ #1 Root")).toContain("▶▌ ◐ #2 Upper");
     expect(lineWith(frame, "▌ ○ #3 Lower")).toBeDefined();
     expect(frame).not.toContain("· done");
-    expect(frame).not.toContain("cut at the right edge");
+    expect(frame).not.toContain("cut at right");
   });
 
   test("a plan wider than the reader is cut at its right edge with a line saying so", async () => {
     const loaded = await planProject(CHAIN, [{ name: "Chain", body: "::plan name=Launch" }]);
-    const { frame } = await docsOn(loaded, "Chain", { width: 100, height: 30 });
+    const { frame } = await docsOn(loaded, "Chain", { width: 80, height: 30 });
     // The smallest density, cut: the first links show, the last does not.
     expect(frame).toContain("▌#1");
     expect(frame).not.toContain("#14");
-    expect(lineWith(frame, "cut at the right edge: the plan is")).toContain("columns wide");
+    expect(lineWith(frame, "cut at right:")).toContain("columns wide");
+    expect(lineWith(frame, "cut at right:")).not.toContain("…");
   });
 
   test("a narrow reader takes a less dense density, and draws nothing past its edge", async () => {

@@ -150,7 +150,6 @@ describe("the plan block", () => {
     ]);
     expect(texts(layout).join("\n")).toMatchInlineSnapshot(`
       "Launch
-                 step 1                            step 2                            step 3
 
       ▌ Root                      ─┬───▶▌ Upper                     ─────▶▌ Next
       ▌ ✓ #1 · done                │    ▌ ◐ #2 · in-progress              ▌ ⊘ #4 · blocked
@@ -186,14 +185,15 @@ describe("the plan block", () => {
     const { geometry, lines } = pictureAt("mini", width);
     expect(layout.lines.slice(1, -1)).toEqual(lines);
     for (const line of layout.lines) expect(lineText(line).length).toBeLessThanOrEqual(width);
-    const said = `cut at the right edge: the plan is ${geometry.width} columns wide`;
+    const said = `cut at right: ${geometry.width} columns wide`;
     expect(texts(layout).at(-1)).toBe(`${said.slice(0, width - 1)}…`);
 
     const chain = planGraphOf(TICKETS, CHAIN);
     const chainWidth = geometryOf(chain, "mini").width;
     expect(chainWidth).toBeGreaterThan(80);
-    expect(texts(laid("::plan name=Chain", 80)).at(-1)).toBe(
-      `cut at the right edge: the plan is ${chainWidth} columns wide`,
+    // Fits cleanly in a 48-column reader without being cut itself.
+    expect(texts(laid("::plan name=Chain", 48)).at(-1)).toBe(
+      `cut at right: ${chainWidth} columns wide`,
     );
   });
 
