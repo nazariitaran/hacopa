@@ -322,8 +322,7 @@ export function Footer() {
     }));
   }, [keymap, context, version, state, reported]);
   return (
-    // The frame pads only its left side, so this cell keeps the last hint off the right border.
-    <box flexShrink={0} height={1} paddingRight={1}>
+    <box flexShrink={0} height={1}>
       <PartsLine parts={parts} fg={colours.mutedText} />
     </box>
   );

@@ -53,8 +53,11 @@ async function planProject(
   return loaded;
 }
 
-/** The app over the Plans page, with its one plan opened by `enter`. */
-async function openPlan(loaded: LoadedApp, size = { width: 100, height: 24 }) {
+/**
+ * The app over the Plans page, with its one plan opened by `enter`. The default is one column
+ * wider than the view's old 100, to give the plan the width it was sized for.
+ */
+async function openPlan(loaded: LoadedApp, size = { width: 101, height: 24 }) {
   const mounted = await mountTickets(mount, loaded, size);
   const { setup } = mounted;
   await step(setup, () => loaded.app.actions.showPage("plans"));
@@ -115,7 +118,7 @@ describe("the plan view", () => {
     const { frame, screens, setup } = await openPlan(loaded);
     expect(screens()).toEqual(["plans", "plan"]);
     expect(lines(frame)[2]).toMatch(
-      /^│ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked │$/,
+      /^│ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked {2}│$/,
     );
     const legendLine = lines(frame)[2] ?? "";
     const legendSpans = setup.captureSpans().lines[2]?.spans ?? [];

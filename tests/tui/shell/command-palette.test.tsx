@@ -3,6 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
+import { createPage } from "../../../src/service/pages.ts";
+import { createPlan } from "../../../src/service/plans.ts";
 import { availableCommands } from "../../../src/tui/commands/available.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
 import { commandListOf } from "../../../src/tui/shell/command-lists.ts";
@@ -12,6 +14,7 @@ import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
+import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
 import { lines } from "../widgets/helpers.tsx";
 import {
   boxRows,
@@ -37,25 +40,74 @@ function openPalette(setup: Mounted): Promise<string> {
   return step(setup, () => setup.mockInput.pressKey("k", { ctrl: true }));
 }
 
+/** A project with tickets, a page, a milestone and a plan, over the Tickets page. */
+async function mountThings() {
+  const loaded = await ticketsProject(
+    [
+      { title: "Fix the parser", status: "To do" },
+      { title: "Draw the board", status: "To do", milestone: "Beta" },
+    ],
+    [],
+    ["Beta"],
+  );
+  await createPage(loaded.handle, { name: "Guide", body: "Hi" });
+  await createPlan(loaded.handle, { name: "Launch" });
+  await loaded.app.actions.refresh();
+  return { loaded, ...(await mountTickets(mount, loaded, { width: 100, height: 30 })) };
+}
+
 describe("the command palette", () => {
   test("ctrl+k opens it over the page with the commands that can run there, each with its key", async () => {
     const harness = await mountPages(mount);
     const frame = await openPalette(harness.setup);
     expect(kinds(harness)).toEqual(["tickets", "palette"]);
     expect(boxRows(frame, "Commands")).toEqual([
-      "┃Type a command",
+      "┃Type a command, a #ticket or a name",
       "› Quit  q",
       "Refresh  ctrl+r",
       "Help  ?",
       "Syntax reference",
-      "Tickets",
-      "Milestones",
-      "Plans",
-      "Docs",
-      "Inbox",
+      "Tickets  ⇧t",
+      "Milestones  ⇧m",
+      "Plans  ⇧p",
+      "Docs  ⇧d",
+      "Inbox  ⇧i",
       "Settings  ,",
       "Mark  m",
     ]);
+  });
+
+  test("a typed query also finds the project's tickets by #id or title, pages, milestones and plans, each with its kind; an empty one lists no ticket", async () => {
+    const { setup, pressEscape } = await mountThings();
+    const rowsFor = async (query: string) => {
+      await openPalette(setup);
+      const frame = await step(setup, () => setup.mockInput.typeText(query));
+      const rows = boxRows(frame, "Commands").slice(1);
+      await pressEscape();
+      return rows;
+    };
+    await openPalette(setup);
+    const empty = boxRows(setup.captureCharFrame(), "Commands");
+    expect(empty.some((row) => /(ticket|page|milestone|plan)$/.test(row))).toBe(false);
+    await pressEscape();
+    expect(await rowsFor("#2")).toEqual(["› #2 Draw the board  ticket"]);
+    expect(await rowsFor("parser")).toEqual(["› #1 Fix the parser  ticket"]);
+    expect(await rowsFor("guide")).toEqual(["› Guide  page"]);
+    expect(await rowsFor("beta")).toEqual(["› Beta  milestone"]);
+    expect(await rowsFor("launch")).toEqual(["› Launch  plan"]);
+    expect(await rowsFor("zzz")).toEqual(["Nothing matches"]);
+  });
+
+  test("enter on a ticket opens its detail over the page that was under the palette", async () => {
+    const { setup, enter, pressEscape } = await mountThings();
+    await openPalette(setup);
+    await step(setup, () => setup.mockInput.typeText("#2"));
+    const frame = await enter();
+    expect(lines(frame)[0]).toStartWith("┌─hacopa · #2 Draw the board─");
+    await pressEscape();
+    await openPalette(setup);
+    await step(setup, () => setup.mockInput.typeText("guide"));
+    expect(lines(await enter())[0]).toStartWith("┌─hacopa · Guide─");
   });
 
   test("the footer shows ctrl+k for it, where the terminal reports the command key too, and ? for help", async () => {
@@ -112,7 +164,7 @@ describe("the command palette", () => {
     const { setup, app } = harness;
     await step(setup, () => app.actions.pushScreen("docs"));
     await openPalette(setup);
-    let frame = await step(setup, () => setup.mockInput.typeText("e"));
+    let frame = await step(setup, () => setup.mockInput.typeText("s"));
     const back = boxRows(frame, "Commands").indexOf("Back  esc");
     expect(back).toBeGreaterThan(1);
     for (let row = 1; row < back; row++) {
@@ -324,7 +376,7 @@ describe("over the start page", () => {
     const palette = boxRows(await openPalette(setup), "Commands");
     expect(kinds(harness)).toEqual(["start", "palette"]);
     expect(palette).toEqual([
-      "┃Type a command",
+      "┃Type a command, a #ticket or a name",
       "› Quit  q",
       "Refresh  ctrl+r",
       "Help  ?",

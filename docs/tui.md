@@ -104,6 +104,9 @@ the keys; this file holds the mechanics behind them.
   box that takes focus with `useControl()`, and its commands find them with `nearest()`: the focused
   renderable's control, or the nearest box around it that has one. A command with nothing to do
   returns `false`.
+- A scrollbar stands one cell from what it scrolls in every widget: the rows, the reader, the thread
+  panel and the ticket comments keep that cell beside the content, and the bar is the last column
+  before their border or edge.
 - `List`, `Tree` and `Table` draw only the rows on screen. A cursor key that is gone keeps the
   cursor's place. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls
   and leaves it. Row keys are `WIDGET_COMMANDS` (`field:rows`, `field:tree`), registered on each
@@ -234,8 +237,12 @@ the keys; this file holds the mechanics behind them.
 
 ## The shell and the screen stack
 
-- The root frame is a column: the header, the page area, the notice line, the footer. The page area
-  grows (`flexGrow: 1, flexBasis: 0`); the other three are one row each with `flexShrink: 0`.
+- The root frame is a column: the header, the page area, the notice line, the footer, with one cell
+  of gutter on each side inside the border, so a page draws no gutter of its own at its edges. The page area grows
+  (`flexGrow: 1, flexBasis: 0`); the other three are one row each with `flexShrink: 0`.
+- A screen pushed over a page keeps the tab of the nearest page under it lit, and the frame's border
+  names it (`screenName()` in `src/tui/shell/screen-names.ts`): its ticket, page, milestone or plan,
+  else its title.
 - Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty
   for the first frame and filled once the state opens.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to a title, its command layer and
@@ -254,8 +261,10 @@ the keys; this file holds the mechanics behind them.
   other way, as when `showPage()` drops it, answers as cancelled.
 - The notice line clears on the next key press, through a keymap `key` intercept that runs before
   the key's command, so a notice that command shows stays.
-- The palette's `enter` closes it and runs the chosen command's handler once the palette has
-  unmounted (from its effect's cleanup), so the command acts on the screen that was under it, with
+- The palette lists the commands, and once a query is typed the project's tickets (by `#id` and
+  title), pages, milestones and plans too, all through `rankMatches()`, the best `MOST_MATCHES`
+  of them: drawing every ticket's row costs a frame per key, which `palette-speed.test.tsx` checks. Its `enter` closes it and
+  runs the chosen command's handler, or opens the chosen thing, once the palette has unmounted (from its effect's cleanup), so the command acts on the screen that was under it, with
   focus back on the widget that had it. Closing blurs the palette's field first: a removed field
   keeps focus until the renderer destroys it, which comes after the effects.
 - Help and the palette list the commands of the layers active as the screen opens, before it covers

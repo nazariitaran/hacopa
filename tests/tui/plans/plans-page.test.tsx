@@ -147,8 +147,8 @@ describe("the Plans page", () => {
     const { frame, setup } = await mountPlans(loaded);
     expect(lineWith(frame, " Plan ")).toMatch(/Plan +Lanes +Progress +Done/);
     expect(rowOf(frame, " Everything ")).toBeLessThan(rowOf(frame, " Launch "));
-    expect(lineWith(frame, "Everything")).toMatch(/Everything +Assignee +[█░]{20} +1\/5│/);
-    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +1\/3│/);
+    expect(lineWith(frame, "Everything")).toMatch(/Everything +Assignee +[█░]{20} +1\/5 │/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +1\/3 │/);
     // One of three is done: a third of the bar, in the success colour, the rest in the border's.
     const launch = lineWith(frame, "Launch");
     const bar = columnOf(launch, "█");
@@ -189,8 +189,8 @@ describe("the Plans page", () => {
     const page = await mountPlans(loaded);
     await loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done");
     const frame = await step(page.setup);
-    expect(lineWith(frame, "Launch")).toMatch(/[█░]{20} +2\/3│/);
-    expect(lineWith(frame, "Everything")).toMatch(/[█░]{20} +2\/5│/);
+    expect(lineWith(frame, "Launch")).toMatch(/[█░]{20} +2\/3 │/);
+    expect(lineWith(frame, "Everything")).toMatch(/[█░]{20} +2\/5 │/);
   });
 });
 
@@ -773,8 +773,8 @@ describe("a refresh after a write elsewhere", () => {
     await runElsewhere(loaded, ["plan", "delete", "Everything"]);
     const frame = await page.refresh();
     expect(plans(loaded).map((each) => each.name)).toEqual(["Beta work", "Launch"]);
-    expect(lineWith(frame, "Beta work")).toMatch(/Beta work +None +[█░]{20} +0\/1│/);
-    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +2\/2│/);
+    expect(lineWith(frame, "Beta work")).toMatch(/Beta work +None +[█░]{20} +0\/1 │/);
+    expect(lineWith(frame, "Launch")).toMatch(/Launch +None +[█░]{20} +2\/2 │/);
     expect(plan(loaded, "Launch")?.include.milestones).toEqual(["First"]);
     expect(frame).not.toContain("Everything");
     expect(cursorLine(frame)).toContain("Launch");

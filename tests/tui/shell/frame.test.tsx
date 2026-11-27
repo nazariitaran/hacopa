@@ -6,6 +6,8 @@ import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, loadedApp } from "../state/helpers.ts";
+import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
+import { lines } from "../widgets/helpers.tsx";
 import { DRAFT_THEN_PAGE, FILL_THEN_DIALOG } from "./screens.tsx";
 
 const mount = mountPerTest();
@@ -81,7 +83,7 @@ describe("the shell frame", () => {
 describe("the header", () => {
   test("selects the tab of the page on show; a click on a tab opens its page", async () => {
     const { app } = await loadedApp(0);
-    const { setup } = await mountApp(mount, { app, renderer: { width: 40, height: 8 } });
+    const { setup } = await mountApp(mount, { app, renderer: { width: 41, height: 8 } });
     await step(setup, () => app.actions.pushScreen("tickets"));
     const spans = setup.captureSpans();
     expect(colourOf(spans, "Tickets")).toEqual({
@@ -97,7 +99,55 @@ describe("the header", () => {
     expect(colourOf(setup.captureSpans(), "Docs")?.bg).toBe(DARK.colours.selection);
   });
 
-  test("the page commands open each page, from a page or from under an overlay", async () => {
+  test("a screen pushed over a page keeps that page's tab lit and names itself in the border, which an overlay leaves", async () => {
+    const loaded = await ticketsProject([{ title: "Fix the parser", status: "To do" }]);
+    const { setup, enter, press, pressEscape } = await mountTickets(mount, loaded, {
+      width: 80,
+      height: 24,
+      view: "table",
+    });
+    expect(lines(setup.captureCharFrame())[0]).toStartWith("┌─hacopa─");
+    const detail = await enter();
+    expect(lines(detail)[0]).toStartWith("┌─hacopa · #1 Fix the parser─");
+    const lit = { fg: DARK.colours.text, bg: DARK.colours.selection };
+    expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
+    expect(colourOf(setup.captureSpans(), "Docs")?.bg).not.toBe(DARK.colours.selection);
+    const help = await press("?");
+    expect(help).toContain("Help");
+    expect(lines(help)[0]).toStartWith("┌─hacopa · #1 Fix the parser─");
+    expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
+    await pressEscape();
+    await pressEscape();
+    expect(lines(setup.captureCharFrame())[0]).toStartWith("┌─hacopa─");
+  });
+
+  test("shift+m, shift+d and shift+i open their pages from the Tickets page, and a page key does nothing while a text field has focus", async () => {
+    const loaded = await ticketsProject([{ title: "Fix the parser", status: "To do" }]);
+    const { app } = loaded;
+    const { press } = await mountTickets(mount, loaded, {
+      width: 80,
+      height: 24,
+      view: "table",
+    });
+    const kinds = () => app.getState().screens.map((screen) => screen.kind);
+    for (const [key, page] of [
+      ["M", "milestones"],
+      ["D", "docs"],
+      ["I", "inbox"],
+      ["P", "plans"],
+      ["T", "tickets"],
+    ] as const) {
+      await press(key, { shift: true });
+      expect(kinds()).toEqual([page]);
+    }
+    await press("/");
+    const frame = await press("M", { shift: true });
+    expect(kinds()).toEqual(["tickets"]);
+    expect(app.getState().ticketTable.filter).toBe("M");
+    expect(frame).toContain("Filter ┃M");
+  });
+
+  test("the page commands open each page, from a page or from under help, but not over a dialog", async () => {
     const { app } = await loadedApp(0);
     const { setup, keymap } = await mountApp(mount, { app });
     const kinds = () => app.getState().screens.map((screen) => screen.kind);
@@ -105,9 +155,13 @@ describe("the header", () => {
     expect(kinds()).toEqual(["docs"]);
     await step(setup, () => keymap.dispatchCommand("page.tickets"));
     expect(kinds()).toEqual(["tickets"]);
-    await step(setup, () => app.actions.pushScreen("dialog"));
+    await step(setup, () => app.actions.pushScreen("help"));
     await step(setup, () => keymap.dispatchCommand("page.docs"));
     expect(kinds()).toEqual(["docs"]);
+    // A dialog is answered by its own keys: a page key leaves it waiting.
+    await step(setup, () => app.actions.pushScreen("dialog"));
+    await step(setup, () => keymap.dispatchCommand("page.tickets"));
+    expect(kinds()).toEqual(["docs", "dialog"]);
   });
 
   test("with no project open there are no tabs, and the page commands leave the start page", async () => {

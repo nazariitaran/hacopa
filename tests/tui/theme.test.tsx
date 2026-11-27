@@ -238,7 +238,7 @@ describe("which theme the frame is drawn in", () => {
     const { setup } = await mountFrame(startLook(env), { app, width: 80 });
     const notice = lineWith(setup.captureCharFrame(), 'there is no theme "nope"');
     expect(notice).toContain('there is no theme "nope"; showing dark; the themes: dark, light,');
-    expect(notice.trimEnd()).toEndWith("…│");
+    expect(notice.trimEnd()).toEndWith("… │");
     const frame = setup.captureSpans();
     expect(strayColours(frame, DARK)).toEqual([]);
     expect(backgrounds(frame)).toEqual(new Set([DARK.colours.background]));

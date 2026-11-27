@@ -139,8 +139,8 @@ describe("the Milestones page", () => {
     expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Date +Progress +Done/);
     const order = ["Alpha", "Beta", "Gamma"].map((name) => rowOf(frame, ` ${name} `));
     expect(order).toEqual([4, 5, 6]);
-    expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3│/);
-    expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1│/);
+    expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3 │/);
+    expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1 │/);
     expect(lineWith(frame, "Gamma")).toMatch(/Gamma +No tickets +│/);
     // One of three is done: a third of the bar, in the success colour, the rest in the border's.
     const alpha = lineWith(frame, "Alpha");
@@ -152,6 +152,13 @@ describe("the Milestones page", () => {
     expect(cells[bar]?.fg).toBe(DARK.colours.success);
     expect(cells[bar + 7]?.fg).toBe(DARK.colours.border);
     expect(cursorLine(frame)).toContain("Alpha");
+  });
+
+  test("the table's last column ends one cell before its border", async () => {
+    const loaded = await project();
+    const { frame } = await mountMilestones(loaded);
+    expect(lineWith(frame, " Milestone ")).toEndWith("Done │ │");
+    expect(lineWith(frame, "Alpha")).toEndWith("1/3 │ │");
   });
 
   test("the page and a milestone's screen draw only the theme's colours", async () => {

@@ -86,31 +86,41 @@ describe("the registry", () => {
         },
         {
           "id": "page.tickets",
-          "keys": [],
+          "keys": [
+            "shift+t",
+          ],
           "layer": "global",
           "title": "Tickets",
         },
         {
           "id": "page.milestones",
-          "keys": [],
+          "keys": [
+            "shift+m",
+          ],
           "layer": "global",
           "title": "Milestones",
         },
         {
           "id": "page.plans",
-          "keys": [],
+          "keys": [
+            "shift+p",
+          ],
           "layer": "global",
           "title": "Plans",
         },
         {
           "id": "page.docs",
-          "keys": [],
+          "keys": [
+            "shift+d",
+          ],
           "layer": "global",
           "title": "Docs",
         },
         {
           "id": "page.inbox",
-          "keys": [],
+          "keys": [
+            "shift+i",
+          ],
           "layer": "global",
           "title": "Inbox",
         },
@@ -151,11 +161,11 @@ describe("the registry", () => {
       { id: "palette.open", keys: ["ctrl+k"] },
       { id: "help.open", keys: ["?"] },
       { id: "help.syntax", keys: [] },
-      { id: "page.tickets", keys: [] },
-      { id: "page.milestones", keys: [] },
-      { id: "page.plans", keys: [] },
-      { id: "page.docs", keys: [] },
-      { id: "page.inbox", keys: [] },
+      { id: "page.tickets", keys: ["shift+t"] },
+      { id: "page.milestones", keys: ["shift+m"] },
+      { id: "page.plans", keys: ["shift+p"] },
+      { id: "page.docs", keys: ["shift+d"] },
+      { id: "page.inbox", keys: ["shift+i"] },
       { id: "app.settings", keys: [","] },
       { id: "selection.copy", keys: ["ctrl+c"] },
       { id: "screen.back", keys: ["escape"] },

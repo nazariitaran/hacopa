@@ -121,4 +121,17 @@ describe("quit with unsaved work", () => {
     expect(mounted.ran).toEqual(ran);
     if (ran.length === 0) expect(frame).toContain("Quit hacopa?");
   });
+
+  test("a page key in a form does nothing; with unsaved work elsewhere it asks first", async () => {
+    const form = await newTicketForm("Draft");
+    await form.press("T", { shift: true });
+    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
+    const { setup, app } = { setup: form.setup, app: form.loaded.app };
+    await step(setup, () => app.actions.pushScreen("help"));
+    const frame = await form.press("M", { shift: true });
+    expect(frame).toContain("Leave the changes?");
+    expect(focusedButton(setup)).toBe("[ Keep editing ]");
+    await form.enter();
+    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form", "help"]);
+  });
 });

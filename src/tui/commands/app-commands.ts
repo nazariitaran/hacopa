@@ -45,11 +45,29 @@ function hasProject(context: CommandContext): boolean {
   return app !== undefined && app.getState().project !== null;
 }
 
-/** Opens a page of the open project. */
+/**
+ * Opens a page of the open project, which replaces the whole stack. Each page has a shifted letter,
+ * which no layer binds: the board's and the Inbox's digits and the editing keys stay as they are,
+ * and the header's tabs say which page is which, so the footer shows none of them. As `q`, the key
+ * does nothing in a dialog or a form, and with unsaved work anywhere on the stack it asks first.
+ */
 function showPage(kind: PlainScreenKind): CommandSpec["run"] {
-  return (context) => {
-    if (!hasProject(context)) return false;
-    context.app()?.actions.showPage(kind);
+  return (context, key) => {
+    const app = context.app();
+    if (app === undefined || !hasProject(context)) return false;
+    if (key !== undefined && inDialogOrForm(context)) return;
+    if (!holdsUnsavedWork(app)) {
+      app.actions.showPage(kind);
+      return;
+    }
+    confirm(app, {
+      title: "Leave the changes?",
+      body: "Changes that are not saved will be lost.",
+      confirmLabel: "Leave",
+      cancelLabel: "Keep editing",
+    }).then((yes) => {
+      if (yes) app.actions.showPage(kind);
+    }, app.actions.showError);
   };
 }
 
@@ -173,7 +191,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     id: "page.tickets",
     title: "Tickets",
     layer: "global",
-    keys: [],
+    keys: ["shift+t"],
+    footer: "hide",
     available: hasProject,
     run: showPage("tickets"),
   },
@@ -181,7 +200,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     id: "page.milestones",
     title: "Milestones",
     layer: "global",
-    keys: [],
+    keys: ["shift+m"],
+    footer: "hide",
     available: hasProject,
     run: showPage("milestones"),
   },
@@ -189,7 +209,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     id: "page.plans",
     title: "Plans",
     layer: "global",
-    keys: [],
+    keys: ["shift+p"],
+    footer: "hide",
     available: hasProject,
     run: showPage("plans"),
   },
@@ -197,7 +218,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     id: "page.docs",
     title: "Docs",
     layer: "global",
-    keys: [],
+    keys: ["shift+d"],
+    footer: "hide",
     available: hasProject,
     run: showPage("docs"),
   },
@@ -205,7 +227,8 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     id: "page.inbox",
     title: "Inbox",
     layer: "global",
-    keys: [],
+    keys: ["shift+i"],
+    footer: "hide",
     available: hasProject,
     run: showPage("inbox"),
   },

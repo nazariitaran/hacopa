@@ -91,7 +91,7 @@ describe("the Docs page at start", () => {
     expect(lineWith(frame, "┌─Pages")).toContain("┌─Docs");
     const first = lineWith(frame, "No pages");
     expect(first).toMatch(
-      /│ │ {4}No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +││$/,
+      /│ │ {4}No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +│ │$/,
     );
   });
   test("an empty folder's pane says how to make a page in it", async () => {
@@ -102,7 +102,7 @@ describe("the Docs page at start", () => {
       app.actions.selectDoc({ kind: "folder", id: folderNamed(app, "Empty").id }),
     );
     expect(lineWith(setup.captureCharFrame(), "An empty folder")).toMatch(
-      /││An empty folder: n makes a page in it +││$/,
+      /││An empty folder: n makes a page in it +│ │$/,
     );
   });
 });
@@ -451,7 +451,7 @@ describe("the narrow layout", () => {
       height: 16,
     });
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, "┌─Pages")).toMatch(/┌─Pages─+┐│$/);
+    expect(lineWith(frame, "┌─Pages")).toMatch(/┌─Pages─+┐ │$/);
     expect(frame).not.toContain("Deep inside");
     expect(await tab()).toBe(frame);
     const opened = await enter();

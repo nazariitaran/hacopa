@@ -367,7 +367,8 @@ export function RowsView(props: RowsViewProps) {
       onMouseDown={() => latest.current.onFocusRequest?.()}
       onMouseScroll={onWheel}
     >
-      <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+      {/* A cell between the rows and the scrollbar, as the reader has it. */}
+      <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0} marginRight={1}>
         {header}
         <box
           ref={viewport}

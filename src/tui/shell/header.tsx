@@ -3,10 +3,12 @@ import { useColours } from "../theme.tsx";
 import { oneLine } from "../widgets/cut.ts";
 import { Line } from "../widgets/text.tsx";
 import { useAppState, useAppStore } from "./app-slot.tsx";
-import { isOverlay, type ScreenSet } from "./screens.tsx";
+import { litTab } from "./screen-names.ts";
+import type { ScreenSet } from "./screens.tsx";
 
 /**
- * The open project's name and a tab per page; the page on show is selected, and a click opens one.
+ * The open project's name and a tab per page; the page on show, or under the screen on show, is
+ * selected, and a click opens one.
  * With no project open there is no page to open, so there are no tabs.
  */
 export function Header({ screens }: { screens: ScreenSet }) {
@@ -14,7 +16,8 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const app = useAppStore();
   const state = useAppState();
   const name = state?.project?.name;
-  const showing = state?.screens.findLast((screen) => !isOverlay(screens[screen.kind]))?.kind;
+  // A screen pushed over a page, as a ticket's detail, keeps that page's tab lit.
+  const showing = state === undefined ? undefined : litTab(state, screens)?.kind;
   const tabs =
     name === undefined
       ? []

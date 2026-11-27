@@ -171,44 +171,44 @@ const SAMPLE = [
 /** The board of `SAMPLE` with the cursor on its second card, by the terminal's width. */
 const BOARD_AT: Record<number, string[]> = {
   80: [
-    "│ ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────────┐│",
-    "│ │ ○ To do             3 │ │ ◐ In progress       1 │ │ ● Done              0 ││",
-    "│ │┌─────────────────────┐│ │┌─────────────────────┐│ │ No tickets            ││",
-    "│ ││ #1 Fix the parser   ││ ││ #4 Started          ││ │                       ││",
-    "│ ││ #bug #cli      @ada ││ ││              @grace ││ │                       ││",
-    "│ │└─────────────────────┘│ │└─────────────────────┘│ │                       ││",
-    "│ │┌─────────────────────┐│ │                       │ │                       ││",
-    "│ ││ #2 Draw the board   ││ │                       │ │                       ││",
-    "│ ││ as cards in border… ││ │                       │ │                       ││",
-    "│ ││ #tui                ││ │                       │ │                       ││",
-    "│ │└─────────────────────┘│ │                       │ │                       ││",
-    "│ │┌─────────────────────┐│ │                       │ │                       ││",
-    "│ ││ #3 Plain            ││ │                       │ │                       ││",
-    "│ │└─────────────────────┘│ │                       │ │                       ││",
-    "│ │                       │ │                       │ │                       ││",
-    "│ │                       │ │                       │ │                       ││",
-    "│ │                       │ │                       │ │                       ││",
-    "│ └───────────────────────┘ └───────────────────────┘ └───────────────────────┘│",
+    "│ ┌───────────────────────┐ ┌──────────────────────┐ ┌───────────────────────┐ │",
+    "│ │ ○ To do             3 │ │ ◐ In progress      1 │ │ ● Done              0 │ │",
+    "│ │┌─────────────────────┐│ │┌────────────────────┐│ │ No tickets            │ │",
+    "│ ││ #1 Fix the parser   ││ ││ #4 Started         ││ │                       │ │",
+    "│ ││ #bug #cli      @ada ││ ││             @grace ││ │                       │ │",
+    "│ │└─────────────────────┘│ │└────────────────────┘│ │                       │ │",
+    "│ │┌─────────────────────┐│ │                      │ │                       │ │",
+    "│ ││ #2 Draw the board   ││ │                      │ │                       │ │",
+    "│ ││ as cards in borde…  ││ │                      │ │                       │ │",
+    "│ ││ #tui                ││ │                      │ │                       │ │",
+    "│ │└─────────────────────┘│ │                      │ │                       │ │",
+    "│ │┌─────────────────────┐│ │                      │ │                       │ │",
+    "│ ││ #3 Plain            ││ │                      │ │                       │ │",
+    "│ │└─────────────────────┘│ │                      │ │                       │ │",
+    "│ │                       │ │                      │ │                       │ │",
+    "│ │                       │ │                      │ │                       │ │",
+    "│ │                       │ │                      │ │                       │ │",
+    "│ └───────────────────────┘ └──────────────────────┘ └───────────────────────┘ │",
   ],
   120: [
-    "│ ┌────────────────────────────────────┐ ┌─────────────────────────────────────┐ ┌────────────────────────────────────┐│",
-    "│ │ ○ To do                          3 │ │ ◐ In progress                     1 │ │ ● Done                           0 ││",
-    "│ │┌──────────────────────────────────┐│ │┌───────────────────────────────────┐│ │ No tickets                         ││",
-    "│ ││ #1 Fix the parser                ││ ││ #4 Started                        ││ │                                    ││",
-    "│ ││ #bug #cli                   @ada ││ ││                            @grace ││ │                                    ││",
-    "│ │└──────────────────────────────────┘│ │└───────────────────────────────────┘│ │                                    ││",
-    "│ │┌──────────────────────────────────┐│ │                                     │ │                                    ││",
-    "│ ││ #2 Draw the board as cards in    ││ │                                     │ │                                    ││",
-    "│ ││ bordered panels                  ││ │                                     │ │                                    ││",
-    "│ ││ #tui                             ││ │                                     │ │                                    ││",
-    "│ │└──────────────────────────────────┘│ │                                     │ │                                    ││",
-    "│ │┌──────────────────────────────────┐│ │                                     │ │                                    ││",
-    "│ ││ #3 Plain                         ││ │                                     │ │                                    ││",
-    "│ │└──────────────────────────────────┘│ │                                     │ │                                    ││",
-    "│ │                                    │ │                                     │ │                                    ││",
-    "│ │                                    │ │                                     │ │                                    ││",
-    "│ │                                    │ │                                     │ │                                    ││",
-    "│ └────────────────────────────────────┘ └─────────────────────────────────────┘ └────────────────────────────────────┘│",
+    "│ ┌────────────────────────────────────┐ ┌────────────────────────────────────┐ ┌────────────────────────────────────┐ │",
+    "│ │ ○ To do                          3 │ │ ◐ In progress                    1 │ │ ● Done                           0 │ │",
+    "│ │┌──────────────────────────────────┐│ │┌──────────────────────────────────┐│ │ No tickets                         │ │",
+    "│ ││ #1 Fix the parser                ││ ││ #4 Started                       ││ │                                    │ │",
+    "│ ││ #bug #cli                   @ada ││ ││                           @grace ││ │                                    │ │",
+    "│ │└──────────────────────────────────┘│ │└──────────────────────────────────┘│ │                                    │ │",
+    "│ │┌──────────────────────────────────┐│ │                                    │ │                                    │ │",
+    "│ ││ #2 Draw the board as cards in    ││ │                                    │ │                                    │ │",
+    "│ ││ bordered panels                  ││ │                                    │ │                                    │ │",
+    "│ ││ #tui                             ││ │                                    │ │                                    │ │",
+    "│ │└──────────────────────────────────┘│ │                                    │ │                                    │ │",
+    "│ │┌──────────────────────────────────┐│ │                                    │ │                                    │ │",
+    "│ ││ #3 Plain                         ││ │                                    │ │                                    │ │",
+    "│ │└──────────────────────────────────┘│ │                                    │ │                                    │ │",
+    "│ │                                    │ │                                    │ │                                    │ │",
+    "│ │                                    │ │                                    │ │                                    │ │",
+    "│ │                                    │ │                                    │ │                                    │ │",
+    "│ └────────────────────────────────────┘ └────────────────────────────────────┘ └────────────────────────────────────┘ │",
   ],
 };
 
@@ -632,7 +632,7 @@ describe("the board when the columns do not fit", () => {
     const first = setup.captureCharFrame();
     expect(first).toContain(" To do ");
     expect(first).not.toContain("Won't do");
-    expect(headerLine(first, "To do")).toMatch(/│ »│$/);
+    expect(headerLine(first, "To do")).toMatch(/│ » │$/);
 
     const statuses = [...FOUR];
     for (const [step, status] of statuses.entries()) {
@@ -963,13 +963,13 @@ describe("the board's scrolling", () => {
     const { app } = loaded;
     const { click, setup } = await mountTickets(mount, loaded, { width: 60 });
     let frame = await click("»");
-    expect(headerLine(frame, "In progress")).toMatch(/│ « │ ◐ In progress .* Done .*│ »│$/);
+    expect(headerLine(frame, "In progress")).toMatch(/│ « │ ◐ In progress .* Done .*│ » │$/);
     frame = await click("»");
-    expect(headerLine(frame, "Done")).toMatch(/│ « │ ● Done .* Won't do +2 │ {2}│$/);
+    expect(headerLine(frame, "Done")).toMatch(/│ « │ ● Done .* Won't do +2 │ {3}│$/);
     frame = await click("«");
     expect(headerLine(frame, "In progress")).toMatch(/◐ In progress .* Done /);
     frame = await wheel(setup, "Done", "left");
-    expect(headerLine(frame, "To do")).toMatch(/│ {3}│ ○ To do .* In progress .*»│$/);
+    expect(headerLine(frame, "To do")).toMatch(/│ {3}│ ○ To do .* In progress .*» │$/);
     frame = await wheel(setup, "To do", "right");
     expect(headerLine(frame, "In progress")).toMatch(/│ « │ ◐ In progress/);
     // Scrolling sideways moves no cursor.

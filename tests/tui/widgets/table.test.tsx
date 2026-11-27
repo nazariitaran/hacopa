@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { type Column, Table, type TableSort } from "../../../src/tui/widgets/table.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { charAt, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -95,12 +95,12 @@ describe("a table", () => {
   test("flexible columns share the free width over their least widths; fixed ones keep theirs", async () => {
     const { setup } = await mountTable({ width: 40 });
     const header = lines(setup.captureCharFrame())[0] ?? "";
-    // 40 cells less the scrollbar, the gutter, three gaps and the fixed columns leave 22: the title
-    // gets its 6 and the owner its 1, and each half of the 15 left, with the edges rounded.
+    // 40 cells less the scrollbar, the cell before it, the gutter, three gaps and the fixed columns
+    // leave 21: the title gets its 6 and the owner its 1, and each half of the 14 left.
     expect(columnOf(header, "Id")).toBe(4);
     expect(columnOf(header, "Title")).toBe(7);
-    expect(columnOf(header, "Owner")).toBe(7 + 14 + 1);
-    expect(columnOf(header, "Status")).toBe(22 + 8 + 1);
+    expect(columnOf(header, "Owner")).toBe(7 + 13 + 1);
+    expect(columnOf(header, "Status")).toBe(21 + 8 + 1);
   });
 
   test("a row of CJK text and emoji leaves the next column where it belongs", async () => {
@@ -176,7 +176,7 @@ describe("a table", () => {
   test("in a narrow pane the header is clipped to the table, short of the scrollbar and border", async () => {
     const setup = await mount(
       inKit(
-        <box width={16} height={6}>
+        <box width={17} height={6}>
           <Table
             title="Narrow"
             rows={TICKETS}
@@ -191,9 +191,39 @@ describe("a table", () => {
       { width: 30 },
     );
     const frame = setup.captureCharFrame().split("\n");
-    expect(frame[1]?.slice(0, 16)).toMatch(/^│ {4}Id Title [▀█▄]│$/);
-    expect(frame[2]?.slice(0, 16)).toMatch(/^│› {4}1 ticke…[▀█▄ ]│$/);
-    expect(frame[1]?.slice(16).trim()).toBe("");
+    expect(frame[1]?.slice(0, 17)).toMatch(/^│ {4}Id Title {2}[▀█▄]│$/);
+    expect(frame[2]?.slice(0, 17)).toMatch(/^│› {4}1 ticke… [▀█▄ ]│$/);
+    expect(frame[1]?.slice(17).trim()).toBe("");
+  });
+
+  test("the last column ends one cell before the scrollbar, or before the edge where there is none", async () => {
+    const columns: Column<Ticket>[] = [
+      { id: "title", title: "Title", value: (t) => t.title, minWidth: 4 },
+      { id: "id", title: "Id", value: (t) => String(t.id), width: 4, align: "right" },
+    ];
+    const at = async (rows: readonly Ticket[]) => {
+      const setup = await mount(
+        inKit(
+          <box width={20} height={4}>
+            <Table
+              rows={rows}
+              rowKey={(t) => t.id}
+              columns={columns}
+              cursor={undefined}
+              onCursorChange={() => {}}
+            />
+          </box>,
+        ),
+      );
+      return lines(setup.captureCharFrame()).slice(0, 2);
+    };
+    const [header = "", first = ""] = await at(TICKETS);
+    expect([charAt(header, 17), charAt(first, 17)]).toEqual(["d", "1"]);
+    expect([charAt(header, 18).trim(), charAt(first, 18).trim()]).toEqual(["", ""]);
+    expect(charAt(header, 19)).toMatch(/^[▀█▄]$/);
+    const [bare = "", only = ""] = await at(TICKETS.slice(0, 1));
+    expect([charAt(bare, 18), charAt(only, 18)]).toEqual(["d", "1"]);
+    expect((charAt(bare, 19) + charAt(only, 19)).trim()).toBe("");
   });
 
   test("a sort mark wider than its column gives up its space and stays inside it", async () => {
@@ -253,15 +283,16 @@ describe("a table", () => {
       );
       return lines(setup.captureCharFrame()).slice(0, 2);
     };
-    // The gutter, three gaps and the widths the columns start from come to 32 cells.
-    expect(await at(36)).toEqual([
+    // The gutter, three gaps and the widths the columns start from come to 32 cells, and one more
+    // stays free at the right edge.
+    expect(await at(37)).toEqual([
       "   Id Name       Note          Bytes",
       "›   1 a long fi… a long note  123456",
     ]);
     // 5 cells short: Name and Note each give up half of their cells above 4.
-    expect(await at(27)).toEqual(["   Id Name    Note    Bytes", "›   1 a long… a lon… 123456"]);
-    expect(await at(22)).toEqual(["   Id Name Note  Bytes", "›   1 a l… a l… 123456"]);
-    expect(await at(20)).toEqual(["   Id Name Note  Byt", "›   1 a l… a l… 1234"]);
+    expect(await at(28)).toEqual(["   Id Name    Note    Bytes", "›   1 a long… a lon… 123456"]);
+    expect(await at(23)).toEqual(["   Id Name Note  Bytes", "›   1 a l… a l… 123456"]);
+    expect(await at(21)).toEqual(["   Id Name Note  Byt", "›   1 a l… a l… 1234"]);
   });
 
   test("with no rows, it shows the header and the empty text under the first column", async () => {

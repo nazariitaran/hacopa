@@ -49,11 +49,11 @@ describe("help", () => {
       "ctrl+k  Commands",
       "?  Help",
       "palette  Syntax reference",
-      "palette  Tickets",
-      "palette  Milestones",
-      "palette  Plans",
-      "palette  Docs",
-      "palette  Inbox",
+      "⇧t  Tickets",
+      "⇧m  Milestones",
+      "⇧p  Plans",
+      "⇧d  Docs",
+      "⇧i  Inbox",
       ",  Settings",
     ]);
     const active = new Set(["page:other", "stack", "global"]);

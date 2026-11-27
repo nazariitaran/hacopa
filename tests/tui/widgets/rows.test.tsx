@@ -151,7 +151,8 @@ describe("wide characters", () => {
     );
     const rows = setup.captureCharFrame().split("\n").slice(0, 5);
     rows.forEach((row, index) => {
-      expect(columnOf(row, String(index), 20)).toBe(29 - String(index).length);
+      expect(columnOf(row, String(index), 20)).toBe(28 - String(index).length);
+      expect(charAt(row, 28)).toBe(" ");
       expect(charAt(row, 30)).toBe(" ");
     });
     expect(rows[0]).toContain("…");

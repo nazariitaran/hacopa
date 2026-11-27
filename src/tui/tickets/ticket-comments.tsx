@@ -348,6 +348,7 @@ export function TicketComments(props: TicketCommentsProps) {
               flexGrow={1}
               flexBasis={0}
               minWidth={0}
+              marginRight={1}
               overflow="hidden"
               onSizeChange={onSize}
             >

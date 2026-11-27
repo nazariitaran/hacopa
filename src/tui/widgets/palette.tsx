@@ -164,16 +164,18 @@ export function Palette<T>(props: PaletteProps<T>) {
       flexDirection="column"
       flexShrink={0}
       paddingLeft={1}
-      paddingRight={1}
     >
       {props.onToggle === undefined ? null : <ToggleKeys target={target} active={active} />}
-      <TextField
-        value={query}
-        onChange={setQuery}
-        focused={focused}
-        onFocusRequest={onFocusRequest}
-        {...given({ placeholder: props.placeholder, active })}
-      />
+      {/* The list brings its own cell before the border, beside its scrollbar, as in help. */}
+      <box flexDirection="column" flexShrink={0} paddingRight={1}>
+        <TextField
+          value={query}
+          onChange={setQuery}
+          focused={focused}
+          onFocusRequest={onFocusRequest}
+          {...given({ placeholder: props.placeholder, active })}
+        />
+      </box>
       <box ref={listBox} height={listRows} flexShrink={1} minHeight={1} flexDirection="column">
         <List
           items={shown}
