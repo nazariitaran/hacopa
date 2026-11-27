@@ -80,6 +80,8 @@ export function TextField(props: TextFieldProps) {
         {...fieldColours(colours)}
         flexGrow={1}
         flexShrink={1}
+        // OpenTUI keeps a fifth of the width free past the cursor, which scrolls a text that fits.
+        scrollMargin={0}
         onInput={(text: string) => latest.current.onChange(text)}
         onSubmit={() => latest.current.onSubmit?.()}
       />

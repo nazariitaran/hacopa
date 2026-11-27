@@ -67,8 +67,15 @@ export const BUTTONS: Controls<{ press(): void; label(): string }> = createContr
 export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
 export const SELECTS: Controls<{ open: Act }> = createControls();
 export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
-export const FORMS: Controls<{ move(step: Step): void; submit(): void; cancel(): void }> =
-  createControls();
+export const FORMS: Controls<{
+  move(step: Step): void;
+  submit(): void;
+  cancel(): void;
+  /** False while the focused field saves as it changes, so there is nothing to save. */
+  offersSave(): boolean;
+  /** Whether `escape` leaves a screen whose fields save as they change, rather than cancels. */
+  leaves(): boolean;
+}> = createControls();
 export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
   createControls();
 export const PALETTES: Controls<{
@@ -271,6 +278,7 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     FORM_LAYER,
     ["mod+s"],
     on(FORMS, (form) => form.submit()),
+    { when: (context) => FORMS.nearest(context.renderer)?.offersSave() !== false },
   ),
   command(
     "form.cancel",
@@ -278,6 +286,9 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     FORM_LAYER,
     ["escape"],
     on(FORMS, (form) => form.cancel()),
+    {
+      title: (context) => (FORMS.nearest(context.renderer)?.leaves() === true ? "Back" : "Cancel"),
+    },
   ),
   command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right"], moveInDialog(1), {
     title: "Next",

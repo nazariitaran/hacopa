@@ -21,7 +21,11 @@ export function checkProjectName(name: string): void {
   checkName(name, "project name", "project-name");
 }
 
-/** The folder's path, absolute with symlinks resolved, with every character outside `[A-Za-z0-9-]` made a `-`. */
+/**
+ * The folder's own name, the last part of its path, with every character outside `[A-Za-z0-9-]` made
+ * a `-`; `project` for the root.
+ */
 export function defaultProjectName(folder: string): string {
-  return folder.replace(/[^A-Za-z0-9-]/gu, "-");
+  const name = folder.split("/").findLast((part) => part !== "") ?? "";
+  return name === "" ? "project" : name.replace(/[^A-Za-z0-9-]/gu, "-");
 }

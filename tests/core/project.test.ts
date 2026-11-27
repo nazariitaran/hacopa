@@ -7,12 +7,13 @@ import {
   isStartupPage,
 } from "../../src/core/project.ts";
 
-test("the default name is the path with every character outside [A-Za-z0-9-] made a -", () => {
-  expect(defaultProjectName("/Users/x/code/hacopa-src")).toBe("-Users-x-code-hacopa-src");
-  expect(defaultProjectName("/private/tmp/x/My Proj")).toBe("-private-tmp-x-My-Proj");
-  expect(defaultProjectName("/a-b")).toBe(defaultProjectName("/a/b"));
-  expect(defaultProjectName("/Ünï_cödé.v2")).toBe("--n--c-d--v2");
-  expect(defaultProjectName("/emoji😀")).toBe("-emoji-");
+test("the default name is the folder's name with every character outside [A-Za-z0-9-] made a -", () => {
+  expect(defaultProjectName("/Users/x/code/hacopa-src")).toBe("hacopa-src");
+  expect(defaultProjectName("/private/tmp/x/My Proj")).toBe("My-Proj");
+  expect(defaultProjectName("/a/b/")).toBe("b");
+  expect(defaultProjectName("/Ünï_cödé.v2")).toBe("-n--c-d--v2");
+  expect(defaultProjectName("/emoji😀")).toBe("emoji-");
+  expect(defaultProjectName("/")).toBe("project");
 });
 
 test("the startup page is board or docs, and board by default", () => {

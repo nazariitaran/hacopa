@@ -82,6 +82,11 @@ export interface FormProps {
    * it returns to the stop it had, or to the one a click chose.
    */
   readonly entry?: Step;
+  /**
+   * Its selects and checkboxes save as they change and `escape` leaves the screen, as in Settings:
+   * the footer offers no Save on them, and calls `escape` Back.
+   */
+  readonly savesAtOnce?: boolean;
 }
 
 /** The value a field shows when the values leave it out. */
@@ -133,6 +138,12 @@ function messageOf(messages: Readonly<Record<string, string>>, key: string): str
   const message = messages[key];
   return message === "" ? undefined : message;
 }
+
+/** The kinds of field whose value is typed, and saved only when the form is. */
+const TYPED: ReadonlySet<FormField["kind"]> = new Set(["text", "textarea"]);
+
+/** The cue under a form whose fields go on below what it shows. */
+export const MORE_BELOW = "↓ More below";
 
 /**
  * Fields in order with one focused, which `tab` and `shift+tab` move, wrapping at the ends; `tab`
@@ -194,6 +205,13 @@ export function Form(props: FormProps) {
         const { props: now, opened: first } = latest.current;
         now.onCancel(formChanged(now.fields, first, now.values));
       },
+      offersSave() {
+        const { props: now, stops: all } = latest.current;
+        if (now.savesAtOnce !== true) return true;
+        const stop = all[Math.min(atNow.current, all.length - 1)];
+        return stop !== undefined && "field" in stop && TYPED.has(stop.field.kind);
+      },
+      leaves: () => latest.current.props.savesAtOnce === true,
     }),
     [latest, setAt],
   );
@@ -242,39 +260,62 @@ export function Form(props: FormProps) {
     if (first >= 0) setAt(first);
   }, [messages, said, fields, setAt]);
 
-  // The rows scrolled off above the viewport, and whether the fields overflow it. A form that fits
-  // clips nothing, so an open select's list can reach past its last field.
-  const [scroll, setScroll] = useState({ top: 0, overflows: false });
+  // The rows scrolled off above the viewport, whether the fields overflow it, and whether some lie
+  // below it. A form that fits clips nothing, so an open select's list can reach past its last field.
+  const [scroll, setScroll] = useState({ top: 0, overflows: false, below: false });
   const shownScroll = useRef(scroll);
   const follow = useCallback(
     (at: number) => {
-      const view = target.current;
+      const box = target.current;
       const content = body.current;
-      if (view === null || content === null) return;
+      if (box === null || content === null) return;
       // A renderable's own size and place can lag its layout inside a size change; its layout does not.
-      const room = view.getLayout().height;
+      // The form's own box is measured, not the fields' clip, whose height the cue changes.
+      const room = box.getLayout().height;
       const total = content.getLayout().height;
       // Before the first layout the sizes are not numbers.
       if (!(room > 0) || !(total >= 0)) return;
-      let top = shownScroll.current.top;
       const { stops: all, props: now } = latest.current;
       const index = Math.min(at, all.length - 1);
       // The buttons share the row after the fields.
       const part = content.getChildren()[Math.min(index, now.fields.length)];
-      if ((now.focused ?? true) && part !== undefined) {
-        const { top: from, height } = part.getLayout();
-        const to = from + height;
-        if (to > top + room) top = to - room;
-        if (from < top) top = from;
-        // A part taller than the room shows as much of its top as keeps the cursor in view.
-        const caret = height > room ? caretRow(part) : undefined;
-        if (caret !== undefined && from + caret >= top + room) top = from + caret - room + 1;
-      }
-      top = Math.max(0, Math.min(top, total - room));
+      /** The rows scrolled off when `rows` rows show the fields. */
+      const placed = (rows: number): number => {
+        let top = shownScroll.current.top;
+        if ((now.focused ?? true) && part !== undefined) {
+          const { top: from, height } = part.getLayout();
+          const to = from + height;
+          if (to > top + rows) top = to - rows;
+          if (from < top) top = from;
+          // A part taller than the room shows as much of its top as keeps the cursor in view.
+          const caret = height > rows ? caretRow(part) : undefined;
+          if (caret !== undefined && from + caret >= top + rows) top = from + caret - rows + 1;
+          top = Math.max(0, Math.min(top, total - rows));
+          // The top row is a field's first, so no label scrolls off while its field shows: the
+          // field the top row cuts shows whole if the focused part still fits, else goes, which
+          // can leave empty rows after the last.
+          if (height <= rows) {
+            const starts = content.getChildren().map((child) => child.getLayout().top);
+            const cut = starts.findLast((start) => start <= top);
+            const next = starts.find((start) => start > top);
+            if (cut !== undefined && to <= cut + rows) top = cut;
+            else if (next !== undefined && next <= from) top = next;
+          }
+          return top;
+        }
+        return Math.max(0, Math.min(top, total - rows));
+      };
       const overflows = total > room;
+      let top = placed(room);
+      // The cue takes the last row, so the fields are placed again in one row less.
+      let below = overflows && top + room < total && room > 1;
+      if (below) {
+        top = placed(room - 1);
+        below = top + room - 1 < total;
+      }
       const was = shownScroll.current;
-      if (top === was.top && overflows === was.overflows) return;
-      shownScroll.current = { top, overflows };
+      if (top === was.top && overflows === was.overflows && below === was.below) return;
+      shownScroll.current = { top, overflows, below };
       setScroll(shownScroll.current);
     },
     [latest],
@@ -375,42 +416,56 @@ export function Form(props: FormProps) {
       onSizeChange={refollow}
     >
       <box
-        ref={body}
         flexDirection="column"
-        flexShrink={0}
-        top={-scroll.top}
+        flexShrink={1}
+        overflow={scroll.overflows ? "hidden" : "visible"}
         onSizeChange={refollow}
-        // A text area reports no move of its cursor by a key, so while one has focus each frame
-        // drawn checks that its cursor is in view.
-        {...given({ renderBefore: focusedArea ? refollow : undefined })}
       >
-        {fields.map((field, index) => {
-          const isFocused = focused && index === current;
-          const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
-          return (
-            // The focused field is raised over the ones after it, so an open select's list covers them.
-            <box
-              key={field.key}
-              flexDirection="column"
-              flexShrink={0}
-              zIndex={isFocused ? 1 : 0}
-              // A message that moves from one field to another can leave the total height as it was.
-              onSizeChange={refollow}
-            >
-              {field.kind === "checkbox" ? null : (
-                <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
-              )}
-              {fieldOf(field, isFocused, () => focusStop(index))}
-              {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+        <box
+          ref={body}
+          flexDirection="column"
+          flexShrink={0}
+          top={-scroll.top}
+          onSizeChange={refollow}
+          // A text area reports no move of its cursor by a key, so while one has focus each frame
+          // drawn checks that its cursor is in view.
+          {...given({ renderBefore: focusedArea ? refollow : undefined })}
+        >
+          {fields.map((field, index) => {
+            const isFocused = focused && index === current;
+            const message = edited.has(field.key) ? undefined : messageOf(messages, field.key);
+            return (
+              // The focused field is raised over the ones after it, so an open select's list covers them.
+              <box
+                key={field.key}
+                flexDirection="column"
+                flexShrink={0}
+                zIndex={isFocused ? 1 : 0}
+                // A message that moves from one field to another can leave the total height as it was.
+                onSizeChange={refollow}
+              >
+                {field.kind === "checkbox" ? null : (
+                  <Line fg={isFocused ? colours.focus : colours.mutedText}>{field.label}</Line>
+                )}
+                {fieldOf(field, isFocused, () => focusStop(index))}
+                {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+              </box>
+            );
+          })}
+          {buttons.length === 0 ? null : (
+            <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+              {buttons}
             </box>
-          );
-        })}
-        {buttons.length === 0 ? null : (
-          <box flexDirection="row" height={1} flexShrink={0} gap={1}>
-            {buttons}
-          </box>
-        )}
+          )}
+        </box>
       </box>
+      {scroll.below ? (
+        <box height={1} flexShrink={0}>
+          <Line grow fg={colours.mutedText}>
+            {MORE_BELOW}
+          </Line>
+        </box>
+      ) : null}
     </box>
   );
 }

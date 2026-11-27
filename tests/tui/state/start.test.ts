@@ -60,6 +60,7 @@ describe("the start page's state", () => {
     expect(app.getState().start).toEqual({
       defaultName: defaultNameFor(cwd),
       projects: ["beta", "alpha"],
+      dataFolder: home,
     });
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
   });

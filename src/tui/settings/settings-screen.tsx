@@ -42,6 +42,8 @@ function partsOf(tab: TabKey, hasProject: boolean): readonly Part[] {
 }
 
 const FORM_WIDTH = 48;
+/** The key table's data rows that stay in view however short the screen. */
+const BINDINGS_LEAST_ROWS = 4;
 
 const BINDING_COLUMNS: readonly Column<BindingRow>[] = [
   { id: "title", title: "Command", value: (row) => row.title },
@@ -182,7 +184,13 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   }, [formFocused, entry]);
   const form = (
     // Raised while it has focus, so an open select's list covers what comes after the form (row W3).
-    <box maxWidth={FORM_WIDTH} flexShrink={0} paddingTop={1} zIndex={formFocused ? 1 : 0}>
+    // On the User tab the form gives up rows, and scrolls, before the key table goes below its least.
+    <box
+      maxWidth={FORM_WIDTH}
+      flexShrink={tab === "user" ? 1 : 0}
+      paddingTop={1}
+      zIndex={formFocused ? 1 : 0}
+    >
       <Form
         fields={fields.map((spec) => spec.field)}
         values={values}
@@ -192,6 +200,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         onCancel={control.back}
         onFieldLeave={control.saveTyped}
         onPassFocus={control.move}
+        savesAtOnce
         focused={formFocused}
         onFocusRequest={() => {
           setPart("form");
@@ -213,11 +222,13 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
               To change a key, edit keyBindings in {state.settingsFile}
             </Text>
           </box>
-          <BindingsTable
-            focused={isTop && shownPart === "bindings"}
-            onFocusRequest={() => setPart("bindings")}
-            active={active}
-          />
+          <box flexGrow={1} flexBasis={0} minHeight={BINDINGS_LEAST_ROWS + 3}>
+            <BindingsTable
+              focused={isTop && shownPart === "bindings"}
+              onFocusRequest={() => setPart("bindings")}
+              active={active}
+            />
+          </box>
         </box>
       );
     }

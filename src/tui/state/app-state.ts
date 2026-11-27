@@ -77,6 +77,7 @@ import {
 import { createPlan, deletePlan, listPlans, updatePlan } from "../../service/plans.ts";
 import {
   createProject,
+  dataFolderOf,
   defaultNameFor,
   linkFolder,
   listProjects,
@@ -200,6 +201,8 @@ export interface StartChoices {
   readonly defaultName: string;
   /** The registered projects' names, which the folder can be linked to. */
   readonly projects: readonly string[];
+  /** Where the projects' data lives, outside the folder. */
+  readonly dataFolder: string;
 }
 
 /** An error notice is drawn in the theme's error colour. */
@@ -565,7 +568,7 @@ export const NO_PROJECT_NOTICE = "no project is open";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const NO_CHOICES: StartChoices = { defaultName: "", projects: [] };
+const NO_CHOICES: StartChoices = { defaultName: "", projects: [], dataFolder: "" };
 
 /** A handle no longer used; a failure to close it changes nothing the app shows. */
 async function closeQuietly(handle: ProjectHandle): Promise<void> {
@@ -1752,6 +1755,7 @@ export function createAppStore(options: {
         start = {
           defaultName: defaultNameFor(cwd),
           projects: listProjects(env).map((project) => project.name),
+          dataFolder: dataFolderOf(env),
         };
       } catch (error) {
         fail(error);

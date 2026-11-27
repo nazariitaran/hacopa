@@ -121,6 +121,15 @@ describe("in a registered folder", () => {
 });
 
 describe("the start page", () => {
+  test("offers the folder's own name and says where the data lives", async () => {
+    const home = freshHome();
+    const { frame } = await start(workFolder("repo", "my app"), home);
+    const shown = await frame();
+    expect(shown).toContain("my-app");
+    expect(shown).toContain("Nothing is written to this folder: projects live in");
+    expect(shown.replace(/[│\s]/g, "")).toContain(home.replace(/\s/g, ""));
+  });
+
   test("offers to create a project under the default name; with none registered, the link part says so", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");

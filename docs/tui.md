@@ -121,7 +121,9 @@ the keys; this file holds the mechanics behind them.
   reload, gets a new `key`. A form that is one part of a page uses `onFieldLeave`, `onPassFocus` and
   `entry` to hand focus on at its ends.
 - A `Form` scrolls only when its parent lets its box shrink; one held in a box with `flexShrink: 0`
-  takes the height of its fields. It clips only while its fields overflow, so in a form that fits an
+  takes the height of its fields. Scrolled, its top row is a field's first, unless the focused field
+  is taller than the room; while fields lie below what it shows, a `↓ More below` row under its
+  clipping box says so, which leaves the fields one row less. It clips only while its fields overflow, so in a form that fits an
   open select's list can reach past the last field. It reads sizes and places with `getLayout()`:
   inside an `onSizeChange` a renderable's own `y` and `height` can still be the last frame's. Each
   field's box has an `onSizeChange` too, since a message that moves from one field to another

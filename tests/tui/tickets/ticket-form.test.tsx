@@ -79,6 +79,19 @@ async function editForm(
   return { ...mounted, frame };
 }
 
+describe("at 80x24", () => {
+  test("a title that fits shows from its start, and a cue says fields lie below", async () => {
+    const title = "M5-1 Comment anchoring, careful re-anchoring across edits and pages ok";
+    expect(title).toHaveLength(70);
+    const loaded = await ticketsProject([{ title, status: "To do" }]);
+    const form = await editForm(loaded, 1, { width: 80, height: 24 });
+    // The cue follows the layout that shows the fields overflow, in the next frame.
+    const frame = await step(form.setup);
+    expect(frame).toContain(`┃${title}`);
+    expect(frame).toContain("↓ More below");
+  });
+});
+
 describe("a new ticket", () => {
   test("every field typed is what `hacopa ticket show` prints, and the ticket is selected", async () => {
     const loaded = await ticketsProject(spread(2, ["To do"]), [], ["Alpha", "Beta"]);

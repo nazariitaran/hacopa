@@ -72,10 +72,16 @@ export function MilestoneScreen() {
           {milestone.name}
         </Line>
         {milestone.date === null ? null : <Line fg={colours.mutedText}>{milestone.date}</Line>}
-        <box flexDirection="row" height={1} gap={1}>
-          <ProgressBar done={milestone.complete} total={milestone.tickets} width={BAR_WIDTH} />
-          <Line grow>{progressText(milestone)}</Line>
-        </box>
+        {/* With no ticket there is no progress, and the table below says it is empty; the row
+        stays, so the table stands where it does for any milestone. */}
+        {milestone.tickets === 0 ? (
+          <box height={1} flexShrink={0} />
+        ) : (
+          <box flexDirection="row" height={1} gap={1}>
+            <ProgressBar done={milestone.complete} total={milestone.tickets} width={BAR_WIDTH} />
+            <Line grow>{progressText(milestone)}</Line>
+          </box>
+        )}
       </box>
       <Table
         title="Tickets"

@@ -1,6 +1,7 @@
 import { HacopaError } from "../core/errors.ts";
 import { isProjectId, type ProjectId } from "../core/ids.ts";
 import { checkProjectName, defaultProjectName } from "../core/project.ts";
+import { dataFolder } from "../store/paths.ts";
 import {
   canonicalFolder,
   lockRegistry,
@@ -82,6 +83,11 @@ export function listProjects(env: Env): Project[] {
 function initFolders(cwd: string): { folder: string; target: string } {
   const folder = canonicalFolder(cwd);
   return { folder, target: mainCheckoutOf(folder) ?? folder };
+}
+
+/** Where every project's data lives: `~/.hacopa`, or what `HACOPA_HOME` names. */
+export function dataFolderOf(env: Readonly<Record<string, string | undefined>>): string {
+  return dataFolder(env);
 }
 
 /** The name `createProject` gives the working directory's project when the caller names none. */

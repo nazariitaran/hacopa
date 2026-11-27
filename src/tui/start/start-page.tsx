@@ -9,13 +9,13 @@ import { useControl, useLatest } from "../widgets/controls.ts";
 import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
 import { List } from "../widgets/list.tsx";
 import type { RowKey } from "../widgets/rows.tsx";
-import { Line } from "../widgets/text.tsx";
+import { Line, Text } from "../widgets/text.tsx";
 import { START_PAGES } from "./commands.ts";
 
 type Part = "create" | "list" | "link";
 
 const FIELDS: readonly FormField[] = [{ kind: "text", key: "name", label: "Name" }];
-const NO_CHOICES: StartChoices = { defaultName: "", projects: [] };
+const NO_CHOICES: StartChoices = { defaultName: "", projects: [], dataFolder: "" };
 /** Rows the project list shows before it scrolls. */
 const LIST_ROWS = 8;
 
@@ -27,7 +27,7 @@ const LIST_ROWS = 8;
 export function StartPage() {
   const colours = useColours();
   const app = useAppStore();
-  const { projects, defaultName } = useAppState()?.start ?? NO_CHOICES;
+  const { projects, defaultName, dataFolder } = useAppState()?.start ?? NO_CHOICES;
   const { isTop, active } = useScreen();
   const target = useRef<BoxRenderable | null>(null);
   const [part, setPart] = useState<Part | null>("create");
@@ -84,7 +84,12 @@ export function StartPage() {
       flexGrow={1}
       gap={1}
     >
-      <Line fg={colours.mutedText}>No project opens this folder.</Line>
+      <box flexDirection="column" flexShrink={0}>
+        <Line fg={colours.mutedText}>No project opens this folder.</Line>
+        <Text fg={colours.mutedText}>
+          {`Nothing is written to this folder: projects live in ${dataFolder}.`}
+        </Text>
+      </box>
       <box flexDirection="column" flexShrink={0}>
         <Line fg={colours.accent}>Create a project here</Line>
         <Form

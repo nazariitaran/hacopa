@@ -133,7 +133,7 @@ describe("the Milestones page", () => {
     expect(screens()).toEqual(["milestones"]);
   });
 
-  test("lists the milestones in order, each with its date or nothing, a bar and complete/tickets", async () => {
+  test("lists the milestones in order, each with its date or nothing, a bar and complete/tickets, or that it has no ticket", async () => {
     const loaded = await project();
     const { frame, setup } = await mountMilestones(loaded);
     expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Date +Progress +Done/);
@@ -141,7 +141,7 @@ describe("the Milestones page", () => {
     expect(order).toEqual([4, 5, 6]);
     expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3│/);
     expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1│/);
-    expect(lineWith(frame, "Gamma")).toMatch(/Gamma +░{20} +0\/0│/);
+    expect(lineWith(frame, "Gamma")).toMatch(/Gamma +No tickets +│/);
     // One of three is done: a third of the bar, in the success colour, the rest in the border's.
     const alpha = lineWith(frame, "Alpha");
     const bar = columnOf(alpha, "█");
@@ -163,6 +163,18 @@ describe("the Milestones page", () => {
   });
 });
 
+describe("the Date column", () => {
+  test("shows only while a milestone has a date, and gives its room to the names", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await cliJson(loaded, ["milestone", "date", "Alpha", ""]);
+    await page.press("r", { ctrl: true });
+    const frame = await page.wait(() => milestones(loaded).every((each) => each.date === null));
+    expect(lineWith(frame, " Milestone ")).toMatch(/Milestone +Progress +Done/);
+    expect(frame).not.toContain("Date");
+  });
+});
+
 describe("the form", () => {
   test("n creates a milestone with a date, last in the order, and selects it", async () => {
     const loaded = await project();
@@ -177,7 +189,7 @@ describe("the form", () => {
     frame = await page.wait(() => page.screens().length === 1);
     expect(names(loaded)).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
     expect(milestones(loaded).at(-1)?.date).toBe("2027-01-15");
-    expect(cursorLine(frame)).toMatch(/Delta +2027-01-15 ░{20} +0\/0/);
+    expect(cursorLine(frame)).toMatch(/Delta +2027-01-15 No tickets/);
     expect(loaded.app.getState().notice).toBe('milestone "Delta" created');
     await expectCliAgrees(loaded);
   });
@@ -610,7 +622,8 @@ describe("the milestone screen", () => {
     await page.arrow("down");
     const frame = await page.enter();
     expect(frame).toContain("No tickets in this milestone");
-    expect(lineWith(frame, "0/0")).toMatch(/░{20} 0\/0/);
+    expect(frame).not.toContain("0/0");
+    expect(frame).not.toContain("░");
     // enter has nothing to open.
     await page.enter();
     expect(page.screens()).toEqual(["milestones", "milestone"]);

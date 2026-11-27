@@ -27,8 +27,9 @@ function run(argv: readonly string[], options: { home: string; cwd?: string }) {
   return runWith(argv, { ...options, commands });
 }
 
+/** The folder's own name, every character outside `[A-Za-z0-9-]` made a `-`. */
 function nameOf(path: string): string {
-  return path.replace(/[^A-Za-z0-9-]/g, "-");
+  return (path.split("/").findLast((part) => part !== "") ?? "").replace(/[^A-Za-z0-9-]/g, "-");
 }
 
 function errorOf(result: { stderr: string }) {
@@ -44,7 +45,7 @@ async function where(home: string, cwd: string, ...flags: string[]) {
 }
 
 describe("hacopa init", () => {
-  test("registers the folder, creates projects/<id>/project.db and names it by the resolved path", async () => {
+  test("registers the resolved folder, creates projects/<id>/project.db and names it by the folder", async () => {
     const home = freshHome();
     const real = workFolder("real", "My Proj");
     const link = join(dirname(dirname(real)), "link");
@@ -53,8 +54,7 @@ describe("hacopa init", () => {
     expect(result.exitCode).toBe(0);
     const project = JSON.parse(result.stdout);
     const resolved = realpathSync(real);
-    expect(project.name).toBe(nameOf(resolved));
-    expect(project.name).toEndWith("-real-My-Proj");
+    expect(project.name).toBe("My-Proj");
     expect(registryOf(home).projects).toEqual([
       { id: project.id, name: project.name, folders: [resolved] },
     ]);
@@ -68,7 +68,7 @@ describe("hacopa init", () => {
     });
   });
 
-  test("in /tmp/x-<random>/My Proj the name is the path /tmp resolves to", async () => {
+  test("in /tmp/x-<random>/My Proj the name is the folder's, whatever /tmp resolves to", async () => {
     const home = freshHome();
     const parent = mkdtempSync("/tmp/x-");
     try {
@@ -77,10 +77,7 @@ describe("hacopa init", () => {
       const result = await init(home, folder);
       expect(result.exitCode).toBe(0);
       const { name } = JSON.parse(result.stdout);
-      expect(name).toBe(nameOf(realpathSync(folder)));
-      if (process.platform === "darwin") {
-        expect(name).toBe(`-private-tmp-${parent.slice("/tmp/".length)}-My-Proj`);
-      }
+      expect(name).toBe("My-Proj");
     } finally {
       rmSync(parent, { recursive: true, force: true });
     }
@@ -102,20 +99,20 @@ describe("hacopa init", () => {
     expect(result.stdout).toBe(`created project "demo" (${project?.id}) for ${folder}\n`);
   });
 
-  test("a second folder whose path gives the same name fails with name-taken and suggests --name", async () => {
+  test("a second folder whose name gives the same name fails with name-taken and suggests --name", async () => {
     const home = freshHome();
     const base = workFolder();
-    mkdirSync(join(base, "a-b"));
-    mkdirSync(join(base, "a", "b"), { recursive: true });
-    expect((await init(home, join(base, "a-b"))).exitCode).toBe(0);
-    const second = await init(home, join(base, "a", "b"));
+    mkdirSync(join(base, "one", "a-b"), { recursive: true });
+    expect((await init(home, join(base, "one", "a-b"))).exitCode).toBe(0);
+    mkdirSync(join(base, "two", "a b"), { recursive: true });
+    const second = await init(home, join(base, "two", "a b"));
     expect(second.exitCode).toBe(1);
     expect(second.stdout).toBe("");
     const error = errorOf(second);
     expect(error.code).toBe("name-taken");
     expect(error.message).toContain("--name");
     expect(projectFolders(home)).toHaveLength(1);
-    expect((await init(home, join(base, "a", "b"), "--name", "other")).exitCode).toBe(0);
+    expect((await init(home, join(base, "two", "a b"), "--name", "other")).exitCode).toBe(0);
   });
 
   test("names are unique ignoring case", async () => {

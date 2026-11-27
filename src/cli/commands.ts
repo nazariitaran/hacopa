@@ -108,7 +108,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         name: "name",
         kind: "string",
         value: "name",
-        summary: "the project's name; the folder's path by default",
+        summary: "the project's name; the folder's own name by default",
       },
       {
         name: "link",

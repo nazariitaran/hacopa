@@ -132,6 +132,27 @@ describe("opening the settings", () => {
 });
 
 describe("the user tab", () => {
+  test("at 80x24 the key table keeps rows, and the form scrolls with a cue", async () => {
+    const settings = await openSettings(emptyApp(), { renderer: { width: 80, height: 24 } });
+    const frame = await settings.press(",");
+    expect(frame).toContain("› Quit");
+    expect(frame).toContain("ctrl+r");
+    expect(frame).toContain("↓ More below");
+  });
+
+  test("on a select the footer offers no Save, and escape reads Back", async () => {
+    const settings = await openSettings(emptyApp());
+    const frame = await settings.tab();
+    expect(footerOf(frame)).toContain("esc Back");
+    expect(footerOf(frame)).not.toContain("Save");
+    expect(footerOf(frame)).not.toContain("Cancel");
+    // The name is typed, so it is saved, and the footer says so once focus reaches it.
+    await settings.tab();
+    const named = await settings.tab();
+    expect(footerOf(named)).toContain("ctrl+s Save");
+    expect(footerOf(named)).toContain("esc Back");
+  });
+
   test("the theme field offers every theme in the registry, nine in all", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);

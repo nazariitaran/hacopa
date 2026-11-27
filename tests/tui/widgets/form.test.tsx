@@ -11,6 +11,7 @@ import {
   type FormValue,
   type FormValues,
   formChanged,
+  MORE_BELOW,
 } from "../../../src/tui/widgets/form.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
@@ -404,16 +405,25 @@ describe("a form taller than its room", () => {
   });
 
   test("a click on a field partly in view focuses it and scrolls all of it into view", async () => {
-    const { setup } = await mountInRoom(ROOM);
+    const room = ROOM + 1;
+    const { setup } = await mountInRoom(room);
     const frame = setup.captureCharFrame();
-    expect(lines(frame).slice(0, ROOM)).toEqual(["Title", "┃Fix bug", "Notes", "│Some notes"]);
+    expect(lines(frame).slice(0, room)).toEqual([
+      "Title",
+      "┃Fix bug",
+      "Notes",
+      "│Some notes",
+      MORE_BELOW,
+    ]);
     await step(setup, () => setup.mockMouse.click(2, rowOf(frame, "Some notes")));
-    expect(focusedInView(setup, ROOM)).toBe("Notes: Some notes");
-    expect(lines(setup.captureCharFrame()).slice(0, ROOM)).toEqual([
-      "│Fix bug",
+    expect(focusedInView(setup, room)).toBe("Notes: Some notes");
+    // The top row is the field's label: the title, cut, goes rather than show without its own.
+    expect(lines(setup.captureCharFrame()).slice(0, room)).toEqual([
       "Notes",
       "┃Some notes",
       "┃",
+      "Status",
+      MORE_BELOW,
     ]);
   });
 
@@ -434,12 +444,8 @@ describe("a form taller than its room", () => {
     // The scroll follows the message's row in the frame after the one that lays it out.
     const frame = await step(setup);
     expect(focusedInView(setup, ROOM)).toBe("□ Urgent");
-    expect(lines(frame).slice(0, ROOM)).toEqual([
-      "Status",
-      "To do                        ▾",
-      "□ Urgent",
-      "Say why",
-    ]);
+    // At the end nothing lies below, so the cue goes; the status field goes whole, label and all.
+    expect(lines(frame).slice(0, ROOM)).toEqual(["□ Urgent", "Say why", "[ Save ] [ Cancel ]", ""]);
   });
 
   test("a message that moves to a field above the focused one scrolls that field's label into view", async () => {
@@ -455,24 +461,26 @@ describe("a form taller than its room", () => {
       "Status",
       "To do                        ▾",
       "Pick one",
-      "□ Urgent",
+      MORE_BELOW,
     ]);
   });
 
-  test("an open select at the bottom of the room opens inside it, its cursor in view", async () => {
+  test("an open select in a scrolled form opens inside the room, its cursor in view", async () => {
     const { setup } = await mountInRoom(ROOM);
     await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.pressTab());
-    expect(rowOf(setup.captureCharFrame(), "To do")).toBe(ROOM - 1);
+    expect(rowOf(setup.captureCharFrame(), "To do")).toBe(1);
     await act(async () => setup.mockInput.pressEnter());
     await act(async () => setup.renderOnce());
     let frame = await step(setup);
     const cursor = () => lines(frame).findIndex((line) => line.includes("› "));
-    const seen = [lineWith(frame, "› ").trim()];
+    // The list scrolls in the rows left, its scrollbar beside the options.
+    const option = () => lineWith(frame, "› ").replace(/[█▀▄]/g, "").trim();
+    const seen = [option()];
     expect(cursor()).toBeLessThan(ROOM);
     for (let i = 0; i < 2; i++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
-      seen.push(lineWith(frame, "› ").trim());
+      seen.push(option());
       expect(cursor()).toBeLessThan(ROOM);
     }
     expect(seen).toEqual(["› To do", "› Doing", "› Done"]);

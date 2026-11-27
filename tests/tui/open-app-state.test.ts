@@ -97,7 +97,11 @@ describe("the app state at start-up", () => {
     const app = await opened({ cwd, env }, log);
     expect(app.getState()).toMatchObject({ project: null, notice: null, readOnly: false });
     expect(kinds(app)).toEqual(["start"]);
-    expect(app.getState().start).toEqual({ defaultName: defaultNameFor(cwd), projects: [] });
+    expect(app.getState().start).toEqual({
+      defaultName: defaultNameFor(cwd),
+      projects: [],
+      dataFolder: env.HACOPA_HOME,
+    });
   });
 
   test("an older database shows the error's message", async () => {
