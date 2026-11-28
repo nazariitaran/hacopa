@@ -16,7 +16,7 @@ afterEach(closeHandles);
 
 const { check } = ICONS.unicode;
 
-/** The settings over the Tickets page, focus on the status list of the project tab. */
+/** The settings over the Tickets page, focus on the status list of the Statuses section. */
 async function openStatuses(loaded: LoadedApp, size = { width: 100, height: 50 }) {
   const { app } = loaded;
   const clock = new ManualClock();
@@ -48,9 +48,8 @@ async function openStatuses(loaded: LoadedApp, size = { width: 100, height: 50 }
   };
   const screens = () => app.getState().screens.map((screen) => screen.kind);
   await press(",");
-  await step(setup, () => setup.mockInput.pressArrow("right"));
-  // From the tab row, `shift+tab` wraps to the last part: the status list.
-  const frame = await tab(true);
+  await step(setup, () => setup.mockInput.pressArrow("down"));
+  const frame = await step(setup, () => setup.mockInput.pressArrow("right"));
   return { ...harness, frame, press, arrow, tab, enter, type, pressEscape, until, screens };
 }
 
@@ -107,9 +106,7 @@ async function cursorTo(statuses: Statuses, loaded: LoadedApp, name: string) {
 
 /** The row of the status list that names the status, after the cursor gutter. */
 function statusRow(frame: string, name: string): string {
-  return (
-    lines(frame).find((line) => line.includes(`│› ${name} `) || line.includes(`│  ${name} `)) ?? ""
-  );
+  return lines(frame).find((line) => new RegExp(`│ +(› )?${name} `).test(line)) ?? "";
 }
 
 /** The option under an open select's cursor, in the dialog whose title is on row `from`. */
@@ -137,23 +134,23 @@ describe("the list", () => {
     expect(statusRow(frame, "Done")).not.toContain(check);
   });
 
-  test("the footer shows its keys", async () => {
+  test("each status shows how many tickets it holds", async () => {
+    const { loaded } = await withThreeInProgress();
+    const { frame } = await openStatuses(loaded);
+    expect(statusRow(frame, "In progress")).toMatch(/started\s+3\b/);
+    expect(statusRow(frame, "Done")).toMatch(/complete\s+0\b/);
+  });
+
+  test("the footer shows every key at 80 columns", async () => {
     const loaded = await loadedApp();
-    const statuses = await openStatuses(loaded, { width: 400, height: 50 });
+    const statuses = await openStatuses(loaded, { width: 80, height: 30 });
     const footer = footerOf(statuses.frame);
-    for (const hint of [
-      "↑↓ Move",
-      "a Add status",
-      "r Rename status",
-      "⇧↑↓ Reorder",
-      "del Remove status",
-      "s Start new tickets here",
-    ]) {
+    for (const hint of ["↑↓ Move", "a Add", "s Start", "r Rename", "⇧↑↓ Reorder", "del Remove"]) {
       expect(footer).toContain(hint);
     }
   });
 
-  test("with the cursor on another tab's part, tab walks to the list after the form", async () => {
+  test("tab walks from the list to the sidebar and back", async () => {
     const loaded = await loadedApp();
     const statuses = await openStatuses(loaded);
     const active = () =>
@@ -163,7 +160,6 @@ describe("the list", () => {
     expect(active()).toContain("statuses.add");
     await statuses.tab();
     expect(active()).not.toContain("statuses.add");
-    expect(active()).toContain("tabs.next");
     await statuses.tab(true);
     expect(active()).toContain("statuses.add");
   });
@@ -189,7 +185,7 @@ describe("each action, and `hacopa status list` agrees", () => {
       name: "Review",
       category: "started",
     });
-    expect(statusRow(frame, "Review")).toContain("│› Review");
+    expect(statusRow(frame, "Review")).toMatch(/│ +› Review /);
     await expectCliAgrees(loaded);
   });
 
@@ -248,7 +244,7 @@ describe("each action, and `hacopa status list` agrees", () => {
     await cli(loaded, ["status", "remove", "In progress"]);
     await loaded.app.actions.refresh();
     const frame = await step(statuses.setup);
-    expect(statusRow(frame, "Done")).toContain("│› Done");
+    expect(statusRow(frame, "Done")).toMatch(/│ +› Done /);
 
     await statuses.press("s");
     await statuses.until(

@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { sep } from "node:path";
 import type { LogLevel } from "../core/log-levels.ts";
 import {
   type EditingKeys,
@@ -18,6 +20,13 @@ type Env = Readonly<Record<string, string | undefined>>;
 /** The full path of `settings.json`, which the key bindings are edited in. */
 export function userSettingsFile(env: Env): string {
   return settingsPath(env);
+}
+
+/** The path with the home folder written `~`, as it is shown to a person. */
+export function shortPath(path: string): string {
+  const home = homedir();
+  if (home === "" || (path !== home && !path.startsWith(home + sep))) return path;
+  return `~${path.slice(home.length)}`;
 }
 
 export function userSettings(env: Env): UserSettings {

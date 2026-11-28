@@ -111,12 +111,12 @@ describe("help", () => {
     expect(kinds(harness)).toEqual(["tickets", "settings"]);
     const rows = boxRows(await openHelp(setup), "Help");
     expect(kinds(harness)).toEqual(["tickets", "settings", "help"]);
+    // The page's escape, back to the sidebar, takes the stack's Back.
     const headings = ["Rows", "Statuses", "Settings", "Screens", "General"];
     expect(rows.filter((row) => headings.includes(row.replace("› ", "")))).toEqual([
       "› Rows",
       "Statuses",
       "Settings",
-      "Screens",
       "General",
     ]);
     expect(rows.slice(1, 7)).toEqual([
@@ -145,13 +145,13 @@ describe("help", () => {
     expect(rows.slice(0, 9)).toEqual([
       "› Select",
       "enter, space  Open the list",
+      "←  Previous option",
+      "→  Next option",
       "Form",
       "tab  Next field",
       "⇧tab  Previous field",
       "ctrl+s  Save",
       "esc  Cancel",
-      "General",
-      "q, ctrl+c  Quit",
     ]);
     for (const title of ["Next part", "Previous part", "Back"]) {
       expect(rows.some((row) => row.endsWith(title))).toBe(false);

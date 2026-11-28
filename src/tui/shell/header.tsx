@@ -45,7 +45,8 @@ function changedPages(changes: RefreshChanges): ReadonlySet<ScreenKind> {
 /**
  * The open project's name, a tab per page and, on the right, the views of the page on show, over a
  * rule that marks the page's tab heavy and the view's thin. A screen pushed over a page keeps that
- * page's tab marked and, where `screenName()` gives it a name, shows that where the views would be.
+ * page's tab marked, unless it is one apart from the pages, and, where `screenName()` gives it a
+ * name, shows that where the views would be.
  * With no project open there is no page to open, so there are no tabs.
  */
 export function Header({ screens }: { screens: ScreenSet }) {

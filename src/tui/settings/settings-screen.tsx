@@ -1,8 +1,10 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { shortPath } from "../../service/user-settings.ts";
+import { useAvailabilityReport } from "../commands/availability.ts";
 import { formatKeys } from "../commands/key-hint.ts";
-import { useCommandContext, useCommandRegistry } from "../commands/layers.tsx";
+import { useCommandContext, useCommandLayer, useCommandRegistry } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
@@ -10,49 +12,84 @@ import type { AppState, AppStore } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
+import { lineWidth } from "../widgets/cut.ts";
 import { Form, type FormValue } from "../widgets/form.tsx";
 import type { RowKey } from "../widgets/rows.tsx";
+import { type SectionGroup, SectionList } from "../widgets/section-list.tsx";
+import { SectionTitle } from "../widgets/section-title.tsx";
 import { type Column, Table } from "../widgets/table.tsx";
-import { type Tab, Tabs } from "../widgets/tabs.tsx";
-import { Text } from "../widgets/text.tsx";
-import { SETTINGS_PAGES } from "./commands.ts";
+import { Line, Text } from "../widgets/text.tsx";
+import { TextField } from "../widgets/text-field.tsx";
+import {
+  SETTINGS_FILTER_LAYER,
+  SETTINGS_FORM_LAYER,
+  SETTINGS_KEYS_LAYER,
+  SETTINGS_PAGES,
+  type SettingsControl,
+} from "./commands.ts";
 import {
   type BindingRow,
   bindingRows,
+  filterBindings,
+  GLOBAL_SECTIONS,
+  isProjectSection,
+  PROJECT_SECTIONS,
   projectFields,
+  type Section,
+  type SectionKey,
   type SettingField,
   userFields,
 } from "./fields.ts";
 import { StatusList } from "./status-list.tsx";
 
-type TabKey = "user" | "project";
-
-const TABS: readonly Tab[] = [
-  { key: "user", label: "User" },
-  { key: "project", label: "Project" },
-];
-
 /** A part of the page that takes focus. */
-type Part = "tabs" | "form" | "bindings" | "statuses";
+type Part = "nav" | "form" | "filter" | "keys" | "statuses";
 
-/** The parts of a tab, in the order `tab` walks them. */
-function partsOf(tab: TabKey, hasProject: boolean): readonly Part[] {
-  if (tab === "user") return ["tabs", "form", "bindings"];
-  return hasProject ? ["tabs", "form", "statuses"] : ["tabs"];
+/** The parts of a section, in the order `tab` walks them, the sidebar first. */
+function partsOf(section: Section): readonly Part[] {
+  if (section.fields !== undefined) return ["nav", "form"];
+  return section.key === "keys" ? ["nav", "filter", "keys"] : ["nav", "statuses"];
 }
 
-const FORM_WIDTH = 48;
-/** The key table's data rows that stay in view however short the screen. */
-const BINDINGS_LEAST_ROWS = 4;
+/** Where focus lands when it comes into the section from the sidebar. */
+function mainPart(section: Section): Part {
+  if (section.fields !== undefined) return "form";
+  return section.key === "keys" ? "keys" : "statuses";
+}
 
-const BINDING_COLUMNS: readonly Column<BindingRow>[] = [
-  { id: "title", title: "Command", value: (row) => row.title },
-  { id: "id", title: "Id", value: (row) => row.id },
+/** The page's own actions, beside those its commands run. */
+interface PageControl extends SettingsControl {
+  change(key: string, value: FormValue): void;
+  saveTyped(key: string): void;
+  saveAllTyped(): void;
+  /** Drops what was typed in the section's text fields and not saved, refused or not. */
+  dropTyped(): void;
+  choose(key: SectionKey): void;
+  focus(part: Part, step?: Step): void;
+}
+
+const NAV_WIDTH = 22;
+const LABEL_WIDTH = 22;
+const FIELD_WIDTH = 30;
+const FILTER_LABEL = "Filter";
+
+const BINDING_COLUMNS: readonly Column<BindingRow & { readonly first: boolean }>[] = [
+  {
+    id: "area",
+    title: "Area",
+    width: 10,
+    shrinkTo: 6,
+    value: (row) => (row.first ? row.area : ""),
+    tone: () => "mutedText",
+  },
+  { id: "title", title: "Command", minWidth: 12, value: (row) => row.title },
   {
     id: "keys",
     title: "Keys",
+    width: 20,
+    shrinkTo: 10,
     value: (row) => (row.keys.length === 0 ? "None" : row.keys.join(", ")),
-    tone: (row) => (row.keys.length === 0 ? "mutedText" : undefined),
+    tone: (row) => (row.keys.length === 0 ? "mutedText" : "accent"),
   },
 ];
 
@@ -62,35 +99,11 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Readonly<
   return rest;
 }
 
-function BindingsTable(props: {
-  focused: boolean;
-  onFocusRequest: () => void;
-  active: ReactiveMatcher;
-}) {
-  const registry = useCommandRegistry();
-  const { keymap } = useCommandContext();
-  const rows = useMemo(
-    () => bindingRows(registry, (keys) => formatKeys(keymap, keys)),
-    [registry, keymap],
-  );
-  const [cursor, setCursor] = useState<RowKey | undefined>(rows[0]?.id);
-  return (
-    <Table
-      title="Key bindings"
-      rows={rows}
-      rowKey={(row) => row.id}
-      columns={BINDING_COLUMNS}
-      cursor={cursor}
-      onCursorChange={setCursor}
-      {...props}
-    />
-  );
-}
-
 /**
- * The user and project settings in two tabs. Each field saves on its own through the app state: a
- * select when an option is chosen, a text field on `enter` or when focus leaves it changed. A refused
- * value stays in its field with the message under it.
+ * The settings in sections: a sidebar of this project's and the global ones, and the section under
+ * its cursor beside it. Each field saves on its own through the app state: a select when an option
+ * is chosen, a text field on `enter` or when focus leaves it changed. A refused value stays in its
+ * field with the message under it.
  */
 export function SettingsScreen() {
   const app = useAppStore();
@@ -103,30 +116,69 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const colours = useColours();
   const { isTop, active } = useScreen();
   const page = useRef<BoxRenderable | null>(null);
-  const [tab, setTab] = useState<TabKey>("user");
-  const [part, setPart] = useState<Part>("tabs");
+  const formBox = useRef<BoxRenderable | null>(null);
+  const { project, user } = state;
+
+  const groups: readonly { title: string; sections: readonly Section[] }[] = [
+    ...(project === null ? [] : [{ title: "Project", sections: PROJECT_SECTIONS }]),
+    { title: "Global", sections: GLOBAL_SECTIONS },
+  ];
+  const all = groups.flatMap((group) => group.sections);
+  const [chosen, setChosen] = useState<SectionKey>(project === null ? "appearance" : "general");
+  const section = all.find((each) => each.key === chosen) ?? (all[0] as Section);
+  const [part, setPart] = useState<Part>("nav");
+  const parts = partsOf(section);
+  const shownPart = parts.includes(part) ? part : "nav";
   // Where focus lands in the form when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
+  // An arrow key moves between the form's fields and stops at its ends, where `tab` passes on.
+  const arrowing = useRef(false);
+
   // What was typed or chosen and is not saved yet, by field key. A key typed just before `tab` is in
   // the ref before the form reports that focus left the field.
   const draftsNow = useRef<Readonly<Record<string, string>>>({});
   const [drafts, setShownDrafts] = useState(draftsNow.current);
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  // The value of each save not yet answered, by field key.
+  const saving = useRef(new Map<string, string>());
   // A draft that stays after its field is left is one its save refused.
   useUnsavedWork(() => Object.keys(draftsNow.current).length > 0);
 
-  const { project, user } = state;
-  const parts = partsOf(tab, project !== null);
-  const shownPart = parts.includes(part) ? part : "tabs";
-  const fields: readonly SettingField[] =
-    tab === "user"
-      ? userFields(user, app.actions)
-      : project === null
-        ? []
-        : projectFields(project, app.actions);
-  const latest = useLatest({ fields, parts, part: shownPart });
+  const specs: readonly SettingField[] = [
+    ...userFields(user, project, app.actions),
+    ...(project === null ? [] : projectFields(project, user, app.actions)),
+  ];
+  const fields = (section.fields ?? []).flatMap((key) => {
+    const spec = specs.find((each) => each.field.key === key);
+    return spec === undefined ? [] : [spec];
+  });
 
-  const control = useMemo(() => {
+  const registry = useCommandRegistry();
+  const { keymap } = useCommandContext();
+  const bindings = useMemo(
+    () => bindingRows(registry, (keys) => formatKeys(keymap, keys)),
+    [registry, keymap],
+  );
+  const [filter, setFilter] = useState("");
+  const shownBindings = useMemo(() => {
+    const rows = filterBindings(bindings, filter);
+    return rows.map((row, index) => ({ ...row, first: rows[index - 1]?.area !== row.area }));
+  }, [bindings, filter]);
+  const [keyCursor, setKeyCursor] = useState<RowKey | undefined>(bindings[0]?.id);
+
+  const latest = useLatest({
+    bindings,
+    fields,
+    parts,
+    part: shownPart,
+    section,
+    all,
+    shownBindings,
+    keyCursor,
+    filter,
+  });
+
+  const control = useMemo((): PageControl => {
     const specOf = (key: string) => latest.current.fields.find((spec) => spec.field.key === key);
     const setDrafts = (next: Readonly<Record<string, string>>) => {
       draftsNow.current = next;
@@ -142,13 +194,29 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       const spec = specOf(key);
       if (spec === undefined) return;
       if (value === spec.value) return settle(key, value);
-      const refused = await spec.save(value);
-      if (refused === undefined) settle(key, value);
-      else if (draftsNow.current[key] === value) setMessages((was) => ({ ...was, [key]: refused }));
+      // A click on the sidebar leaves the field by more than one way at once.
+      if (saving.current.get(key) === value) return;
+      saving.current.set(key, value);
+      try {
+        const refused = await spec.save(value);
+        if (refused === undefined) settle(key, value);
+        else if (draftsNow.current[key] === value)
+          setMessages((was) => ({ ...was, [key]: refused }));
+      } finally {
+        if (saving.current.get(key) === value) saving.current.delete(key);
+      }
     };
     const saveTyped = (key: string) => {
       const draft = draftsNow.current[key];
       if (specOf(key)?.field.kind === "text" && draft !== undefined) void save(key, draft);
+    };
+    const saveAllTyped = () => {
+      for (const spec of latest.current.fields) saveTyped(spec.field.key);
+    };
+    const focus = (next: Part, step?: Step) => {
+      if (next === "nav") saveAllTyped();
+      setPart(next);
+      setEntry(step);
     };
     return {
       change(key: string, value: FormValue) {
@@ -158,21 +226,88 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         if (specOf(key)?.field.kind === "select") void save(key, text);
       },
       saveTyped,
-      saveAllTyped() {
-        for (const spec of latest.current.fields) saveTyped(spec.field.key);
+      saveAllTyped,
+      dropTyped() {
+        for (const spec of latest.current.fields) {
+          const key = spec.field.key;
+          if (spec.field.kind !== "text") continue;
+          setDrafts(without(draftsNow.current, key));
+          setMessages((was) => without(was, key));
+        }
       },
+      choose(key: SectionKey) {
+        saveAllTyped();
+        setChosen(key);
+      },
+      focus,
       move(step: Step) {
-        const { parts: all, part: from } = latest.current;
-        const at = Math.max(0, all.indexOf(from));
-        setPart(all[(at + step + all.length) % all.length] ?? "tabs");
-        setEntry(step);
+        if (arrowing.current) return true;
+        const { parts: walk, part: from } = latest.current;
+        const at = Math.max(0, walk.indexOf(from));
+        focus(walk[(at + step + walk.length) % walk.length] ?? "nav", step);
+        return true;
       },
-      back() {
-        if (app.getState().screens.length > 1) app.actions.popScreen();
+      enter() {
+        if (latest.current.part !== "nav") return false;
+        focus(mainPart(latest.current.section), 1);
+        return true;
+      },
+      leave() {
+        if (latest.current.part === "nav") return false;
+        focus("nav");
+        return true;
+      },
+      inSection: () => latest.current.part !== "nav",
+      stepField(step: Step, move: (step: Step) => void) {
+        if (latest.current.part !== "form") return false;
+        arrowing.current = true;
+        try {
+          move(step);
+        } finally {
+          arrowing.current = false;
+        }
+        return true;
+      },
+      focusFilter() {
+        if (latest.current.part === "filter") return false;
+        focus("filter");
+        return true;
+      },
+      leaveFilter() {
+        if (latest.current.part !== "filter") return false;
+        focus("keys");
+        return true;
+      },
+      clearFilter() {
+        if (latest.current.filter === "") return false;
+        setFilter("");
+        if (latest.current.keyCursor === undefined) setKeyCursor(latest.current.bindings[0]?.id);
+        return true;
+      },
+      hasFilter: () => latest.current.filter !== "",
+      hasKeyRows: () => latest.current.shownBindings.length > 0,
+      hasFields: () => latest.current.fields.length > 1,
+      moveKeys(step: Step) {
+        const { shownBindings: rows, keyCursor: cursor } = latest.current;
+        // A cursor no row holds is drawn on the first.
+        const at = Math.max(
+          0,
+          rows.findIndex((row) => row.id === cursor),
+        );
+        const next = rows[Math.max(0, Math.min(rows.length - 1, at + step))];
+        if (next === undefined) return false;
+        setKeyCursor(next.id);
+        return true;
       },
     };
-  }, [app, latest]);
+  }, [latest]);
   useControl(SETTINGS_PAGES, page, control);
+  useCommandLayer(SETTINGS_FORM_LAYER, { target: formBox, within: true, active });
+  // The footer offers `esc` Back to the sidebar, or Back off the page, by where focus is, and the
+  // moves only where there is something to move over.
+  useAvailabilityReport(
+    `${shownPart} ${filter === ""} ${shownBindings.length > 0} ${fields.length > 1}`,
+  );
 
   const values = Object.fromEntries(
     fields.map((spec) => [spec.field.key, drafts[spec.field.key] ?? spec.value]),
@@ -182,94 +317,200 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   useLayoutEffect(() => {
     if (formFocused && entry !== undefined) setEntry(undefined);
   }, [formFocused, entry]);
-  const form = (
-    // Raised while it has focus, so an open select's list covers what comes after the form (row W3).
-    // On the User tab the form gives up rows, and scrolls, before the key table goes below its least.
-    <box
-      maxWidth={FORM_WIDTH}
-      flexShrink={tab === "user" ? 1 : 0}
-      paddingTop={1}
-      zIndex={formFocused ? 1 : 0}
-    >
-      <Form
-        fields={fields.map((spec) => spec.field)}
-        values={values}
-        messages={messages}
-        onChange={control.change}
-        onSubmit={control.saveAllTyped}
-        onCancel={control.back}
-        onFieldLeave={control.saveTyped}
-        onPassFocus={control.move}
-        savesAtOnce
-        focused={formFocused}
-        onFocusRequest={() => {
-          setPart("form");
-          setEntry(undefined);
-        }}
-        active={active}
-        {...(entry === undefined ? {} : { entry })}
-      />
-    </box>
-  );
 
-  const body = (key: string) => {
-    if (key === "user") {
-      return (
-        <box flexDirection="column" flexGrow={1} flexBasis={0}>
-          {form}
-          <box flexShrink={0} paddingTop={1}>
-            <Text fg={colours.mutedText}>
-              To change a key, edit keyBindings in {state.settingsFile}
-            </Text>
-          </box>
-          <box flexGrow={1} flexBasis={0} minHeight={BINDINGS_LEAST_ROWS + 3}>
-            <BindingsTable
-              focused={isTop && shownPart === "bindings"}
-              onFocusRequest={() => setPart("bindings")}
-              active={active}
-            />
-          </box>
-        </box>
-      );
-    }
-    if (project === null) {
-      return (
-        <box paddingTop={1}>
-          <Text fg={colours.mutedText}>No project is open.</Text>
-        </box>
-      );
-    }
-    return (
-      <box flexDirection="column" flexGrow={1} flexBasis={0}>
-        {form}
+  const navGroups: readonly SectionGroup[] = groups.map((group) => ({
+    title: group.title,
+    items: group.sections.map((each) => ({
+      key: each.key,
+      label: each.label,
+      ...(each.key === "statuses" && project !== null
+        ? { detail: String(project.statuses.length) }
+        : each.key === "keys"
+          ? { detail: String(bindings.length) }
+          : {}),
+    })),
+  }));
+
+  const scope = isProjectSection(section.key)
+    ? `Only in ${project?.name ?? ""}`
+    : `Every project. Saved in ${shortPath(state.settingsFile)}`;
+
+  let body: ReactNode;
+  if (section.fields !== undefined) {
+    body = (
+      <box ref={formBox} flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
+        <Form
+          // Each section is a form of its own, opened on the values it shows.
+          key={section.key}
+          fields={fields.map((spec) => spec.field)}
+          values={values}
+          messages={messages}
+          onChange={control.change}
+          onSubmit={control.saveAllTyped}
+          onCancel={() => {
+            control.dropTyped();
+            control.focus("nav");
+          }}
+          onFieldLeave={control.saveTyped}
+          onPassFocus={control.move}
+          savesAtOnce
+          focused={formFocused}
+          onFocusRequest={() => {
+            setPart("form");
+            setEntry(undefined);
+          }}
+          active={active}
+          {...(entry === undefined ? {} : { entry })}
+          arrange={(slots) => (
+            <box flexDirection="column" flexGrow={1} flexBasis={0} gap={1}>
+              {fields.map((spec) => (
+                <box
+                  key={spec.field.key}
+                  flexDirection="column"
+                  flexShrink={0}
+                  zIndex={slots.focusedKey === spec.field.key ? 1 : 0}
+                >
+                  {slots.field(spec.field.key, {
+                    labelWidth: LABEL_WIDTH,
+                    fieldWidth: FIELD_WIDTH,
+                    below: <Text fg={colours.mutedText}>{spec.hint}</Text>,
+                  })}
+                </box>
+              ))}
+            </box>
+          )}
+        />
+      </box>
+    );
+  } else if (section.key === "keys") {
+    body = (
+      <KeysSection
+        rows={shownBindings}
+        filter={filter}
+        onFilterChange={(text) => {
+          setFilter(text);
+          setKeyCursor(filterBindings(bindings, text)[0]?.id);
+        }}
+        cursor={keyCursor}
+        onCursorChange={setKeyCursor}
+        part={isTop ? shownPart : "nav"}
+        onFocus={(next) => control.focus(next)}
+        active={active}
+      />
+    );
+  } else if (project !== null) {
+    body = (
+      <box flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
         <StatusList
           app={app}
           statuses={project.statuses}
+          tickets={project.tickets}
           focused={isTop && shownPart === "statuses"}
           onFocusRequest={() => setPart("statuses")}
           active={active}
         />
       </box>
     );
-  };
+  }
 
   return (
-    <box ref={page} flexDirection="column" flexGrow={1} flexBasis={0}>
-      <Tabs
-        tabs={TABS}
-        selected={tab}
-        onSelect={(key) => {
-          const next = key === "project" ? "project" : "user";
-          if (next === tab) return;
-          // The switch unmounts the form before it sees focus leave.
-          control.saveAllTyped();
-          setTab(next);
-        }}
-        body={body}
-        focused={isTop && shownPart === "tabs"}
-        onFocusRequest={() => setPart("tabs")}
-        active={active}
-      />
+    <box ref={page} flexDirection="row" flexGrow={1} flexBasis={0}>
+      <box flexDirection="column" width={NAV_WIDTH} flexShrink={0} paddingTop={1}>
+        <SectionList
+          groups={navGroups}
+          cursor={section.key}
+          onCursorChange={(key) => {
+            const next = all.find((each) => each.key === key);
+            if (next !== undefined) control.choose(next.key);
+          }}
+          focused={isTop && shownPart === "nav"}
+          onFocusRequest={() => control.focus("nav")}
+          active={active}
+        />
+      </box>
+      <box
+        flexDirection="column"
+        flexGrow={1}
+        flexBasis={0}
+        minWidth={0}
+        border={["left"]}
+        borderColor={colours.border}
+        paddingLeft={2}
+        paddingTop={1}
+      >
+        <SectionTitle title={section.title ?? section.label} />
+        <box height={1} flexShrink={0} flexDirection="row">
+          <Line grow fg={colours.mutedText}>
+            {scope}
+          </Line>
+        </box>
+        {body}
+      </box>
+    </box>
+  );
+}
+
+function KeysSection(props: {
+  rows: readonly (BindingRow & { readonly first: boolean })[];
+  filter: string;
+  onFilterChange: (text: string) => void;
+  cursor: RowKey | undefined;
+  onCursorChange: (key: RowKey) => void;
+  part: Part;
+  onFocus: (part: Part) => void;
+  active: ReactiveMatcher;
+}) {
+  const { rows, cursor, part, active } = props;
+  const colours = useColours();
+  const filterBox = useRef<BoxRenderable | null>(null);
+  const tableBox = useRef<BoxRenderable | null>(null);
+  useCommandLayer(SETTINGS_FILTER_LAYER, { target: filterBox, within: true, active });
+  useCommandLayer(SETTINGS_KEYS_LAYER, { target: tableBox, within: true, active });
+  const under = rows.find((row) => row.id === cursor) ?? rows[0];
+  return (
+    <box flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
+      <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+        <Line width={lineWidth(FILTER_LABEL)} fg={colours.mutedText}>
+          {FILTER_LABEL}
+        </Line>
+        <box
+          ref={filterBox}
+          flexDirection="column"
+          flexGrow={1}
+          flexBasis={0}
+          maxWidth={FIELD_WIDTH}
+        >
+          <TextField
+            value={props.filter}
+            onChange={props.onFilterChange}
+            onSubmit={() => props.onFocus("keys")}
+            placeholder="name, id or key"
+            focused={part === "filter"}
+            onFocusRequest={() => props.onFocus("filter")}
+            active={active}
+          />
+        </box>
+      </box>
+      <box ref={tableBox} flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
+        <Table
+          rows={rows}
+          rowKey={(row) => row.id}
+          columns={BINDING_COLUMNS}
+          cursor={cursor}
+          onCursorChange={props.onCursorChange}
+          empty="No command matches"
+          focused={part === "keys"}
+          onFocusRequest={() => props.onFocus("keys")}
+          active={active}
+        />
+      </box>
+      <box height={1} flexShrink={0} flexDirection="row">
+        {under === undefined ? null : (
+          <Line grow fg={colours.mutedText}>
+            {`${under.id}: rebind it under keyBindings`}
+          </Line>
+        )}
+      </box>
     </box>
   );
 }

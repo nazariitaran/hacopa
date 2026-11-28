@@ -67,7 +67,7 @@ export type Step = 1 | -1;
 export const CHECKBOXES: Controls<{ toggle(): void }> = createControls();
 export const BUTTONS: Controls<{ press(): void; label(): string }> = createControls();
 export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
-export const SELECTS: Controls<{ open: Act }> = createControls();
+export const SELECTS: Controls<{ open: Act; step(step: Step): boolean }> = createControls();
 export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
 export const FORMS: Controls<{
   move(step: Step): void;
@@ -256,6 +256,22 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     ["return", "space"],
     on(SELECTS, (select) => select.open()),
     { title: "Choose" },
+  ),
+  command(
+    "select.previous",
+    "Previous option",
+    SELECT_LAYER,
+    ["left"],
+    on(SELECTS, (select) => select.step(-1)),
+    { place: "move", group: "select-step", title: "Change" },
+  ),
+  command(
+    "select.next",
+    "Next option",
+    SELECT_LAYER,
+    ["right"],
+    on(SELECTS, (select) => select.step(1)),
+    { place: "move", group: "select-step", title: "Change" },
   ),
   command(
     "select.choose",

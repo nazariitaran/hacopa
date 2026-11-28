@@ -3,7 +3,7 @@ import type { ReactiveMatcher } from "@opentui/keymap";
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
-import { SELECT_LAYER, SELECT_LIST_LAYER, SELECT_LISTS, SELECTS } from "./commands.ts";
+import { SELECT_LAYER, SELECT_LIST_LAYER, SELECT_LISTS, SELECTS, type Step } from "./commands.ts";
 import { type FocusProps, useControl, useLatest } from "./controls.ts";
 import { given } from "./given.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
@@ -134,7 +134,9 @@ function OpenList(props: {
 
 /**
  * The chosen option on one line. `enter`, `space` or a click opens the list over what is below it;
- * `enter` or a click chooses, `escape` closes it unchanged, and so does losing focus.
+ * `enter` or a click chooses, `escape` closes it unchanged, and so does losing focus. `left` and
+ * `right` choose the option before or after the chosen one without opening the list; with nothing
+ * chosen, `right` chooses the first.
  */
 export function Select(props: SelectProps) {
   const { options, value, placeholder = "", focused = false, active } = props;
@@ -155,6 +157,13 @@ export function Select(props: SelectProps) {
       open() {
         if (latest.current.options.length === 0 || target.current === null) return false;
         setOpen(roomAround(target.current));
+        return true;
+      },
+      step(step: Step) {
+        const { options: all, value: chosen, onChange } = latest.current;
+        const next = all[all.findIndex((option) => option.value === chosen) + step];
+        if (next === undefined) return false;
+        onChange(next.value);
         return true;
       },
     }),

@@ -28,8 +28,13 @@ export function screenName(
   return screens[kind].title;
 }
 
-/** The page whose tab stays lit: the nearest one under the top screen that has a tab. */
+/**
+ * The page whose tab stays lit: the nearest one under the top screen that has a tab. None while the
+ * top screen, overlays aside, is one apart from the pages.
+ */
 export function litTab(state: AppState, screens: ScreenSet): Screen | undefined {
+  const top = state.screens.findLast((screen) => !isOverlay(screens[screen.kind]));
+  if (top !== undefined && screens[top.kind].apart === true) return undefined;
   return state.screens.findLast((screen) => screens[screen.kind].tab === true);
 }
 

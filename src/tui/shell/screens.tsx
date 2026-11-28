@@ -35,6 +35,8 @@ export interface ScreenDefinition {
   readonly layer: `page:${string}` | `overlay:${string}`;
   /** A page with a tab in the header. */
   readonly tab?: boolean;
+  /** A screen of its own rather than a part of the page under it: the header lights no tab for it. */
+  readonly apart?: boolean;
   /** The page's views, drawn in the header while the page is on show. */
   readonly views?: ScreenViews;
   readonly Component: () => ReactNode;
@@ -103,7 +105,7 @@ export const APP_SCREENS: ScreenSet = {
   dialog: { title: "Dialog", layer: "overlay:dialog", Component: DialogScreen },
   palette: { title: "Commands", layer: "overlay:palette", Component: CommandPaletteScreen },
   help: { title: "Help", layer: "overlay:help", Component: HelpScreen },
-  settings: { title: "Settings", layer: "page:settings", Component: SettingsScreen },
+  settings: { title: "Settings", layer: "page:settings", apart: true, Component: SettingsScreen },
   ticket: { title: "Ticket", layer: "page:ticket", Component: TicketDetail },
   "ticket-form": { title: "Ticket form", layer: "page:ticket-form", Component: TicketFormScreen },
   doc: { title: "Page", layer: "page:doc", Component: DocScreen },

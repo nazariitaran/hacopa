@@ -174,7 +174,7 @@ export function boxRows(frame: string, title: string): string[] {
   return rows.filter((row) => row !== "");
 }
 
-/** The app's own screens with the settings over the Tickets page, focus on its tab row. */
+/** The app's own screens with the settings over the Tickets page, focus on its sidebar. */
 async function mountSettings(mount: ReturnType<typeof mountPerTest>) {
   const clock = new ManualClock();
   const { app } = await loadedApp(0);
@@ -184,19 +184,22 @@ async function mountSettings(mount: ReturnType<typeof mountPerTest>) {
   return { ...harness, clock };
 }
 
-/** The settings with focus on the status list of the Project tab. */
+/** The settings with focus on the status list of the Statuses section. */
 export async function mountStatusList(mount: ReturnType<typeof mountPerTest>) {
   const harness = await mountSettings(mount);
   const { setup } = harness;
+  // The sidebar opens on General; Statuses is under it.
+  await step(setup, () => setup.mockInput.pressArrow("down"));
   await step(setup, () => setup.mockInput.pressArrow("right"));
-  // From the tab row, `shift+tab` wraps to the last part: the status list.
-  await step(setup, () => setup.mockInput.pressTab({ shift: true }));
   return harness;
 }
 
-/** The settings with focus on the User tab's first field, the Theme select, closed. */
+/** The settings with focus on the Appearance section's first field, the Theme select, closed. */
 export async function mountThemeSelect(mount: ReturnType<typeof mountPerTest>) {
   const harness = await mountSettings(mount);
-  await step(harness.setup, () => harness.setup.mockInput.pressTab());
+  const { setup } = harness;
+  await step(setup, () => setup.mockInput.pressArrow("down"));
+  await step(setup, () => setup.mockInput.pressArrow("down"));
+  await step(setup, () => setup.mockInput.pressArrow("right"));
   return harness;
 }

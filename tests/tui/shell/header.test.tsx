@@ -110,4 +110,23 @@ describe("the header", () => {
     expect(form).not.toContain("Backlog");
     expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
   });
+
+  test("the settings light no tab, and the tab under them lights again once they close", async () => {
+    const { setup, press, pressEscape } = await opened(120);
+    const tickets = columnOf(lines(setup.captureCharFrame())[0] ?? "", "Tickets");
+    await press(",");
+    const [header, rule] = lines(setup.captureCharFrame());
+    expect(header).toEndWith("‹ Settings");
+    expect(rule).not.toContain("━");
+    expect(ruleUnder(setup, DARK.colours.accent)).toEqual([]);
+    await pressEscape();
+    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
+  });
+
+  test("help over the settings lights no tab either", async () => {
+    const { setup, press } = await opened(120);
+    await press(",");
+    await press("?");
+    expect(lines(setup.captureCharFrame())[1]).not.toContain("━");
+  });
 });

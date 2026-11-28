@@ -10,6 +10,7 @@ import {
   sameStatusName,
 } from "../../core/status.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
+import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { askForm, choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
@@ -30,8 +31,8 @@ const CATEGORY_FIELD: FormField = {
   options: NEW_STATUS_CATEGORIES.map((category) => ({ value: category, label: category })),
 };
 
-/** The table's border and header, and the space above it. */
-const CHROME_ROWS = 4;
+/** The table's header. */
+const CHROME_ROWS = 1;
 
 function ticketCount(count: number): string {
   return count === 1 ? "1 ticket" : `${count} tickets`;
@@ -47,18 +48,28 @@ function statusesOf(app: AppStore): readonly StatusRecord[] {
 }
 
 /**
- * The project's statuses in order, each with its category, the starting one marked. Its commands
+ * The project's statuses in order, each with its category and how many tickets it holds, the
+ * starting one marked. Its commands
  * add, rename, move, remove and set the starting status through the app state; Backlog has no
  * rename and no remove.
  */
 export function StatusList(props: {
   app: AppStore;
   statuses: readonly StatusRecord[];
+  tickets: readonly Pick<TicketRecord, "status">[];
   focused: boolean;
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { app, statuses, active } = props;
+  const { app, statuses, tickets, active } = props;
+  const counts = useMemo(() => {
+    const byStatus = new Map<number, number>();
+    for (const status of statuses) {
+      const held = tickets.filter((ticket) => sameStatusName(ticket.status, status.name)).length;
+      byStatus.set(status.id, held);
+    }
+    return byStatus;
+  }, [statuses, tickets]);
   const icons = useIcons();
   const box = useRef<BoxRenderable | null>(null);
   const [cursor, setShownCursor] = useState<RowKey | undefined>(statuses[0]?.id);
@@ -198,13 +209,20 @@ export function StatusList(props: {
 
   const columns = useMemo(
     (): readonly Column<StatusRecord>[] => [
-      { id: "name", title: "Status", value: (status) => status.name },
+      { id: "name", title: "Status", width: 20, shrinkTo: 8, value: (status) => status.name },
       {
         id: "category",
         title: "Category",
-        width: 11,
+        width: 12,
         value: (status) => `${icons[STATUS_ICONS[status.category]]} ${status.category}`,
         tone: (status) => STATUS_TOKENS[status.category],
+      },
+      {
+        id: "tickets",
+        title: "Tickets",
+        width: 7,
+        align: "right",
+        value: (status) => String(counts.get(status.id) ?? 0),
       },
       {
         id: "starting",
@@ -214,7 +232,7 @@ export function StatusList(props: {
         tone: () => "accent",
       },
     ],
-    [icons],
+    [icons, counts],
   );
 
   return (
@@ -224,10 +242,8 @@ export function StatusList(props: {
       flexGrow={1}
       flexBasis={0}
       maxHeight={statuses.length + CHROME_ROWS}
-      paddingTop={1}
     >
       <Table
-        title="Statuses"
         rows={statuses}
         rowKey={(status) => status.id}
         columns={columns}

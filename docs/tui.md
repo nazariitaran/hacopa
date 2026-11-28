@@ -253,7 +253,9 @@ the keys; this file holds the mechanics behind them.
   `views` in its `ScreenSet` entry; the page draws no tab row of its own.
 - A screen pushed over a page keeps the tab of the nearest page under it marked, and the header
   names it where the views would be (`screenName()` in `src/tui/shell/screen-names.ts`): its
-  page, milestone or plan, else its title. A ticket's detail gets no name there.
+  page, milestone or plan, else its title. A ticket's detail gets no name there. A screen that is
+  no part of the page under it, as the settings, is `apart` in its `ScreenSet` entry, and lights no
+  tab while it is on top.
 - Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty
   for the first frame and filled once the state opens.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to a title, its command layer and

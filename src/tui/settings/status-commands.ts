@@ -30,6 +30,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Add status",
     layer: STATUS_LIST_LAYER,
     keys: ["a"],
+    footer: { title: "Add" },
     run: onList((list) => list.add()),
   },
   {
@@ -37,6 +38,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Rename status",
     layer: STATUS_LIST_LAYER,
     keys: ["r"],
+    footer: { title: "Rename" },
     run: onList((list) => list.rename()),
   },
   {
@@ -60,6 +62,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Remove status",
     layer: STATUS_LIST_LAYER,
     keys: ["delete", "backspace"],
+    footer: { title: "Remove" },
     run: onList((list) => list.remove()),
   },
   {
@@ -67,6 +70,7 @@ export const STATUS_COMMANDS: readonly CommandSpec[] = [
     title: "Start new tickets here",
     layer: STATUS_LIST_LAYER,
     keys: ["s"],
+    footer: { title: "Start" },
     run: onList((list) => list.setStarting()),
   },
 ];

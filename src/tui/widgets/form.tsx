@@ -56,6 +56,10 @@ export interface PartOptions {
   readonly grow?: boolean;
   /** Drawn between the label and the field. */
   readonly above?: ReactNode;
+  /** Drawn under the field and its message. */
+  readonly below?: ReactNode;
+  /** With `labelWidth`, the field beside the label is at most this wide. */
+  readonly fieldWidth?: number;
 }
 
 /** What `arrange` places. */
@@ -466,16 +470,25 @@ export function Form(props: FormProps) {
               {control}
             </>
           ) : (
-            <box flexDirection="row" flexShrink={0}>
+            // Raised over what comes under it, so an open select's list covers it.
+            <box flexDirection="row" flexShrink={0} zIndex={isFocused ? 1 : 0}>
               <Line width={labelWidth} fg={labelColour}>
                 {field.label}
               </Line>
-              <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+              <box
+                flexDirection="column"
+                flexGrow={1}
+                flexBasis={0}
+                minWidth={0}
+                zIndex={isFocused ? 1 : 0}
+                {...given({ maxWidth: options.fieldWidth })}
+              >
                 {control}
               </box>
             </box>
           )}
           {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+          {options.below}
         </box>
       );
     };
