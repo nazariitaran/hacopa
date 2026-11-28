@@ -112,7 +112,7 @@ describe("the highlighter", () => {
     expect(made).toBe(1);
   });
 
-  test("a page whose fences are python or unnamed never makes a client", async () => {
+  test("a page whose fences are built-in, unsupported or unnamed never makes a Tree-sitter client", async () => {
     let made = 0;
     const highlighter = createHighlighter({
       client: () => {
@@ -121,12 +121,30 @@ describe("the highlighter", () => {
       },
     });
     const model = modelOver(
-      "```python\nx = 1\n```\n\n```\nplain\n```\n\n    indented",
+      "```python\ndef answer():\n    return 42\n```\n\n```rust\nlet x = 1;\n```\n\n```\nplain\n```\n\n    indented",
       highlighter,
     );
     model.layout();
     await settle();
     expect(made).toBe(0);
+    // Built-in python block is already coloured on the first layout.
+    expect(colouredLines(model)).toBe(2);
+  });
+
+  test("built-in languages stay coloured even after the Tree-sitter client fails", async () => {
+    const highlighter = createHighlighter({
+      client: () => {
+        throw new Error("no worker");
+      },
+    });
+    expect(await highlighter.request([{ filetype: "typescript", text: "const a = 1;" }])).toEqual([
+      undefined,
+    ]);
+    const spans = highlighter.colours("python", "return 42");
+    expect(spans).toEqual([
+      { start: 0, end: 6, token: "syntaxKeyword" },
+      { start: 7, end: 9, token: "syntaxNumber" },
+    ]);
   });
 
   for (const [name, highlightOnce] of [

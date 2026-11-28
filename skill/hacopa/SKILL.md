@@ -273,8 +273,9 @@ omitted in `page list` (read it with `page show`). `--body -` reads stdin; `page
 the body. Writes and renames change `etag` (moves do not); renaming leaves links to the old name
 pointing nowhere (`page check` finds them). Lists are in tree order; `folder delete` removes
 everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
-links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig and markdown highlight in
-the TUI, others show plain (CLI prints bodies as written). `page check` checks `--body -`, `<name>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
+links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
+JSON, CSS, HTML, XML, C#, Java, Lua and PHP highlight in the TUI, others show plain (CLI prints
+bodies as written). `page check` checks `--body -`, `<name>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
 
 ```sh
 hacopa folder create guides/setup --json

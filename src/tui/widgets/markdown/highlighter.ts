@@ -1,5 +1,11 @@
 import { type SimpleHighlight, TreeSitterClient } from "@opentui/core";
-import { type CodeFiletype, type SyntaxSpan, syntaxSpans } from "../../../core/syntax.ts";
+import {
+  type CodeFiletype,
+  isTokenizerFiletype,
+  type SyntaxSpan,
+  syntaxSpans,
+  tokenizeCode,
+} from "../../../core/syntax.ts";
 import type { Logger } from "../../../log/logger.ts";
 
 /** The part of OpenTUI's Tree-sitter client the highlighter uses. */
@@ -112,13 +118,27 @@ export function createHighlighter(options: HighlighterOptions): CodeHighlighter 
     }
   }
 
+  function localColours(filetype: CodeFiletype, text: string): readonly SyntaxSpan[] | undefined {
+    if (!isTokenizerFiletype(filetype)) return undefined;
+    const key = keyOf(filetype, text);
+    const known = answers.get(key);
+    if (known !== undefined) return known ?? undefined;
+    const spans = tokenizeCode(filetype, text);
+    keep(key, spans);
+    return spans;
+  }
+
   return {
     colours(filetype, text) {
+      const local = localColours(filetype, text);
+      if (local !== undefined) return local;
       return answers.get(keyOf(filetype, text)) ?? undefined;
     },
     async request(blocks) {
       return Promise.all(
         blocks.map(async (block) => {
+          const local = localColours(block.filetype, block.text);
+          if (local !== undefined) return local;
           const key = keyOf(block.filetype, block.text);
           const known = answers.get(key);
           if (known !== undefined) return known ?? undefined;

@@ -3,14 +3,18 @@ import {
   CAPTURE_TOKENS,
   CODE_FILETYPES,
   codeFiletype,
+  isTokenizerFiletype,
+  isTreeSitterFiletype,
   syntaxSpans,
   syntaxToken,
+  TOKENIZER_FILETYPES,
+  TREE_SITTER_FILETYPES,
 } from "../../src/core/syntax.ts";
 import { COLOUR_TOKENS } from "../../src/core/themes/tokens.ts";
 import { BUNDLED_QUERIES, captureNames } from "../opentui/queries.ts";
 
 describe("fence names", () => {
-  test("the usual names of the bundled grammars, in any case", () => {
+  test("the usual names of the bundled and built-in languages, in any case", () => {
     const names: [string, string][] = [
       ["js", "javascript"],
       ["jsx", "javascript"],
@@ -26,13 +30,44 @@ describe("fence names", () => {
       ["zig", "zig"],
       ["md", "markdown"],
       ["markdown", "markdown"],
+      ["sh", "sh"],
+      ["bash", "sh"],
+      ["BASH", "sh"],
+      ["zsh", "sh"],
+      ["shell", "sh"],
+      ["python", "python"],
+      ["py", "python"],
+      ["Python", "python"],
+      ["json", "json"],
+      ["jsonc", "json"],
+      ["css", "css"],
+      ["html", "html"],
+      ["htm", "html"],
+      ["xml", "xml"],
+      ["svg", "xml"],
+      ["c#", "csharp"],
+      ["C#", "csharp"],
+      ["cs", "csharp"],
+      ["csharp", "csharp"],
+      ["java", "java"],
+      ["lua", "lua"],
+      ["php", "php"],
     ];
     for (const [name, filetype] of names) expect(codeFiletype(name)).toBe(filetype as never);
     expect(new Set(names.map(([, filetype]) => filetype))).toEqual(new Set(CODE_FILETYPES));
+    expect([...TREE_SITTER_FILETYPES, ...TOKENIZER_FILETYPES]).toEqual([...CODE_FILETYPES]);
+    for (const filetype of TREE_SITTER_FILETYPES) {
+      expect(isTreeSitterFiletype(filetype)).toBe(true);
+      expect(isTokenizerFiletype(filetype)).toBe(false);
+    }
+    for (const filetype of TOKENIZER_FILETYPES) {
+      expect(isTreeSitterFiletype(filetype)).toBe(false);
+      expect(isTokenizerFiletype(filetype)).toBe(true);
+    }
   });
 
   test("any other name, or none, has no grammar", () => {
-    for (const name of ["", "python", "py", "sh", "rust", "constructor", "toString", "__proto__"]) {
+    for (const name of ["", "rust", "rs", "fortran", "constructor", "toString", "__proto__"]) {
       expect(codeFiletype(name)).toBeUndefined();
     }
   });

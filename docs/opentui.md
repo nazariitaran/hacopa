@@ -59,6 +59,8 @@ bump, run `bun test tests/opentui` and update the notes.
   bundled worker named as `workerPath`. Nothing calls `getTreeSitterClient()`,
   `addFiletypeParser()` or `addDefaultParsers()`. hacopa draws no `<code>`, which the architecture
   test allows only inside the widget kit: one without the `treeSitterClient` prop makes OpenTUI's
-  default client, which writes to `~/.local/share/opentui`. The client is asked only for the bundled grammars. Tests give a client
-  a temporary data path; every wait on its worker has a timeout.
+  default client, which writes to `~/.local/share/opentui`. The client is asked only for the bundled
+  grammars (`TREE_SITTER_FILETYPES`); `TOKENIZER_FILETYPES` are highlighted by built-in tokenizers
+  in `src/core/syntax-highlight.ts`. Tests give a client a temporary data path; every wait on its
+  worker has a timeout.
 

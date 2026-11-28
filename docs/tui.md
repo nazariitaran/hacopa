@@ -512,17 +512,21 @@ the keys; this file holds the mechanics behind them.
   inactive `tabs` before scrolling the anchor into view. Keyboard select mode activates
   `field:reader-select` (and disables `field:rows` while active) so arrows and `escape` stay inside
   the reader; `v` and `c` are available only when `onComment` is provided.
-- Code colours: a fence whose language `codeFiletype()` (`src/core/syntax.ts`) maps to a grammar
-  OpenTUI bundles is coloured; any other fence, an unnamed one and an indented block draw plain, and
-  the client is never asked for them. The layout takes the colours as an input, `code(filetype,
-  text)`, with the text as `codeText()` gives it (sanitized, tabs made spaces); it paints the spans in
-  `syntax*` tokens, with each run's segment and column as plain code has them. A block past
+- Code colours: a fence whose language `codeFiletype()` (`src/core/syntax.ts`) maps to a filetype
+  in `TREE_SITTER_FILETYPES` (OpenTUI's bundled grammars) or `TOKENIZER_FILETYPES` (built-in
+  tokenizers in `src/core/syntax-highlight.ts`) is coloured; any other fence, an unnamed one and an
+  indented block draw plain, and the Tree-sitter client is only ever asked for
+  `TREE_SITTER_FILETYPES`. The layout takes the colours as an input, `code(filetype, text)`, with
+  the text as `codeText()` gives it (sanitized, tabs made spaces); it paints the spans in `syntax*`
+  tokens, with each run's segment and column as plain code has them. A block past
   `MOST_HIGHLIGHTED_CHARS` draws plain.
 - The model answers `code` from the `CodeHighlighter` (`highlighter.ts`, given through
   `HighlighterProvider`) and asks it for each block it had no colours for, each text once per page;
   it keeps the answers for the page it shows, so the highlighter's own store, which holds the latest
-  texts for other readers, cannot drop them. When any come it lays the page out again once, unless
-  the reader has gone or shows another page by then. The first frame draws code plain.
+  texts for other readers, cannot drop them. Built-in tokenizers answer synchronously in
+  `colours()`, without starting the Tree-sitter worker; Tree-sitter blocks draw plain on the first
+  frame and lay the page out again once colours arrive, unless the reader has gone or shows another
+  page by then.
 - The highlighter makes its client at the first request, after the first frame, and `runTui()`
   disposes it after `renderer.closed`, waiting for the client's destroy. Each request and the
   destroy wait at most `HIGHLIGHT_TIMEOUT_MS`. A request that fails leaves its block plain and

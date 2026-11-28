@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TreeSitterClient } from "@opentui/core";
 import { GALLERY_CODE, GALLERY_HIGHLIGHTS } from "../../../scripts/widget-gallery.tsx";
-import { CODE_FILETYPES } from "../../../src/core/syntax.ts";
+import { TREE_SITTER_FILETYPES } from "../../../src/core/syntax.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { ColourToken } from "../../../src/core/themes/tokens.ts";
 import { treeSitterFolder } from "../../../src/service/tree-sitter.ts";
@@ -188,8 +188,8 @@ describe("code blocks in a bundled grammar", () => {
   });
 });
 
-describe("code blocks in any other language", () => {
-  test("a python block, and one with no language, draw plain, and the client is asked only for bundled grammars, once", async () => {
+describe("code blocks in built-in and unsupported languages", () => {
+  test("built-in languages draw in colour without calling the Tree-sitter client, and unsupported or unnamed fences draw plain", async () => {
     const asked: string[] = [];
     const loadedRef: { loaded?: LoadedApp } = {};
     const highlighter = createHighlighter({
@@ -201,6 +201,14 @@ describe("code blocks in any other language", () => {
       "```python",
       "def answer():",
       '    return "forty-two"  # a comment',
+      "```",
+      "",
+      "```c#",
+      "public static int Count = 7;",
+      "```",
+      "",
+      "```rust",
+      'let plain_rust = "unchanged";',
       "```",
       "",
       "```",
@@ -215,21 +223,30 @@ describe("code blocks in any other language", () => {
     ].join("\n");
     const loaded = await docsProject({ pages: [{ name: "Code", body }] });
     loadedRef.loaded = loaded;
-    const { setup } = await mountDocs(mount, loaded, { highlighter, width: 120, height: 40 });
+    const { setup } = await mountDocs(mount, loaded, { highlighter, width: 120, height: 50 });
     await until(setup, () => colourOf(setup, "// count") === colour("syntaxComment"));
     await until(setup, () => colourOf(setup, '"std"') === colour("syntaxString"));
+    // Built-in python and c# blocks are coloured in syntax tokens.
+    expect(colourOf(setup, "def")).toBe(colour("syntaxKeyword"));
+    expect(colourOf(setup, "return")).toBe(colour("syntaxKeyword"));
+    expect(colourOf(setup, '"forty-two"')).toBe(colour("syntaxString"));
+    expect(colourOf(setup, "# a comment")).toBe(colour("syntaxComment"));
+    expect(colourOf(setup, "public")).toBe(colour("syntaxKeyword"));
+    expect(colourOf(setup, "int")).toBe(colour("syntaxType"));
+    expect(colourOf(setup, "7")).toBe(colour("syntaxNumber"));
     // The colours are kept: a resize or a scroll lays the page out again without asking.
-    await step(setup, () => setup.resize(110, 36));
+    await step(setup, () => setup.resize(110, 46));
     await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.pressArrow("down"));
-    await step(setup, () => setup.resize(120, 40));
+    await step(setup, () => setup.resize(120, 50));
     await step(setup, () => setup.mockInput.pressArrow("up"));
     expect(colourOf(setup, "// count")).toBe(colour("syntaxComment"));
-    for (const text of ["def", "return", '"forty-two"', "# a comment", "import nothing"]) {
+    // Unsupported language (rust) and unnamed fences stay plain.
+    for (const text of ["let plain_rust", '"unchanged"', "import nothing"]) {
       expect({ text, colour: colourOf(setup, text) }).toEqual({ text, colour: colour("text") });
     }
     expect(asked.sort()).toEqual(["typescript", "zig"]);
-    for (const filetype of asked) expect(CODE_FILETYPES).toContain(filetype as never);
+    for (const filetype of asked) expect(TREE_SITTER_FILETYPES).toContain(filetype as never);
   });
 
   test("a markdown block holding a python fence: the worker finds no python parser, tries no download and writes no file", async () => {

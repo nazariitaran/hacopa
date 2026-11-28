@@ -125,9 +125,10 @@ before handing the work over.
   on its own: no polling, timer or file watcher.
 - Tree-sitter: the one client is `treeSitterClient()` in `src/tui/widgets/markdown/highlighter.ts`
   (data path `treeSitterFolder()`, OpenTUI's worker named). Never call `getTreeSitterClient()`,
-  `addFiletypeParser()` or `addDefaultParsers()`, never ask for a filetype outside `CODE_FILETYPES`,
-  and never draw `<code>`: without a client it makes OpenTUI's default one, which writes to
-  `~/.local/share/opentui`.
+  `addFiletypeParser()` or `addDefaultParsers()`, never ask for a filetype outside
+  `TREE_SITTER_FILETYPES`, and never draw `<code>`: without a client it makes OpenTUI's default one,
+  which writes to `~/.local/share/opentui`. Built-in tokenizers in `src/core/syntax-highlight.ts`
+  handle `TOKENIZER_FILETYPES` without touching Tree-sitter.
 - After an OpenTUI bump, run `bun test tests/opentui` and update `docs/opentui-notes.md`.
 
 ## Where to read more

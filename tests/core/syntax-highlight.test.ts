@@ -1,0 +1,371 @@
+import { describe, expect, test } from "bun:test";
+import {
+  TOKENIZER_FILETYPES,
+  type TokenizerFiletype,
+  type TokenSpan,
+  tokenizeCode,
+} from "../../src/core/syntax-highlight.ts";
+import { COLOUR_TOKENS, type ColourToken } from "../../src/core/themes/tokens.ts";
+
+const SYNTAX_TOKENS = new Set<string>(COLOUR_TOKENS.filter((t) => t.startsWith("syntax")));
+
+function assertValidSpans(text: string, spans: readonly TokenSpan[]): void {
+  let prevEnd = 0;
+  let prevToken: ColourToken | undefined;
+  for (const span of spans) {
+    expect(span.start).toBeGreaterThanOrEqual(prevEnd);
+    expect(span.end).toBeGreaterThan(span.start);
+    expect(span.end).toBeLessThanOrEqual(text.length);
+    expect(SYNTAX_TOKENS.has(span.token)).toBe(true);
+    if (span.start === prevEnd && prevToken !== undefined) {
+      expect(span.token).not.toBe(prevToken);
+    }
+    prevEnd = span.end;
+    prevToken = span.token;
+  }
+}
+
+/** Returns the token covering the first occurrence of `needle` in `text`, or undefined if plain. */
+function tokenOf(
+  text: string,
+  spans: readonly TokenSpan[],
+  needle: string,
+  fromIndex = 0,
+): ColourToken | undefined {
+  const at = text.indexOf(needle, fromIndex);
+  if (at < 0) throw new Error(`"${needle}" not found in sample`);
+  const span = spans.find((s) => s.start <= at && s.end >= at + needle.length);
+  return span?.token;
+}
+
+describe("built-in syntax tokenizers", () => {
+  test("sh: shebang, comments, keywords, builtins, variables, strings, flags and heredocs", () => {
+    const code = [
+      "#!/usr/bin/env bash",
+      "# deploy script",
+      'export APP_ENV="prod\\n$USER"',
+      "greet() {",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: bash parameter expansion literal
+      '  printf "hello %s" "${NAME:-world}"',
+      "}",
+      "if true; then",
+      "  echo 42 --json | grep ok",
+      "fi",
+      "cat <<EOF",
+      "heredoc line with if and 123",
+      "EOF",
+    ].join("\n");
+    const spans = tokenizeCode("sh", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "#!/usr/bin/env bash")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "# deploy script")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "export")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "APP_ENV")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, '"prod')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "USER")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "greet")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "printf")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "NAME")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "if")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "true")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "then")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "echo")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "42")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "--json")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "|")).toBe("syntaxOperator");
+    expect(tokenOf(code, spans, "heredoc line with if and 123")).toBe("syntaxString");
+  });
+
+  test("python: decorators, def/class, f-strings, raw/triple strings, comments, numbers and types", () => {
+    const code = [
+      "# compute total",
+      "@dataclass",
+      "class Item(BaseModel):",
+      "    MAX_COUNT = 1_000",
+      '    doc = """multi\\nline"""',
+      '    raw = r"\\n"',
+      "    def format(self, n: int) -> str:",
+      '        return f"count={n + 1} {{ok}}" if True else None',
+    ].join("\n");
+    const spans = tokenizeCode("python", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "# compute total")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "@dataclass")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "class", code.indexOf("class Item"))).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "Item")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "BaseModel")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "MAX_COUNT")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "1_000")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, 'r"\\n"')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "def")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "format")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "self")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "int")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "str")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "return")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, 'f"count=')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "{{")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "True")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "None")).toBe("syntaxNumber");
+  });
+
+  test("json: keys vs string values, escapes, numbers, booleans, null and jsonc comments", () => {
+    const code = [
+      "{",
+      "  // config",
+      '  "name": "ha\\u0063opa",',
+      '  "count": -42.5e2,',
+      '  "ok": true,',
+      '  "empty": null',
+      "}",
+    ].join("\n");
+    const spans = tokenizeCode("json", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "// config")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, '"name"')).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, '"ha')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "\\u0063")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "-42.5e2")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "true")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "null")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "{")).toBe("syntaxPunctuation");
+  });
+
+  test("css: comments, at-rules, selectors, properties, units, hex colours and functions", () => {
+    const code = [
+      "/* layout */",
+      "@media (min-width: 768px) {",
+      "  .card:hover {",
+      "    --gap: 1.5rem;",
+      "    display: flex;",
+      "    color: #1e1e2e !important;",
+      "    width: calc(100% - var(--gap));",
+      "  }",
+      "}",
+    ].join("\n");
+    const spans = tokenizeCode("css", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "/* layout */")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "@media")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "768px")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "card")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, ":hover")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "--gap")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "1.5rem")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "display")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "flex")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "#1e1e2e")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "!important")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "calc")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "100%")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "var")).toBe("syntaxFunction");
+  });
+
+  test("html: doctype, comments, tags, attributes, entities, embedded style and script safety", () => {
+    const code = [
+      "<!DOCTYPE html>",
+      "<!-- page -->",
+      '<div class="hero" data-n=3>',
+      "  <style>body { margin: 0px; }</style>",
+      "  <script>const ok = a < b && c > d;</script>",
+      '  <a href="/a?x=1&amp;y=2">Tom &amp; Jerry</a>',
+      "</div>",
+    ].join("\n");
+    const spans = tokenizeCode("html", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "<!DOCTYPE")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "html")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "<!-- page -->")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "div")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "class")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, '"hero"')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "margin")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "0px")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "&amp;")).toBe("syntaxEscape");
+    // The closing </div> after <script> with `<` inside is still recognised as a tag.
+    const closingDiv = code.lastIndexOf("div");
+    expect(tokenOf(code, spans, "div", closingDiv)).toBe("syntaxType");
+  });
+
+  test("xml: processing instructions, CDATA, namespaced tags, attributes and comments", () => {
+    const code = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      "<!-- icon -->",
+      '<svg:g xlink:href="x">',
+      "  <![CDATA[<raw>&text</raw>]]>",
+      "</svg:g>",
+    ].join("\n");
+    const spans = tokenizeCode("xml", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "<?xml")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "version")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, '"1.0"')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "<!-- icon -->")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "svg:g")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "xlink:href")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "<![CDATA[")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "<raw>&text</raw>")).toBe("syntaxString");
+    expect(tokenOf(code, spans, "]]>")).toBe("syntaxKeyword");
+  });
+
+  test("csharp: directives, keywords, types, methods, verbatim and interpolated strings", () => {
+    const code = [
+      "#nullable enable",
+      "using System;",
+      "public record User(string Name) {",
+      '  public string Greet() => $"Hi {Name}\\n";',
+      '  var path = @"C:\\""dir""";',
+      "  var n = 42m;",
+      "  Console.WriteLine(path.Length);",
+      "}",
+    ].join("\n");
+    const spans = tokenizeCode("csharp", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "#nullable")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "using")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "record")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "User")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "string")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "Greet")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, '$"Hi ')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, '""')).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "42m")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "Console")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "WriteLine")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "Length")).toBe("syntaxProperty");
+  });
+
+  test("java: annotations, keywords, types, constants, methods, text blocks and numbers", () => {
+    const code = [
+      "/** doc */",
+      "public class Greeter {",
+      "  private static final int MAX_LEN = 1_000;",
+      "  @Override",
+      "  public String toString() {",
+      '    var msg = """',
+      "      hello\\nworld",
+      '      """;',
+      "    System.out.println(msg);",
+      "    return msg;",
+      "  }",
+      "}",
+    ].join("\n");
+    const spans = tokenizeCode("java", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "/** doc */")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "public")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "Greeter")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "int")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "MAX_LEN")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "1_000")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "@Override")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "String")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "toString")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "println")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "return")).toBe("syntaxKeyword");
+  });
+
+  test("lua: line/block comments, long strings, keywords, labels, stdlibs and calls", () => {
+    const code = [
+      "--[[ block comment ]]",
+      "local function add(a, b)",
+      '  local s = [=[raw "text"]=]',
+      "  ::retry::",
+      '  print "ok"',
+      "  table.insert(items, a + b)",
+      "  return nil ~= a and 0x1.fp+3",
+      "end",
+    ].join("\n");
+    const spans = tokenizeCode("lua", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "--[[ block comment ]]")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "local")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "function")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "add")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, '[=[raw "text"]=]')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "retry")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "print")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "table")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "insert")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "nil")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "~=")).toBe("syntaxOperator");
+    expect(tokenOf(code, spans, "0x1.fp+3")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "end")).toBe("syntaxKeyword");
+  });
+
+  test("php: tags, attributes, variables, strings, interpolation, heredoc and member calls", () => {
+    const code = [
+      "<?php",
+      "// controller",
+      '#[Route("/api")]',
+      "class Api {",
+      "  public function run(int $id): string {",
+      '    $msg = "hi $id\\n";',
+      "    $raw = 'it\\'s ok';",
+      "    $this->send($msg);",
+      "    $doc = <<<EOF",
+      "body line",
+      "EOF;",
+      "    return TRUE ? $raw : null;",
+      "  }",
+      "}",
+      "?>",
+    ].join("\n");
+    const spans = tokenizeCode("php", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "<?php")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "// controller")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "Route")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "class")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "Api")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "run")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "int")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "$id")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "\\'")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, "$this")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "->")).toBe("syntaxOperator");
+    expect(tokenOf(code, spans, "send")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "body line")).toBe("syntaxString");
+    expect(tokenOf(code, spans, "TRUE")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "null")).toBe("syntaxNumber");
+    expect(tokenOf(code, spans, "?>")).toBe("syntaxKeyword");
+  });
+
+  test("every tokenizer handles empty, unclosed, hostile-nesting and 50 KB inputs cleanly in linear time", () => {
+    const hostileInputs = [
+      "",
+      "   \n\t\n  ",
+      '"unclosed string with \\',
+      "/* unclosed block comment",
+      "<!-- unclosed html comment",
+      "--[[ unclosed lua comment",
+      `${'f"'.repeat(120)}x${'}"'.repeat(120)}`,
+      `${'$"'.repeat(120)}x${'}"'.repeat(120)}`,
+      `${'"$('.repeat(120)}x${')"'.repeat(120)}`,
+      "<<<EOF\nunterminated heredoc",
+      "cat <<EOF\nunterminated heredoc",
+      "<style>body { color: #fff;",
+    ];
+    for (const filetype of TOKENIZER_FILETYPES) {
+      for (const sample of hostileInputs) {
+        const spans = tokenizeCode(filetype, sample);
+        assertValidSpans(sample, spans);
+      }
+    }
+
+    const largeLine = 'const x = "hello\\nworld"; // comment 12345\n';
+    const large = largeLine.repeat(1_200); // ~50 KB
+    for (const filetype of TOKENIZER_FILETYPES as readonly TokenizerFiletype[]) {
+      const start = performance.now();
+      const spans = tokenizeCode(filetype, large);
+      const elapsed = performance.now() - start;
+      assertValidSpans(large, spans);
+      expect(elapsed).toBeLessThan(200);
+    }
+  });
+});

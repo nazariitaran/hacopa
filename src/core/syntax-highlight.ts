@@ -1,0 +1,2775 @@
+// Built-in linear-time syntax tokenizers for fenced code blocks whose grammars are not bundled
+// in OpenTUI. Pure: no file, database, network or OpenTUI import.
+import type { ColourToken } from "./themes/tokens.ts";
+
+/** A stretch of text in one colour, `end` excluded; non-overlapping and in order. */
+export interface TokenSpan {
+  readonly start: number;
+  readonly end: number;
+  readonly token: ColourToken;
+}
+
+/** Built-in tokenizers implemented in core (never sent to OpenTUI's Tree-sitter client). */
+export const TOKENIZER_FILETYPES = [
+  "sh",
+  "python",
+  "json",
+  "css",
+  "html",
+  "xml",
+  "csharp",
+  "java",
+  "lua",
+  "php",
+] as const;
+export type TokenizerFiletype = (typeof TOKENIZER_FILETYPES)[number];
+
+/** Maximum nesting depth for interpolated expressions inside strings or shell substitutions. */
+const MAX_INTERP_DEPTH = 16;
+
+// ---------------------------------------------------------------------------------------------
+// Shared character predicates and span collector
+
+const C_TAB = 9;
+const C_LF = 10;
+const C_CR = 13;
+const C_SPACE = 32;
+const C_DQUOTE = 34;
+const C_HASH = 35;
+const C_DOLLAR = 36;
+const C_AMP = 38;
+const C_SQUOTE = 39;
+const C_LPAREN = 40;
+const C_RPAREN = 41;
+const C_STAR = 42;
+const C_PLUS = 43;
+const C_MINUS = 45;
+const C_DOT = 46;
+const C_SLASH = 47;
+const C_0 = 48;
+const C_9 = 57;
+const C_COLON = 58;
+const C_SEMI = 59;
+const C_LT = 60;
+const C_EQ = 61;
+const C_GT = 62;
+const C_QMARK = 63;
+const C_AT = 64;
+const C_A = 65;
+const C_Z = 90;
+const C_LBRACK = 91;
+const C_BSLASH = 92;
+const C_RBRACK = 93;
+const C_UNDERSCORE = 95;
+const C_BTICK = 96;
+const C_a = 97;
+const C_z = 122;
+const C_LBRACE = 123;
+const C_RBRACE = 125;
+
+const isSpace = (c: number) => c === C_SPACE || c === C_TAB;
+const isWhitespace = (c: number) => c === C_SPACE || c === C_TAB || c === C_LF || c === C_CR;
+const isDigit = (c: number) => c >= C_0 && c <= C_9;
+const isHex = (c: number) =>
+  (c >= C_0 && c <= C_9) || (c >= C_A && c <= 70) || (c >= C_a && c <= 102);
+const isOct = (c: number) => c >= C_0 && c <= 55;
+const isBin = (c: number) => c === C_0 || c === 49;
+const isUpper = (c: number) => c >= C_A && c <= C_Z;
+const isLower = (c: number) => c >= C_a && c <= C_z;
+const isAlpha = (c: number) => isUpper(c) || isLower(c);
+const isIdentStart = (c: number) => isAlpha(c) || c === C_UNDERSCORE;
+const isIdentPart = (c: number) => isIdentStart(c) || isDigit(c);
+const isPascal = (word: string) =>
+  word.length > 0 && isUpper(word.charCodeAt(0)) && /[a-z]/.test(word);
+const isAllCaps = (word: string) =>
+  word.length >= 2 && isUpper(word.charCodeAt(0)) && /^[A-Z][A-Z0-9_]+$/.test(word);
+
+class Scanner {
+  readonly text: string;
+  readonly len: number;
+  readonly spans: TokenSpan[] = [];
+  i = 0;
+
+  constructor(text: string) {
+    this.text = text;
+    this.len = text.length;
+  }
+
+  emit(start: number, end: number, token: ColourToken): void {
+    if (end <= start) return;
+    const last = this.spans.at(-1);
+    if (last !== undefined && last.end === start && last.token === token) {
+      this.spans[this.spans.length - 1] = { start: last.start, end, token };
+    } else {
+      this.spans.push({ start, end, token });
+    }
+  }
+
+  char(offset = 0): number {
+    return this.text.charCodeAt(this.i + offset);
+  }
+
+  startsWith(prefix: string): boolean {
+    return this.text.startsWith(prefix, this.i);
+  }
+
+  atLineStart(): boolean {
+    let k = this.i - 1;
+    while (k >= 0 && isSpace(this.text.charCodeAt(k))) k--;
+    return k < 0 || this.text.charCodeAt(k) === C_LF || this.text.charCodeAt(k) === C_CR;
+  }
+
+  skipLineComment(): void {
+    const start = this.i;
+    while (this.i < this.len && this.text.charCodeAt(this.i) !== C_LF) this.i++;
+    this.emit(start, this.i, "syntaxComment");
+  }
+
+  skipBlockComment(openLen: number, close: string): void {
+    const start = this.i;
+    this.i += openLen;
+    const end = this.text.indexOf(close, this.i);
+    this.i = end < 0 ? this.len : end + close.length;
+    this.emit(start, this.i, "syntaxComment");
+  }
+
+  /** Next non-whitespace character code at or after `from`, or NaN. */
+  peekNonSpace(from = this.i): number {
+    let k = from;
+    while (k < this.len && isSpace(this.text.charCodeAt(k))) k++;
+    return this.text.charCodeAt(k);
+  }
+
+  peekNonWhitespace(from = this.i): number {
+    let k = from;
+    while (k < this.len && isWhitespace(this.text.charCodeAt(k))) k++;
+    return this.text.charCodeAt(k);
+  }
+
+  /**
+   * Scans a quoted string starting at `this.i` (pointing at opening quote), highlighting `\`
+   * escape sequences as `syntaxEscape` and the rest as `baseToken`.
+   */
+  scanQuotedString(
+    quote: number,
+    options: {
+      readonly multiline?: boolean;
+      readonly escapes?: boolean;
+      readonly token?: ColourToken;
+      readonly doubleQuoteEscape?: boolean;
+    } = {},
+  ): void {
+    const {
+      multiline = false,
+      escapes = true,
+      token = "syntaxString",
+      doubleQuoteEscape = false,
+    } = options;
+    let segStart = this.i;
+    this.i++; // opening quote
+    while (this.i < this.len) {
+      const c = this.text.charCodeAt(this.i);
+      if (c === C_LF && !multiline) break;
+      if (doubleQuoteEscape && c === quote && this.text.charCodeAt(this.i + 1) === quote) {
+        this.emit(segStart, this.i, token);
+        this.emit(this.i, this.i + 2, "syntaxEscape");
+        this.i += 2;
+        segStart = this.i;
+        continue;
+      }
+      if (c === quote) {
+        this.i++;
+        break;
+      }
+      if (escapes && c === C_BSLASH && this.i + 1 < this.len) {
+        const escStart = this.i;
+        const escEnd = this.consumeEscape();
+        this.emit(segStart, escStart, token);
+        this.emit(escStart, escEnd, "syntaxEscape");
+        segStart = escEnd;
+        continue;
+      }
+      this.i++;
+    }
+    this.emit(segStart, this.i, token);
+  }
+
+  /** Consumes one `\` escape starting at `this.i`, returning the end index. */
+  consumeEscape(): number {
+    this.i++; // backslash
+    if (this.i >= this.len) return this.i;
+    const next = this.text.charCodeAt(this.i);
+    this.i++;
+    if (next === 120 /* x */) {
+      for (let n = 0; n < 2 && this.i < this.len && isHex(this.text.charCodeAt(this.i)); n++) {
+        this.i++;
+      }
+    } else if (next === 117 /* u */) {
+      if (this.text.charCodeAt(this.i) === C_LBRACE) {
+        this.i++;
+        while (this.i < this.len && isHex(this.text.charCodeAt(this.i))) this.i++;
+        if (this.text.charCodeAt(this.i) === C_RBRACE) this.i++;
+      } else {
+        for (let n = 0; n < 4 && this.i < this.len && isHex(this.text.charCodeAt(this.i)); n++) {
+          this.i++;
+        }
+      }
+    } else if (next === 85 /* U */) {
+      for (let n = 0; n < 8 && this.i < this.len && isHex(this.text.charCodeAt(this.i)); n++) {
+        this.i++;
+      }
+    } else if (next >= C_0 && next <= 55) {
+      for (let n = 0; n < 2 && this.i < this.len && isOct(this.text.charCodeAt(this.i)); n++) {
+        this.i++;
+      }
+    }
+    return this.i;
+  }
+
+  /** Scans a numeric literal (decimal, hex, binary, octal, float, exponent, optional suffixes). */
+  scanNumber(suffixes = ""): void {
+    const start = this.i;
+    if (this.text.charCodeAt(this.i) === C_0 && this.i + 1 < this.len) {
+      const next = this.text.charCodeAt(this.i + 1);
+      if (next === 120 || next === 88 /* x/X */) {
+        this.i += 2;
+        while (
+          this.i < this.len &&
+          (isHex(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+        ) {
+          this.i++;
+        }
+        // Optional hex float exponent (Lua / Java)
+        if (this.text.charCodeAt(this.i) === C_DOT && isHex(this.text.charCodeAt(this.i + 1))) {
+          this.i++;
+          while (
+            this.i < this.len &&
+            (isHex(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+          ) {
+            this.i++;
+          }
+        }
+        if (this.text.charCodeAt(this.i) === 112 || this.text.charCodeAt(this.i) === 80 /* p/P */) {
+          this.i++;
+          if (this.text.charCodeAt(this.i) === C_PLUS || this.text.charCodeAt(this.i) === C_MINUS) {
+            this.i++;
+          }
+          while (this.i < this.len && isDigit(this.text.charCodeAt(this.i))) this.i++;
+        }
+        this.consumeSuffixes(suffixes);
+        this.emit(start, this.i, "syntaxNumber");
+        return;
+      }
+      if (next === 98 || next === 66 /* b/B */) {
+        this.i += 2;
+        while (
+          this.i < this.len &&
+          (isBin(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+        ) {
+          this.i++;
+        }
+        this.consumeSuffixes(suffixes);
+        this.emit(start, this.i, "syntaxNumber");
+        return;
+      }
+      if (next === 111 || next === 79 /* o/O */) {
+        this.i += 2;
+        while (
+          this.i < this.len &&
+          (isOct(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+        ) {
+          this.i++;
+        }
+        this.consumeSuffixes(suffixes);
+        this.emit(start, this.i, "syntaxNumber");
+        return;
+      }
+    }
+    while (
+      this.i < this.len &&
+      (isDigit(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+    ) {
+      this.i++;
+    }
+    if (this.text.charCodeAt(this.i) === C_DOT && isDigit(this.text.charCodeAt(this.i + 1))) {
+      this.i++;
+      while (
+        this.i < this.len &&
+        (isDigit(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+      ) {
+        this.i++;
+      }
+    }
+    if (this.text.charCodeAt(this.i) === 101 || this.text.charCodeAt(this.i) === 69 /* e/E */) {
+      let k = this.i + 1;
+      if (this.text.charCodeAt(k) === C_PLUS || this.text.charCodeAt(k) === C_MINUS) k++;
+      if (isDigit(this.text.charCodeAt(k))) {
+        this.i = k;
+        while (
+          this.i < this.len &&
+          (isDigit(this.text.charCodeAt(this.i)) || this.text.charCodeAt(this.i) === C_UNDERSCORE)
+        ) {
+          this.i++;
+        }
+      }
+    }
+    this.consumeSuffixes(suffixes);
+    this.emit(start, this.i, "syntaxNumber");
+  }
+
+  private consumeSuffixes(suffixes: string): void {
+    if (suffixes.length === 0) return;
+    while (this.i < this.len && suffixes.includes(this.text[this.i] ?? "")) this.i++;
+  }
+
+  /** Consumes an identifier starting at `this.i` and returns `[start, word]`. */
+  readIdent(): [number, string] {
+    const start = this.i;
+    this.i++;
+    while (this.i < this.len && isIdentPart(this.text.charCodeAt(this.i))) this.i++;
+    return [start, this.text.slice(start, this.i)];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1. JSON / JSONC
+
+function tokenizeJson(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    if (c === C_DQUOTE) {
+      // Peek end of string to check whether it is an object key (followed by ':').
+      const start = s.i;
+      let k = s.i + 1;
+      while (k < s.len) {
+        const ch = text.charCodeAt(k);
+        if (ch === C_BSLASH) k += 2;
+        else if (ch === C_DQUOTE) {
+          k++;
+          break;
+        } else if (ch === C_LF) break;
+        else k++;
+      }
+      const isKey = s.peekNonWhitespace(k) === C_COLON;
+      s.i = start;
+      s.scanQuotedString(C_DQUOTE, { token: isKey ? "syntaxProperty" : "syntaxString" });
+      continue;
+    }
+    if (isDigit(c) || (c === C_MINUS && isDigit(s.char(1)))) {
+      const start = s.i;
+      if (c === C_MINUS) s.i++;
+      s.scanNumber();
+      // Merge leading minus into the number span.
+      if (c === C_MINUS && s.spans.length > 0) {
+        const last = s.spans[s.spans.length - 1];
+        if (last !== undefined && last.start === start + 1 && last.token === "syntaxNumber") {
+          s.spans[s.spans.length - 1] = { start, end: last.end, token: "syntaxNumber" };
+        }
+      }
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      if (word === "true" || word === "false" || word === "null") {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      continue;
+    }
+    if (
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_COLON ||
+      c === 44 /* , */
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      continue;
+    }
+    s.i++;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 2. Python
+
+const PY_KEYWORDS = new Set([
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "case",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "match",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+  "self",
+  "cls",
+]);
+
+const PY_CONSTANTS = new Set(["True", "False", "None", "Ellipsis", "NotImplemented"]);
+
+const PY_TYPES = new Set([
+  "int",
+  "float",
+  "str",
+  "bytes",
+  "bool",
+  "list",
+  "dict",
+  "set",
+  "frozenset",
+  "tuple",
+  "object",
+  "type",
+  "range",
+  "bytearray",
+  "memoryview",
+  "complex",
+  "Exception",
+  "BaseException",
+  "ValueError",
+  "TypeError",
+  "KeyError",
+  "IndexError",
+  "AttributeError",
+  "RuntimeError",
+  "OSError",
+  "IOError",
+  "StopIteration",
+  "NotImplementedError",
+  "AssertionError",
+]);
+
+const PY_STRING_PREFIXES = new Set([
+  "r",
+  "u",
+  "b",
+  "f",
+  "rb",
+  "br",
+  "rf",
+  "fr",
+  "R",
+  "U",
+  "B",
+  "F",
+  "rB",
+  "Rb",
+  "RB",
+  "bR",
+  "Br",
+  "BR",
+  "rF",
+  "Rf",
+  "RF",
+  "fR",
+  "Fr",
+  "FR",
+]);
+
+function scanPythonString(
+  s: Scanner,
+  prefixLen: number,
+  raw: boolean,
+  fstring: boolean,
+  depth: number,
+): void {
+  const quoteStart = s.i;
+  s.i += prefixLen;
+  const quote = s.char();
+  const triple = s.char(1) === quote && s.char(2) === quote;
+  const delimLen = triple ? 3 : 1;
+  s.i += delimLen;
+  let segStart = quoteStart;
+  while (s.i < s.len) {
+    const c = s.char();
+    if (!triple && c === C_LF) break;
+    if (c === quote) {
+      if (!triple) {
+        s.i++;
+        break;
+      }
+      if (s.char(1) === quote && s.char(2) === quote) {
+        s.i += 3;
+        break;
+      }
+    }
+    if (c === C_BSLASH && s.i + 1 < s.len) {
+      if (raw) {
+        s.i += 2;
+        continue;
+      }
+      const escStart = s.i;
+      const escEnd = s.consumeEscape();
+      s.emit(segStart, escStart, "syntaxString");
+      s.emit(escStart, escEnd, "syntaxEscape");
+      segStart = escEnd;
+      continue;
+    }
+    if (fstring && c === C_LBRACE && depth < MAX_INTERP_DEPTH) {
+      if (s.char(1) === C_LBRACE) {
+        s.emit(segStart, s.i, "syntaxString");
+        s.emit(s.i, s.i + 2, "syntaxEscape");
+        s.i += 2;
+        segStart = s.i;
+        continue;
+      }
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
+      // Scan interpolated expression up to matching '}'
+      tokenizePythonInner(s, true, depth + 1);
+      if (s.char() === C_RBRACE) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      segStart = s.i;
+      continue;
+    }
+    if (fstring && c === C_RBRACE && s.char(1) === C_RBRACE) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+      segStart = s.i;
+      continue;
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function tokenizePythonInner(s: Scanner, stopAtRBrace: boolean, depth: number): void {
+  let prevKeyword = "";
+  let afterDot = false;
+  let braceDepth = 0;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (stopAtRBrace) {
+      if (c === C_LBRACE) braceDepth++;
+      else if (c === C_RBRACE) {
+        if (braceDepth === 0) return;
+        braceDepth--;
+      }
+    }
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_HASH) {
+      s.skipLineComment();
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    if (c === C_AT && s.atLineStart()) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_DOT)) s.i++;
+      s.emit(start, s.i, "syntaxType");
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    // Prefixed strings: r"...", f"...", rb'...', etc.
+    if (isAlpha(c)) {
+      const p2 = s.text.slice(s.i, s.i + 2);
+      const p1 = s.text[s.i] ?? "";
+      const q2 = s.char(2);
+      const q1 = s.char(1);
+      if (PY_STRING_PREFIXES.has(p2) && (q2 === C_DQUOTE || q2 === C_SQUOTE)) {
+        const lower = p2.toLowerCase();
+        scanPythonString(s, 2, lower.includes("r"), lower.includes("f"), depth);
+        prevKeyword = "";
+        afterDot = false;
+        continue;
+      }
+      if (PY_STRING_PREFIXES.has(p1) && (q1 === C_DQUOTE || q1 === C_SQUOTE)) {
+        const lower = p1.toLowerCase();
+        scanPythonString(s, 1, lower.includes("r"), lower.includes("f"), depth);
+        prevKeyword = "";
+        afterDot = false;
+        continue;
+      }
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      scanPythonString(s, 0, false, false, depth);
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber("jJ");
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const next = s.peekNonSpace();
+      if (prevKeyword === "def") {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (prevKeyword === "class") {
+        s.emit(start, s.i, "syntaxType");
+      } else if (PY_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        prevKeyword = word === "def" || word === "class" ? word : "";
+        afterDot = false;
+        continue;
+      } else if (PY_CONSTANTS.has(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (afterDot) {
+        s.emit(start, s.i, next === C_LPAREN ? "syntaxFunction" : "syntaxProperty");
+      } else if (PY_TYPES.has(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, isPascal(word) ? "syntaxType" : "syntaxFunction");
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOT) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      afterDot = true;
+      prevKeyword = "";
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === 44 /* , */ ||
+      c === C_SEMI ||
+      (c === C_COLON && s.char(1) !== C_EQ)
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~@:".includes(s.text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>*/&|<".includes(s.text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      prevKeyword = "";
+      afterDot = false;
+      continue;
+    }
+    s.i++;
+    prevKeyword = "";
+    afterDot = false;
+  }
+}
+
+function tokenizePython(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  tokenizePythonInner(s, false, 0);
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3. Shell (sh / bash / zsh)
+
+const SH_KEYWORDS = new Set([
+  "if",
+  "then",
+  "else",
+  "elif",
+  "fi",
+  "case",
+  "esac",
+  "for",
+  "select",
+  "while",
+  "until",
+  "do",
+  "done",
+  "in",
+  "function",
+  "time",
+  "coproc",
+  "return",
+  "exit",
+  "break",
+  "continue",
+  "export",
+  "local",
+  "readonly",
+  "declare",
+  "typeset",
+  "unset",
+  "shift",
+  "trap",
+  "eval",
+  "exec",
+  "source",
+  "set",
+  "shopt",
+]);
+
+const SH_BUILTINS = new Set([
+  "echo",
+  "printf",
+  "cd",
+  "pwd",
+  "read",
+  "test",
+  "alias",
+  "unalias",
+  "pushd",
+  "popd",
+  "wait",
+  "kill",
+  "jobs",
+  "fg",
+  "bg",
+  "umask",
+  "ulimit",
+  "getopts",
+  "command",
+  "builtin",
+  "type",
+  "hash",
+  "mapfile",
+  "readarray",
+  "let",
+]);
+
+const SH_SPECIAL_VAR = new Set(["?", "$", "!", "#", "@", "*", "-", "0"]);
+
+function scanShellVariable(s: Scanner, depth = 0): void {
+  const start = s.i;
+  const next = s.char(1);
+  if (next === C_LBRACE) {
+    s.emit(start, start + 2, "syntaxOperator");
+    s.i += 2;
+    let braceDepth = 1;
+    const varStart = s.i;
+    while (s.i < s.len && isIdentPart(s.char())) s.i++;
+    if (s.i > varStart) s.emit(varStart, s.i, "syntaxProperty");
+    while (s.i < s.len && braceDepth > 0) {
+      const c = s.char();
+      if (c === C_LBRACE) {
+        braceDepth++;
+        s.i++;
+      } else if (c === C_RBRACE) {
+        braceDepth--;
+        if (braceDepth === 0) {
+          s.emit(s.i, s.i + 1, "syntaxOperator");
+          s.i++;
+          break;
+        }
+        s.i++;
+      } else if (c === C_DOLLAR && depth < MAX_INTERP_DEPTH) {
+        scanShellVariable(s, depth + 1);
+      } else if (c === C_DQUOTE && depth < MAX_INTERP_DEPTH) {
+        scanShellDoubleQuote(s, depth + 1);
+      } else if (c === C_SQUOTE) {
+        s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+      } else {
+        s.i++;
+      }
+    }
+    return;
+  }
+  if (next === C_LPAREN) {
+    const arith = s.char(2) === C_LPAREN;
+    const openLen = arith ? 3 : 2;
+    s.emit(start, start + openLen, "syntaxOperator");
+    s.i += openLen;
+    let parenDepth = arith ? 2 : 1;
+    while (s.i < s.len && parenDepth > 0) {
+      const c = s.char();
+      if (c === C_LPAREN) {
+        parenDepth++;
+        s.i++;
+      } else if (c === C_RPAREN) {
+        parenDepth--;
+        if (parenDepth === 0) {
+          s.emit(s.i, s.i + 1, "syntaxOperator");
+          s.i++;
+          break;
+        }
+        s.i++;
+      } else if (c === C_DOLLAR && depth < MAX_INTERP_DEPTH) {
+        scanShellVariable(s, depth + 1);
+      } else if (c === C_DQUOTE && depth < MAX_INTERP_DEPTH) {
+        scanShellDoubleQuote(s, depth + 1);
+      } else if (c === C_SQUOTE) {
+        s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+      } else if (isDigit(c)) {
+        s.scanNumber();
+      } else {
+        s.i++;
+      }
+    }
+    return;
+  }
+  if (next === C_SQUOTE) {
+    // ANSI-C string $'...'
+    s.emit(start, start + 1, "syntaxString");
+    s.i++;
+    s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: true });
+    return;
+  }
+  if (isIdentStart(next)) {
+    s.emit(start, start + 1, "syntaxOperator");
+    s.i++;
+    const nameStart = s.i;
+    while (s.i < s.len && isIdentPart(s.char())) s.i++;
+    s.emit(nameStart, s.i, "syntaxProperty");
+    return;
+  }
+  if (isDigit(next) || SH_SPECIAL_VAR.has(s.text[s.i + 1] ?? "")) {
+    s.emit(start, start + 1, "syntaxOperator");
+    s.emit(start + 1, start + 2, "syntaxProperty");
+    s.i += 2;
+    return;
+  }
+  s.i++;
+}
+
+function scanShellDoubleQuote(s: Scanner, depth = 0): void {
+  let segStart = s.i;
+  s.i++; // opening "
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_DQUOTE) {
+      s.i++;
+      break;
+    }
+    if (c === C_BSLASH && s.i + 1 < s.len) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+      segStart = s.i;
+      continue;
+    }
+    if (c === C_DOLLAR && depth < MAX_INTERP_DEPTH) {
+      const next = s.char(1);
+      if (
+        next === C_LBRACE ||
+        next === C_LPAREN ||
+        isIdentStart(next) ||
+        isDigit(next) ||
+        SH_SPECIAL_VAR.has(s.text[s.i + 1] ?? "")
+      ) {
+        s.emit(segStart, s.i, "syntaxString");
+        scanShellVariable(s, depth + 1);
+        segStart = s.i;
+        continue;
+      }
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function tokenizeSh(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let cmdPos = true;
+  let expectFuncName = false;
+  let pendingHeredoc: { delimiter: string; stripTabs: boolean } | null = null;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_LF) {
+      s.i++;
+      cmdPos = true;
+      expectFuncName = false;
+      if (pendingHeredoc !== null) {
+        const { delimiter, stripTabs } = pendingHeredoc;
+        pendingHeredoc = null;
+        const bodyStart = s.i;
+        let closed = false;
+        while (s.i < s.len) {
+          const lineStart = s.i;
+          let lineEnd = text.indexOf("\n", s.i);
+          if (lineEnd < 0) lineEnd = s.len;
+          const rawLine = text.slice(lineStart, lineEnd);
+          const check = stripTabs ? rawLine.replace(/^\t+/, "") : rawLine;
+          if (check === delimiter) {
+            s.emit(bodyStart, lineStart, "syntaxString");
+            s.emit(lineStart, lineEnd, "syntaxKeyword");
+            s.i = lineEnd < s.len ? lineEnd + 1 : lineEnd;
+            closed = true;
+            break;
+          }
+          s.i = lineEnd < s.len ? lineEnd + 1 : lineEnd;
+        }
+        if (!closed && bodyStart < s.len) {
+          s.emit(bodyStart, s.len, "syntaxString");
+        }
+      }
+      continue;
+    }
+    if (isSpace(c) || c === C_CR) {
+      s.i++;
+      continue;
+    }
+    // Comment: '#' when at start or preceded by whitespace / shell delimiter
+    if (
+      c === C_HASH &&
+      (s.i === 0 || isWhitespace(text.charCodeAt(s.i - 1)) || ";|&({".includes(text[s.i - 1] ?? ""))
+    ) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SQUOTE) {
+      s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+      cmdPos = false;
+      continue;
+    }
+    if (c === C_DQUOTE) {
+      scanShellDoubleQuote(s);
+      cmdPos = false;
+      continue;
+    }
+    if (c === C_BTICK) {
+      s.scanQuotedString(C_BTICK, { multiline: true, escapes: true });
+      cmdPos = false;
+      continue;
+    }
+    if (c === C_DOLLAR) {
+      scanShellVariable(s);
+      cmdPos = false;
+      continue;
+    }
+    // Heredoc operator: <<EOF, <<-EOF, <<'EOF', <<"EOF"
+    if (c === C_LT && s.char(1) === C_LT && s.char(2) !== C_LT) {
+      const opStart = s.i;
+      s.i += 2;
+      const stripTabs = s.char() === C_MINUS;
+      if (stripTabs) s.i++;
+      s.emit(opStart, s.i, "syntaxOperator");
+      while (s.i < s.len && isSpace(s.char())) s.i++;
+      const delimStart = s.i;
+      let quote = 0;
+      if (s.char() === C_SQUOTE || s.char() === C_DQUOTE) {
+        quote = s.char();
+        s.i++;
+      }
+      const nameStart = s.i;
+      while (
+        s.i < s.len &&
+        (quote !== 0
+          ? s.char() !== quote
+          : !isWhitespace(s.char()) && !";|&()<>".includes(text[s.i] ?? ""))
+      ) {
+        s.i++;
+      }
+      const delimiter = text.slice(nameStart, s.i);
+      if (quote !== 0 && s.char() === quote) s.i++;
+      if (delimiter.length > 0) {
+        s.emit(delimStart, s.i, "syntaxKeyword");
+        pendingHeredoc = { delimiter, stripTabs };
+      }
+      cmdPos = false;
+      continue;
+    }
+    // Command separators and operators
+    if (c === C_SEMI) {
+      const start = s.i;
+      s.i++;
+      if (s.char() === C_SEMI) s.i++;
+      s.emit(start, s.i, "syntaxPunctuation");
+      cmdPos = true;
+      expectFuncName = false;
+      continue;
+    }
+    if (c === 124 /* | */ || c === C_AMP) {
+      const start = s.i;
+      s.i++;
+      if (s.char() === c || (c === 124 && s.char() === C_AMP)) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      cmdPos = true;
+      expectFuncName = false;
+      continue;
+    }
+    if (c === C_LPAREN || c === C_RPAREN || c === C_LBRACE || c === C_RBRACE) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      if (c === C_LPAREN || c === C_LBRACE) cmdPos = true;
+      continue;
+    }
+    if (c === C_LBRACK || c === C_RBRACK) {
+      const start = s.i;
+      s.i++;
+      if (s.char() === c) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      cmdPos = false;
+      continue;
+    }
+    if (c === C_GT || c === C_LT || c === C_EQ || c === 33 /* ! */) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && ">=<!~&".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      cmdPos = false;
+      continue;
+    }
+    // Standalone number
+    if (isDigit(c)) {
+      const start = s.i;
+      let k = s.i;
+      while (k < s.len && isDigit(text.charCodeAt(k))) k++;
+      const after = text.charCodeAt(k);
+      if (k === s.len || isWhitespace(after) || ";|&()<>]}+-*/,".includes(text[k] ?? "")) {
+        s.i = k;
+        s.emit(start, s.i, "syntaxNumber");
+        cmdPos = false;
+        continue;
+      }
+    }
+    // Flags like -f or --json (not at command position)
+    if (c === C_MINUS && !cmdPos && (isAlpha(s.char(1)) || s.char(1) === C_MINUS)) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_MINUS)) {
+        s.i++;
+      }
+      s.emit(start, s.i, "syntaxProperty");
+      continue;
+    }
+    // Words, keywords, assignments, function definitions
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      // Assignment: NAME=value
+      if (s.char() === C_EQ && (cmdPos || expectFuncName)) {
+        s.emit(start, s.i, "syntaxProperty");
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+        continue;
+      }
+      // Function definition: name()
+      if (cmdPos && s.peekNonSpace() === C_LPAREN && text.charCodeAt(s.i + 1) === C_RPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+        cmdPos = false;
+        continue;
+      }
+      // Continue scanning hyphenated / path words (e.g. apt-get, ./run.sh)
+      if (s.char() === C_MINUS || s.char() === C_DOT || s.char() === C_SLASH) {
+        while (
+          s.i < s.len &&
+          !isWhitespace(s.char()) &&
+          !";|&()<>\"'$`".includes(text[s.i] ?? "")
+        ) {
+          s.i++;
+        }
+        if (expectFuncName) {
+          s.emit(start, s.i, "syntaxFunction");
+          expectFuncName = false;
+        }
+        cmdPos = false;
+        continue;
+      }
+      if (expectFuncName) {
+        s.emit(start, s.i, "syntaxFunction");
+        expectFuncName = false;
+        cmdPos = false;
+        continue;
+      }
+      if (word === "true" || word === "false") {
+        s.emit(start, s.i, "syntaxNumber");
+        cmdPos = false;
+        continue;
+      }
+      if (SH_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        if (word === "function") expectFuncName = true;
+        cmdPos =
+          word === "then" ||
+          word === "do" ||
+          word === "else" ||
+          word === "elif" ||
+          word === "if" ||
+          word === "while" ||
+          word === "until" ||
+          word === "time" ||
+          word === "export" ||
+          word === "local" ||
+          word === "readonly" ||
+          word === "declare" ||
+          word === "typeset";
+        continue;
+      }
+      if (cmdPos && SH_BUILTINS.has(word)) {
+        s.emit(start, s.i, "syntaxFunction");
+        cmdPos = false;
+        continue;
+      }
+      cmdPos = false;
+      continue;
+    }
+    if (c === C_BSLASH && s.i + 1 < s.len) {
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+      continue;
+    }
+    s.i++;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4. CSS
+
+const CSS_VALUE_KEYWORDS = new Set([
+  "auto",
+  "none",
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "normal",
+  "bold",
+  "bolder",
+  "lighter",
+  "italic",
+  "oblique",
+  "block",
+  "inline",
+  "inline-block",
+  "flex",
+  "inline-flex",
+  "grid",
+  "inline-grid",
+  "contents",
+  "relative",
+  "absolute",
+  "fixed",
+  "sticky",
+  "static",
+  "solid",
+  "dashed",
+  "dotted",
+  "double",
+  "hidden",
+  "visible",
+  "scroll",
+  "clip",
+  "center",
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "start",
+  "end",
+  "stretch",
+  "baseline",
+  "space-between",
+  "space-around",
+  "space-evenly",
+  "row",
+  "column",
+  "row-reverse",
+  "column-reverse",
+  "wrap",
+  "nowrap",
+  "transparent",
+  "currentColor",
+  "pointer",
+  "default",
+  "border-box",
+  "content-box",
+  "contain",
+  "cover",
+  "ease",
+  "ease-in",
+  "ease-out",
+  "ease-in-out",
+  "linear",
+  "infinite",
+  "and",
+  "not",
+  "only",
+  "or",
+]);
+
+const isCssIdent = (c: number) => isIdentPart(c) || c === C_MINUS;
+
+/** True when `:` at `at` opens a pseudo-class/element (`::before`, `:hover`) rather than a property value. */
+function isCssPseudoColon(text: string, at: number): boolean {
+  const next = text.charCodeAt(at + 1);
+  if (next === C_COLON) return true;
+  if (!isAlpha(next) && next !== C_MINUS) return false;
+  const limit = Math.min(text.length, at + 256);
+  for (let k = at + 1; k < limit; k++) {
+    const c = text.charCodeAt(k);
+    if (c === C_LBRACE) return true;
+    if (c === C_SEMI || c === C_RBRACE) return false;
+  }
+  return false;
+}
+
+function tokenizeCss(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let braceDepth = 0;
+  let inValue = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      continue;
+    }
+    if (c === C_LBRACE) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      braceDepth++;
+      inValue = false;
+      continue;
+    }
+    if (c === C_RBRACE) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      braceDepth = Math.max(0, braceDepth - 1);
+      inValue = false;
+      continue;
+    }
+    if (c === C_SEMI) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      inValue = false;
+      continue;
+    }
+    if (c === C_COLON) {
+      // Pseudo-element ::before or pseudo-class :hover outside a property value
+      if (!inValue && isCssPseudoColon(text, s.i)) {
+        const start = s.i;
+        s.i++;
+        if (s.char() === C_COLON) s.i++;
+        if (isAlpha(s.char()) || s.char() === C_MINUS) {
+          while (s.i < s.len && isCssIdent(s.char())) s.i++;
+          s.emit(start, s.i, "syntaxKeyword");
+          continue;
+        }
+        s.emit(start, s.i, "syntaxPunctuation");
+        continue;
+      }
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      if (braceDepth > 0) inValue = true;
+      continue;
+    }
+    if (c === C_AT) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isCssIdent(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxKeyword");
+      continue;
+    }
+    // !important
+    if (c === 33 /* ! */ && isAlpha(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isCssIdent(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxKeyword");
+      continue;
+    }
+    // Hex colour in value, or ID selector outside block
+    if (c === C_HASH) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isCssIdent(s.char())) s.i++;
+      s.emit(start, s.i, inValue ? "syntaxNumber" : "syntaxFunction");
+      continue;
+    }
+    // Class selector .foo outside block
+    if (
+      c === C_DOT &&
+      !inValue &&
+      (isAlpha(s.char(1)) || s.char(1) === C_MINUS || s.char(1) === C_UNDERSCORE)
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      const start = s.i;
+      while (s.i < s.len && isCssIdent(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxProperty");
+      continue;
+    }
+    // Numbers with optional units (px, rem, %, deg, ms, fr, etc.)
+    if (
+      isDigit(c) ||
+      (c === C_DOT && isDigit(s.char(1))) ||
+      (c === C_MINUS && (isDigit(s.char(1)) || (s.char(1) === C_DOT && isDigit(s.char(2)))))
+    ) {
+      const start = s.i;
+      if (c === C_MINUS) s.i++;
+      while (s.i < s.len && isDigit(s.char())) s.i++;
+      if (s.char() === C_DOT && isDigit(s.char(1))) {
+        s.i++;
+        while (s.i < s.len && isDigit(s.char())) s.i++;
+      }
+      if (s.char() === 37 /* % */) {
+        s.i++;
+      } else if (isAlpha(s.char())) {
+        while (s.i < s.len && isAlpha(s.char())) s.i++;
+      }
+      s.emit(start, s.i, "syntaxNumber");
+      continue;
+    }
+    // Custom property --foo or identifier
+    if (
+      isAlpha(c) ||
+      c === C_UNDERSCORE ||
+      (c === C_MINUS && (isAlpha(s.char(1)) || s.char(1) === C_MINUS))
+    ) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isCssIdent(s.char())) s.i++;
+      const word = text.slice(start, s.i);
+      if (s.char() === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (word.startsWith("--")) {
+        s.emit(start, s.i, "syntaxProperty");
+      } else if (braceDepth > 0 && !inValue) {
+        // Check if this is actually a nested selector followed by '{' or property followed by ':'
+        const next = s.peekNonSpace();
+        s.emit(start, s.i, next === C_COLON ? "syntaxProperty" : "syntaxType");
+      } else if (inValue) {
+        if (CSS_VALUE_KEYWORDS.has(word)) s.emit(start, s.i, "syntaxKeyword");
+      } else {
+        s.emit(start, s.i, "syntaxType");
+      }
+      continue;
+    }
+    if (c === C_LPAREN || c === C_RPAREN || c === C_LBRACK || c === C_RBRACK || c === 44 /* , */) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      continue;
+    }
+    if (
+      c === C_GT ||
+      c === C_PLUS ||
+      c === 126 /* ~ */ ||
+      c === C_STAR ||
+      c === C_EQ ||
+      c === C_SLASH
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
+      continue;
+    }
+    s.i++;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5. HTML & 6. XML
+
+const isMarkupNameChar = (c: number) =>
+  isIdentPart(c) || c === C_MINUS || c === C_COLON || c === C_DOT;
+
+function scanMarkupEntities(s: Scanner, from: number, to: number, baseToken?: ColourToken): void {
+  let seg = from;
+  let k = from;
+  while (k < to) {
+    if (s.text.charCodeAt(k) === C_AMP) {
+      let e = k + 1;
+      if (e < to && s.text.charCodeAt(e) === C_HASH) {
+        e++;
+        if (e < to && (s.text.charCodeAt(e) === 120 || s.text.charCodeAt(e) === 88)) {
+          e++;
+          while (e < to && isHex(s.text.charCodeAt(e))) e++;
+        } else {
+          while (e < to && isDigit(s.text.charCodeAt(e))) e++;
+        }
+      } else {
+        while (e < to && (isAlpha(s.text.charCodeAt(e)) || isDigit(s.text.charCodeAt(e)))) e++;
+      }
+      if (e > k + 1 && e < to && s.text.charCodeAt(e) === C_SEMI) {
+        if (baseToken !== undefined) s.emit(seg, k, baseToken);
+        s.emit(k, e + 1, "syntaxEscape");
+        k = e + 1;
+        seg = k;
+        continue;
+      }
+    }
+    k++;
+  }
+  if (baseToken !== undefined) s.emit(seg, to, baseToken);
+}
+
+/** Finds the next `</tagName` (case-insensitive, followed by whitespace, `/` or `>`), or `text.length`. */
+function findCloseTag(text: string, from: number, tagName: string): number {
+  const n = tagName.length;
+  for (let i = from; i + n + 2 <= text.length; i++) {
+    if (text.charCodeAt(i) !== C_LT || text.charCodeAt(i + 1) !== C_SLASH) continue;
+    let matched = true;
+    for (let j = 0; j < n; j++) {
+      let c = text.charCodeAt(i + 2 + j);
+      if (c >= C_A && c <= C_Z) c += 32;
+      if (c !== tagName.charCodeAt(j)) {
+        matched = false;
+        break;
+      }
+    }
+    if (!matched) continue;
+    const after = text.charCodeAt(i + 2 + n);
+    if (isWhitespace(after) || after === C_SLASH || after === C_GT) return i;
+  }
+  return text.length;
+}
+
+function tokenizeMarkup(text: string, isHtml: boolean): TokenSpan[] {
+  const s = new Scanner(text);
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_LT) {
+      // Comment <!-- ... -->
+      if (s.startsWith("<!--")) {
+        s.skipBlockComment(4, "-->");
+        continue;
+      }
+      // CDATA <![CDATA[ ... ]]>
+      if (s.startsWith("<![CDATA[")) {
+        s.emit(s.i, s.i + 9, "syntaxKeyword");
+        s.i += 9;
+        const end = text.indexOf("]]>", s.i);
+        if (end < 0) {
+          s.emit(s.i, s.len, "syntaxString");
+          s.i = s.len;
+        } else {
+          s.emit(s.i, end, "syntaxString");
+          s.emit(end, end + 3, "syntaxKeyword");
+          s.i = end + 3;
+        }
+        continue;
+      }
+      // Processing instruction <?xml ... ?>
+      if (s.char(1) === C_QMARK) {
+        const piStart = s.i;
+        s.i += 2;
+        while (s.i < s.len && isMarkupNameChar(s.char())) s.i++;
+        s.emit(piStart, s.i, "syntaxKeyword");
+        scanTagAttributes(s, true);
+        continue;
+      }
+      // Declaration <!DOCTYPE ...>
+      if (s.char(1) === 33 /* ! */) {
+        const start = s.i;
+        s.i += 2;
+        while (s.i < s.len && isMarkupNameChar(s.char())) s.i++;
+        s.emit(start, s.i, "syntaxKeyword");
+        while (s.i < s.len && s.char() !== C_GT) {
+          if (s.char() === C_DQUOTE || s.char() === C_SQUOTE) {
+            s.scanQuotedString(s.char(), { multiline: true, escapes: false });
+          } else if (isAlpha(s.char())) {
+            const wStart = s.i;
+            while (s.i < s.len && isMarkupNameChar(s.char())) s.i++;
+            s.emit(wStart, s.i, "syntaxType");
+          } else {
+            s.i++;
+          }
+        }
+        if (s.char() === C_GT) {
+          s.emit(s.i, s.i + 1, "syntaxPunctuation");
+          s.i++;
+        }
+        continue;
+      }
+      // Opening or closing tag
+      const closing = s.char(1) === C_SLASH;
+      const nameOffset = closing ? 2 : 1;
+      if (isAlpha(s.char(nameOffset)) || s.char(nameOffset) === C_UNDERSCORE) {
+        s.emit(s.i, s.i + nameOffset, "syntaxPunctuation");
+        s.i += nameOffset;
+        const nameStart = s.i;
+        while (s.i < s.len && isMarkupNameChar(s.char())) s.i++;
+        const tagName = text.slice(nameStart, s.i).toLowerCase();
+        s.emit(nameStart, s.i, "syntaxType");
+        const selfClosed = scanTagAttributes(s, false);
+
+        // Raw text inside HTML <style> or <script>
+        if (isHtml && !closing && !selfClosed && (tagName === "style" || tagName === "script")) {
+          const bodyEnd = findCloseTag(text, s.i, tagName);
+          if (tagName === "style" && bodyEnd > s.i) {
+            const offset = s.i;
+            for (const span of tokenizeCss(text.slice(offset, bodyEnd))) {
+              s.emit(offset + span.start, offset + span.end, span.token);
+            }
+          }
+          s.i = bodyEnd;
+        }
+        continue;
+      }
+    }
+    if (c === C_AMP) {
+      const start = s.i;
+      let end = s.i + 1;
+      while (
+        end < s.len &&
+        end - start <= 16 &&
+        text.charCodeAt(end) !== C_SEMI &&
+        !isWhitespace(text.charCodeAt(end))
+      ) {
+        end++;
+      }
+      if (end < s.len && text.charCodeAt(end) === C_SEMI) {
+        scanMarkupEntities(s, start, end + 1);
+        s.i = end + 1;
+        continue;
+      }
+    }
+    s.i++;
+  }
+  return s.spans;
+}
+
+/** Scans tag attributes until `>` / `/>` / `?>`. Returns true if self-closing. */
+function scanTagAttributes(s: Scanner, isPi: boolean): boolean {
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (isPi && c === C_QMARK && s.char(1) === C_GT) {
+      s.emit(s.i, s.i + 2, "syntaxKeyword");
+      s.i += 2;
+      return true;
+    }
+    if (!isPi && c === C_SLASH && s.char(1) === C_GT) {
+      s.emit(s.i, s.i + 2, "syntaxPunctuation");
+      s.i += 2;
+      return true;
+    }
+    if (c === C_GT) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      return false;
+    }
+    if (isAlpha(c) || c === C_UNDERSCORE || c === C_COLON) {
+      const attrStart = s.i;
+      while (s.i < s.len && isMarkupNameChar(s.char())) s.i++;
+      s.emit(attrStart, s.i, "syntaxProperty");
+      while (s.i < s.len && isWhitespace(s.char())) s.i++;
+      if (s.char() === C_EQ) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+        while (s.i < s.len && isWhitespace(s.char())) s.i++;
+        const q = s.char();
+        if (q === C_DQUOTE || q === C_SQUOTE) {
+          const valStart = s.i;
+          s.i++;
+          while (s.i < s.len && s.char() !== q) s.i++;
+          if (s.i < s.len) s.i++;
+          scanMarkupEntities(s, valStart, s.i, "syntaxString");
+        } else {
+          const valStart = s.i;
+          while (
+            s.i < s.len &&
+            !isWhitespace(s.char()) &&
+            s.char() !== C_GT &&
+            !(s.char() === C_SLASH && s.char(1) === C_GT)
+          ) {
+            s.i++;
+          }
+          s.emit(valStart, s.i, "syntaxString");
+        }
+      }
+      continue;
+    }
+    s.i++;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 7. C# & 8. Java (C-family languages with their own keywords, strings and annotations)
+
+const CSHARP_KEYWORDS = new Set([
+  "abstract",
+  "as",
+  "async",
+  "await",
+  "base",
+  "break",
+  "case",
+  "catch",
+  "checked",
+  "class",
+  "const",
+  "continue",
+  "default",
+  "delegate",
+  "do",
+  "else",
+  "enum",
+  "event",
+  "explicit",
+  "extern",
+  "finally",
+  "fixed",
+  "for",
+  "foreach",
+  "from",
+  "get",
+  "global",
+  "goto",
+  "group",
+  "if",
+  "implicit",
+  "in",
+  "init",
+  "interface",
+  "internal",
+  "into",
+  "is",
+  "join",
+  "let",
+  "lock",
+  "nameof",
+  "namespace",
+  "new",
+  "notnull",
+  "operator",
+  "orderby",
+  "out",
+  "override",
+  "params",
+  "partial",
+  "private",
+  "protected",
+  "public",
+  "readonly",
+  "record",
+  "ref",
+  "required",
+  "return",
+  "scoped",
+  "sealed",
+  "select",
+  "set",
+  "sizeof",
+  "stackalloc",
+  "static",
+  "struct",
+  "switch",
+  "this",
+  "throw",
+  "try",
+  "typeof",
+  "unchecked",
+  "unmanaged",
+  "unsafe",
+  "using",
+  "value",
+  "var",
+  "virtual",
+  "volatile",
+  "when",
+  "where",
+  "while",
+  "with",
+  "yield",
+]);
+
+const CSHARP_TYPES = new Set([
+  "bool",
+  "byte",
+  "sbyte",
+  "char",
+  "decimal",
+  "double",
+  "float",
+  "int",
+  "uint",
+  "nint",
+  "nuint",
+  "long",
+  "ulong",
+  "object",
+  "short",
+  "ushort",
+  "string",
+  "void",
+  "dynamic",
+]);
+
+const CSHARP_TYPE_DECL = new Set(["class", "struct", "interface", "enum", "record", "new"]);
+
+const JAVA_KEYWORDS = new Set([
+  "abstract",
+  "assert",
+  "break",
+  "case",
+  "catch",
+  "class",
+  "const",
+  "continue",
+  "default",
+  "do",
+  "else",
+  "enum",
+  "exports",
+  "extends",
+  "final",
+  "finally",
+  "for",
+  "goto",
+  "if",
+  "implements",
+  "import",
+  "instanceof",
+  "interface",
+  "module",
+  "native",
+  "new",
+  "open",
+  "opens",
+  "package",
+  "permits",
+  "private",
+  "protected",
+  "provides",
+  "public",
+  "record",
+  "requires",
+  "return",
+  "sealed",
+  "static",
+  "strictfp",
+  "super",
+  "switch",
+  "synchronized",
+  "this",
+  "throw",
+  "throws",
+  "to",
+  "transient",
+  "transitive",
+  "try",
+  "uses",
+  "var",
+  "volatile",
+  "when",
+  "while",
+  "with",
+  "yield",
+]);
+
+const JAVA_TYPES = new Set([
+  "boolean",
+  "byte",
+  "char",
+  "double",
+  "float",
+  "int",
+  "long",
+  "short",
+  "void",
+]);
+
+const JAVA_TYPE_DECL = new Set([
+  "class",
+  "interface",
+  "enum",
+  "record",
+  "extends",
+  "implements",
+  "new",
+]);
+
+function scanCSharpInterpolatedString(
+  s: Scanner,
+  prefixLen: number,
+  verbatim: boolean,
+  depth: number,
+): void {
+  let segStart = s.i;
+  s.i += prefixLen + 1; // prefix + opening "
+  while (s.i < s.len) {
+    const c = s.char();
+    if (!verbatim && c === C_LF) break;
+    if (verbatim && c === C_DQUOTE && s.char(1) === C_DQUOTE) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+      segStart = s.i;
+      continue;
+    }
+    if (c === C_DQUOTE) {
+      s.i++;
+      break;
+    }
+    if (!verbatim && c === C_BSLASH && s.i + 1 < s.len) {
+      const escStart = s.i;
+      const escEnd = s.consumeEscape();
+      s.emit(segStart, escStart, "syntaxString");
+      s.emit(escStart, escEnd, "syntaxEscape");
+      segStart = escEnd;
+      continue;
+    }
+    if (c === C_LBRACE && depth < MAX_INTERP_DEPTH) {
+      if (s.char(1) === C_LBRACE) {
+        s.emit(segStart, s.i, "syntaxString");
+        s.emit(s.i, s.i + 2, "syntaxEscape");
+        s.i += 2;
+        segStart = s.i;
+        continue;
+      }
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
+      tokenizeCSharpInner(s, true, depth + 1);
+      if (s.char() === C_RBRACE) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      segStart = s.i;
+      continue;
+    }
+    if (c === C_RBRACE && s.char(1) === C_RBRACE) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+      segStart = s.i;
+      continue;
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function scanTripleDoubleQuote(s: Scanner): void {
+  let segStart = s.i;
+  s.i += 3;
+  while (s.i < s.len) {
+    if (s.startsWith('"""')) {
+      s.i += 3;
+      break;
+    }
+    if (s.char() === C_BSLASH && s.i + 1 < s.len) {
+      const escStart = s.i;
+      const escEnd = s.consumeEscape();
+      s.emit(segStart, escStart, "syntaxString");
+      s.emit(escStart, escEnd, "syntaxEscape");
+      segStart = escEnd;
+      continue;
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function tokenizeCSharpInner(s: Scanner, stopAtRBrace: boolean, depth: number): void {
+  let expectType = false;
+  let afterDot = false;
+  let braceDepth = 0;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (stopAtRBrace) {
+      if (c === C_LBRACE) braceDepth++;
+      else if (c === C_RBRACE) {
+        if (braceDepth === 0) return;
+        braceDepth--;
+      }
+    }
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    // Preprocessor directive (#if, #region, #nullable, etc.)
+    if (c === C_HASH && s.atLineStart()) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isSpace(s.char())) s.i++;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxKeyword");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    // Verbatim / interpolated strings: $@"...", @$"...", $"...", @"..."
+    if (
+      (c === C_DOLLAR && s.char(1) === C_AT && s.char(2) === C_DQUOTE) ||
+      (c === C_AT && s.char(1) === C_DOLLAR && s.char(2) === C_DQUOTE)
+    ) {
+      scanCSharpInterpolatedString(s, 2, true, depth);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOLLAR && s.char(1) === C_DQUOTE) {
+      scanCSharpInterpolatedString(s, 1, false, depth);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_AT && s.char(1) === C_DQUOTE) {
+      s.emit(s.i, s.i + 1, "syntaxString");
+      s.i++;
+      s.scanQuotedString(C_DQUOTE, { multiline: true, escapes: false, doubleQuoteEscape: true });
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DQUOTE && s.char(1) === C_DQUOTE && s.char(2) === C_DQUOTE) {
+      scanTripleDoubleQuote(s);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    // Verbatim identifier @class
+    if (c === C_AT && isIdentStart(s.char(1))) {
+      s.i++;
+      s.readIdent();
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber("uUlLfFdDmM");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const next = s.peekNonSpace();
+      if (CSHARP_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        expectType = CSHARP_TYPE_DECL.has(word);
+        afterDot = false;
+        continue;
+      }
+      if (word === "true" || word === "false" || word === "null") {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (CSHARP_TYPES.has(word) || expectType) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (afterDot) {
+        s.emit(start, s.i, "syntaxProperty");
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOT) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      afterDot = true;
+      expectType = false;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_SEMI ||
+      c === 44 /* , */ ||
+      (c === C_COLON && s.char(1) !== C_COLON)
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~?:".includes(s.text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>+-&|?:<".includes(s.text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    s.i++;
+    expectType = false;
+    afterDot = false;
+  }
+}
+
+function tokenizeCSharp(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  tokenizeCSharpInner(s, false, 0);
+  return s.spans;
+}
+
+function tokenizeJava(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let expectType = false;
+  let afterDot = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    // Annotation @Override, @SuppressWarnings
+    if (c === C_AT && isIdentStart(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_DOT)) s.i++;
+      s.emit(start, s.i, "syntaxType");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    // Java text blocks """..."""
+    if (c === C_DQUOTE && s.char(1) === C_DQUOTE && s.char(2) === C_DQUOTE) {
+      scanTripleDoubleQuote(s);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber("lLfFdD");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const next = s.peekNonSpace();
+      if (JAVA_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        expectType = JAVA_TYPE_DECL.has(word);
+        afterDot = false;
+        continue;
+      }
+      if (word === "true" || word === "false" || word === "null") {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (JAVA_TYPES.has(word) || expectType) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (afterDot) {
+        s.emit(
+          start,
+          s.i,
+          isPascal(word) ? "syntaxType" : isAllCaps(word) ? "syntaxNumber" : "syntaxProperty",
+        );
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOT) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      afterDot = true;
+      expectType = false;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_SEMI ||
+      c === 44 /* , */ ||
+      (c === C_COLON && s.char(1) !== C_COLON)
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~?:".includes(text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>+-&|:<".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    s.i++;
+    expectType = false;
+    afterDot = false;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 9. Lua
+
+const LUA_KEYWORDS = new Set([
+  "and",
+  "break",
+  "do",
+  "else",
+  "elseif",
+  "end",
+  "for",
+  "function",
+  "goto",
+  "if",
+  "in",
+  "local",
+  "not",
+  "or",
+  "repeat",
+  "return",
+  "then",
+  "until",
+  "while",
+  "self",
+]);
+
+const LUA_STDLIBS = new Set(["table", "string", "math", "io", "os", "coroutine", "debug", "utf8"]);
+
+/** If `s.text` at `at` starts with `[=*[`, returns the number of `=` characters, else -1. */
+function luaLongBracketLevel(text: string, at: number): number {
+  if (text.charCodeAt(at) !== C_LBRACK) return -1;
+  let k = at + 1;
+  while (k < text.length && text.charCodeAt(k) === C_EQ) k++;
+  return text.charCodeAt(k) === C_LBRACK ? k - at - 1 : -1;
+}
+
+function scanLuaLongBracket(s: Scanner, level: number, token: ColourToken, start: number): void {
+  const close = `]${"=".repeat(level)}]`;
+  s.i += level + 2;
+  const end = s.text.indexOf(close, s.i);
+  s.i = end < 0 ? s.len : end + close.length;
+  s.emit(start, s.i, token);
+}
+
+function tokenizeLua(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let afterFunction = false;
+  let afterMember = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    // Comments: --[[ ... ]] or -- ...
+    if (c === C_MINUS && s.char(1) === C_MINUS) {
+      const start = s.i;
+      const level = luaLongBracketLevel(text, s.i + 2);
+      if (level >= 0) {
+        s.i += 2;
+        scanLuaLongBracket(s, level, "syntaxComment", start);
+      } else {
+        s.skipLineComment();
+      }
+      continue;
+    }
+    // Long bracket string [[ ... ]] or [=[ ... ]=]
+    if (c === C_LBRACK) {
+      const level = luaLongBracketLevel(text, s.i);
+      if (level >= 0) {
+        scanLuaLongBracket(s, level, "syntaxString", s.i);
+        afterFunction = false;
+        afterMember = false;
+        continue;
+      }
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber();
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    // Labels ::name::
+    if (c === C_COLON && s.char(1) === C_COLON) {
+      s.emit(s.i, s.i + 2, "syntaxPunctuation");
+      s.i += 2;
+      if (isIdentStart(s.char())) {
+        const [start] = s.readIdent();
+        s.emit(start, s.i, "syntaxProperty");
+        if (s.char() === C_COLON && s.char(1) === C_COLON) {
+          s.emit(s.i, s.i + 2, "syntaxPunctuation");
+          s.i += 2;
+        }
+      }
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const next = s.peekNonSpace();
+      const isCall =
+        next === C_LPAREN || next === C_DQUOTE || next === C_SQUOTE || next === C_LBRACE;
+      if (LUA_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        afterFunction = word === "function";
+        afterMember = false;
+        continue;
+      }
+      if (word === "true" || word === "false" || word === "nil") {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (afterFunction && next !== C_DOT && next !== C_COLON) {
+        s.emit(start, s.i, "syntaxFunction");
+        afterFunction = false;
+        afterMember = false;
+        continue;
+      } else if (isCall) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (afterMember) {
+        s.emit(start, s.i, "syntaxProperty");
+      } else if (LUA_STDLIBS.has(word) && next === C_DOT) {
+        s.emit(start, s.i, "syntaxType");
+      }
+      afterMember = false;
+      if (next !== C_DOT && next !== C_COLON) afterFunction = false;
+      continue;
+    }
+    // Concat / varargs `..`, `...`
+    if (c === C_DOT && s.char(1) === C_DOT) {
+      const start = s.i;
+      s.i += s.char(2) === C_DOT ? 3 : 2;
+      s.emit(start, s.i, "syntaxOperator");
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    if (c === C_DOT || c === C_COLON) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      afterMember = true;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_SEMI ||
+      c === 44 /* , */
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    if ("+-*/%^#&~|=<>".includes(text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      if (s.i < s.len && "=/<>".includes(text[s.i] ?? "")) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      afterFunction = false;
+      afterMember = false;
+      continue;
+    }
+    s.i++;
+    afterFunction = false;
+    afterMember = false;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 10. PHP
+
+const PHP_KEYWORDS = new Set([
+  "abstract",
+  "and",
+  "array",
+  "as",
+  "break",
+  "callable",
+  "case",
+  "catch",
+  "class",
+  "clone",
+  "const",
+  "continue",
+  "declare",
+  "default",
+  "die",
+  "do",
+  "echo",
+  "else",
+  "elseif",
+  "empty",
+  "enddeclare",
+  "endfor",
+  "endforeach",
+  "endif",
+  "endswitch",
+  "endwhile",
+  "enum",
+  "eval",
+  "exit",
+  "extends",
+  "final",
+  "finally",
+  "fn",
+  "for",
+  "foreach",
+  "from",
+  "function",
+  "global",
+  "goto",
+  "if",
+  "implements",
+  "include",
+  "include_once",
+  "instanceof",
+  "insteadof",
+  "interface",
+  "isset",
+  "list",
+  "match",
+  "namespace",
+  "new",
+  "or",
+  "parent",
+  "print",
+  "private",
+  "protected",
+  "public",
+  "readonly",
+  "require",
+  "require_once",
+  "return",
+  "self",
+  "static",
+  "switch",
+  "throw",
+  "trait",
+  "try",
+  "unset",
+  "use",
+  "var",
+  "while",
+  "xor",
+  "yield",
+]);
+
+const PHP_TYPES = new Set([
+  "int",
+  "float",
+  "string",
+  "bool",
+  "void",
+  "never",
+  "mixed",
+  "object",
+  "iterable",
+]);
+
+const PHP_TYPE_DECL = new Set([
+  "class",
+  "interface",
+  "trait",
+  "enum",
+  "extends",
+  "implements",
+  "new",
+]);
+
+function scanPhpDoubleQuote(s: Scanner): void {
+  let segStart = s.i;
+  s.i++; // opening "
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_DQUOTE) {
+      s.i++;
+      break;
+    }
+    if (c === C_BSLASH && s.i + 1 < s.len) {
+      const escStart = s.i;
+      const escEnd = s.consumeEscape();
+      s.emit(segStart, escStart, "syntaxString");
+      s.emit(escStart, escEnd, "syntaxEscape");
+      segStart = escEnd;
+      continue;
+    }
+    if (c === C_DOLLAR && isIdentStart(s.char(1))) {
+      s.emit(segStart, s.i, "syntaxString");
+      const varStart = s.i;
+      s.i++;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      const name = s.text.slice(varStart, s.i);
+      s.emit(varStart, s.i, name === "$this" ? "syntaxKeyword" : "syntaxProperty");
+      segStart = s.i;
+      continue;
+    }
+    if (c === C_LBRACE && s.char(1) === C_DOLLAR) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
+      const varStart = s.i;
+      s.i++;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      s.emit(varStart, s.i, "syntaxProperty");
+      while (s.i < s.len && s.char() !== C_RBRACE && s.char() !== C_DQUOTE) s.i++;
+      if (s.char() === C_RBRACE) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      segStart = s.i;
+      continue;
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function tokenizePhp(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let expectFunc = false;
+  let expectType = false;
+  let afterMember = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    // PHP open/close tags: <?php, <?=, ?>
+    if (c === C_LT && s.char(1) === C_QMARK) {
+      const start = s.i;
+      if (text.slice(s.i, s.i + 5).toLowerCase() === "<?php") {
+        s.i += 5;
+      } else if (s.char(2) === C_EQ) {
+        s.i += 3;
+      } else {
+        s.i += 2;
+      }
+      s.emit(start, s.i, "syntaxKeyword");
+      continue;
+    }
+    if (c === C_QMARK && s.char(1) === C_GT) {
+      s.emit(s.i, s.i + 2, "syntaxKeyword");
+      s.i += 2;
+      continue;
+    }
+    // Comments: //, /* */, and # (but not PHP 8 attribute #[ )
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    if (c === C_HASH && s.char(1) === C_LBRACK) {
+      s.emit(s.i, s.i + 2, "syntaxPunctuation");
+      s.i += 2;
+      expectType = true;
+      continue;
+    }
+    if (c === C_HASH) {
+      s.skipLineComment();
+      continue;
+    }
+    // Heredoc / Nowdoc: <<<EOF or <<<'EOF' or <<<"EOF"
+    if (c === C_LT && s.char(1) === C_LT && s.char(2) === C_LT) {
+      const opStart = s.i;
+      s.i += 3;
+      s.emit(opStart, s.i, "syntaxOperator");
+      while (s.i < s.len && isSpace(s.char())) s.i++;
+      const delimStart = s.i;
+      let quote = 0;
+      if (s.char() === C_SQUOTE || s.char() === C_DQUOTE) {
+        quote = s.char();
+        s.i++;
+      }
+      const nameStart = s.i;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      const delimiter = text.slice(nameStart, s.i);
+      if (quote !== 0 && s.char() === quote) s.i++;
+      s.emit(delimStart, s.i, "syntaxKeyword");
+      if (delimiter.length > 0) {
+        const nl = text.indexOf("\n", s.i);
+        if (nl >= 0) {
+          s.i = nl + 1;
+          const bodyStart = s.i;
+          let closed = false;
+          while (s.i < s.len) {
+            const lineStart = s.i;
+            let lineEnd = text.indexOf("\n", s.i);
+            if (lineEnd < 0) lineEnd = s.len;
+            const trimmed = text.slice(lineStart, lineEnd).trimStart();
+            if (
+              trimmed === delimiter ||
+              trimmed.startsWith(`${delimiter};`) ||
+              trimmed.startsWith(`${delimiter},`)
+            ) {
+              s.emit(bodyStart, lineStart, "syntaxString");
+              const delimPos = lineStart + (text.slice(lineStart, lineEnd).length - trimmed.length);
+              s.emit(delimPos, delimPos + delimiter.length, "syntaxKeyword");
+              s.i = delimPos + delimiter.length;
+              closed = true;
+              break;
+            }
+            s.i = lineEnd < s.len ? lineEnd + 1 : lineEnd;
+          }
+          if (!closed && bodyStart < s.len) s.emit(bodyStart, s.len, "syntaxString");
+        }
+      }
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    if (c === C_SQUOTE) {
+      // Single-quoted PHP string: only \\ and \' are escapes
+      let segStart = s.i;
+      s.i++;
+      while (s.i < s.len) {
+        const ch = s.char();
+        if (ch === C_BSLASH && (s.char(1) === C_SQUOTE || s.char(1) === C_BSLASH)) {
+          s.emit(segStart, s.i, "syntaxString");
+          s.emit(s.i, s.i + 2, "syntaxEscape");
+          s.i += 2;
+          segStart = s.i;
+          continue;
+        }
+        if (ch === C_SQUOTE) {
+          s.i++;
+          break;
+        }
+        s.i++;
+      }
+      s.emit(segStart, s.i, "syntaxString");
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    if (c === C_DQUOTE) {
+      scanPhpDoubleQuote(s);
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    // Variable $name
+    if (c === C_DOLLAR && isIdentStart(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      const name = text.slice(start, s.i);
+      s.emit(start, s.i, name === "$this" ? "syntaxKeyword" : "syntaxProperty");
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber();
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    // Member operators: ->, ?->, ::
+    if (
+      (c === C_MINUS && s.char(1) === C_GT) ||
+      (c === C_COLON && s.char(1) === C_COLON) ||
+      (c === C_QMARK && s.char(1) === C_MINUS && s.char(2) === C_GT)
+    ) {
+      const len = c === C_QMARK ? 3 : 2;
+      s.emit(s.i, s.i + len, "syntaxOperator");
+      s.i += len;
+      afterMember = true;
+      expectFunc = false;
+      expectType = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const lower = word.toLowerCase();
+      const next = s.peekNonSpace();
+      if (expectFunc) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (expectType) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (afterMember) {
+        s.emit(start, s.i, next === C_LPAREN ? "syntaxFunction" : "syntaxProperty");
+      } else if (lower === "true" || lower === "false" || lower === "null") {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (PHP_KEYWORDS.has(lower)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        expectFunc = lower === "function";
+        expectType = PHP_TYPE_DECL.has(lower);
+        afterMember = false;
+        continue;
+      } else if (PHP_TYPES.has(lower)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_SEMI ||
+      c === 44 /* , */ ||
+      c === C_BSLASH
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~?.:".includes(text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>+-*&|?:<".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      expectFunc = false;
+      expectType = false;
+      afterMember = false;
+      continue;
+    }
+    s.i++;
+    expectFunc = false;
+    expectType = false;
+    afterMember = false;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dispatch
+
+const TOKENIZERS: { readonly [K in TokenizerFiletype]: (text: string) => TokenSpan[] } = {
+  sh: tokenizeSh,
+  python: tokenizePython,
+  json: tokenizeJson,
+  css: tokenizeCss,
+  html: (text) => tokenizeMarkup(text, true),
+  xml: (text) => tokenizeMarkup(text, false),
+  csharp: tokenizeCSharp,
+  java: tokenizeJava,
+  lua: tokenizeLua,
+  php: tokenizePhp,
+};
+
+/** Tokenizes a code block in one of the built-in languages into ordered, non-overlapping spans. */
+export function tokenizeCode(filetype: TokenizerFiletype, text: string): TokenSpan[] {
+  return TOKENIZERS[filetype](text);
+}

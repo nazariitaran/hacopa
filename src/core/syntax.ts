@@ -1,18 +1,32 @@
 // Which code fences hacopa highlights, and how the highlighter's capture names become theme tokens.
-// Pure: the highlighter itself lives in the TUI.
+// Pure: the Tree-sitter highlighter itself lives in the TUI.
+import { TOKENIZER_FILETYPES, type TokenizerFiletype } from "./syntax-highlight.ts";
 import type { ColourToken } from "./themes/tokens.ts";
 
+export { TOKENIZER_FILETYPES, type TokenizerFiletype, tokenizeCode } from "./syntax-highlight.ts";
+
 /** The grammars OpenTUI bundles, by the filetype its Tree-sitter client knows them by. */
-export const CODE_FILETYPES = [
+export const TREE_SITTER_FILETYPES = [
   "javascript",
   "typescript",
   "typescriptreact",
   "zig",
   "markdown",
 ] as const;
+export type TreeSitterFiletype = (typeof TREE_SITTER_FILETYPES)[number];
+
+/** Every code fence language hacopa highlights, via Tree-sitter or a built-in tokenizer. */
+export const CODE_FILETYPES = [...TREE_SITTER_FILETYPES, ...TOKENIZER_FILETYPES] as const;
 export type CodeFiletype = (typeof CODE_FILETYPES)[number];
 
-/** A fence's language name, in lower case, to its grammar. A name not here is drawn plain. */
+const TREE_SITTER_SET: ReadonlySet<string> = new Set(TREE_SITTER_FILETYPES);
+
+/** True when `filetype` is highlighted by OpenTUI's bundled Tree-sitter client. */
+export function isTreeSitterFiletype(filetype: CodeFiletype): filetype is TreeSitterFiletype {
+  return TREE_SITTER_SET.has(filetype);
+}
+
+/** A fence's language name, in lower case, to its filetype. A name not here is drawn plain. */
 export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   js: "javascript",
   jsx: "javascript",
@@ -27,12 +41,36 @@ export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   zig: "zig",
   md: "markdown",
   markdown: "markdown",
+  sh: "sh",
+  bash: "sh",
+  zsh: "sh",
+  shell: "sh",
+  python: "python",
+  py: "python",
+  json: "json",
+  jsonc: "json",
+  css: "css",
+  html: "html",
+  htm: "html",
+  xml: "xml",
+  svg: "xml",
+  "c#": "csharp",
+  cs: "csharp",
+  csharp: "csharp",
+  java: "java",
+  lua: "lua",
+  php: "php",
 };
 
-/** The grammar a fence's language name asks for, or none: a fence hacopa draws plain. */
+/** The filetype a fence's language name asks for, or none: a fence hacopa draws plain. */
 export function codeFiletype(lang: string): CodeFiletype | undefined {
   const name = lang.toLowerCase();
   return Object.hasOwn(FENCE_NAMES, name) ? FENCE_NAMES[name] : undefined;
+}
+
+/** Whether `filetype` uses a built-in tokenizer rather than OpenTUI's Tree-sitter client. */
+export function isTokenizerFiletype(filetype: CodeFiletype): filetype is TokenizerFiletype {
+  return !TREE_SITTER_SET.has(filetype);
 }
 
 /**

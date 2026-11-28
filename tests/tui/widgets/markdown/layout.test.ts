@@ -480,10 +480,10 @@ describe("code colours", () => {
     [24, 27, "keyword"],
   ]);
 
-  test("a fence in a bundled grammar is asked for once, with its text, tabs made spaces", () => {
+  test("a fence in a highlighted language is asked for once, with its text, tabs made spaces", () => {
     const asked: [string, string][] = [];
     laidOut(
-      `${SOURCE}\n\n\`\`\`python\nx = 1\n\`\`\`\n\n\`\`\`\nplain\n\`\`\`\n\n    indented`,
+      `${SOURCE}\n\n\`\`\`python\nx = 1\n\`\`\`\n\n\`\`\`rust\nlet y = 2;\n\`\`\`\n\n\`\`\`\nplain\n\`\`\`\n\n    indented`,
       40,
       {
         code: (filetype, text) => {
@@ -492,7 +492,10 @@ describe("code colours", () => {
         },
       },
     );
-    expect(asked).toEqual([["typescript", "const a = 1; // one\n    let b;"]]);
+    expect(asked).toEqual([
+      ["typescript", "const a = 1; // one\n    let b;"],
+      ["python", "x = 1"],
+    ]);
   });
 
   test("the spans paint the code's runs in their tokens on surface; the rest stays text", () => {
