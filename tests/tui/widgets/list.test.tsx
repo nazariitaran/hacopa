@@ -175,7 +175,7 @@ let fill: () => void = () => {};
 
 function Filled() {
   const [items, setItems] = useState<readonly string[]>([]);
-  fill = () => setItems(ITEMS);
+  fill = () => setItems(ITEMS.slice(0, 12));
   return <ListUnderTest seen={{ cursor: undefined, focusRequests: 0 }} items={items} />;
 }
 
@@ -185,6 +185,6 @@ test("rows that arrive after the list has its height give the thumb their share"
   await step(setup, () => fill());
   await step(setup);
   const { drawn, share } = thumbOf(setup);
-  expect(share).toBeGreaterThan(1.5);
+  expect(share).toBeGreaterThan(5);
   expect(Math.abs(drawn - share)).toBeLessThanOrEqual(1);
 });

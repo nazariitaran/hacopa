@@ -11,6 +11,8 @@ export interface ScrollBarSlot {
  * so rows that arrive after the view would leave the thumb at its smallest.
  */
 export function sizeScrollBar(bar: ScrollBarSlot, rows: number, view: number): void {
+  // A scroll or a cursor move changes neither, and the thumb is sized for them already.
+  if (bar.scrollSize === rows && bar.viewportSize === view) return;
   bar.scrollSize = rows;
   // The size it has already is ignored, so it takes another first. Rows that fit have no thumb.
   if (rows > view) bar.viewportSize = 0;

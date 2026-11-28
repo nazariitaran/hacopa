@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import {
   ScrollBarRenderable,
-  type ScrollBoxRenderable,
+  ScrollBoxRenderable,
   type SelectRenderable,
   type TabSelectRenderable,
   type TextareaRenderable,
+  TextRenderable,
   TextTableRenderable,
 } from "@opentui/core";
 import { extendForFile, renderersPerTest, step } from "./harness.ts";
@@ -217,4 +218,20 @@ test("a scrollbar given its view before its content keeps the thumb at its small
   bar.viewportSize = 0;
   bar.viewportSize = 20;
   expect(await thumbRows()).toBe(10);
+});
+
+test("a scrollbox sizes its own thumb though its content arrives after it", async () => {
+  const setup = await mount(<box />, { width: 20, height: 24 });
+  const scrollbox = new ScrollBoxRenderable(setup.renderer, { width: 20, height: 24 });
+  setup.renderer.root.add(scrollbox);
+  await setup.renderOnce();
+  const content = Array.from({ length: 96 }, (_, n) => `row ${n}`).join("\n");
+  scrollbox.add(new TextRenderable(setup.renderer, { content, flexShrink: 0 }));
+  await setup.renderOnce();
+  await setup.renderOnce();
+  const thumb = setup
+    .captureCharFrame()
+    .split("\n")
+    .filter((line) => /[█▀▄]$/.test(line));
+  expect(thumb.length).toBe(6);
 });
