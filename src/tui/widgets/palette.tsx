@@ -52,7 +52,10 @@ interface PaletteOptions<T> {
   readonly placeholder?: string;
   /** Shown when nothing matches. */
   readonly empty?: string;
-  /** `tab`: the item under the cursor; false when it cannot be toggled, so the key goes on. */
+  /**
+   * `tab` on the item under the cursor, or a click on an item's row; false when it cannot be
+   * toggled, so the key goes on.
+   */
   readonly onToggle?: (item: T) => boolean;
   /** `escape`. */
   readonly onCancel: () => void;
@@ -87,7 +90,8 @@ interface Picked {
  * A text field over a list that the field's text filters and ranks. The field keeps focus: `up`,
  * `down`, `pageup` and `pagedown` move the list's cursor, `enter` chooses the item under it and
  * `escape` cancels. A new filter puts the cursor on the best match. With `onToggle`, `tab` toggles
- * the item under the cursor, and `onConfirm` makes `enter` confirm what was toggled.
+ * the item under the cursor and a click toggles the item it lands on, and `onConfirm` makes `enter`
+ * confirm what was toggled.
  */
 export function Palette<T>(props: PaletteProps<T>) {
   const { title, items, itemKey, texts, rank, focused = false, active } = props;
@@ -137,9 +141,11 @@ export function Palette<T>(props: PaletteProps<T>) {
         now.onChoose(item);
         return true;
       },
-      toggle() {
+      toggle(key?: RowKey) {
         const { props: now, shown: matches } = latest.current;
-        const item = matches[under()];
+        // A click names its row: the cursor it moved there is not drawn yet.
+        const item =
+          key === undefined ? matches[under()] : matches.find((each) => now.itemKey(each) === key);
         if (item === undefined || now.onToggle === undefined) return false;
         return now.onToggle(item);
       },
@@ -182,6 +188,7 @@ export function Palette<T>(props: PaletteProps<T>) {
           itemKey={itemKey}
           cursor={cursor}
           onCursorChange={(key) => setPicked({ query: latest.current.query, key })}
+          {...given({ onRowClick: props.onToggle && ((key: RowKey) => control.toggle(key)) })}
           onFocusRequest={onFocusRequest}
           drawFocused={focused}
           {...given({

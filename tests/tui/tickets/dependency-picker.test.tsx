@@ -108,6 +108,28 @@ describe("picking dependencies", () => {
     expect((await shown(loaded, one)).dependsOn).toEqual([two, three]);
   });
 
+  test("a click on a row picks it, and a second click drops it", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const [one, two, three] = loaded.ids as [number, number, number];
+    const form = await formOn(loaded, one);
+    await form.toDependsOn();
+    const opened = await form.openPicker();
+    const below = rowIn(opened, "picked)") + 1;
+    await form.click(`#${two} `, below);
+    await form.click(`#${three} `, below);
+    const picked = await form.click(`#${three} `, below);
+    expect(pickerOf(picked).title).toContain("(1 picked)");
+    expect(rowOf(picked, two)).toContain("▣");
+    expect(rowOf(picked, three)).toContain("□");
+    await form.click(`#${three} `, below);
+
+    const back = await form.enter();
+    expect(back).toContain("#2 Draw the board, #3 Test the store");
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, one)).dependsOn).toEqual([two, three]);
+  });
+
   test("editing ticket 1, the picker does not list ticket 1", async () => {
     const loaded = await ticketsProject(NAMED);
     const form = await formOn(loaded, 1);

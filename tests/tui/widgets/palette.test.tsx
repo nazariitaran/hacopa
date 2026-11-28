@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Palette } from "../../../src/tui/widgets/palette.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { hintsOf, lines, lineWith } from "./helpers.tsx";
+import { columnOf, hintsOf, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -256,6 +256,25 @@ describe("a palette that picks several", () => {
     await step(setup, () => setup.mockInput.pressTab());
     expect(seen.toggled).toEqual(["Spellchecker", "Chain deck"]);
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+  });
+
+  test("a click on a row puts the cursor there and toggles it; one it refuses is left alone", async () => {
+    const { setup, seen } = await mountSeveral("Release check");
+    const clickRow = (text: string) => {
+      const frame = setup.captureCharFrame();
+      return step(setup, () =>
+        setup.mockMouse.click(columnOf(lineWith(frame, text), text), rowOf(frame, text)),
+      );
+    };
+    let frame = await clickRow("Chain deck");
+    expect(seen.toggled).toEqual(["Chain deck"]);
+    expect(rowsOf(frame)[2]).toBe("› Chain deck");
+    await clickRow("Chain deck");
+    frame = await clickRow("Release check");
+    expect(seen.toggled).toEqual(["Chain deck", "Chain deck"]);
+    expect(rowsOf(frame)[1]).toBe("› Release check");
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    expect(seen.confirms).toBe(0);
   });
 
   test("enter confirms whatever the cursor is on, with nothing matching too", async () => {

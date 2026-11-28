@@ -73,6 +73,12 @@ async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) 
     }
     return mounted.enter();
   };
+  /** Opens the focused picker, clicks the row of each text in turn, then confirms. */
+  const clickPick = async (texts: readonly string[]) => {
+    const opened = await mounted.enter();
+    for (const text of texts) await mounted.click(text, rowOf(opened, "picked)") + 1);
+    return mounted.enter();
+  };
   const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
   const wait = (check: () => boolean) => until(setup, check);
   const closed = () => wait(() => screens().at(-1) === "plans");
@@ -85,6 +91,7 @@ async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) 
     clear,
     choose,
     pick,
+    clickPick,
     screens,
     wait,
     closed,
@@ -243,6 +250,31 @@ describe("a new plan", () => {
     expect(cursorLine(frame)).toMatch(/Release +[█░]{20} +1\/4/);
     expect(loaded.app.getState().notice).toBe('plan "Release" created');
     await expectCliAgrees(loaded);
+  });
+
+  test("a click on a picker's row picks it, in every picker", async () => {
+    const loaded = await project();
+    const [, , three = -1, four = -1, five = -1] = loaded.ids;
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    await page.tab();
+    await page.tab();
+    let frame = await page.clickPick(["Gamma", "Alpha"]);
+    expect(lineAfter(frame, "Include milestones")).toContain("Alpha, Gamma");
+    await page.tab();
+    frame = await page.clickPick(["Beta"]);
+    expect(lineAfter(frame, "Exclude milestones")).toContain("Beta");
+    await page.tab();
+    await page.clickPick([`#${four}`, `#${three}`]);
+    await page.tab();
+    await page.clickPick([`#${five}`]);
+    await page.save();
+    await page.closed();
+    expect(plan(loaded, "Release")).toMatchObject({
+      include: { tickets: [three, four], milestones: ["Alpha", "Gamma"] },
+      exclude: { tickets: [five], milestones: ["Beta"] },
+    });
   });
 
   test("an included milestone or ticket is marked included and cannot be picked to exclude", async () => {
@@ -415,6 +447,18 @@ describe("an edit", () => {
       tabs: 2,
       edit: (page: Form) => page.pick(["Beta"]),
       stored: { include: { tickets: [], milestones: ["Alpha", "Beta"] }, tickets: 4 },
+    },
+    {
+      what: "a milestone included by a click",
+      tabs: 2,
+      edit: (page: Form) => page.clickPick(["Beta"]),
+      stored: { include: { tickets: [], milestones: ["Alpha", "Beta"] }, tickets: 4 },
+    },
+    {
+      what: "a milestone dropped by a click",
+      tabs: 2,
+      edit: (page: Form) => page.clickPick(["Alpha"]),
+      stored: { include: { tickets: [], milestones: [] }, tickets: 5, complete: 1 },
     },
     {
       what: "a milestone made excluded",

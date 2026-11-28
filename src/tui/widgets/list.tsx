@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { given } from "./given.ts";
 import { type RowKey, type RowsProps, RowsView, useCursorIndex } from "./rows.tsx";
 import { Line } from "./text.tsx";
 
@@ -18,18 +19,22 @@ export interface ListProps<T> extends RowsProps {
   /** The key of the item under the cursor. */
   readonly cursor: RowKey | undefined;
   readonly onCursorChange: (key: RowKey) => void;
+  /** A click on a row, after it has moved the cursor there. */
+  readonly onRowClick?: (key: RowKey) => void;
 }
 
 export function List<T>(props: ListProps<T>) {
-  const { items, itemKey, label, renderItem, focused = false } = props;
+  const { items, itemKey, label, renderItem, focused = false, onRowClick, ...rows } = props;
   const keyAt = (index: number) => itemKey(items[index] as T);
   const cursor = useCursorIndex(keyAt, items.length, props.cursor);
   return (
     <RowsView
-      {...props}
+      {...rows}
+      focused={focused}
       count={items.length}
       cursor={cursor}
       onCursor={(index) => props.onCursorChange(keyAt(index))}
+      {...given({ onRowClick: onRowClick && ((index: number) => onRowClick(keyAt(index))) })}
       rowKey={keyAt}
       renderRow={(index, selected) => {
         const item = items[index] as T;
