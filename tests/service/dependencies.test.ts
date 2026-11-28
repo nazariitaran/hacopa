@@ -121,6 +121,24 @@ describe("what a ticket blocks, written from its side", () => {
     });
   });
 
+  test("a new ticket blocking the id it is about to get is refused as unknown", async () => {
+    await withProject(async (project) => {
+      const before = await three(project);
+      const error = await rejectionOf(createTicket(project, { title: "d", blocks: [4] }));
+      expect([error.code, error.details.rule]).toEqual(["validation", "unknown-blocked"]);
+      expect(await listTickets(project)).toEqual(before);
+    });
+  });
+
+  test("one write can turn a dependency around", async () => {
+    await withProject(async (project) => {
+      await three(project);
+      await updateTicket(project, 2, { dependsOn: [3], removeBlocks: [3] });
+      const [, second, third] = await listTickets(project);
+      expect([second?.dependsOn, third?.dependsOn]).toEqual([[3], []]);
+    });
+  });
+
   test("a new ticket whose two lists close a cycle is not created", async () => {
     await withProject(async (project) => {
       const before = await three(project);

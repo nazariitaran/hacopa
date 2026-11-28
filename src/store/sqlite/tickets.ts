@@ -269,7 +269,10 @@ export function createTicket(
   const tags = tagSet(ticket.tags ?? []);
   const dependsOn = dependencySet(ticket.dependsOn ?? []);
   return writeTransaction(db, () => {
+    // Before the insert, so naming the id the ticket is about to get reads as unknown.
     if (dependsOn.length > 0) checkDependencies(readDependencyGraph(db), dependsOn);
+    const blocks = ticket.blocks ?? [];
+    if (blocks.length > 0) checkBlocks(readDependencyGraph(db), 0, blocks);
     const statuses = readStatuses(db);
     const status =
       ticket.status === undefined

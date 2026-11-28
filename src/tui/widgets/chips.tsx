@@ -9,7 +9,7 @@ import type { KitBoxRenderable } from "./renderables.ts";
 import { nextIndex, type RowKey } from "./rows.tsx";
 import { Line } from "./text.tsx";
 
-/** The most rows a group of chips takes; the rows with the cursor show past that. */
+/** The rows a group of chips takes unless told otherwise. */
 const CHIP_ROWS = 2;
 
 export interface Chip {
@@ -28,6 +28,8 @@ export interface ChipsProps extends FocusProps {
   readonly chips: readonly Chip[];
   readonly cursor: RowKey | undefined;
   readonly onCursorChange: (key: RowKey) => void;
+  /** The most rows the chips take; the rows with the cursor show past that. */
+  readonly maxRows?: number;
 }
 
 const chipWidth = (chip: Chip) => lineWidth(` ${chip.mark} ${chip.text} `);
@@ -51,11 +53,11 @@ function rowsOfChips(chips: readonly Chip[], room: number): Chip[][] {
 }
 
 /**
- * Short items side by side after a label, wrapping onto a second row. The row keys and `left` and
+ * Short items side by side after a label, wrapping onto more rows. The row keys and `left` and
  * `right` move the cursor, which shows only while the chips have focus.
  */
 export function Chips(props: ChipsProps) {
-  const { label, labelWidth, chips, cursor, focused = false, active } = props;
+  const { label, labelWidth, chips, cursor, focused = false, active, maxRows = CHIP_ROWS } = props;
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const latest = useLatest(props);
@@ -84,13 +86,16 @@ export function Chips(props: ChipsProps) {
   useCommandLayer(ROWS_LAYER, { target, ...given({ active }) });
   useCommandLayer(CHIPS_LAYER, { target, ...given({ active }) });
 
-  const rows = rowsOfChips(chips, Math.max(1, props.width - labelWidth));
+  const room = props.width - labelWidth;
+  // A single row keeps cells for the count of the chips it leaves out.
+  const countCells = maxRows === 1 ? lineWidth(` +${chips.length}`) : 0;
+  const rows = rowsOfChips(chips, Math.max(1, room - countCells));
   const at = Math.max(
     0,
     rows.findIndex((row) => row.some((chip) => chip.key === cursor)),
   );
-  const first = focused ? Math.max(0, Math.min(at - CHIP_ROWS + 1, rows.length - CHIP_ROWS)) : 0;
-  const shown = rows.slice(first, first + CHIP_ROWS);
+  const first = focused ? Math.max(0, Math.min(at - maxRows + 1, rows.length - maxRows)) : 0;
+  const shown = rows.slice(first, first + maxRows);
   const hidden = chips.length - shown.reduce((count, row) => count + row.length, 0);
 
   return (
@@ -125,6 +130,11 @@ export function Chips(props: ChipsProps) {
               </box>
             );
           })}
+          {maxRows === 1 && hidden > 0 ? (
+            <Line width={lineWidth(` +${hidden}`)} fg={colours.mutedText}>
+              {` +${hidden}`}
+            </Line>
+          ) : null}
         </box>
       ))}
     </kit-box>

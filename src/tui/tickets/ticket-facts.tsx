@@ -38,7 +38,7 @@ const tagText = (tags: readonly string[]) => tags.map((tag) => `#${tag}`).join("
 
 const SEPARATOR = " · ";
 
-/** The properties on one line, for a narrow screen; the milestone gives up cells first. */
+/** The properties on one line, for a narrow screen; the status and the blocker stay whole. */
 export function MetaLine(props: {
   readonly ticket: TicketRecord;
   readonly blocked: string | undefined;
@@ -52,10 +52,19 @@ export function MetaLine(props: {
       key: "status",
       text: `${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`,
       fg: colours[STATUS_TOKENS[ticket.category]],
+      whole: true,
     },
     ...(blocked === undefined
       ? []
-      : [{ key: "blocked", text: `blocked by ${blocked}`, fg: colours.warning, bold: true }]),
+      : [
+          {
+            key: "blocked",
+            text: `blocked by ${blocked}`,
+            fg: colours.warning,
+            bold: true,
+            whole: true,
+          },
+        ]),
     ...(ticket.milestone === null
       ? []
       : [{ key: "milestone", text: ticket.milestone, fg: colours.text, gives: true }]),
@@ -85,7 +94,7 @@ export function MetaLine(props: {
           width={lineWidth(part.text)}
           fg={part.fg}
           {...("bold" in part ? { bold: true } : {})}
-          {...("gives" in part ? { shrinkTo: 8 } : { shrink: true })}
+          {...("gives" in part ? { shrinkTo: 8 } : { shrink: !("whole" in part) })}
         >
           {part.text}
         </Line>,
@@ -106,6 +115,7 @@ export function LinkChips(props: {
   readonly label: string;
   readonly links: Links;
   readonly width: number;
+  readonly maxRows: number;
   readonly active: ReactiveMatcher;
 }) {
   const { links } = props;
@@ -116,6 +126,7 @@ export function LinkChips(props: {
       label={props.label}
       labelWidth={CHIP_LABEL}
       width={props.width}
+      maxRows={props.maxRows}
       chips={links.rows.map(({ id, ticket }) =>
         ticket === undefined
           ? { key: id, mark: "?", markColour: colours.mutedText, text: `#${id}` }
@@ -193,13 +204,14 @@ function LinkRow({ row }: { readonly row: Dependency }) {
 function LinkList(props: {
   readonly label: string;
   readonly links: Links;
+  readonly tight: boolean;
   readonly active: ReactiveMatcher;
 }) {
   const { links } = props;
   const colours = useColours();
   const count = links.rows.length;
   return (
-    <box flexDirection="column" flexShrink={count} minHeight={2} marginTop={1}>
+    <box flexDirection="column" flexShrink={count} minHeight={2} marginTop={props.tight ? 0 : 1}>
       <Line bold fg={links.focused ? colours.focus : colours.accent}>
         {`${props.label} ${count}`}
       </Line>
@@ -225,9 +237,11 @@ export function TicketRail(props: {
   readonly needs: Links;
   readonly blocks: Links;
   readonly width: number;
+  /** A short screen: the times and the gaps give their rows to the linked tickets. */
+  readonly tight: boolean;
   readonly active: ReactiveMatcher;
 }) {
-  const { ticket, needs, blocks, active } = props;
+  const { ticket, needs, blocks, tight, active } = props;
   const colours = useColours();
   const icons = useIcons();
   const blocked = blockedBy(needs.rows);
@@ -254,12 +268,18 @@ export function TicketRail(props: {
       {ticket.milestone === null ? null : <Field label="Milestone" value={ticket.milestone} />}
       {ticket.assignee === null ? null : <Field label="Assignee" value={`@${ticket.assignee}`} />}
       {ticket.tags.length === 0 ? null : <Field label="Tags" value={ticket.tags.join(", ")} />}
-      <Field label="Updated" value={localDateTime(ticket.updated)} />
-      <Field label="Created" value={localDateTime(ticket.created)} fg={colours.mutedText} />
-      {needs.rows.length === 0 ? null : (
-        <LinkList label="Depends on" links={needs} active={active} />
+      {tight ? null : (
+        <>
+          <Field label="Updated" value={localDateTime(ticket.updated)} />
+          <Field label="Created" value={localDateTime(ticket.created)} fg={colours.mutedText} />
+        </>
       )}
-      {blocks.rows.length === 0 ? null : <LinkList label="Blocks" links={blocks} active={active} />}
+      {needs.rows.length === 0 ? null : (
+        <LinkList label="Depends on" links={needs} tight={tight} active={active} />
+      )}
+      {blocks.rows.length === 0 ? null : (
+        <LinkList label="Blocks" links={blocks} tight={tight} active={active} />
+      )}
     </box>
   );
 }

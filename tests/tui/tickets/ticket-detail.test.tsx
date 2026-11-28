@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { localDateTime } from "../../../src/core/local-time.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
+import { addTicketComment } from "../../../src/service/comments.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
@@ -808,5 +809,76 @@ describe("more of the layout", () => {
     const frame = await refresh();
     expect(frame).toContain("#1 Base");
     expect(topLine(await arrow("down"))).toBe(3);
+  });
+});
+
+describe("short and resized screens", () => {
+  const LINKS = Array.from({ length: 30 }, (_, i) => i + 1);
+
+  /** Ticket 31 with every property, 30 dependencies, one ticket blocked and a comment. */
+  async function crowded(): Promise<LoadedApp> {
+    const loaded = await ticketsProject(
+      [
+        ...spread(30, ["To do"]),
+        {
+          title: "Mid",
+          dependsOn: LINKS,
+          milestone: "A milestone with a rather long name",
+          assignee: "ana",
+          tags: ["ui"],
+          description: numbered(40),
+        },
+        { title: "After", dependsOn: [31] },
+      ],
+      undefined,
+      ["A milestone with a rather long name"],
+    );
+    const handle = loaded.app.getState().project?.handle;
+    if (handle === undefined) throw new Error("no project is open");
+    await addTicketComment(handle, 31, "A note", "Ada");
+    await loaded.app.actions.refresh();
+    return loaded;
+  }
+
+  async function opened(width: number, height: number) {
+    const loaded = await crowded();
+    const mounted = await openDetail(loaded, 31, height, width);
+    await until(
+      mounted.setup,
+      () => loaded.app.getState().project?.ticketComments.has(31) === true,
+    );
+    return mounted;
+  }
+
+  test("a resize back from a narrow screen leaves no border around any section", async () => {
+    const { setup, press } = await opened(120, 30);
+    await press("c");
+    const narrow = await step(setup, () => setup.resize(80, 30));
+    for (const title of ["Description", "Comments (1)", "New comment"]) {
+      expect(narrow).toContain(`┌─${title}`);
+    }
+    const wide = await step(setup, () => setup.resize(120, 30));
+    expect(wide).toContain("A note");
+    expect(wide).not.toContain("┌");
+    expect(wide).not.toContain("└");
+  });
+
+  test("composing at 80x16, every section closes its box above the notice line", async () => {
+    const { setup, press } = await opened(80, 16);
+    await press("c");
+    const frame = await step(setup);
+    expect(frame.match(/└/g)?.length).toBe(3);
+    expect(lineWith(frame, "Depends on")).toMatch(/\+\d+/);
+  });
+
+  test("a short wide screen still shows the tickets it blocks", async () => {
+    const { frame } = await opened(100, 16);
+    expect(frame).toContain("#32 After");
+    expect(frame).not.toContain("Created");
+  });
+
+  test("a long milestone gives up cells before the status and the blocker", async () => {
+    const { frame } = await opened(60, 30);
+    expect(frame).toContain("○ To do · blocked by #1 +29 · ");
   });
 });

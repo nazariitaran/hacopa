@@ -444,8 +444,13 @@ function TicketForm(props: {
       const ticket = app.getState().project?.tickets.find((each) => each.id === id);
       return `#${id} ${ticket?.title ?? "unknown ticket"}`;
     });
+  // A refusal's message wraps under its field, and the lists give it those rows.
+  const messageRows = Object.values(messages).reduce(
+    (rows, message) => rows + Math.ceil(message.length / (railWidth(width) - 4)),
+    0,
+  );
   const picked = listsPicked
-    ? listed(named(values.dependsOn), named(values.blocks), listRows)
+    ? listed(named(values.dependsOn), named(values.blocks), listRows - messageRows)
     : undefined;
 
   return (

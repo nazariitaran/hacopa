@@ -305,13 +305,17 @@ function Detail(props: {
   // On a short screen the composer takes one row, so it, a comment and the description all show.
   const short = composing && room <= 11;
   const composerRows = short ? 1 : room <= 16 ? 2 : 3;
-  // The composer's text area with its heading or border, and the gap above it when ruled.
-  const composerHeight = composing ? composerRows + (wide ? 2 : 3) : 0;
+  // The composer's text area with its two borders, or its heading and the gap above it.
+  const composerHeight = composing ? composerRows + 2 : 0;
   const commentsRows = Math.max(
     short ? 3 : 4,
     Math.floor((room - composerHeight) * COMMENTS_SHARE),
   );
   const frame = wide ? "rule" : "border";
+  // By the screen's height, not the room measured, which these change.
+  const chipRows = screenSize.height < 20 ? 1 : 2;
+  const metaHidden = composing && screenSize.height <= 16;
+  const railTight = screenSize.height < 19;
 
   return (
     <box ref={page} flexDirection="column" flexGrow={1} flexBasis={0}>
@@ -319,18 +323,30 @@ function Detail(props: {
         <Text bold>{`#${ticket.id} ${ticket.title}`}</Text>
         {wide ? (
           <box height={1} />
-        ) : (
+        ) : metaHidden ? null : (
           <MetaLine ticket={ticket} blocked={blockedBy(dependencies)} width={width} />
         )}
         {wide || dependencies.length === 0 ? null : (
-          <LinkChips label="Depends on" links={needs} width={width} active={active} />
+          <LinkChips
+            label="Depends on"
+            links={needs}
+            width={width}
+            maxRows={chipRows}
+            active={active}
+          />
         )}
         {wide || blocked.length === 0 ? null : (
-          <LinkChips label="Blocks" links={blocks} width={width} active={active} />
+          <LinkChips
+            label="Blocks"
+            links={blocks}
+            width={width}
+            maxRows={chipRows}
+            active={active}
+          />
         )}
         {wide || chosenLinks === undefined ? null : <LinkPreview links={chosenLinks} />}
       </box>
-      <box flexDirection="row" flexGrow={1} flexBasis={0} minHeight={0}>
+      <box flexDirection="row" flexGrow={1} flexBasis={0} minHeight={0} overflow="hidden">
         {/* The reader keeps its place in the tree at every width, so a resize keeps its scroll. */}
         <box
           flexDirection="column"
@@ -402,6 +418,7 @@ function Detail(props: {
             needs={needs}
             blocks={blocks}
             width={railWidth(screenSize.width)}
+            tight={railTight}
             active={active}
           />
         ) : null}

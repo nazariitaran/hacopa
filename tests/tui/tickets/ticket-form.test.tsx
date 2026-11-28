@@ -129,6 +129,30 @@ describe("from 100 columns", () => {
     expect(rowOf(frame, "[ Save ]")).toBe(24 - 3);
   });
 
+  test("a refusal under a field takes its rows from the listed tickets, not from Save", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => i + 1);
+    const long = "Waiting for somebody else to look at all of this once again";
+    const loaded = await ticketsProject([
+      ...spread(30, ["To do"]),
+      { title: "Many", status: "To do", dependsOn: many },
+    ]);
+    await runElsewhere(loaded, ["status", "rename", "In progress", long]);
+    await loaded.app.actions.refresh();
+    const form = await editForm(loaded, 31, { width: 100, height: 24 });
+    // Title, description, status.
+    await form.tab();
+    await form.tab();
+    await form.enter();
+    await form.arrow("down");
+    await form.enter();
+    await runElsewhere(loaded, ["status", "rename", long, "Gone"]);
+    await form.save();
+    const frame = await until(form.setup, () =>
+      form.setup.captureCharFrame().includes("no status is named"),
+    );
+    expect(rowOf(frame, "[ Save ]")).toBe(24 - 3);
+  });
+
   test("a resize across 100 columns keeps what was typed", async () => {
     const loaded = await ticketsProject([]);
     const form = await mountForm(loaded);
