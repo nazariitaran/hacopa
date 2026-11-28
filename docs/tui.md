@@ -77,10 +77,11 @@ the keys; this file holds the mechanics behind them.
   stay longest, then the actions, then the editing and view keys, then the global keys, and within
   one of these the first hint that does not fit drops every later one. The footer's text in each
   view at 80 and 120 columns is pinned by `tests/tui/tickets/tickets-footer.test.tsx`.
-- One word per role in hint titles: `enter` is Open on a list of things, Choose in a picker, a
-  select or the palette, and a button's own label on a button; `esc` is Back on a pushed screen,
-  Cancel in a dialog, a form or an editor, and Close on an overlay; `tab` and `shift+tab` that move
-  focus are Next and Previous. Keys show through `formatKey()`, `formatKeys()` for a list of key strings.
+- One word per role in hint titles: `enter` is Open on a list of things, Choose on a picker field,
+  in a select and in a palette that chooses one item, Done in a palette that picks several, and a
+  button's own label on a button; `esc` is Back on a pushed screen, Cancel in a dialog, a form or
+  an editor, and Close on an overlay; `tab` and `shift+tab` that move focus are Next and Previous.
+  Keys show through `formatKey()`, `formatKeys()` for a list of key strings.
 - A `footer.order` given as a function is read with the command context on each footer draw, so
   what it reads must notify the footer as an `available` check's does.
 - A user's key strings are shown by `formatKeys()` in `src/tui/commands/key-hint.ts`, which drops
@@ -142,6 +143,9 @@ the keys; this file holds the mechanics behind them.
   fields and no buttons, throw when drawn: they could never take focus.
 - `Palette`: the field keeps focus and the list draws its cursor with `drawFocused`. No palette
   command takes `left`, `right`, `home` or `end`, so they reach the field.
+- A palette that picks several: `enter` with nothing ticked and nothing toggled since it opened
+  picks the row under the cursor and confirms; once anything was toggled, `enter` confirms what is
+  ticked, even nothing, so a list can still be emptied.
 - `TextArea` is given a value through `setText()` only when it differs from its text, and reports
   only a change of it.
 - `TextEditor` holds its own text: it is given the text it opens with, and its text is read only on

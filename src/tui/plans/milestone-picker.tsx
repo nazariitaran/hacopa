@@ -37,9 +37,10 @@ const milestoneKey = (milestone: MilestoneRecord) => milestone.id;
 const milestoneTexts = (milestone: MilestoneRecord) => [milestone.name];
 
 /**
- * The state's milestones, filtered by name. `tab` toggles the milestone under the cursor, `enter`
- * confirms the picked set and `escape` cancels. A milestone in `unavailable` is muted with its
- * reason and cannot be picked; one picked already can be dropped.
+ * The state's milestones, filtered by name. `tab` or a click toggles a milestone, `enter` confirms
+ * the picked set (with none ticked and none toggled, the milestone under the cursor), and `escape`
+ * cancels. A milestone in `unavailable` is muted with its reason and cannot be picked; one picked
+ * already can be dropped.
  */
 function MilestonePicker(props: MilestonePickerSpec & DialogPlace<number[]>) {
   const { title, unavailable, focused, active, answer } = props;
@@ -50,6 +51,8 @@ function MilestonePicker(props: MilestonePickerSpec & DialogPlace<number[]>) {
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(props.picked));
   // Two toggles between frames must both see the first.
   const pickedNow = useRef(picked);
+  // Once anything was toggled, `enter` keeps what is ticked, even nothing, so a list can be emptied.
+  const toggled = useRef(false);
 
   const toggle = (milestone: MilestoneRecord): boolean => {
     const was = pickedNow.current;
@@ -58,11 +61,16 @@ function MilestonePicker(props: MilestonePickerSpec & DialogPlace<number[]>) {
     if (next.has(milestone.id)) next.delete(milestone.id);
     else next.add(milestone.id);
     pickedNow.current = next;
+    toggled.current = true;
     setPicked(next);
     return true;
   };
 
-  const confirm = () => {
+  const confirm = (under: MilestoneRecord | undefined) => {
+    // A field that held only ids deleted since is emptied by enter, not given the cursor's row.
+    if (pickedNow.current.size === 0 && !toggled.current && under !== undefined && !toggle(under)) {
+      return;
+    }
     answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 

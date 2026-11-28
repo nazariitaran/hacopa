@@ -277,6 +277,75 @@ describe("a new plan", () => {
     });
   });
 
+  test("enter in a picker with nothing ticked picks the row under the cursor, in every picker; the footer calls it Done", async () => {
+    const loaded = await project();
+    const [, , , four = -1, five = -1] = loaded.ids;
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    await page.tab();
+    await page.tab();
+    await page.enter();
+    let frame = await page.arrow("down");
+    expect(footerOf(frame)).toStartWith("↑↓ Move  enter Done  tab Toggle  esc Close");
+    frame = await page.enter();
+    expect(lineAfter(frame, "Include milestones")).toContain("Beta");
+    await page.tab();
+    await page.enter();
+    await page.arrow("down");
+    await page.arrow("down");
+    frame = await page.enter();
+    expect(lineAfter(frame, "Exclude milestones")).toContain("Gamma");
+    await page.tab();
+    await page.enter();
+    await page.type(`#${four}`);
+    await page.enter();
+    await page.tab();
+    await page.enter();
+    await page.type(`#${five}`);
+    await page.enter();
+    await page.save();
+    await page.closed();
+    expect(plan(loaded, "Release")).toMatchObject({
+      include: { tickets: [four], milestones: ["Beta"] },
+      exclude: { tickets: [five], milestones: ["Gamma"] },
+    });
+  });
+
+  test("enter with nothing ticked on a row the picker refuses does nothing, and neither does a click on it", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.tab();
+    await page.tab();
+    await page.pick(["Alpha"]);
+    await page.tab();
+    const opened = await page.enter();
+    expect(lineWith(opened, "Alpha")).toContain("included");
+    expect(lineWith(opened, "Alpha")).toContain("›");
+    let frame = await page.enter();
+    expect(page.screens().at(-1)).toBe("dialog");
+    expect(frame).toContain("Exclude milestones (0 picked)");
+    frame = await page.click("Alpha", rowOf(opened, "picked)") + 1);
+    expect(frame).toContain("Exclude milestones (0 picked)");
+    await page.pressEscape();
+    expect(lineAfter(page.setup.captureCharFrame(), "Exclude milestones")).toContain("None");
+  });
+
+  test("once a row was toggled, enter keeps what is ticked, even nothing", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.tab();
+    await page.tab();
+    await page.enter();
+    await page.tab();
+    await page.tab();
+    const frame = await page.enter();
+    expect(page.screens().at(-1)).toBe("plan-form");
+    expect(lineAfter(frame, "Include milestones")).toContain("None");
+  });
+
   test("an included milestone or ticket is marked included and cannot be picked to exclude", async () => {
     const loaded = await project();
     const page = await mountPlans(loaded);

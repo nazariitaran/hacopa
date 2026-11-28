@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
 import { Palette } from "../../../src/tui/widgets/palette.tsx";
-import { mountApp } from "../commands/harness.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { columnOf, hintsOf, lines, lineWith, rowOf } from "./helpers.tsx";
 
@@ -170,6 +170,37 @@ describe("the palette", () => {
     expect(seen.chosen).toEqual(["Chain deck"]);
   });
 
+  test("a click on a row chooses it, and the field keeps focus", async () => {
+    const { setup, seen } = await mountPalette();
+    const frame = setup.captureCharFrame();
+    await step(setup, () =>
+      setup.mockMouse.click(
+        columnOf(lineWith(frame, "Chain deck"), "Chain deck"),
+        rowOf(frame, "Chain deck"),
+      ),
+    );
+    expect(seen.chosen).toEqual(["Chain deck"]);
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+  });
+
+  test("a click below the last row, or on the empty text, chooses nothing", async () => {
+    const { setup, seen } = await mountPalette();
+    // The list keeps a row for each item, so one match leaves blank rows inside it.
+    let frame = await step(setup, () => setup.mockInput.typeText("deck"));
+    expect(rowsOf(frame)).toEqual(["› Chain deck"]);
+    const below = rowOf(frame, "Chain deck") + 1;
+    expect(lines(frame)[below]).toMatch(/^│ +│/);
+    await step(setup, () => setup.mockMouse.click(10, below));
+    frame = await step(setup, () => setup.mockInput.typeText("zzz"));
+    await step(setup, () =>
+      setup.mockMouse.click(
+        columnOf(lineWith(frame, "Nothing matches"), "Nothing"),
+        rowOf(frame, "Nothing matches"),
+      ),
+    );
+    expect(seen.chosen).toEqual([]);
+  });
+
   test("with nothing matching, it shows the empty text and enter chooses nothing", async () => {
     const { setup, seen } = await mountPalette();
     const frame = await step(setup, () => setup.mockInput.typeText("zzz"));
@@ -203,7 +234,8 @@ describe("the palette", () => {
 
 interface PickSeen {
   toggled: string[];
-  confirms: number;
+  /** The item under the cursor at each confirm. */
+  confirms: (string | undefined)[];
 }
 
 /** A palette that picks several: `tab` toggles, `enter` confirms, and it ranks by its own rule. */
@@ -223,7 +255,7 @@ function SeveralPicker(props: { seen: PickSeen; refuse: string }) {
         seen.toggled.push(item);
         return true;
       }}
-      onConfirm={() => void seen.confirms++}
+      onConfirm={(under) => void seen.confirms.push(under)}
       onCancel={() => {}}
       focused
     />
@@ -231,7 +263,7 @@ function SeveralPicker(props: { seen: PickSeen; refuse: string }) {
 }
 
 async function mountSeveral(refuse = "") {
-  const seen: PickSeen = { toggled: [], confirms: 0 };
+  const seen: PickSeen = { toggled: [], confirms: [] };
   const harness = await mountApp(mount, {
     renderer: { width: 60, height: 30, clock: new ManualClock() },
     children: <SeveralPicker seen={seen} refuse={refuse} />,
@@ -274,15 +306,16 @@ describe("a palette that picks several", () => {
     expect(seen.toggled).toEqual(["Chain deck", "Chain deck"]);
     expect(rowsOf(frame)[1]).toBe("› Release check");
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
-    expect(seen.confirms).toBe(0);
+    expect(seen.confirms).toEqual([]);
   });
 
-  test("enter confirms whatever the cursor is on, with nothing matching too", async () => {
+  test("enter confirms whatever the cursor is on, given the item under it, with nothing matching too", async () => {
     const { setup, seen } = await mountSeveral();
+    await step(setup, () => setup.mockInput.pressArrow("down"));
     await step(setup, () => setup.mockInput.pressEnter());
     await step(setup, () => setup.mockInput.typeText("zzz"));
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(seen.confirms).toBe(2);
+    expect(seen.confirms).toEqual(["Release check", undefined]);
   });
 
   test("a palette takes exactly one of onChoose and onConfirm", () => {
@@ -298,10 +331,12 @@ describe("a palette that picks several", () => {
     expect([both, neither].map((draw) => typeof draw)).toEqual(["function", "function"]);
   });
 
-  test("the footer shows the toggle, which a palette without one leaves out", async () => {
-    const { keymap } = await mountSeveral();
+  test("the footer shows the toggle and enter as Done, where a palette that chooses one shows no toggle and Choose", async () => {
+    const { keymap, setup } = await mountSeveral();
     expect(hintsOf(keymap)).toContain("tab Toggle");
+    expect(footerOf(setup.captureCharFrame())).toStartWith("↑↓ Move  enter Done  tab Toggle");
     const plain = await mountPalette();
     expect(hintsOf(plain.keymap)).not.toContain("tab Toggle");
+    expect(footerOf(plain.setup.captureCharFrame())).toStartWith("↑↓ Move  enter Choose  esc");
   });
 });

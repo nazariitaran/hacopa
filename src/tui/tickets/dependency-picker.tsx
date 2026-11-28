@@ -55,9 +55,10 @@ export function pickDependencies(
 const ticketKey = (ticket: TicketRecord) => ticket.id;
 
 /**
- * The state's tickets but the one being edited, filtered by id or title. `tab` toggles the ticket
- * under the cursor, `enter` confirms the picked set and `escape` cancels. A ticket that would close
- * a cycle is muted with the reason and cannot be picked; one picked already can be dropped.
+ * The state's tickets but the one being edited, filtered by id or title. `tab` or a click toggles a
+ * ticket, `enter` confirms the picked set (with none ticked and none toggled, the ticket under the
+ * cursor), and `escape` cancels. A ticket that would close a cycle is muted with the reason and
+ * cannot be picked; one picked already can be dropped.
  */
 function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   const { editing, link, title, unavailable, focused, active, answer } = props;
@@ -93,6 +94,8 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(props.picked));
   // Two toggles between frames must both see the first.
   const pickedNow = useRef(picked);
+  // Once anything was toggled, `enter` keeps what is ticked, even nothing, so a list can be emptied.
+  const toggled = useRef(false);
 
   const toggle = (ticket: TicketRecord): boolean => {
     const was = pickedNow.current;
@@ -103,11 +106,16 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
     if (next.has(ticket.id)) next.delete(ticket.id);
     else next.add(ticket.id);
     pickedNow.current = next;
+    toggled.current = true;
     setPicked(next);
     return true;
   };
 
-  const confirm = () => {
+  const confirm = (under: TicketRecord | undefined) => {
+    // A field that held only ids deleted since is emptied by enter, not given the cursor's row.
+    if (pickedNow.current.size === 0 && !toggled.current && under !== undefined && !toggle(under)) {
+      return;
+    }
     answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 

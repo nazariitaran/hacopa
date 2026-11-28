@@ -81,6 +81,8 @@ export const FORMS: Controls<{
 export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
   createControls();
 export const PALETTES: Controls<{
+  /** Whether `enter` confirms what was picked rather than chooses one item. */
+  confirms(): boolean;
   move(to: RowMove): boolean;
   choose: Act;
   toggle: Act;
@@ -346,6 +348,10 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     PALETTE_LAYER,
     ["return"],
     on(PALETTES, (palette) => palette.choose()),
+    {
+      title: (context) =>
+        PALETTES.nearest(context.renderer)?.confirms() === true ? "Done" : "Choose",
+    },
   ),
   command(
     "palette.toggle",

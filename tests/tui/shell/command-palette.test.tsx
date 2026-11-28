@@ -15,7 +15,7 @@ import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
-import { lines } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   boxRows,
   kinds,
@@ -133,6 +133,24 @@ describe("the command palette", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     expect(ran).toEqual(["refresh"]);
     expect(kinds(harness)).toEqual(["tickets"]);
+  });
+
+  test("a click on a row runs or opens it and closes the palette, as enter does", async () => {
+    const { loaded, setup } = await mountThings();
+    const click = (text: string) => {
+      const frame = setup.captureCharFrame();
+      return step(setup, () =>
+        setup.mockMouse.click(columnOf(lineWith(frame, text), text), rowOf(frame, text)),
+      );
+    };
+    await openPalette(setup);
+    await click("Refresh");
+    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    await openPalette(setup);
+    await step(setup, () => setup.mockInput.typeText("guide"));
+    const doc = await click("› Guide");
+    expect(lines(doc)[0]).toEndWith(" ‹ Guide");
+    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "doc"]);
   });
 
   test("a command of a layer that is not active is not listed, nor the focused list's cursor moves", async () => {

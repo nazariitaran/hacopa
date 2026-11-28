@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { moveTicket } from "../../../src/service/tickets.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import { columnOf, lines, lineWith, rowOf as rowIn } from "../widgets/helpers.tsx";
@@ -128,6 +129,70 @@ describe("picking dependencies", () => {
     await form.save();
     await until(form.setup, () => topKind(loaded) === "tickets");
     expect((await shown(loaded, one)).dependsOn).toEqual([two, three]);
+  });
+
+  test("enter with nothing ticked picks the ticket under the cursor; the footer calls it Done", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.arrow("down");
+    const frame = await form.arrow("down");
+    expect(rowOf(frame, 4)).toMatch(/^› □ #4/);
+    expect(footerOf(frame)).toStartWith("↑↓ Move  enter Done  tab Toggle  esc Close");
+    const back = await form.enter();
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(back).toContain("#4 Ship it");
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, 1)).dependsOn).toEqual([4]);
+  });
+
+  test("enter with nothing ticked on a ticket it refuses does nothing, and the picker stays open", async () => {
+    const loaded = await ticketsProject([
+      { title: "Write the parser" },
+      { title: "Draw the board", dependsOn: [1] },
+    ]);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    const frame = await form.enter();
+    expect(topKind(loaded)).toBe("dialog");
+    expect(pickerOf(frame).title).toContain("(0 picked)");
+    expect(rowOf(frame, 2)).toMatch(/^› □ #2/);
+    await form.click("#2 ", rowIn(frame, "picked)") + 1);
+    expect(pickerOf(form.setup.captureCharFrame()).title).toContain("(0 picked)");
+    await form.pressEscape();
+    await form.save();
+    await until(form.setup, () => topKind(loaded) === "tickets");
+    expect((await shown(loaded, 1)).dependsOn).toEqual([]);
+  });
+
+  test("once a ticket was toggled, enter keeps what is ticked, even nothing", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.tab();
+    const unticked = await form.tab();
+    expect(pickerOf(unticked).title).toContain("(0 picked)");
+    const back = await form.enter();
+    expect(topKind(loaded)).toBe("ticket-form");
+    expect(lineWith(back, "Depends on")).toContain("None");
+  });
+
+  test("enter with tickets picked when it opens keeps them, whatever the cursor is on", async () => {
+    const loaded = await ticketsProject(NAMED);
+    const form = await formOn(loaded, 1);
+    await form.toDependsOn();
+    await form.openPicker();
+    await form.toggle("2");
+    await form.enter();
+    await form.openPicker();
+    await form.arrow("down");
+    const back = await form.enter();
+    expect(back).toContain("#2 Draw the board");
+    expect(back).not.toContain("#3 Test the store");
   });
 
   test("editing ticket 1, the picker does not list ticket 1", async () => {
