@@ -26,7 +26,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
-| `bun run test` | `bun test` over `tests/` |
+| `bun run test` | `bun test` over `tests/` on 6 workers; with one per core the speed budgets fail |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, in `docs/cli.md` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
@@ -39,6 +39,9 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
 | `bun scripts/widget-gallery.tsx [theme] [unicode\|nerd-font]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `p` shows the markdown reader's pages in turn and back, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
+
+While working, run only the affected test files (`bun test <files>`). Run `bun run check` once,
+before handing the work over.
 
 ## Dependencies
 

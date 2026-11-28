@@ -11,7 +11,7 @@
     "check-pins": "bun scripts/check-pins.ts",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "test": "bun test",
+    "test": "bun test --parallel=6",
     "bench-cli": "bun scripts/bench-cli.ts",
     "check": "bun run check-pins && bun run lint && bun run typecheck && bun run test && bun run bench-cli"
   },
