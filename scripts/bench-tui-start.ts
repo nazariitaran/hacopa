@@ -27,6 +27,10 @@ env.HACOPA_HOME = home;
 // hacopa runs in a folder that opens a project, so it starts on its startup page.
 const work = mkdtempSync(join(tmpdir(), "hacopa-bench-work-"));
 const { project } = await createProject({ cwd: work, env: { HACOPA_HOME: home }, name: "bench" });
+// The rule under the header marks hacopa's first frame: the header draws it before a project is
+// open, and in one piece even when the frame comes as a change to a blank one.
+const FIRST_FRAME = "─".repeat(8);
+const KITTY_PUSH = "\x1b[>5u";
 // The word the page's code block shows, which no other part of the first screen holds.
 const CODE_WORD = "linesOfPage";
 if (docsCode) {
@@ -55,7 +59,7 @@ const APPS = [
     argv: [process.execPath, join(REPO, "spikes/opentui-0.9.2/one-line.tsx")],
     text: "one-line",
   },
-  { name: "hacopa", argv: [process.execPath, join(REPO, "src/main.ts")], text: "hacopa" },
+  { name: "hacopa", argv: [process.execPath, join(REPO, "src/main.ts")], text: FIRST_FRAME },
 ];
 
 /** Times from launch to the first frame and, on the Docs page, to the page's code. */
@@ -64,7 +68,9 @@ async function firstFrame(
   kittyReplies: boolean,
 ): Promise<{ frame: number; code: number }> {
   const waitsForCode = docsCode && app.name === "hacopa";
-  const after = waitsForCode ? CODE_WORD : app.text;
+  const after = [waitsForCode ? CODE_WORD : app.text];
+  // As in tests/tui/pty.test.ts, ctrl+c waits until hacopa has set the terminal up.
+  if (kittyReplies && app.name === "hacopa") after.push(KITTY_PUSH);
   const run = await runPty({
     argv: app.argv,
     env,
