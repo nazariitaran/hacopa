@@ -9,7 +9,7 @@ import {
   pictureText,
   planPicture,
 } from "../../../../src/core/plan/picture.ts";
-import { edgeCells, routeEdges } from "../../../../src/core/plan/routing.ts";
+import { routeEdges } from "../../../../src/core/plan/routing.ts";
 import type { ColourToken } from "../../../../src/core/themes/tokens.ts";
 import { pictureLines } from "../../../../src/tui/widgets/markdown/picture-lines.ts";
 import { PLAN_BIG, planTicket } from "../../../fixtures/plans.ts";
@@ -71,7 +71,7 @@ describe("a picture as page lines", () => {
     const painted = planPicture({
       graph,
       geometry,
-      edges: edgeCells(routeEdges(graph, geometry), null),
+      routes: routeEdges(graph, geometry),
       trace: null,
       selected: null,
       icons: ICONS.unicode,
@@ -98,7 +98,7 @@ describe("a picture as page lines", () => {
     const painted = planPicture({
       graph,
       geometry,
-      edges: edgeCells(routeEdges(graph, geometry), null),
+      routes: routeEdges(graph, geometry),
       trace: null,
       selected: null,
       icons: ICONS.unicode,

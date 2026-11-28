@@ -5,7 +5,7 @@ import { type CellGeometry, DENSITIES, type Density } from "../../../core/plan/g
 import type { PlanGraph } from "../../../core/plan/layout.ts";
 import { planPicture } from "../../../core/plan/picture.ts";
 import { sanitize } from "../../../core/sanitize.ts";
-import { edgeCellsOf, geometryOf, planGraphOf, routesOf } from "../../state/plan-view.ts";
+import { geometryOf, planGraphOf, routesOf } from "../../state/plan-view.ts";
 import { pictureLines } from "./picture-lines.ts";
 import {
   type BlockView,
@@ -46,7 +46,7 @@ function pictureOf(graph: PlanGraph, geometry: CellGeometry, width: number, icon
     planPicture({
       graph,
       geometry,
-      edges: edgeCellsOf(routesOf(geometry, graph), null),
+      routes: routesOf(geometry, graph),
       trace: null,
       selected: null,
       icons,

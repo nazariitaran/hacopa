@@ -11,7 +11,7 @@ import {
   pictureText,
   planPicture,
 } from "../../../src/core/plan/picture.ts";
-import { edgeCells, routeEdges } from "../../../src/core/plan/routing.ts";
+import { routeEdges } from "../../../src/core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../../src/core/plan/trace.ts";
 import type { ColourToken } from "../../../src/core/themes/tokens.ts";
 import { PLAN_BIG, planTicket } from "../../fixtures/plans.ts";
@@ -34,7 +34,7 @@ function paint(graph: PlanGraph, options: Paint): CellPicture {
   return planPicture({
     graph,
     geometry,
-    edges: edgeCells(routeEdges(graph, geometry), trace),
+    routes: routeEdges(graph, geometry),
     trace,
     selected: options.selected ?? null,
     icons: options.icons ?? ICONS.unicode,

@@ -400,10 +400,11 @@ the keys; this file holds the mechanics behind them.
 - The screen reads no plan contents of its own: `planGraphOf()` lays the plan out with
   `planInput()` over the state's tickets, which is what `getPlan` reads, so every read that puts
   the tickets or the plans into the state draws the plan again.
-- The layout is kept per tickets list and plan record, the geometry per layout and density, the
-  routes per geometry and the styled edges for the last trace, so a move or a trace lays out,
-  measures and routes nothing. A painter that calls `cellGeometry`, `fitDensity` or `routeEdges`
-  itself loses this.
+- The layout is kept per tickets list and plan record, the geometry per layout and density, and the
+  routes per geometry, so a move or a trace lays out, measures and routes nothing. A painter that
+  calls `cellGeometry`, `fitDensity` or `routeEdges` itself loses this; `fitDensity` measures
+  through `geometryOf` there. `planPicture()` rasterizes the edges into the view's cells only: a
+  buffer the size of the whole plan grows with the square of its tickets.
 - The canvas's size reaches `planView` from the painter, since a pan, a zoom and the card a move
   brings into sight are clamped to the size last drawn. Each paint also clamps the stored pan to the
   plan as laid out then, since a write or a refresh can shrink it with no resize, and a click and a

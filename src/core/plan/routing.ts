@@ -49,7 +49,16 @@ export interface PlanRoutes {
   readonly edges: readonly RoutedEdge[];
 }
 
-export interface EdgeCells {
+/** A rectangle of plan cells. */
+export interface EdgeWindow {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The routed edges over a window of the plan, row by row. */
+export interface EdgeCells extends EdgeWindow {
   /** Direction bits per cell (N, E, S, W), plus the arrowhead bit. */
   readonly mask: Uint8Array;
   readonly style: Uint8Array;
@@ -107,30 +116,45 @@ function mark(mask: Uint8Array, style: Uint8Array, i: number, bits: number, s: n
   }
 }
 
-/** The routed edges as cells, styled by the trace when there is one. */
-export function edgeCells(routes: PlanRoutes, trace: PlanTrace | null): EdgeCells {
+/**
+ * The routed edges as cells, styled by the trace when there is one, over the window given or the
+ * whole plan. Only the window's cells are stored, so a view of a big plan costs what the view does.
+ */
+export function edgeCells(
+  routes: PlanRoutes,
+  trace: PlanTrace | null,
+  window: EdgeWindow = { left: 0, top: 0, width: routes.width, height: routes.height },
+): EdgeCells {
   const { width, height } = routes;
-  const mask = new Uint8Array(width * height);
-  const style = new Uint8Array(width * height);
+  const { left, top } = window;
+  const w = Math.max(0, window.width);
+  const h = Math.max(0, window.height);
+  const right = left + w - 1;
+  const bottom = top + h - 1;
+  const mask = new Uint8Array(w * h);
+  const style = new Uint8Array(w * h);
+  if (w === 0 || h === 0) return { left, top, width: w, height: h, mask, style };
   const needs = new Set(trace?.needs);
   const unblocks = new Set(trace?.unblocks);
   const origin = trace?.origin;
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
+  const styleOf = ({ source, target, outside, complete }: RoutedEdge): EdgeStyle =>
+    trace !== null && needs.has(source) && (target === origin || needs.has(target))
+      ? EdgeStyle.needs
+      : trace !== null && unblocks.has(target) && (source === origin || unblocks.has(source))
+        ? EdgeStyle.unblocks
+        : trace !== null || outside
+          ? complete
+            ? EdgeStyle.fadedDone
+            : EdgeStyle.faded
+          : complete
+            ? EdgeStyle.done
+            : EdgeStyle.open;
 
   for (const edge of routes.edges) {
-    const { source, target, points } = edge;
-    const s =
-      trace !== null && needs.has(source) && (target === origin || needs.has(target))
-        ? EdgeStyle.needs
-        : trace !== null && unblocks.has(target) && (source === origin || unblocks.has(source))
-          ? EdgeStyle.unblocks
-          : trace !== null || edge.outside
-            ? edge.complete
-              ? EdgeStyle.fadedDone
-              : EdgeStyle.faded
-            : edge.complete
-              ? EdgeStyle.done
-              : EdgeStyle.open;
+    const { points } = edge;
+    // Styled only once a cell of it is in the window.
+    let s: EdgeStyle = EdgeStyle.none;
     for (let k = 0; k + 3 < points.length; k += 2) {
       const x = points[k] as number;
       const y = points[k + 1] as number;
@@ -142,18 +166,29 @@ export function edgeCells(routes: PlanRoutes, trace: PlanTrace | null): EdgeCell
       const forward = horizontal ? tx > x : ty > y;
       const leave = horizontal ? (forward ? EDGE_E : EDGE_W) : forward ? EDGE_S : EDGE_N;
       const enter = horizontal ? (forward ? EDGE_W : EDGE_E) : forward ? EDGE_N : EDGE_S;
-      const step = (horizontal ? 1 : width) * (forward ? 1 : -1);
-      const last = ty * width + tx;
-      let i = y * width + x;
-      mark(mask, style, i, leave, s);
-      for (i += step; i !== last; i += step) mark(mask, style, i, leave | enter, s);
-      mark(mask, style, last, enter, s);
+      const across = horizontal ? y : x;
+      if (across < (horizontal ? top : left) || across > (horizontal ? bottom : right)) continue;
+      const at = horizontal ? x : y;
+      const to = horizontal ? tx : ty;
+      const from = Math.max(Math.min(at, to), horizontal ? left : top);
+      const until = Math.min(Math.max(at, to), horizontal ? right : bottom);
+      if (from > until) continue;
+      if (s === EdgeStyle.none) s = styleOf(edge);
+      // Each cell of a segment is marked once, so walking it in either direction marks the same.
+      const step = horizontal ? 1 : w;
+      let i = horizontal ? (y - top) * w + (from - left) : (from - top) * w + (x - left);
+      for (let c = from; c <= until; c++, i += step) {
+        mark(mask, style, i, c === at ? leave : c === to ? enter : leave | enter, s);
+      }
     }
-    if (inside(edge.arrowX, edge.arrowY)) {
-      mark(mask, style, edge.arrowY * width + edge.arrowX, EDGE_ARROW, s);
+    const { arrowX, arrowY } = edge;
+    const shown = arrowX >= left && arrowX <= right && arrowY >= top && arrowY <= bottom;
+    if (shown && inside(arrowX, arrowY)) {
+      if (s === EdgeStyle.none) s = styleOf(edge);
+      mark(mask, style, (arrowY - top) * w + (arrowX - left), EDGE_ARROW, s);
     }
   }
-  return { mask, style };
+  return { left, top, width: w, height: h, mask, style };
 }
 
 const LIGHT = [" ", "│", "─", "╰", "│", "│", "╭", "├", "─", "╯", "─", "┴", "╮", "┤", "┬", "┼"];

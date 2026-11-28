@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { cardAt, cellGeometry, DENSITIES, fitDensity } from "../../../src/core/plan/geometry.ts";
+import {
+  cardAt,
+  cellGeometry,
+  DENSITIES,
+  fitDensity,
+  planHeight,
+} from "../../../src/core/plan/geometry.ts";
 import { LANE_KINDS } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
 import {
@@ -79,6 +85,9 @@ describe("geometry and routing", () => {
     expect(fitDensity(graph, normal.width, normal.height)).toBe("normal");
     expect(fitDensity(graph, compact.width, compact.height)).toBe("compact");
     expect(fitDensity(graph, 20, 5)).toBe("mini");
+    for (const density of DENSITIES) {
+      expect(planHeight(graph, density)).toBe(cellGeometry(graph, density).height);
+    }
   });
 
   test("a trace lights its edges and leaves the others faded", () => {

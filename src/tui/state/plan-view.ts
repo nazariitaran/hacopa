@@ -11,12 +11,13 @@ import {
 import { LANE_KINDS } from "../../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph, planInput } from "../../core/plan/layout.ts";
 import { type PlanChange, type PlanRecord, planMembership } from "../../core/plan/record.ts";
-import { type EdgeCells, edgeCells, type PlanRoutes, routeEdges } from "../../core/plan/routing.ts";
+import { type PlanRoutes, routeEdges } from "../../core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 
 // The plan view's state and its pure moves. The layout, the geometry and the routes are kept per
-// input object, so a move or a trace lays out and routes nothing.
+// input object, so a move or a trace lays out and routes nothing; a paint draws only the edges in
+// its view.
 
 /** What a plan screen shows of its plan; it lasts while the screen is open. */
 export interface PlanViewState {
@@ -46,7 +47,6 @@ const geometries = new WeakMap<PlanGraph, Map<Density, CellGeometry>>();
 const fits = new WeakMap<PlanGraph, Map<string, Density>>();
 const routes = new WeakMap<CellGeometry, PlanRoutes>();
 const traces = new WeakMap<PlanGraph, Map<number, PlanTrace>>();
-const styled = new WeakMap<PlanRoutes, { trace: PlanTrace | null; cells: EdgeCells }>();
 
 /** The plan laid out over the project's tickets in rank order, once per tickets and plan record. */
 export function planGraphOf(tickets: readonly TicketRecord[], plan: PlanRecord): PlanGraph {
@@ -87,15 +87,6 @@ export function routesOf(geometry: CellGeometry, graph: PlanGraph): PlanRoutes {
   return routed;
 }
 
-/** The routed edges styled for the trace; only the last trace's cells are kept. */
-export function edgeCellsOf(routed: PlanRoutes, trace: PlanTrace | null): EdgeCells {
-  const last = styled.get(routed);
-  if (last !== undefined && last.trace === trace) return last.cells;
-  const cells = edgeCells(routed, trace);
-  styled.set(routed, { trace, cells });
-  return cells;
-}
-
 function fittingDensity(graph: PlanGraph, size: ViewSize): Density {
   let bySize = fits.get(graph);
   if (bySize === undefined) {
@@ -105,7 +96,7 @@ function fittingDensity(graph: PlanGraph, size: ViewSize): Density {
   const key = `${size.width}x${size.height}`;
   let density = bySize.get(key);
   if (density === undefined) {
-    density = fitDensity(graph, size.width, size.height);
+    density = fitDensity(graph, size.width, size.height, geometryOf);
     bySize.set(key, density);
   }
   return density;

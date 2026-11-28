@@ -6,12 +6,7 @@ import { planPicture } from "../../../../src/core/plan/picture.ts";
 import type { PlanRecord } from "../../../../src/core/plan/record.ts";
 import type { TicketRecord } from "../../../../src/core/ticket.ts";
 import type { ProjectState } from "../../../../src/tui/state/app-state.ts";
-import {
-  edgeCellsOf,
-  geometryOf,
-  planGraphOf,
-  routesOf,
-} from "../../../../src/tui/state/plan-view.ts";
+import { geometryOf, planGraphOf, routesOf } from "../../../../src/tui/state/plan-view.ts";
 import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import { pictureLines } from "../../../../src/tui/widgets/markdown/picture-lines.ts";
 import type { PageLayout, ReaderData } from "../../../../src/tui/widgets/markdown/runs.ts";
@@ -126,7 +121,7 @@ function pictureAt(density: Density, width: number) {
       planPicture({
         graph,
         geometry,
-        edges: edgeCellsOf(routesOf(geometry, graph), null),
+        routes: routesOf(geometry, graph),
         trace: null,
         selected: null,
         icons: ICONS.unicode,

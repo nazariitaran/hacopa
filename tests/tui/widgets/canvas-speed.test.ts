@@ -5,7 +5,7 @@ import { cellGeometry } from "../../../src/core/plan/geometry.ts";
 import { LANE_KINDS } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
 import { planPicture } from "../../../src/core/plan/picture.ts";
-import { edgeCells, routeEdges } from "../../../src/core/plan/routing.ts";
+import { routeEdges } from "../../../src/core/plan/routing.ts";
 import { traceOf } from "../../../src/core/plan/trace.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { copyPicture } from "../../../src/tui/widgets/canvas.tsx";
@@ -38,14 +38,14 @@ describe("painting the fixture plan", () => {
     const geometry = cellGeometry(graph, "normal");
     const origin = PLAN_BIG.find((ticket) => ticket.title === "Onboarding screens")?.id ?? 0;
     const trace = traceOf(graph, origin);
-    const edges = edgeCells(routeEdges(graph, geometry), trace);
+    const routes = routeEdges(graph, geometry);
     const paint = () =>
       copyPicture(
         buffer,
         planPicture({
           graph,
           geometry,
-          edges,
+          routes,
           trace,
           selected: origin,
           icons: ICONS.unicode,

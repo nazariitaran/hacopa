@@ -12,7 +12,6 @@ import {
   cardUnder,
   clampedPan,
   densityOf,
-  edgeCellsOf,
   geometryOf,
   routesOf,
   selectCard,
@@ -92,7 +91,7 @@ export function PlanScreen() {
       return planPicture({
         graph,
         geometry,
-        edges: edgeCellsOf(routesOf(geometry, graph), trace),
+        routes: routesOf(geometry, graph),
         trace,
         selected: shownCard(graph, view),
         icons,

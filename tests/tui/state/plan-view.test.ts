@@ -1,10 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import * as planGeometry from "../../../src/core/plan/geometry.ts";
 import type { PlanRecord } from "../../../src/core/plan/record.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
   cardAfter,
   cardUnder,
-  edgeCellsOf,
+  densityOf,
   geometryOf,
   moveCard,
   type PlanViewState,
@@ -120,11 +121,23 @@ describe("the plan view's state", () => {
     expect(moved.selected).toBe(2);
     expect(geometryOf(graph, "normal")).toBe(geometry);
     expect(routesOf(geometry, graph)).toBe(routes);
-    // A trace restyles the routed edges.
-    const before = edgeCellsOf(routes, traceShown(graph, start));
-    const after = edgeCellsOf(routes, traceShown(graph, moved));
-    expect(after).not.toBe(before);
-    expect(edgeCellsOf(routes, traceShown(graph, moved))).toBe(after);
+    expect(traceShown(graph, moved)).not.toBe(traceShown(graph, start));
+    expect(traceShown(graph, moved)).toBe(traceShown(graph, moved));
+  });
+
+  test("fitting the view measures each density once, and drawing the fitted one measures nothing", () => {
+    const measured = spyOn(planGeometry, "cellGeometry");
+    try {
+      const graph = planGraphOf([...TICKETS], PLAN);
+      const view = sized(graph, planViewStart(graph), { width: 20, height: 5 });
+      const densities = measured.mock.calls.map(([, density]) => density);
+      expect(new Set(densities).size).toBe(densities.length);
+      expect(densities).toContain("mini");
+      expect(geometryOf(graph, densityOf(graph, view))).toBe(geometryOf(graph, "mini"));
+      expect(measured).toHaveBeenCalledTimes(densities.length);
+    } finally {
+      measured.mockRestore();
+    }
   });
 
   test("a new view selects and traces the first card in layout order, at the density that fits", () => {

@@ -3,7 +3,7 @@ import { sanitize } from "../sanitize.ts";
 import { type ColourToken, PLAN_CARD_TOKENS, STATUS_TOKENS } from "../themes/tokens.ts";
 import { type CellGeometry, cardLabel } from "./geometry.ts";
 import type { PlanGraph } from "./layout.ts";
-import { type EdgeCells, EdgeStyle, edgeGlyph } from "./routing.ts";
+import { EdgeStyle, edgeCells, edgeGlyph, type PlanRoutes } from "./routing.ts";
 import type { PlanTrace } from "./trace.ts";
 
 /** A cell's attributes, as bits. */
@@ -53,8 +53,8 @@ export interface PictureOptions {
   readonly graph: PlanGraph;
   /** The geometry at the density drawn. */
   readonly geometry: CellGeometry;
-  /** The routed edges as cells, styled for `trace`. */
-  readonly edges: EdgeCells;
+  /** The edges routed on `geometry`. */
+  readonly routes: PlanRoutes;
   readonly trace: PlanTrace | null;
   readonly selected: number | null;
   readonly icons: Icons;
@@ -111,7 +111,7 @@ function textCells(text: string, max: number): string[] {
  * the cards and edges that pass under them, with overflow cues where the graph continues sideways.
  */
 export function planPicture(options: PictureOptions): CellPicture {
-  const { graph, geometry, edges, trace, selected, icons, width: viewW, height: viewH } = options;
+  const { graph, geometry, routes, trace, selected, icons, width: viewW, height: viewH } = options;
   const ox = options.left ?? 0;
   const oy = options.top ?? 0;
   const { width, height, nodeW, nodeH, labelW, laneTop, laneHeight, rowLane, density } = geometry;
@@ -177,18 +177,21 @@ export function planPicture(options: PictureOptions): CellPicture {
     fill(0, (laneTop[lane] ?? 0) - oy, viewW, laneHeight[lane] ?? 0, laneBg(lane));
   });
 
+  // The lane names cover the columns left of `labelW`, so no edge is drawn there.
+  const edgeW = Math.max(0, viewW - labelW);
+  const edges = edgeCells(routes, trace, {
+    left: ox + labelW,
+    top: oy,
+    width: edgeW,
+    height: viewH,
+  });
   for (let sy = 0; sy < viewH; sy++) {
-    const y = sy + oy;
-    if (y < 0) continue;
-    if (y >= height) break;
-    const on = laneBg(rowLane[y] ?? -1);
+    const on = laneBg(rowLane[sy + oy] ?? -1);
     for (let sx = labelW; sx < viewW; sx++) {
-      const x = sx + ox;
-      if (x < 0) continue;
-      if (x >= width) break;
-      const bits = edges.mask[y * width + x] ?? 0;
+      const i = sy * edgeW + sx - labelW;
+      const bits = edges.mask[i] ?? 0;
       if (bits === 0) continue;
-      const style = (edges.style[y * width + x] ?? EdgeStyle.none) as EdgeStyle;
+      const style = (edges.style[i] ?? EdgeStyle.none) as EdgeStyle;
       put(sx, sy, edgeGlyph(bits, style), EDGE_TOKENS[style], on);
     }
   }

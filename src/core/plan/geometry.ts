@@ -237,33 +237,89 @@ function trunkOrder(nets: readonly Net[]): Net[] {
     return count;
   });
   const placed = new Uint8Array(sorted.length);
+  // The waiting nets no other waiting net blocks, smallest index first.
+  const ready = new MinHeap();
+  blockers.forEach((count, index) => {
+    if (count === 0) ready.push(index);
+  });
   const out: Net[] = [];
   let first = 0;
   while (out.length < sorted.length) {
     while (placed[first] === 1) first++;
-    let pick = first;
-    for (let i = first; i < sorted.length; i++) {
-      if (placed[i] === 0 && blockers[i] === 0) {
-        pick = i;
-        break;
-      }
-    }
+    const pick = ready.pop() ?? first;
     placed[pick] = 1;
     const net = sorted[pick] as Net;
     out.push(net);
     for (const other of leaving.get(net.left) ?? []) {
-      if (other !== pick && placed[other] === 0) blockers[other] = (blockers[other] ?? 1) - 1;
+      if (other === pick || placed[other] === 1) continue;
+      const count = (blockers[other] ?? 1) - 1;
+      blockers[other] = count;
+      if (count === 0) ready.push(other);
     }
   }
   return out;
 }
 
-/** The densest level at which the whole plan fits the view; the smallest one if none does. */
-export function fitDensity(graph: PlanGraph, cols: number, rows: number): Density {
-  for (let i = DENSITIES.length - 1; i >= 0; i--) {
+class MinHeap {
+  private readonly items: number[] = [];
+
+  push(value: number): void {
+    const items = this.items;
+    let i = items.length;
+    items.push(value);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if ((items[parent] as number) <= value) break;
+      items[i] = items[parent] as number;
+      i = parent;
+    }
+    items[i] = value;
+  }
+
+  pop(): number | undefined {
+    const items = this.items;
+    const top = items[0];
+    const last = items.pop();
+    if (top === undefined || last === undefined || items.length === 0) return top;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      if (l >= items.length) break;
+      const r = l + 1;
+      const child = r < items.length && (items[r] as number) < (items[l] as number) ? r : l;
+      if ((items[child] as number) >= last) break;
+      items[i] = items[child] as number;
+      i = child;
+    }
+    items[i] = last;
+    return top;
+  }
+}
+
+/** The rows of the plan at that density: what `cellGeometry` gives as its height, without the rest. */
+export function planHeight(graph: PlanGraph, density: Density): number {
+  const m = DENSITY_METRICS[density];
+  let height = 0;
+  for (const rows of graph.laneRows) {
+    height += m.padTop + rows * m.nodeH + (rows - 1) * m.rowGap + m.padBottom;
+  }
+  return height;
+}
+
+/**
+ * The densest level at which the whole plan fits the view; the smallest one if none does. A caller
+ * that keeps its geometries passes the way it gets one, so the one drawn is not measured again.
+ */
+export function fitDensity(
+  graph: PlanGraph,
+  cols: number,
+  rows: number,
+  measure: (graph: PlanGraph, density: Density) => CellGeometry = cellGeometry,
+): Density {
+  for (let i = DENSITIES.length - 1; i > 0; i--) {
     const density = DENSITIES[i] as Density;
-    const geometry = cellGeometry(graph, density);
-    if (geometry.width <= cols && geometry.height <= rows) return density;
+    if (planHeight(graph, density) > rows) continue;
+    if (measure(graph, density).width <= cols) return density;
   }
   return DENSITIES[0] as Density;
 }
