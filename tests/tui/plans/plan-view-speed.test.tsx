@@ -79,6 +79,8 @@ test("a 1,000-ticket plan over 4,000 tickets draws its first frame, and moves to
 
   await step(setup, () => app.actions.pushPlan(plan?.id ?? -1));
   await step(setup);
+  // Select the first card before timing traced moves across neighbours.
+  await step(setup, () => setup.mockInput.pressArrow("right"));
   // Each move lands on a card not traced before, so no trace comes from the cache.
   const traced = new Set<number>();
   const moves: number[] = [];

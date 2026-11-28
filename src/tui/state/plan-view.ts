@@ -21,7 +21,7 @@ import type { TicketRecord } from "../../core/ticket.ts";
 
 /** What a plan screen shows of its plan; it lasts while the screen is open. */
 export interface PlanViewState {
-  /** The selected card; one gone from the plan hands its place to the first card. */
+  /** The selected card, or null when nothing is selected; a selected one gone from the plan hands its place to the first card. */
   readonly selected: number | null;
   /** Whether the selected card is traced. */
   readonly traced: boolean;
@@ -108,9 +108,10 @@ export function densityOf(graph: PlanGraph, view: PlanViewState, size = view.siz
   return size === null ? (DENSITIES[0] as Density) : fittingDensity(graph, size);
 }
 
-/** The card the view shows as selected: its own while the plan draws it, else the first in layout order. */
+/** The card the view shows as selected: null when none is selected, else its own while drawn or the first in layout order. */
 export function shownCard(graph: PlanGraph, view: PlanViewState): number | null {
-  if (view.selected !== null && graph.nodes.has(view.selected)) return view.selected;
+  if (view.selected === null) return null;
+  if (graph.nodes.has(view.selected)) return view.selected;
   return graph.layout.nodes[0]?.ticket ?? null;
 }
 
@@ -130,11 +131,11 @@ export function traceShown(graph: PlanGraph, view: PlanViewState): PlanTrace | n
   return trace;
 }
 
-/** A new view: the first card in layout order selected and traced, at the density that fits. */
-export function planViewStart(graph: PlanGraph): PlanViewState {
+/** A new view: nothing selected or traced, at the density that fits. */
+export function planViewStart(): PlanViewState {
   return {
-    selected: graph.layout.nodes[0]?.ticket ?? null,
-    traced: true,
+    selected: null,
+    traced: false,
     density: null,
     left: 0,
     top: 0,
@@ -185,14 +186,17 @@ export function selectCard(graph: PlanGraph, view: PlanViewState, card: number):
   return revealed(graph, { ...view, selected: card, traced: true });
 }
 
-/** Moves to the nearest card in that direction and traces it; with none there, traces the card. */
+/** Moves to the nearest card in that direction and traces it; selects the first card when none is selected. */
 export function moveCard(
   graph: PlanGraph,
   view: PlanViewState,
   direction: Direction,
 ): PlanViewState {
   const from = shownCard(graph, view);
-  if (from === null) return view;
+  if (from === null) {
+    const first = graph.layout.nodes[0]?.ticket;
+    return first === undefined ? view : selectCard(graph, view, first);
+  }
   const geometry = geometryOf(graph, densityOf(graph, view));
   return selectCard(graph, view, neighbourOf(geometry, from, direction) ?? from);
 }

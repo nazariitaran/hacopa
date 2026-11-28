@@ -105,7 +105,7 @@ const TICKETS = [
 
 function sizedView(width = 200, height = 40): PlanViewState {
   const graph = planGraphOf(TICKETS, PLAN);
-  return sized(graph, planViewStart(graph), { width, height });
+  return sized(graph, planViewStart(), { width, height });
 }
 
 const PLAN = plan();
@@ -117,11 +117,14 @@ describe("the plan view's state", () => {
     const start = sizedView();
     const geometry = geometryOf(graph, "normal");
     const routes = routesOf(geometry, graph);
-    const moved = moveCard(graph, start, "right");
+    const first = moveCard(graph, start, "right");
+    expect(first.selected).toBe(1);
+    const moved = moveCard(graph, first, "right");
     expect(moved.selected).toBe(2);
     expect(geometryOf(graph, "normal")).toBe(geometry);
     expect(routesOf(geometry, graph)).toBe(routes);
-    expect(traceShown(graph, moved)).not.toBe(traceShown(graph, start));
+    expect(traceShown(graph, start)).toBeNull();
+    expect(traceShown(graph, moved)).not.toBe(traceShown(graph, first));
     expect(traceShown(graph, moved)).toBe(traceShown(graph, moved));
   });
 
@@ -129,7 +132,7 @@ describe("the plan view's state", () => {
     const measured = spyOn(planGeometry, "cellGeometry");
     try {
       const graph = planGraphOf([...TICKETS], PLAN);
-      const view = sized(graph, planViewStart(graph), { width: 20, height: 5 });
+      const view = sized(graph, planViewStart(), { width: 20, height: 5 });
       const densities = measured.mock.calls.map(([, density]) => density);
       expect(new Set(densities).size).toBe(densities.length);
       expect(densities).toContain("mini");
@@ -140,9 +143,9 @@ describe("the plan view's state", () => {
     }
   });
 
-  test("a new view selects and traces the first card in layout order, at the density that fits", () => {
-    const view = planViewStart(planGraphOf(TICKETS, PLAN));
-    expect(view).toMatchObject({ selected: 1, traced: true, density: null, left: 0, top: 0 });
+  test("a new view selects nothing and traces nothing, at the density that fits", () => {
+    const view = planViewStart();
+    expect(view).toMatchObject({ selected: null, traced: false, density: null, left: 0, top: 0 });
   });
 
   test("the wheel sums its parts of a cell and pans by the whole ones", () => {

@@ -121,7 +121,6 @@ import { brokenLinks } from "./page-links.ts";
 import {
   LAST_INCLUDE_NOTICE,
   type PlanViewState,
-  planGraphOf,
   planViewStart,
   removalChange,
   removesLastInclude,
@@ -2803,9 +2802,7 @@ export function createAppStore(options: {
       const top: Screen = {
         ...screen("plan"),
         planId: id,
-        ...(project === null || plan === undefined
-          ? {}
-          : { planView: planViewStart(planGraphOf(project.tickets, plan)) }),
+        ...(project === null || plan === undefined ? {} : { planView: planViewStart() }),
       };
       set({ screens: [...state.screens, top] });
       return top;

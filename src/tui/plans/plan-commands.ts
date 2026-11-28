@@ -60,6 +60,12 @@ export function planScreenNow(app: AppStore, screenId: number): ShownPlan | unde
   return screen === undefined ? undefined : shownPlan(app, screen);
 }
 
+/** The plan on top, when it has at least one card. */
+function withNodes(context: CommandContext): ShownPlan | undefined {
+  const shown = shownPlan(context.app());
+  return shown === undefined || shown.graph.layout.nodes.length === 0 ? undefined : shown;
+}
+
 /** The selected card of the plan on top, when it has one. */
 function withCard(context: CommandContext): (ShownPlan & { readonly card: number }) | undefined {
   const shown = shownPlan(context.app());
@@ -73,7 +79,7 @@ function viewChange(
   can: (shown: ShownPlan) => boolean = () => true,
 ): Pick<CommandSpec, "available" | "run"> {
   const found = (context: CommandContext) => {
-    const shown = withCard(context);
+    const shown = withNodes(context);
     return shown === undefined || !can(shown) ? undefined : shown;
   };
   return {
@@ -219,7 +225,7 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
     footer: { title: "Clear trace", order: 4 },
     ...viewChange(
       (_, view) => clearTrace(view),
-      (shown) => shown.view.traced,
+      (shown) => shown.view.traced && shownCard(shown.graph, shown.view) !== null,
     ),
   },
 ];

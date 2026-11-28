@@ -113,9 +113,9 @@ function cardBackground(setup: Mounted, text: string): string {
 }
 
 describe("the plan view", () => {
-  test("enter on the Plans page opens it: the name, the legend, and the first card traced", async () => {
+  test("enter on the Plans page opens it: the name, the legend, and nothing selected by default", async () => {
     const loaded = await planProject(DIAMOND);
-    const { frame, screens, setup } = await openPlan(loaded);
+    const { frame, screens, setup, arrow, pressEscape } = await openPlan(loaded);
     expect(screens()).toEqual(["plans", "plan"]);
     expect(lines(frame)[2]).toMatch(/^ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked$/);
     const legendLine = lines(frame)[2] ?? "";
@@ -134,12 +134,30 @@ describe("the plan view", () => {
     expect(blockedColour).toBe(DARK.colours.planBlocked);
     expect(readyColour).not.toBe(blockedColour);
     expect(frame).not.toContain("step 1");
+    expect(selected(loaded)).toBeNull();
+    expect(view(loaded).traced).toBe(false);
+    expect(about(frame)).toBe("");
+    expect(cardBackground(setup, "▌ Root")).not.toBe(DARK.colours.planCardSelected);
+    expect(lines(frame).slice(2).join("\n")).not.toContain("━");
+    expect(footer(frame)).toContain("esc Back");
+    expect(footer(frame)).not.toContain("Open");
+    expect(footer(frame)).not.toContain("Remove");
+
+    // Pressing an arrow selects and traces the first card in layout order.
+    const selectedFrame = await arrow("right");
     expect(selected(loaded)).toBe(1);
     expect(view(loaded).traced).toBe(true);
-    expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 3");
+    expect(about(selectedFrame)).toBe("#1 Root · depends on 0 · blocks 3");
     expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
     // The traced edges are drawn heavy.
-    expect(lineWith(frame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
+    expect(lineWith(selectedFrame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
+
+    // Escape closes immediately when nothing is selected.
+    const fresh = await planProject(DIAMOND);
+    const reopened = await openPlan(fresh);
+    await reopened.pressEscape();
+    expect(reopened.screens()).toEqual(["plans"]);
+    await pressEscape();
   });
 
   test("at 80x24: keeps the trace counts with a long title, shows full no assignee, and shows pan cues", async () => {
@@ -154,7 +172,8 @@ describe("the plan view", () => {
       ],
       { name: "Launch", lanes: "assignee" },
     );
-    const { frame, press, setup } = await openPlan(loaded, { width: 80, height: 24 });
+    const { arrow, press, setup } = await openPlan(loaded, { width: 80, height: 24 });
+    const frame = await arrow("right");
     // The title is cut with …, while the trace counts stay visible at 80 columns.
     expect(about(frame)).toMatch(/^#1 A remarkably long.*… · depends on 0 · blocks 3$/);
     // The "no assignee" lane label is not truncated.
@@ -193,7 +212,8 @@ describe("the plan view", () => {
       ],
       { name: "Launch", include: { tickets: [2] } },
     );
-    const { frame } = await openPlan(loaded, { width: 80, height: 24 });
+    const { arrow } = await openPlan(loaded, { width: 80, height: 24 });
+    const frame = await arrow("right");
     expect(about(frame)).toMatch(
       /^#1 A remarkably long.*… · outside the plan · depends on 0 · blocks 1$/,
     );
@@ -203,6 +223,7 @@ describe("the plan view", () => {
     const loaded = await planProject(DIAMOND);
     const { arrow, setup } = await openPlan(loaded);
     const moves = [
+      { key: "right", card: 1, about: "#1 Root · depends on 0 · blocks 3" },
       { key: "right", card: 2, about: "#2 Upper · depends on 1 · blocks 1" },
       { key: "down", card: 3, about: "#3 Lower · depends on 1 · blocks 0" },
       { key: "up", card: 2, about: "#2 Upper · depends on 1 · blocks 1" },
@@ -235,12 +256,12 @@ describe("the plan view", () => {
     const styled = spyOn(routing, "edgeCells");
     try {
       await arrow("right");
-      await arrow("down");
+      await arrow("right");
       expect(routed).not.toHaveBeenCalled();
       expect(styled).toHaveBeenCalledTimes(2);
       await press("-");
       expect(routed).toHaveBeenCalledTimes(1);
-      await arrow("up");
+      await arrow("down");
       expect(routed).toHaveBeenCalledTimes(1);
     } finally {
       routed.mockRestore();
@@ -259,11 +280,10 @@ describe("the plan view", () => {
     const next = at("Next");
     await step(setup, () => setup.mockMouse.pressDown(lower.x, lower.y));
     await step(setup, () => setup.mockMouse.release(next.x, next.y));
-    expect(selected(loaded)).toBe(1);
+    expect(selected(loaded)).toBeNull();
     // A click on the gap between cards selects nothing.
     await step(setup, () => setup.mockMouse.click(lower.x, lower.y + 2));
-    expect(selected(loaded)).toBe(1);
-    await step(setup, () => setup.mockInput.pressEscape());
+    expect(selected(loaded)).toBeNull();
     const clicked = await step(setup, () => setup.mockMouse.click(next.x, next.y));
     expect(selected(loaded)).toBe(4);
     expect(view(loaded).traced).toBe(true);
@@ -273,6 +293,7 @@ describe("the plan view", () => {
   test("enter opens the card's ticket; escape comes back with the same card selected", async () => {
     const loaded = await planProject(DIAMOND);
     const { arrow, enter, pressEscape, screens } = await openPlan(loaded);
+    await arrow("right");
     await arrow("right");
     await arrow("down");
     const detail = await enter();
@@ -288,6 +309,7 @@ describe("the plan view", () => {
   test("escape clears the trace and keeps the card selected, then closes the view", async () => {
     const loaded = await planProject(DIAMOND);
     const { arrow, pressEscape, screens, setup } = await openPlan(loaded);
+    await arrow("right");
     await arrow("right");
     const cleared = await pressEscape();
     expect(screens()).toEqual(["plans", "plan"]);
@@ -384,13 +406,13 @@ describe("the plan view", () => {
     await shift("up");
     expect(view(loaded)).toMatchObject({ left: 0, top: 0 });
     // Panning moves no selection.
-    expect(selected(loaded)).toBe(1);
+    expect(selected(loaded)).toBeNull();
   });
 
   test("a move to a card out of sight pans to it", async () => {
     const loaded = await planProject(WIDE_AND_TALL);
     const { arrow } = await openPlan(loaded);
-    for (let i = 0; i < 11; i++) await arrow("right");
+    for (let i = 0; i < 12; i++) await arrow("right");
     expect(selected(loaded)).toBe(12);
     expect(view(loaded).left).toBeGreaterThan(0);
     const frame = await arrow("down");
@@ -411,6 +433,7 @@ describe("removing a ticket", () => {
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [1, 2, 3] } });
     const before = storedPlan(loaded);
     const page = await openPlan(loaded);
+    await page.arrow("right");
     await page.arrow("right");
     await page.arrow("down");
     const asked = await page.press("x");
@@ -443,6 +466,7 @@ describe("removing a ticket", () => {
     const page = await openPlan(loaded);
     await page.arrow("right");
     await page.arrow("right");
+    await page.arrow("right");
     expect(selected(loaded)).toBe(4);
     await page.press("x");
     await focusConfirm(page.setup);
@@ -462,6 +486,7 @@ describe("removing a ticket", () => {
     const loaded = await planProject(DIAMOND);
     const before = storedPlan(loaded);
     const page = await openPlan(loaded);
+    await page.arrow("right");
     await page.press("x");
     await page.pressEscape();
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -471,6 +496,7 @@ describe("removing a ticket", () => {
   test("a plan changed elsewhere is read again, and nothing is removed", async () => {
     const loaded = await planProject(DIAMOND);
     const page = await openPlan(loaded);
+    await page.arrow("right");
     await page.arrow("right");
     await page.press("x");
     await runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]);
@@ -498,6 +524,7 @@ describe("removing a ticket", () => {
     const page = await openPlan(loaded);
     await page.arrow("right");
     await page.arrow("right");
+    await page.arrow("right");
     expect(selected(loaded)).toBe(4);
     await page.press("x");
     // The plan's lists do not name #4, so the delete leaves its etag as the view drew it.
@@ -519,6 +546,7 @@ describe("removing a ticket", () => {
     const before = storedPlan(loaded);
     const page = await openPlan(loaded, { width: 80, height: 24 });
     await page.arrow("right");
+    await page.arrow("right");
     expect(selected(loaded)).toBe(2);
     const frame = await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -533,11 +561,12 @@ describe("removing a ticket", () => {
     // Upper and Next are the plan; Root, which Upper waits for, is drawn outside it.
     const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2, 4] } });
     const page = await openPlan(loaded);
+    const frame = await page.arrow("right");
     expect(selected(loaded)).toBe(1);
     expect(shown(loaded).graph.nodes.get(1)?.outside).toBe(true);
-    expect(about(page.frame)).toBe("#1 Root · outside the plan · depends on 0 · blocks 2");
-    expect(page.frame).toContain("╎ ● #1 · outside");
-    expect(footer(page.frame)).not.toContain("Remove");
+    expect(about(frame)).toBe("#1 Root · outside the plan · depends on 0 · blocks 2");
+    expect(frame).toContain("╎ ● #1 · outside");
+    expect(footer(frame)).not.toContain("Remove");
     const before = storedPlan(loaded);
     await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan"]);
@@ -552,6 +581,7 @@ describe("refresh", () => {
   test("after an outside CLI write, the plan is drawn as it is now", async () => {
     const loaded = await planProject(DIAMOND);
     const page = await openPlan(loaded);
+    await page.arrow("right");
     await page.arrow("right");
     await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "3"]);
     await runElsewhere(loaded, ["ticket", "update", "2", "--status", "Done"]);
@@ -597,6 +627,7 @@ describe("refresh", () => {
   test("a selected card that leaves the plan hands the selection to the first card", async () => {
     const loaded = await planProject(DIAMOND);
     const page = await openPlan(loaded);
+    await page.arrow("right");
     await page.arrow("right");
     await page.arrow("right");
     expect(selected(loaded)).toBe(4);

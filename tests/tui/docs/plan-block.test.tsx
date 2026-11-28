@@ -119,9 +119,7 @@ describe("the plan block in a page", () => {
     expect(topScreen(loaded)).toMatchObject({ kind: "plan", planId: plan?.id });
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "plan"]);
 
-    // The view opens traced: the first escape clears the trace, the second closes the view.
-    await docs.pressEscape();
-    expect(topScreen(loaded)?.kind).toBe("plan");
+    // The view opens with nothing selected: escape closes it immediately and returns to the page.
     const back = await docs.pressEscape();
     expect(topScreen(loaded)?.kind).toBe("docs");
     expect(back).toBe(left);
@@ -198,7 +196,6 @@ describe("the plan block in a ticket description", () => {
     const plan = app.getState().project?.plans[0];
     expect(topScreen(loaded)).toMatchObject({ kind: "plan", planId: plan?.id });
 
-    await mounted.pressEscape();
     const back = await mounted.pressEscape();
     expect(topScreen(loaded)).toMatchObject({ kind: "ticket", ticketId: 5 });
     expect(back).toBe(focused);
