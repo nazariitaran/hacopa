@@ -18,6 +18,7 @@ import {
   type SectionKey,
 } from "../../../src/tui/settings/fields.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
+import { LEAST_SPIN_MS } from "../../../src/tui/widgets/save-mark.tsx";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, type HarnessOptions, mountApp } from "../commands/harness.tsx";
@@ -79,6 +80,7 @@ async function openSettings(app: AppStore, options: HarnessOptions = {}) {
   const frame = await press(",");
   return {
     ...harness,
+    clock,
     frame,
     press,
     arrow,
@@ -113,6 +115,13 @@ function optionUnderCursor(frame: string): string | undefined {
 /** The row and column of an open select's option, or row -1 when no row shows it. */
 function optionAt(frame: string, label: string): { row: number; column: number } {
   return listRows(frame).find((row) => row.text.slice(2) === label) ?? { row: -1, column: 0 };
+}
+
+/** Runs the renderer's clock past the save mark's least spin. */
+async function settleMarks(settings: Settings) {
+  for (let tick = 0; tick < 10; tick++) {
+    await step(settings.setup, () => settings.clock.advance(LEAST_SPIN_MS / 5));
+  }
 }
 
 /** Whether focus is in the sidebar, whose footer offers to open a section. */
@@ -322,6 +331,125 @@ describe("a section's form", () => {
     expect(strayColours(settings.setup.captureSpans(), LIGHT)).toEqual([]);
     expect(userSettingsFile(loaded)).toEqual({ theme: "light" });
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("light");
+  });
+
+  test("a change shows a spinner beside the field while it saves, then Saved", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    await settings.open("appearance");
+    const spinning = await settings.arrow("right");
+    expect(paneOf(spinning, "Theme")).toMatch(/▾\s+[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/);
+    await settings.until(() => loaded.app.getState().theme === LIGHT);
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).not.toContain("Saved");
+    await settleMarks(settings);
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
+    await settings.arrow("down");
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/✓ Saved$/);
+    expect(paneOf(settings.setup.captureCharFrame(), "Icons")).not.toContain("Saved");
+
+    // The mark goes with the last field saved.
+    await settings.arrow("right");
+    await settings.until(() => loaded.app.getState().user.icons === "nerd-font");
+    await settleMarks(settings);
+    const frame = settings.setup.captureCharFrame();
+    // In Nerd Font the arrow and the check are glyphs outside the test's set.
+    expect(paneOf(frame, "Icons")).toMatch(/^Icons\s+Nerd Font\s+\S\s+\S Saved$/u);
+    expect(paneOf(frame, "Theme")).not.toContain("Saved");
+  });
+
+  test("a mark moves no field: every row keeps its room", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app, { renderer: { width: 80, height: 24 } });
+    await settings.arrow("right");
+    await settings.arrow("down");
+    await settings.arrow("right");
+    await settleMarks(settings);
+    const frame = settings.setup.captureCharFrame();
+    expect(lineWith(frame, "Startup page")).toContain("✓ Saved");
+    expect(lineWith(frame, "Startup page").indexOf("▾")).toBe(
+      lineWith(frame, "Theme").indexOf("▾"),
+    );
+  });
+
+  test("a click on the section on show keeps the mark", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    await settings.open("appearance");
+    await settings.arrow("right");
+    await settleMarks(settings);
+    const frame = settings.setup.captureCharFrame();
+    const row = rowOf(frame, "› Appearance");
+    await step(settings.setup, () =>
+      settings.setup.mockMouse.click(columnOf(lines(frame)[row] ?? "", "Appearance"), row),
+    );
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/✓ Saved$/);
+  });
+
+  test("an earlier save of the field that answers late leaves the later one's mark alone", async () => {
+    const loaded = await loadedApp();
+    const { setUserSetting } = loaded.app.actions;
+    let answerFirst: () => void = () => {};
+    let calls = 0;
+    loaded.app.actions.setUserSetting = (key, value) => {
+      calls++;
+      if (calls > 1) return setUserSetting(key, value);
+      return new Promise((resolve) => {
+        answerFirst = () => resolve("a user name cannot be blank");
+      });
+    };
+    const settings = await openSettings(loaded.app);
+    await settings.open("profile");
+    await settings.type("Bo");
+    await settings.enter();
+    await settings.press("BACKSPACE");
+    await settings.press("BACKSPACE");
+    await settings.type("Ada");
+    await settings.enter();
+    await settings.until(() => loaded.app.getState().user.name === "Ada");
+    await step(settings.setup, () => answerFirst());
+    await settleMarks(settings);
+    const frame = settings.setup.captureCharFrame();
+    expect(paneOf(frame, "Your name")).toMatch(/Ada\s+✓ Saved$/);
+    expect(frame).not.toContain("cannot be blank");
+  });
+
+  test("a save that throws leaves no spinner", async () => {
+    const loaded = await loadedApp();
+    loaded.app.actions.setUserSetting = () => Promise.reject(new Error("disk gone"));
+    const settings = await openSettings(loaded.app);
+    await settings.open("appearance");
+    await settings.arrow("right");
+    await step(settings.setup, () => Bun.sleep(5));
+    await settleMarks(settings);
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|Saved/);
+    expect(loaded.app.getState().noticeKind).toBe("error");
+  });
+
+  test("a typed name is marked once saved, and typing again takes the mark away", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    await settings.open("profile");
+    await settings.type("Ada");
+    expect(settings.setup.captureCharFrame()).not.toContain("✓ Saved");
+    await settings.enter();
+    await settings.until(() => loaded.app.getState().user.name === "Ada");
+    await settleMarks(settings);
+    expect(paneOf(settings.setup.captureCharFrame(), "Your name")).toMatch(/Ada\s+✓ Saved$/);
+    const typed = await settings.type("x");
+    expect(paneOf(typed, "Your name")).not.toContain("Saved");
+  });
+
+  test("a refused value gets no mark", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    await settings.open("profile");
+    await settings.press(" ");
+    await settings.enter();
+    await settings.until(() => settings.setup.captureCharFrame().includes("cannot be blank"));
+    await settleMarks(settings);
+    const frame = settings.setup.captureCharFrame();
+    expect(frame).not.toContain("✓ Saved");
+    expect(paneOf(frame, "Your name")).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/);
   });
 
   test("an icon change applies at once", async () => {

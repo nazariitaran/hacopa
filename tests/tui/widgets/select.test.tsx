@@ -80,7 +80,7 @@ describe("a select", () => {
   test("shows the chosen option, closed", async () => {
     const { setup } = await mountSelect();
     expect(shown(setup.captureCharFrame())).toEqual([
-      "Light              ▾",
+      "Light             ▾",
       "below one",
       "below two",
       "below three",
@@ -92,7 +92,7 @@ describe("a select", () => {
     const { setup } = await mountSelect();
     const frame = await step(setup, () => setup.mockInput.pressEnter());
     expect(shown(frame)).toEqual([
-      "Light              ▾",
+      "Light             ▾",
       "  Dark",
       "› Light",
       "  Monokai",
@@ -112,14 +112,14 @@ describe("a select", () => {
     await step(setup, () => setup.mockInput.pressArrow("right"));
     let frame = await step(setup, () => setup.mockInput.pressArrow("right"));
     expect(seen.values).toEqual(["monokai"]);
-    expect(shown(frame)[0]).toBe("Monokai            ▾");
+    expect(shown(frame)[0]).toBe("Monokai           ▾");
     expect(frame).not.toContain("› ");
 
     for (let press = 0; press < 3; press++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("left"));
     }
     expect(seen.values).toEqual(["monokai", "light", "dark"]);
-    expect(shown(frame)[0]).toBe("Dark               ▾");
+    expect(shown(frame)[0]).toBe("Dark              ▾");
   });
 
   test("with nothing chosen, right chooses the first option", async () => {
@@ -138,7 +138,7 @@ describe("a select", () => {
     const frame = await step(setup, () => setup.mockInput.pressEnter());
     expect(seen.values).toEqual(["monokai"]);
     expect(shown(frame)).toEqual([
-      "Monokai            ▾",
+      "Monokai           ▾",
       "below one",
       "below two",
       "below three",
@@ -361,7 +361,7 @@ describe("a select opened low on a short screen", () => {
       "  Option 9",
       "  Option 10",
       "› Option 11",
-      "Option 11          ▾",
+      "Option 11         ▾",
       "field after",
     ]);
   });
@@ -386,7 +386,7 @@ describe("a select opened low on a short screen", () => {
     expect(unbarred(frame).slice(0, 6)).toEqual([
       "field 1",
       "field 2",
-      "Option 11          ▾",
+      "Option 11         ▾",
       "  Option 10",
       "› Option 11",
       "footer",
@@ -402,7 +402,7 @@ describe("a select opened low on a short screen", () => {
     expect(listOf(frame)).toEqual({ rows: [8, 9, 10, 11, 12, 13], cursor: "Option 11" });
     const shown = await settle(setup, () => setup.resize(40, 11));
     expect(listOf(shown)).toEqual({ rows: [1, 2, 3, 4, 5, 6], cursor: "Option 11" });
-    expect(lineWith(shown, "▾")).toBe("Option 11          ▾");
+    expect(lineWith(shown, "▾")).toBe("Option 11         ▾");
   });
 
   test("a click on a row placed over a field chooses it, and the field gets nothing", async () => {
@@ -418,7 +418,7 @@ describe("a select opened low on a short screen", () => {
       "field 5",
       "field 6",
       "field 7",
-      "Option 8           ▾",
+      "Option 8          ▾",
       "field after",
     ]);
   });

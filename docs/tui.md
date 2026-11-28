@@ -159,6 +159,9 @@ the keys; this file holds the mechanics behind them.
   other time, so a painter that draws other state is a new function; before its first layout it
   calls none, since its buffer has a placeholder size. Laid out with no room, it keeps its last buffer:
   a frame buffer cannot be empty.
+- `SaveMark` is the one animation: it ticks on the renderer's animation clock
+  (`useAnimationTick`) only while it spins, so manual-clock tests drive it. A spinner draws state
+  it already holds; it reloads nothing, so it is no timer in the sense of the refresh rule.
 - Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
   their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
 

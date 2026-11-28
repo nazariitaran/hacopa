@@ -196,8 +196,9 @@ export function Select(props: SelectProps) {
         <Line grow fg={chosen === undefined ? colours.mutedText : colours.text}>
           {chosen?.label ?? placeholder}
         </Line>
-        <Line width={2} align="right" fg={focused ? colours.text : colours.accent}>
-          {icons.expanded}
+        {/* A cell after the mark: a Nerd Font glyph can draw wider than its cell. */}
+        <Line width={3} align="right" fg={focused ? colours.text : colours.accent}>
+          {`${icons.expanded} `}
         </Line>
       </kit-box>
       {isOpen ? (

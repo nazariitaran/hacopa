@@ -60,6 +60,8 @@ export interface PartOptions {
   readonly below?: ReactNode;
   /** With `labelWidth`, the field beside the label is at most this wide. */
   readonly fieldWidth?: number;
+  /** With `labelWidth`, drawn on the field's row after it, one cell away. */
+  readonly after?: ReactNode;
 }
 
 /** What `arrange` places. */
@@ -485,6 +487,11 @@ export function Form(props: FormProps) {
               >
                 {control}
               </box>
+              {options.after === undefined ? null : (
+                <box flexDirection="row" flexShrink={0} marginLeft={1}>
+                  {options.after}
+                </box>
+              )}
             </box>
           )}
           {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}

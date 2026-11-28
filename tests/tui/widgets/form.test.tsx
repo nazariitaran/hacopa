@@ -139,7 +139,7 @@ describe("a form", () => {
       "│Some notes",
       "│",
       "Status",
-      "To do                        ▾",
+      "To do                       ▾",
       "□ Urgent",
     ]);
   });
@@ -156,7 +156,7 @@ describe("a form", () => {
     expect(seen).toEqual([
       "Fix bug",
       "Some notes",
-      "To do                        ▾",
+      "To do                       ▾",
       "□ Urgent",
       "Fix bug",
       "□ Urgent",
@@ -381,7 +381,7 @@ describe("a form taller than its room", () => {
   const WALK = [
     "Title: Fix bug",
     "Notes: Some notes",
-    "Status: To do                        ▾",
+    "Status: To do                       ▾",
     "□ Urgent",
     "[ Save ]",
     "[ Cancel ]",
@@ -456,10 +456,10 @@ describe("a form taller than its room", () => {
     await step(setup, () => setRoomMessages({ status: "Pick one" }));
     // The fields' new sizes are laid out in that frame, and the scroll follows in the next.
     const frame = await step(setup);
-    expect(focusedInView(setup, ROOM)).toBe("Status: To do                        ▾");
+    expect(focusedInView(setup, ROOM)).toBe("Status: To do                       ▾");
     expect(lines(frame).slice(0, ROOM)).toEqual([
       "Status",
-      "To do                        ▾",
+      "To do                       ▾",
       "Pick one",
       MORE_BELOW,
     ]);

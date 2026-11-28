@@ -15,6 +15,7 @@ import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth } from "../widgets/cut.ts";
 import { Form, type FormValue } from "../widgets/form.tsx";
 import type { RowKey } from "../widgets/rows.tsx";
+import { SaveMark } from "../widgets/save-mark.tsx";
 import { type SectionGroup, SectionList } from "../widgets/section-list.tsx";
 import { SectionTitle } from "../widgets/section-title.tsx";
 import { type Column, Table } from "../widgets/table.tsx";
@@ -141,6 +142,14 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
   // The value of each save not yet answered, by field key.
   const saving = useRef(new Map<string, string>());
+  // The field whose save the page marks beside it: the last one saved, while it runs and after.
+  const [mark, setMark] = useState<{
+    readonly key: string;
+    /** Which save it marks: only that save's answer changes it. */
+    readonly id: number;
+    readonly saving: boolean;
+  } | null>(null);
+  const lastSave = useRef(0);
   // A draft that stays after its field is left is one its save refused.
   useUnsavedWork(() => Object.keys(draftsNow.current).length > 0);
 
@@ -197,11 +206,20 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       // A click on the sidebar leaves the field by more than one way at once.
       if (saving.current.get(key) === value) return;
       saving.current.set(key, value);
+      const id = ++lastSave.current;
+      setMark({ key, id, saving: true });
       try {
         const refused = await spec.save(value);
-        if (refused === undefined) settle(key, value);
-        else if (draftsNow.current[key] === value)
-          setMessages((was) => ({ ...was, [key]: refused }));
+        if (refused === undefined) {
+          settle(key, value);
+          setMark((was) => (was?.id === id ? { key, id, saving: false } : was));
+        } else {
+          setMark((was) => (was?.id === id ? null : was));
+          if (draftsNow.current[key] === value) setMessages((was) => ({ ...was, [key]: refused }));
+        }
+      } catch (error) {
+        setMark((was) => (was?.id === id ? null : was));
+        app.actions.showError(error);
       } finally {
         if (saving.current.get(key) === value) saving.current.delete(key);
       }
@@ -223,6 +241,8 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         const text = String(value);
         setDrafts({ ...draftsNow.current, [key]: text });
         setMessages((was) => without(was, key));
+        // Typing again makes the value unsaved; a select saves at once and marks itself.
+        setMark((was) => (was?.key === key ? null : was));
         if (specOf(key)?.field.kind === "select") void save(key, text);
       },
       saveTyped,
@@ -237,6 +257,9 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       },
       choose(key: SectionKey) {
         saveAllTyped();
+        if (key !== latest.current.section.key) {
+          setMark((was) => (was?.saving === true ? was : null));
+        }
         setChosen(key);
       },
       focus,
@@ -300,7 +323,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         return true;
       },
     };
-  }, [latest]);
+  }, [app, latest]);
   useControl(SETTINGS_PAGES, page, control);
   useCommandLayer(SETTINGS_FORM_LAYER, { target: formBox, within: true, active });
   // The footer offers `esc` Back to the sidebar, or Back off the page, by where focus is, and the
@@ -333,7 +356,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
 
   const scope = isProjectSection(section.key)
     ? `Only in ${project?.name ?? ""}`
-    : `Every project. Saved in ${shortPath(state.settingsFile)}`;
+    : `Every project. Kept in ${shortPath(state.settingsFile)}`;
 
   let body: ReactNode;
   if (section.fields !== undefined) {
@@ -374,6 +397,13 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
                     labelWidth: LABEL_WIDTH,
                     fieldWidth: FIELD_WIDTH,
                     below: <Text fg={colours.mutedText}>{spec.hint}</Text>,
+                    // Every row keeps the mark's room, so a mark moves no field.
+                    after:
+                      mark?.key === spec.field.key ? (
+                        <SaveMark key={mark.id} saving={mark.saving} />
+                      ) : (
+                        <SaveMark />
+                      ),
                   })}
                 </box>
               ))}
