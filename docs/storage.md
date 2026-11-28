@@ -58,6 +58,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   Every such match is made in code with `sameName` and `foldName` in `src/core/names.ts`, and tags,
   plans, pages and folders sort with `compareNames`. SQLite's `NOCASE` folds only ASCII letters, so
   the `NOCASE` unique indexes are a backstop, never the match.
+- SQL may narrow the rows a name lookup reads, and `sameName` decides among them. `NOCASE` finds
+  only ASCII names, and `foldName` can take a name outside ASCII to an ASCII one (the Kelvin sign
+  to `k`), so a lookup that `NOCASE` narrows also reads every name outside ASCII
+  (`pageNamed` in `src/store/sqlite/page-names.ts`).
 - Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
   empty description or assignee is stored as NULL.
 
@@ -88,9 +92,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   the other end, so they edit the tickets they name (new etag and `updated`) and not the one the
   write is of; they are changes, not a whole list, so a dependency made elsewhere stays, and
   `checkBlocks` refuses them (`self-block`, `unknown-blocked`, `blocks-cycle`) against the graph as
-  the whole write leaves it. `checkDependencies` in `src/core/dependencies.ts` checks
-  the new set against the whole graph, read with one query inside the write transaction, and refuses
-  the ticket itself, an id that is no ticket and a cycle (`details.rule` `self-dependency`,
+  the whole write leaves it. `checkDependencies` in `src/core/dependencies.ts` checks the new set
+  against the whole graph, read inside the write transaction one ticket at a time as the check
+  reaches it, until a long walk reads the rest in one query, and refuses the ticket itself, an id
+  that is no ticket and a cycle (`details.rule` `self-dependency`,
   `unknown-dependency`, `cycle`). A cycle's `details.path` is the shortest one, from the ticket along
   what each ticket depends on and back: `[2, 1, 2]`.
 
@@ -140,9 +145,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - An update replaces each list it gives and keeps the others; the overlap is judged on the lists
   after the write. Every ticket id and milestone name a write gives is looked up in its own write
   transaction (`unknown-ticket`, `unknown-milestone`).
-- The `tickets` and `complete` counts come from `planMembership` over every ticket, read in the
-  same transaction as the plans; nothing stores them. `getPlan` reads every ticket once and returns
-  what `planInput` keeps of them, so the plan, its tickets and its outside cards are of one moment.
+- The `tickets` and `complete` counts are what `planMembership` holds, read in the same transaction
+  as the plans; nothing stores them. `planProgress` counts them from the tickets counted by
+  milestone and category and the tickets the lists name, so listing plans reads every ticket once,
+  not once per plan. `getPlan` reads every ticket once and returns what `planInput` keeps of them,
+  so the plan, its tickets and its outside cards are of one moment.
 
 ## Pages and folders
 

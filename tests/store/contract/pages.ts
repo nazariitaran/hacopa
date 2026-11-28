@@ -195,6 +195,26 @@ export function pageContract(factory: StoreFactory): void {
         });
       });
 
+      test("by a name outside ASCII ignoring case, also one whose lower case is ASCII", async () => {
+        await withNewStore(factory, async (store) => {
+          const arger = await create(store, { name: "Ärger" });
+          // The Kelvin sign, whose lower case is k.
+          const kelvin = await create(store, { name: "Kelvin" });
+          const kiwi = await create(store, { name: "Kiwi" });
+          await create(store, { name: "Arger" });
+          expect((await store.getPage("ÄRGER")).id).toBe(arger.id);
+          expect((await store.getPage("kelvin")).id).toBe(kelvin.id);
+          expect((await store.getPage("KIWI")).id).toBe(kiwi.id);
+          expect(await store.listPageThreads({ page: "KELVIN" })).toEqual([]);
+          const taken = await rejectionOf(create(store, { name: "KELVIN" }));
+          expect([taken.code, taken.details]).toEqual(["name-taken", { name: "Kelvin" }]);
+          const renamed = await rejectionOf(store.renamePage("Kiwi", "Kelvin", LATER));
+          expect([renamed.code, renamed.details]).toEqual(["name-taken", { name: "Kelvin" }]);
+          const missing = await rejectionOf(store.getPage("Karger"));
+          expect([missing.code, missing.details]).toEqual(["not-found", { name: "Karger" }]);
+        });
+      });
+
       test("a page that does not exist is not found", async () => {
         await withNewStore(factory, async (store) => {
           await tree(store);

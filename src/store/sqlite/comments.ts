@@ -18,10 +18,10 @@ import {
   ticketCommentNotFound,
 } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { sameName } from "../../core/names.ts";
 import { isPageId, type PageAddress, pageNotFound } from "../../core/page.ts";
 import { isoTime, isTicketId, ticketNotFound } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
+import { pageNamed } from "./page-names.ts";
 
 interface ThreadRow {
   id: number;
@@ -102,8 +102,7 @@ function findPageId(db: Database, page: PageAddress): number | undefined {
     const row = db.query<{ id: number }, [number]>("SELECT id FROM page WHERE id = ?").get(page);
     return row?.id;
   }
-  const rows = db.query<{ id: number; name: string }, []>("SELECT id, name FROM page").all();
-  return rows.find((row) => sameName(row.name, page))?.id;
+  return pageNamed(db, page)?.id;
 }
 
 function addressedPageId(db: Database, page: PageAddress): number {

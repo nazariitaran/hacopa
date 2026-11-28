@@ -19,14 +19,16 @@ import {
   type PlanRecord,
   type PlanRename,
   planConflict,
-  planMembership,
   planNameTaken,
+  planProgress,
+  type TicketCount,
 } from "../../core/plan/record.ts";
 import { unknownTicket } from "../../core/rank.ts";
 import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
 import { isEtag, isTicketId, newEtag, type RandomBytes } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
+import { readStatuses } from "./status-rows.ts";
 import { readTickets } from "./tickets.ts";
 
 interface PlanRow {
@@ -122,19 +124,58 @@ function filtersOf(lists: StoredLists): PlanFilters {
   return { include: side(lists.include), exclude: side(lists.exclude) };
 }
 
-function readMembers(db: Database): Member[] {
-  const rows = db
-    .query<{ id: number; milestone: string | null; category: string }, []>(
-      `SELECT t.id, m.name AS milestone, s.category FROM ticket t
-       JOIN status s ON s.id = t.status_id LEFT JOIN milestone m ON m.id = t.milestone_id`,
+/** What the counts of plans read: the tickets counted by milestone and category, and listed ones. */
+interface Members {
+  readonly counts: readonly TicketCount[];
+  readonly listed: ReadonlyMap<number, Member>;
+}
+
+function storedCategory(category: string): StatusCategory {
+  if (!isStatusCategory(category)) {
+    throw new HacopaError("unexpected", "a ticket has a status of unknown category");
+  }
+  return category;
+}
+
+/** The members of every plan, or with `plan` of that plan, as `planProgress` counts them. */
+function readMembers(db: Database, plan?: number): Members {
+  // Counted in code: SQLite's GROUP BY over every ticket takes several times as long.
+  const pairs = new Map<string, { milestone: number | null; status: number; tickets: number }>();
+  const tickets = db
+    .query<{ milestone: number | null; status: number }, []>(
+      "SELECT milestone_id AS milestone, status_id AS status FROM ticket",
     )
     .all();
-  return rows.map((row) => {
-    if (!isStatusCategory(row.category)) {
-      throw new HacopaError("unexpected", "a ticket has a status of unknown category");
-    }
-    return { id: row.id, milestone: row.milestone, category: row.category };
-  });
+  for (const ticket of tickets) {
+    const key = `${ticket.milestone}/${ticket.status}`;
+    const pair = pairs.get(key);
+    if (pair === undefined) pairs.set(key, { ...ticket, tickets: 1 });
+    else pair.tickets++;
+  }
+  const categories = new Map(readStatuses(db).map((s) => [s.id, s.category]));
+  const names = new Map(readMilestoneRows(db).map((m) => [m.id, m.name]));
+  const counts = [...pairs.values()].map((pair) => ({
+    milestone: pair.milestone === null ? null : (names.get(pair.milestone) ?? null),
+    category: storedCategory(categories.get(pair.status) ?? ""),
+    tickets: pair.tickets,
+  }));
+  const where = plan === undefined ? "" : "WHERE pt.plan_id = ?";
+  const listed = db
+    .query<{ id: number; milestone: string | null; category: string }, number[]>(
+      `SELECT DISTINCT t.id, m.name AS milestone, s.category FROM plan_ticket pt
+       JOIN ticket t ON t.id = pt.ticket_id JOIN status s ON s.id = t.status_id
+       LEFT JOIN milestone m ON m.id = t.milestone_id ${where}`,
+    )
+    .all(...(plan === undefined ? [] : [plan]));
+  return {
+    counts,
+    listed: new Map(
+      listed.map((row) => [
+        row.id,
+        { id: row.id, milestone: row.milestone, category: storedCategory(row.category) },
+      ]),
+    ),
+  };
 }
 
 /** The record in the key order its JSON shows. */
@@ -155,13 +196,9 @@ function planRecord(
   };
 }
 
-function toPlan(
-  row: PlanRow,
-  lists: StoredLists | undefined,
-  members: readonly Member[],
-): PlanRecord {
+function toPlan(row: PlanRow, lists: StoredLists | undefined, members: Members): PlanRecord {
   const filters = filtersOf(lists ?? emptyLists());
-  return planRecord(row, filters, progressOf(members.filter(planMembership(filters))));
+  return planRecord(row, filters, planProgress(filters, members.counts, members.listed));
 }
 
 function checkStoredLanes(row: PlanRow) {
@@ -175,7 +212,7 @@ function checkStoredLanes(row: PlanRow) {
 }
 
 function readPlan(db: Database, row: PlanRow): PlanRecord {
-  return toPlan(row, readLists(db, row.id).get(row.id), readMembers(db));
+  return toPlan(row, readLists(db, row.id).get(row.id), readMembers(db, row.id));
 }
 
 function readPlanById(db: Database, id: number): PlanRecord {

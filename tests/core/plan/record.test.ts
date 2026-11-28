@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HacopaError } from "../../../src/core/errors.ts";
+import { progressOf } from "../../../src/core/milestone.ts";
 import { isLaneChoice, LANE_CHOICES } from "../../../src/core/plan/lanes.ts";
 import {
   addressedPlan,
@@ -8,7 +9,10 @@ import {
   checkPlanOverlap,
   type PlanFilters,
   planMembership,
+  planProgress,
+  type TicketCount,
 } from "../../../src/core/plan/record.ts";
+import { generator } from "../../fixtures/tickets.ts";
 
 function errorOf(run: () => unknown): HacopaError {
   try {
@@ -146,5 +150,38 @@ describe("membership", () => {
 
   test("an empty project gives an empty plan", () => {
     expect([].filter(planMembership(filters()))).toEqual([]);
+  });
+});
+
+describe("progress", () => {
+  test("counted by milestone and category matches counting the members, on random plans", () => {
+    const random = generator(5);
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
+    const milestones = [null, "Alpha", "Beta", "Über"];
+    const spellings = ["alpha", "ALPHA", "Beta", "ÜBER", "über", "Gamma"];
+    const categories = ["backlog", "unstarted", "started", "complete"] as const;
+    const some = <T>(item: () => T): T[] => Array.from({ length: Math.floor(random() * 4) }, item);
+    for (let round = 0; round < 2000; round++) {
+      const tickets = Array.from({ length: Math.floor(random() * 12) }, (_, n) => ({
+        id: n + 1,
+        milestone: pick(milestones),
+        category: pick(categories),
+      }));
+      const id = () => 1 + Math.floor(random() * 14);
+      const plan = filters(
+        { tickets: some(id), milestones: some(() => pick(spellings)) },
+        { tickets: some(id), milestones: some(() => pick(spellings)) },
+      );
+      const counts = new Map<string, TicketCount>();
+      for (const { milestone, category } of tickets) {
+        const key = `${milestone}/${category}`;
+        const count = (counts.get(key)?.tickets ?? 0) + 1;
+        counts.set(key, { milestone, category, tickets: count });
+      }
+      const listed = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+      expect(planProgress(plan, [...counts.values()], listed)).toEqual(
+        progressOf(tickets.filter(planMembership(plan))),
+      );
+    }
   });
 });

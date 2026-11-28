@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ETAG_PATTERN,
   isoTime,
+  matchingTickets,
   type NewTicket,
   type TicketRecord,
 } from "../../../src/core/ticket.ts";
@@ -307,6 +308,30 @@ export function ticketContract(factory: StoreFactory): void {
               assignee: "ada",
             }),
           ).toEqual([1]);
+        });
+      });
+
+      test("a filtered list holds the whole list's records that match, in rank order", async () => {
+        await withNewStore(factory, async (store) => {
+          await seeded(store);
+          await store.createMilestone("v1");
+          await store.updateTicket(2, { milestone: "V1", dependsOn: [1, 3] }, NOW);
+          await store.updateTicket(5, { milestone: "v1", addBlocks: [4] }, NOW);
+          await store.moveTicket(5, "top");
+          await store.moveTicket(1, { after: 4 });
+          const all = await store.listTickets();
+          expect(all.map((t) => t.id)).toEqual([5, 2, 3, 4, 1]);
+          const filters = [
+            { tag: "cli" },
+            { milestone: "v1" },
+            { category: "complete" },
+            { assignee: "Ada" },
+            { status: "won't do", assignee: "ada" },
+            { milestone: "V1", tag: "CLI", category: "started" },
+          ];
+          for (const filter of filters) {
+            expect(await store.listTickets(filter)).toEqual(matchingTickets(all, filter));
+          }
         });
       });
 

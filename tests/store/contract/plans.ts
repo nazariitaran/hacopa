@@ -143,6 +143,34 @@ export function planContract(factory: StoreFactory): void {
         });
       });
 
+      test("the listed counts are those of the tickets each plan holds", async () => {
+        await withNewStore(factory, async (store) => {
+          await seeded(store);
+          await store.updateTicket(5, { status: "Done" }, NOW);
+          await plan(store, "All");
+          await plan(store, "Not alpha", { exclude: { tickets: [4], milestones: ["alpha"] } });
+          await plan(store, "Picked", { include: { tickets: [1, 4] } });
+          await plan(store, "Mixed", {
+            include: { tickets: [3, 5], milestones: ["Beta"] },
+            exclude: { tickets: [2], milestones: ["Alpha"] },
+          });
+          await plan(store, "Empty", { include: { milestones: ["Gamma"] } });
+          const counts = (record: PlanRecord) => [record.name, record.tickets, record.complete];
+          const held = [];
+          for (const name of ["All", "Empty", "Mixed", "Not alpha", "Picked"]) {
+            held.push(counts((await store.getPlan(name)).plan));
+          }
+          expect(held).toEqual([
+            ["All", 5, 2],
+            ["Empty", 0, 0],
+            ["Mixed", 2, 1],
+            ["Not alpha", 2, 1],
+            ["Picked", 2, 1],
+          ]);
+          expect((await store.listPlans()).map(counts)).toEqual(held);
+        });
+      });
+
       test("get gives the plan's tickets and their outside dependencies in rank order", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);

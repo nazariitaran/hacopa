@@ -2,7 +2,6 @@ import type { Database } from "bun:sqlite";
 import type { PageThreadReanchor } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
 import type { FolderTarget, FolderTree } from "../../core/folder.ts";
-import { sameName } from "../../core/names.ts";
 import {
   checkPageName,
   isPageId,
@@ -20,6 +19,7 @@ import { isEtag, isoTime, newEtag, type RandomBytes } from "../../core/ticket.ts
 import { reanchorPageThreads } from "./comments.ts";
 import { writeTransaction } from "./database.ts";
 import { readFolderTree } from "./folders.ts";
+import { pageNamed } from "./page-names.ts";
 
 interface PageRow {
   id: number;
@@ -59,18 +59,10 @@ function recordOf(tree: FolderTree, row: BodyRow): PageRecord {
   };
 }
 
-function pageNames(db: Database): { id: number; name: string }[] {
-  return db.query<{ id: number; name: string }, []>("SELECT id, name FROM page").all();
-}
-
 /** The page's row; a page that does not exist is `not-found`. Names match in code, with `sameName`. */
 function addressedRow(db: Database, page: PageAddress): PageRow {
   const id =
-    typeof page === "number"
-      ? isPageId(page)
-        ? page
-        : undefined
-      : pageNames(db).find((row) => sameName(row.name, page))?.id;
+    typeof page === "number" ? (isPageId(page) ? page : undefined) : pageNamed(db, page)?.id;
   const row =
     id === undefined
       ? null
@@ -86,7 +78,7 @@ function readPage(db: Database, id: number): PageRecord {
 }
 
 function checkNameFree(db: Database, name: string, except?: number): void {
-  const holder = pageNames(db).find((row) => row.id !== except && sameName(row.name, name));
+  const holder = pageNamed(db, name, except);
   if (holder !== undefined) throw pageNameTaken(holder.name);
 }
 

@@ -161,6 +161,46 @@ describe("deleting a ticket that others depend on", () => {
   });
 });
 
+describe("a dependency check that walks past the tickets it reads one at a time", () => {
+  const LONG = 1500;
+
+  /** Tickets 1 to LONG, each depending on the one before it. */
+  async function withChain(use: (store: Store) => Promise<void>): Promise<void> {
+    await withProject(async (store, db) => {
+      for (let n = 1; n <= LONG; n++) await store.createTicket({ title: `t${n}` }, NOW);
+      db.run(
+        "INSERT INTO ticket_dependency (ticket_id, depends_on_id) SELECT id, id - 1 FROM ticket WHERE id > 1",
+      );
+      await use(store);
+    });
+  }
+
+  const down = (from: number) => Array.from({ length: from }, (_, n) => from - n);
+
+  test("refuses the cycle with the shortest path", async () => {
+    await withChain(async (store) => {
+      const refused = await rejectionOf(store.updateTicket(1, { addDeps: [LONG] }, NOW));
+      expect(refused.details).toMatchObject({ rule: "cycle", path: [1, ...down(LONG)] });
+      const blocked = await rejectionOf(
+        store.createTicket({ title: "x", dependsOn: [LONG], blocks: [1] }, NOW),
+      );
+      expect(blocked.details).toMatchObject({
+        rule: "blocks-cycle",
+        path: [1, LONG + 1, ...down(LONG)],
+      });
+      expect((await store.listTickets()).length).toBe(LONG);
+    });
+  });
+
+  test("judges the graph with the write's own changes, not as stored", async () => {
+    await withChain(async (store) => {
+      const ticket = await store.updateTicket(1, { addDeps: [LONG], removeBlocks: [2] }, NOW);
+      expect(ticket.dependsOn).toEqual([LONG]);
+      expect((await store.getTicket(2)).dependsOn).toEqual([]);
+    });
+  });
+});
+
 describe("rank", () => {
   test("each new ticket is appended after the last rank", async () => {
     await withProject(async (store, db) => {

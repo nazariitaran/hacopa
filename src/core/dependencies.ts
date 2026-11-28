@@ -7,6 +7,15 @@ import type { TicketChange } from "./ticket.ts";
  */
 export type DependencyGraph = ReadonlyMap<number, readonly number[]>;
 
+/**
+ * What the checks read of a graph: whether an id is a ticket, and what a ticket depends on. A
+ * `DependencyGraph` is one; the store reads one ticket at a time, so a check costs what it walks.
+ */
+export interface DependencyLookup {
+  has(id: number): boolean;
+  get(id: number): readonly number[] | undefined;
+}
+
 /** The ids as a set, sorted. */
 export function dependencySet(ids: readonly number[]): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
@@ -72,7 +81,7 @@ export function withBlocks(
  * write. Refuses the ticket itself, an id that is no ticket, and one that would close a cycle, with
  * the cycle's path in `details.path`.
  */
-export function checkBlocks(graph: DependencyGraph, id: number, blocks: readonly number[]): void {
+export function checkBlocks(graph: DependencyLookup, id: number, blocks: readonly number[]): void {
   if (blocks.includes(id)) {
     throw new HacopaError("validation", `ticket ${id} cannot block itself`, {
       rule: "self-block",
@@ -109,7 +118,7 @@ function listed(ids: readonly number[]): string {
  * depend on 1 and 1 depends on 2.
  */
 export function dependencyCycle(
-  graph: DependencyGraph,
+  graph: DependencyLookup,
   id: number,
   dependsOn: readonly number[],
 ): number[] | undefined {
@@ -170,7 +179,7 @@ export function dependentsOf(graph: DependencyGraph, id: number): Set<number> {
  * set that would close a cycle, with the cycle's path in `details.path`.
  */
 export function checkDependencies(
-  graph: DependencyGraph,
+  graph: DependencyLookup,
   dependsOn: readonly number[],
   id?: number,
 ): void {

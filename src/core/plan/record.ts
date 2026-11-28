@@ -1,5 +1,7 @@
 import { HacopaError } from "../errors.ts";
+import type { MilestoneProgress } from "../milestone.ts";
 import { checkName, foldName, sameName } from "../names.ts";
+import type { StatusCategory } from "../status.ts";
 import type { TicketRecord } from "../ticket.ts";
 import { isLaneChoice, LANE_CHOICES, type LaneChoice } from "./lanes.ts";
 
@@ -149,17 +151,68 @@ export function checkPlanOverlap(filters: PlanFilters): void {
 export function planMembership(
   filters: PlanFilters,
 ): (ticket: { readonly id: number; readonly milestone: string | null }) => boolean {
-  const includedTickets = new Set(filters.include.tickets);
-  const excludedTickets = new Set(filters.exclude.tickets);
-  const includedMilestones = new Set(filters.include.milestones.map(foldName));
-  const excludedMilestones = new Set(filters.exclude.milestones.map(foldName));
-  const includesNothing = includedTickets.size === 0 && includedMilestones.size === 0;
-  return (ticket) => {
-    if (excludedTickets.has(ticket.id)) return false;
-    if (includedTickets.has(ticket.id)) return true;
-    const milestone = ticket.milestone === null ? null : foldName(ticket.milestone);
-    if (milestone !== null && excludedMilestones.has(milestone)) return false;
-    if (milestone !== null && includedMilestones.has(milestone)) return true;
+  const byId = idMembership(filters);
+  const byMilestone = milestoneMembership(filters);
+  return (ticket) => byId(ticket.id) ?? byMilestone(ticket.milestone);
+}
+
+/** What the id lists decide about a ticket, or undefined when they leave it to its milestone. */
+function idMembership(filters: PlanFilters): (id: number) => boolean | undefined {
+  const included = new Set(filters.include.tickets);
+  const excluded = new Set(filters.exclude.tickets);
+  return (id) => (excluded.has(id) ? false : included.has(id) ? true : undefined);
+}
+
+/** Whether the plan holds a ticket of this milestone that the id lists leave to it. */
+function milestoneMembership(filters: PlanFilters): (milestone: string | null) => boolean {
+  const included = new Set(filters.include.milestones.map(foldName));
+  const excluded = new Set(filters.exclude.milestones.map(foldName));
+  const includesNothing = filters.include.tickets.length === 0 && included.size === 0;
+  return (name) => {
+    const milestone = name === null ? null : foldName(name);
+    if (milestone !== null && excluded.has(milestone)) return false;
+    if (milestone !== null && included.has(milestone)) return true;
     return includesNothing;
   };
+}
+
+/** The tickets of one milestone, or of none, in one status category. */
+export interface TicketCount {
+  readonly milestone: string | null;
+  readonly category: StatusCategory;
+  readonly tickets: number;
+}
+
+/**
+ * `progressOf` the tickets `planMembership` holds, from the tickets counted by milestone and
+ * category and the tickets the plan's id lists name, so a plan costs its lists rather than every
+ * ticket. `listed` holds at least the tickets those lists name that exist.
+ */
+export function planProgress(
+  filters: PlanFilters,
+  counts: readonly TicketCount[],
+  listed: ReadonlyMap<
+    number,
+    { readonly milestone: string | null; readonly category: StatusCategory }
+  >,
+): MilestoneProgress {
+  const byId = idMembership(filters);
+  const byMilestone = milestoneMembership(filters);
+  let tickets = 0;
+  let complete = 0;
+  const add = (count: number, category: StatusCategory) => {
+    tickets += count;
+    if (category === "complete") complete += count;
+  };
+  for (const count of counts) {
+    if (byMilestone(count.milestone)) add(count.tickets, count.category);
+  }
+  for (const id of new Set([...filters.include.tickets, ...filters.exclude.tickets])) {
+    const ticket = listed.get(id);
+    if (ticket === undefined) continue;
+    const held = byId(id) === true;
+    const counted = byMilestone(ticket.milestone);
+    if (held !== counted) add(held ? 1 : -1, ticket.category);
+  }
+  return { tickets, complete };
 }

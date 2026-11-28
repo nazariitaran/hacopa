@@ -5,13 +5,12 @@ import {
   changesDependencies,
   checkBlocks,
   checkDependencies,
-  type DependencyGraph,
+  type DependencyLookup,
   dependencySet,
-  withBlocks,
 } from "../../core/dependencies.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { namedMilestone } from "../../core/milestone.ts";
-import { compareNames, sameName } from "../../core/names.ts";
+import { compareNames, foldName, sameName } from "../../core/names.ts";
 import {
   evenRanks,
   MAX_RANK_LENGTH,
@@ -31,7 +30,6 @@ import {
   isEtag,
   isoTime,
   isTicketId,
-  matchingTickets,
   type NewTicket,
   newEtag,
   type RandomBytes,
@@ -83,34 +81,33 @@ const SELECT_TAGS = `SELECT tt.ticket_id, g.name AS value
   FROM ticket_tag tt JOIN tag g ON g.id = tt.tag_id`;
 const SELECT_DEPENDENCIES = "SELECT ticket_id, depends_on_id AS value FROM ticket_dependency";
 
+/** Undefined for every ticket, an id for that ticket, a list for the tickets in it. */
+type TicketIds = number | readonly number[] | undefined;
+
+function idsWhere(column: string, ids: TicketIds): [string, SQLQueryBindings[]] {
+  if (ids === undefined) return ["", []];
+  if (typeof ids === "number") return [`WHERE ${column} = ?`, [ids]];
+  return [`WHERE ${column} IN (SELECT value FROM json_each(?))`, [JSON.stringify(ids)]];
+}
+
 /** Each ticket's tags, sorted by name ignoring case. */
-function tagsOf(db: Database, id?: number): Map<number, string[]> {
-  const rows =
-    id === undefined
-      ? db.query<{ ticket_id: number; value: string }, []>(SELECT_TAGS).all()
-      : db
-          .query<{ ticket_id: number; value: string }, [number]>(
-            `${SELECT_TAGS} WHERE tt.ticket_id = ?`,
-          )
-          .all(id);
+function tagsOf(db: Database, ids?: TicketIds): Map<number, string[]> {
+  const [where, params] = idsWhere("tt.ticket_id", ids);
+  const rows = db
+    .query<{ ticket_id: number; value: string }, SQLQueryBindings[]>(`${SELECT_TAGS} ${where}`)
+    .all(...params);
   const groups = grouped(rows);
   for (const tags of groups.values()) tags.sort(compareNames);
   return groups;
 }
 
-function dependenciesOf(db: Database, id?: number): Map<number, number[]> {
-  const rows =
-    id === undefined
-      ? db
-          .query<{ ticket_id: number; value: number }, []>(
-            `${SELECT_DEPENDENCIES} ORDER BY ticket_id, depends_on_id`,
-          )
-          .all()
-      : db
-          .query<{ ticket_id: number; value: number }, [number]>(
-            `${SELECT_DEPENDENCIES} WHERE ticket_id = ? ORDER BY depends_on_id`,
-          )
-          .all(id);
+function dependenciesOf(db: Database, ids?: TicketIds): Map<number, number[]> {
+  const [where, params] = idsWhere("ticket_id", ids);
+  const rows = db
+    .query<{ ticket_id: number; value: number }, SQLQueryBindings[]>(
+      `${SELECT_DEPENDENCIES} ${where} ORDER BY ticket_id, depends_on_id`,
+    )
+    .all(...params);
   return grouped(rows);
 }
 
@@ -166,14 +163,61 @@ function setTags(db: Database, id: number, tags: readonly string[]): void {
   }
 }
 
-/** Every ticket with what it depends on, in one query, so the check sees one moment of the graph. */
-function readDependencyGraph(db: Database): DependencyGraph {
-  const rows = db
-    .query<{ id: number; dependsOn: number | null }, []>(
-      `SELECT t.id, d.depends_on_id AS dependsOn
-       FROM ticket t LEFT JOIN ticket_dependency d ON d.ticket_id = t.id`,
-    )
-    .all();
+/** How many tickets a check reads one at a time before one query for the whole graph is cheaper. */
+const SINGLE_READS = 1000;
+
+const SELECT_GRAPH = `SELECT t.id, d.depends_on_id AS dependsOn
+  FROM ticket t LEFT JOIN ticket_dependency d ON d.ticket_id = t.id`;
+
+/**
+ * The dependency graph as a check walks it, with the write's own changes laid over it. A ticket is
+ * read when the walk reaches it, so a check costs what it walks, until a long walk reads the whole
+ * graph in one query. The caller holds the write transaction, so every read sees one moment.
+ */
+class StoredGraph implements DependencyLookup {
+  readonly #db: Database;
+  readonly #changed = new Map<number, readonly number[]>();
+  readonly #read = new Map<number, readonly number[] | undefined>();
+  #all: Map<number, number[]> | undefined;
+
+  constructor(db: Database) {
+    this.#db = db;
+  }
+
+  get(id: number): readonly number[] | undefined {
+    const changed = this.#changed.get(id);
+    if (changed !== undefined) return changed;
+    if (this.#all !== undefined) return this.#all.get(id);
+    if (this.#read.has(id)) return this.#read.get(id);
+    if (this.#read.size >= SINGLE_READS) {
+      this.#all = graphOf(this.#db.query<GraphRow, []>(SELECT_GRAPH).all());
+      return this.#all.get(id);
+    }
+    const rows = this.#db
+      .query<GraphRow, [number]>(`${SELECT_GRAPH} WHERE t.id = ? ORDER BY d.depends_on_id`)
+      .all(id);
+    const dependsOn = graphOf(rows).get(id);
+    this.#read.set(id, dependsOn);
+    return dependsOn;
+  }
+
+  has(id: number): boolean {
+    return this.get(id) !== undefined;
+  }
+
+  /** Lays the write's change of ticket `id`'s dependencies over the stored ones. */
+  set(id: number, dependsOn: readonly number[]): this {
+    this.#changed.set(id, dependsOn);
+    return this;
+  }
+}
+
+interface GraphRow {
+  id: number;
+  dependsOn: number | null;
+}
+
+function graphOf(rows: readonly GraphRow[]): Map<number, number[]> {
   const graph = new Map<number, number[]>();
   for (const row of rows) {
     let dependsOn = graph.get(row.id);
@@ -182,6 +226,29 @@ function readDependencyGraph(db: Database): DependencyGraph {
       graph.set(row.id, dependsOn);
     }
     if (row.dependsOn !== null) dependsOn.push(row.dependsOn);
+  }
+  return graph;
+}
+
+/** `withBlocks` laid over the stored graph: `added` depend on `id`, `removed` no longer do. */
+function storedWithBlocks(
+  graph: StoredGraph,
+  id: number,
+  added: readonly number[],
+  removed: readonly number[],
+): StoredGraph {
+  for (const other of added) {
+    const dependsOn = graph.get(other);
+    if (dependsOn !== undefined) graph.set(other, dependencySet([...dependsOn, id]));
+  }
+  for (const other of removed) {
+    const dependsOn = graph.get(other);
+    if (dependsOn !== undefined) {
+      graph.set(
+        other,
+        dependsOn.filter((each) => each !== id),
+      );
+    }
   }
   return graph;
 }
@@ -215,17 +282,17 @@ function writeLinks(
   change: TicketChange,
   now: number,
   random?: RandomBytes,
+  graph: StoredGraph = new StoredGraph(db),
 ): void {
   if (!changesDependencies(change) && !changesBlocks(change)) return;
-  const graph = readDependencyGraph(db);
   const dependsOn = changedDependencies(graph.get(id) ?? [], change);
-  const own = dependsOn === undefined ? graph : new Map(graph).set(id, dependsOn);
+  const own = dependsOn === undefined ? graph : graph.set(id, dependsOn);
   const asked = dependencySet(change.addBlocks ?? []);
   const dropped = new Set(change.removeBlocks ?? []);
   const blocks = (other: number) => own.get(other)?.includes(id) === true;
   const added = asked.filter((other) => !dropped.has(other) && !blocks(other));
   const removed = dependencySet([...dropped]).filter(blocks);
-  const after = withBlocks(own, id, added, removed);
+  const after = storedWithBlocks(own, id, added, removed);
   if (dependsOn !== undefined) checkDependencies(after, dependsOn, id);
   checkBlocks(
     after,
@@ -269,10 +336,11 @@ export function createTicket(
   const tags = tagSet(ticket.tags ?? []);
   const dependsOn = dependencySet(ticket.dependsOn ?? []);
   return writeTransaction(db, () => {
+    const graph = new StoredGraph(db);
     // Before the insert, so naming the id the ticket is about to get reads as unknown.
-    if (dependsOn.length > 0) checkDependencies(readDependencyGraph(db), dependsOn);
+    if (dependsOn.length > 0) checkDependencies(graph, dependsOn);
     const blocks = ticket.blocks ?? [];
-    if (blocks.length > 0) checkBlocks(readDependencyGraph(db), 0, blocks);
+    if (blocks.length > 0) checkBlocks(graph, 0, blocks);
     const statuses = readStatuses(db);
     const status =
       ticket.status === undefined
@@ -304,7 +372,8 @@ export function createTicket(
     setTags(db, row.id, tags);
     setDependencies(db, row.id, dependsOn);
     if (ticket.blocks !== undefined) {
-      writeLinks(db, row.id, { addBlocks: ticket.blocks }, now, random);
+      const after = graph.set(row.id, dependsOn);
+      writeLinks(db, row.id, { addBlocks: ticket.blocks }, now, random, after);
     }
     return readTicket(db, row.id);
   });
@@ -315,13 +384,50 @@ export function getTicket(db: Database, id: number): TicketRecord {
   return db.transaction(() => readTicket(db, id))();
 }
 
+/**
+ * The tickets matching every filter given, in rank order. Names are looked up in code and their
+ * ids filter the rows in SQL; the assignee, which no id stands for, is compared in code.
+ */
 export function listTickets(db: Database, filter: TicketFilter = {}): TicketRecord[] {
   if (filter.category !== undefined) checkCategoryFilter(filter.category);
   // One read transaction, so the tickets and their tags come from the same moment.
   return db.transaction(() => {
-    if (filter.status !== undefined) namedStatus(readStatuses(db), filter.status);
-    if (filter.milestone !== undefined) namedMilestone(readMilestoneRows(db), filter.milestone);
-    return matchingTickets(readTickets(db), filter);
+    const where: string[] = [];
+    const params: SQLQueryBindings[] = [];
+    if (filter.status !== undefined) {
+      where.push("t.status_id = ?");
+      params.push(namedStatus(readStatuses(db), filter.status).id);
+    }
+    if (filter.category !== undefined) {
+      where.push("s.category = ?");
+      params.push(filter.category);
+    }
+    if (filter.milestone !== undefined) {
+      where.push("t.milestone_id = ?");
+      params.push(namedMilestone(readMilestoneRows(db), filter.milestone).id);
+    }
+    const { tag, assignee } = filter;
+    if (tag !== undefined) {
+      const tags = readTags(db).filter((each) => sameName(each.name, tag));
+      if (tags.length === 0) return [];
+      const marks = tags.map(() => "?").join(", ");
+      where.push(`t.id IN (SELECT ticket_id FROM ticket_tag WHERE tag_id IN (${marks}))`);
+      params.push(...tags.map((each) => each.id));
+    }
+    if (where.length === 0 && assignee === undefined) return readTickets(db);
+    const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
+    const wanted = assignee === undefined ? undefined : foldName(assignee);
+    const rows = db
+      .query<TicketRow, SQLQueryBindings[]>(`${SELECT_TICKETS} ${clause} ORDER BY t.rank`)
+      .all(...params)
+      .filter(
+        (row) =>
+          wanted === undefined || (row.assignee !== null && foldName(row.assignee) === wanted),
+      );
+    const ids = rows.map((row) => row.id);
+    const tags = tagsOf(db, ids);
+    const dependencies = dependenciesOf(db, ids);
+    return rows.map((row) => toTicket(row, tags, dependencies));
   })();
 }
 
