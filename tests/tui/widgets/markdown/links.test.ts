@@ -208,17 +208,10 @@ describe("wiki links in the reader's layout", () => {
     ]);
   });
 
-  test("a table cell cut short puts its … in the link only when some of the link shows", () => {
-    // The link fits up to the cut: the … that cuts the text after it is no part of it.
-    const ends = layout("| [[Setup]] and more |\n| --- |", 6);
-    expect(texts(ends)[0]).toBe("Setup…");
-    expect(ends.stops.map((stop) => stopText(ends, stop))).toEqual([["Setup"]]);
-    expect(stylesOf(ends, "…")).toEqual(["text bold"]);
-    // Too wide to show a cell of: no stop, and the … is plain.
-    const wide = layout("| x | [[日本語]] |\n| --- | --- |", 6);
-    expect(texts(wide)[0]).toBe("x │ …");
-    expect(wide.stops).toEqual([]);
-    expect(stylesOf(wide, "…")).toEqual(["text bold"]);
+  test("a link that wraps in a table cell is one stop over its lines", () => {
+    const laid = layout("| x | [[Release notes]] |\n| --- | --- |\n| y | z |", 13);
+    expect(texts(laid).slice(0, 2)).toEqual(["x │ Release", "  │ notes"]);
+    expect(laid.stops.map((stop) => stopText(laid, stop))).toEqual([["Release", "notes"]]);
   });
 
   test("a link in the open tab and in an open expander is a stop; one in a tab not shown is not", () => {

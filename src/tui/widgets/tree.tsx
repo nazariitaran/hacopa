@@ -118,6 +118,15 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
         else if (row.parent >= 0) onCursorChange(keyAt(row.parent));
       }}
       rowKey={keyAt}
+      fullText={(index, width) => {
+        const row = rows[index];
+        if (row === undefined) return undefined;
+        const left = row.node.depth * INDENT + EXPANDER;
+        const badge = row.node.badge === undefined ? 0 : lineWidth(` ${row.node.badge}`);
+        return lineWidth(row.node.label) > width - left - badge
+          ? { text: row.node.label, left }
+          : undefined;
+      }}
       isChanged={(index) => rows[index]?.node.changed === true}
       renderRow={(index) => {
         const row = rows[index] as TreeRow<N>;

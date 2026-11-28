@@ -112,6 +112,9 @@ the keys; this file holds the mechanics behind them.
   cursor's place. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls
   and leaves it. Row keys are `WIDGET_COMMANDS` (`field:rows`, `field:tree`), registered on each
   widget's own box, so they are active only while that widget has focus.
+- A `Tree` row whose label is cut shows the whole label under the mouse, in an absolute box that
+  runs past the tree's right edge. As with the select's list, the box that holds the tree raises
+  itself with `zIndex`, or what is beside the tree draws over it.
 - `Select`'s list is an absolute box with the `surface` background and `zIndex`. `zIndex` orders a
   box among its siblings only (row W3), so the select raises itself while open, and a box that holds
   it raises itself too (the form raises its focused field).

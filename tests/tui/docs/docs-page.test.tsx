@@ -120,11 +120,11 @@ describe("the tree", () => {
     });
     const { setup } = await mountDocs(mount, loaded);
     expect(treeRows(setup.captureCharFrame())).toEqual([
-      "▾ ■ apple",
-      "    ■ Inner",
+      "▾ ▢ apple",
+      "    ▢ Inner",
       "    ≡ Inside",
-      "  ■ Banana",
-      "  ■ Ärger",
+      "  ▢ Banana",
+      "  ▢ Ärger",
       "  ≡ apple page",
       "  ≡ Banana page",
       "  ≡ Ärger page",
@@ -140,11 +140,11 @@ describe("the tree", () => {
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides/Deep").id });
     await arrow("up");
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
-    expect(treeRows(await arrow("left"))).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    expect(treeRows(await arrow("left"))).toEqual(["  ▢ Archive", "▸ ■ Guides", "  ≡ Top"]);
     expect(app.getState().docsPage.closed).toEqual(new Set([guides.id]));
     expect(treeRows(await arrow("right"))).toHaveLength(6);
-    await click("▾ ■ Guides");
-    expect(treeRows(setup.captureCharFrame())).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    await click("▾ ▢ Guides");
+    expect(treeRows(setup.captureCharFrame())).toEqual(["  ▢ Archive", "▸ ■ Guides", "  ≡ Top"]);
     await click("▸ ■ Guides");
     expect(treeRows(setup.captureCharFrame())).toHaveLength(6);
   });
@@ -156,7 +156,7 @@ describe("the tree", () => {
     await arrow("up");
     await arrow("up");
     await arrow("left");
-    const closed = ["  ■ Archive", "▸ ■ Guides", "  ≡ Top"];
+    const closed = ["  ▢ Archive", "▸ ■ Guides", "  ≡ Top"];
     await click("Tickets");
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
     expect(treeRows(await click("Docs"))).toEqual(closed);
@@ -205,7 +205,7 @@ describe("the tree's commands", () => {
       kind: "folder",
       id: folderNamed(app, "Guides/Deep/Sub").id,
     });
-    expect(cursorRow(folder)).toContain("■ Sub");
+    expect(cursorRow(folder)).toContain("▢ Sub");
     await expectCliAgrees(loaded);
   });
 
@@ -221,7 +221,7 @@ describe("the tree's commands", () => {
     await enter();
     const frame = await until(setup, () => app.getState().project?.folders.length === 4);
     expect(app.getState().docsPage.closed.has(guides.id)).toBe(false);
-    expect(cursorRow(frame)).toContain("■ Fresh");
+    expect(cursorRow(frame)).toContain("▢ Fresh");
   });
 
   test("a taken name, or one a folder cannot have, shows under the field and writes nothing", async () => {
@@ -595,7 +595,7 @@ describe("focus and enter", () => {
     await arrow("up");
     await arrow("up");
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides").id });
-    expect(treeRows(await enter())).toEqual(["  ■ Archive", "▸ ■ Guides", "  ≡ Top"]);
+    expect(treeRows(await enter())).toEqual(["  ▢ Archive", "▸ ■ Guides", "  ≡ Top"]);
     expect(treeRows(await enter())).toHaveLength(6);
   });
 });
@@ -651,6 +651,6 @@ describe("moving into a closed folder", () => {
     const folder = await until(setup, () => folderNamed(app, "Archive/Guides").id === guides.id);
     expect(app.getState().docsPage.closed.has(archive.id)).toBe(false);
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
-    expect(cursorRow(folder)).toContain("■ Guides");
+    expect(cursorRow(folder)).toContain("▢ Guides");
   });
 });

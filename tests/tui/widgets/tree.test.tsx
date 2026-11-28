@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { useState } from "react";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
+import { Line } from "../../../src/tui/widgets/text.tsx";
 import { Tree, type TreeNode, treeRows } from "../../../src/tui/widgets/tree.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
@@ -162,6 +163,84 @@ describe("a tree", () => {
     expect(seen.cursor).toBeUndefined();
     frame = await step(setup, () => setup.mockMouse.scroll(10, 3, "up"));
     expect(rowOf(frame, "group 0")).toBe(0);
+  });
+
+  test("the mouse over a cut label shows it in full over what is beside the tree, and leaving hides it", async () => {
+    const nodes: TreeNode[] = [
+      { key: "a", depth: 0, label: "a name far too long to fit" },
+      { key: "b", depth: 0, label: "short" },
+    ];
+    const setup = await mount(
+      inKit(
+        <box flexDirection="row" height={6}>
+          <box width={16} flexShrink={0} zIndex={1} flexDirection="column">
+            <Tree
+              nodes={nodes}
+              open={new Set()}
+              onOpenChange={() => {}}
+              cursor="b"
+              onCursorChange={() => {}}
+            />
+          </box>
+          <box flexGrow={1} flexDirection="column">
+            <Line>{"x".repeat(30)}</Line>
+          </box>
+        </box>,
+      ),
+      { width: 50, height: 8 },
+    );
+    const cut = `    a name far… ${"x".repeat(30)}`;
+    expect(lines(await step(setup))[0]).toBe(cut);
+    let frame = await step(setup, () => setup.mockMouse.moveTo(6, 0));
+    expect(lines(frame)[0]).toBe(`    a name far too long to fit ${"x".repeat(15)}`);
+    frame = await step(setup, () => setup.mockMouse.moveTo(6, 1));
+    expect(lines(frame)[0]).toBe(cut);
+    await step(setup, () => setup.mockMouse.moveTo(6, 0));
+    frame = await step(setup, () => setup.mockMouse.moveTo(45, 4));
+    expect(lines(frame)[0]).toBe(cut);
+  });
+
+  test("a full label too long for the room to its right moves left to fit on screen", async () => {
+    const label = "abcdefghij klmnopqrst uvwxy";
+    const setup = await mount(
+      inKit(
+        <box width={20} flexDirection="column" height={4}>
+          <Tree
+            nodes={[{ key: "a", depth: 0, label }]}
+            open={new Set()}
+            onOpenChange={() => {}}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+      { width: 30, height: 6 },
+    );
+    await step(setup);
+    const frame = await step(setup, () => setup.mockMouse.moveTo(6, 0));
+    expect(lines(frame)[0]).toBe(`› ${label}`);
+  });
+
+  test("the full label is not shown with the mouse over the scrollbar", async () => {
+    const setup = await mount(
+      inKit(
+        <box width={16} flexDirection="column" height={4}>
+          <Tree
+            nodes={[{ key: "a", depth: 0, label: "a name too long to fit" }]}
+            open={new Set()}
+            onOpenChange={() => {}}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+      { width: 40, height: 6 },
+    );
+    await step(setup);
+    let frame = await step(setup, () => setup.mockMouse.moveTo(15, 0));
+    expect(frame).not.toContain("too long to fit");
+    frame = await step(setup, () => setup.mockMouse.moveTo(6, 0));
+    expect(frame).toContain("too long to fit");
   });
 
   test("with no nodes, it shows the empty text where a top label starts", async () => {

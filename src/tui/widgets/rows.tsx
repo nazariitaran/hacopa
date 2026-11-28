@@ -14,6 +14,7 @@ import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { ChangedMark } from "./changed-mark.tsx";
 import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
+import { lineWidth } from "./cut.ts";
 import { given } from "./given.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
 import { useScreenSize } from "./screen-size.ts";
@@ -176,7 +177,29 @@ export interface RowsViewProps extends RowsProps {
   readonly target?: RefObject<KitBoxRenderable | null>;
   /** The cells before the empty text, so it starts where a row's text does; the mark's unless given. */
   readonly emptyInset?: number;
+  /**
+   * A row's whole text and the cells before it in the row, when the row's `width` cuts it; the
+   * mouse over that row shows it in full, over what lies to the right.
+   */
+  readonly fullText?: (index: number, width: number) => FullText | undefined;
   readonly children?: ReactNode;
+}
+
+export interface FullText {
+  readonly text: string;
+  /** The cells of the row before the text, after the cursor mark. */
+  readonly left: number;
+}
+
+/** The row under the mouse, where its full text goes inside the widget's box, and the top it was on. */
+interface Hover {
+  readonly index: number;
+  readonly key: RowKey;
+  readonly top: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly text: string;
 }
 
 /**
@@ -194,7 +217,7 @@ export function RowsView(props: RowsViewProps) {
   const bar = useRef<ScrollBarRenderable | null>(null);
   const syncingBar = useRef(false);
   // Rows past the viewport are clipped, so a screen's height of rows is enough before it is measured.
-  const { height: screenHeight } = useScreenSize();
+  const { width: screenWidth, height: screenHeight } = useScreenSize();
 
   const measured = useCallback((): number | undefined => {
     const height = viewport.current?.height ?? 0;
@@ -260,6 +283,88 @@ export function RowsView(props: RowsViewProps) {
   useCommandLayer(ROWS_LAYER, { target, ...(active === undefined ? {} : { active }) });
   useAvailabilityReport(count === 0);
 
+  const [hover, setShownHover] = useState<Hover | null>(null);
+  // After each frame the renderer looks again at what is under the mouse, so the same row comes
+  // back often; setting it only when it differs keeps those from rendering.
+  const hoverNow = useRef<Hover | null>(null);
+  const setHover = useCallback((next: Hover | null) => {
+    const was = hoverNow.current;
+    const same =
+      next === null || was === null
+        ? next === was
+        : was.index === next.index &&
+          was.key === next.key &&
+          was.top === next.top &&
+          was.x === next.x &&
+          was.y === next.y &&
+          was.width === next.width &&
+          was.text === next.text;
+    if (same) return;
+    hoverNow.current = next;
+    setShownHover(next);
+  }, []);
+  const onPointer = useCallback(
+    (event: MouseEvent) => {
+      const fullText = latest.current.fullText;
+      const box = target.current;
+      const rows = viewport.current;
+      if (fullText === undefined || box === null || rows === null) return;
+      const row = event.y - rows.y;
+      const index = shownTop.current + row;
+      const width = rows.width - MARK_WIDTH;
+      const shown = hoverNow.current;
+      // Past the rows (on the scrollbar, say) only the full text already shown keeps itself.
+      const overRows = event.x >= rows.x && event.x < rows.x + rows.width;
+      const overShown =
+        shown !== null &&
+        event.y === box.y + shown.y &&
+        event.x >= box.x + shown.x &&
+        event.x < box.x + shown.x + shown.width;
+      const full =
+        row < 0 ||
+        row >= rows.height ||
+        index >= latest.current.count ||
+        width <= 0 ||
+        !(overRows || overShown)
+          ? undefined
+          : fullText(index, width);
+      if (full === undefined) {
+        setHover(null);
+        return;
+      }
+      // It starts where the row's text does, moved left as far as it takes to fit on screen.
+      const needed = lineWidth(full.text) + 1;
+      const x = Math.max(0, Math.min(rows.x + MARK_WIDTH + full.left, screenWidth - needed));
+      setHover({
+        index,
+        key: latest.current.rowKey(index),
+        top: shownTop.current,
+        x: x - box.x,
+        y: rows.y + row - box.y,
+        width: Math.max(1, Math.min(needed, screenWidth - x)),
+        text: full.text,
+      });
+    },
+    [target, screenWidth, setHover],
+  );
+  const onPointerOut = useCallback(
+    (event: MouseEvent) => {
+      const box = target.current;
+      // An out inside the box is the mouse moving from one of its parts to another.
+      if (
+        box !== null &&
+        event.x >= box.x &&
+        event.x < box.x + box.width &&
+        event.y >= box.y &&
+        event.y < box.y + box.height
+      ) {
+        return;
+      }
+      setHover(null);
+    },
+    [target, setHover],
+  );
+
   const scrollTo = useCallback(
     (next: number) => {
       const { count: rows } = latest.current;
@@ -314,6 +419,15 @@ export function RowsView(props: RowsViewProps) {
     }
   }, []);
 
+  const shownHover =
+    hover !== null &&
+    hover.top === top &&
+    hover.index < count &&
+    rowKey(hover.index) === hover.key &&
+    props.fullText !== undefined
+      ? hover
+      : null;
+
   const rows: ReactNode[] = [];
   const end = Math.min(count, top + screenHeight);
   for (let index = top; index < end; index++) {
@@ -367,6 +481,9 @@ export function RowsView(props: RowsViewProps) {
       flexBasis={0}
       onMouseDown={() => latest.current.onFocusRequest?.()}
       onMouseScroll={onWheel}
+      {...(props.fullText === undefined
+        ? {}
+        : { onMouseOver: onPointer, onMouseMove: onPointer, onMouseOut: onPointerOut })}
     >
       {/* A cell between the rows and the scrollbar, as the reader has it. */}
       <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0} marginRight={1}>
@@ -396,6 +513,21 @@ export function RowsView(props: RowsViewProps) {
         </box>
       </box>
       <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} syncing={syncingBar} />
+      {shownHover === null ? null : (
+        <box
+          position="absolute"
+          left={shownHover.x}
+          top={shownHover.y}
+          width={shownHover.width}
+          height={1}
+          zIndex={1}
+          flexDirection="row"
+          backgroundColor={shownHover.index === cursor && lit ? colours.selection : colours.surface}
+          onMouseDown={() => onRowDown(shownHover.index)}
+        >
+          <Line grow>{shownHover.text}</Line>
+        </box>
+      )}
       {props.children}
     </kit-box>
   );

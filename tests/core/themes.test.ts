@@ -363,6 +363,7 @@ describe("icon sets", () => {
       "nf-fa-angles_left": 0xf100,
       "nf-fa-angles_right": 0xf101,
       "nf-cod-folder": 0xea83,
+      "nf-cod-folder_opened": 0xeaf7,
       "nf-cod-file": 0xea7b,
       "nf-cod-info": 0xea74,
       "nf-cod-lightbulb": 0xea61,

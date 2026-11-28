@@ -210,7 +210,7 @@ describe("the blocks", () => {
     }
   });
 
-  test("a table keeps its alignment, the header in bold, and cuts its cells with …", () => {
+  test("a table keeps its alignment and the header in bold, and wraps a long cell, ruling off its rows", () => {
     const source = "| L | C | R |\n|:--|:-:|--:|\n| a | b | c |\n| long | x | yy |";
     expect(texts(laidOut(source, 40))).toEqual([
       "L    │ C │  R",
@@ -221,11 +221,17 @@ describe("the blocks", () => {
     const layout = laidOut(source, 40);
     expect(stylesOf(layout, "L")).toEqual(["text bold"]);
     expect(stylesOf(layout, "│")).toEqual(Array(6).fill("border"));
-    expect(texts(laidOut("| a | b |\n|---|---|\n| a very long cell | x |", 12))).toEqual([
-      "a        │ b",
-      "─────────┼──",
-      "a very…  │ x",
-    ]);
+    expect(texts(laidOut("| a | b |\n|---|---|\n| a very long cell | x |\n| c | d |", 12))).toEqual(
+      [
+        "a        │ b",
+        "─────────┼──",
+        "a very   │ x",
+        "long     │",
+        "cell     │",
+        "─────────┼──",
+        "c        │ d",
+      ],
+    );
   });
 
   test("a thematic break is a line in border; raw HTML is text", () => {
@@ -298,9 +304,8 @@ describe("display width", () => {
       const lines = texts(laidOut(source, width));
       const bars = columnsOf(lines[0] ?? "", "│");
       expect(bars).toHaveLength(2);
-      for (const line of [lines[0], ...lines.slice(2)])
-        expect(columnsOf(line ?? "", "│")).toEqual(bars);
-      expect(columnsOf(lines[1] ?? "", "┼")).toEqual(bars);
+      for (const line of lines)
+        expect(columnsOf(line, line.includes("┼") ? "┼" : "│")).toEqual(bars);
       for (const line of lines) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(width);
     }
   });

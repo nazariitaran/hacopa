@@ -1,7 +1,7 @@
-// A GFM table on lines: one line a row, each cell cut with `…` to its column. Pure.
+// A GFM table on lines: each cell wrapped to its column, a row as tall as its tallest cell. Pure.
 import type { Cell, TableBlock } from "../../../core/markdown/segments.ts";
 import { cutRuns, padRuns, type Run, type RunStyle, runsWidth } from "./runs.ts";
-import { type TokenLooks, tokenStyle } from "./wrap.ts";
+import { type TokenLooks, tokenStyle, wrapTokens } from "./wrap.ts";
 
 const BORDER: RunStyle = { fg: "border" };
 const PLAIN: RunStyle = { fg: "text" };
@@ -14,7 +14,7 @@ export function headerBase(base: RunStyle): RunStyle {
   return { ...base, ...HEADER, fg: base.fg };
 }
 
-/** The cell's text on one line: its tokens as runs, line breaks as spaces. */
+/** The cell's text on one line, for its width: its tokens as runs, line breaks as spaces. */
 function cellRuns(
   cell: Cell | undefined,
   base: RunStyle,
@@ -77,9 +77,10 @@ function aligned(
 }
 
 /**
- * The table's lines at `width` cells: the header in bold, a rule under it, then a line a row. `key`
- * is the block's segment key prefix: a cell's segment is `<key>:<row>.<column>`, the header row 0.
- * `looks` gives tokens drawn in place of `tokenStyle()`, with what they add.
+ * The table's lines at `width` cells: the header in bold, a rule under it, then the rows, with a
+ * rule between them once any row takes more than one line. `key` is the block's segment key prefix:
+ * a cell's segment is `<key>:<row>.<column>`, the header row 0. `looks` gives tokens drawn in place
+ * of `tokenStyle()`, with what they add.
  */
 export function tableLines(
   table: TableBlock,
@@ -104,17 +105,30 @@ export function tableLines(
     for (const [c, cell] of row.entries()) natural[c] = Math.max(natural[c] ?? 0, runsWidth(cell));
   }
   const widths = columnWidths(natural, width);
-  const line = (cellsOf: Run[][], style: RunStyle): Run[] => {
-    const out: Run[] = [];
-    for (const [c, cells] of widths.entries()) {
-      if (c > 0) out.push({ text: SEPARATOR, style: BORDER });
-      out.push(...aligned(cellsOf[c] ?? [], cells, table.align[c], style));
-    }
-    return out;
+  const rowLines = (row: readonly Cell[], r: number): Run[][] => {
+    const style = r === 0 ? header : base;
+    const wrapped = widths.map((cells, c) => {
+      const tokens = row[c]?.tokens ?? [];
+      return tokens.length === 0 ? [] : wrapTokens(tokens, style, cells, `${key}:${r}.${c}`, looks);
+    });
+    const height = Math.max(1, ...wrapped.map((lines) => lines.length));
+    return Array.from({ length: height }, (_, at) => {
+      const out: Run[] = [];
+      for (const [c, cells] of widths.entries()) {
+        if (c > 0) out.push({ text: SEPARATOR, style: BORDER });
+        out.push(...aligned(wrapped[c]?.[at] ?? [], cells, table.align[c], style));
+      }
+      return out;
+    });
   };
   const rule: Run[] = [
     { text: widths.map((cells) => "─".repeat(cells)).join("─┼─"), style: BORDER },
   ];
-  const [head = [], ...body] = runs;
-  return [line(head, header), rule, ...body.map((row) => line(row, base))];
+  const [head = [], ...body] = rows.map(rowLines);
+  const ruled = body.some((lines) => lines.length > 1);
+  return [
+    ...head,
+    rule,
+    ...body.flatMap((lines, r) => (ruled && r > 0 ? [rule, ...lines] : lines)),
+  ];
 }

@@ -66,7 +66,7 @@ function nodeOf(
     return {
       key: rowKey({ kind: "folder", id: row.folder.id }),
       depth: row.depth,
-      label: `${icons.folder} ${row.folder.name}`,
+      label: `${isClosed ? icons.folder : icons.folderOpen} ${row.folder.name}`,
       ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
   }
@@ -223,9 +223,11 @@ function Docs(props: {
 
   return (
     <box ref={box} flexDirection="row" flexGrow={1} flexBasis={0}>
+      {/* Raised, so a cut name shown in full under the mouse draws over the page beside it. */}
       <box
         flexDirection="column"
         flexShrink={0}
+        zIndex={1}
         {...(narrow ? { flexGrow: 1, flexBasis: 0 } : { width: treeWidth })}
       >
         {tree}

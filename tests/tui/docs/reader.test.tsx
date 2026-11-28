@@ -17,9 +17,14 @@ const LONG = Array.from({ length: 60 }, (_, n) => `- Item ${n + 1}`).join("\n");
 
 /** The rows of the reader beside the tree: what is right of the tree's border and left padding. */
 function readerRows(frame: string): string[] {
-  return lines(frame)
+  const rows = lines(frame)
     .filter((line) => line.includes("││"))
     .map((line) => line.slice(line.indexOf("││") + 3).replace(/[│ ]+$/, ""));
+  // A reader wider than the page centres it: the rows are counted from where the page starts.
+  const indent = Math.min(
+    ...rows.filter((row) => row !== "").map((row) => row.length - row.trimStart().length),
+  );
+  return rows.map((row) => row.slice(Number.isFinite(indent) ? indent : 0));
 }
 
 /** A `::progress`, the test's own, that counts the project's pages from the reader's data. */

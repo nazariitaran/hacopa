@@ -483,8 +483,8 @@ describe("page thread panel and Docs tree open-thread counts", () => {
 
     // Open folders hide their count; pages show theirs; Top (0) shows none
     const icons = loaded.app.getState().icons;
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
-    expect(lineWith(frame, `${icons.folder} Deep`)).not.toContain("2 threads");
+    expect(lineWith(frame, `${icons.folderOpen} Guides`)).not.toContain("3 threads");
+    expect(lineWith(frame, `${icons.folderOpen} Deep`)).not.toContain("2 threads");
     expect(lineWith(frame, `${icons.page} Intro`)).toContain("1 thread");
     expect(lineWith(frame, `${icons.page} Nested`)).toContain("2 threads");
     expect(lineWith(frame, `${icons.page} Top`)).not.toContain("thread");
@@ -498,7 +498,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     await step(setup, () => loaded.app.actions.setFolderOpen(deepFolder.id, false));
     frame = setup.captureCharFrame();
     expect(lineWith(frame, `${icons.folder} Deep`)).toContain("2 threads");
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
+    expect(lineWith(frame, `${icons.folderOpen} Guides`)).not.toContain("3 threads");
 
     // Close Guides -> shows recursive sum 3 threads
     await step(setup, () => loaded.app.actions.setFolderOpen(guidesFolder.id, false));
@@ -508,7 +508,7 @@ describe("page thread panel and Docs tree open-thread counts", () => {
     // Reopen Guides via arrow right -> Guides hides count again
     await arrow("right");
     frame = setup.captureCharFrame();
-    expect(lineWith(frame, `${icons.folder} Guides`)).not.toContain("3 threads");
+    expect(lineWith(frame, `${icons.folderOpen} Guides`)).not.toContain("3 threads");
   });
 
   test("ctrl+r refresh picks up threads, replies, and resolves made outside via CLI, and respects read-only mode", async () => {

@@ -146,6 +146,14 @@ describe("drawing", () => {
     for (const line of layout?.lines ?? []) {
       expect(runsWidth(line.runs)).toBeLessThanOrEqual(100);
     }
+    // The 100 cells are centred in the 145 the reader has: border and padding, then the gap.
+    const first = setup
+      .captureCharFrame()
+      .split("\n")
+      .find((line) => line.includes("word1 "));
+    const gap = (first?.indexOf("word1") ?? 0) - 2;
+    expect(gap).toBeGreaterThanOrEqual(22);
+    expect(gap).toBeLessThanOrEqual(23);
   });
 
   test("an empty page says so, and a page not read yet is blank", async () => {

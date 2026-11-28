@@ -25,6 +25,7 @@ import { READER_LAYER, READER_SELECT_LAYER, READERS, type ReaderControl } from "
 import { useHighlighter } from "./highlighter-context.tsx";
 import { KitPageLineRenderable } from "./page-line.ts";
 import {
+  MAX_READER_WIDTH,
   type MouseSelectedLine,
   type ReaderInput,
   ReaderModel,
@@ -448,17 +449,27 @@ export function Reader(props: ReaderProps) {
         </box>
       )}
       <box flexDirection="row" flexGrow={1} flexBasis={0} paddingLeft={ruled ? 0 : 1}>
+        {/* Past the widest line the page is centred, so a wide reader leaves no empty strip on one side. */}
         <box
-          ref={viewport}
           flexDirection="column"
+          alignItems="center"
           flexGrow={1}
           flexBasis={0}
           minWidth={0}
           marginRight={1}
-          overflow="hidden"
-          onSizeChange={onSize}
         >
-          {slots}
+          <box
+            ref={viewport}
+            flexDirection="column"
+            width="100%"
+            maxWidth={MAX_READER_WIDTH}
+            flexGrow={1}
+            flexBasis={0}
+            overflow="hidden"
+            onSizeChange={onSize}
+          >
+            {slots}
+          </box>
         </box>
         {/* The bar hides while the page fits; its column stays, so the page keeps its width. */}
         <box width={1} flexShrink={0}>
