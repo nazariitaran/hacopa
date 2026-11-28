@@ -63,7 +63,7 @@ const PLAN_CARD_PAIRS: readonly ContrastPair[] = [
     ];
   }),
   { fg: "text", bg: "planCardSelected", minimum: 4.5 },
-  ...["mutedText" as const, ...STATUSES, ...TRACE_SIDES].map(
+  ...["mutedText" as const, "focus" as const, ...STATUSES, ...TRACE_SIDES].map(
     (fg): ContrastPair => ({ fg, bg: "planCardSelected", minimum: 3 }),
   ),
   { fg: "planFaded", bg: "planCardFaded", minimum: 3 },

@@ -84,7 +84,8 @@ describe("geometry and routing", () => {
     expect(compact.height).toBeLessThan(normal.height);
     expect(fitDensity(graph, normal.width, normal.height)).toBe("normal");
     expect(fitDensity(graph, compact.width, compact.height)).toBe("compact");
-    expect(fitDensity(graph, 20, 5)).toBe("mini");
+    expect(fitDensity(graph, 20, 5)).toBe("compact");
+    expect(fitDensity(graph, 20, 5, cellGeometry, "mini")).toBe("mini");
     for (const density of DENSITIES) {
       expect(planHeight(graph, density)).toBe(cellGeometry(graph, density).height);
     }

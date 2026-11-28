@@ -102,10 +102,10 @@ function fittingDensity(graph: PlanGraph, size: ViewSize): Density {
   return density;
 }
 
-/** The view's density at that size: the one it was given, else the densest that fits. */
+/** The view's density at that size: the one it was given, else the densest that fits down to compact. */
 export function densityOf(graph: PlanGraph, view: PlanViewState, size = view.size): Density {
   if (view.density !== null) return view.density;
-  return size === null ? (DENSITIES[0] as Density) : fittingDensity(graph, size);
+  return size === null ? "compact" : fittingDensity(graph, size);
 }
 
 /** The card the view shows as selected: null when none is selected, else its own while drawn or the first in layout order. */
@@ -173,7 +173,7 @@ function revealed(graph: PlanGraph, view: PlanViewState): PlanViewState {
     if (p.x < left + labelW + leftCue || p.x + nodeW > left + size.width - rightCue) {
       left = Math.round(p.x + nodeW / 2 - (size.width + labelW) / 2);
     }
-    if (p.y < top || p.y + nodeH > top + size.height) {
+    if (p.y - 1 < top || p.y + nodeH + 1 > top + size.height) {
       top = Math.round(p.y + nodeH / 2 - size.height / 2);
     }
   }

@@ -576,12 +576,12 @@ describe("the plan view", () => {
         ],
       });
       expect(run.exitCode).toBe(0);
-      const [plans = 0, opened = 0, resized = 0] = marks;
-      // Opened at 80 columns, the plan fits only with its smallest cards.
+      const [, opened = 0, resized = 0] = marks;
+      // Opened at 80 columns, the plan opens at compact (the middle density).
       const before = rowsWritten(run.output.slice(0, opened), 80, 24);
       expect(before).toContain(" Launch ");
-      expect(run.output.slice(plans, opened)).toContain("#4");
-      expect(before).toMatch(/▌#1 +─/);
+      expect(before).toContain("▌ ● #1 Root");
+      expect(before).toMatch(/▌ ● #1 Root +─/);
       // At 120 columns every cell is written again, and the plan fits with its largest cards.
       const after = rowsWritten(run.output.slice(opened, resized), 120, 30);
       const rows = after.split("\n");

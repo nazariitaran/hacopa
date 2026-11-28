@@ -223,7 +223,7 @@ export function planPicture(options: PictureOptions): CellPicture {
         : lit
           ? PLAN_CARD_TOKENS[ticket.category]
           : "planCardFaded";
-    const bar = side ?? (dim ? "planFaded" : category);
+    const bar = isSelected ? "focus" : (side ?? (dim ? "planFaded" : category));
     const mark = dim ? "planFaded" : category;
     const title = dim ? "planFaded" : "text";
     const bold = dim ? 0 : CELL_BOLD;
@@ -232,6 +232,26 @@ export function planPicture(options: PictureOptions): CellPicture {
 
     fill(x, y, nodeW, nodeH, card);
     for (let row = 0; row < nodeH; row++) put(x, y + row, node.outside ? "╎" : "▌", bar, card);
+    if (isSelected) {
+      const rightChar = node.outside ? "╎" : "▐";
+      for (let row = 0; row < nodeH; row++) put(x + nodeW - 1, y + row, rightChar, "focus", card);
+      const topRow = y - 1;
+      const bottomRow = y + nodeH;
+      const x1 = Math.max(labelW, x);
+      const x2 = Math.min(viewW, x + nodeW);
+      if (topRow >= 0 && topRow < viewH) {
+        const on = laneBg(rowLane[topRow + oy] ?? -1);
+        for (let col = x1; col < x2; col++) {
+          if (chars[topRow * viewW + col] === " ") put(col, topRow, "▁", "focus", on);
+        }
+      }
+      if (bottomRow >= 0 && bottomRow < viewH) {
+        const on = laneBg(rowLane[bottomRow + oy] ?? -1);
+        for (let col = x1; col < x2; col++) {
+          if (chars[bottomRow * viewW + col] === " ") put(col, bottomRow, "▔", "focus", on);
+        }
+      }
+    }
     if (density === "mini") {
       write(label, x + 1, y, nodeW - 1, title, card, bold);
     } else if (density === "compact") {

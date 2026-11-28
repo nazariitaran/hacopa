@@ -23,11 +23,12 @@ export interface DensityMetrics {
   readonly minGutter: number;
 }
 
-// rowGap and padBottom stay at 1 or more: the row under every card must be free for tracks.
+// rowGap, padTop and padBottom stay at 1 or more: tracks travel along gap rows, and a selected
+// card draws its top and bottom focus hairlines in the rows above and below it.
 export const DENSITY_METRICS: { readonly [K in Density]: DensityMetrics } = {
   normal: { nodeW: 28, nodeH: 2, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 6 },
-  compact: { nodeW: 24, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 13, minGutter: 5 },
-  mini: { nodeW: 5, nodeH: 1, rowGap: 1, padTop: 0, padBottom: 1, labelW: 13, minGutter: 4 },
+  compact: { nodeW: 24, nodeH: 1, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 5 },
+  mini: { nodeW: 5, nodeH: 1, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 4 },
 };
 
 export interface CellPosition {
@@ -307,21 +308,24 @@ export function planHeight(graph: PlanGraph, density: Density): number {
 }
 
 /**
- * The densest level at which the whole plan fits the view; the smallest one if none does. A caller
- * that keeps its geometries passes the way it gets one, so the one drawn is not measured again.
+ * The densest level at which the whole plan fits the view, down to `floor` (`"compact"` by
+ * default, so large plans open readable rather than at maximum zoom-out). A caller that keeps its
+ * geometries passes the way it gets one, so the one drawn is not measured again.
  */
 export function fitDensity(
   graph: PlanGraph,
   cols: number,
   rows: number,
   measure: (graph: PlanGraph, density: Density) => CellGeometry = cellGeometry,
+  floor: Density = "compact",
 ): Density {
-  for (let i = DENSITIES.length - 1; i > 0; i--) {
+  const lowest = Math.max(0, DENSITIES.indexOf(floor));
+  for (let i = DENSITIES.length - 1; i > lowest; i--) {
     const density = DENSITIES[i] as Density;
     if (planHeight(graph, density) > rows) continue;
     if (measure(graph, density).width <= cols) return density;
   }
-  return DENSITIES[0] as Density;
+  return DENSITIES[lowest] as Density;
 }
 
 /** The card under a plan cell. */

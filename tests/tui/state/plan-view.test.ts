@@ -135,8 +135,8 @@ describe("the plan view's state", () => {
       const view = sized(graph, planViewStart(), { width: 20, height: 5 });
       const densities = measured.mock.calls.map(([, density]) => density);
       expect(new Set(densities).size).toBe(densities.length);
-      expect(densities).toContain("mini");
-      expect(geometryOf(graph, densityOf(graph, view))).toBe(geometryOf(graph, "mini"));
+      expect(densities).toContain("compact");
+      expect(geometryOf(graph, densityOf(graph, view))).toBe(geometryOf(graph, "compact"));
       expect(measured).toHaveBeenCalledTimes(densities.length);
     } finally {
       measured.mockRestore();
@@ -166,7 +166,7 @@ describe("the plan view's state", () => {
   test("a pan stays inside the plan", () => {
     const graph = planGraphOf(TICKETS, PLAN);
     const view = sizedView(10, 3);
-    const geometry = geometryOf(graph, "mini");
+    const geometry = geometryOf(graph, "compact");
     const far = panned(graph, view, 1000, 1000);
     expect(far.left).toBe(geometry.width - 10);
     expect(far.top).toBe(geometry.height - 3);
@@ -175,7 +175,7 @@ describe("the plan view's state", () => {
 
   test("a pan kept for a larger plan is clamped to the plan as drawn now", () => {
     const graph = planGraphOf(TICKETS, PLAN);
-    const geometry = geometryOf(graph, "mini");
+    const geometry = geometryOf(graph, "compact");
     // The view is as wide as the plan and two rows shorter than it.
     const size = { width: geometry.width, height: geometry.height - 2 };
     // A pan far past the plan, as one kept from before the plan shrank.

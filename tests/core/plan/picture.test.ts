@@ -153,7 +153,8 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.none), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      "▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
+      "                                                                                   
+      ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
                                │                            │                            
       ╎ ⊘ #9 Vendor SDK       ─┴──▶▌ ⊘ #3 Build the UI     ─╯                            
                                                                                          "
@@ -164,11 +165,15 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "compact" })),
     ).toMatchInlineSnapshot(`
-      " ana         ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
+      "                                                                                                
+       ana         ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
+                                            │                            │                            
                                             │                            │                            
        bo                                   ╰┬─▶▌ ⊘ #3 Build the UI     ─┼╮                           
                                              │                           ││                           
+                                             │                           ││                           
        cy          ╎ ⊘ #9 Vendor SDK       ──╯                           ││                           
+                                                                         ││                           
                                                                          ││                           
        no assignee                                                       ╰┴─▶▌ ⊘ #4 Ship it           
                                                                                                       "
@@ -177,7 +182,8 @@ describe("frames", () => {
 
   test("mini, lanes off", () => {
     expect(pictureText(paint(small(LANE_KINDS.none), { density: "mini" }))).toMatchInlineSnapshot(`
-      "▌#1 ─┬─▶▌#2 ─┬─▶▌#4  
+      "                     
+      ▌#1 ─┬─▶▌#2 ─┬─▶▌#4  
            │       │       
       ╎#9 ─┴─▶▌#3 ─╯       
                            "
@@ -188,11 +194,15 @@ describe("frames", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.assignee), { density: "mini" })),
     ).toMatchInlineSnapshot(`
-      " ana         ▌#1 ─┬──▶▌#2 ─╮        
+      "                                    
+       ana         ▌#1 ─┬──▶▌#2 ─╮        
+                        │        │        
                         │        │        
        bo               ╰┬─▶▌#3 ─┼╮       
                          │       ││       
+                         │       ││       
        cy          ╎#9 ──╯       ││       
+                                 ││       
                                  ││       
        no assignee               ╰┴─▶▌#4  
                                           "
@@ -209,20 +219,22 @@ describe("frames", () => {
       "                                                                                                 
       ▌ Design the API            ━┓───▶▌ Build the API             ─┏━━━▶▌ Ship it                    
       ▌ ● #1 · @ana · done         ┃    ▌ ◐ #2 · @ana · in-progress  ┃    ▌ ⊘ #4 · blocked             
-                                   ┃                                 ┃                                 
-      ╎ Vendor SDK                ━┻━━━▶▌ Build the UI              ━┛                                 
-      ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked                                         
-                                                                                                       
+                                   ┃    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ┃                                 
+      ╎ Vendor SDK                ━┻━━━▶▌ Build the UI             ▐━┛                                 
+      ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked     ▐                                   
+                                        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                                   
 
-      ▌ ● #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
-                               ┃                            ┃                            
-      ╎ ⊘ #9 Vendor SDK       ━┻━━▶▌ ⊘ #3 Build the UI     ━┛                            
                                                                                          
+      ▌ ● #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
+                               ┃   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ┃                            
+      ╎ ⊘ #9 Vendor SDK       ━┻━━▶▌ ⊘ #3 Build the UI    ▐━┛                            
+                                   ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                              
 
+                           
       ▌#1 ━┓─▶▌#2 ─┏━▶▌#4  
-           ┃       ┃       
-      ╎#9 ━┻━▶▌#3 ━┛       
-                           "
+           ┃  ▁▁▁▁ ┃       
+      ╎#9 ━┻━▶▌#3▐━┛       
+              ▔▔▔▔         "
     `);
   });
 
@@ -251,16 +263,24 @@ describe("frames", () => {
                                                    ▌ ⊘ #4 ·  
                                                              
 
+       ana         «                     │           »
+                                         │            
        bo          «#3 Build the UI     ─┼╮          »
                                          ││           
+                                         ││           
        cy          «                     ││          »
+                                         ││           
                                          ││           
        no assignee «                     ╰┴─▶▌ ⊘ #4 S»
                                                       
 
+       ana         « │ »
+                     │  
        bo          «─┼╮»
                      ││ 
+                     ││ 
        cy          « ││»
+                     ││ 
                      ││ 
        no assignee « ╰┴»
                         "
@@ -367,7 +387,21 @@ describe("cards", () => {
       return { title: pictureCell(picture, x, y), bar: pictureCell(picture, x - 4, y) };
     };
     expect(card("#2 Build").title).toMatchObject({ fg: "text", bg: "planCardSelected" });
-    expect(card("#2 Build").bar).toMatchObject({ fg: "statusStarted" });
+    expect(card("#2 Build").bar).toMatchObject({ fg: "focus", bg: "planCardSelected" });
+    const selectedPos = find(picture, "#2 Build");
+    expect(pictureCell(picture, selectedPos.x - 4, selectedPos.y - 1)).toMatchObject({
+      char: "▁",
+      fg: "focus",
+    });
+    expect(pictureCell(picture, selectedPos.x - 4, selectedPos.y + 1)).toMatchObject({
+      char: "▔",
+      fg: "focus",
+    });
+    expect(pictureCell(picture, selectedPos.x - 4 + 23, selectedPos.y)).toMatchObject({
+      char: "▐",
+      fg: "focus",
+      bg: "planCardSelected",
+    });
     expect(card("#1 Design").title).toMatchObject({ fg: "text", bg: "planCardComplete" });
     expect(card("#1 Design").bar).toMatchObject({ fg: "planNeeds" });
     expect(card("#4 Ship").bar).toMatchObject({ fg: "planUnblocks" });

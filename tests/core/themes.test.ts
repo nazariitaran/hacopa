@@ -240,7 +240,7 @@ describe("the contrast check", () => {
         `planUnblocks/${planCards[category]}>=3`,
       ]),
       "text/planCardSelected>=4.5",
-      ...["mutedText", ...Object.values(statuses), "planNeeds", "planUnblocks"].map(
+      ...["mutedText", "focus", ...Object.values(statuses), "planNeeds", "planUnblocks"].map(
         (fg) => `${fg}/planCardSelected>=3`,
       ),
       "planFaded/planCardFaded>=3",
