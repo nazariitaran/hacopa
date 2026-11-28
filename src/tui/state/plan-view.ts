@@ -241,12 +241,12 @@ function drawnPan(
   return clampedPan(geometryOf(graph, densityOf(graph, view)), view, view.size);
 }
 
-/** One shift+arrow's pan: a tenth of the view, at least 2 columns or 1 row. */
+/** One shift+arrow's pan: a fifth of the view, at least 4 columns or 2 rows. */
 export function panStep(size: ViewSize | null, direction: Direction): { dx: number; dy: number } {
   const width = size?.width ?? 0;
   const height = size?.height ?? 0;
-  const across = Math.max(2, Math.round(width / 10));
-  const down = Math.max(1, Math.round(height / 10));
+  const across = Math.max(4, Math.round(width / 5));
+  const down = Math.max(2, Math.round(height / 5));
   switch (direction) {
     case "left":
       return { dx: -across, dy: 0 };

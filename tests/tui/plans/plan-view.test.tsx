@@ -398,13 +398,13 @@ describe("the plan view", () => {
     await scroll("left", 10);
     expect(view(loaded).left).toBe(0);
 
-    // A shift+arrow pans a tenth of the view (10 columns wide at width 101).
+    // A shift+arrow pans a fifth of the view (20 columns wide, 4 rows tall at 101x24).
     const shift = (direction: "up" | "down" | "left" | "right") =>
       step(setup, () => setup.mockInput.pressArrow(direction, { shift: true }));
     await shift("right");
-    expect(view(loaded).left).toBe(10);
+    expect(view(loaded).left).toBe(20);
     await shift("down");
-    expect(view(loaded).top).toBe(2);
+    expect(view(loaded).top).toBe(4);
     await shift("left");
     await shift("up");
     expect(view(loaded)).toMatchObject({ left: 0, top: 0 });
@@ -624,7 +624,7 @@ describe("refresh", () => {
     );
     expect(selected(loaded)).toBe(35);
     await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
-    expect(view(loaded).top).toBe(7);
+    expect(view(loaded).top).toBe(5);
   });
 
   test("a selected card that leaves the plan hands the selection to the first card", async () => {
