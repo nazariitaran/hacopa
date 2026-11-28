@@ -66,7 +66,7 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   milestone: ["nf-cod-milestone", ""],
   blocked: ["nf-cod-circle_slash", ""],
   ready: ["nf-cod-play", ""],
-  changed: ["nf-cod-circle_small_filled", "\uebb8"],
+  changed: ["nf-cod-star_full", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
