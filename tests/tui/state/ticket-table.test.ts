@@ -270,6 +270,27 @@ describe("the rows", () => {
     expect(tableRows(DATA, { ...table, sort: { ...table.sort } })).toBe(first);
     expect(tableRows(DATA, { ...table, filter: "b" })).not.toBe(first);
   });
+
+  test("asking for the unfiltered rows in between keeps the filtered ones", () => {
+    const tickets = [...TICKETS];
+    const data = { ...DATA, tickets };
+    const filtered = tableRows(data, { sort: null, filter: "ada" });
+    expect(tableRows(data, { sort: null, filter: "" })).toBe(tickets);
+    expect(tableRows(data, { sort: null, filter: "ada" })).toBe(filtered);
+  });
+});
+
+describe("the filter's matches", () => {
+  test("are kept for the last two filters of a tickets array, written any way", () => {
+    const tickets = [...TICKETS];
+    const old = filterTickets(tickets, tickets, "ada");
+    const next = filterTickets(tickets, tickets, "ada cli");
+    expect(filterTickets(tickets, tickets, " ada ")).toBe(old);
+    expect(filterTickets(tickets, tickets, "ADA  CLI")).toBe(next);
+    filterTickets(tickets, tickets, "board");
+    expect(filterTickets(tickets, tickets, "ada")).not.toBe(old);
+    expect(ids(filterTickets(tickets, tickets, "ada"))).toEqual(ids(old));
+  });
 });
 
 test("a date shows in local time as YYYY-MM-DD", () => {

@@ -205,24 +205,41 @@ export function Reader(props: ReaderProps) {
   }, [model]);
 
   // Notify the footer when a mouse selection in this reader starts or clears.
+  // A covered reader does not listen: its keys are off, and it checks again once it is active.
   const canMouseComment = props.onComment !== undefined;
   useEffect(() => {
     if (!canMouseComment) return undefined;
     let had = false;
+    let listening = false;
     const check = () => {
+      if (!had && renderer.getSelection() === null) return;
       const lines = mouseSelectedLines(renderer, model);
       const now = lines.length > 0 && model.anchorsFromMouseSelection(lines).length > 0;
       if (now === had) return;
       had = now;
       notifyAvailability();
     };
-    renderer.on(CliRenderEvents.SELECTION, check);
-    renderer.on(CliRenderEvents.FRAME, check);
+    const listen = () => {
+      const on = active === undefined || active.get();
+      if (on === listening) return;
+      listening = on;
+      if (on) {
+        renderer.on(CliRenderEvents.SELECTION, check);
+        renderer.on(CliRenderEvents.FRAME, check);
+        check();
+      } else {
+        renderer.off(CliRenderEvents.SELECTION, check);
+        renderer.off(CliRenderEvents.FRAME, check);
+      }
+    };
+    listen();
+    const unsubscribe = active?.subscribe(listen);
     return () => {
+      unsubscribe?.();
       renderer.off(CliRenderEvents.SELECTION, check);
       renderer.off(CliRenderEvents.FRAME, check);
     };
-  }, [renderer, model, canMouseComment]);
+  }, [renderer, model, canMouseComment, active]);
 
   const rows = useMemo<RowsControl>(
     () => ({ move: (to) => model.move(to), open() {}, close() {} }),

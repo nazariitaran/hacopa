@@ -33,6 +33,16 @@ const MOST_MILESTONE_WIDTH = 16;
 
 /** Which optional columns hold at least one value across `source`, and their bounded widths. */
 function optionalColumns(source: readonly TicketRecord[]) {
+  // Thousands of rows share a few milestones and assignees, and a width costs more than a lookup.
+  const widths = new Map<string, number>();
+  const widthOf = (text: string) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      width = lineWidth(text);
+      widths.set(text, width);
+    }
+    return width;
+  };
   let hasMilestone = false;
   let milestone = 0;
   let hasTags = false;
@@ -43,17 +53,17 @@ function optionalColumns(source: readonly TicketRecord[]) {
     if (ticket.milestone !== null) {
       hasMilestone = true;
       if (milestone < MOST_MILESTONE_WIDTH) {
-        milestone = Math.max(milestone, lineWidth(ticket.milestone));
+        milestone = Math.max(milestone, widthOf(ticket.milestone));
       }
     }
     if (ticket.tags.length > 0) {
       hasTags = true;
-      if (tags < MOST_TAGS_WIDTH) tags = Math.max(tags, lineWidth(ticket.tags.join(", ")));
+      if (tags < MOST_TAGS_WIDTH) tags = Math.max(tags, widthOf(ticket.tags.join(", ")));
     }
     if (ticket.assignee !== null) {
       hasAssignee = true;
       if (assignee < MOST_ASSIGNEE_WIDTH) {
-        assignee = Math.max(assignee, lineWidth(ticket.assignee));
+        assignee = Math.max(assignee, widthOf(ticket.assignee));
       }
     }
     if (

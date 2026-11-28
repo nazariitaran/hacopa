@@ -139,24 +139,70 @@ export function sortTickets(
   return keyed.map((each) => each.ticket);
 }
 
+/** The tickets that a filter's terms match, in rank order, and their ids once a list asks. */
+interface Matches {
+  readonly terms: string;
+  readonly rows: readonly TicketRecord[];
+  ids?: ReadonlySet<number>;
+}
+
+interface Folded {
+  /** Each ticket's haystack, at its place in the tickets array. */
+  readonly texts: readonly string[];
+  /** The latest matches first; a filter change asks for the old filter's and then the new one's. */
+  recent: readonly Matches[];
+}
+
+const KEPT_MATCHES = 2;
+
 // What a ticket's filter matches, folded once per tickets array: the title, the tags, the
 // milestone and the assignee, one per line. A term holds no white space, so it never matches across two of them.
-const haystacks = new WeakMap<readonly TicketRecord[], ReadonlyMap<number, string>>();
+const folded = new WeakMap<readonly TicketRecord[], Folded>();
 
-function haystacksOf(tickets: readonly TicketRecord[]): ReadonlyMap<number, string> {
-  let found = haystacks.get(tickets);
+function foldedOf(tickets: readonly TicketRecord[]): Folded {
+  let found = folded.get(tickets);
   if (found === undefined) {
-    found = new Map(
-      tickets.map((ticket) => [
-        ticket.id,
+    found = {
+      texts: tickets.map((ticket) =>
         foldName(
           [ticket.title, ...ticket.tags, ticket.milestone ?? "", ticket.assignee ?? ""].join("\n"),
         ),
-      ]),
-    );
-    haystacks.set(tickets, found);
+      ),
+      recent: [],
+    };
+    folded.set(tickets, found);
   }
   return found;
+}
+
+function matchesOf(tickets: readonly TicketRecord[], terms: readonly string[]): Matches {
+  const store = foldedOf(tickets);
+  const key = terms.join(" ");
+  const kept = store.recent.find((each) => each.terms === key);
+  if (kept !== undefined) return kept;
+  const { texts } = store;
+  const rows: TicketRecord[] = [];
+  const [only] = terms;
+  if (terms.length === 1 && only !== undefined) {
+    for (let index = 0; index < texts.length; index++) {
+      if ((texts[index] as string).includes(only)) rows.push(tickets[index] as TicketRecord);
+    }
+  } else {
+    for (let index = 0; index < texts.length; index++) {
+      const text = texts[index] as string;
+      let all = true;
+      for (const term of terms) {
+        if (!text.includes(term)) {
+          all = false;
+          break;
+        }
+      }
+      if (all) rows.push(tickets[index] as TicketRecord);
+    }
+  }
+  const matches: Matches = { terms: key, rows };
+  store.recent = [matches, ...store.recent].slice(0, KEPT_MATCHES);
+  return matches;
 }
 
 /**
@@ -171,11 +217,11 @@ export function filterTickets(
 ): readonly TicketRecord[] {
   const terms = queryTerms(filter);
   if (terms.length === 0) return list;
-  const texts = haystacksOf(tickets);
-  return list.filter((ticket) => {
-    const text = texts.get(ticket.id) ?? "";
-    return terms.every((term) => text.includes(term));
-  });
+  const matches = matchesOf(tickets, terms);
+  if (list === tickets) return matches.rows;
+  matches.ids ??= new Set(matches.rows.map((ticket) => ticket.id));
+  const ids = matches.ids;
+  return list.filter((ticket) => ids.has(ticket.id));
 }
 
 interface Sorted {
@@ -210,6 +256,9 @@ export function tableRows(data: TableData, table: TicketTableState): readonly Ti
     sorted = { statuses, milestones, sort: table.sort, rows };
     sortedRows.set(tickets, sorted);
   }
+  // The unfiltered rows are asked for beside the filtered ones (the page's count), and keeping
+  // them in the one filtered entry would throw the filtered rows away on each frame.
+  if (queryTerms(table.filter).length === 0) return sorted.rows;
   let filtered = filteredRows.get(tickets);
   if (
     filtered === undefined ||

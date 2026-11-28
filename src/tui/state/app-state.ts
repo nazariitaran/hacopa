@@ -1039,9 +1039,9 @@ export function createAppStore(options: {
   }
 
   /** The tickets whose details are on show on the screen stack. */
-  function ticketsOnShow(): Set<number> {
+  function ticketsOnShow(screens = state.screens): Set<number> {
     return new Set(
-      state.screens.flatMap((screen) =>
+      screens.flatMap((screen) =>
         screen.kind === "ticket" && screen.ticketId !== undefined ? [screen.ticketId] : [],
       ),
     );
@@ -1097,10 +1097,40 @@ export function createAppStore(options: {
   }
 
   /** The pages on show: the tree's selected page and every page's view on the stack. */
-  function pagesOnShow(selected: DocSelection | null, views = true): Set<number> {
-    const ids = new Set(views ? state.screens.flatMap((screen) => screen.pageId ?? []) : []);
+  function pagesOnShow(
+    selected: DocSelection | null,
+    views = true,
+    screens = state.screens,
+  ): Set<number> {
+    const ids = new Set(views ? screens.flatMap((screen) => screen.pageId ?? []) : []);
     if (selected?.kind === "page") ids.add(selected.id);
     return ids;
+  }
+
+  /**
+   * The stack cut down to `screens`, with the bodies, threads and ticket comments only a closed
+   * screen showed let go. The change marks live apart from them, so none is lost.
+   */
+  function closingTo(screens: readonly Screen[]): Partial<AppState> {
+    const project = state.project;
+    if (project === null) return { screens };
+    const pages = pagesOnShow(state.docsPage.selected, true, screens);
+    const tickets = ticketsOnShow(screens);
+    const kept = <T>(held: ReadonlyMap<number, T>, shown: ReadonlySet<number>) =>
+      [...held.keys()].every((id) => shown.has(id))
+        ? held
+        : new Map([...held].filter(([id]) => shown.has(id)));
+    const bodies = kept(project.bodies, pages);
+    const pageThreads = kept(project.pageThreads, pages);
+    const ticketComments = kept(project.ticketComments, tickets);
+    if (
+      bodies === project.bodies &&
+      pageThreads === project.pageThreads &&
+      ticketComments === project.ticketComments
+    ) {
+      return { screens };
+    }
+    return { screens, project: { ...project, bodies, pageThreads, ticketComments } };
   }
 
   /** The project with the bodies and threads of the pages on show; one deleted since the list was read is left out. */
@@ -1431,6 +1461,7 @@ export function createAppStore(options: {
       const { project, allThreads, lastTicketComments } = await readShown(handle);
       knownThreads = threadCommentMap(allThreads);
       knownLastTicketComments = lastTicketComments;
+      tickedFrom.clear();
       if (previous === handle) {
         set({
           ...withProject(project),
@@ -1902,6 +1933,7 @@ export function createAppStore(options: {
           );
           knownThreads = afterThreads;
           knownLastTicketComments = lastTicketComments;
+          tickedFrom.clear();
           set({
             ...withProject(project),
             ...appearance(project, state.notice).look,
@@ -1936,11 +1968,11 @@ export function createAppStore(options: {
     },
     replaceScreen(kind) {
       const top = screen(kind);
-      set({ screens: [...state.screens.slice(0, -1), top] });
+      set(closingTo([...state.screens.slice(0, -1), top]));
       return top;
     },
     popScreen() {
-      if (state.screens.length > 0) set({ screens: state.screens.slice(0, -1) });
+      if (state.screens.length > 0) set(closingTo(state.screens.slice(0, -1)));
     },
     pushTicket(id) {
       const top: Screen = { ...screen("ticket"), ticketId: id };
@@ -1950,8 +1982,8 @@ export function createAppStore(options: {
     },
     showPage(kind) {
       const [bottom] = state.screens;
-      if (bottom?.kind !== kind) set({ screens: [screen(kind)] });
-      else if (state.screens.length > 1) set({ screens: [bottom] });
+      if (bottom?.kind !== kind) set(closingTo([screen(kind)]));
+      else if (state.screens.length > 1) set(closingTo([bottom]));
       if (kind === "inbox") {
         // A list kept from an earlier visit may predate writes made since; it is read again.
         const project = state.project;
@@ -2140,7 +2172,7 @@ export function createAppStore(options: {
     },
     closeScreen(id) {
       if (state.screens.some((each) => each.id === id)) {
-        set({ screens: state.screens.filter((each) => each.id !== id) });
+        set(closingTo(state.screens.filter((each) => each.id !== id)));
       }
     },
     readTicket(id) {

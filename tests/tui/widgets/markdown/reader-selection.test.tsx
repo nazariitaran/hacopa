@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { Renderable } from "@opentui/core";
+import { CliRenderEvents, type Renderable } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
+import type { ReactiveMatcher } from "@opentui/keymap";
 import { useSyncExternalStore } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../../src/core/comment.ts";
 import { createAnchor } from "../../../../src/core/markdown/anchors.ts";
@@ -278,6 +279,32 @@ describe("thread highlights", () => {
       expect(cell.fg).toBe(DARK.colours.syntaxNumber);
       expect(cell.bg).toBe(DARK.colours.commentActive);
     }
+  });
+});
+
+describe("the mouse selection check", () => {
+  test("runs on each frame only while the reader is active", async () => {
+    let on = true;
+    const listeners = new Set<() => void>();
+    const active: ReactiveMatcher = {
+      get: () => on,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    const turn = (next: boolean) => {
+      on = next;
+      for (const listener of listeners) listener();
+    };
+    const { setup } = await mountReader({ body: "Alpha beta gamma", onComment: () => {}, active });
+    const frames = () => setup.renderer.listenerCount(CliRenderEvents.FRAME);
+    const listening = frames();
+
+    await step(setup, () => turn(false));
+    expect(frames()).toBe(listening - 1);
+    await step(setup, () => turn(true));
+    expect(frames()).toBe(listening);
   });
 });
 
