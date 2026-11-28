@@ -306,7 +306,7 @@ describe("the plan view", () => {
     expect(about(back)).toBe("#3 Lower · depends on 1 · blocks 0");
   });
 
-  test("escape clears the trace and keeps the card selected, then closes the view", async () => {
+  test("escape clears the selection and trace, then closes the view", async () => {
     const loaded = await planProject(DIAMOND);
     const { arrow, pressEscape, screens, setup } = await openPlan(loaded);
     await arrow("right");
@@ -314,11 +314,12 @@ describe("the plan view", () => {
     const cleared = await pressEscape();
     expect(screens()).toEqual(["plans", "plan"]);
     expect(view(loaded).traced).toBe(false);
-    expect(selected(loaded)).toBe(2);
-    expect(about(cleared)).toBe("#2 Upper");
+    expect(selected(loaded)).toBeNull();
+    expect(about(cleared)).toBe("");
     expect(lines(cleared).slice(2).join("\n")).not.toContain("━");
-    expect(cardBackground(setup, "▌ Upper")).toBe(DARK.colours.planCardSelected);
+    expect(cardBackground(setup, "▌ Upper")).not.toBe(DARK.colours.planCardSelected);
     expect(footer(cleared)).toContain("esc Back");
+    expect(footer(cleared)).not.toContain("Open");
     await pressEscape();
     expect(screens()).toEqual(["plans"]);
   });

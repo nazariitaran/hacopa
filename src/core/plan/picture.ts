@@ -241,15 +241,11 @@ export function planPicture(options: PictureOptions): CellPicture {
       const x2 = Math.min(viewW, x + nodeW);
       if (topRow >= 0 && topRow < viewH) {
         const on = laneBg(rowLane[topRow + oy] ?? -1);
-        for (let col = x1; col < x2; col++) {
-          if (chars[topRow * viewW + col] === " ") put(col, topRow, "▁", "focus", on);
-        }
+        for (let col = x1; col < x2; col++) put(col, topRow, "▁", "focus", on);
       }
       if (bottomRow >= 0 && bottomRow < viewH) {
         const on = laneBg(rowLane[bottomRow + oy] ?? -1);
-        for (let col = x1; col < x2; col++) {
-          if (chars[bottomRow * viewW + col] === " ") put(col, bottomRow, "▔", "focus", on);
-        }
+        for (let col = x1; col < x2; col++) put(col, bottomRow, "▔", "focus", on);
       }
     }
     if (density === "mini") {

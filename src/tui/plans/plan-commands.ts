@@ -225,7 +225,7 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
     footer: { title: "Clear trace", order: 4 },
     ...viewChange(
       (_, view) => clearTrace(view),
-      (shown) => shown.view.traced && shownCard(shown.graph, shown.view) !== null,
+      (shown) => shown.view.traced || shownCard(shown.graph, shown.view) !== null,
     ),
   },
 ];

@@ -202,7 +202,7 @@ export function moveCard(
 }
 
 export function clearTrace(view: PlanViewState): PlanViewState {
-  return view.traced ? { ...view, traced: false } : view;
+  return view.traced || view.selected !== null ? { ...view, selected: null, traced: false } : view;
 }
 
 /** One density denser for 1, one less dense for -1; null at that end. */

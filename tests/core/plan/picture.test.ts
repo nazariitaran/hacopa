@@ -431,6 +431,30 @@ describe("cards", () => {
     const { x, y } = find(picture, "#2 Build");
     expect(pictureCell(picture, x, y).bg).toBe("planCardStarted");
   });
+
+  test("a selected card keeps its complete top and bottom focus border even across step-skipping tracks", () => {
+    // Ticket 1 -> 2 -> 3 and a step-skipping edge 1 -> 3 whose track passes along the gap row of 2.
+    const skipped = layoutPlan({
+      tickets: [
+        planTicket(1, { title: "One" }),
+        planTicket(2, { title: "Two", dependsOn: [1] }),
+        planTicket(3, { title: "Three", dependsOn: [1, 2] }),
+      ],
+      outside: new Map(),
+      lanes: LANE_KINDS.none,
+    });
+    const geometry = cellGeometry(skipped, "compact");
+    const pos = geometry.positions.get(2);
+    if (pos === undefined) throw new Error("missing card 2");
+    const picture = paint(skipped, { density: "compact", trace: traceOf(skipped, 2), selected: 2 });
+    for (let col = pos.x; col < pos.x + geometry.nodeW; col++) {
+      expect(pictureCell(picture, col, pos.y - 1)).toMatchObject({ char: "▁", fg: "focus" });
+      expect(pictureCell(picture, col, pos.y + geometry.nodeH)).toMatchObject({
+        char: "▔",
+        fg: "focus",
+      });
+    }
+  });
 });
 
 describe("stored text", () => {
