@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, mkdtempSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
@@ -49,6 +49,18 @@ describe("hacopa logs", () => {
     logger(home, 2).info("test.older");
     logger(home, 1).info("test.yesterday");
     expect(await events(home, ["logs"])).toEqual(["test.older", "test.yesterday", "test.today"]);
+  });
+
+  test("prints a day's moved-aside file before its current one", async () => {
+    const home = freshHome();
+    const log = logger(home);
+    log.info("test.current");
+    const moved = join(home, "logs", logFileName(new Date()).replace(".jsonl", ".1.jsonl"));
+    appendFileSync(
+      moved,
+      `${JSON.stringify({ ...JSON.parse(readFileSync(log.file(), "utf8")), event: "test.moved" })}\n`,
+    );
+    expect(await events(home, ["logs"])).toEqual(["test.moved", "test.current"]);
   });
 
   test("prints a line readably, with the stack on indented lines", async () => {

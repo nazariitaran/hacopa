@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -27,6 +28,10 @@ function tempFolder(): string {
 
 function daysAgo(days: number): string {
   return logFileName(new Date(NOW.getTime() - days * DAY_MS));
+}
+
+function movedName(date: Date): string {
+  return logFileName(date).replace(".jsonl", ".1.jsonl");
 }
 
 function lines(path: string): Record<string, unknown>[] {
@@ -268,14 +273,102 @@ describe("pruning", () => {
     expect(logFiles(folder)).toContain(logFileName(NOW));
   });
 
-  test("today's file stays even when it alone is over the cap", () => {
+  test("today's files stay even when they alone are over the cap", () => {
     const folder = tempFolder();
     writeFileSync(join(folder, daysAgo(1)), "{}\n");
     const logger = createLogger({ folder, front: "cli", clock });
     logger.info("cli.call");
-    sparseFile(logger.file(), 55 * MiB);
+    sparseFile(join(folder, movedName(NOW)), 26 * MiB);
+    sparseFile(logger.file(), 26 * MiB);
     logger.prune();
-    expect(logFiles(folder)).toEqual([logFileName(NOW)]);
+    expect(logFiles(folder)).toEqual([movedName(NOW), logFileName(NOW)]);
+  });
+
+  test("a moved-aside file is kept and expires with its day", () => {
+    const folder = tempFolder();
+    const day13 = new Date(NOW.getTime() - 13 * DAY_MS);
+    const day14 = new Date(NOW.getTime() - 14 * DAY_MS);
+    for (const date of [day13, day14]) {
+      writeFileSync(join(folder, movedName(date)), "{}\n");
+      writeFileSync(join(folder, logFileName(date)), "{}\n");
+    }
+    const logger = createLogger({ folder, front: "cli", clock });
+    logger.info("cli.call");
+    logger.prune();
+    expect(logFiles(folder)).toEqual([movedName(day13), logFileName(day13), logFileName(NOW)]);
+  });
+});
+
+describe("a day's file", () => {
+  test("that reaches 25 MiB is moved aside, and the next line starts a new one", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "tui", clock });
+    logger.info("tui.start");
+    sparseFile(logger.file(), 25 * MiB - 100);
+    logger.logConsole("warn", "x".repeat(200));
+    expect(logFiles(folder)).toEqual([movedName(NOW)]);
+    expect(statSync(join(folder, movedName(NOW))).size).toBeGreaterThan(25 * MiB);
+
+    logger.info("tui.next");
+    expect(logFiles(folder)).toEqual([movedName(NOW), logFileName(NOW)]);
+    expect(lines(logger.file()).map((line) => line.event)).toEqual(["tui.next"]);
+    expect((statSync(logger.file()).mode & 0o777).toString(8)).toBe("600");
+  });
+
+  test("that another process moved aside while this one wrote to it is not moved again", () => {
+    const folder = tempFolder();
+    const self = createLogger({ folder, front: "tui", clock });
+    const other = createLogger({ folder, front: "cli", clock });
+    other.info("cli.call");
+    sparseFile(other.file(), 25 * MiB - 100);
+    const write = fs.writeSync;
+    const late = (fd: number, line: string) => {
+      spy.mockRestore();
+      // Between this logger's open and its write, the other fills the file, moves it aside and
+      // starts a new one.
+      other.logConsole("warn", "x".repeat(200));
+      other.info("cli.next");
+      return write(fd, line);
+    };
+    const spy = spyOn(fs, "writeSync").mockImplementation(late as typeof write);
+    try {
+      self.info("tui.late");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(logFiles(folder)).toEqual([movedName(NOW), logFileName(NOW)]);
+    expect(statSync(join(folder, movedName(NOW))).size).toBeGreaterThan(25 * MiB);
+    expect(lines(self.file()).map((line) => line.event)).toEqual(["cli.next"]);
+  });
+
+  test("a burst of 60 MiB in one day leaves at most 50 MiB of it", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "tui", clock });
+    const text = "x".repeat(10 * 1024);
+    for (let i = 0; i < 6 * 1024; i++) logger.logConsole("warn", text);
+    const sizes = logFiles(folder).map((name) => statSync(join(folder, name)).size);
+    expect(logFiles(folder)).toEqual([movedName(NOW), logFileName(NOW)]);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(50 * MiB);
+    const last = lines(logger.file()).at(-1);
+    expect(last).toMatchObject({ event: "console.output", text });
+  }, 30_000);
+
+  test("moved aside prunes the oldest days down to the cap", () => {
+    const folder = tempFolder();
+    for (let days = 1; days <= 10; days++) sparseFile(join(folder, daysAgo(days)), 5 * MiB);
+    writeFileSync(join(folder, logFileName(NOW)), "");
+    const logger = createLogger({ folder, front: "tui", clock });
+    logger.info("tui.start");
+    sparseFile(logger.file(), 25 * MiB);
+    logger.info("tui.next");
+    const total = logFiles(folder).reduce(
+      (sum, name) => sum + statSync(join(folder, name)).size,
+      0,
+    );
+    expect(total).toBeLessThanOrEqual(50 * MiB);
+    expect(logFiles(folder)).toContain(movedName(NOW));
+    expect(logFiles(folder)).toContain(daysAgo(1));
+    expect(logFiles(folder)).not.toContain(daysAgo(6));
   });
 
   test("no pruning happens when today's file already exists", () => {

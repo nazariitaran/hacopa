@@ -2,10 +2,9 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 import { type ErrorCode, HacopaError, redactedStack } from "../core/errors.ts";
 import type { ProjectId } from "../core/ids.ts";
-import { LOG_LEVELS, type LogLevel } from "../core/log-levels.ts";
+import { LOG_LEVELS as LEVELS, type LogLevel as Level } from "../core/log-levels.ts";
 
-export const LEVELS = LOG_LEVELS;
-export type Level = LogLevel;
+export { LEVELS, type Level };
 export type FrontEnd = "cli" | "tui";
 export type SignalName = "SIGINT" | "SIGTERM" | "SIGHUP";
 
@@ -55,7 +54,8 @@ export interface Logger {
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 14;
 const MAX_BYTES = 50 * 1024 * 1024;
-export const LOG_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+/** A day's file, or `YYYY-MM-DD.1.jsonl`: the last 25 MiB it filled, moved aside. */
+export const LOG_FILE = /^\d{4}-\d{2}-\d{2}(\.1)?\.jsonl$/;
 
 export function logFileName(date: Date): string {
   return `${date.toISOString().slice(0, 10)}.jsonl`;
@@ -67,23 +67,18 @@ function quietly(run: () => void): void {
   } catch {}
 }
 
-/** Deletes days older than the retention, then the oldest days while over the size cap. */
+/** Keeps today's files, then the newest days that fit in the size cap and the retention. */
 export function pruneLogs(folder: string, now: Date): void {
-  const today = logFileName(now);
-  const oldestKept = logFileName(new Date(now.getTime() - (KEEP_DAYS - 1) * DAY_MS));
-  const kept: { name: string; size: number }[] = [];
+  const today = logFileName(now).slice(0, 10);
+  const oldestKept = logFileName(new Date(now.getTime() - (KEEP_DAYS - 1) * DAY_MS)).slice(0, 10);
   const names = fs.readdirSync(folder).filter((name) => LOG_FILE.test(name));
-  for (const name of names.sort()) {
+  let total = 0;
+  for (const name of names.sort().reverse()) {
     const path = join(folder, name);
-    if (name < oldestKept) quietly(() => fs.unlinkSync(path));
-    else quietly(() => kept.push({ name, size: fs.statSync(path).size }));
-  }
-  let total = kept.reduce((sum, file) => sum + file.size, 0);
-  for (const { name, size } of kept) {
-    if (total <= MAX_BYTES) break;
-    if (name === today) continue;
-    quietly(() => fs.unlinkSync(join(folder, name)));
-    total -= size;
+    quietly(() => {
+      total += fs.statSync(path).size;
+      if (name < oldestKept || (total > MAX_BYTES && !name.startsWith(today))) fs.unlinkSync(path);
+    });
   }
 }
 
@@ -98,15 +93,21 @@ export function createLogger(options: LoggerOptions): Logger {
     const path = join(folder, name);
     if (name === openedDay) return fs.openSync(path, "a", 0o600);
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    let fd: number;
-    try {
-      fd = fs.openSync(path, "ax", 0o600);
-      createdDay = true;
-    } catch {
-      fd = fs.openSync(path, "a", 0o600);
-    }
     openedDay = name;
-    return fd;
+    try {
+      const fd = fs.openSync(path, "ax", 0o600);
+      createdDay = true;
+      return fd;
+    } catch {
+      return fs.openSync(path, "a", 0o600);
+    }
+  }
+
+  function moveAside(fd: number, now: Date): void {
+    const path = join(folder, logFileName(now));
+    if (fs.statSync(path).ino !== fs.fstatSync(fd).ino) return; // another process moved it already
+    fs.renameSync(path, path.replace(/\.jsonl$/, ".1.jsonl"));
+    pruneLogs(folder, now);
   }
 
   function write(level: Level, event: string, fields: object): void {
@@ -119,6 +120,7 @@ export function createLogger(options: LoggerOptions): Logger {
       const fd = open(logFileName(now));
       try {
         fs.writeSync(fd, line);
+        if (fs.fstatSync(fd).size >= MAX_BYTES / 2) moveAside(fd, now);
       } finally {
         fs.closeSync(fd);
       }
@@ -141,9 +143,8 @@ export function createLogger(options: LoggerOptions): Logger {
     },
     file: () => join(folder, logFileName(clock())),
     prune() {
-      if (!createdDay) return;
+      if (createdDay) quietly(() => pruneLogs(folder, clock()));
       createdDay = false;
-      quietly(() => pruneLogs(folder, clock()));
     },
   };
 }

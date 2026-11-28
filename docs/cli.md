@@ -17,8 +17,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   stack frames (`redactedStack()`), never its message, which can hold a name, a path or an argument
   value; a `HacopaError` adds its `code`.
 - A line that cannot be written is dropped; no log call throws.
+- A write that takes the day's file to 25 MiB renames it `YYYY-MM-DD.1.jsonl`, replacing the one
+  moved aside before, and prunes the folder; the next line starts a new file. So a day keeps at most
+  50 MiB, its newest lines.
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
-  never today's file. It does work only if this process created a day's file. The caller runs it
+  never today's files. It does work only if this process created a day's file. The caller runs it
   after its output is written.
 - In the CLI, `runCli` creates one logger per call with the front end `cli`. `logLevel()` in
   `src/cli/run.ts` is the one place the level is chosen: the user setting `logLevel` (info by

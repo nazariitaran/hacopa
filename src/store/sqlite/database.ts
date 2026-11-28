@@ -9,6 +9,8 @@ export const SCHEMA_VERSION = 6;
 
 const BUSY_TIMEOUT_MS = 5000;
 const OPEN_DEADLINE_MS = 10_000;
+/** `PRAGMA auto_vacuum`'s value for incremental. */
+const INCREMENTAL = 2;
 
 function isBusy(error: unknown): boolean {
   if (!(error instanceof Error) || !("code" in error) || typeof error.code !== "string") {
@@ -46,6 +48,8 @@ async function connect(path: string, create: boolean): Promise<Database> {
       db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
       const found = userVersion(db);
       if (!(create && found === 0)) checkSchemaVersion(found);
+      // Only a file with no page written yet takes it, and the switch to WAL writes the first page.
+      if (create) db.run("PRAGMA auto_vacuum = INCREMENTAL");
       // Several processes switching a brand-new file to WAL at once get SQLITE_BUSY, and the busy
       // timeout does not cover it, so the whole open is retried.
       const mode = db.query<{ journal_mode: string }, []>("PRAGMA journal_mode = WAL").get();
@@ -71,9 +75,30 @@ export function writeTransaction<T>(db: Database, work: () => T): T {
   return db
     .transaction(() => {
       checkSchemaVersion(userVersion(db));
-      return work();
+      const result = work();
+      reclaimFreePages(db);
+      return result;
     })
     .immediate();
+}
+
+/** Free pages a write leaves for later writes to reuse, about 1 MiB. */
+const FREE_PAGES_KEPT = 256;
+/** Bounds the time one write spends moving pages; later writes reclaim the rest. */
+const PAGES_RECLAIMED_PER_WRITE = 2048;
+
+/**
+ * Gives the free pages beyond `FREE_PAGES_KEPT` back to the file system. Only a database created
+ * with `auto_vacuum` incremental can; for another one this only reads the counts.
+ */
+function reclaimFreePages(db: Database): void {
+  const free = db.query<{ freelist_count: number }, []>("PRAGMA freelist_count").get();
+  const extra = (free?.freelist_count ?? 0) - FREE_PAGES_KEPT;
+  if (extra <= 0) return;
+  const mode = db.query<{ auto_vacuum: number }, []>("PRAGMA auto_vacuum").get();
+  if (mode?.auto_vacuum === INCREMENTAL) {
+    db.run(`PRAGMA incremental_vacuum(${Math.min(extra, PAGES_RECLAIMED_PER_WRITE)})`);
+  }
 }
 
 /**

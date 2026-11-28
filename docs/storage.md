@@ -41,6 +41,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - Opening checks the version before anything writes, so a refused database is left unchanged. Then it
   turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
   switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
+- A new database gets `auto_vacuum = INCREMENTAL` before the switch to WAL, which writes the first
+  page and so fixes the mode. `writeTransaction` ends by keeping 256 free pages for later writes and
+  giving the rest back, at most 2,048 a write, so one large delete does not stall its write; the next writes
+  reclaim the rest. The mode is not in `schema.sql` and not part of `SCHEMA_VERSION`: a database
+  without it works the same and keeps its free pages.
 - A write that names a thing (a status, a move target) looks the name up inside its own write
   transaction, never from an earlier read, so a rename by another process cannot redirect it.
 - The store keeps times as milliseconds; a `TicketRecord` holds them as ISO 8601 in UTC. A service
