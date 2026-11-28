@@ -18,12 +18,11 @@ import {
 } from "../../../core/markdown/caret.ts";
 import type { PageCheckProblem } from "../../../core/markdown/page-check.ts";
 import { type ParsedPage, type Segment, segmentsOf } from "../../../core/markdown/segments.ts";
-import type { CodeFiletype, SyntaxSpan } from "../../../core/syntax.ts";
+import { type CodeFiletype, type SyntaxSpan, tokenizeCode } from "../../../core/syntax.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
 import { type ScrollBarSlot, sizeScrollBar } from "../scroll-bar.ts";
 import type { CaretDirection } from "./commands.ts";
-import type { CodeHighlighter, CodeRequest } from "./highlighter.ts";
 import {
   applyLineHighlights,
   buildVisibleSegmentMap,
@@ -105,8 +104,6 @@ export interface ReaderInput {
   readonly entry?: Step | undefined;
   /** The body has not been read yet: an entry waits for it. */
   readonly reading?: boolean | undefined;
-  /** Colours the code blocks; without it they draw plain. */
-  readonly highlighter?: CodeHighlighter | undefined;
   /** Page comment threads; only open, non-detached anchors are highlighted. */
   readonly threads?: readonly PageThread[] | undefined;
   /** The currently active thread id, highlighted with `commentActive`. */
@@ -153,13 +150,8 @@ function revealId(request: RevealThreadRequest | null | undefined): number | nul
 export class ReaderModel {
   private input: ReaderInput;
   private readonly values = new Map<string, unknown>();
-  /**
-   * The colours of the shown page's code blocks by filetype and text, kept here so the
-   * highlighter's own store cannot drop them; null while asked for, and for a block left plain.
-   * Each text is asked for once per page.
-   */
-  private code = new Map<string, readonly SyntaxSpan[] | null>();
-  private disposed = false;
+  /** Cached syntax spans for the shown page's code blocks by filetype and text. */
+  private code = new Map<string, readonly SyntaxSpan[]>();
   private readonly layouts = new Map<number, PageLayout>();
   private lineStarts: number[] | undefined;
   private segmentCache: SegmentCache | undefined;
@@ -228,9 +220,9 @@ export class ReaderModel {
       this.segmentCache = undefined;
       this.threadRanges = undefined;
       this.visibleCache = undefined;
+      this.code = new Map();
       if (this.selectState !== null) this.clearSelectState();
     }
-    if (was.page !== next.page || was.highlighter !== next.highlighter) this.code = new Map();
     if (was.threads !== next.threads) this.threadRanges = undefined;
 
     const layoutChanged =
@@ -241,8 +233,7 @@ export class ReaderModel {
       was.markdownStops !== next.markdownStops ||
       was.data !== next.data ||
       was.readOnly !== next.readOnly ||
-      was.problems !== next.problems ||
-      was.highlighter !== next.highlighter;
+      was.problems !== next.problems;
 
     const highlightsChanged =
       was.page !== next.page ||
@@ -966,8 +957,7 @@ export class ReaderModel {
 
   private layOut(width: number): PageLayout {
     const contentWidth = Math.min(width, MAX_READER_WIDTH);
-    const { message, icons, views, markdownStops, data, readOnly, problems, page, highlighter } =
-      this.input;
+    const { message, icons, views, markdownStops, data, readOnly, problems, page } = this.input;
     if (message !== undefined) {
       return {
         width: contentWidth,
@@ -975,61 +965,29 @@ export class ReaderModel {
         stops: [],
       };
     }
+    const known = this.code;
+    const code = (filetype: CodeFiletype, text: string): readonly SyntaxSpan[] => {
+      const key = `${filetype}\n${text}`;
+      let spans = known.get(key);
+      if (spans === undefined) {
+        spans = tokenizeCode(filetype, text);
+        known.set(key, spans);
+      }
+      return spans;
+    };
     const options: LayoutOptions = {
       width: contentWidth,
       icons,
       state: this.state,
       sourceLine: (line) => this.sourceLine(line),
+      code,
       ...(views === undefined ? {} : { views }),
       ...(markdownStops === undefined ? {} : { markdownStops }),
       ...(data === undefined ? {} : { data }),
       ...(readOnly === undefined ? {} : { readOnly }),
       ...(problems === undefined ? {} : { problems }),
     };
-    if (highlighter === undefined) return layoutPage(page, options);
-    const known = this.code;
-    const wanted: CodeRequest[] = [];
-    const code = (filetype: CodeFiletype, text: string) => {
-      const key = `${filetype}\n${text}`;
-      if (known.has(key)) return known.get(key) ?? undefined;
-      const spans = highlighter.colours(filetype, text);
-      known.set(key, spans ?? null);
-      if (spans === undefined) wanted.push({ filetype, text });
-      return spans;
-    };
-    const laid = layoutPage(page, { ...options, code });
-    if (wanted.length > 0) this.highlight(highlighter, wanted, known);
-    return laid;
-  }
-
-  /**
-   * Asks for the colours of the code blocks without them, and lays the page out again once they
-   * come, while the reader still shows the page it asked for.
-   */
-  private highlight(
-    highlighter: CodeHighlighter,
-    wanted: readonly CodeRequest[],
-    known: Map<string, readonly SyntaxSpan[] | null>,
-  ): void {
-    highlighter.request(wanted).then(
-      (answers) => {
-        let came = false;
-        for (const [index, { filetype, text }] of wanted.entries()) {
-          const spans = answers[index];
-          if (spans === undefined) continue;
-          known.set(`${filetype}\n${text}`, spans);
-          came = true;
-        }
-        if (came && !this.disposed && this.code === known) this.relayout();
-      },
-      // The highlighter never rejects; were it to, the page stays as it is.
-      () => {},
-    );
-  }
-
-  /** The reader is gone: an answer that comes later lays nothing out. */
-  dispose(): void {
-    this.disposed = true;
+    return layoutPage(page, options);
   }
 
   private sourceLine(line: number): string {

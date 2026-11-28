@@ -11,7 +11,6 @@ import { createRoot } from "@opentui/react";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ICON_SETS, ICONS, type IconSet } from "../src/core/icons.ts";
 import type { StatusCategory, StatusRecord } from "../src/core/status.ts";
-import { type Highlight, syntaxSpans } from "../src/core/syntax.ts";
 import { findTheme, THEME_NAMES } from "../src/core/themes/registry.ts";
 import { STATUS_TOKENS } from "../src/core/themes/tokens.ts";
 import type { TicketRecord } from "../src/core/ticket.ts";
@@ -28,8 +27,6 @@ import { Checkbox } from "../src/tui/widgets/checkbox.tsx";
 import { Dialog } from "../src/tui/widgets/dialog.tsx";
 import { Form, type FormField, type FormValues } from "../src/tui/widgets/form.tsx";
 import { List } from "../src/tui/widgets/list.tsx";
-import type { CodeHighlighter } from "../src/tui/widgets/markdown/highlighter.ts";
-import { HighlighterProvider } from "../src/tui/widgets/markdown/highlighter-context.tsx";
 import { Reader } from "../src/tui/widgets/markdown/reader.tsx";
 import type { ReaderData } from "../src/tui/widgets/markdown/runs.ts";
 import type { RowKey } from "../src/tui/widgets/rows.tsx";
@@ -157,29 +154,13 @@ export const DIALOG_BUTTONS = [
   { key: "keep", label: "Keep editing" },
 ];
 
-/** The gallery's TypeScript block, and the highlights OpenTUI's client gives for it. */
+/** The gallery's TypeScript block. */
 export const GALLERY_CODE = [
   "// The lines of a page, counted",
   "export function count(text: string): number {",
   '  return text.length > 0 ? text.split("\\n").length : 0;',
   "}",
 ];
-export const GALLERY_HIGHLIGHTS: readonly Highlight[] = JSON.parse(
-  '[[0,31,"comment"],[0,31,"spell"],[32,38,"keyword.import"],[39,47,"keyword.function"],[48,53,"variable"],[48,53,"function"],[53,54,"punctuation.bracket"],[54,58,"variable"],[54,58,"variable.parameter"],[58,59,"punctuation.delimiter"],[58,59,"punctuation.delimiter"],[60,66,"type.builtin"],[66,67,"punctuation.bracket"],[67,68,"punctuation.delimiter"],[67,68,"punctuation.delimiter"],[69,75,"type.builtin"],[76,77,"punctuation.bracket"],[80,86,"keyword.return"],[87,91,"variable"],[91,92,"punctuation.delimiter"],[92,98,"variable.member"],[99,100,"operator"],[101,102,"number"],[103,104,"keyword.conditional.ternary"],[105,109,"variable"],[109,110,"punctuation.delimiter"],[110,115,"variable.member"],[110,115,"function.method.call"],[115,116,"punctuation.bracket"],[116,120,"string"],[117,119,"string.escape"],[120,121,"punctuation.bracket"],[121,122,"punctuation.delimiter"],[122,128,"variable.member"],[129,130,"punctuation.delimiter"],[129,130,"keyword.conditional.ternary"],[131,132,"number"],[132,133,"punctuation.delimiter"],[134,135,"punctuation.bracket"]]',
-);
-
-/**
- * The recorded highlights in place of the client, so the gallery draws its block coloured from the
- * first frame, in a test as by hand, and writes no file.
- */
-const GALLERY_HIGHLIGHTER: CodeHighlighter = {
-  colours(filetype, text) {
-    if (filetype !== "typescript" || text !== GALLERY_CODE.join("\n")) return undefined;
-    return syntaxSpans(GALLERY_HIGHLIGHTS);
-  },
-  request: async (blocks) => blocks.map(() => undefined),
-  dispose: async () => {},
-};
 
 /** Every block the reader draws, stored content with escape sequences among them. */
 export const MARKDOWN_SAMPLE = [
@@ -576,14 +557,12 @@ function ReaderPage(props: {
   const colours = useColours();
   return (
     <box flexDirection="column" flexGrow={1} backgroundColor={colours.background}>
-      <HighlighterProvider highlighter={GALLERY_HIGHLIGHTER}>
-        <Reader
-          title={props.title}
-          body={props.body}
-          {...(props.data === undefined ? {} : { data: props.data })}
-          focused
-        />
-      </HighlighterProvider>
+      <Reader
+        title={props.title}
+        body={props.body}
+        {...(props.data === undefined ? {} : { data: props.data })}
+        focused
+      />
       <Footer />
     </box>
   );

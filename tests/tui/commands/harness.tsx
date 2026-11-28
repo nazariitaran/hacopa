@@ -33,8 +33,6 @@ import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/s
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { createLookStore, LookProvider } from "../../../src/tui/theme.tsx";
-import type { CodeHighlighter } from "../../../src/tui/widgets/markdown/highlighter.ts";
-import { HighlighterProvider } from "../../../src/tui/widgets/markdown/highlighter-context.tsx";
 import { freshHome } from "../../workspace.ts";
 import {
   DARK_LOOK,
@@ -73,8 +71,6 @@ export interface HarnessOptions {
   editingKeys?: EditingFamily;
   /** The look follows the app state, as in the app; the dark look stays otherwise. */
   followLook?: boolean;
-  /** Colours the readers' code blocks; they draw plain without one. */
-  highlighter?: CodeHighlighter;
   children?: ReactNode;
 }
 
@@ -94,14 +90,12 @@ function Root({
   family,
   slot,
   screens,
-  highlighter,
   children,
 }: {
   build: (renderer: CliRenderer) => Built;
   family: EditingFamily;
   slot: AppSlot;
   screens?: ScreenSet;
-  highlighter?: CodeHighlighter | undefined;
   children?: ReactNode;
 }) {
   const renderer = useRenderer();
@@ -111,11 +105,9 @@ function Root({
       <AppSlotProvider slot={slot}>
         <CommandsProvider registry={registry} context={context}>
           <EditingKeysProvider family={family}>
-            <HighlighterProvider highlighter={highlighter}>
-              <SelectionClipboard />
-              {children}
-              <RootFrame {...(screens === undefined ? {} : { screens })} />
-            </HighlighterProvider>
+            <SelectionClipboard />
+            {children}
+            <RootFrame {...(screens === undefined ? {} : { screens })} />
           </EditingKeysProvider>
         </CommandsProvider>
       </AppSlotProvider>
@@ -198,7 +190,6 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       build={build}
       family={options.editingKeys ?? "mac"}
       slot={slot}
-      highlighter={options.highlighter}
       {...(options.screens === undefined ? {} : { screens: options.screens })}
     >
       {options.children}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  TOKENIZER_FILETYPES,
-  type TokenizerFiletype,
+  CODE_FILETYPES,
+  type CodeFiletype,
   type TokenSpan,
   tokenizeCode,
 } from "../../src/core/syntax-highlight.ts";
@@ -336,6 +336,107 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(code, spans, "?>")).toBe("syntaxKeyword");
   });
 
+  test("javascript, typescript and tsx: imports, types, template literals, regexes, decorators and JSX", () => {
+    const tsCode = [
+      'import { readFile } from "node:fs/promises";',
+      "// count lines",
+      "@sealed",
+      "export async function count(text: string): Promise<number> {",
+      "  const re = /\\d+/gi;",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: TS template literal sample
+      "  const msg = `n=${text.length + 42n}\\n`;",
+      "  return text.split('\\n').length;",
+      "}",
+    ].join("\n");
+    const tsSpans = tokenizeCode("typescript", tsCode);
+    assertValidSpans(tsCode, tsSpans);
+    expect(tokenOf(tsCode, tsSpans, "import")).toBe("syntaxKeyword");
+    expect(tokenOf(tsCode, tsSpans, '"node:fs/promises"')).toBe("syntaxString");
+    expect(tokenOf(tsCode, tsSpans, "// count lines")).toBe("syntaxComment");
+    expect(tokenOf(tsCode, tsSpans, "@sealed")).toBe("syntaxType");
+    expect(tokenOf(tsCode, tsSpans, "export")).toBe("syntaxKeyword");
+    expect(tokenOf(tsCode, tsSpans, "async")).toBe("syntaxKeyword");
+    expect(tokenOf(tsCode, tsSpans, "function")).toBe("syntaxKeyword");
+    expect(tokenOf(tsCode, tsSpans, "count", tsCode.indexOf("count("))).toBe("syntaxFunction");
+    expect(tokenOf(tsCode, tsSpans, "string")).toBe("syntaxType");
+    expect(tokenOf(tsCode, tsSpans, "Promise")).toBe("syntaxType");
+    expect(tokenOf(tsCode, tsSpans, "number")).toBe("syntaxType");
+    expect(tokenOf(tsCode, tsSpans, "/\\d+/gi")).toBe("syntaxString");
+    expect(tokenOf(tsCode, tsSpans, "42n")).toBe("syntaxNumber");
+    expect(tokenOf(tsCode, tsSpans, "split")).toBe("syntaxFunction");
+    expect(tokenOf(tsCode, tsSpans, "length")).toBe("syntaxProperty");
+
+    const jsSpans = tokenizeCode("javascript", "const ok = true && null;\n");
+    assertValidSpans("const ok = true && null;\n", jsSpans);
+    expect(tokenOf("const ok = true && null;\n", jsSpans, "const")).toBe("syntaxKeyword");
+    expect(tokenOf("const ok = true && null;\n", jsSpans, "true")).toBe("syntaxNumber");
+    expect(tokenOf("const ok = true && null;\n", jsSpans, "null")).toBe("syntaxNumber");
+
+    const tsxCode = 'const view = <Panel title="hi" count={42}><span /></Panel>;';
+    const tsxSpans = tokenizeCode("typescriptreact", tsxCode);
+    assertValidSpans(tsxCode, tsxSpans);
+    expect(tokenOf(tsxCode, tsxSpans, "Panel")).toBe("syntaxType");
+    expect(tokenOf(tsxCode, tsxSpans, "title")).toBe("syntaxProperty");
+    expect(tokenOf(tsxCode, tsxSpans, '"hi"')).toBe("syntaxString");
+    expect(tokenOf(tsxCode, tsxSpans, "count")).toBe("syntaxProperty");
+    expect(tokenOf(tsxCode, tsxSpans, "42")).toBe("syntaxNumber");
+    expect(tokenOf(tsxCode, tsxSpans, "span")).toBe("syntaxType");
+  });
+
+  test("zig: comments, builtins, types, multiline strings, keywords and numbers", () => {
+    const code = [
+      "// entry point",
+      'const std = @import("std");',
+      "pub fn add(a: u32, b: i64) void {",
+      "    const raw = \\\\multiline text",
+      "    return std.debug.print(raw, .{42});",
+      "}",
+    ].join("\n");
+    const spans = tokenizeCode("zig", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "// entry point")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "const")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "@import")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, '"std"')).toBe("syntaxString");
+    expect(tokenOf(code, spans, "pub")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "fn")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "add")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "u32")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "i64")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "void")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "\\\\multiline text")).toBe("syntaxString");
+    expect(tokenOf(code, spans, "debug")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "print")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "42")).toBe("syntaxNumber");
+  });
+
+  test("markdown: headings, quotes, lists, tasks, inline code, links, directives and nested fences", () => {
+    const code = [
+      "# Heading",
+      "",
+      "> quoted note",
+      "- [x] see [[Setup]] and [docs](https://example.com) with `code`",
+      "::: callout tone=tip",
+      "```python",
+      "def hi():",
+      "    return 1",
+      "```",
+      ":::",
+    ].join("\n");
+    const spans = tokenizeCode("markdown", code);
+    assertValidSpans(code, spans);
+    expect(tokenOf(code, spans, "# Heading")).toBe("syntaxHeading");
+    expect(tokenOf(code, spans, "> quoted note")).toBe("syntaxComment");
+    expect(tokenOf(code, spans, "[x]")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "[[Setup]]")).toBe("syntaxLink");
+    expect(tokenOf(code, spans, "https://example.com")).toBe("syntaxLink");
+    expect(tokenOf(code, spans, "`code`")).toBe("syntaxString");
+    expect(tokenOf(code, spans, "::: callout")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "python")).toBe("syntaxType");
+    expect(tokenOf(code, spans, "def")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "return")).toBe("syntaxKeyword");
+  });
+
   test("every tokenizer handles empty, unclosed, hostile-nesting and 50 KB inputs cleanly in linear time", () => {
     const hostileInputs = [
       "",
@@ -347,11 +448,13 @@ describe("built-in syntax tokenizers", () => {
       `${'f"'.repeat(120)}x${'}"'.repeat(120)}`,
       `${'$"'.repeat(120)}x${'}"'.repeat(120)}`,
       `${'"$('.repeat(120)}x${')"'.repeat(120)}`,
+      `${"`${".repeat(120)}x${"}`".repeat(120)}`,
       "<<<EOF\nunterminated heredoc",
       "cat <<EOF\nunterminated heredoc",
       "<style>body { color: #fff;",
+      "```python\ndef unclosed():\n    return 1",
     ];
-    for (const filetype of TOKENIZER_FILETYPES) {
+    for (const filetype of CODE_FILETYPES) {
       for (const sample of hostileInputs) {
         const spans = tokenizeCode(filetype, sample);
         assertValidSpans(sample, spans);
@@ -360,7 +463,7 @@ describe("built-in syntax tokenizers", () => {
 
     const largeLine = 'const x = "hello\\nworld"; // comment 12345\n';
     const large = largeLine.repeat(1_200); // ~50 KB
-    for (const filetype of TOKENIZER_FILETYPES as readonly TokenizerFiletype[]) {
+    for (const filetype of CODE_FILETYPES as readonly CodeFiletype[]) {
       const start = performance.now();
       const spans = tokenizeCode(filetype, large);
       const elapsed = performance.now() - start;

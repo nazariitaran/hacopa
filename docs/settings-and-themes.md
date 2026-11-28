@@ -59,8 +59,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
   markdown's headings and links. A theme from a published palette takes them from its syntax colours
   where it has them (Primer's `prettylights-syntax-*`), else from the palette's usual editor roles.
-  Every capture name of the bundled grammars reaches a token through `CAPTURE_TOKENS` in
-  `src/core/syntax.ts`, its own entry or its parent's; a new capture name or token goes there.
+  The built-in tokenizers in `src/core/syntax-highlight.ts` emit `syntax*` tokens directly.
 - The widget gallery's frame in every theme is snapshotted (`gallery-themes.test.tsx`); a change to
   the gallery or a theme changes it, and `bun test --update-snapshots` writes the new one, which a
   person reviews.

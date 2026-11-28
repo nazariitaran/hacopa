@@ -123,12 +123,11 @@ before handing the work over.
   read the app state when they run, never from a React closure. Stored content reaches the screen
   only through the widget kit. Nothing about the interface is written to disk, and nothing refreshes
   on its own: no polling, timer or file watcher.
-- Tree-sitter: the one client is `treeSitterClient()` in `src/tui/widgets/markdown/highlighter.ts`
-  (data path `treeSitterFolder()`, OpenTUI's worker named). Never call `getTreeSitterClient()`,
-  `addFiletypeParser()` or `addDefaultParsers()`, never ask for a filetype outside
-  `TREE_SITTER_FILETYPES`, and never draw `<code>`: without a client it makes OpenTUI's default one,
-  which writes to `~/.local/share/opentui`. Built-in tokenizers in `src/core/syntax-highlight.ts`
-  handle `TOKENIZER_FILETYPES` without touching Tree-sitter.
+- Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
+  `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
+  `web-tree-sitter`, never calls `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()`
+  or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a client it makes OpenTUI's
+  default Tree-sitter client, which writes to `~/.local/share/opentui`.
 - After an OpenTUI bump, run `bun test tests/opentui` and update `docs/opentui-notes.md`.
 
 ## Where to read more

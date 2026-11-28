@@ -613,6 +613,29 @@ const noTestOnlyPackage: Rule = {
   },
 };
 
+const TREE_SITTER_API =
+  /\b(?:TreeSitterClient|getTreeSitterClient|addFiletypeParser|addDefaultParsers|CodeRenderable)\b/;
+
+const noTreeSitter: Rule = {
+  name: "no Tree-sitter client",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (!/\.[jt]sx?$/.test(file.path)) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source.replace(/^#!.*/, ""));
+      if (!TREE_SITTER_API.test(code)) continue;
+      violations.push({
+        rule: this.name,
+        file: file.path,
+        message:
+          "uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/syntax-highlight.ts",
+      });
+    }
+    return violations;
+  },
+};
+
 const RULES: Rule[] = [
   layerTable,
   cliLoadsNoTui,
@@ -625,6 +648,7 @@ const RULES: Rule[] = [
   colourLiteralsInThemes,
   textOnlyInKit,
   noMarkdownElement,
+  noTreeSitter,
   noTestOnlyPackage,
 ];
 

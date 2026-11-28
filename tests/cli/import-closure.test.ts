@@ -40,9 +40,8 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
 const parserModules = (modules: string[]) =>
   modules.filter((path) => path.startsWith(PARSER) && !path.endsWith("/syntax.md"));
 
-/** OpenTUI, React, web-tree-sitter, and hacopa's highlighter must never load in the CLI. */
-const HIGHLIGHTING =
-  /\/node_modules\/(@opentui|react|web-tree-sitter)\/|\/src\/tui\/(highlighting\.ts|widgets\/markdown\/highlighter)/;
+/** OpenTUI, React, and hacopa's syntax tokenizers must never load in the CLI. */
+const HIGHLIGHTING = /\/node_modules\/(@opentui|react)\/|\/src\/core\/syntax-highlight\.ts$/;
 const highlightingModules = (modules: string[]) =>
   modules.filter((path) => HIGHLIGHTING.test(path));
 
@@ -204,11 +203,10 @@ describe("the CLI does not load the markdown parser", () => {
   });
 });
 
-// Each command above also loads neither the Tree-sitter client nor web-tree-sitter.
-describe("the Tree-sitter client and web-tree-sitter", () => {
-  test("the recorder sees OpenTUI, which holds the client, in a process that loads the TUI's highlighter", async () => {
-    const modules = await loadedModules([join(REPO, "src/tui/highlighting.ts")]);
-    expect(modules).toContain(join(REPO, "src/tui/widgets/markdown/highlighter.ts"));
-    expect(modules.some((path) => path.includes("/node_modules/@opentui/core/"))).toBe(true);
+// Each command above loads neither OpenTUI nor the syntax tokenizers.
+describe("the TUI's syntax tokenizers", () => {
+  test("the recorder sees syntax-highlight.ts in a process that loads the reader model", async () => {
+    const modules = await loadedModules([join(REPO, "src/tui/widgets/markdown/reader-model.ts")]);
+    expect(modules).toContain(join(REPO, "src/core/syntax-highlight.ts"));
   });
 });

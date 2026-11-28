@@ -54,13 +54,9 @@ bump, run `bun test tests/opentui` and update the notes.
   theme sets the text colour too: OpenTUI's default text is white on any background. Every `<text>`
   gets `fg`, and every box that draws a border gets `borderColor` and, with a title, `titleColor`.
   OpenTUI fills a box's blank cells with a white foreground, which a space never shows.
-- Tree-sitter: hacopa's client is the only one, made by `treeSitterClient()` in
-  `src/tui/widgets/markdown/highlighter.ts` with `treeSitterFolder()` as its data path and OpenTUI's
-  bundled worker named as `workerPath`. Nothing calls `getTreeSitterClient()`,
-  `addFiletypeParser()` or `addDefaultParsers()`. hacopa draws no `<code>`, which the architecture
-  test allows only inside the widget kit: one without the `treeSitterClient` prop makes OpenTUI's
-  default client, which writes to `~/.local/share/opentui`. The client is asked only for the bundled
-  grammars (`TREE_SITTER_FILETYPES`); `TOKENIZER_FILETYPES` are highlighted by built-in tokenizers
-  in `src/core/syntax-highlight.ts`. Tests give a client a temporary data path; every wait on its
-  worker has a timeout.
+- Tree-sitter: hacopa does not use Tree-sitter or install `web-tree-sitter`. Nothing calls
+  `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()` or `addDefaultParsers()`, and
+  hacopa draws no `<code>` (which would create OpenTUI's default Tree-sitter client and write to
+  `~/.local/share/opentui`). Code fence highlighting is pure TypeScript in
+  `src/core/syntax-highlight.ts`.
 

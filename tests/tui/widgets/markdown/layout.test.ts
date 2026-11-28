@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
-import { syntaxSpans } from "../../../../src/core/syntax.ts";
+import type { SyntaxSpan } from "../../../../src/core/syntax.ts";
 import { MOST_HIGHLIGHTED_CHARS } from "../../../../src/tui/widgets/markdown/layout.ts";
 import {
   type BlockViews,
@@ -473,12 +473,12 @@ describe("every line fits its width", () => {
 
 describe("code colours", () => {
   const SOURCE = "```ts\nconst a = 1; // one\n\tlet b;\n```";
-  const SPANS = syntaxSpans([
-    [0, 5, "keyword"],
-    [10, 11, "number"],
-    [13, 19, "comment"],
-    [24, 27, "keyword"],
-  ]);
+  const SPANS: readonly SyntaxSpan[] = [
+    { start: 0, end: 5, token: "syntaxKeyword" },
+    { start: 10, end: 11, token: "syntaxNumber" },
+    { start: 13, end: 19, token: "syntaxComment" },
+    { start: 24, end: 27, token: "syntaxKeyword" },
+  ];
 
   test("a fence in a highlighted language is asked for once, with its text, tabs made spaces", () => {
     const asked: [string, string][] = [];

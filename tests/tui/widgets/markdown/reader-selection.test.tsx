@@ -6,13 +6,10 @@ import { useSyncExternalStore } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../../src/core/comment.ts";
 import { createAnchor } from "../../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
-import { syntaxSpans } from "../../../../src/core/syntax.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { APP_COMMANDS } from "../../../../src/tui/commands/app-commands.ts";
 import { useCommandLayer } from "../../../../src/tui/commands/layers.tsx";
 import { rendererColours } from "../../../../src/tui/theme.tsx";
-import { createHighlighter } from "../../../../src/tui/widgets/markdown/highlighter.ts";
-import { HighlighterProvider } from "../../../../src/tui/widgets/markdown/highlighter-context.tsx";
 import { KitPageLineRenderable } from "../../../../src/tui/widgets/markdown/page-line.ts";
 import { Reader, type ReaderProps } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import {
@@ -229,34 +226,9 @@ describe("thread highlights", () => {
 
   test("preserves code syntax highlighting fg tokens under commentHighlight and commentActive", async () => {
     const body = "```ts\nconst x = 42;\n```";
-    const spans = syntaxSpans([
-      [0, 5, "keyword"],
-      [10, 12, "number"],
-    ]);
-    const highlighter = createHighlighter({
-      client: () => ({
-        highlightOnce: async () => ({
-          highlights: spans.map((s) => [
-            s.start,
-            s.end,
-            s.token === "syntaxKeyword" ? "keyword" : "number",
-          ]),
-        }),
-        destroy: async () => {},
-      }),
-    });
     const threads = [threadOn(1, body, "const x = 42")];
     const store = makePropStore({ threads, activeThreadId: null });
-    const setup = await mount(
-      inKit(
-        <HighlighterProvider highlighter={highlighter}>
-          <ControlledReader body={body} store={store} />
-        </HighlighterProvider>,
-      ),
-      SIZE,
-    );
-    await step(setup);
-    await Bun.sleep(10);
+    const setup = await mount(inKit(<ControlledReader body={body} store={store} />), SIZE);
     await step(setup);
 
     // Normal comment highlight preserves syntaxKeyword and syntaxNumber fg.

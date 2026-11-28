@@ -22,7 +22,6 @@ import { useScreenSize } from "../screen-size.ts";
 import { SectionTitle } from "../section-title.tsx";
 import { Line } from "../text.tsx";
 import { READER_LAYER, READER_SELECT_LAYER, READERS, type ReaderControl } from "./commands.ts";
-import { useHighlighter } from "./highlighter-context.tsx";
 import { KitPageLineRenderable } from "./page-line.ts";
 import {
   MAX_READER_WIDTH,
@@ -141,7 +140,6 @@ export function Reader(props: ReaderProps) {
   const { title, body, focused = false, active } = props;
   const colours = useColours();
   const icons = useIcons();
-  const highlighter = useHighlighter();
   const renderer = useRenderer();
   const { height: screenHeight } = useScreenSize();
   const target = useRef<KitBoxRenderable | null>(null);
@@ -181,7 +179,6 @@ export function Reader(props: ReaderProps) {
     focused,
     entry: props.entry,
     reading: body === undefined,
-    highlighter,
     threads: props.threads,
     activeThreadId: props.activeThreadId,
     revealThreadId: props.revealThreadId,
@@ -199,7 +196,6 @@ export function Reader(props: ReaderProps) {
     model.setBar(bar.current);
     return () => {
       model.setBar(null);
-      model.dispose();
       // The footer stops offering the reader's keys once it is gone.
       notifyAvailability();
     };

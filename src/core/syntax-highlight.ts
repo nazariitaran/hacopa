@@ -1,5 +1,5 @@
-// Built-in linear-time syntax tokenizers for fenced code blocks whose grammars are not bundled
-// in OpenTUI. Pure: no file, database, network or OpenTUI import.
+// Built-in linear-time syntax tokenizers for fenced code blocks.
+// Pure: no file, database, network or OpenTUI import.
 import type { ColourToken } from "./themes/tokens.ts";
 
 /** A stretch of text in one colour, `end` excluded; non-overlapping and in order. */
@@ -9,8 +9,13 @@ export interface TokenSpan {
   readonly token: ColourToken;
 }
 
-/** Built-in tokenizers implemented in core (never sent to OpenTUI's Tree-sitter client). */
-export const TOKENIZER_FILETYPES = [
+/** Every code fence language hacopa highlights, all handled by built-in tokenizers in core. */
+export const CODE_FILETYPES = [
+  "javascript",
+  "typescript",
+  "typescriptreact",
+  "zig",
+  "markdown",
   "sh",
   "python",
   "json",
@@ -22,10 +27,12 @@ export const TOKENIZER_FILETYPES = [
   "lua",
   "php",
 ] as const;
-export type TokenizerFiletype = (typeof TOKENIZER_FILETYPES)[number];
+export type CodeFiletype = (typeof CODE_FILETYPES)[number];
 
 /** Maximum nesting depth for interpolated expressions inside strings or shell substitutions. */
 const MAX_INTERP_DEPTH = 16;
+
+const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
 
 // ---------------------------------------------------------------------------------------------
 // Shared character predicates and span collector
@@ -2754,22 +2761,847 @@ function tokenizePhp(text: string): TokenSpan[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dispatch
+// 11. JavaScript, TypeScript & TSX
 
-const TOKENIZERS: { readonly [K in TokenizerFiletype]: (text: string) => TokenSpan[] } = {
-  sh: tokenizeSh,
-  python: tokenizePython,
-  json: tokenizeJson,
-  css: tokenizeCss,
-  html: (text) => tokenizeMarkup(text, true),
-  xml: (text) => tokenizeMarkup(text, false),
-  csharp: tokenizeCSharp,
-  java: tokenizeJava,
-  lua: tokenizeLua,
-  php: tokenizePhp,
+const JS_KEYWORDS = words(
+  "as async await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield",
+);
+
+const TS_KEYWORDS = words(
+  "abstract asserts declare enum implements infer interface is keyof module namespace override private protected public readonly satisfies type",
+);
+
+const TS_PRIMITIVE_TYPES = words(
+  "any bigint boolean never number object string symbol unknown void",
+);
+
+const JS_CONSTANTS = words("true false null undefined NaN Infinity");
+
+const JS_TYPE_DECL = words("class interface type enum extends implements new");
+
+const JS_REGEX_PRECEDING_KW = words(
+  "return case throw in instanceof typeof void delete new yield await else do of",
+);
+
+const isJsIdentStart = (c: number) => isIdentStart(c) || c === C_DOLLAR;
+const isJsIdentPart = (c: number) => isIdentPart(c) || c === C_DOLLAR;
+
+function scanJsTemplate(s: Scanner, ts: boolean, jsx: boolean, depth: number): void {
+  let segStart = s.i;
+  s.i++; // opening `
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_BTICK) {
+      s.i++;
+      break;
+    }
+    if (c === C_BSLASH && s.i + 1 < s.len) {
+      const escStart = s.i;
+      const escEnd = s.consumeEscape();
+      s.emit(segStart, escStart, "syntaxString");
+      s.emit(escStart, escEnd, "syntaxEscape");
+      segStart = escEnd;
+      continue;
+    }
+    if (c === C_DOLLAR && s.char(1) === C_LBRACE && depth < MAX_INTERP_DEPTH) {
+      s.emit(segStart, s.i, "syntaxString");
+      s.emit(s.i, s.i + 2, "syntaxOperator");
+      s.i += 2;
+      tokenizeJsTsInner(s, ts, jsx, true, depth + 1);
+      if (s.char() === C_RBRACE) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      segStart = s.i;
+      continue;
+    }
+    s.i++;
+  }
+  s.emit(segStart, s.i, "syntaxString");
+}
+
+function scanJsRegex(s: Scanner): boolean {
+  // Look ahead to verify a valid single-line regex literal before committing.
+  let k = s.i + 1;
+  let inClass = false;
+  while (k < s.len) {
+    const c = s.text.charCodeAt(k);
+    if (c === C_LF || c === C_CR) return false;
+    if (c === C_BSLASH) {
+      k += 2;
+      continue;
+    }
+    if (c === C_LBRACK) inClass = true;
+    else if (c === C_RBRACK) inClass = false;
+    else if (c === C_SLASH && !inClass) {
+      k++;
+      while (k < s.len && isAlpha(s.text.charCodeAt(k))) k++;
+      s.emit(s.i, k, "syntaxString");
+      s.i = k;
+      return true;
+    }
+    k++;
+  }
+  return false;
+}
+
+function scanJsxTag(s: Scanner, ts: boolean, depth: number): boolean {
+  // Fragment <> or </>
+  if (s.char(1) === C_GT) {
+    s.emit(s.i, s.i + 2, "syntaxPunctuation");
+    s.i += 2;
+    return true;
+  }
+  if (s.char(1) === C_SLASH && s.char(2) === C_GT) {
+    s.emit(s.i, s.i + 3, "syntaxPunctuation");
+    s.i += 3;
+    return true;
+  }
+  const closing = s.char(1) === C_SLASH;
+  const off = closing ? 2 : 1;
+  if (!isAlpha(s.char(off)) && s.char(off) !== C_UNDERSCORE) return false;
+  s.emit(s.i, s.i + off, "syntaxPunctuation");
+  s.i += off;
+  const nameStart = s.i;
+  while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_MINUS || s.char() === C_DOT)) {
+    s.i++;
+  }
+  s.emit(nameStart, s.i, "syntaxType");
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_GT) {
+      s.emit(s.i, s.i + 2, "syntaxPunctuation");
+      s.i += 2;
+      return true;
+    }
+    if (c === C_GT) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      return true;
+    }
+    if (c === C_LBRACE && depth < MAX_INTERP_DEPTH) {
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
+      tokenizeJsTsInner(s, ts, true, true, depth + 1);
+      if (s.char() === C_RBRACE) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      continue;
+    }
+    if (isAlpha(c) || c === C_UNDERSCORE) {
+      const aStart = s.i;
+      while (
+        s.i < s.len &&
+        (isIdentPart(s.char()) || s.char() === C_MINUS || s.char() === C_COLON)
+      ) {
+        s.i++;
+      }
+      s.emit(aStart, s.i, "syntaxProperty");
+      while (s.i < s.len && isSpace(s.char())) s.i++;
+      if (s.char() === C_EQ) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+        while (s.i < s.len && isSpace(s.char())) s.i++;
+        if (s.char() === C_DQUOTE || s.char() === C_SQUOTE) {
+          s.scanQuotedString(s.char());
+        } else if (s.char() === C_LBRACE && depth < MAX_INTERP_DEPTH) {
+          s.emit(s.i, s.i + 1, "syntaxOperator");
+          s.i++;
+          tokenizeJsTsInner(s, ts, true, true, depth + 1);
+          if (s.char() === C_RBRACE) {
+            s.emit(s.i, s.i + 1, "syntaxOperator");
+            s.i++;
+          }
+        }
+      }
+      continue;
+    }
+    break;
+  }
+  return true;
+}
+
+function tokenizeJsTsInner(
+  s: Scanner,
+  ts: boolean,
+  jsx: boolean,
+  stopAtRBrace: boolean,
+  depth: number,
+): void {
+  let expectFunc = false;
+  let expectType = false;
+  let afterDot = false;
+  let canRegex = true;
+  let afterJsx = false;
+  let braceDepth = 0;
+
+  // Shebang at byte 0
+  if (s.i === 0 && s.startsWith("#!")) s.skipLineComment();
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (stopAtRBrace) {
+      if (c === C_LBRACE) braceDepth++;
+      else if (c === C_RBRACE) {
+        if (braceDepth === 0) return;
+        braceDepth--;
+      }
+    }
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      s.skipBlockComment(2, "*/");
+      continue;
+    }
+    if (c === C_SLASH && canRegex && scanJsRegex(s)) {
+      canRegex = false;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      canRegex = false;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_BTICK) {
+      scanJsTemplate(s, ts, jsx, depth);
+      canRegex = false;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_AT && isJsIdentStart(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && (isJsIdentPart(s.char()) || s.char() === C_DOT)) s.i++;
+      s.emit(start, s.i, "syntaxType");
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (jsx && c === C_LT && (canRegex || afterJsx || s.char(1) === C_SLASH)) {
+      const next = s.char(1);
+      if (next === C_SLASH || next === C_GT || isAlpha(next)) {
+        if (scanJsxTag(s, ts, depth)) {
+          canRegex = false;
+          afterJsx = true;
+          expectFunc = false;
+          expectType = false;
+          afterDot = false;
+          continue;
+        }
+      }
+    }
+    afterJsx = false;
+    if (isDigit(c) || (c === C_DOT && isDigit(s.char(1)))) {
+      s.scanNumber("n");
+      canRegex = false;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (isJsIdentStart(c)) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isJsIdentPart(s.char())) s.i++;
+      const word = s.text.slice(start, s.i);
+      const next = s.peekNonSpace();
+      if (expectFunc) {
+        s.emit(start, s.i, "syntaxFunction");
+        canRegex = false;
+      } else if (expectType) {
+        s.emit(start, s.i, "syntaxType");
+        canRegex = false;
+      } else if (afterDot) {
+        s.emit(start, s.i, next === C_LPAREN ? "syntaxFunction" : "syntaxProperty");
+        canRegex = false;
+      } else if (JS_KEYWORDS.has(word) || (ts && TS_KEYWORDS.has(word))) {
+        s.emit(start, s.i, "syntaxKeyword");
+        expectFunc = word === "function";
+        expectType = JS_TYPE_DECL.has(word);
+        afterDot = false;
+        canRegex = JS_REGEX_PRECEDING_KW.has(word);
+        continue;
+      } else if (JS_CONSTANTS.has(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+        canRegex = false;
+      } else if (ts && TS_PRIMITIVE_TYPES.has(word)) {
+        s.emit(start, s.i, "syntaxType");
+        canRegex = false;
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+        canRegex = false;
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+        canRegex = false;
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+        canRegex = false;
+      } else {
+        canRegex = false;
+      }
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOT) {
+      if (s.char(1) === C_DOT && s.char(2) === C_DOT) {
+        s.emit(s.i, s.i + 3, "syntaxOperator");
+        s.i += 3;
+        canRegex = true;
+        afterDot = false;
+      } else {
+        s.emit(s.i, s.i + 1, "syntaxPunctuation");
+        s.i++;
+        afterDot = true;
+        canRegex = false;
+      }
+      expectFunc = false;
+      expectType = false;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_LBRACK ||
+      c === C_LBRACE ||
+      c === 44 /* , */ ||
+      c === C_SEMI ||
+      c === C_COLON
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      canRegex = true;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_RPAREN || c === C_RBRACK || c === C_RBRACE) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      canRegex = false;
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~?".includes(s.text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>+-*&|?:<".includes(s.text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      const op = s.text.slice(start, s.i);
+      canRegex = op !== "++" && op !== "--";
+      expectFunc = false;
+      expectType = false;
+      afterDot = false;
+      continue;
+    }
+    s.i++;
+    canRegex = false;
+    expectFunc = false;
+    expectType = false;
+    afterDot = false;
+  }
+}
+
+function tokenizeJsTs(text: string, ts: boolean, jsx: boolean): TokenSpan[] {
+  const s = new Scanner(text);
+  tokenizeJsTsInner(s, ts, jsx, false, 0);
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 12. Zig
+
+const ZIG_KEYWORDS = words(
+  "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while",
+);
+
+const ZIG_TYPES = words(
+  "void bool noreturn type anyerror anyopaque usize isize c_char c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_longdouble f16 f32 f64 f80 f128 comptime_int comptime_float",
+);
+
+const ZIG_CONSTANTS = words("true false null undefined");
+
+const isZigIntType = (word: string): boolean => {
+  if (word.length < 2) return false;
+  const first = word.charCodeAt(0);
+  if (first !== 105 /* i */ && first !== 117 /* u */) return false;
+  for (let k = 1; k < word.length; k++) {
+    if (!isDigit(word.charCodeAt(k))) return false;
+  }
+  return true;
 };
 
+function tokenizeZig(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let expectFunc = false;
+  let afterDot = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    // Multiline string literal: \\... to end of line
+    if (c === C_BSLASH && s.char(1) === C_BSLASH) {
+      const start = s.i;
+      while (s.i < s.len && s.char() !== C_LF) s.i++;
+      s.emit(start, s.i, "syntaxString");
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      s.scanQuotedString(c);
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    // Builtin call: @import, @as, @intCast, etc.
+    if (c === C_AT && isIdentStart(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && isIdentPart(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxFunction");
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    if (isDigit(c)) {
+      s.scanNumber();
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      const next = s.peekNonSpace();
+      if (expectFunc) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (ZIG_KEYWORDS.has(word)) {
+        s.emit(start, s.i, "syntaxKeyword");
+        expectFunc = word === "fn";
+        afterDot = false;
+        continue;
+      } else if (ZIG_CONSTANTS.has(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (ZIG_TYPES.has(word) || isZigIntType(word)) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (afterDot) {
+        s.emit(start, s.i, "syntaxProperty");
+      } else if (isPascal(word)) {
+        s.emit(start, s.i, "syntaxType");
+      }
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    if (c === C_DOT) {
+      if (s.char(1) === C_DOT) {
+        const len = s.char(2) === C_DOT ? 3 : 2;
+        s.emit(s.i, s.i + len, "syntaxOperator");
+        s.i += len;
+        afterDot = false;
+      } else {
+        s.emit(s.i, s.i + 1, "syntaxPunctuation");
+        s.i++;
+        afterDot = true;
+      }
+      expectFunc = false;
+      continue;
+    }
+    if (
+      c === C_LPAREN ||
+      c === C_RPAREN ||
+      c === C_LBRACK ||
+      c === C_RBRACK ||
+      c === C_LBRACE ||
+      c === C_RBRACE ||
+      c === C_SEMI ||
+      c === 44 /* , */ ||
+      c === C_COLON
+    ) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    if ("+-*/%=!<>&|^~?".includes(text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>+-*%&|<".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      expectFunc = false;
+      afterDot = false;
+      continue;
+    }
+    s.i++;
+    expectFunc = false;
+    afterDot = false;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// 13. Markdown
+
+const MD_NESTED_LANGS: Readonly<Record<string, CodeFiletype>> = {
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  javascript: "javascript",
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  typescript: "typescript",
+  tsx: "typescriptreact",
+  zig: "zig",
+  sh: "sh",
+  bash: "sh",
+  zsh: "sh",
+  shell: "sh",
+  python: "python",
+  py: "python",
+  json: "json",
+  jsonc: "json",
+  css: "css",
+  html: "html",
+  htm: "html",
+  xml: "xml",
+  svg: "xml",
+  "c#": "csharp",
+  cs: "csharp",
+  csharp: "csharp",
+  java: "java",
+  lua: "lua",
+  php: "php",
+};
+
+function tokenizeMarkdownInline(s: Scanner, lineStart: number, lineEnd: number): void {
+  let k = lineStart;
+  while (k < lineEnd) {
+    const c = s.text.charCodeAt(k);
+    if (c === C_BSLASH && k + 1 < lineEnd) {
+      s.emit(k, k + 2, "syntaxEscape");
+      k += 2;
+      continue;
+    }
+    // Inline code `...`
+    if (c === C_BTICK) {
+      const start = k;
+      let ticks = 0;
+      while (k < lineEnd && s.text.charCodeAt(k) === C_BTICK) {
+        ticks++;
+        k++;
+      }
+      const close = "`".repeat(ticks);
+      const end = s.text.indexOf(close, k);
+      if (end >= 0 && end + ticks <= lineEnd) {
+        k = end + ticks;
+        s.emit(start, k, "syntaxString");
+      } else {
+        s.emit(start, start + ticks, "syntaxPunctuation");
+      }
+      continue;
+    }
+    // Wiki link [[...]]
+    if (c === C_LBRACK && s.text.charCodeAt(k + 1) === C_LBRACK) {
+      const end = s.text.indexOf("]]", k + 2);
+      if (end >= 0 && end + 2 <= lineEnd) {
+        s.emit(k, end + 2, "syntaxLink");
+        k = end + 2;
+        continue;
+      }
+    }
+    // Standard markdown link [text](url)
+    if (c === C_LBRACK) {
+      const closeBrack = s.text.indexOf("]", k + 1);
+      if (
+        closeBrack >= 0 &&
+        closeBrack < lineEnd &&
+        s.text.charCodeAt(closeBrack + 1) === C_LPAREN
+      ) {
+        const closeParen = s.text.indexOf(")", closeBrack + 2);
+        if (closeParen >= 0 && closeParen < lineEnd) {
+          s.emit(k, closeBrack + 1, "syntaxLink");
+          s.emit(closeBrack + 1, closeBrack + 2, "syntaxPunctuation");
+          s.emit(closeBrack + 2, closeParen, "syntaxLink");
+          s.emit(closeParen, closeParen + 1, "syntaxPunctuation");
+          k = closeParen + 1;
+          continue;
+        }
+      }
+    }
+    // Autolink <https://...>
+    if (
+      c === C_LT &&
+      (s.text.startsWith("http://", k + 1) || s.text.startsWith("https://", k + 1))
+    ) {
+      const end = s.text.indexOf(">", k + 1);
+      if (end >= 0 && end < lineEnd) {
+        s.emit(k, end + 1, "syntaxLink");
+        k = end + 1;
+        continue;
+      }
+    }
+    // Bare URL https://... or http://...
+    if (
+      (s.text.startsWith("https://", k) || s.text.startsWith("http://", k)) &&
+      (k === lineStart || isSpace(s.text.charCodeAt(k - 1)))
+    ) {
+      const start = k;
+      while (k < lineEnd && !isWhitespace(s.text.charCodeAt(k))) k++;
+      s.emit(start, k, "syntaxLink");
+      continue;
+    }
+    // Emphasis / strong / strike markers: **, __, ~~, *, _
+    if (c === C_STAR || c === 126 /* ~ */) {
+      const start = k;
+      while (k < lineEnd && s.text.charCodeAt(k) === c) k++;
+      s.emit(start, k, "syntaxPunctuation");
+      continue;
+    }
+    k++;
+  }
+}
+
+function tokenizeMarkdown(text: string, depth = 0): TokenSpan[] {
+  const s = new Scanner(text);
+  let fenceChar = 0;
+  let fenceLen = 0;
+  let fenceLang: CodeFiletype | undefined;
+  let fenceBodyStart = -1;
+
+  while (s.i < s.len) {
+    const lineStart = s.i;
+    let lineEnd = text.indexOf("\n", lineStart);
+    if (lineEnd < 0) lineEnd = s.len;
+    const nextLine = lineEnd < s.len ? lineEnd + 1 : lineEnd;
+
+    let lead = lineStart;
+    while (lead < lineEnd && lead - lineStart < 3 && text.charCodeAt(lead) === C_SPACE) lead++;
+
+    // Inside a fenced code block
+    if (fenceChar !== 0) {
+      let fEnd = lead;
+      while (fEnd < lineEnd && text.charCodeAt(fEnd) === fenceChar) fEnd++;
+      if (fEnd - lead >= fenceLen && text.slice(fEnd, lineEnd).trim().length === 0) {
+        if (fenceBodyStart >= 0 && lineStart > fenceBodyStart) {
+          if (fenceLang !== undefined && depth < 1) {
+            for (const span of tokenizeCodeInner(
+              fenceLang,
+              text.slice(fenceBodyStart, lineStart),
+              depth + 1,
+            )) {
+              s.emit(fenceBodyStart + span.start, fenceBodyStart + span.end, span.token);
+            }
+          } else {
+            s.emit(fenceBodyStart, lineStart, "syntaxString");
+          }
+        }
+        s.emit(lead, fEnd, "syntaxPunctuation");
+        fenceChar = 0;
+        fenceLen = 0;
+        fenceLang = undefined;
+        fenceBodyStart = -1;
+      }
+      s.i = nextLine;
+      continue;
+    }
+
+    const first = text.charCodeAt(lead);
+
+    // Fenced code opening: ``` or ~~~
+    if (first === C_BTICK || first === 126 /* ~ */) {
+      let fEnd = lead;
+      while (fEnd < lineEnd && text.charCodeAt(fEnd) === first) fEnd++;
+      if (fEnd - lead >= 3) {
+        s.emit(lead, fEnd, "syntaxPunctuation");
+        const info = text.slice(fEnd, lineEnd).trim();
+        const langWord = info.split(/\s+/)[0] ?? "";
+        if (langWord.length > 0) {
+          const langStart = text.indexOf(langWord, fEnd);
+          if (langStart >= 0 && langStart + langWord.length <= lineEnd) {
+            s.emit(langStart, langStart + langWord.length, "syntaxType");
+          }
+        }
+        fenceChar = first;
+        fenceLen = fEnd - lead;
+        const lower = langWord.toLowerCase();
+        fenceLang = Object.hasOwn(MD_NESTED_LANGS, lower) ? MD_NESTED_LANGS[lower] : undefined;
+        fenceBodyStart = nextLine;
+        s.i = nextLine;
+        continue;
+      }
+    }
+
+    // ATX heading: # .. ######
+    if (first === C_HASH) {
+      let hEnd = lead;
+      while (hEnd < lineEnd && text.charCodeAt(hEnd) === C_HASH && hEnd - lead < 6) hEnd++;
+      if (hEnd === lineEnd || isSpace(text.charCodeAt(hEnd))) {
+        s.emit(lead, lineEnd, "syntaxHeading");
+        s.i = nextLine;
+        continue;
+      }
+    }
+
+    // Block quote: >
+    if (first === C_GT) {
+      s.emit(lead, lineEnd, "syntaxComment");
+      s.i = nextLine;
+      continue;
+    }
+
+    // Hacopa directives: ::: or ::
+    if (first === C_COLON && text.charCodeAt(lead + 1) === C_COLON) {
+      let dEnd = lead + 2;
+      if (text.charCodeAt(dEnd) === C_COLON) dEnd++;
+      while (dEnd < lineEnd && isSpace(text.charCodeAt(dEnd))) dEnd++;
+      while (
+        dEnd < lineEnd &&
+        (isIdentPart(text.charCodeAt(dEnd)) || text.charCodeAt(dEnd) === C_MINUS)
+      ) {
+        dEnd++;
+      }
+      s.emit(lead, dEnd, "syntaxKeyword");
+      s.i = nextLine;
+      continue;
+    }
+
+    // Thematic break: --- / *** / ___
+    const trimmed = text.slice(lead, lineEnd).trim();
+    if (
+      trimmed.length >= 3 &&
+      (trimmed.replace(/[- \t]/g, "") === "" ||
+        trimmed.replace(/[* \t]/g, "") === "" ||
+        trimmed.replace(/[_ \t]/g, "") === "")
+    ) {
+      s.emit(lead, lineEnd, "syntaxPunctuation");
+      s.i = nextLine;
+      continue;
+    }
+
+    // Bullet / ordered list marker (+ optional GFM task box)
+    let inlineStart = lead;
+    let markerPos = lineStart;
+    while (markerPos < lineEnd && isSpace(text.charCodeAt(markerPos))) markerPos++;
+    const mc = text.charCodeAt(markerPos);
+    if (
+      (mc === C_MINUS || mc === C_STAR || mc === C_PLUS) &&
+      isSpace(text.charCodeAt(markerPos + 1))
+    ) {
+      s.emit(markerPos, markerPos + 1, "syntaxKeyword");
+      inlineStart = markerPos + 2;
+      if (
+        text.charCodeAt(inlineStart) === C_LBRACK &&
+        (text.charCodeAt(inlineStart + 1) === C_SPACE ||
+          text.charCodeAt(inlineStart + 1) === 120 /* x */ ||
+          text.charCodeAt(inlineStart + 1) === 88) /* X */ &&
+        text.charCodeAt(inlineStart + 2) === C_RBRACK
+      ) {
+        s.emit(inlineStart, inlineStart + 3, "syntaxKeyword");
+        inlineStart += 3;
+      }
+    } else if (isDigit(mc)) {
+      let numEnd = markerPos;
+      while (numEnd < lineEnd && isDigit(text.charCodeAt(numEnd))) numEnd++;
+      if (
+        (text.charCodeAt(numEnd) === C_DOT || text.charCodeAt(numEnd) === C_RPAREN) &&
+        isSpace(text.charCodeAt(numEnd + 1))
+      ) {
+        s.emit(markerPos, numEnd + 1, "syntaxKeyword");
+        inlineStart = numEnd + 2;
+      }
+    }
+
+    tokenizeMarkdownInline(s, inlineStart, lineEnd);
+    s.i = nextLine;
+  }
+
+  // Unclosed fence at EOF
+  if (fenceChar !== 0 && fenceBodyStart >= 0 && fenceBodyStart < s.len) {
+    if (fenceLang !== undefined && depth < 1) {
+      for (const span of tokenizeCodeInner(fenceLang, text.slice(fenceBodyStart), depth + 1)) {
+        s.emit(fenceBodyStart + span.start, fenceBodyStart + span.end, span.token);
+      }
+    } else {
+      s.emit(fenceBodyStart, s.len, "syntaxString");
+    }
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dispatch
+
+function tokenizeCodeInner(filetype: CodeFiletype, text: string, depth: number): TokenSpan[] {
+  switch (filetype) {
+    case "javascript":
+      return tokenizeJsTs(text, false, true);
+    case "typescript":
+      return tokenizeJsTs(text, true, false);
+    case "typescriptreact":
+      return tokenizeJsTs(text, true, true);
+    case "zig":
+      return tokenizeZig(text);
+    case "markdown":
+      return tokenizeMarkdown(text, depth);
+    case "sh":
+      return tokenizeSh(text);
+    case "python":
+      return tokenizePython(text);
+    case "json":
+      return tokenizeJson(text);
+    case "css":
+      return tokenizeCss(text);
+    case "html":
+      return tokenizeMarkup(text, true);
+    case "xml":
+      return tokenizeMarkup(text, false);
+    case "csharp":
+      return tokenizeCSharp(text);
+    case "java":
+      return tokenizeJava(text);
+    case "lua":
+      return tokenizeLua(text);
+    case "php":
+      return tokenizePhp(text);
+  }
+}
+
 /** Tokenizes a code block in one of the built-in languages into ordered, non-overlapping spans. */
-export function tokenizeCode(filetype: TokenizerFiletype, text: string): TokenSpan[] {
-  return TOKENIZERS[filetype](text);
+export function tokenizeCode(filetype: CodeFiletype, text: string): TokenSpan[] {
+  return tokenizeCodeInner(filetype, text, 0);
 }
