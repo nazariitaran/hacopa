@@ -7,7 +7,7 @@ import { type Mounted, mountPerTest, step } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles } from "../state/helpers.ts";
 import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
-import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
+import { cellColours, columnOf, lines, rowOf, thumbOf } from "../widgets/helpers.tsx";
 import { docsProject, mountDocs, pageNamed, selectedDoc } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -47,6 +47,15 @@ const views = BLOCK_VIEWS as { [name: string]: BlockView | undefined } & BlockVi
 const progress = views.progress;
 
 describe("the reader on the Docs page", () => {
+  test("a long page's thumb is its share of the track, though the page arrives after the reader", async () => {
+    const loaded = await docsProject({ pages: [{ name: "Long", body: LONG }] });
+    const { setup } = await mountDocs(mount, loaded);
+    await until(setup, () => setup.captureCharFrame().includes("Item 1"));
+    const { drawn, share } = thumbOf(setup);
+    expect(share).toBeGreaterThan(5);
+    expect(Math.abs(drawn - share)).toBeLessThanOrEqual(1);
+  });
+
   afterEach(() => {
     if (progress === undefined) delete views.progress;
     else views.progress = progress;

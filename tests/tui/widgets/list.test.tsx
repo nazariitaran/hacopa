@@ -6,7 +6,7 @@ import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { DARK_LOOK, mountPerTest, step } from "../render.ts";
-import { cellColours, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { cellColours, inKit, lines, lineWith, rowOf, thumbOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -169,4 +169,22 @@ describe("a list", () => {
     const { setup } = await mountList({ items: [], empty: "No tickets" });
     expect(lines(setup.captureCharFrame())[0]).toBe("  No tickets");
   });
+});
+
+let fill: () => void = () => {};
+
+function Filled() {
+  const [items, setItems] = useState<readonly string[]>([]);
+  fill = () => setItems(ITEMS);
+  return <ListUnderTest seen={{ cursor: undefined, focusRequests: 0 }} items={items} />;
+}
+
+test("rows that arrive after the list has its height give the thumb their share", async () => {
+  const setup = await mount(inKit(<Filled />), { height: 12, ...rendererColours(DARK_LOOK) });
+  await step(setup);
+  await step(setup, () => fill());
+  await step(setup);
+  const { drawn, share } = thumbOf(setup);
+  expect(share).toBeGreaterThan(1.5);
+  expect(Math.abs(drawn - share)).toBeLessThanOrEqual(1);
 });

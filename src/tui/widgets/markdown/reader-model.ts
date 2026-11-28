@@ -21,6 +21,7 @@ import { type ParsedPage, type Segment, segmentsOf } from "../../../core/markdow
 import type { CodeFiletype, SyntaxSpan } from "../../../core/syntax.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
+import { type ScrollBarSlot, sizeScrollBar } from "../scroll-bar.ts";
 import type { CaretDirection } from "./commands.ts";
 import type { CodeHighlighter, CodeRequest } from "./highlighter.ts";
 import {
@@ -118,13 +119,6 @@ export interface ReaderInput {
   readonly onComment?: ((anchors: readonly PageThreadAnchor[]) => void) | undefined;
   /** Called to show a notice, such as pressing `c` on whitespace in keyboard select mode. */
   readonly onNotice?: ((message: string) => void) | undefined;
-}
-
-/** The scrollbar's part the model sets. */
-export interface ScrollBarSlot {
-  scrollSize: number;
-  viewportSize: number;
-  scrollPosition: number;
 }
 
 interface SelectState {
@@ -1064,8 +1058,7 @@ export class ReaderModel {
   private updateBar(): void {
     const bar = this.bar;
     if (bar === null) return;
-    bar.scrollSize = this.layout()?.lines.length ?? 0;
-    bar.viewportSize = Math.max(1, this.height);
+    sizeScrollBar(bar, this.layout()?.lines.length ?? 0, Math.max(1, this.height));
     bar.scrollPosition = this.top;
   }
 

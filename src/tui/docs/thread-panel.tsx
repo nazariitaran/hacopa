@@ -22,6 +22,7 @@ import type { PageLine, ReaderData } from "../widgets/markdown/runs.ts";
 import "../widgets/renderables.ts";
 import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { ScrollBar, wheelRows } from "../widgets/rows.tsx";
+import { sizeScrollBar } from "../widgets/scroll-bar.ts";
 import { Line } from "../widgets/text.tsx";
 import { TextArea } from "../widgets/text-field.tsx";
 
@@ -224,7 +225,9 @@ export function ThreadPanel(props: ThreadPanelProps) {
 
   const onSize = useCallback(
     function (this: BoxRenderable) {
-      if (bar.current !== null) bar.current.viewportSize = Math.max(1, this.height);
+      if (bar.current !== null) {
+        sizeScrollBar(bar.current, bar.current.scrollSize, Math.max(1, this.height));
+      }
       if (this.height > 0) viewportHeightRef.current = this.height;
       const { top: shown, totalRows: total, effectiveWidth: prevWidth } = latest.current;
       if (this.width > 0 && this.width !== prevWidth) setViewportWidth(this.width);

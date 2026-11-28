@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { type CapturedFrame, rgbToHex } from "@opentui/core";
+import { type CapturedFrame, type Renderable, rgbToHex, ScrollBarRenderable } from "@opentui/core";
 import type { ReactNode } from "react";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
 import { footerHints } from "../../../src/tui/commands/footer.tsx";
@@ -102,4 +102,23 @@ export async function focusConfirm(setup: Mounted, cancelLabel = "Cancel"): Prom
 /** The footer's hints, top layer first, each as its key and title. */
 export function hintsOf(keymap: AppKeymap): string[] {
   return footerHints(keymap).map(({ key, title }) => `${key} ${title}`);
+}
+
+/**
+ * The one scrollbar on screen: the cells of its thumb as drawn, and what its share of the track
+ * would be.
+ */
+export function thumbOf(setup: Mounted): { drawn: number; share: number } {
+  const found: ScrollBarRenderable[] = [];
+  const walk = (node: Renderable) => {
+    if (node instanceof ScrollBarRenderable && node.visible) found.push(node);
+    for (const child of node.getChildren() as Renderable[]) walk(child);
+  };
+  walk(setup.renderer.root);
+  const [bar, ...rest] = found;
+  if (bar === undefined || rest.length > 0) throw new Error(`${found.length} scrollbars show`);
+  const drawn = lines(setup.captureCharFrame())
+    .slice(bar.y, bar.y + bar.height)
+    .filter((line) => /[█▀▄]/.test(charAt(line, bar.x))).length;
+  return { drawn, share: (bar.height * bar.viewportSize) / bar.scrollSize };
 }

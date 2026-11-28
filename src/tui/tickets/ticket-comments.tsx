@@ -18,6 +18,7 @@ import "../widgets/renderables.ts";
 import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { nextIndex, ScrollBar, wheelRows } from "../widgets/rows.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
+import { sizeScrollBar } from "../widgets/scroll-bar.ts";
 import { SectionTitle } from "../widgets/section-title.tsx";
 import { Line } from "../widgets/text.tsx";
 import { TextArea } from "../widgets/text-field.tsx";
@@ -257,7 +258,9 @@ export function TicketComments(props: TicketCommentsProps) {
 
   const onSize = useCallback(
     function (this: BoxRenderable) {
-      if (bar.current !== null) bar.current.viewportSize = Math.max(1, this.height);
+      if (bar.current !== null) {
+        sizeScrollBar(bar.current, bar.current.scrollSize, Math.max(1, this.height));
+      }
       if (this.height > 0) {
         viewportHeightRef.current = this.height;
         setViewportHeight(this.height);

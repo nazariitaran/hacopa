@@ -17,6 +17,7 @@ import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./comm
 import { given } from "./given.ts";
 import type { KitBoxRenderable } from "./renderables.ts";
 import { useScreenSize } from "./screen-size.ts";
+import { sizeScrollBar } from "./scroll-bar.ts";
 import { Line } from "./text.tsx";
 
 export type RowKey = string | number;
@@ -133,7 +134,7 @@ export function ScrollBar(props: {
     if (bar.current === null) return;
     guard.current = true;
     try {
-      bar.current.scrollSize = size;
+      sizeScrollBar(bar.current, size, bar.current.viewportSize);
       bar.current.scrollPosition = position;
     } finally {
       guard.current = false;
@@ -294,7 +295,7 @@ export function RowsView(props: RowsViewProps) {
     if (bar.current !== null) {
       syncingBar.current = true;
       try {
-        bar.current.viewportSize = height;
+        sizeScrollBar(bar.current, bar.current.scrollSize, height);
       } finally {
         syncingBar.current = false;
       }

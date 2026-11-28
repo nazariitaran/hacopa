@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  ScrollBarRenderable,
   type ScrollBoxRenderable,
   type SelectRenderable,
   type TabSelectRenderable,
@@ -189,4 +190,31 @@ test("a textarea draws control characters in caret notation and keeps them in it
   expect(line).toStartWith("a^[]52;c;aGk=^Gb^@c");
   expect(line).not.toContain("\u001b");
   expect((textarea as TextareaRenderable | null)?.plainText).toBe(value);
+});
+
+test("a scrollbar given its view before its content keeps the thumb at its smallest", async () => {
+  const setup = await mount(<box />, { width: 3, height: 20 });
+  const bar = new ScrollBarRenderable(setup.renderer, {
+    orientation: "vertical",
+    width: 1,
+    height: 20,
+    showArrows: false,
+  });
+  setup.renderer.root.add(bar);
+  const thumbRows = async () => {
+    await setup.renderOnce();
+    return setup
+      .captureCharFrame()
+      .split("\n")
+      .filter((line) => /[█▀▄]/.test(line)).length;
+  };
+  bar.viewportSize = 20;
+  bar.scrollSize = 40;
+  expect(await thumbRows()).toBeLessThan(4);
+  // The same view again is ignored; another one and back sizes the thumb.
+  bar.viewportSize = 20;
+  expect(await thumbRows()).toBeLessThan(4);
+  bar.viewportSize = 0;
+  bar.viewportSize = 20;
+  expect(await thumbRows()).toBe(10);
 });
