@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { reanchorThreads } from "../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { benchPage } from "../../fixtures/markdown/bench-page.ts";
 
@@ -27,6 +28,28 @@ describe("speed", () => {
     if (ms >= 40) ms = Math.min(ms, measure());
     console.log(`1 MB bench page: median ${ms.toFixed(1)} ms over 31 runs`);
     expect(ms).toBeLessThan(40);
+  });
+
+  test("200 anchors with lost hints re-anchor on the 1 MB bench page at a median under 35 ms", () => {
+    const segments = segmentsOf(parsePage(benchPage(1_000_000)));
+    const lost = (quote: string, detached: boolean) => ({
+      segmentKey: "lost",
+      start: 0,
+      end: quote.length,
+      quote,
+      prefix: "",
+      suffix: "",
+      detached,
+    });
+    const threads = Array.from({ length: 200 }, (_, i) => ({
+      id: i + 1,
+      anchors: [i % 2 === 0 ? lost("the", false) : lost(`absent ${i} zq`, true)],
+    }));
+    const measure = () => median(() => reanchorThreads(segments, threads), 7, 2);
+    let ms = measure();
+    if (ms >= 35) ms = Math.min(ms, measure());
+    console.log(`200 lost anchors on 1 MB: median ${ms.toFixed(1)} ms over 7 runs`);
+    expect(ms).toBeLessThan(35);
   });
 
   // Each shape at a size and at four times that size: linear work takes about 4 times as long,

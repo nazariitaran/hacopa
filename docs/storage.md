@@ -180,13 +180,15 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   ticket is deleted.
 - `author` is nullable; an empty string is stored as NULL. `listPageThreads` orders by `created ASC,
   id ASC`, and `listTicketComments` orders by `id ASC`.
-- `writePageBody` in `src/service/pages.ts` passes a sentinel-throwing callback on its first attempt
-  so `writePageBody` commits in one transaction with zero extra reads when the page has no threads
-  (never loading `src/core/markdown/`). When threads exist under the write lock, the sentinel rolls
-  back cleanly, `src/core/markdown/` is lazily imported, and the write retries with `reanchorThreads`
-  inside the same `writeTransaction` as the body update: a conflict leaves both body and anchors
-  unchanged (without loading the parser), unchanged threads are not rewritten, and
-  `page_thread.updated` is not touched by re-anchoring.
+- `writePageBody` in `src/service/pages.ts` passes a callback that throws on its first attempt, so
+  a page with no threads is written in one transaction with no extra reads and `src/core/markdown/`
+  is never loaded. The store checks the etag and re-anchors before it writes the body: a conflict
+  fails before the callback runs, and the throw, carrying the threads read, ends the transaction
+  before any write. The service then parses the body and re-anchors those threads outside the write
+  lock (`reanchorAhead`) and writes again. Under the lock the store reads the threads afresh; the
+  anchors worked out ahead are stored only for the same threads with the same anchors, and
+  otherwise the threads read are re-anchored in that transaction. Unchanged threads are not
+  rewritten, and `page_thread.updated` is not touched by re-anchoring.
 
 ## Schema version
 

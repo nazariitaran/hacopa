@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isProjectId } from "../../src/core/ids.ts";
 import { createAnchor } from "../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../src/core/markdown/segments.ts";
 import {
@@ -19,10 +20,13 @@ import {
   replyToPageThread,
   resolvePageThread,
 } from "../../src/service/comments.ts";
+import { handleFor, type ProjectHandle } from "../../src/service/handle.ts";
 import { createPage, getPage, writePageBody } from "../../src/service/pages.ts";
 import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
-import { rejectionOf } from "../store/contract/helpers.ts";
+import { createProjectDatabase } from "../../src/store/sqlite/sqlite-store.ts";
+import type { Store } from "../../src/store/store.ts";
+import { newProject, rejectionOf } from "../store/contract/helpers.ts";
 import { withProject } from "./project.ts";
 
 const REPO = join(import.meta.dir, "../..");
@@ -180,6 +184,91 @@ describe("the comment service", () => {
         db.close();
       }
     });
+  });
+
+  test("writePageBody re-anchors what it reads under the lock when threads changed since it re-anchored", async () => {
+    const before = "Lead words.\n\nOne target here.\n\nTwo marker there.\n";
+    const after = "New top.\n\nLead words.\n\nOne target here.\n\nTwo marker there.\n";
+    const moved = (quote: string) => anchorFor(after, quote === "target" ? 2 : 3, quote);
+
+    // Runs `between` on the real store just before the service's second write reaches it.
+    async function interleaved(
+      between: (store: Store, pageId: number) => Promise<unknown>,
+      check: (project: ProjectHandle, pageId: number, etag: string) => Promise<void>,
+    ) {
+      const record = newProject();
+      if (!isProjectId(record.id)) throw new Error("a new project id is malformed");
+      const store = await createProjectDatabase(record);
+      let writes = 0;
+      let pageId = 0;
+      const wrapped = new Proxy(store, {
+        get(target, prop) {
+          const value = Reflect.get(target, prop);
+          if (prop !== "writePageBody") {
+            return typeof value === "function" ? value.bind(target) : value;
+          }
+          return async (...args: Parameters<Store["writePageBody"]>) => {
+            writes++;
+            if (writes === 2) await between(target, pageId);
+            return target.writePageBody(...args);
+          };
+        },
+      });
+      const project = handleFor(record.id, record.name, wrapped);
+      try {
+        const page = await createPage(project, { name: "Doc", body: before });
+        pageId = page.id;
+        await createPageThread(project, page.id, [anchorFor(before, 1, "target")], "First");
+        await check(project, page.id, page.etag);
+        expect(writes).toBe(2);
+      } finally {
+        await project.close();
+      }
+    }
+
+    // A thread added in between is re-anchored too.
+    await interleaved(
+      (store, pageId) =>
+        store.createPageThread(pageId, [anchorFor(before, 2, "marker")], "Late", null, Date.now()),
+      async (project, pageId, etag) => {
+        await writePageBody(project, pageId, after, etag);
+        const threads = await listPageThreads(project, { page: pageId });
+        expect(threads.map((t) => t.anchors)).toEqual([[moved("target")], [moved("marker")]]);
+      },
+    );
+
+    // Without an etag, a write in between that moved an anchor: the move is what gets re-anchored.
+    await interleaved(
+      (store, pageId) =>
+        store.writePageBody(pageId, before, 1, undefined, (threads) => ({
+          threads: threads.map((t) => ({ ...t, anchors: [anchorFor(before, 2, "marker")] })),
+          changed: true,
+        })),
+      async (project, pageId) => {
+        await writePageBody(project, pageId, after);
+        expect((await getPageThread(project, 1)).anchors).toEqual([moved("marker")]);
+      },
+    );
+
+    // A thread deleted in between is not written back.
+    await interleaved(
+      (store) => store.deletePageThread(1),
+      async (project, pageId, etag) => {
+        await writePageBody(project, pageId, after, etag);
+        expect(await listPageThreads(project, { page: pageId })).toEqual([]);
+      },
+    );
+
+    // A body written in between moves the etag on: the write fails and changes nothing.
+    await interleaved(
+      (store, pageId) => store.writePageBody(pageId, `${before}More.\n`, 1),
+      async (project, pageId, etag) => {
+        const conflict = await rejectionOf(writePageBody(project, pageId, after, etag));
+        expect(conflict.code).toBe("conflict");
+        expect((await getPage(project, pageId)).body).toBe(`${before}More.\n`);
+        expect((await getPageThread(project, 1)).anchors).toEqual([anchorFor(before, 1, "target")]);
+      },
+    );
   });
 
   test("writePageBody lazily loads src/core/markdown/ only when threads exist and etag matches", async () => {

@@ -153,7 +153,8 @@ export function createPage(
 
 /**
  * Replaces the body in one statement that checks the etag: `ifEtag` when given, else the one read
- * in this transaction.
+ * in this transaction. The threads are re-anchored before the body is written, so a `reanchor`
+ * that throws holds the write lock only for the reads.
  */
 export function writePageBody(
   db: Database,
@@ -168,13 +169,14 @@ export function writePageBody(
   return writeTransaction(db, () => {
     const current = addressedRow(db, page);
     const expected = ifEtag ?? current.etag;
+    if (current.etag !== expected) throw pageConflict(current.id, expected, current.etag);
+    if (reanchor !== undefined) reanchorPageThreads(db, current.id, reanchor);
     const updated = db.run(
       `UPDATE page SET body = ?, etag = ?, updated = max(?, updated + 1)
        WHERE id = ? AND etag = ?`,
       [storedBody(body), newEtag(current.etag, random), now, current.id, expected],
     );
     if (updated.changes === 0) throw pageConflict(current.id, expected, current.etag);
-    if (reanchor !== undefined) reanchorPageThreads(db, current.id, reanchor);
     return readPage(db, current.id);
   });
 }

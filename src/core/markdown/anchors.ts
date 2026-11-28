@@ -249,22 +249,91 @@ function contextScore(anchor: PageThreadAnchor, text: string, start: number, end
   return before + after;
 }
 
+// A quote holds no separator unless it was stored by hand: the parser turns NUL into U+FFFD.
+const SEPARATOR = "\u0000";
+
+/** Lookups over one list of segments, built when first needed and shared by its anchors. */
+class SegmentIndex {
+  readonly segments: readonly Segment[];
+  #byKey: Map<string, number> | undefined;
+  #joined: string | undefined;
+  #starts: number[] = [];
+  /** Per quote, its occurrences in segment order as pairs of segment index and string index. */
+  readonly #found = new Map<string, Int32Array>();
+
+  constructor(segments: readonly Segment[]) {
+    this.segments = segments;
+  }
+
+  /** The first segment with `key`, or -1. */
+  indexOfKey(key: string): number {
+    if (this.#byKey === undefined) {
+      this.#byKey = new Map();
+      for (let index = 0; index < this.segments.length; index++) {
+        const segKey = this.segments[index]?.key;
+        if (segKey !== undefined && !this.#byKey.has(segKey)) this.#byKey.set(segKey, index);
+      }
+    }
+    return this.#byKey.get(key) ?? -1;
+  }
+
+  /** Every occurrence of `quote`, overlapping ones included. */
+  occurrences(quote: string): Int32Array {
+    let found = this.#found.get(quote);
+    if (found === undefined) {
+      found = Int32Array.from(
+        quote.includes(SEPARATOR) ? this.#scanEach(quote) : this.#scanJoined(quote),
+      );
+      this.#found.set(quote, found);
+    }
+    return found;
+  }
+
+  #scanEach(quote: string): number[] {
+    const pairs: number[] = [];
+    for (let index = 0; index < this.segments.length; index++) {
+      const text = this.segments[index]?.text ?? "";
+      for (let at = text.indexOf(quote); at !== -1; at = text.indexOf(quote, at + 1)) {
+        pairs.push(index, at);
+      }
+    }
+    return pairs;
+  }
+
+  // One search over the joined text is many times faster than one per segment.
+  #scanJoined(quote: string): number[] {
+    if (this.#joined === undefined) {
+      let offset = 0;
+      for (const seg of this.segments) {
+        this.#starts.push(offset);
+        offset += seg.text.length + SEPARATOR.length;
+      }
+      this.#joined = this.segments.map((seg) => seg.text).join(SEPARATOR);
+    }
+    const joined = this.#joined;
+    const starts = this.#starts;
+    const pairs: number[] = [];
+    let index = 0;
+    for (let at = joined.indexOf(quote); at !== -1; at = joined.indexOf(quote, at + 1)) {
+      while (index + 1 < starts.length && (starts[index + 1] ?? 0) <= at) index++;
+      pairs.push(index, at - (starts[index] ?? 0));
+    }
+    return pairs;
+  }
+}
+
 /**
- * Find an anchor in the current segments.
- *
- * The hint (segment key and offset) is trusted when the quote is still there. Otherwise every
- * occurrence of the quote in every segment is a candidate, scored by how much of the stored prefix
- * and suffix surrounds it (this dominates, telling repeated phrases apart) with nearness to the
- * hint as the tie-breaker. No occurrence means the anchor is unresolved.
+ * Upper bound of any candidate's score at `segmentDistance` from the hint: the context score is
+ * at most 2 and the start-distance term at most 0.01, and rounding keeps sums in order.
  */
-export function resolveAnchor(
-  segments: readonly Segment[],
-  anchor: PageThreadAnchor,
-): ResolvedAnchor | undefined {
+const scoreBound = (segmentDistance: number): number => 2 + 0.3 / (1 + segmentDistance) + 0.01;
+
+function resolveIn(index: SegmentIndex, anchor: PageThreadAnchor): ResolvedAnchor | undefined {
   const { quote } = anchor;
   if (quote.length === 0) return undefined;
+  const { segments } = index;
 
-  const hintIndex = segments.findIndex((seg) => seg.key === anchor.segmentKey);
+  const hintIndex = index.indexOfKey(anchor.segmentKey);
   if (hintIndex !== -1 && Number.isInteger(anchor.start) && anchor.start >= 0) {
     const hintSeg = segments[hintIndex];
     if (hintSeg?.text.startsWith(quote, anchor.start)) {
@@ -277,27 +346,83 @@ export function resolveAnchor(
     }
   }
 
-  let best: ResolvedAnchor | undefined;
+  const found = index.occurrences(quote);
+  const count = found.length >> 1;
+  if (count === 0) return undefined;
+
+  // Candidates are visited outward from the hint (the first segment when there is none), so a
+  // side stops once even a perfect context there could not beat the best so far. Equal scores go
+  // to the earlier occurrence, as in a visit in page order.
+  const pivot = Math.max(0, hintIndex);
+  let right = 0;
+  for (let high = count; right < high; ) {
+    const mid = (right + high) >> 1;
+    if ((found[mid * 2] ?? 0) < pivot) right = mid + 1;
+    else high = mid;
+  }
+  let left = right - 1;
+  let best = -1;
   let bestScore = -1;
-  for (let index = 0; index < segments.length; index++) {
-    const seg = segments[index];
-    if (seg === undefined) continue;
-    const { text, key } = seg;
-    for (let at = text.indexOf(quote); at !== -1; at = text.indexOf(quote, at + 1)) {
-      const end = at + quote.length;
-      const segmentDistance = hintIndex === -1 ? index : Math.abs(index - hintIndex);
-      const startDistance = index === hintIndex ? Math.abs(at - anchor.start) : 0;
-      const score =
-        contextScore(anchor, text, at, end) +
-        0.3 / (1 + segmentDistance) +
-        0.01 / (1 + startDistance);
-      if (score > bestScore) {
-        bestScore = score;
-        best = { segment: index, segmentKey: key, start: at, end };
-      }
+  while (left >= 0 || right < count) {
+    const leftDistance = left >= 0 ? pivot - (found[left * 2] ?? 0) : Number.POSITIVE_INFINITY;
+    const rightDistance =
+      right < count ? (found[right * 2] ?? 0) - pivot : Number.POSITIVE_INFINITY;
+    const goLeft = leftDistance < rightDistance;
+    const k = goLeft ? left : right;
+    const segmentDistance = goLeft ? leftDistance : rightDistance;
+    if (scoreBound(segmentDistance) < bestScore) {
+      if (goLeft) left = -1;
+      else right = count;
+      continue;
+    }
+    if (goLeft) left--;
+    else right++;
+    const segment = found[k * 2] ?? 0;
+    const at = found[k * 2 + 1] ?? 0;
+    const text = segments[segment]?.text ?? "";
+    const startDistance = segment === hintIndex ? Math.abs(at - anchor.start) : 0;
+    const score =
+      contextScore(anchor, text, at, at + quote.length) +
+      0.3 / (1 + segmentDistance) +
+      0.01 / (1 + startDistance);
+    if (score > bestScore || (score === bestScore && k < best)) {
+      bestScore = score;
+      best = k;
     }
   }
-  return best;
+  if (best === -1) return undefined;
+  const segment = found[best * 2] ?? 0;
+  const start = found[best * 2 + 1] ?? 0;
+  return { segment, segmentKey: segments[segment]?.key ?? "", start, end: start + quote.length };
+}
+
+/**
+ * Find an anchor in the current segments.
+ *
+ * The hint (segment key and offset) is trusted when the quote is still there. Otherwise every
+ * occurrence of the quote in every segment is a candidate, scored by how much of the stored prefix
+ * and suffix surrounds it (this dominates, telling repeated phrases apart) with nearness to the
+ * hint as the tie-breaker. No occurrence means the anchor is unresolved.
+ */
+export function resolveAnchor(
+  segments: readonly Segment[],
+  anchor: PageThreadAnchor,
+): ResolvedAnchor | undefined {
+  return resolveIn(new SegmentIndex(segments), anchor);
+}
+
+function resolveThreadIn(
+  index: SegmentIndex,
+  thread: { readonly id: number; readonly anchors: readonly PageThreadAnchor[] },
+): ThreadResolution {
+  const ranges: ThreadRange[] = [];
+  for (let at = 0; at < thread.anchors.length; at++) {
+    const anchor = thread.anchors[at];
+    if (anchor === undefined) continue;
+    const found = resolveIn(index, anchor);
+    if (found) ranges.push({ anchor: at, ...found });
+  }
+  return { threadId: thread.id, ranges, detached: ranges.length === 0 };
 }
 
 /** Resolve every anchor of a thread. Partially resolved threads keep the ranges that were found. */
@@ -305,21 +430,15 @@ export function resolveThread(
   segments: readonly Segment[],
   thread: { readonly id: number; readonly anchors: readonly PageThreadAnchor[] },
 ): ThreadResolution {
-  const ranges: ThreadRange[] = [];
-  for (let index = 0; index < thread.anchors.length; index++) {
-    const anchor = thread.anchors[index];
-    if (anchor === undefined) continue;
-    const found = resolveAnchor(segments, anchor);
-    if (found) ranges.push({ anchor: index, ...found });
-  }
-  return { threadId: thread.id, ranges, detached: ranges.length === 0 };
+  return resolveThreadIn(new SegmentIndex(segments), thread);
 }
 
 export function resolveThreads(
   segments: readonly Segment[],
   threads: readonly { readonly id: number; readonly anchors: readonly PageThreadAnchor[] }[],
 ): ThreadResolution[] {
-  return threads.map((thread) => resolveThread(segments, thread));
+  const index = new SegmentIndex(segments);
+  return threads.map((thread) => resolveThreadIn(index, thread));
 }
 
 /**
@@ -331,9 +450,17 @@ export function reanchorAnchors(
   segments: readonly Segment[],
   anchors: readonly PageThreadAnchor[],
 ): { readonly anchors: readonly PageThreadAnchor[]; readonly changed: boolean } {
+  return reanchorAnchorsIn(new SegmentIndex(segments), anchors);
+}
+
+function reanchorAnchorsIn(
+  index: SegmentIndex,
+  anchors: readonly PageThreadAnchor[],
+): { readonly anchors: readonly PageThreadAnchor[]; readonly changed: boolean } {
+  const { segments } = index;
   let changed = false;
   const next = anchors.map((anchor) => {
-    const found = resolveAnchor(segments, anchor);
+    const found = resolveIn(index, anchor);
     if (!found) {
       if (anchor.detached) return anchor;
       changed = true;
@@ -365,14 +492,71 @@ export function reanchorThreads<T extends { readonly anchors: readonly PageThrea
   segments: readonly Segment[],
   threads: readonly T[],
 ): { readonly threads: readonly T[]; readonly changed: boolean } {
+  const index = new SegmentIndex(segments);
   let changed = false;
   const next = threads.map((thread) => {
-    const result = reanchorAnchors(segments, thread.anchors);
+    const result = reanchorAnchorsIn(index, thread.anchors);
     if (!result.changed) return thread;
     changed = true;
     return { ...thread, anchors: result.anchors };
   });
   return { threads: changed ? next : threads, changed };
+}
+
+const sameAnchor = (a: PageThreadAnchor, b: PageThreadAnchor): boolean =>
+  a.segmentKey === b.segmentKey &&
+  a.start === b.start &&
+  a.end === b.end &&
+  a.quote === b.quote &&
+  a.prefix === b.prefix &&
+  a.suffix === b.suffix &&
+  a.detached === b.detached;
+
+function sameThreads(
+  a: readonly { readonly id: number; readonly anchors: readonly PageThreadAnchor[] }[],
+  b: readonly { readonly id: number; readonly anchors: readonly PageThreadAnchor[] }[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === undefined || y === undefined || x.id !== y.id) return false;
+    if (x.anchors.length !== y.anchors.length) return false;
+    for (let k = 0; k < x.anchors.length; k++) {
+      const p = x.anchors[k];
+      const q = y.anchors[k];
+      if (p === undefined || q === undefined || !sameAnchor(p, q)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Re-anchors `threads` now, for a write that reads the threads again under its lock and passes
+ * them to the returned function. That takes this result when it gets the same threads with the
+ * same anchors, and re-anchors what it got otherwise, so a write never stores anchors worked out
+ * for threads that have changed since.
+ */
+export function reanchorAhead<
+  T extends { readonly id: number; readonly anchors: readonly PageThreadAnchor[] },
+>(
+  segments: readonly Segment[],
+  threads: readonly T[],
+): (current: readonly T[]) => { readonly threads: readonly T[]; readonly changed: boolean } {
+  const ahead = reanchorThreads(segments, threads);
+  return (current) => {
+    if (!sameThreads(current, threads)) return reanchorThreads(segments, current);
+    if (!ahead.changed) return { threads: current, changed: false };
+    return {
+      threads: current.map((thread, i) => {
+        const next = ahead.threads[i];
+        return next === undefined || next === threads[i]
+          ? thread
+          : { ...thread, anchors: next.anchors };
+      }),
+      changed: true,
+    };
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
