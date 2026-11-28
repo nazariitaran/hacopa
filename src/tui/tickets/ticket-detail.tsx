@@ -1,11 +1,8 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { STATUS_ICONS } from "../../core/icons.ts";
-import { localDateTime } from "../../core/local-time.ts";
 import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import type { ParsedPage } from "../../core/markdown/segments.ts";
-import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -15,22 +12,28 @@ import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import { problemsOf } from "../state/doc-editor.ts";
 import { rankPositions } from "../state/tickets.ts";
-import { useColours, useIcons } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
-import { lineWidth } from "../widgets/cut.ts";
-import { List } from "../widgets/list.tsx";
 import { Reader } from "../widgets/markdown/reader.tsx";
-import { Line, Span, Text } from "../widgets/text.tsx";
+import { useScreenSize } from "../widgets/screen-size.ts";
+import { Text } from "../widgets/text.tsx";
 import { openTicket } from "./commands.ts";
 import { useDescriptionData } from "./description-data.ts";
 import { TICKET_DETAILS, type TicketDetailControl } from "./detail-commands.ts";
-import { TicketComments } from "./ticket-comments.tsx";
+import { railWidth, WIDE_TICKET_COLUMNS } from "./layout.ts";
+import { CommentComposer, TicketComments } from "./ticket-comments.tsx";
+import {
+  blockedBy,
+  type Dependency,
+  LinkChips,
+  LinkPreview,
+  type Links,
+  MetaLine,
+  TicketRail,
+} from "./ticket-facts.tsx";
 
-/** The most dependency/blocks rows shown at once; the lists scroll past them. */
-const DEPENDENCY_ROWS = 6;
-/** The width of the labels in the header block. */
-const LABEL = 10;
+/** The share of the rows beside the description that the comments take at most. */
+const COMMENTS_SHARE = 0.45;
 
 type Part = "description" | "dependencies" | "blocks" | "comments" | "composer";
 
@@ -47,12 +50,6 @@ function focusableParts(
     ...(commentCount > 0 ? (["comments"] as const) : []),
     ...(composing ? (["composer"] as const) : []),
   ];
-}
-
-/** One row of the "Depends on" or "Blocks" list: the ticket, or only its id when not held. */
-interface Dependency {
-  readonly id: number;
-  readonly ticket: TicketRecord | undefined;
 }
 
 function ticketOf(
@@ -98,16 +95,12 @@ function Detail(props: {
 }) {
   const { app, ticket, project, isTop, active } = props;
   const { statuses, milestones, plans, pages, tickets } = project;
-  const colours = useColours();
-  const icons = useIcons();
   const page = useRef<BoxRenderable | null>(null);
-  const [pageHeight, setPageHeight] = useState<number | undefined>(undefined);
-  const [headerHeight, setHeaderHeight] = useState(7);
-  const onPageSize = useCallback(function (this: BoxRenderable) {
-    if (this.height > 0) setPageHeight((was) => (was === this.height ? was : this.height));
-  }, []);
-  const onHeaderSize = useCallback(function (this: BoxRenderable) {
-    if (this.height > 0) setHeaderHeight((was) => (was === this.height ? was : this.height));
+  const screenSize = useScreenSize();
+  const wide = screenSize.width >= WIDE_TICKET_COLUMNS;
+  const [mainHeight, setMainHeight] = useState<number | undefined>(undefined);
+  const onMainSize = useCallback(function (this: BoxRenderable) {
+    if (this.height > 0) setMainHeight((was) => (was === this.height ? was : this.height));
   }, []);
   const [part, setShownPart] = useState<Part>("description");
   // Key handlers read the part here, set in the same call as the React state, so two keys with no
@@ -158,9 +151,10 @@ function Detail(props: {
   const shownBlocksCursor = blocked.some((row) => row.id === blocksCursor)
     ? blocksCursor
     : blocked[0]?.id;
+  // Until a comment is chosen the cursor is on the newest, which a refresh keeps following.
   const shownCommentCursor = comments.some((comment) => comment.id === commentCursor)
     ? commentCursor
-    : comments[0]?.id;
+    : comments.at(-1)?.id;
   const latest = useLatest({
     dependencies,
     cursor: shownCursor,
@@ -276,7 +270,7 @@ function Detail(props: {
         ? blocked.find((each) => each.id === shownBlocksCursor)?.ticket?.id
         : undefined;
   const deletableComment = shownPart === "comments" && shownCommentCursor !== undefined;
-  useAvailabilityReport(`${parts.length > 1} ${openable} ${deletableComment} ${composing}`);
+  useAvailabilityReport(`${parts.length > 1} ${openable} ${deletableComment} ${composing} ${wide}`);
   const descriptionFocused = isTop && shownPart === "description";
   const composerFocused = isTop && composing && shownPart === "composer";
   // Once the description holds focus, a later return (as from a screen pushed over this one) keeps
@@ -285,170 +279,133 @@ function Detail(props: {
     if (descriptionFocused && entry !== undefined) setEntry(undefined);
   }, [descriptionFocused, entry]);
 
-  const statusColour = colours[STATUS_TOKENS[ticket.category]];
-  const label = (text: string) => <Span fg={colours.mutedText}>{text.padEnd(LABEL)}</Span>;
-  const none = <Span fg={colours.mutedText}>None</Span>;
+  const needs: Links = {
+    rows: dependencies,
+    cursor: shownCursor,
+    onCursorChange: setCursor,
+    focused: isTop && shownPart === "dependencies",
+    onFocusRequest: () => {
+      if (latest.current.dependencies.length > 0) setPart("dependencies");
+    },
+  };
+  const blocks: Links = {
+    rows: blocked,
+    cursor: shownBlocksCursor,
+    onCursorChange: setBlocksCursor,
+    focused: isTop && shownPart === "blocks",
+    onFocusRequest: () => {
+      if (latest.current.blocked.length > 0) setPart("blocks");
+    },
+  };
+  const chosenLinks = needs.focused ? needs : blocks.focused ? blocks : undefined;
 
-  // Fit Description, Depends on/Blocks and Comments within the measured page height so the
-  // description and open composer stay visible on 80x24 and 80x27 without clipping.
-  const bodyBudget = pageHeight === undefined ? 24 : Math.max(0, pageHeight - headerHeight);
-  const composerAreaHeight = bodyBudget <= 16 ? 2 : 3;
-  const composerMin = composerAreaHeight + 3;
-  const descMin = 4;
-  const baseCommentsMin =
-    comments.length === 0
-      ? composing
-        ? composerMin
-        : 3
-      : composing
-        ? composerMin
-        : bodyBudget <= 14
-          ? 3
-          : 5;
-  const maxDepRows = Math.max(
-    1,
-    Math.min(DEPENDENCY_ROWS, bodyBudget - descMin - baseCommentsMin - 2),
+  // The screen less the gutters, which is what the header block has.
+  const width = screenSize.width - 2;
+  const room = mainHeight ?? Math.max(0, screenSize.height - 8);
+  // On a short screen the composer takes one row, so it, a comment and the description all show.
+  const short = composing && room <= 11;
+  const composerRows = short ? 1 : room <= 16 ? 2 : 3;
+  // The composer's text area with its heading or border, and the gap above it when ruled.
+  const composerHeight = composing ? composerRows + (wide ? 2 : 3) : 0;
+  const commentsRows = Math.max(
+    short ? 3 : 4,
+    Math.floor((room - composerHeight) * COMMENTS_SHARE),
   );
-  const depRows = Math.max(1, Math.min(Math.max(dependencies.length, blocked.length), maxDepRows));
-  const remainingForComments = Math.max(baseCommentsMin, bodyBudget - (depRows + 2) - descMin);
-  const commentsMinHeight =
-    comments.length === 0
-      ? baseCommentsMin
-      : composing
-        ? Math.min(composerMin + 3, remainingForComments)
-        : Math.min(5, remainingForComments);
+  const frame = wide ? "rule" : "border";
 
   return (
-    <box ref={page} flexDirection="column" flexGrow={1} flexBasis={0} onSizeChange={onPageSize}>
-      <box flexDirection="column" flexShrink={0} onSizeChange={onHeaderSize}>
+    <box ref={page} flexDirection="column" flexGrow={1} flexBasis={0}>
+      <box flexDirection="column" flexShrink={0}>
         <Text bold>{`#${ticket.id} ${ticket.title}`}</Text>
-        <Text>
-          {label("Status")}
-          <Span
-            fg={statusColour}
-          >{`${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`}</Span>
-        </Text>
-        <Text>
-          {label("Milestone")}
-          {ticket.milestone ?? none}
-        </Text>
-        <Text>
-          {label("Tags")}
-          {ticket.tags.length === 0 ? none : ticket.tags.join(", ")}
-        </Text>
-        <Text>
-          {label("Assignee")}
-          {ticket.assignee ?? none}
-        </Text>
-        <Text>
-          {label("Created")}
-          {localDateTime(ticket.created)}
-        </Text>
-        <Text>
-          {label("Updated")}
-          {localDateTime(ticket.updated)}
-        </Text>
+        {wide ? (
+          <box height={1} />
+        ) : (
+          <MetaLine ticket={ticket} blocked={blockedBy(dependencies)} width={width} />
+        )}
+        {wide || dependencies.length === 0 ? null : (
+          <LinkChips label="Depends on" links={needs} width={width} active={active} />
+        )}
+        {wide || blocked.length === 0 ? null : (
+          <LinkChips label="Blocks" links={blocks} width={width} active={active} />
+        )}
+        {wide || chosenLinks === undefined ? null : <LinkPreview links={chosenLinks} />}
       </box>
-      <Reader
-        title="Description"
-        minHeight={4}
-        body={ticket.description}
-        empty="No description"
-        problems={findProblems}
-        data={data}
-        readOnly
-        {...(entry === undefined ? {} : { entry })}
-        focused={descriptionFocused}
-        onFocusRequest={() => {
-          setEntry(undefined);
-          setPart("description");
-        }}
-        active={active}
-      />
-      <box flexDirection="row" flexShrink={0} columnGap={1} height={depRows + 2}>
-        <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
-          <List
-            title="Depends on"
-            items={dependencies}
-            itemKey={(row) => row.id}
-            renderItem={(row) => <DependencyRow row={row} />}
-            cursor={shownCursor}
-            onCursorChange={(key) => setCursor(Number(key))}
-            empty="None"
-            focused={isTop && shownPart === "dependencies"}
+      <box flexDirection="row" flexGrow={1} flexBasis={0} minHeight={0}>
+        {/* The reader keeps its place in the tree at every width, so a resize keeps its scroll. */}
+        <box
+          flexDirection="column"
+          flexGrow={1}
+          flexBasis={0}
+          minWidth={0}
+          onSizeChange={onMainSize}
+        >
+          <Reader
+            title="Description"
+            frame={frame}
+            minHeight={wide || short ? 3 : 4}
+            body={ticket.description}
+            empty="No description"
+            problems={findProblems}
+            data={data}
+            readOnly
+            {...(entry === undefined ? {} : { entry })}
+            focused={descriptionFocused}
             onFocusRequest={() => {
-              if (latest.current.dependencies.length > 0) setPart("dependencies");
+              setEntry(undefined);
+              setPart("description");
             }}
             active={active}
           />
+          {comments.length === 0 ? null : (
+            <TicketComments
+              frame={frame}
+              maxHeight={commentsRows}
+              comments={comments}
+              {...(props.changedCommentIds === undefined
+                ? {}
+                : { changedCommentIds: props.changedCommentIds })}
+              cursor={shownCommentCursor}
+              onCursorChange={setCommentCursor}
+              focused={isTop && shownPart === "comments"}
+              onFocusRequest={() => {
+                if (latest.current.comments.length > 0) setPart("comments");
+              }}
+              onDeleteRequest={() => {
+                void handleDeleteComment();
+              }}
+              data={data}
+              active={active}
+            />
+          )}
+          {composing ? (
+            <CommentComposer
+              frame={frame}
+              height={composerRows}
+              draft={draft}
+              onDraftChange={updateDraft}
+              onSubmit={() => {
+                void handleSubmitComment();
+              }}
+              onCancel={handleCancelComment}
+              onNextPart={(step) => control.nextPart(step)}
+              focused={composerFocused}
+              onFocusRequest={() => {
+                if (latest.current.composing) setPart("composer");
+              }}
+              active={active}
+            />
+          ) : null}
         </box>
-        <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
-          <List
-            title="Blocks"
-            items={blocked}
-            itemKey={(row) => row.id}
-            renderItem={(row) => <DependencyRow row={row} />}
-            cursor={shownBlocksCursor}
-            onCursorChange={(key) => setBlocksCursor(Number(key))}
-            empty="None"
-            focused={isTop && shownPart === "blocks"}
-            onFocusRequest={() => {
-              if (latest.current.blocked.length > 0) setPart("blocks");
-            }}
+        {wide ? (
+          <TicketRail
+            ticket={ticket}
+            needs={needs}
+            blocks={blocks}
+            width={railWidth(screenSize.width)}
             active={active}
           />
-        </box>
+        ) : null}
       </box>
-      <TicketComments
-        comments={comments}
-        {...(props.changedCommentIds === undefined
-          ? {}
-          : { changedCommentIds: props.changedCommentIds })}
-        cursor={shownCommentCursor}
-        onCursorChange={setCommentCursor}
-        focused={shownPart === "comments"}
-        onFocusRequest={() => {
-          if (latest.current.comments.length > 0) setPart("comments");
-        }}
-        composing={composing}
-        composerFocused={composerFocused}
-        composerAreaHeight={composerAreaHeight}
-        commentsMinHeight={commentsMinHeight}
-        onComposerFocusRequest={() => {
-          if (latest.current.composing) setPart("composer");
-        }}
-        onComposerNextPart={(step) => control.nextPart(step)}
-        draft={draft}
-        onDraftChange={updateDraft}
-        onSubmit={() => {
-          void handleSubmitComment();
-        }}
-        onCancel={handleCancelComment}
-        onDeleteRequest={() => {
-          void handleDeleteComment();
-        }}
-        data={data}
-        active={active}
-        isTop={isTop}
-      />
     </box>
-  );
-}
-
-function DependencyRow({ row }: { row: Dependency }) {
-  const colours = useColours();
-  const icons = useIcons();
-  const { ticket } = row;
-  if (ticket === undefined) {
-    return <Line grow fg={colours.mutedText}>{`#${row.id} unknown ticket`}</Line>;
-  }
-  const status = ` ${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`;
-  return (
-    <>
-      <Line grow>{`#${ticket.id} ${ticket.title}`}</Line>
-      <Line width={lineWidth(status)} shrink fg={colours[STATUS_TOKENS[ticket.category]]}>
-        {status}
-      </Line>
-    </>
   );
 }

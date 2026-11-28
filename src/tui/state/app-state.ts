@@ -5,6 +5,7 @@ import type {
   TicketComment,
   TicketCommentDeletion,
 } from "../../core/comment.ts";
+import { changesBlocks } from "../../core/dependencies.ts";
 import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
@@ -1506,6 +1507,8 @@ export function createAppStore(options: {
     work: (handle: ProjectHandle) => Promise<TicketRecord>,
     apply: (project: ProjectState, saved: TicketRecord) => ProjectState,
     select: boolean,
+    /** The write edits other tickets too, so they are all read again. */
+    others = false,
   ): Promise<TicketSave | undefined> {
     return queued(async () => {
       const project = state.project;
@@ -1521,9 +1524,14 @@ export function createAppStore(options: {
         await checkProjectSchema(project.handle);
         const read = await withMilestones(work)(project.handle);
         const saved = read.result;
+        const tickets = others ? await listTickets(project.handle) : read.tickets;
         const current = state.project;
         if (current?.handle === project.handle) {
-          const patch = withProject(withReadMilestones(apply(current, saved), read));
+          const next = withReadMilestones(apply(current, saved), {
+            ...read,
+            ...(tickets === undefined ? {} : { tickets }),
+          });
+          const patch = withProject(next);
           const page = select ? { ...patch.ticketsPage, selected: saved.id } : patch.ticketsPage;
           set({ ...patch, ticketsPage: page });
         }
@@ -2170,10 +2178,16 @@ export function createAppStore(options: {
         (handle) => createTicket(handle, ticket),
         (project, created) => ({ ...project, tickets: [...project.tickets, created] }),
         true,
+        ticket.blocks !== undefined,
       );
     },
     saveTicket(id, change, ifEtag) {
-      return ticketSave((handle) => updateTicket(handle, id, change, ifEtag), withTicket, false);
+      return ticketSave(
+        (handle) => updateTicket(handle, id, change, ifEtag),
+        withTicket,
+        false,
+        changesBlocks(change),
+      );
     },
 
     selectDoc(selection) {

@@ -5,11 +5,15 @@ import { useAppState } from "../shell/app-slot.tsx";
 import { askWith, type DialogPlace } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import {
-  blockedTickets,
   dependencyGraph,
+  type FormLinks,
+  formGraph,
+  type LinkDirection,
+  NEW_TICKET,
   pickerTickets,
   rankTickets,
-  unavailableReason,
+  refusalReason,
+  refusedLinks,
 } from "../state/dependency-picker.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { lineWidth } from "../widgets/cut.ts";
@@ -22,11 +26,16 @@ const PICKER_WIDTH = 72;
 const NO_TICKETS: readonly TicketRecord[] = [];
 
 export interface DependencyPickerSpec {
+  /**
+   * The list of the ticket form being filled, with the form's unsaved changes, so the two lists
+   * cannot close a cycle between them. Unset, as for a plan's tickets, every ticket can be picked.
+   */
+  readonly link?: FormLinks & { readonly picking: LinkDirection };
   /** The ticket being edited, which the picker does not offer; undefined for a new ticket. */
   readonly editing: number | undefined;
   /** The ids picked when it opens. */
   readonly picked: readonly number[];
-  /** The picker's title before the picked count; defaults to `"Depends on"` or `"#<id> depends on"`. */
+  /** The picker's title before the picked count; by default it names the list being filled. */
   readonly title?: string;
   /** Tickets that cannot be picked, with the reason shown on the row (in addition to cycles). */
   readonly unavailable?: ReadonlyMap<number, string>;
@@ -51,18 +60,32 @@ const ticketKey = (ticket: TicketRecord) => ticket.id;
  * a cycle is muted with the reason and cannot be picked; one picked already can be dropped.
  */
 function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
-  const { editing, title, unavailable, focused, active, answer } = props;
+  const { editing, link, title, unavailable, focused, active, answer } = props;
   const colours = useColours();
   const icons = useIcons();
   const tickets = useAppState()?.project?.tickets ?? NO_TICKETS;
-  const graph = dependencyGraph(tickets);
+  const picking = link?.picking;
+  const node = editing ?? NEW_TICKET;
+  // Once per graph and opening, not per row and keystroke: what the ticket can reach does not depend
+  // on what is picked.
+  const graph = useMemo(
+    () =>
+      link === undefined
+        ? undefined
+        : formGraph(dependencyGraph(tickets), node, link.picking, link),
+    [tickets, node, link],
+  );
   const items = useMemo(() => pickerTickets(tickets, editing), [tickets, editing]);
   // A picked id the picker does not list, as of a ticket deleted elsewhere, is neither counted nor
   // kept.
   const known = useMemo(() => new Set(items.map((ticket) => ticket.id)), [items]);
-  // Once per graph, not per row and keystroke: what the edited ticket can reach does not depend on
-  // what is picked.
-  const blocked = useMemo(() => blockedTickets(graph, editing), [graph, editing]);
+  const blocked = useMemo(
+    () =>
+      graph === undefined || picking === undefined
+        ? new Set<number>()
+        : refusedLinks(graph, node, picking),
+    [graph, node, picking],
+  );
   const idWidth = useMemo(
     () => Math.max(0, ...items.map((ticket) => lineWidth(`#${ticket.id}`))) + 1,
     [items],
@@ -88,7 +111,8 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
     answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 
-  const base = title ?? (editing === undefined ? "Depends on" : `#${editing} depends on`);
+  const list = picking === "blocks" ? "Blocks" : "Depends on";
+  const base = title ?? (editing === undefined ? list : `#${editing} ${list.toLowerCase()}`);
   const emptyList =
     editing === undefined && title !== undefined ? "No tickets" : "No other tickets";
   return (
@@ -102,9 +126,10 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
         rank={rankTickets}
         width={PICKER_WIDTH}
         renderItem={(ticket) => {
-          const reason = blocked.has(ticket.id)
-            ? unavailableReason(graph, editing, ticket.id)
-            : unavailable?.get(ticket.id);
+          const reason =
+            graph !== undefined && picking !== undefined && blocked.has(ticket.id)
+              ? refusalReason(graph, node, picking, ticket.id)
+              : unavailable?.get(ticket.id);
           const muted = reason === undefined ? undefined : colours.mutedText;
           const end = reason ?? ticket.status;
           return (

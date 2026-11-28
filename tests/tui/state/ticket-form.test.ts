@@ -47,6 +47,7 @@ describe("the form's fields", () => {
       tags: "ui, Web",
       assignee: "ana",
       dependsOn: [],
+      blocks: [],
     });
     expect(ticketFields({ ...TICKET, dependsOn: [7, 2] }, []).dependsOn).toEqual([2, 7]);
     expect(ticketFields({ ...TICKET, milestone: "Beta" }, []).milestone).toBe("Beta");
@@ -63,6 +64,7 @@ describe("the form's fields", () => {
       tags: "",
       assignee: "",
       dependsOn: [],
+      blocks: [],
     });
   });
 
@@ -210,5 +212,35 @@ describe("the form's writes", () => {
     expect(app.actions.pushTicketForm().ticketId).toBeUndefined();
     app.actions.closeScreen(form.id);
     expect(app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("what the ticket blocks", () => {
+  test("a new ticket names it, and an edit sends only what was added and taken out", () => {
+    expect(newTicketOf(fields({ blocks: [3, 1] })).blocks).toEqual([1, 3]);
+    expect(ticketFields(TICKET, [], [7, 2]).blocks).toEqual([2, 7]);
+    expect(isEmptyChange(ticketChangeOf(TICKET, fields({ blocks: [2, 5] }), [5, 2]))).toBe(true);
+    expect(ticketChangeOf(TICKET, fields({ blocks: [2, 7] }), [2, 5])).toEqual({
+      addBlocks: [7],
+      removeBlocks: [5],
+    });
+  });
+
+  test("its refusals show under the Blocks field", () => {
+    const cycle = new HacopaError("validation", "x", {
+      rule: "blocks-cycle",
+      id: 1,
+      blocked: 2,
+      path: [2, 1, 2],
+    });
+    expect([refusedField(cycle), refusalMessage(cycle)]).toEqual([
+      "blocks",
+      "#1 cannot block #2: it would make the cycle #2 → #1 → #2",
+    ]);
+    const unknown = new HacopaError("validation", "x", { rule: "unknown-blocked", ids: [9] });
+    expect([refusedField(unknown), refusalMessage(unknown)]).toEqual([
+      "blocks",
+      "cannot block #9: it does not exist",
+    ]);
   });
 });

@@ -156,8 +156,8 @@ function traceText(trace: PlanTrace, graph: PlanGraph): string {
   const ids = (list: readonly number[]) =>
     list.length === 0 ? "none" : list.map(cardLabel).join(", ");
   return [
-    `${cardLabel(trace.origin)} needs ${ids(trace.needs)}`,
-    `${cardLabel(trace.origin)} unblocks ${ids(trace.unblocks)}`,
+    `${cardLabel(trace.origin)} depends on ${ids(trace.needs)}`,
+    `${cardLabel(trace.origin)} blocks ${ids(trace.unblocks)}`,
     "",
     planText(graph, trace),
   ].join("\n");

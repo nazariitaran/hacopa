@@ -9,6 +9,7 @@ import { FORM_LAYER, FORMS, type Step } from "./commands.ts";
 import { useControl, useLatest } from "./controls.ts";
 import { given } from "./given.ts";
 import { PickerField } from "./picker-field.tsx";
+import { SectionTitle } from "./section-title.tsx";
 import { Select, type SelectOption } from "./select.tsx";
 import { Line, Text } from "./text.tsx";
 import { TextArea, TextField } from "./text-field.tsx";
@@ -45,6 +46,29 @@ export type FormField =
        */
       readonly onOpen: (value: string, change: (next: string) => void) => void;
     });
+
+export interface PartOptions {
+  /** The label stands before the field, in this many cells, instead of on the row above. */
+  readonly labelWidth?: number;
+  /** The label is a section's heading. */
+  readonly heading?: boolean;
+  /** A text area takes the rows its column has left. */
+  readonly grow?: boolean;
+  /** Drawn between the label and the field. */
+  readonly above?: ReactNode;
+}
+
+/** What `arrange` places. */
+export interface FormSlots {
+  /** A field with its label and message; each field is placed once. */
+  readonly field: (key: string, options?: PartOptions) => ReactNode;
+  readonly buttons: ReactNode;
+  /**
+   * The focused field's key. The boxes around it need a `zIndex` over their siblings, so an open
+   * select's list covers them.
+   */
+  readonly focusedKey: string | undefined;
+}
 
 export interface FormProps {
   readonly fields: readonly FormField[];
@@ -87,6 +111,11 @@ export interface FormProps {
    * the footer offers no Save on them, and calls `escape` Back.
    */
   readonly savesAtOnce?: boolean;
+  /**
+   * Places the fields and the buttons in a layout of the caller's, which fits the room it has: the
+   * form then scrolls nothing. `tab` still walks the fields in the order of `fields`.
+   */
+  readonly arrange?: (slots: FormSlots) => ReactNode;
 }
 
 /** The value a field shows when the values leave it out. */
@@ -337,7 +366,12 @@ export function Form(props: FormProps) {
     latest.current.props.onChange(key, value);
   };
 
-  const fieldOf = (field: FormField, isFocused: boolean, focusHere: () => void): ReactNode => {
+  const fieldOf = (
+    field: FormField,
+    isFocused: boolean,
+    focusHere: () => void,
+    grow = false,
+  ): ReactNode => {
     const value = values[field.key];
     const text = typeof value === "string" ? value : "";
     const common = { focused: isFocused, onFocusRequest: focusHere, ...given({ active }) };
@@ -359,6 +393,7 @@ export function Form(props: FormProps) {
             value={text}
             onChange={(next) => change(field.key, next)}
             {...given({ placeholder: field.placeholder, height: field.height })}
+            grow={grow}
           />
         );
       case "checkbox":
@@ -406,6 +441,58 @@ export function Form(props: FormProps) {
       />,
     );
   });
+
+  if (props.arrange !== undefined) {
+    const place = (key: string, options: PartOptions = {}): ReactNode => {
+      const index = fields.findIndex((field) => field.key === key);
+      const field = fields[index];
+      if (field === undefined) throw new Error(`the form has no field ${key}`);
+      const isFocused = focused && index === current;
+      const message = edited.has(key) ? undefined : messageOf(messages, key);
+      const { labelWidth, heading = false, grow = false } = options;
+      const control = fieldOf(field, isFocused, () => focusStop(index), grow);
+      const labelColour = isFocused ? colours.focus : colours.mutedText;
+      const column = grow
+        ? // The heading and one row of the field, so spacers give way before it does.
+          { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: heading ? 2 : 1 }
+        : { flexShrink: 0 };
+      return (
+        <box flexDirection="column" {...column} zIndex={isFocused ? 1 : 0}>
+          {heading ? <SectionTitle title={field.label} focused={isFocused} /> : null}
+          {options.above}
+          {labelWidth === undefined ? (
+            <>
+              {heading ? null : <Line fg={labelColour}>{field.label}</Line>}
+              {control}
+            </>
+          ) : (
+            <box flexDirection="row" flexShrink={0}>
+              <Line width={labelWidth} fg={labelColour}>
+                {field.label}
+              </Line>
+              <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
+                {control}
+              </box>
+            </box>
+          )}
+          {message === undefined ? null : <Text fg={colours.error}>{message}</Text>}
+        </box>
+      );
+    };
+    return (
+      <box ref={target} flexDirection="column" flexGrow={1} flexBasis={0} minHeight={0}>
+        {props.arrange({
+          field: place,
+          focusedKey: focusedField,
+          buttons: (
+            <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+              {buttons}
+            </box>
+          ),
+        })}
+      </box>
+    );
+  }
 
   return (
     <box

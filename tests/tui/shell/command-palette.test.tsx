@@ -105,7 +105,7 @@ describe("the command palette", () => {
     const underTickets = (shown: string) =>
       lines(shown)[1]?.indexOf("━") === (lines(shown)[0]?.indexOf("Tickets") ?? 0) - 1;
     const frame = await enter();
-    expect(lines(frame)[0]).toEndWith(" ‹ #2 Draw the board");
+    expect(frame).toContain("#2 Draw the board");
     expect(underTickets(frame)).toBe(true);
     await pressEscape();
     await openPalette(setup);

@@ -142,7 +142,7 @@ export function PlanScreen() {
           ...(graph.nodes.get(card)?.outside === true ? ["outside the plan"] : []),
           ...(trace === null
             ? []
-            : [`needs ${trace.needs.length}`, `unblocks ${trace.unblocks.length}`]),
+            : [`depends on ${trace.needs.length}`, `blocks ${trace.unblocks.length}`]),
         ].join(" · ");
   const suffix = tail === "" ? "" : ` · ${tail}`;
 

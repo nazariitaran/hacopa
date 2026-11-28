@@ -135,6 +135,9 @@ the keys; this file holds the mechanics behind them.
   form checks the cursor on each frame (`renderBefore`) while a text area has focus. A scroll that a
   change of size or a cursor move calls for shows in the frame after it. An open select counts the
   form as a clipping box while its fields overflow, so its list opens inside the rows in view.
+- A `Form` given `arrange` scrolls nothing, so the layout fits its screen by itself: a part that
+  grows with the data is capped, and one field takes the rows left. The boxes around the focused
+  field raise themselves, or an open select's list is drawn under its neighbours.
 - `Dialog` keys are a `focus-within` layer too. A `Dialog` with no buttons, and a `Form` with no
   fields and no buttons, throw when drawn: they could never take focus.
 - `Palette`: the field keeps focus and the list draws its cursor with `drawFocused`. No palette
@@ -246,7 +249,7 @@ the keys; this file holds the mechanics behind them.
   `views` in its `ScreenSet` entry; the page draws no tab row of its own.
 - A screen pushed over a page keeps the tab of the nearest page under it marked, and the header
   names it where the views would be (`screenName()` in `src/tui/shell/screen-names.ts`): its
-  ticket, page, milestone or plan, else its title.
+  page, milestone or plan, else its title. A ticket's detail gets no name there.
 - Components reach the app state through the app slot (`src/tui/shell/app-slot.tsx`): it is empty
   for the first frame and filled once the state opens.
 - `ScreenSet` in `src/tui/shell/screens.tsx` maps each screen kind to a title, its command layer and
@@ -297,11 +300,13 @@ the keys; this file holds the mechanics behind them.
   `useDescriptionData()` (`src/tui/tickets/description-data.ts`): the app store, the state's project
   and the link openers of `readerLinks()`, and nothing that writes (no `pageId`, `body`, `save` or
   `tick`), so a block that needs those must draw without them in a description.
+- The detail and its form have two layouts, split at `WIDE_TICKET_COLUMNS`. The detail keeps its
+  reader at one place in the tree in both, so a resize keeps the scroll and the focused stop.
 - In the detail, the reader's `tab` and `shift+tab` walk its stops and pass the key on past the last
-  or the first; `ticket.next-part` then cycles focus across the focusable sections (`Description`,
-  `Depends on` when non-empty, `Comments` when non-empty), landing on the description's first or
-  last stop on screen according to the key's step, as `docs.switch-part` does. With neither
-  dependencies nor comments the key goes nowhere.
+  or the first; `ticket.next-part` then cycles focus across the description, the tickets it needs,
+  the tickets it blocks, the comments and the composer, each only while it shows, landing on the
+  description's first or last stop on screen according to the key's step, as `docs.switch-part`
+  does. With the description alone the key goes nowhere.
 - Ticket comments are read through `service/comments.ts` when `pushTicket()` opens a detail and
   again on `refresh()`. Comment bodies are rendered read-only via `layoutPage()` inside
   `MarkdownLines` (no nested `<Reader>`). `c` opens an inline composer (`field:ticket-comment-composer`,

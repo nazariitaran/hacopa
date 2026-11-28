@@ -52,3 +52,83 @@ describe("dependencies through the ticket service", () => {
     });
   });
 });
+
+describe("what a ticket blocks, written from its side", () => {
+  /** Tickets 1, 2 and 3, with 3 depending on 2. */
+  async function three(project: Parameters<Parameters<typeof withProject>[0]>[0]) {
+    await createTicket(project, { title: "a" });
+    await createTicket(project, { title: "b" });
+    await createTicket(project, { title: "c", dependsOn: [2] });
+    return listTickets(project);
+  }
+
+  test("each named ticket gains or loses the dependency and a new etag; the ticket itself stays", async () => {
+    await withProject(async (project) => {
+      const [one, two, three_] = await three(project);
+      const saved = await updateTicket(
+        project,
+        2,
+        { addBlocks: [1], removeBlocks: [3] },
+        two?.etag,
+      );
+      expect([saved.etag, saved.updated]).toEqual([two?.etag ?? "", two?.updated ?? ""]);
+      const [first, , third] = await listTickets(project);
+      expect([first?.dependsOn, third?.dependsOn]).toEqual([[2], []]);
+      expect(first?.etag).not.toBe(one?.etag);
+      expect(third?.etag).not.toBe(three_?.etag);
+    });
+  });
+
+  test("adding what is there already, or removing what is not, touches nothing", async () => {
+    await withProject(async (project) => {
+      const before = await three(project);
+      await updateTicket(project, 2, { addBlocks: [3], removeBlocks: [1] });
+      expect(await listTickets(project)).toEqual(before);
+    });
+  });
+
+  test("a stale etag is a conflict, though only other tickets would change", async () => {
+    await withProject(async (project) => {
+      const [, two] = await three(project);
+      await updateTicket(project, 2, { title: "renamed" });
+      const before = await listTickets(project);
+      const error = await rejectionOf(updateTicket(project, 2, { addBlocks: [1] }, two?.etag));
+      expect(error.code).toBe("conflict");
+      expect(await listTickets(project)).toEqual(before);
+    });
+  });
+
+  test("a new ticket can block others", async () => {
+    await withProject(async (project) => {
+      await three(project);
+      const created = await createTicket(project, { title: "d", dependsOn: [1], blocks: [2] });
+      expect(created.dependsOn).toEqual([1]);
+      expect((await getTicket(project, 2)).dependsOn).toEqual([created.id]);
+    });
+  });
+
+  test.each([
+    [{ addBlocks: [2] }, 3, "blocks-cycle"],
+    [{ addBlocks: [3] }, 3, "self-block"],
+    [{ addBlocks: [9] }, 3, "unknown-blocked"],
+    [{ title: "x", dependsOn: [1], addBlocks: [1] }, 2, "cycle"],
+  ])("%j on ticket %i is refused as %s, and nothing is written", async (change, id, rule) => {
+    await withProject(async (project) => {
+      const before = await three(project);
+      const error = await rejectionOf(updateTicket(project, id, change));
+      expect([error.code, error.details.rule]).toEqual(["validation", rule]);
+      expect(await listTickets(project)).toEqual(before);
+    });
+  });
+
+  test("a new ticket whose two lists close a cycle is not created", async () => {
+    await withProject(async (project) => {
+      const before = await three(project);
+      const error = await rejectionOf(
+        createTicket(project, { title: "d", dependsOn: [3], blocks: [2] }),
+      );
+      expect(error.code).toBe("validation");
+      expect(await listTickets(project)).toEqual(before);
+    });
+  });
+});

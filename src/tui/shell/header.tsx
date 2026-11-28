@@ -45,8 +45,8 @@ function changedPages(changes: RefreshChanges): ReadonlySet<ScreenKind> {
 /**
  * The open project's name, a tab per page and, on the right, the views of the page on show, over a
  * rule that marks the page's tab heavy and the view's thin. A screen pushed over a page keeps that
- * page's tab marked and names itself where the views would be. With no project open there is no
- * page to open, so there are no tabs.
+ * page's tab marked and, where `screenName()` gives it a name, shows that where the views would be.
+ * With no project open there is no page to open, so there are no tabs.
  */
 export function Header({ screens }: { screens: ScreenSet }) {
   const colours = useColours();
@@ -74,8 +74,10 @@ export function Header({ screens }: { screens: ScreenSet }) {
   let right: Piece[] = [];
   const views = lit === undefined ? undefined : screens[lit].views;
   if (pushed !== undefined && state !== undefined) {
-    const label = `${BACK}${oneLine(screenName(pushed, state, screens))}`;
-    right.push({ x: 0, text: label, fg: colours.mutedText });
+    const own = screenName(pushed, state, screens);
+    if (own !== undefined) {
+      right.push({ x: 0, text: `${BACK}${oneLine(own)}`, fg: colours.mutedText });
+    }
   } else if (views !== undefined && state !== undefined && app !== undefined) {
     const selected = views.selected(state);
     for (const tab of views.tabs) {

@@ -185,7 +185,8 @@ describe("the plan block in a ticket description", () => {
         },
       ],
     );
-    const mounted = await mountTickets(mount, loaded, { view: "table", height: 30, width: 120 });
+    // Wide enough for the description column to fit the cards with their titles.
+    const mounted = await mountTickets(mount, loaded, { view: "table", height: 30, width: 180 });
     const { app } = loaded;
     await step(mounted.setup, () => app.actions.selectTicket(5));
     const detail = await mounted.enter();

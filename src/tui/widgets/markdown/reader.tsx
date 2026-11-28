@@ -19,6 +19,7 @@ import { type FocusProps, useLatest } from "../controls.ts";
 import type { KitBoxRenderable } from "../renderables.ts";
 import { wheelRows } from "../rows.tsx";
 import { useScreenSize } from "../screen-size.ts";
+import { SectionTitle } from "../section-title.tsx";
 import { Line } from "../text.tsx";
 import { READER_LAYER, READER_SELECT_LAYER, READERS, type ReaderControl } from "./commands.ts";
 import { useHighlighter } from "./highlighter-context.tsx";
@@ -34,6 +35,8 @@ import type { BlockViews, MarkdownStops, ReaderData } from "./runs.ts";
 export interface ReaderProps extends FocusProps {
   /** The page's name, drawn in the pane's border title. */
   readonly title: string;
+  /** A border with the title in it, unless a rule: the title on a line of its own, no border. */
+  readonly frame?: "border" | "rule";
   /** Minimum height of the reader box, in terminal rows. */
   readonly minHeight?: number;
   /** The page's source: null for an empty page, undefined while it has not been read. */
@@ -361,6 +364,7 @@ export function Reader(props: ReaderProps) {
   for (let slot = 0; slot < screenHeight; slot++) {
     slots.push(<kit-page-line key={slot} model={model} slot={slot} height={1} flexShrink={0} />);
   }
+  const ruled = props.frame === "rule";
   const compactProblems = boxHeight !== undefined && boxHeight < 8;
   const shownProblems = (() => {
     const seen = new Map<string, number>();
@@ -378,11 +382,15 @@ export function Reader(props: ReaderProps) {
       ref={target}
       focusable
       focused={focused}
-      border
-      fittedTitle={title}
-      titleColor={focused ? colours.focus : colours.accent}
-      borderColor={focused ? colours.focus : colours.border}
-      focusedBorderColor={colours.focus}
+      {...(ruled
+        ? {}
+        : {
+            border: true,
+            fittedTitle: title,
+            titleColor: focused ? colours.focus : colours.accent,
+            borderColor: focused ? colours.focus : colours.border,
+            focusedBorderColor: colours.focus,
+          })}
       flexDirection="column"
       flexGrow={1}
       flexBasis={0}
@@ -393,6 +401,7 @@ export function Reader(props: ReaderProps) {
       onMouseUp={onMouseUp}
       onMouseScroll={onWheel}
     >
+      {ruled ? <SectionTitle title={title} focused={focused} /> : null}
       {problemCount > 0 && (
         <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingRight={1}>
           {problemCount === 1 ? (
@@ -421,7 +430,7 @@ export function Reader(props: ReaderProps) {
           )}
         </box>
       )}
-      <box flexDirection="row" flexGrow={1} flexBasis={0} paddingLeft={1}>
+      <box flexDirection="row" flexGrow={1} flexBasis={0} paddingLeft={ruled ? 0 : 1}>
         <box
           ref={viewport}
           flexDirection="column"

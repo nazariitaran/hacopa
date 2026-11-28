@@ -38,6 +38,8 @@ function focusedRows(renderer: CliRenderer): RowsControl | undefined {
 export const ROWS_LAYER = "field:rows" satisfies LayerId;
 /** The tree's own keys, over the row keys. */
 export const TREE_LAYER = "field:tree" satisfies LayerId;
+/** Chips' sideways keys, over the row keys. */
+export const CHIPS_LAYER = "field:chips" satisfies LayerId;
 export const CHECKBOX_LAYER = "field:checkbox" satisfies LayerId;
 export const BUTTON_LAYER = "field:button" satisfies LayerId;
 export const TABS_LAYER = "field:tabs" satisfies LayerId;
@@ -178,6 +180,24 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
   rowMove("rows.page-down", "Page down", "pagedown", "page-down"),
   rowMove("rows.first", "First", "home", "first"),
   rowMove("rows.last", "Last", "end", "last"),
+  {
+    id: "chips.previous",
+    title: "Previous item",
+    layer: CHIPS_LAYER,
+    keys: ["left"],
+    footer: FOOTER_MOVE,
+    available: hasRows,
+    run: onRows((rows) => rows.move("up")),
+  },
+  {
+    id: "chips.next",
+    title: "Next item",
+    layer: CHIPS_LAYER,
+    keys: ["right"],
+    footer: FOOTER_MOVE,
+    available: hasRows,
+    run: onRows((rows) => rows.move("down")),
+  },
   {
     id: "tree.open",
     title: "Open",

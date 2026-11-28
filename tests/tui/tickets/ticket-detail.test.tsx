@@ -70,9 +70,12 @@ function topTicket(loaded: LoadedApp): number | undefined {
   return loaded.app.getState().screens.at(-1)?.ticketId;
 }
 
-/** The app over the Tickets page on the table, with the detail of `id` opened by its keys. */
-async function openDetail(loaded: LoadedApp, id: number, height = 30) {
-  const mounted = await mountTickets(mount, loaded, { view: "table", height });
+/**
+ * The app over the Tickets page on the table, with the detail of `id` opened by its keys. At the
+ * default width the properties stand beside the description; below 100 columns, above it.
+ */
+async function openDetail(loaded: LoadedApp, id: number, height = 30, width = 100) {
+  const mounted = await mountTickets(mount, loaded, { view: "table", height, width });
   const { app } = loaded;
   await step(mounted.setup, () => app.actions.selectTicket(id));
   const frame = await mounted.enter();
@@ -104,17 +107,17 @@ describe("the fields", () => {
       "The form loses the typed name.\nIt happens on Safari only.",
     );
     expect(await loaded.app.actions.refresh()).toBe(true);
-    const { frame, setup } = await openDetail(loaded, created.id);
+    const { frame, setup } = await openDetail(loaded, created.id, 30, 120);
 
     expect(frame).toContain(`#${created.id} Fix the login page`);
     expect(lineWith(frame, "Status")).toContain("◐ In progress");
     expect(lineWith(frame, "Tags")).toContain("Auth, ui");
-    expect(lineWith(frame, "Assignee")).toContain("ana");
+    expect(lineWith(frame, "Assignee")).toContain("@ana");
     expect(lineWith(frame, "Created")).toContain(localDateTime(created.created));
     expect(lineWith(frame, "Updated")).toContain(localDateTime(created.updated));
     expect(frame).toContain("The form loses the typed name.");
     expect(frame).toContain("It happens on Safari only.");
-    expect(lineWith(frame, `#${dependency} Ticket 1`)).toContain("To do");
+    expect(lineWith(frame, `#${dependency} Ticket 1`)).toContain(`○ #${dependency}`);
 
     const theme = loaded.app.getState().theme;
     const spans = setup.captureSpans();
@@ -128,14 +131,15 @@ describe("the fields", () => {
     expect(strayColours(spans, theme)).toEqual([]);
   });
 
-  test("a ticket with no description, tags, assignee or dependencies says so", async () => {
+  test("a ticket with nothing but a title leaves the empty properties and sections out", async () => {
     const loaded = await ticketsProject(spread(1, ["To do"]));
-    const { frame } = await openDetail(loaded, loaded.ids[0] ?? -1);
-    expect(lineWith(frame, "Tags")).toContain("None");
-    expect(lineWith(frame, "Assignee")).toContain("None");
-    expect(frame).toContain("No description");
-    expect(lineWith(frame, "Depends on")).toBeDefined();
-    expect(frame).toContain("None");
+    for (const width of [100, 80]) {
+      const { frame } = await openDetail(loaded, loaded.ids[0] ?? -1, 30, width);
+      expect(frame).toContain("No description");
+      for (const absent of ["Tags", "Assignee", "Milestone ", "Depends on", "Blocks", "Comments"]) {
+        expect(frame).not.toContain(absent);
+      }
+    }
   });
 });
 
@@ -153,7 +157,8 @@ describe("the description", () => {
     expect(topLine(await press(PAGE_UP))).toBe(2);
     const end = await press("END");
     expect(end).toContain("line 200");
-    expect(lines(end)[rowOf(end, "line 200") + 1]).toContain("└");
+    // The last line stands at the foot of the page, above the notice line and the footer.
+    expect(rowOf(end, "line 200")).toBe(lines(end).length - 4);
     expect(topLine(await press("HOME"))).toBe(1);
   });
 
@@ -181,9 +186,9 @@ describe("the description", () => {
     expect(frame).not.toContain("\x1b");
     const theme = loaded.app.getState().theme;
     const spans = setup.captureSpans();
-    const red = cellColours(spans, rowOf(frame, "red and copied")).filter((cell) =>
-      "red".includes(cell.char),
-    );
+    const red = cellColours(spans, rowOf(frame, "red and copied"))
+      .slice(0, "  red and copied".length)
+      .filter((cell) => "red".includes(cell.char));
     expect(new Set(red.map((cell) => cell.fg))).toEqual(new Set([theme.colours.text]));
     expect(strayColours(spans, theme)).toEqual([]);
   });
@@ -233,8 +238,8 @@ describe("dependencies", () => {
   test("each dependency shows its id, title and status; enter opens it on top and esc comes back", async () => {
     const loaded = await chain();
     const { frame, pressTab, arrow, enter, pressEscape } = await openDetail(loaded, 3);
-    expect(lineWith(frame, "#1 Base")).toContain("○ To do");
-    expect(lineWith(frame, "#2 Other")).toContain("● Done");
+    expect(lineWith(frame, "#1 Base")).toContain("○ #1 Base");
+    expect(lineWith(frame, "#2 Other")).toContain("● #2 Other");
     await pressTab();
     await arrow("down");
     const opened = await enter();
@@ -297,7 +302,7 @@ describe("dependencies", () => {
     const loaded = await chain();
     const { frame, pressTab, enter, pressEscape } = await openDetail(loaded, 1);
     expect(lineWith(frame, "Blocks")).toBeDefined();
-    expect(lineWith(frame, "#3 Top")).toContain("○ To do");
+    expect(lineWith(frame, "#3 Top")).toContain("○ #3 Top");
     await pressTab();
     const opened = await enter();
     expect(topTicket(loaded)).toBe(3);
@@ -306,13 +311,58 @@ describe("dependencies", () => {
     expect(topTicket(loaded)).toBe(1);
   });
 
-  test("Description is drawn as a border title like Depends on, Blocks and Comments", async () => {
-    const loaded = await ticketsProject([{ title: "Titled", description: "Body text" }]);
-    const { frame } = await openDetail(loaded, 1);
+  test("beside the properties the sections have a rule for a heading and no border", async () => {
+    const loaded = await chain();
+    const { frame } = await openDetail(loaded, 3);
+    expect(lineWith(frame, "Description")).toMatch(/^ Description [─━]+ │ Status/);
+    expect(lineWith(frame, "Depends on")).toContain("│ Depends on 2");
+    expect(frame).not.toContain("┌");
+  });
+
+  test("on a narrow screen the properties are one line, the links chips of ids, the description boxed", async () => {
+    const loaded = await chain();
+    const { frame, pressTab, arrow, enter } = await openDetail(loaded, 3, 24, 80);
+    expect(lineWith(frame, "○ To do")).toContain("blocked by #1");
+    expect(lineWith(frame, "Depends on")).toContain("○ #1  ● #2");
     expect(lineWith(frame, "Description")).toContain("┌─Description");
-    expect(lineWith(frame, "Depends on")).toContain("┌─Depends on");
-    expect(lineWith(frame, "Blocks")).toContain("┌─Blocks");
-    expect(lineWith(frame, "Comments")).toContain("┌─Comments");
+    expect(frame).not.toContain("#1 Base");
+    expect(lineWith(frame, "tab Next")).toContain("? Help  q Quit");
+
+    // The title shows once the chip has the cursor.
+    expect(await pressTab()).toContain("#1 Base (To do)");
+    expect(await arrow("right")).toContain("#2 Other (Done)");
+    expect(await arrow("left")).toContain("#1 Base (To do)");
+    await arrow("right");
+    await enter();
+    expect(topTicket(loaded)).toBe(2);
+  });
+
+  test("a narrow screen shows two rows of chips, and more as the cursor reaches them", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => i + 1);
+    const loaded = await ticketsProject([
+      ...spread(30, ["To do"]),
+      { title: "Many", dependsOn: many },
+    ]);
+    const { frame, pressTab, press } = await openDetail(loaded, 31, 24, 80);
+    expect(frame).toContain("#1 ");
+    expect(frame).not.toContain("#30");
+    expect(frame).toMatch(/\+\d+/);
+    await pressTab();
+    const end = await press("END");
+    expect(end).toContain("#30 Ticket 30 (To do)");
+    expect(end).not.toContain("#1 ○");
+  });
+
+  test("a resize across 100 columns keeps the description's scroll", async () => {
+    const loaded = await chain();
+    const { setup, press } = await openDetail(loaded, 3);
+    const at = topLine(await press(PAGE_DOWN));
+    expect(at).toBeGreaterThan(1);
+    const narrow = await step(setup, () => setup.resize(80, 30));
+    expect(narrow).toContain("┌─Description");
+    expect(topLine(narrow)).toBe(at);
+    const wide = await step(setup, () => setup.resize(120, 30));
+    expect(topLine(wide)).toBe(at);
   });
 });
 
@@ -511,7 +561,7 @@ describe("the description as markdown", () => {
       { name: "Same", body: MARKDOWN },
     ]);
     const { app } = loaded;
-    const { frame, setup, pressTab, enter, pressEscape } = await openDetail(loaded, 2);
+    const { frame, setup, pressTab, enter, pressEscape } = await openDetail(loaded, 2, 30, 90);
     const shown = rowsBetween(frame, "│ Plan ", "See setup");
     expect(shown.join("\n")).toContain("const a = 1;");
     expect(lineWith(frame, "See setup")).toContain("See setup and #1 Fix the login.");
@@ -706,38 +756,36 @@ describe("more of the layout", () => {
     expect(end).toEqual(end.map((_, i) => (end[0] ?? 0) + i));
   });
 
-  test("each dependency row draws its status in its category's colour", async () => {
+  test("each dependency row draws its status mark in its category's colour", async () => {
     const loaded = await chain();
     const { frame, setup } = await openDetail(loaded, 3);
     const theme = loaded.app.getState().theme;
     const spans = setup.captureSpans();
-    const colourOf = (row: string, status: string) => {
+    const colourOf = (row: string, mark: string) => {
       const cells = cellColours(spans, rowOf(frame, row));
-      const text = cells.map((cell) => cell.char).join("");
-      const at = text.lastIndexOf(status);
-      return new Set(cells.slice(at, at + status.length).map((cell) => cell.fg));
+      return cells[cells.map((cell) => cell.char).lastIndexOf(mark)]?.fg;
     };
-    expect(colourOf("#2 Other", "Done")).toEqual(new Set([theme.colours.statusComplete]));
-    expect(colourOf("#1 Base", "To do")).toEqual(new Set([theme.colours.statusUnstarted]));
+    expect(colourOf("#2 Other", "●")).toBe(theme.colours.statusComplete);
+    expect(colourOf("#1 Base", "○")).toBe(theme.colours.statusUnstarted);
   });
 
-  test("more than 6 dependencies: the list shows 6 rows and scrolls", async () => {
+  test("links that do not fit beside the description scroll, and both groups stay on screen", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => i + 1);
     const loaded = await ticketsProject([
-      ...spread(8, ["To do"]),
-      { title: "Many", dependsOn: [1, 2, 3, 4, 5, 6, 7, 8] },
+      ...spread(30, ["To do"]),
+      { title: "Many", dependsOn: many },
+      { title: "After", dependsOn: [31] },
     ]);
-    expect(loaded.ids.at(-1)).toBe(9);
-    const { frame, pressTab, press } = await openDetail(loaded, 9);
-    const title = rowOf(frame, "Depends on");
-    const rows = lines(frame).slice(title + 1, title + 8);
-    expect(rows.slice(0, 6).every((line) => line.includes("Ticket"))).toBe(true);
-    expect(rows[6]).toContain("└");
-    expect(frame).toContain("#6 Ticket 6");
-    expect(frame).not.toContain("#7 Ticket 7");
+    const { frame, pressTab, press } = await openDetail(loaded, 31, 24);
+    expect(lineWith(frame, "Depends on")).toContain("Depends on 30");
+    expect(lineWith(frame, "Blocks")).toContain("Blocks 1");
+    expect(frame).toContain("#32 After");
+    expect(frame).not.toContain("#30 Ticket 30");
     await pressTab();
     const end = await press("END");
-    expect(end).toContain("#8 Ticket 8");
-    expect(end).not.toContain("#1 Ticket 1");
+    expect(end).toContain("#30 Ticket 30");
+    expect(end).not.toContain("#1 Ticket 1 ");
+    expect(end).toContain("#32 After");
   });
 
   test("a click on the description takes focus back from the list", async () => {

@@ -79,7 +79,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   transaction, so no tag outlives its last ticket. `renameTag` and `deleteTag` are an edit of every
   ticket that has the tag (new etag and `updated`), so a stale edit cannot write the old name back.
 - Dependencies are rows of `ticket_dependency`, one per edge from a ticket to a ticket it depends on.
-  A change is an edit of that ticket only. `checkDependencies` in `src/core/dependencies.ts` checks
+  A change is an edit of that ticket only. `addBlocks` and `removeBlocks` write the same rows from
+  the other end, so they edit the tickets they name (new etag and `updated`) and not the one the
+  write is of; they are changes, not a whole list, so a dependency made elsewhere stays, and
+  `checkBlocks` refuses them (`self-block`, `unknown-blocked`, `blocks-cycle`) against the graph as
+  the whole write leaves it. `checkDependencies` in `src/core/dependencies.ts` checks
   the new set against the whole graph, read with one query inside the write transaction, and refuses
   the ticket itself, an id that is no ticket and a cycle (`details.rule` `self-dependency`,
   `unknown-dependency`, `cycle`). A cycle's `details.path` is the shortest one, from the ticket along

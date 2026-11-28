@@ -36,6 +36,69 @@ export function changedDependencies(
   );
 }
 
+export function changesBlocks(change: TicketChange): boolean {
+  return change.addBlocks !== undefined || change.removeBlocks !== undefined;
+}
+
+/**
+ * `graph` with `added` depending on ticket `id` and `removed` no longer depending on it. An id that
+ * is no ticket of `graph` is left out.
+ */
+export function withBlocks(
+  graph: DependencyGraph,
+  id: number,
+  added: readonly number[],
+  removed: readonly number[] = [],
+): DependencyGraph {
+  const next = new Map(graph);
+  for (const other of added) {
+    const dependsOn = next.get(other);
+    if (dependsOn !== undefined) next.set(other, dependencySet([...dependsOn, id]));
+  }
+  for (const other of removed) {
+    const dependsOn = next.get(other);
+    if (dependsOn !== undefined) {
+      next.set(
+        other,
+        dependsOn.filter((each) => each !== id),
+      );
+    }
+  }
+  return next;
+}
+
+/**
+ * Checks that ticket `id` can block each of `blocks`, against the graph as it would be after the
+ * write. Refuses the ticket itself, an id that is no ticket, and one that would close a cycle, with
+ * the cycle's path in `details.path`.
+ */
+export function checkBlocks(graph: DependencyGraph, id: number, blocks: readonly number[]): void {
+  if (blocks.includes(id)) {
+    throw new HacopaError("validation", `ticket ${id} cannot block itself`, {
+      rule: "self-block",
+      id,
+    });
+  }
+  const unknown = dependencySet(blocks.filter((other) => !graph.has(other)));
+  if (unknown.length > 0) {
+    const message =
+      unknown.length === 1
+        ? `cannot block ticket ${unknown[0]}: it does not exist`
+        : `cannot block tickets ${listed(unknown)}: they do not exist`;
+    throw new HacopaError("validation", message, { rule: "unknown-blocked", ids: unknown });
+  }
+  for (const other of dependencySet(blocks)) {
+    const path = dependencyCycle(graph, other, [id]);
+    if (path !== undefined) {
+      throw new HacopaError(
+        "validation",
+        `ticket ${id} cannot block ticket ${other}: it would make the cycle ${path.join(" -> ")}`,
+        { rule: "blocks-cycle", id, blocked: other, path },
+      );
+    }
+  }
+}
+
 function listed(ids: readonly number[]): string {
   return ids.join(", ");
 }

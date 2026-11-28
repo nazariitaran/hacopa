@@ -59,7 +59,7 @@ async function elsewhere(
 describe("the form", () => {
   /** The row of the form's Milestone label, told from the header's Milestones tab. */
   function labelRow(frame: string): number {
-    return lines(frame).findIndex((line) => line.trim() === "Milestone");
+    return lines(frame).findIndex((line) => /Milestone {2,}/.test(line));
   }
 
   /** The form on ticket `id`, opened by `e` from the table, with focus on its Milestone select. */
@@ -89,13 +89,15 @@ describe("the form", () => {
     const id = loaded.ids[0] ?? -1;
     const form = await milestoneField(loaded, id);
     const line = lineWith(form.frame, "Alpha");
-    expect(rowOf(form.frame, "Alpha")).toBe(labelRow(form.frame) + 1);
+    expect(rowOf(form.frame, "Alpha")).toBe(labelRow(form.frame));
     expect(line).not.toContain("Zeta");
 
     const open = await form.enter();
-    const below = lines(open).slice(labelRow(open) + 2);
+    const below = lines(open).slice(labelRow(open) + 1);
     // None first, then the milestones in order, the cursor on the ticket's.
-    expect(below.slice(0, 3).map((each) => each.replace(/[│\s]+/g, " ").trim())).toEqual([
+    // The list covers the value's cells, and the rail's labels stay beside it.
+    const from = columnOf(lines(form.frame)[labelRow(form.frame)] ?? "", "Alpha") - 2;
+    expect(below.slice(0, 3).map((each) => each.slice(from).trim())).toEqual([
       "None",
       "Zeta",
       "› Alpha",
@@ -125,7 +127,7 @@ describe("the form", () => {
     const loaded = await project();
     const id = loaded.ids[1] ?? -1;
     const form = await milestoneField(loaded, id);
-    expect(rowOf(form.frame, "None")).toBe(labelRow(form.frame) + 1);
+    expect(rowOf(form.frame, "None")).toBe(labelRow(form.frame));
     await form.enter();
     await form.arrow("down");
     await form.arrow("down");
@@ -146,7 +148,7 @@ describe("the form", () => {
     const frame = await until(form.setup, () =>
       form.setup.captureCharFrame().includes('no milestone is named "Zeta"'),
     );
-    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(labelRow(frame) + 2);
+    expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(labelRow(frame) + 1);
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
     expect((await shown(loaded, id)).milestone).toBeNull();
   });
@@ -168,9 +170,9 @@ describe("the form", () => {
       (line) => line.includes("Milestone 10") && line.includes("▾"),
     );
     const cursorRow = (shown: string) => lines(shown).findIndex((line) => line.includes("› "));
-    // Too little room below the field, so the list opens above it, its cursor on the ticket's.
+    // The list opens under the field, scrolled so its last row is the ticket's.
     expect(lineWith(frame, "› ")).toContain("› Milestone 10 ");
-    expect(cursorRow(frame)).toBe(field - 1);
+    expect(cursorRow(frame)).toBe(field + 6);
     const names = ["None", ...ten];
     for (let up = 1; up <= 10; up++) {
       frame = await form.arrow("up");
@@ -179,8 +181,8 @@ describe("the form", () => {
         up,
         line: expect.stringMatching(new RegExp(`› ${names[10 - up]}( |$)`)),
       });
-      expect(row).toBeGreaterThanOrEqual(field - 6);
-      expect(row).toBeLessThan(field);
+      expect(row).toBeGreaterThan(field);
+      expect(row).toBeLessThanOrEqual(field + 6);
     }
     await form.arrow("down");
     await form.arrow("down");
@@ -191,7 +193,7 @@ describe("the form", () => {
 });
 
 describe("the detail", () => {
-  test("has a Milestone row after Status, with the name or None", async () => {
+  test("has a Milestone row after Status when the ticket has one", async () => {
     const loaded = await project();
     const { app } = loaded;
     const mounted = await mountTickets(mount, loaded, { view: "table" });
@@ -203,7 +205,7 @@ describe("the detail", () => {
     await mounted.pressEscape();
     await step(mounted.setup, () => app.actions.selectTicket(loaded.ids[1] ?? -1));
     const none = await mounted.enter();
-    expect(lineWith(none, "Milestone ")).toMatch(/Milestone +None/);
+    expect(none).not.toContain("Milestone ");
   });
 });
 

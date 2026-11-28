@@ -74,11 +74,10 @@ async function cliComment(loaded: LoadedApp, args: readonly string[], stdin?: st
 }
 
 describe("ticket comments in Ticket Detail", () => {
-  test("shows empty state when the ticket has no comments", async () => {
+  test("a ticket with no comments has no Comments section", async () => {
     const loaded = await ticketsProject([{ title: "Fresh ticket" }]);
     const { frame } = await openDetail(loaded, 1);
-    expect(lineWith(frame, "Comments")).toBeDefined();
-    expect(frame).toContain("No comments yet");
+    expect(frame).not.toContain("Comments");
   });
 
   test("renders chronological markdown comments with author, Anonymous fallback, local time, and escape sanitization", async () => {
@@ -143,21 +142,22 @@ describe("ticket comments in Ticket Detail", () => {
     expect(cellOf(setup, "#1 Base")?.bg).toBe(selection);
     expect(cellOf(setup, "Ada")?.bg).not.toBe(selection);
 
-    // Depends on -> Comments
+    // Depends on -> Comments, which opens on the newest
     await pressTab();
     expect(cellOf(setup, "#1 Base")?.bg).not.toBe(selection);
-    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
+    expect(cellOf(setup, "Ben")?.bg).toBe(selection);
 
     // Navigate comments with down/up and j/k
+    await arrow("up");
+    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
+    expect(cellOf(setup, "Ben")?.bg).not.toBe(selection);
     await arrow("down");
     expect(cellOf(setup, "Ben")?.bg).toBe(selection);
-    expect(cellOf(setup, "Ada")?.bg).not.toBe(selection);
-    await arrow("up");
+    await press("k");
     expect(cellOf(setup, "Ada")?.bg).toBe(selection);
     await press("j");
     expect(cellOf(setup, "Ben")?.bg).toBe(selection);
     await press("k");
-    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
 
     // Comments -> Description
     await pressTab();
@@ -193,7 +193,7 @@ describe("ticket comments in Ticket Detail", () => {
     frame = await pressEscape();
     expect(topTicket(loaded)).toBe(1);
     expect(frame).not.toContain("New comment");
-    expect(frame).toContain("No comments yet");
+    expect(frame).not.toContain("Comments (");
 
     // Re-open, type letters including command keys (c, q, e, s, j, k), and submit with ctrl+s
     await press("c");
@@ -226,7 +226,7 @@ describe("ticket comments in Ticket Detail", () => {
     await addTicketComment(handle, 1, "First note", "Ada");
     await addTicketComment(handle, 1, "Second note", "Ben");
 
-    const { setup, pressTab, press, pressEscape, enter } = await openDetail(loaded, 1, 40);
+    const { setup, pressTab, press, pressEscape, enter, arrow } = await openDetail(loaded, 1, 40);
 
     // While Description is focused, delete asks to delete the ticket, not a comment
     let frame = await press("DELETE");
@@ -247,6 +247,7 @@ describe("ticket comments in Ticket Detail", () => {
     expect(loaded.app.getState().project?.ticketComments.get(1)).toHaveLength(2);
 
     // Confirm deletion of first comment
+    await arrow("up");
     await press("DELETE");
     expect(topKind(loaded)).toBe("dialog");
     await focusConfirm(setup);
@@ -267,7 +268,7 @@ describe("ticket comments in Ticket Detail", () => {
       setup,
       () => (loaded.app.getState().project?.ticketComments.get(1)?.length ?? 0) === 0,
     );
-    expect(frame).toContain("No comments yet");
+    expect(frame).not.toContain("Comments (");
 
     // CLI agrees
     const fromCli = (await cliJson(loaded, ["ticket", "comment", "list", "1"])) as TicketComment[];
@@ -277,7 +278,7 @@ describe("ticket comments in Ticket Detail", () => {
   test("ctrl+r refresh picks up comments added and deleted outside via CLI", async () => {
     const loaded = await ticketsProject([{ title: "Sync test" }]);
     const { frame: initial, refresh } = await openDetail(loaded, 1, 40);
-    expect(initial).toContain("No comments yet");
+    expect(initial).not.toContain("Comments (");
 
     // Add comment outside via CLI
     const added = await cliComment(
@@ -301,7 +302,7 @@ describe("ticket comments in Ticket Detail", () => {
     const removed = await cliComment(loaded, ["delete", String(created.id)]);
     expect(removed.exitCode).toBe(0);
     const afterDelete = await refresh();
-    expect(afterDelete).toContain("No comments yet");
+    expect(afterDelete).not.toContain("Comments (");
     expect(afterDelete).not.toContain("From outside");
   });
 
@@ -342,11 +343,13 @@ describe("ticket comments in Ticket Detail", () => {
 
     const { frame, setup, pressTab, arrow, press } = await openDetail(loaded, 1, 28);
     expect(lineWith(frame, "Comments (9)")).toBeDefined();
-    expect(frame).toContain("User1");
-    expect(frame).not.toContain("TallAuthor");
+    // It opens on the newest, whose header stays at the top since it is taller than the section.
+    expect(frame).toContain("TallAuthor");
+    expect(frame).not.toContain("User1");
 
-    // Focus Comments and jump to the last (tall) comment
+    // Focus Comments, go to the first and back to the last (tall) comment
     await pressTab();
+    expect(await press("HOME")).toContain("User1");
     let scrolled = await press("END");
     expect(scrolled).toContain("TallAuthor");
     expect(scrolled).toContain("::graph");
@@ -441,6 +444,24 @@ describe("ticket comments in Ticket Detail", () => {
       expect(opened).toContain("New comment");
       expect(opened).toContain("Write a comment…");
     }
+  });
+
+  test("on a short screen the composer, a comment and the description all show", async () => {
+    const loaded = await ticketsProject([
+      { title: "Dep" },
+      { title: "Main", description: "Body line", dependsOn: [1] },
+    ]);
+    const handle = loaded.app.getState().project?.handle;
+    if (handle === undefined) throw new Error("missing project handle");
+    await addTicketComment(handle, 2, "Existing note", "Ada");
+    const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height: 16 });
+    await step(mounted.setup, () => loaded.app.actions.selectTicket(2));
+    await mounted.enter();
+    await until(mounted.setup, () => loaded.app.getState().project?.ticketComments.has(2) === true);
+    const opened = await mounted.press("c");
+    expect(opened).toContain("Body line");
+    expect(opened).toContain("Ada");
+    expect(opened).toContain("Write a comment…");
   });
 
   test("rapid double ctrl+s posts only one comment", async () => {

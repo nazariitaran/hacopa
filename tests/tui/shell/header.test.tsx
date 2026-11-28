@@ -96,14 +96,18 @@ describe("the header", () => {
     for (const page of PAGES) expect(columnOf(after, page)).toBe(columnOf(before, page));
   });
 
-  test("a screen pushed over the page names itself on the right, and the page's tab stays marked", async () => {
-    const { setup, enter } = await opened(120);
+  test("a screen pushed over the page keeps its tab marked and shows no views; a ticket's detail shows no name either", async () => {
+    const { setup, enter, press } = await opened(120);
     const header = lines(setup.captureCharFrame())[0] ?? "";
     const tickets = columnOf(header, "Tickets");
     await enter();
-    const pushed = lines(setup.captureCharFrame())[0] ?? "";
-    expect(pushed).toEndWith("‹ #1 Draw the board");
-    expect(pushed).not.toContain("Backlog");
+    const detail = lines(setup.captureCharFrame())[0] ?? "";
+    expect(detail).toEndWith("Inbox");
+    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
+    await press("e");
+    const form = lines(setup.captureCharFrame())[0] ?? "";
+    expect(form).toEndWith("‹ Edit #1");
+    expect(form).not.toContain("Backlog");
     expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
   });
 });

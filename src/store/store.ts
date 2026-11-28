@@ -80,7 +80,8 @@ export interface Store {
   /**
    * Adds a ticket at the end of the order, with the next id, created and updated at `now`. Without a
    * status it gets the starting status. A tag is created the first time a ticket uses it. A
-   * dependency on an id that is no ticket is refused with `validation`.
+   * dependency on an id that is no ticket is refused with `validation`. Each ticket `blocks` names
+   * gains a dependency on the new one, a new etag and `now` as its update time.
    */
   createTicket(ticket: NewTicket, now: number): Promise<TicketRecord>;
   getTicket(id: number): Promise<TicketRecord>;
@@ -95,6 +96,8 @@ export interface Store {
    * New dependencies are checked against the graph read in the same transaction: the ticket itself,
    * an id that is no ticket and a cycle are refused with `validation` and `details.rule`
    * `self-dependency`, `unknown-dependency` or `cycle`, as `checkDependencies` in `core` does.
+   * `addBlocks` and `removeBlocks` are checked in the same way (`checkBlocks`) and give the tickets
+   * they change a new etag; alone, they leave this ticket's etag and `updated`.
    */
   updateTicket(
     id: number,

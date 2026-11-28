@@ -136,13 +136,13 @@ describe("the plan view", () => {
     expect(frame).not.toContain("step 1");
     expect(selected(loaded)).toBe(1);
     expect(view(loaded).traced).toBe(true);
-    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 3");
+    expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 3");
     expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
     // The traced edges are drawn heavy.
     expect(lineWith(frame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
   });
 
-  test("at 80x24: keeps needs/unblocks with a long title, shows full no assignee, and shows pan cues", async () => {
+  test("at 80x24: keeps the trace counts with a long title, shows full no assignee, and shows pan cues", async () => {
     const longTitle =
       "A remarkably long ticket title that would otherwise push the trace counts right off the screen";
     const loaded = await planProject(
@@ -156,7 +156,7 @@ describe("the plan view", () => {
     );
     const { frame, press, setup } = await openPlan(loaded, { width: 80, height: 24 });
     // The title is cut with …, while the trace counts stay visible at 80 columns.
-    expect(about(frame)).toMatch(/^#1 A remarkably long.*… · needs 0 · unblocks 3$/);
+    expect(about(frame)).toMatch(/^#1 A remarkably long.*… · depends on 0 · blocks 3$/);
     // The "no assignee" lane label is not truncated.
     expect(frame).toContain(" no assignee ");
     expect(frame).not.toContain("no assig…");
@@ -195,7 +195,7 @@ describe("the plan view", () => {
     );
     const { frame } = await openPlan(loaded, { width: 80, height: 24 });
     expect(about(frame)).toMatch(
-      /^#1 A remarkably long.*… · outside the plan · needs 0 · unblocks 1$/,
+      /^#1 A remarkably long.*… · outside the plan · depends on 0 · blocks 1$/,
     );
   });
 
@@ -203,12 +203,12 @@ describe("the plan view", () => {
     const loaded = await planProject(DIAMOND);
     const { arrow, setup } = await openPlan(loaded);
     const moves = [
-      { key: "right", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
-      { key: "down", card: 3, about: "#3 Lower · needs 1 · unblocks 0" },
-      { key: "up", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
-      { key: "right", card: 4, about: "#4 Next · needs 2 · unblocks 0" },
-      { key: "left", card: 2, about: "#2 Upper · needs 1 · unblocks 1" },
-      { key: "left", card: 1, about: "#1 Root · needs 0 · unblocks 3" },
+      { key: "right", card: 2, about: "#2 Upper · depends on 1 · blocks 1" },
+      { key: "down", card: 3, about: "#3 Lower · depends on 1 · blocks 0" },
+      { key: "up", card: 2, about: "#2 Upper · depends on 1 · blocks 1" },
+      { key: "right", card: 4, about: "#4 Next · depends on 2 · blocks 0" },
+      { key: "left", card: 2, about: "#2 Upper · depends on 1 · blocks 1" },
+      { key: "left", card: 1, about: "#1 Root · depends on 0 · blocks 3" },
     ] as const;
     for (const move of moves) {
       const frame = await arrow(move.key);
@@ -218,7 +218,7 @@ describe("the plan view", () => {
     // With no card further left, the selection stays.
     const frame = await arrow("left");
     expect(selected(loaded)).toBe(1);
-    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 3");
+    expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 3");
     // Down from Root is Lower, below it and a step on.
     const traced = await arrow("down");
     expect(selected(loaded)).toBe(3);
@@ -267,7 +267,7 @@ describe("the plan view", () => {
     const clicked = await step(setup, () => setup.mockMouse.click(next.x, next.y));
     expect(selected(loaded)).toBe(4);
     expect(view(loaded).traced).toBe(true);
-    expect(about(clicked)).toBe("#4 Next · needs 2 · unblocks 0");
+    expect(about(clicked)).toBe("#4 Next · depends on 2 · blocks 0");
   });
 
   test("enter opens the card's ticket; escape comes back with the same card selected", async () => {
@@ -282,7 +282,7 @@ describe("the plan view", () => {
     const back = await pressEscape();
     expect(screens()).toEqual(["plans", "plan"]);
     expect(selected(loaded)).toBe(3);
-    expect(about(back)).toBe("#3 Lower · needs 1 · unblocks 0");
+    expect(about(back)).toBe("#3 Lower · depends on 1 · blocks 0");
   });
 
   test("escape clears the trace and keeps the card selected, then closes the view", async () => {
@@ -535,7 +535,7 @@ describe("removing a ticket", () => {
     const page = await openPlan(loaded);
     expect(selected(loaded)).toBe(1);
     expect(shown(loaded).graph.nodes.get(1)?.outside).toBe(true);
-    expect(about(page.frame)).toBe("#1 Root · outside the plan · needs 0 · unblocks 2");
+    expect(about(page.frame)).toBe("#1 Root · outside the plan · depends on 0 · blocks 2");
     expect(page.frame).toContain("╎ ● #1 · outside");
     expect(footer(page.frame)).not.toContain("Remove");
     const before = storedPlan(loaded);
@@ -603,6 +603,6 @@ describe("refresh", () => {
     await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "4"]);
     const frame = await page.refresh();
     expect(selected(loaded)).toBe(1);
-    expect(about(frame)).toBe("#1 Root · needs 0 · unblocks 2");
+    expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 2");
   });
 });

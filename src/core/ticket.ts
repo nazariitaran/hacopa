@@ -69,12 +69,17 @@ export interface NewTicket {
   readonly milestone?: string | null;
   /** Ticket ids. */
   readonly dependsOn?: readonly number[];
+  /** Ids of the tickets that depend on this one: each gains the dependency, which edits it. */
+  readonly blocks?: readonly number[];
 }
 
 /**
  * The fields an update changes; a field left out keeps its value. `tags` replaces the set, then
  * `addTags` and `removeTags` apply, and the same for `dependsOn` with `addDeps` and `removeDeps`. An
  * empty or null description, assignee or milestone clears it; a milestone is named ignoring case.
+ *
+ * `addBlocks` and `removeBlocks` name tickets that gain or lose a dependency on this one, so they
+ * edit those tickets; a change of them alone leaves this ticket's etag and `updated` as they are.
  */
 export interface TicketChange {
   readonly title?: string;
@@ -88,6 +93,8 @@ export interface TicketChange {
   readonly dependsOn?: readonly number[];
   readonly addDeps?: readonly number[];
   readonly removeDeps?: readonly number[];
+  readonly addBlocks?: readonly number[];
+  readonly removeBlocks?: readonly number[];
 }
 
 /** A ticket matches when it matches every filter given. */

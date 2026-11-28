@@ -3,6 +3,7 @@ import type { AppStore } from "../state/app-state.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { openTicketForm } from "./form-commands.ts";
+import { WIDE_TICKET_COLUMNS } from "./layout.ts";
 import { changeStatus, deleteWithConfirm, onTicket } from "./ticket-actions.ts";
 
 export const TICKET_LAYER = "page:ticket" satisfies LayerId;
@@ -46,7 +47,8 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     id: "ticket.next-part",
     title: "Next part",
     layer: TICKET_LAYER,
-    footer: { title: "Next" },
+    // Without this hint nothing on a narrow screen says how to reach the links and the comments.
+    footer: { title: "Next", essential: true },
     keys: ["tab", "shift+tab"],
     available: (context) => detailOf(context)?.hasNextPart() === true,
     run(context, key) {
@@ -95,7 +97,11 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
     layer: TICKET_LAYER,
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
-    footer: { title: "Delete" },
+    // A narrow footer has no room for it; help and the palette still list it.
+    footer: {
+      title: "Delete",
+      when: (context) => context.renderer.width >= WIDE_TICKET_COLUMNS,
+    },
     ...onTicket(detailTicket, deleteWithConfirm),
   },
 ];

@@ -17,6 +17,8 @@ export interface TicketFields {
   readonly assignee: string;
   /** The ids of the tickets it depends on, sorted. */
   readonly dependsOn: readonly number[];
+  /** The ids of the tickets that depend on it, sorted. */
+  readonly blocks: readonly number[];
 }
 
 export type TicketFieldKey = keyof TicketFields;
@@ -31,12 +33,19 @@ const FIELD_OF_RULE: Readonly<Record<string, TicketFieldKey>> = {
   cycle: "dependsOn",
   "self-dependency": "dependsOn",
   "unknown-dependency": "dependsOn",
+  "blocks-cycle": "blocks",
+  "self-block": "blocks",
+  "unknown-blocked": "blocks",
 };
 
-/** What the form shows for a ticket, or for a new one, which starts in the starting status. */
+/**
+ * What the form shows for a ticket, or for a new one, which starts in the starting status. `blocks`
+ * are the tickets that depend on it, which its record does not name.
+ */
 export function ticketFields(
   ticket: TicketRecord | undefined,
   statuses: readonly StatusRecord[],
+  blocks: readonly number[] = [],
 ): TicketFields {
   if (ticket === undefined) {
     const starting = statuses.find((status) => status.isStarting) ?? statuses[0];
@@ -48,6 +57,7 @@ export function ticketFields(
       tags: "",
       assignee: "",
       dependsOn: [],
+      blocks: [],
     };
   }
   return {
@@ -58,6 +68,7 @@ export function ticketFields(
     tags: ticket.tags.join(", "),
     assignee: ticket.assignee ?? "",
     dependsOn: dependencySet(ticket.dependsOn),
+    blocks: dependencySet(blocks),
   };
 }
 
@@ -107,6 +118,7 @@ export function newTicketOf(fields: TicketFields): NewTicket {
     tags: parseTags(fields.tags),
     assignee: orNull(fields.assignee),
     dependsOn: dependencySet(fields.dependsOn),
+    ...(fields.blocks.length === 0 ? {} : { blocks: dependencySet(fields.blocks) }),
   };
 }
 
@@ -114,8 +126,18 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   return idsText(a) === idsText(b);
 }
 
-/** Only the fields that differ from the ticket's; an empty change when none does. */
-export function ticketChangeOf(ticket: TicketRecord, fields: TicketFields): TicketChange {
+/**
+ * Only the fields that differ from the ticket's; an empty change when none does. `blocks` is what
+ * the form opened on: only what the user added to or took from it is sent, so a ticket that came to
+ * depend on this one elsewhere keeps its dependency.
+ */
+export function ticketChangeOf(
+  ticket: TicketRecord,
+  fields: TicketFields,
+  blocks: readonly number[] = [],
+): TicketChange {
+  const added = fields.blocks.filter((id) => !blocks.includes(id));
+  const removed = blocks.filter((id) => !fields.blocks.includes(id));
   const tags = parseTags(fields.tags);
   return {
     ...(fields.title === ticket.title ? {} : { title: fields.title }),
@@ -131,6 +153,8 @@ export function ticketChangeOf(ticket: TicketRecord, fields: TicketFields): Tick
     ...(sameIds(fields.dependsOn, ticket.dependsOn)
       ? {}
       : { dependsOn: dependencySet(fields.dependsOn) }),
+    ...(added.length === 0 ? {} : { addBlocks: dependencySet(added) }),
+    ...(removed.length === 0 ? {} : { removeBlocks: dependencySet(removed) }),
   };
 }
 
@@ -147,6 +171,17 @@ export function refusalMessage(error: HacopaError): string {
     return ids.length === 1
       ? `cannot depend on ${named}: it does not exist`
       : `cannot depend on ${named}: they do not exist`;
+  }
+  if (rule === "self-block") return `#${String(id)} cannot block itself`;
+  if (rule === "unknown-blocked" && Array.isArray(ids) && ids.length > 0) {
+    const named = ids.map((each) => `#${String(each)}`).join(", ");
+    return ids.length === 1
+      ? `cannot block ${named}: it does not exist`
+      : `cannot block ${named}: they do not exist`;
+  }
+  if (rule === "blocks-cycle" && Array.isArray(path)) {
+    const steps = path.map(Number);
+    return `#${String(id)} cannot block #${steps[0]}: it would make the cycle ${cyclePath(steps)}`;
   }
   if (rule !== "cycle" || !Array.isArray(path) || path.length < 2) return error.message;
   const steps = path.map(Number);

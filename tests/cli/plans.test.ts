@@ -700,11 +700,11 @@ describe("human-readable output", () => {
     );
   });
 
-  test("trace lists what the ticket needs and unblocks, and marks them on the grid", async () => {
+  test("trace lists what the ticket depends on and blocks, and marks them on the grid", async () => {
     const place = await planned();
     expect((await run(["plan", "trace", "Launch", "2"], place)).stdout).toMatchInlineSnapshot(`
-      "#2 needs #1
-      #2 unblocks #4, #5
+      "#2 depends on #1
+      #2 blocks #4, #5
 
       step 1                      step 2                      step 3                      step 4
       ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -715,7 +715,7 @@ describe("human-readable output", () => {
       "
     `);
     expect((await run(["plan", "trace", "Launch", "3"], place)).stdout).toStartWith(
-      "#3 needs none\n#3 unblocks #4, #5\n",
+      "#3 depends on none\n#3 blocks #4, #5\n",
     );
   });
 

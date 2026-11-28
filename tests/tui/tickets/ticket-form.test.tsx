@@ -80,15 +80,69 @@ async function editForm(
 }
 
 describe("at 80x24", () => {
-  test("a title that fits shows from its start, and a cue says fields lie below", async () => {
+  test("a title that fits shows from its start, and every field and button is on the page", async () => {
     const title = "M5-1 Comment anchoring, careful re-anchoring across edits and pages ok";
     expect(title).toHaveLength(70);
     const loaded = await ticketsProject([{ title, status: "To do" }]);
     const form = await editForm(loaded, 1, { width: 80, height: 24 });
-    // The cue follows the layout that shows the fields overflow, in the next frame.
     const frame = await step(form.setup);
     expect(frame).toContain(`┃${title}`);
-    expect(frame).toContain("↓ More below");
+    for (const shown of ["Status", "Assignee", "Milestone", "Tags", "Depends on", "Description"]) {
+      expect(frame).toContain(shown);
+    }
+    expect(frame).toContain("[ Save ]");
+    expect(frame).not.toContain("↓ More below");
+  });
+});
+
+describe("from 100 columns", () => {
+  test("the properties stand beside the description, with the picked tickets listed", async () => {
+    const loaded = await ticketsProject([
+      { title: "Blocker" },
+      { title: "Other" },
+      { title: "Main", description: "Body", dependsOn: [1, 2] },
+    ]);
+    const form = await editForm(loaded, 3, { width: 120, height: 32 });
+    const frame = await step(form.setup);
+    expect(lineWith(frame, "Description")).toMatch(/Description ─+ │ Status/);
+    const all = frame.split("\n");
+    const heading = rowOf(frame, "Depends on");
+    expect(all[heading + 1]).toContain("│ #1 Blocker");
+    expect(all[heading + 2]).toContain("│ #2 Other");
+    expect(all[heading + 3]).toContain("│ Change…");
+    // The description takes the rows down to the foot of the page.
+    expect(lineWith(frame, "[ Save ]")).toContain("│");
+    expect(rowOf(frame, "[ Save ]")).toBe(32 - 3);
+  });
+
+  test("more picked tickets than fit are counted, and Save stays on the page", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => i + 1);
+    const loaded = await ticketsProject([
+      ...spread(30, ["To do"]),
+      { title: "Many", dependsOn: many },
+    ]);
+    const form = await editForm(loaded, 31, { width: 100, height: 24 });
+    const frame = await step(form.setup);
+    expect(frame).toContain("│ #1 Ticket 1");
+    expect(frame).toMatch(/│ and \d+ more/);
+    expect(frame).toContain("│ Change…");
+    expect(rowOf(frame, "[ Save ]")).toBe(24 - 3);
+  });
+
+  test("a resize across 100 columns keeps what was typed", async () => {
+    const loaded = await ticketsProject([]);
+    const form = await mountForm(loaded);
+    await form.press("n");
+    await form.type("Kept title");
+    await form.tab();
+    await form.type("Kept body");
+    const narrow = await step(form.setup, () => form.setup.resize(80, 24));
+    expect(narrow).toContain("Kept title");
+    expect(narrow).toContain("Kept body");
+    await form.save();
+    await form.closed();
+    const [ticket] = await listed(loaded);
+    expect([ticket?.title, ticket?.description]).toEqual(["Kept title", "Kept body"]);
   });
 });
 
@@ -112,16 +166,16 @@ describe("a new ticket", () => {
     await form.enter();
     await form.tab();
     const milestones = await form.enter();
-    expect(lineAfter(milestones, "Milestone ", 2)).toContain("None");
-    expect(lineAfter(milestones, "Milestone ", 3)).toContain("Alpha");
-    expect(lineAfter(milestones, "Milestone ", 4)).toContain("Beta");
+    expect(lineAfter(milestones, "Milestone ", 1)).toContain("None");
+    expect(lineAfter(milestones, "Milestone ", 2)).toContain("Alpha");
+    expect(lineAfter(milestones, "Milestone ", 3)).toContain("Beta");
     await form.arrow("down");
     await form.arrow("down");
     await form.enter();
     await form.tab();
-    await form.type("ui, Auth, , UI ,auth,web");
-    await form.tab();
     await form.type("ana");
+    await form.tab();
+    await form.type("ui, Auth, , UI ,auth,web");
     await form.save();
     const frame = await form.closed();
 
@@ -176,7 +230,7 @@ describe("a new ticket", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("By the button");
-    for (let i = 0; i < 7; i++) await form.tab();
+    for (let i = 0; i < 8; i++) await form.tab();
     expect(focusedButton(form.setup)).toBe("[ Save ]");
     await form.enter();
     await form.closed();
@@ -242,7 +296,7 @@ describe("an edit", () => {
     const loaded = await ticketsProject(spread(3, ["To do"]));
     const id = loaded.ids[1] ?? -1;
     const form = await editForm(loaded, id);
-    expect(form.frame).toContain(`Edit ticket #${id}`);
+    expect(form.frame).toContain(`‹ Edit #${id}`);
     expect(focusedText(form)).toBe("Ticket 2");
     await form.clear();
     await form.type("Renamed");
@@ -274,9 +328,10 @@ describe("an edit", () => {
     const id = loaded.ids[0] ?? -1;
     const form = await editForm(loaded, id);
     for (let i = 0; i < 4; i++) await form.tab();
-    expect(focusedText(form)).toBe("ui, web");
+    expect(focusedText(form)).toBe("ana");
     await form.clear();
     await form.tab();
+    expect(focusedText(form)).toBe("ui, web");
     await form.clear();
     await form.save();
     await form.closed();
@@ -353,7 +408,7 @@ async function conflicted(
   const loaded = await ticketsProject(spread(1, ["To do"]));
   const id = loaded.ids[0] ?? -1;
   const form = await editForm(loaded, id);
-  for (let i = 0; i < 5; i++) await form.tab();
+  for (let i = 0; i < 4; i++) await form.tab();
   await form.type("ana");
   await outside(loaded, id);
   const stored = await shown(loaded, id);
@@ -384,7 +439,7 @@ describe("a ticket changed elsewhere after the form loaded it", () => {
     await form.enter();
     await until(form.setup, () => topKind(loaded) === "ticket-form");
     const reloaded = await until(form.setup, () => focusedText(form) === "X");
-    expect(lineWith(reloaded, "Edit ticket")).toBeDefined();
+    expect(lineWith(reloaded, "‹ Edit #")).toBeDefined();
     expect(reloaded).not.toContain("ana");
     expect(await shown(loaded, id)).toEqual(stored);
     await form.type("Y");
@@ -412,7 +467,7 @@ describe("after the conflict dialog", () => {
     await form.enter();
     await until(form.setup, () => topKind(loaded) === "ticket-form");
     const frame = await until(form.setup, () => focusedText(form) === "Ticket 1");
-    expect(lineAfter(frame, "Status")).toContain("Review");
+    expect(lineAfter(frame, "Status", 0)).toContain("Review");
     expect(loaded.app.getState().project?.statuses.map((status) => status.name)).toContain(
       "Review",
     );
@@ -460,7 +515,7 @@ describe("messages under the fields", () => {
     await form.clear();
     expect(await form.save()).toContain("a ticket title cannot be blank");
     await form.type("Valid");
-    for (let i = 0; i < 5; i++) await form.tab();
+    for (let i = 0; i < 4; i++) await form.tab();
     await form.type("ana");
 
     await runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]);
@@ -485,13 +540,13 @@ describe("messages under the fields", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Spaces");
-    for (let i = 0; i < 5; i++) await form.tab();
+    for (let i = 0; i < 4; i++) await form.tab();
     await form.type("   ");
     await form.save();
     const frame = await until(form.setup, () =>
       form.setup.captureCharFrame().includes("cannot be blank"),
     );
-    expect(lineAfter(frame, "Assignee", 2)).toContain("assignee cannot be blank");
+    expect(lineAfter(frame, "Assignee")).toContain("assignee cannot be blank");
     expect(topKind(loaded)).toBe("ticket-form");
     expect(await listed(loaded)).toEqual([]);
   });
@@ -527,47 +582,49 @@ describe("escape", () => {
   });
 });
 
+/** The rows of the page area: below the header, above the notice line. */
+const PAGE_TOP = 2;
+
 /**
- * The focused part as `label: what it shows`, or a button, once all of it is inside the page area,
- * which ends above the notice line.
+ * The focused part as `label: what it shows`, or a button, once all of it is inside the page area.
+ * A field's label stands before it on its row, but the description's heads the text area.
  */
 function focusedPart(mounted: { setup: Mounted }, height: number): string {
   const { setup } = mounted;
   const focused = setup.renderer.currentFocusedRenderable;
   if (focused === null) return "nothing";
   const frame = setup.captureCharFrame();
-  const top = rowOf(frame, "Edit ticket #") + 1;
-  if (focused.y - 1 < top || focused.y + focused.height > height - 2) {
+  if (focused.y < PAGE_TOP || focused.y + focused.height > height - 2) {
     return `off the page at row ${focused.y}`;
   }
-  const cells = (row: number, from = focused.x, width = focused.width) =>
-    [...(lines(frame)[row] ?? "")]
-      .slice(from, from + width)
-      .join("")
-      .trim();
-  const shown = cells(focused.y);
-  const labelFrom = focused.parent?.x ?? focused.x;
-  const labelWidth = focused.parent?.width ?? focused.width;
-  return shown.startsWith("[")
-    ? focusedButton(setup)
-    : `${cells(focused.y - 1, labelFrom, labelWidth)}: ${shown}`;
+  const row = [...(lines(frame)[focused.y] ?? "")];
+  const shown = row
+    .slice(focused.x, focused.x + focused.width)
+    .join("")
+    .trim();
+  if (shown.startsWith("[")) return focusedButton(setup);
+  const labels = /Title|Status|Milestone|Assignee|Tags|Depends on|Blocks/g;
+  const before = row.slice(0, focused.x).join("").match(labels);
+  const label = focused.height > 1 ? "Description" : (before?.at(-1) ?? "no label");
+  return `${label}: ${shown}`;
 }
 
-describe("a form taller than the page", () => {
+describe("a form on a short screen", () => {
   const WALK = [
     "Title: Check B",
     "Description: Line one",
     "Status: Done",
     "Milestone: Gamma",
-    "Tags: ui",
     "Assignee: ana",
+    "Tags: ui",
     "Depends on: #1 Blocker",
+    "Blocks: None",
     "[ Save ]",
     "[ Cancel ]",
   ];
 
   for (const height of [24, 16]) {
-    test(`at 80x${height}, tab and shift+tab scroll each field and button into view`, async () => {
+    test(`at 80x${height}, tab and shift+tab reach each field and button on the page`, async () => {
       const loaded = await ticketsProject(
         [
           { title: "Blocker" },
@@ -625,8 +682,7 @@ describe("a form taller than the page", () => {
         const look = () => {
           const all = lines(frame);
           const row = all.findIndex((line) => line.includes("› "));
-          const top = rowOf(frame, "Edit ticket #") + 1;
-          if (row <= top || row >= height - 2) return `off the page at row ${row}`;
+          if (row < PAGE_TOP || row >= height - 2) return `off the page at row ${row}`;
           return /› (.*?)(?: {2,}|$)/.exec(all[row] ?? "")?.[1] ?? "";
         };
         seen.push(look());
@@ -663,7 +719,7 @@ describe("a form taller than the page", () => {
       };
       const frame = form.setup.captureCharFrame();
       const row = editor.y + editor.visualCursor.visualRow;
-      if (row <= rowOf(frame, "Edit ticket #") + 1 || row >= height - 2) {
+      if (row < PAGE_TOP || row >= height - 2) {
         return `off the page at row ${row}`;
       }
       return [...(lines(frame)[row] ?? "")]
@@ -684,6 +740,6 @@ describe("a form taller than the page", () => {
     expect(seen).toEqual(description.split("\n"));
     for (let i = 0; i < 7; i++) await move("up");
     expect(caret()).toBe("Line 1");
-    expect(lineAfter(form.setup.captureCharFrame(), "Edit ticket #", 2)).toContain("Description");
+    expect(form.setup.captureCharFrame()).toContain("[ Save ]");
   });
 });

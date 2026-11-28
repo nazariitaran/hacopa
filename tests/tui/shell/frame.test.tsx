@@ -108,7 +108,7 @@ describe("the header", () => {
     expect(markColumn(frame)).toBe(docsAt - 1);
   });
 
-  test("a screen pushed over a page keeps that page's tab lit and names itself at the header's right, which an overlay leaves", async () => {
+  test("a screen pushed over a page keeps that page's tab lit, and a ticket's detail puts nothing in the header's right, under an overlay too", async () => {
     const loaded = await ticketsProject([{ title: "Fix the parser", status: "To do" }]);
     const { setup, enter, press, pressEscape } = await mountTickets(mount, loaded, {
       width: 80,
@@ -121,20 +121,19 @@ describe("the header", () => {
     expect(lines(page)[0]).toEndWith("Board   Table   Backlog");
     expect(markColumn(page)).toBe(ticketsAt - 1);
     const detail = await enter();
-    expect(lines(detail)[0]).toMatch(/^ demo {2}│ {2}Tickets .* ‹ #1 Fix the parser$/);
-    expect(lines(detail)[0]).not.toContain("Backlog");
+    expect(lines(detail)[0]).toStartWith(" demo  │  Tickets");
+    expect(lines(detail)[0]).toEndWith("Inbox");
     expect(markColumn(detail)).toBe(ticketsAt - 1);
     const lit = { fg: DARK.colours.text, bg: DARK.colours.background };
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
     expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.mutedText);
     const help = await press("?");
     expect(help).toContain("Help");
-    expect(lines(help)[0]).toEndWith(" ‹ #1 Fix the parser");
+    expect(lines(help)[0]).toBe(lines(detail)[0] ?? "");
     expect(markColumn(help)).toBe(ticketsAt - 1);
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
     await pressEscape();
     await pressEscape();
-    expect(lines(setup.captureCharFrame())[0]).not.toContain("‹");
     expect(lines(setup.captureCharFrame())[0]).toEndWith("Backlog");
   });
 

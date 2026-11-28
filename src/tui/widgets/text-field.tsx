@@ -19,6 +19,8 @@ export interface TextFieldProps extends FieldProps {
 export interface TextAreaProps extends FieldProps {
   /** Rows; the text scrolls inside them. */
   readonly height?: number;
+  /** Takes the rows its column has left, in place of `height`. */
+  readonly grow?: boolean;
 }
 
 /** Colours for a text field or text area: `selection` background when focused, `surface` unfocused. */
@@ -92,6 +94,7 @@ export function TextField(props: TextFieldProps) {
 /** Several lines of editable text on the editing keys, its value the caller's. */
 export function TextArea(props: TextAreaProps) {
   const { value, placeholder = "", focused = false, height = 3, active } = props;
+  const rows = props.grow === true ? undefined : height;
   const colours = useColours();
   const field = useTextField("textarea", active);
   const latest = useLatest(props);
@@ -106,8 +109,9 @@ export function TextArea(props: TextAreaProps) {
       borderStyle={focused ? "heavy" : "single"}
       borderColor={focused ? colours.focus : colours.fieldBorder}
       backgroundColor={focused ? colours.selection : colours.surface}
-      height={height}
-      flexShrink={0}
+      {...(rows === undefined
+        ? { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 1 }
+        : { height: rows, flexShrink: 0 })}
       onMouseDown={() => latest.current.onFocusRequest?.()}
     >
       <textarea
@@ -117,7 +121,7 @@ export function TextArea(props: TextAreaProps) {
         initialValue={value}
         placeholder={placeholder}
         {...fieldColours(colours)}
-        height={height}
+        {...(rows === undefined ? {} : { height: rows })}
         flexGrow={1}
         flexShrink={1}
         // The text area also reports the text it was given, which is no change of the caller's value.

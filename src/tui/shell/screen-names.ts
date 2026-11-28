@@ -1,15 +1,21 @@
 import type { AppState, Screen } from "../state/app-state.ts";
 import { isOverlay, type ScreenSet } from "./screens.tsx";
 
-/** What a screen shows, by name: the ticket, page, milestone or plan it is on, else its title. */
-export function screenName(screen: Screen, state: AppState, screens: ScreenSet): string {
+/**
+ * What a screen shows, by name: the page, milestone or plan it is on, else its title. Undefined for
+ * a ticket's detail, whose own first line gives the number and title.
+ */
+export function screenName(
+  screen: Screen,
+  state: AppState,
+  screens: ScreenSet,
+): string | undefined {
   const project = state.project;
   const { kind } = screen;
-  const ticket = project?.tickets.find((each) => each.id === screen.ticketId);
   const page = project?.pages.find((each) => each.id === screen.pageId);
   const milestone = project?.milestones.find((each) => each.id === screen.milestoneId);
   const plan = project?.plans.find((each) => each.id === screen.planId);
-  if (kind === "ticket" && ticket !== undefined) return `#${ticket.id} ${ticket.title}`;
+  if (kind === "ticket") return undefined;
   if (kind === "ticket-form")
     return screen.ticketId === undefined ? "New ticket" : `Edit #${screen.ticketId}`;
   if ((kind === "doc" || kind === "doc-editor") && page !== undefined) return page.name;

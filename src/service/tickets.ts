@@ -31,8 +31,9 @@ export function listTickets(
 /**
  * Changes only the fields `change` names. With `ifEtag`, a ticket whose etag is another one is left
  * as it is and the call fails with `conflict`. A change of `dependsOn`, `addDeps` or `removeDeps` is
- * an edit of this ticket only, checked for unknown ids, the ticket itself and cycles in the same
- * transaction as the write.
+ * an edit of this ticket; one of `addBlocks` or `removeBlocks` is an edit of the tickets it names.
+ * Both are checked for unknown ids, the ticket itself and cycles in the same transaction as the
+ * write.
  */
 export function updateTicket(
   project: ProjectHandle,

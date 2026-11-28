@@ -18,6 +18,7 @@ import "../widgets/renderables.ts";
 import type { KitBoxRenderable } from "../widgets/renderables.ts";
 import { nextIndex, ScrollBar, wheelRows } from "../widgets/rows.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
+import { SectionTitle } from "../widgets/section-title.tsx";
 import { Line } from "../widgets/text.tsx";
 import { TextArea } from "../widgets/text-field.tsx";
 import {
@@ -30,6 +31,9 @@ import {
 } from "./comment-commands.ts";
 
 export interface TicketCommentsProps {
+  readonly frame: "border" | "rule";
+  /** The most rows the section takes; it takes fewer when its comments need fewer. */
+  readonly maxHeight: number;
   readonly comments: readonly TicketComment[];
   /** Comment ids added on the last manual refresh. */
   readonly changedCommentIds?: ReadonlySet<number>;
@@ -37,21 +41,9 @@ export interface TicketCommentsProps {
   readonly onCursorChange: (id: number) => void;
   readonly focused: boolean;
   readonly onFocusRequest: () => void;
-  readonly composing: boolean;
-  readonly composerFocused?: boolean;
-  readonly composerAreaHeight?: number;
-  readonly commentsMinHeight?: number;
-  readonly onComposerFocusRequest?: () => void;
-  readonly onComposerNextPart?: (step: Step) => void;
-  readonly draft: string;
-  readonly onDraftChange: (value: string) => void;
-  readonly onSubmit: () => void;
-  readonly onCancel: () => void;
   readonly onDeleteRequest: () => void;
   readonly data: Partial<ReaderData>;
   readonly active: ReactiveMatcher;
-  /** True when the enclosing Ticket Detail screen is on top. */
-  readonly isTop: boolean;
 }
 
 type CommentRow =
@@ -99,19 +91,9 @@ function revealRowRange(
   return clamped;
 }
 
+/** The comments, oldest first, opened on the one under the cursor. */
 export function TicketComments(props: TicketCommentsProps) {
-  const {
-    comments,
-    cursor,
-    onCursorChange,
-    focused,
-    composing,
-    draft,
-    onDraftChange,
-    data,
-    active,
-    isTop,
-  } = props;
+  const { comments, cursor, onCursorChange, focused, data, active } = props;
   const colours = useColours();
   const icons = useIcons();
   const { width: screenWidth, height: screenHeight } = useScreenSize();
@@ -120,6 +102,7 @@ export function TicketComments(props: TicketCommentsProps) {
   const bar = useRef<ScrollBarRenderable | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number | undefined>(undefined);
   const viewportHeightRef = useRef<number | undefined>(undefined);
+  const [viewportHeight, setViewportHeight] = useState<number | undefined>(undefined);
 
   const selectedIndex = useMemo(() => {
     if (comments.length === 0) return -1;
@@ -164,21 +147,16 @@ export function TicketComments(props: TicketCommentsProps) {
   const totalRows = rows.length;
   const selectedRange = selectedIndex >= 0 ? ranges[selectedIndex] : undefined;
 
-  const [view, setView] = useState({ top: 0, cursor: selectedIndex });
-  const moved = view.cursor !== selectedIndex;
+  // The cursor's comment is shown again whenever it moves, or its rows or the room for them change.
+  const place = `${selectedIndex} ${selectedRange?.start} ${selectedRange?.end} ${viewportHeight}`;
+  const [view, setView] = useState({ top: 0, place: "" });
+  const moved = view.place !== place;
   const top = moved
-    ? revealRowRange(view.top, selectedRange, totalRows, viewportHeightRef.current)
-    : clampRowTop(view.top, totalRows, viewportHeightRef.current);
-  if (moved || top !== view.top) setView({ top, cursor: selectedIndex });
+    ? revealRowRange(view.top, selectedRange, totalRows, viewportHeight)
+    : clampRowTop(view.top, totalRows, viewportHeight);
+  if (moved || top !== view.top) setView({ top, place });
 
-  const latest = useLatest({
-    props,
-    selectedIndex,
-    top,
-    totalRows,
-    selectedRange,
-    effectiveWidth,
-  });
+  const latest = useLatest({ props, selectedIndex, top, totalRows, effectiveWidth });
 
   const scrollTo = useCallback(
     (next: number) => {
@@ -261,9 +239,7 @@ export function TicketComments(props: TicketCommentsProps) {
   const commentsControl = useMemo<TicketCommentsControl>(
     () => ({
       move: moveBy,
-      hasSelection: () =>
-        !(latest.current.props.composerFocused ?? latest.current.props.composing) &&
-        latest.current.props.comments.length > 0,
+      hasSelection: () => latest.current.props.comments.length > 0,
       deleteSelected: () => latest.current.props.onDeleteRequest(),
     }),
     [latest, moveBy],
@@ -282,207 +258,189 @@ export function TicketComments(props: TicketCommentsProps) {
   const onSize = useCallback(
     function (this: BoxRenderable) {
       if (bar.current !== null) bar.current.viewportSize = Math.max(1, this.height);
-      if (this.height > 0) viewportHeightRef.current = this.height;
-      const {
-        props: current,
-        selectedIndex: at,
-        top: shown,
-        totalRows: total,
-        selectedRange: range,
-        effectiveWidth: prevWidth,
-      } = latest.current;
-      if (current.comments.length === 0) return;
-      if (this.width > 0 && this.width !== prevWidth) setViewportWidth(this.width);
       if (this.height > 0) {
-        const next = revealRowRange(shown, range, total, this.height);
-        if (next !== shown) setView({ top: next, cursor: at });
+        viewportHeightRef.current = this.height;
+        setViewportHeight(this.height);
+      }
+      if (this.width > 0 && this.width !== latest.current.effectiveWidth) {
+        setViewportWidth(this.width);
       }
     },
     [latest],
   );
 
-  const title = comments.length > 0 ? `Comments (${comments.length})` : "Comments";
-  const composerFocused = props.composerFocused ?? (isTop && composing);
-  const boxFocused = isTop && focused && !composerFocused;
-  const borderLit = isTop && (focused || composerFocused);
-  const composerAreaHeight = props.composerAreaHeight ?? (screenHeight <= 26 ? 2 : 3);
-  const composerRows = composerAreaHeight + 1;
-  const minHeight = props.commentsMinHeight ?? (composing ? composerRows + 2 : 5);
-  const layoutProps =
-    comments.length === 0
-      ? { flexShrink: 0, height: composing ? composerRows + 2 : 3 }
-      : { flexGrow: 1, flexBasis: 0, minHeight };
-
-  const visibleEnd = Math.min(
-    totalRows,
-    top + Math.max(1, viewportHeightRef.current ?? screenHeight),
-  );
+  const ruled = props.frame === "rule";
+  // A rule and the gap above it, or the two borders.
+  const chrome = 2;
+  const height = Math.min(totalRows + chrome, props.maxHeight);
+  const title = `Comments (${comments.length})`;
+  const visibleEnd = Math.min(totalRows, top + (viewportHeight ?? screenHeight));
   const visibleRows = rows.slice(top, visibleEnd);
 
   return (
-    <box flexDirection="column" {...layoutProps}>
+    <box
+      flexDirection="column"
+      height={height}
+      flexShrink={1}
+      minHeight={Math.min(height, chrome + 1)}
+      paddingTop={ruled ? 1 : 0}
+    >
       <kit-box
         ref={target}
         focusable
-        focused={boxFocused}
-        border
-        fittedTitle={title}
-        borderColor={borderLit ? colours.focus : colours.border}
-        focusedBorderColor={colours.focus}
-        titleColor={borderLit ? colours.focus : colours.accent}
+        focused={focused}
+        {...(ruled
+          ? {}
+          : {
+              border: true,
+              fittedTitle: title,
+              borderColor: focused ? colours.focus : colours.border,
+              focusedBorderColor: colours.focus,
+              titleColor: focused ? colours.focus : colours.accent,
+            })}
         flexDirection="column"
         flexGrow={1}
         flexBasis={0}
-        onMouseDown={() => {
-          if (latest.current.props.comments.length > 0) {
-            latest.current.props.onFocusRequest();
-          }
-        }}
+        onMouseDown={() => latest.current.props.onFocusRequest()}
         onMouseScroll={onWheel}
       >
-        {comments.length > 0 || !composing ? (
-          <box flexDirection="row" flexGrow={1} flexBasis={0} minHeight={0}>
-            <box
-              ref={viewport}
-              flexDirection="column"
-              flexGrow={1}
-              flexBasis={0}
-              minWidth={0}
-              marginRight={1}
-              overflow="hidden"
-              onSizeChange={onSize}
-            >
-              {comments.length === 0 ? (
-                <Line fg={colours.mutedText}>No comments yet</Line>
-              ) : (
-                visibleRows.map((row) => {
-                  const selected = row.index === selectedIndex;
-                  const onRowDown = () => {
-                    onCursorChange(row.comment.id);
-                    latest.current.props.onFocusRequest();
-                  };
-                  if (row.kind === "header") {
-                    const timestamp = ` ${localDateTime(row.comment.created)}`;
-                    const author = row.comment.author ?? "Anonymous";
-                    const isNew = props.changedCommentIds?.has(row.comment.id) === true;
-                    return (
-                      <box
-                        key={row.key}
-                        flexDirection="row"
-                        height={1}
-                        flexShrink={0}
-                        {...given({
-                          backgroundColor: selected
-                            ? boxFocused
-                              ? colours.selection
-                              : colours.surface
-                            : undefined,
-                        })}
-                        onMouseDown={onRowDown}
-                      >
-                        {isNew ? (
-                          <box flexDirection="row" width={2} flexShrink={0}>
-                            <Line width={1} fg={boxFocused ? colours.focus : colours.mutedText}>
-                              {selected ? icons.cursor : ""}
-                            </Line>
-                            <ChangedMark />
-                          </box>
-                        ) : (
-                          <Line width={2} fg={boxFocused ? colours.focus : colours.mutedText}>
-                            {selected ? icons.cursor : ""}
-                          </Line>
-                        )}
-                        <Line grow bold fg={colours.accent}>
-                          {author}
+        {ruled ? <SectionTitle title={title} focused={focused} /> : null}
+        <box flexDirection="row" flexGrow={1} flexBasis={0} minHeight={0}>
+          <box
+            ref={viewport}
+            flexDirection="column"
+            flexGrow={1}
+            flexBasis={0}
+            minWidth={0}
+            marginRight={1}
+            overflow="hidden"
+            onSizeChange={onSize}
+          >
+            {visibleRows.map((row) => {
+              const selected = row.index === selectedIndex;
+              const onRowDown = () => {
+                onCursorChange(row.comment.id);
+                latest.current.props.onFocusRequest();
+              };
+              if (row.kind === "header") {
+                const timestamp = ` ${localDateTime(row.comment.created)}`;
+                const author = row.comment.author ?? "Anonymous";
+                const isNew = props.changedCommentIds?.has(row.comment.id) === true;
+                return (
+                  <box
+                    key={row.key}
+                    flexDirection="row"
+                    height={1}
+                    flexShrink={0}
+                    {...given({
+                      backgroundColor: selected
+                        ? focused
+                          ? colours.selection
+                          : colours.surface
+                        : undefined,
+                    })}
+                    onMouseDown={onRowDown}
+                  >
+                    {isNew ? (
+                      <box flexDirection="row" width={2} flexShrink={0}>
+                        <Line width={1} fg={focused ? colours.focus : colours.mutedText}>
+                          {selected ? icons.cursor : ""}
                         </Line>
-                        <Line width={lineWidth(timestamp)} shrink fg={colours.mutedText}>
-                          {timestamp}
-                        </Line>
+                        <ChangedMark />
                       </box>
-                    );
-                  }
-                  return (
-                    <box
-                      key={row.key}
-                      paddingLeft={2}
-                      height={1}
-                      flexShrink={0}
-                      onMouseDown={onRowDown}
-                    >
-                      <MarkdownLine line={row.line} />
-                    </box>
-                  );
-                })
-              )}
-            </box>
-            {comments.length > 0 ? (
-              <ScrollBar bar={bar} size={totalRows} position={top} onScroll={scrollTo} />
-            ) : null}
+                    ) : (
+                      <Line width={2} fg={focused ? colours.focus : colours.mutedText}>
+                        {selected ? icons.cursor : ""}
+                      </Line>
+                    )}
+                    <Line grow bold fg={colours.accent}>
+                      {author}
+                    </Line>
+                    <Line width={lineWidth(timestamp)} shrink fg={colours.mutedText}>
+                      {timestamp}
+                    </Line>
+                  </box>
+                );
+              }
+              return (
+                <box
+                  key={row.key}
+                  paddingLeft={2}
+                  height={1}
+                  flexShrink={0}
+                  onMouseDown={onRowDown}
+                >
+                  <MarkdownLine line={row.line} />
+                </box>
+              );
+            })}
           </box>
-        ) : null}
-        {composing ? (
-          <CommentComposer
-            draft={draft}
-            onDraftChange={onDraftChange}
-            onSubmit={props.onSubmit}
-            onCancel={props.onCancel}
-            onNextPart={props.onComposerNextPart}
-            height={composerAreaHeight}
-            focused={composerFocused}
-            onFocusRequest={props.onComposerFocusRequest}
-            active={active}
-          />
-        ) : null}
+          <ScrollBar bar={bar} size={totalRows} position={top} onScroll={scrollTo} />
+        </box>
       </kit-box>
     </box>
   );
 }
 
-function CommentComposer(props: {
+export interface CommentComposerProps {
+  readonly frame: "border" | "rule";
+  /** The text area's rows. */
+  readonly height: number;
   readonly draft: string;
   readonly onDraftChange: (value: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
-  readonly onNextPart?: ((step: Step) => void) | undefined;
-  readonly height: number;
+  readonly onNextPart: (step: Step) => void;
   readonly focused: boolean;
-  readonly onFocusRequest?: (() => void) | undefined;
+  readonly onFocusRequest: () => void;
   readonly active: ReactiveMatcher;
-}) {
+}
+
+/** Where a new comment is typed, under the comments. */
+export function CommentComposer(props: CommentComposerProps) {
   const { draft, onDraftChange, height, focused, active } = props;
   const colours = useColours();
-  const boxRef = useRef<BoxRenderable | null>(null);
+  const boxRef = useRef<KitBoxRenderable | null>(null);
   const latest = useLatest(props);
   const control = useMemo<CommentComposerControl>(
     () => ({
       submit: () => latest.current.onSubmit(),
       cancel: () => latest.current.onCancel(),
-      nextPart: (step) => latest.current.onNextPart?.(step),
+      nextPart: (step) => latest.current.onNextPart(step),
     }),
     [latest],
   );
   useControl(COMMENT_COMPOSERS, boxRef, control);
   useCommandLayer(COMMENT_COMPOSER_LAYER, { target: boxRef, within: true, active });
+  const ruled = props.frame === "rule";
+  const title = "New comment";
   return (
-    <box
-      ref={boxRef}
-      flexDirection="column"
-      flexShrink={0}
-      onMouseDown={(event: MouseEvent) => {
-        event.stopPropagation();
-        latest.current.onFocusRequest?.();
-      }}
-    >
-      <Line fg={colours.mutedText}>New comment</Line>
-      <TextArea
-        value={draft}
-        onChange={onDraftChange}
-        placeholder="Write a comment…"
-        height={height}
-        focused={focused}
-        onFocusRequest={() => latest.current.onFocusRequest?.()}
-        active={active}
-      />
+    <box flexDirection="column" flexShrink={0} paddingTop={ruled ? 1 : 0}>
+      <kit-box
+        ref={boxRef}
+        {...(ruled
+          ? {}
+          : {
+              border: true,
+              fittedTitle: title,
+              borderColor: focused ? colours.focus : colours.border,
+              titleColor: focused ? colours.focus : colours.accent,
+            })}
+        flexDirection="column"
+        flexShrink={0}
+        onMouseDown={() => latest.current.onFocusRequest()}
+      >
+        {ruled ? <SectionTitle title={title} focused={focused} /> : null}
+        <TextArea
+          value={draft}
+          onChange={onDraftChange}
+          placeholder="Write a comment…"
+          height={height}
+          focused={focused}
+          onFocusRequest={() => latest.current.onFocusRequest()}
+          active={active}
+        />
+      </kit-box>
     </box>
   );
 }

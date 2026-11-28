@@ -471,7 +471,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "plan trace",
-    summary: "list what a ticket of the plan needs and what it unblocks",
+    summary: "list what a ticket of the plan depends on and what it blocks",
     needsProject: true,
     args: [PLAN_ARG, { name: "ticket id", summary: "the ticket's id" }],
     check: async (line) => (await import("./plans.ts")).checkPlanTrace(line),

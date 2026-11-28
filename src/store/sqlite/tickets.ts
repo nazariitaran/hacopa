@@ -1,10 +1,13 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import {
   changedDependencies,
+  changesBlocks,
   changesDependencies,
+  checkBlocks,
   checkDependencies,
   type DependencyGraph,
   dependencySet,
+  withBlocks,
 } from "../../core/dependencies.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { namedMilestone } from "../../core/milestone.ts";
@@ -190,17 +193,59 @@ function setDependencies(db: Database, id: number, dependsOn: readonly number[])
   for (const next of dependsOn) link.run(id, next);
 }
 
-/** The ticket's dependencies after `change`, checked against the graph read in this transaction. */
-function changedCheckedDependencies(
+/** A new etag and update time for tickets whose dependencies another ticket's write changed. */
+function touchTickets(
+  db: Database,
+  ids: readonly number[],
+  now: number,
+  random?: RandomBytes,
+): void {
+  const read = db.query<{ etag: string }, [number]>("SELECT etag FROM ticket WHERE id = ?");
+  const edit = db.query("UPDATE ticket SET etag = ?, updated = max(?, updated + 1) WHERE id = ?");
+  for (const id of ids) edit.run(newEtag(read.get(id)?.etag, random), now, id);
+}
+
+/**
+ * Writes the dependencies `change` gives ticket `id` and the ones it gives other tickets on it,
+ * checked together against the graph read in this transaction.
+ */
+function writeLinks(
   db: Database,
   id: number,
   change: TicketChange,
-): number[] | undefined {
-  if (!changesDependencies(change)) return undefined;
+  now: number,
+  random?: RandomBytes,
+): void {
+  if (!changesDependencies(change) && !changesBlocks(change)) return;
   const graph = readDependencyGraph(db);
-  const dependsOn = changedDependencies(graph.get(id) ?? [], change) ?? [];
-  checkDependencies(graph, dependsOn, id);
-  return dependsOn;
+  const dependsOn = changedDependencies(graph.get(id) ?? [], change);
+  const own = dependsOn === undefined ? graph : new Map(graph).set(id, dependsOn);
+  const asked = dependencySet(change.addBlocks ?? []);
+  const dropped = new Set(change.removeBlocks ?? []);
+  const blocks = (other: number) => own.get(other)?.includes(id) === true;
+  const added = asked.filter((other) => !dropped.has(other) && !blocks(other));
+  const removed = dependencySet([...dropped]).filter(blocks);
+  const after = withBlocks(own, id, added, removed);
+  if (dependsOn !== undefined) checkDependencies(after, dependsOn, id);
+  checkBlocks(
+    after,
+    id,
+    asked.filter((other) => !dropped.has(other)),
+  );
+  if (dependsOn !== undefined) setDependencies(db, id, dependsOn);
+  const link = db.query("INSERT INTO ticket_dependency (ticket_id, depends_on_id) VALUES (?, ?)");
+  for (const other of added) link.run(other, id);
+  const unlink = db.query(
+    "DELETE FROM ticket_dependency WHERE ticket_id = ? AND depends_on_id = ?",
+  );
+  for (const other of removed) unlink.run(other, id);
+  touchTickets(db, [...added, ...removed], now, random);
+}
+
+/** Whether the change edits the ticket's own fields, rather than only what depends on it. */
+function changesTicket(change: TicketChange): boolean {
+  const { addBlocks, removeBlocks, ...own } = change;
+  return Object.values(own).some((value) => value !== undefined);
 }
 
 /** The id of the milestone a ticket write names, looked up in its transaction, or null for none. */
@@ -255,6 +300,9 @@ export function createTicket(
     if (row === null) throw new HacopaError("unexpected", "a new ticket got no id");
     setTags(db, row.id, tags);
     setDependencies(db, row.id, dependsOn);
+    if (ticket.blocks !== undefined) {
+      writeLinks(db, row.id, { addBlocks: ticket.blocks }, now, random);
+    }
     return readTicket(db, row.id);
   });
 }
@@ -323,21 +371,24 @@ export function updateTicket(
       params.push(milestoneId(db, change.milestone));
     }
     const expected = ifEtag ?? current.etag;
-    const updated = db.run(
-      `UPDATE ticket SET ${sets.map((set) => `${set}, `).join("")}etag = ?,
-       updated = max(?, updated + 1) WHERE id = ? AND etag = ?`,
-      [...params, newEtag(current.etag, random), now, id, expected],
-    );
-    if (updated.changes === 0) throw ticketConflict(id, expected, current.etag);
+    if (changesTicket(change)) {
+      const updated = db.run(
+        `UPDATE ticket SET ${sets.map((set) => `${set}, `).join("")}etag = ?,
+         updated = max(?, updated + 1) WHERE id = ? AND etag = ?`,
+        [...params, newEtag(current.etag, random), now, id, expected],
+      );
+      if (updated.changes === 0) throw ticketConflict(id, expected, current.etag);
+    } else if (expected !== current.etag) {
+      throw ticketConflict(id, expected, current.etag);
+    }
     // After the etag check, so a stale edit is a conflict rather than judged against a newer graph.
     // A refusal still rolls the update back.
-    const dependsOn = changedCheckedDependencies(db, id, change);
+    writeLinks(db, id, change, now, random);
     const tags = changedTags(tagsOf(db, id).get(id) ?? [], change);
     if (tags !== undefined) {
       setTags(db, id, tags);
       deleteUnusedTags(db);
     }
-    if (dependsOn !== undefined) setDependencies(db, id, dependsOn);
     return readTicket(db, id);
   });
 }
