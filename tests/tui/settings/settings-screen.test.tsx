@@ -18,7 +18,7 @@ import {
   type SectionKey,
 } from "../../../src/tui/settings/fields.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
-import { LEAST_SPIN_MS } from "../../../src/tui/widgets/save-mark.tsx";
+import { FLASH_MS } from "../../../src/tui/widgets/save-mark.tsx";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, type HarnessOptions, mountApp } from "../commands/harness.tsx";
@@ -117,10 +117,10 @@ function optionAt(frame: string, label: string): { row: number; column: number }
   return listRows(frame).find((row) => row.text.slice(2) === label) ?? { row: -1, column: 0 };
 }
 
-/** Runs the renderer's clock past the save mark's least spin. */
+/** Runs the renderer's clock past the save mark's brief flash. */
 async function settleMarks(settings: Settings) {
-  for (let tick = 0; tick < 10; tick++) {
-    await step(settings.setup, () => settings.clock.advance(LEAST_SPIN_MS / 5));
+  for (let tick = 0; tick < 5; tick++) {
+    await step(settings.setup, () => settings.clock.advance(FLASH_MS / 2));
   }
 }
 
@@ -333,14 +333,25 @@ describe("a section's form", () => {
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("light");
   });
 
-  test("a change shows a spinner beside the field while it saves, then Saved", async () => {
+  test("a change shows a spinner while saving, then Saved as soon as it lands", async () => {
     const loaded = await loadedApp();
+    const { setUserSetting } = loaded.app.actions;
+    let release = () => {};
+    let holdFirst = true;
+    loaded.app.actions.setUserSetting = (key, value) => {
+      if (!holdFirst) return setUserSetting(key, value);
+      holdFirst = false;
+      return new Promise((resolve) => {
+        release = () => void setUserSetting(key, value).then(resolve);
+      });
+    };
     const settings = await openSettings(loaded.app);
     await settings.open("appearance");
     const spinning = await settings.arrow("right");
     expect(paneOf(spinning, "Theme")).toMatch(/▾\s+[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/);
+    release();
     await settings.until(() => loaded.app.getState().theme === LIGHT);
-    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).not.toContain("Saved");
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
     await settleMarks(settings);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
     await settings.arrow("down");

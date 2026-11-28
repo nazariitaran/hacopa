@@ -243,8 +243,191 @@ describe("a tree", () => {
     expect(frame).toContain("too long to fit");
   });
 
+  test("in a bordered tree (with a title), the hovered full label overlays the hovered row directly, not the row below", async () => {
+    const nodes: TreeNode[] = [
+      { key: "a", depth: 0, label: "Performance & Stress Testing Guide" },
+      { key: "b", depth: 0, label: "Release" },
+    ];
+    const setup = await mount(
+      inKit(
+        <box flexDirection="row" height={6}>
+          <box width={18} flexShrink={0} zIndex={1} flexDirection="column">
+            <Tree
+              title="Pages"
+              nodes={nodes}
+              open={new Set()}
+              onOpenChange={() => {}}
+              cursor="a"
+              onCursorChange={() => {}}
+            />
+          </box>
+          <box flexGrow={1} flexDirection="column">
+            <Line>{"x".repeat(40)}</Line>
+            <Line>{"y".repeat(40)}</Line>
+            <Line>{"z".repeat(40)}</Line>
+          </box>
+        </box>,
+      ),
+      { width: 60, height: 8 },
+    );
+    const before = await step(setup);
+    // Row 0 is the top border, row 1 is "Performanc…", row 2 is "Release".
+    const beforeRow1 = lines(before)[1] ?? "";
+    const beforeRow2 = lines(before)[2] ?? "";
+    expect(beforeRow1).toContain("Performanc…");
+    expect(beforeRow2).toContain("Release");
+    const labelCol = beforeRow1.indexOf("Performanc");
+
+    const hovered = await step(setup, () => setup.mockMouse.moveTo(6, 1));
+    const hoveredRow1 = lines(hovered)[1] ?? "";
+    const hoveredRow2 = lines(hovered)[2] ?? "";
+    expect(hoveredRow1).toContain("Performance & Stress Testing Guide");
+    expect(hoveredRow1.indexOf("Performance")).toBe(labelCol);
+    // Row 2 ("Release") is completely untouched.
+    expect(hoveredRow2).toBe(beforeRow2);
+  });
+
   test("with no nodes, it shows the empty text where a top label starts", async () => {
     const { setup } = await mountTree({ nodes: [] });
     expect(lines(setup.captureCharFrame())[0]).toBe("    Nothing to show");
+  });
+});
+
+function TwoLineTreeHarness(props: {
+  readonly nodes: readonly TreeNode[];
+  readonly initialCursor: RowKey;
+  readonly onSelect: (key: RowKey) => void;
+  readonly title?: string;
+  readonly width: number;
+  readonly height: number;
+  readonly beside?: boolean;
+}) {
+  const [cursor, setCursor] = useState<RowKey | undefined>(props.initialCursor);
+  const tree = (
+    <Tree
+      {...(props.title === undefined ? {} : { title: props.title })}
+      maxLines={2}
+      widthHint={props.width}
+      nodes={props.nodes}
+      open={new Set()}
+      onOpenChange={() => {}}
+      cursor={cursor}
+      onCursorChange={(key) => {
+        props.onSelect(key);
+        setCursor(key);
+      }}
+      focused
+    />
+  );
+  if (props.beside === true) {
+    return (
+      <box flexDirection="row" height={props.height}>
+        <box width={props.width} flexShrink={0} zIndex={1} flexDirection="column">
+          {tree}
+        </box>
+        <box flexGrow={1} flexDirection="column">
+          <Line>{"x".repeat(40)}</Line>
+          <Line>{"y".repeat(40)}</Line>
+          <Line>{"z".repeat(40)}</Line>
+        </box>
+      </box>
+    );
+  }
+  return (
+    <box width={props.width} height={props.height} flexDirection="column">
+      {tree}
+    </box>
+  );
+}
+
+describe("a two-line tree (maxLines={2})", () => {
+  test("wraps labels across two lines with hanging indent past the icon, hovers only when still truncated, and selects on line 2 click", async () => {
+    const nodes: TreeNode[] = [
+      { key: "fit", depth: 0, icon: "≡", label: "Production React internals" },
+      { key: "long", depth: 0, icon: "≡", label: "Performance & Stress Testing Guide for Teams" },
+      { key: "short", depth: 0, icon: "≡", label: "Release" },
+    ];
+    let selected: RowKey | undefined = "short";
+    const setup = await mount(
+      inKit(
+        <TwoLineTreeHarness
+          nodes={nodes}
+          initialCursor="short"
+          onSelect={(key) => {
+            selected = key;
+          }}
+          title="Pages"
+          width={26}
+          height={8}
+          beside
+        />,
+      ),
+      { width: 70, height: 10 },
+    );
+    const frame = await step(setup);
+    const all = lines(frame);
+    // Border row 0, then "fit" spans rows 1-2, "long" spans rows 3-4, "short" is row 5.
+    expect(all[1]).toContain("≡ Production React");
+    expect(all[2]).toContain("internals");
+    expect(all[2]).not.toContain("…");
+    // Line 2 aligns directly under "Production" (past "≡ ").
+    expect(all[2]?.indexOf("internals")).toBe(all[1]?.indexOf("Production"));
+
+    expect(all[3]).toContain("≡ Performance &");
+    expect(all[4]).toContain("Stress Testing G…");
+    expect(all[4]?.indexOf("Stress")).toBe(all[3]?.indexOf("Performance"));
+    expect(all[5]).toContain("≡ Release");
+
+    // Hovering a 2-line label that fits completely shows no overlay.
+    const hoverFit = await step(setup, () => setup.mockMouse.moveTo(8, 1));
+    expect(lines(hoverFit)[1]).toBe(all[1]);
+
+    // Hovering line 2 of the still-truncated label shows its full text directly over line 1 (row 3).
+    const iconCol = all[3]?.indexOf("≡") ?? -1;
+    const hoverLong = await step(setup, () => setup.mockMouse.moveTo(8, 4));
+    expect(lines(hoverLong)[3]).toContain("≡ Performance & Stress Testing Guide for Teams");
+    expect(lines(hoverLong)[3]?.indexOf("≡")).toBe(iconCol);
+    // Row 5 ("Release") is untouched.
+    expect(lines(hoverLong)[5]).toBe(all[5]);
+
+    // Clicking line 2 of "fit" (row 2) selects "fit".
+    await step(setup, () => setup.mockMouse.click(10, 2));
+    expect(selected).toBe("fit");
+  });
+
+  test("scrolls to keep both lines of a wrapped cursor row in view", async () => {
+    const nodes: TreeNode[] = Array.from({ length: 6 }, (_, i) => ({
+      key: `n${i}`,
+      depth: 0,
+      icon: "≡",
+      label: `Item ${i} with a longer title`,
+    }));
+    let selected: RowKey | undefined = "n0";
+    const setup = await mount(
+      inKit(
+        <TwoLineTreeHarness
+          nodes={nodes}
+          initialCursor="n0"
+          onSelect={(key) => {
+            selected = key;
+          }}
+          width={24}
+          height={5}
+        />,
+      ),
+      { width: 30, height: 8 },
+    );
+    await step(setup);
+    // Viewport height is 5: n0 (lines 0-1), n1 (lines 2-3), n2 line 1 (line 4, clipped).
+    // Moving down twice lands on n2, which must scroll so both lines of n2 fit whole.
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    const frame = await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(selected).toBe("n2");
+    const visible = lines(frame).slice(0, 5);
+    const n2Start = visible.findIndex((line) => line.includes("Item 2"));
+    expect(n2Start).toBeGreaterThanOrEqual(0);
+    // Both lines of n2 are visible inside the 5-line viewport.
+    expect(n2Start + 1).toBeLessThan(5);
+    expect(visible[n2Start + 1]).toContain("title");
   });
 });

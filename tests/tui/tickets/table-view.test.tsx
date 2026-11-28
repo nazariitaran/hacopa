@@ -363,7 +363,7 @@ describe("the filter", () => {
     const cleared = await pressEscape();
     expect(app.getState().ticketTable.filter).toBe("");
     expect(rowIds(cleared)).toHaveLength(8);
-    expect(filterLine(cleared)).toContain("/ title, tags, milestone, assignee");
+    expect(filterLine(cleared)).toContain("/ #id, title, tags, milestone, assignee");
     await pressEscape();
     expect(app.getState().ticketTable.filter).toBe("");
     expect(viewOf(app)).toBe("table");
@@ -386,7 +386,7 @@ describe("the filter", () => {
     const loaded = await ticketsProject(EIGHT, [WONT_DO]);
     const { app, ids } = loaded;
     const { click, type, press } = await mountTable(loaded);
-    await click("/ title, tags, milestone, assignee");
+    await click("/ #id, title, tags, milestone, assignee");
     await type("ada");
     expect(app.getState().ticketTable.filter).toBe("ada");
     await click("Ticket 6");

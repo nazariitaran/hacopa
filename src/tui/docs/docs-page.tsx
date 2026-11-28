@@ -52,7 +52,7 @@ interface DocNode extends TreeNode {
 }
 
 function threadBadge(openCount: number): string {
-  return openCount === 1 ? "1 thread" : `${openCount} threads`;
+  return `(${openCount})`;
 }
 
 function nodeOf(
@@ -66,14 +66,16 @@ function nodeOf(
     return {
       key: rowKey({ kind: "folder", id: row.folder.id }),
       depth: row.depth,
-      label: `${isClosed ? icons.folder : icons.folderOpen} ${row.folder.name}`,
+      icon: isClosed ? icons.folder : icons.folderOpen,
+      label: row.folder.name,
       ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
   }
   return {
     key: rowKey({ kind: "page", id: row.page.id }),
     depth: row.depth,
-    label: `${icons.page} ${row.page.name}`,
+    icon: icons.page,
+    label: row.page.name,
     ...(row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     ...(changedPages.has(row.page.id) ? { changed: true } : {}),
   };
@@ -201,11 +203,17 @@ function Docs(props: {
   );
   const hint = useCreateHint();
 
+  const treeWidth = treeWidthFor(width);
+  // The outer shell adds a 1-cell gutter on each side.
+  const shownTreeWidth = narrow ? Math.max(0, width - 2) : treeWidth;
+
   const tree = (
     <Tree
       title="Pages"
       nodes={nodes}
       open={open}
+      maxLines={2}
+      widthHint={shownTreeWidth}
       onOpenChange={(key, isOpen) => {
         const row = selectionOfKey(key);
         if (row?.kind === "folder") app.actions.setFolderOpen(row.id, isOpen);
@@ -218,8 +226,6 @@ function Docs(props: {
       active={active}
     />
   );
-
-  const treeWidth = treeWidthFor(width);
 
   return (
     <box ref={box} flexDirection="row" flexGrow={1} flexBasis={0}>

@@ -6,6 +6,7 @@ import {
   useCallback,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -84,18 +85,107 @@ export function nextIndex(current: number, to: RowMove, count: number, page: num
   }
 }
 
-/** The first row shown, moved as little as it takes to show the cursor. */
-function reveal(top: number, cursor: number, height: number | undefined): number {
+/** The first row of the rows that fit whole in `height` lines and end with `last`. */
+function topEndingAt(last: number, height: number, lineCount: (index: number) => number): number {
+  if (last <= 0) return 0;
+  let used = lineCount(last);
+  let first = last;
+  while (first > 0) {
+    const above = lineCount(first - 1);
+    if (used + above > height) break;
+    used += above;
+    first--;
+  }
+  return first;
+}
+
+/** True when row `cursor` fits whole inside `height` lines starting from `top`. */
+function isRowShown(
+  top: number,
+  cursor: number,
+  height: number,
+  lineCount: ((index: number) => number) | undefined,
+): boolean {
+  if (cursor < top) return false;
+  if (lineCount === undefined) return cursor < top + height;
+  let used = 0;
+  for (let i = top; i <= cursor; i++) {
+    used += lineCount(i);
+    if (used > height) return false;
+  }
+  return true;
+}
+
+/** The first row shown, moved as little as it takes to show the cursor whole. */
+function reveal(
+  top: number,
+  cursor: number,
+  height: number | undefined,
+  lineCount?: (index: number) => number,
+): number {
   if (cursor < 0) return top;
   if (cursor < top) return cursor;
   if (height === undefined) return top;
-  if (cursor >= top + height) return cursor - height + 1;
+  if (lineCount === undefined) {
+    return cursor >= top + height ? cursor - height + 1 : top;
+  }
+  let used = 0;
+  for (let i = top; i <= cursor; i++) {
+    used += lineCount(i);
+    if (used > height) return topEndingAt(cursor, height, lineCount);
+  }
   return top;
 }
 
-function clampTop(top: number, count: number, height: number | undefined): number {
-  const most = height === undefined ? count - 1 : count - height;
-  return Math.max(0, Math.min(top, most));
+function clampTop(
+  top: number,
+  count: number,
+  height: number | undefined,
+  lineCount?: (index: number) => number,
+): number {
+  if (count <= 0 || top <= 0) return 0;
+  if (height === undefined) return Math.min(top, count - 1);
+  if (lineCount === undefined) return Math.max(0, Math.min(top, count - height));
+  return Math.min(top, topEndingAt(count - 1, height, lineCount));
+}
+
+/** Scrollbar size in row steps so the thumb spans `[0, maxTop]` for both fixed and variable rows. */
+function scrollSizeFor(
+  count: number,
+  height: number | undefined,
+  lineCount?: (index: number) => number,
+): number {
+  if (lineCount === undefined || height === undefined || count === 0) return count;
+  const maxTop = topEndingAt(count - 1, height, lineCount);
+  return maxTop === 0 ? Math.min(count, height) : maxTop + height;
+}
+
+/** Moves `current` by one viewport's worth of lines when rows differ in height. */
+function pageMove(
+  current: number,
+  direction: "page-up" | "page-down",
+  count: number,
+  height: number,
+  lineCount: (index: number) => number,
+): number {
+  if (direction === "page-down") {
+    let used = 0;
+    let next = current;
+    while (next < count - 1) {
+      used += lineCount(next);
+      next++;
+      if (used >= height) break;
+    }
+    return next;
+  }
+  let used = 0;
+  let next = current;
+  while (next > 0) {
+    next--;
+    used += lineCount(next);
+    if (used >= height) break;
+  }
+  return next;
 }
 
 /** The rows a wheel event scrolls, up negative. */
@@ -168,9 +258,13 @@ export interface RowsViewProps extends RowsProps {
   readonly onRowClick?: (index: number) => void;
   /** A row above the rows, such as a table's header. */
   readonly header?: ReactNode;
-  /** One row, a single line, drawn only while it is on screen. */
-  readonly renderRow: (index: number, selected: boolean) => ReactNode;
+  /** One row, drawn only while it is on screen; `width` is the cells after the cursor mark. */
+  readonly renderRow: (index: number, selected: boolean, width: number) => ReactNode;
   readonly rowKey: (index: number) => RowKey;
+  /** Lines a row takes at `width` cells (after the cursor mark); 1 when omitted. */
+  readonly rowHeight?: (index: number, width: number) => number;
+  /** Expected outer width before first layout, so variable-height rows wrap on frame 1. */
+  readonly widthHint?: number;
   /** True for a row changed by the last manual refresh; draws the one-cell mark in the margin. */
   readonly isChanged?: (index: number) => boolean;
   /** The focus target, for a widget that adds a layer of its own. */
@@ -196,6 +290,7 @@ interface Hover {
   readonly index: number;
   readonly key: RowKey;
   readonly top: number;
+  readonly rowWidth: number;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -207,7 +302,18 @@ interface Hover {
  * screen, the scrollbar, the keys and the mouse.
  */
 export function RowsView(props: RowsViewProps) {
-  const { count, cursor, header, renderRow, rowKey, focused = false, title, active } = props;
+  const {
+    count,
+    cursor,
+    header,
+    renderRow,
+    rowKey,
+    rowHeight,
+    widthHint,
+    focused = false,
+    title,
+    active,
+  } = props;
   const lit = focused || props.drawFocused === true;
   const colours = useColours();
   const icons = useIcons();
@@ -216,6 +322,7 @@ export function RowsView(props: RowsViewProps) {
   const viewport = useRef<BoxRenderable | null>(null);
   const bar = useRef<ScrollBarRenderable | null>(null);
   const syncingBar = useRef(false);
+  const [, relayout] = useReducer((n: number) => n + 1, 0);
   // Rows past the viewport are clipped, so a screen's height of rows is enough before it is measured.
   const { width: screenWidth, height: screenHeight } = useScreenSize();
 
@@ -223,6 +330,21 @@ export function RowsView(props: RowsViewProps) {
     const height = viewport.current?.height ?? 0;
     return height > 0 ? height : undefined;
   }, []);
+
+  // Borders (2 when titled) plus marginRight (1) and the scrollbar (1).
+  const chromeWidth = (title === undefined ? 0 : 2) + 2;
+  const measuredWidth = viewport.current?.width ?? 0;
+  const viewportWidth =
+    measuredWidth > 0
+      ? measuredWidth
+      : widthHint !== undefined
+        ? Math.max(0, widthHint - chromeWidth)
+        : 0;
+  const rowWidth = Math.max(0, viewportWidth - MARK_WIDTH);
+  const lineCount =
+    rowHeight !== undefined && rowWidth > 0
+      ? (index: number) => Math.max(1, rowHeight(index, rowWidth))
+      : undefined;
 
   // The stored first row is kept clamped, so rows that come back after a filter do not scroll it.
   // A cursor change while hidden (height unknown) stays pending until the viewport lays out again.
@@ -237,8 +359,8 @@ export function RowsView(props: RowsViewProps) {
   const moved = view.cursor !== cursor || view.key !== cursorKey;
   const needReveal = moved || view.reveal;
   const revealedTop =
-    needReveal && height !== undefined ? reveal(view.top, cursor, height) : view.top;
-  const top = clampTop(revealedTop, count, height);
+    needReveal && height !== undefined ? reveal(view.top, cursor, height, lineCount) : view.top;
+  const top = clampTop(revealedTop, count, height, lineCount);
   const stillPending = needReveal && height === undefined;
   if (moved || top !== view.top || stillPending !== view.reveal) {
     setView({ top, cursor, key: cursorKey, reveal: stillPending });
@@ -247,11 +369,23 @@ export function RowsView(props: RowsViewProps) {
   const latest = useRef(props);
   const shownTop = useRef(top);
   const pendingReveal = useRef(stillPending);
+  const renderedViewportWidth = useRef(viewportWidth);
   useLayoutEffect(() => {
     latest.current = props;
     shownTop.current = top;
     pendingReveal.current = stillPending;
+    renderedViewportWidth.current = viewportWidth;
   });
+
+  const lineCountForWidth = useCallback(
+    (vpWidth: number): ((index: number) => number) | undefined => {
+      const measure = latest.current.rowHeight;
+      const contentWidth = vpWidth - MARK_WIDTH;
+      if (measure === undefined || contentWidth <= 0) return undefined;
+      return (index: number) => Math.max(1, measure(index, contentWidth));
+    },
+    [],
+  );
 
   const control = useMemo<RowsControl>(() => {
     const at = () => latest.current;
@@ -261,7 +395,13 @@ export function RowsView(props: RowsViewProps) {
         const { count: rows, cursor: from, onCursor } = at();
         if (rows === 0) return;
         // The cursor is the caller's: a move starts from the one it last drew.
-        const next = nextIndex(Math.max(0, from), to, rows, Math.max(1, measured() ?? 1));
+        const page = Math.max(1, measured() ?? 1);
+        const heights = lineCountForWidth(viewport.current?.width ?? renderedViewportWidth.current);
+        const start = Math.max(0, from);
+        const next =
+          heights !== undefined && (to === "page-up" || to === "page-down")
+            ? pageMove(start, to, rows, page, heights)
+            : nextIndex(start, to, rows, page);
         if (next !== from) onCursor(next);
       },
       open() {
@@ -273,7 +413,7 @@ export function RowsView(props: RowsViewProps) {
         if (index >= 0) onClose?.(index);
       },
     };
-  }, [measured]);
+  }, [measured, lineCountForWidth]);
 
   useLayoutEffect(() => {
     const box = target.current;
@@ -295,6 +435,7 @@ export function RowsView(props: RowsViewProps) {
         : was.index === next.index &&
           was.key === next.key &&
           was.top === next.top &&
+          was.rowWidth === next.rowWidth &&
           was.x === next.x &&
           was.y === next.y &&
           was.width === next.width &&
@@ -309,25 +450,43 @@ export function RowsView(props: RowsViewProps) {
       const box = target.current;
       const rows = viewport.current;
       if (fullText === undefined || box === null || rows === null) return;
-      const row = event.y - rows.y;
-      const index = shownTop.current + row;
+      const relY = event.y - rows.y;
       const width = rows.width - MARK_WIDTH;
+      // An absolute child is positioned inside its parent's border, which a title turns on.
+      const inset = latest.current.title === undefined ? 0 : 1;
+      const originX = box.x + inset;
+      const originY = box.y + inset;
       const shown = hoverNow.current;
       // Past the rows (on the scrollbar, say) only the full text already shown keeps itself.
       const overRows = event.x >= rows.x && event.x < rows.x + rows.width;
       const overShown =
         shown !== null &&
-        event.y === box.y + shown.y &&
-        event.x >= box.x + shown.x &&
-        event.x < box.x + shown.x + shown.width;
-      const full =
-        row < 0 ||
-        row >= rows.height ||
-        index >= latest.current.count ||
-        width <= 0 ||
-        !(overRows || overShown)
-          ? undefined
-          : fullText(index, width);
+        event.y === originY + shown.y &&
+        event.x >= originX + shown.x &&
+        event.x < originX + shown.x + shown.width;
+      let index = -1;
+      let rowStartY = 0;
+      if (relY >= 0 && relY < rows.height && width > 0 && (overRows || overShown)) {
+        const heights = lineCountForWidth(rows.width);
+        if (heights === undefined) {
+          index = shownTop.current + relY;
+          rowStartY = relY;
+        } else {
+          let yOffset = 0;
+          let i = shownTop.current;
+          while (i < latest.current.count && yOffset < rows.height) {
+            const h = heights(i);
+            if (relY < yOffset + h) {
+              index = i;
+              rowStartY = yOffset;
+              break;
+            }
+            yOffset += h;
+            i++;
+          }
+        }
+      }
+      const full = index < 0 || index >= latest.current.count ? undefined : fullText(index, width);
       if (full === undefined) {
         setHover(null);
         return;
@@ -339,13 +498,14 @@ export function RowsView(props: RowsViewProps) {
         index,
         key: latest.current.rowKey(index),
         top: shownTop.current,
-        x: x - box.x,
-        y: rows.y + row - box.y,
+        rowWidth: width,
+        x: x - originX,
+        y: rows.y + rowStartY - originY,
         width: Math.max(1, Math.min(needed, screenWidth - x)),
         text: full.text,
       });
     },
-    [target, screenWidth, setHover],
+    [target, screenWidth, setHover, lineCountForWidth],
   );
   const onPointerOut = useCallback(
     (event: MouseEvent) => {
@@ -369,14 +529,15 @@ export function RowsView(props: RowsViewProps) {
     (next: number) => {
       const { count: rows } = latest.current;
       pendingReveal.current = false;
+      const heights = lineCountForWidth(viewport.current?.width ?? renderedViewportWidth.current);
       setView((current) => {
-        const clamped = clampTop(Math.round(next), rows, measured());
+        const clamped = clampTop(Math.round(next), rows, measured(), heights);
         return clamped === current.top && !current.reveal
           ? current
           : { ...current, top: clamped, reveal: false };
       });
     },
-    [measured],
+    [measured, lineCountForWidth],
   );
 
   const onWheel = useCallback(
@@ -392,36 +553,61 @@ export function RowsView(props: RowsViewProps) {
     latest.current.onRowClick?.(index);
   }, []);
 
-  // A new height can hide a cursor that was in view, as on the first layout of a widget opened on a
-  // far row, or leave blank rows below the last one once the viewport grows.
-  const laidOut = useRef<number | undefined>(undefined);
-  const onSize = useCallback(function (this: BoxRenderable) {
-    const height = this.height;
-    if (bar.current !== null) {
-      syncingBar.current = true;
-      try {
-        sizeScrollBar(bar.current, bar.current.scrollSize, height);
-      } finally {
-        syncingBar.current = false;
+  // A new height or width can hide a cursor that was in view, as on the first layout of a widget
+  // opened on a far row, or leave blank rows below the last one once the viewport grows.
+  const laidOut = useRef<{ readonly height: number; readonly width: number } | undefined>(
+    undefined,
+  );
+  const onSize = useCallback(
+    function (this: BoxRenderable) {
+      const nextHeight = this.height;
+      const nextWidth = this.width;
+      const { cursor: at, count: rows, rowHeight: measure } = latest.current;
+      const nextHeights = lineCountForWidth(nextWidth);
+      if (bar.current !== null) {
+        syncingBar.current = true;
+        try {
+          sizeScrollBar(
+            bar.current,
+            nextHeight > 0 ? scrollSizeFor(rows, nextHeight, nextHeights) : bar.current.scrollSize,
+            nextHeight,
+          );
+        } finally {
+          syncingBar.current = false;
+        }
       }
-    }
-    if (height <= 0) return;
-    const before = laidOut.current;
-    laidOut.current = height;
-    const { cursor: at, count: rows } = latest.current;
-    const shown = shownTop.current;
-    const pending = pendingReveal.current;
-    pendingReveal.current = false;
-    const wasShown = pending || before === undefined || (at >= shown && at < shown + before);
-    const next = clampTop(wasShown ? reveal(shown, at, height) : shown, rows, height);
-    if (next !== shown) {
-      setView((current) => ({ ...current, top: next, cursor: at, reveal: false }));
-    }
-  }, []);
+      if (nextHeight <= 0) return;
+      const before = laidOut.current;
+      laidOut.current = { height: nextHeight, width: nextWidth };
+      const shown = shownTop.current;
+      const pending = pendingReveal.current;
+      pendingReveal.current = false;
+      const prevHeights = before === undefined ? undefined : lineCountForWidth(before.width);
+      const wasShown =
+        pending || before === undefined || isRowShown(shown, at, before.height, prevHeights);
+      const next = clampTop(
+        wasShown ? reveal(shown, at, nextHeight, nextHeights) : shown,
+        rows,
+        nextHeight,
+        nextHeights,
+      );
+      if (next !== shown) {
+        setView((current) => ({ ...current, top: next, cursor: at, reveal: false }));
+      } else if (
+        measure !== undefined &&
+        nextWidth > 0 &&
+        nextWidth !== renderedViewportWidth.current
+      ) {
+        relayout();
+      }
+    },
+    [lineCountForWidth],
+  );
 
   const shownHover =
     hover !== null &&
     hover.top === top &&
+    hover.rowWidth === rowWidth &&
     hover.index < count &&
     rowKey(hover.index) === hover.key &&
     props.fullText !== undefined
@@ -429,15 +615,17 @@ export function RowsView(props: RowsViewProps) {
       : null;
 
   const rows: ReactNode[] = [];
-  const end = Math.min(count, top + screenHeight);
-  for (let index = top; index < end; index++) {
+  let usedLines = 0;
+  for (let index = top; index < count; index++) {
+    if (rows.length > 0 && usedLines >= screenHeight) break;
+    const h = lineCount === undefined ? 1 : lineCount(index);
     const selected = index === cursor;
     const changed = props.isChanged?.(index) === true;
     rows.push(
       <box
         key={rowKey(index)}
         flexDirection="row"
-        height={1}
+        height={h}
         flexShrink={0}
         {...given({
           backgroundColor: selected ? (lit ? colours.selection : colours.surface) : undefined,
@@ -445,7 +633,7 @@ export function RowsView(props: RowsViewProps) {
         onMouseDown={() => onRowDown(index)}
       >
         {changed ? (
-          <box flexDirection="row" width={MARK_WIDTH} flexShrink={0}>
+          <box flexDirection="row" width={MARK_WIDTH} height={1} flexShrink={0}>
             <Line width={1} fg={lit ? colours.focus : colours.mutedText}>
               {selected ? icons.cursor : ""}
             </Line>
@@ -456,10 +644,13 @@ export function RowsView(props: RowsViewProps) {
             {selected ? icons.cursor : ""}
           </Line>
         )}
-        {renderRow(index, selected)}
+        {renderRow(index, selected, rowWidth)}
       </box>,
     );
+    usedLines += h;
   }
+
+  const scrollSize = scrollSizeFor(count, height, lineCount);
 
   return (
     <kit-box
@@ -512,7 +703,13 @@ export function RowsView(props: RowsViewProps) {
           )}
         </box>
       </box>
-      <ScrollBar bar={bar} size={count} position={top} onScroll={scrollTo} syncing={syncingBar} />
+      <ScrollBar
+        bar={bar}
+        size={scrollSize}
+        position={top}
+        onScroll={scrollTo}
+        syncing={syncingBar}
+      />
       {shownHover === null ? null : (
         <box
           position="absolute"

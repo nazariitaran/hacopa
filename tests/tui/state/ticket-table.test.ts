@@ -168,22 +168,24 @@ describe("the filter", () => {
     expect(filterTickets(TICKETS, TICKETS, "   ")).toBe(TICKETS);
   });
 
-  test("a word matches part of the title, a tag or the assignee, ignoring case", () => {
+  test("a word matches part of the id, the title, a tag or the assignee, ignoring case", () => {
     expect(ids(filterTickets(TICKETS, TICKETS, "BOAR"))).toEqual([9, 4]);
     expect(ids(filterTickets(TICKETS, TICKETS, "docs"))).toEqual([30]);
     expect(ids(filterTickets(TICKETS, TICKETS, "ADA"))).toEqual([10, 30]);
+    expect(ids(filterTickets(TICKETS, TICKETS, "30"))).toEqual([30]);
+    expect(ids(filterTickets(TICKETS, TICKETS, "#30"))).toEqual([30]);
   });
 
-  test("every word must match, each in any of the three", () => {
+  test("every word must match, each in any of those fields", () => {
     expect(ids(filterTickets(TICKETS, TICKETS, "ada cli"))).toEqual([10]);
+    expect(ids(filterTickets(TICKETS, TICKETS, "#10 ada"))).toEqual([10]);
     expect(ids(filterTickets(TICKETS, TICKETS, "  ada   zeb "))).toEqual([30]);
     expect(ids(filterTickets(TICKETS, TICKETS, "ada tui"))).toEqual([]);
   });
 
-  test("a word does not match across two of them, nor the status, the id or the description", () => {
+  test("a word does not match across two of them, nor the status or the description", () => {
     expect(ids(filterTickets(TICKETS, TICKETS, "bugada"))).toEqual([]);
     expect(ids(filterTickets(TICKETS, TICKETS, "progress"))).toEqual([]);
-    expect(ids(filterTickets(TICKETS, TICKETS, "30"))).toEqual([]);
   });
 
   test("keeps the list's order", () => {

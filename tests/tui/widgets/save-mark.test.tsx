@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { CliRenderer } from "@opentui/core";
+import { CliRenderer, TextAttributes } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
-import { LEAST_SPIN_MS, SaveMark } from "../../../src/tui/widgets/save-mark.tsx";
+import { FLASH_MS, SaveMark } from "../../../src/tui/widgets/save-mark.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { inKit, lines } from "./helpers.tsx";
 
@@ -44,12 +44,16 @@ async function mountMark(saving?: boolean) {
   });
   await step(setup);
   const shown = () => lines(setup.captureCharFrame())[0] ?? "";
+  const isBold = () =>
+    (setup.captureSpans().lines[0]?.spans ?? []).some(
+      (span) => (span.attributes & TextAttributes.BOLD) !== 0,
+    );
   const advance = (ms: number) => step(setup, () => clock.advance(ms));
-  return { setup, shown, advance };
+  return { setup, shown, isBold, advance };
 }
 
 describe("a save mark", () => {
-  test("spins while saving, turning over frames, and shows no check before its least time", async () => {
+  test("spins while saving, turning over frames", async () => {
     const { shown, advance } = await mountMark(true);
     const seen = new Set<string>();
     for (let tick = 0; tick < 6; tick++) {
@@ -60,15 +64,16 @@ describe("a save mark", () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 
-  test("a save that ends at once keeps spinning for its least time, then shows Saved and stops ticking", async () => {
-    const { setup, shown, advance } = await mountMark(true);
+  test("shows Saved immediately when a save finishes, flashes bold briefly, then settles and stops ticking", async () => {
+    const { setup, shown, isBold, advance } = await mountMark(true);
     await advance(10);
     await step(setup, () => finish());
-    await advance(LEAST_SPIN_MS / 2);
-    expect(shown()).toMatch(SPIN);
-    expect(ticking).toBe(1);
-    for (let tick = 0; tick < 6; tick++) await advance(100);
     expect(shown()).toBe("✓ Saved");
+    expect(isBold()).toBe(true);
+    expect(ticking).toBe(1);
+    for (let tick = 0; tick < 4; tick++) await advance(FLASH_MS / 2);
+    expect(shown()).toBe("✓ Saved");
+    expect(isBold()).toBe(false);
     expect(ticking).toBe(0);
   });
 

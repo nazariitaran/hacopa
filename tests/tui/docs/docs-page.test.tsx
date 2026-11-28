@@ -623,6 +623,40 @@ describe("the layout", () => {
     expect(row).toContain("≡ Notes for implementation");
     expect(row).not.toContain("…");
   });
+
+  test("at 120 columns long folder and page names wrap across two lines with hanging indent past their icon", async () => {
+    const loaded = await docsProject({
+      folders: ["Hacopa Engineering Architecture"],
+      pages: [
+        {
+          name: "Production React internals",
+          folder: "Hacopa Engineering Architecture",
+          body: "Alpha.",
+        },
+        {
+          name: "Performance & Stress Testing Guide for Teams",
+          folder: "Hacopa Engineering Architecture",
+          body: "Beta.",
+        },
+      ],
+    });
+    const { setup } = await mountDocs(mount, loaded, { width: 120, height: 24 });
+    const all = lines(setup.captureCharFrame());
+    const folderLine1 = all.findIndex((line) => line.includes("▢ Hacopa Engineering"));
+    expect(folderLine1).toBeGreaterThan(0);
+    expect(all[folderLine1 + 1]).toContain("Architecture");
+    expect(all[folderLine1 + 1]?.indexOf("Architecture")).toBe(all[folderLine1]?.indexOf("Hacopa"));
+
+    const prodLine1 = all.findIndex((line) => line.includes("≡ Production React"));
+    expect(prodLine1).toBeGreaterThan(folderLine1);
+    expect(all[prodLine1 + 1]).toContain("internals");
+    expect(all[prodLine1 + 1]).not.toContain("…");
+    expect(all[prodLine1 + 1]?.indexOf("internals")).toBe(all[prodLine1]?.indexOf("Production"));
+
+    const perfLine1 = all.findIndex((line) => line.includes("≡ Performance &"));
+    expect(perfLine1).toBeGreaterThan(folderLine1);
+    expect(all[perfLine1 + 1]).toContain("…");
+  });
 });
 
 describe("moving into a closed folder", () => {

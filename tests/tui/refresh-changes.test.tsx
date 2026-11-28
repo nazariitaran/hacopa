@@ -179,8 +179,7 @@ describe("refresh change marks", () => {
 
     // 5. Docs tree: "Edited doc" marked; "Untouched doc" and "New doc" unmarked.
     expect(lineWith(frame, "≡ Edited doc")).toContain(mark);
-    // The tree cuts the name to fit beside its thread count.
-    expect(lineWith(frame, "≡ Untouched d")).not.toContain(mark);
+    expect(lineWith(frame, "≡ Untouched doc")).not.toContain(mark);
     expect(lineWith(frame, "≡ New doc")).not.toContain(mark);
 
     // 6. Thread pane: select "Edited doc", open thread #1 -> only "Reviewer" reply marked; "Ada" and "Bot" unmarked.

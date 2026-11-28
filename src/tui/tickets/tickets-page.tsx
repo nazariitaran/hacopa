@@ -134,7 +134,7 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
           <TextField
             value={filter}
             onChange={(text) => app.actions.filterTicketTable(text)}
-            placeholder="/ title, tags, milestone, assignee"
+            placeholder="/ #id, title, tags, milestone, assignee"
             focused={isTop && part === "filter"}
             onFocusRequest={() => setPart("filter")}
             onSubmit={() => setPart("view")}

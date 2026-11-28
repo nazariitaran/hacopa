@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cut, fit, fitParts, fitTitle, oneLine } from "../../../src/tui/widgets/cut.ts";
+import { cut, fit, fitParts, fitTitle, oneLine, wrapLines } from "../../../src/tui/widgets/cut.ts";
 
 describe("cut", () => {
   test("leaves text that fits", () => {
@@ -90,5 +90,40 @@ describe("fitParts", () => {
     ).toBe("x");
     expect(fitParts([{ text: "abcdef", keep: 1 }], 4)).toBe("abc…");
     expect(fitParts([{ text: "\x1b[31mred\x1b[0m", keep: 1 }], 10)).toBe("red");
+  });
+});
+
+describe("wrapLines", () => {
+  test("keeps text that fits on one line without truncating", () => {
+    expect(wrapLines("hello world", 12, 12, 2)).toEqual({
+      lines: ["hello world"],
+      truncated: false,
+    });
+  });
+
+  test("wraps at word boundaries up to maxLines and cuts the last line with an ellipsis", () => {
+    expect(wrapLines("Production React internals", 18, 18, 2)).toEqual({
+      lines: ["Production React", "internals"],
+      truncated: false,
+    });
+    expect(wrapLines("Performance & Stress Testing Guide", 18, 18, 2)).toEqual({
+      lines: ["Performance &", "Stress Testing Gu…"],
+      truncated: true,
+    });
+  });
+
+  test("supports a narrower first line (e.g. beside a badge) and splits unbroken words cleanly", () => {
+    expect(wrapLines("Notes for implementation", 10, 18, 2)).toEqual({
+      lines: ["Notes for", "implementation"],
+      truncated: false,
+    });
+    expect(wrapLines("abcdefghij", 6, 6, 2)).toEqual({
+      lines: ["abcdef", "ghij"],
+      truncated: false,
+    });
+    expect(wrapLines("日本語テキスト長い", 6, 6, 2)).toEqual({
+      lines: ["日本語", "テキ…"],
+      truncated: true,
+    });
   });
 });

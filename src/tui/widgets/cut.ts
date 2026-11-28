@@ -51,6 +51,96 @@ export function lineWidth(text: string): number {
   return Bun.stringWidth(oneLine(text));
 }
 
+export interface WrappedLines {
+  readonly lines: readonly string[];
+  /** True when the last line was cut with `…` because the text exceeded `maxLines`. */
+  readonly truncated: boolean;
+}
+
+/**
+ * Splits `text` across at most `maxLines` lines, breaking at spaces when possible and falling back
+ * to grapheme boundaries. Line 1 has `firstWidth` cells and subsequent lines have `nextWidth`; the
+ * last line is cut with `…` when the text still does not fit.
+ */
+export function wrapLines(
+  text: string,
+  firstWidth: number,
+  nextWidth: number,
+  maxLines: number,
+): WrappedLines {
+  const clean = oneLine(text).trimEnd();
+  if (maxLines <= 1) {
+    const room = Math.max(0, firstWidth);
+    const truncated = Bun.stringWidth(clean) > room;
+    return { lines: [truncated ? cut(clean, room) : clean], truncated };
+  }
+
+  const lines: string[] = [];
+  let rest = clean;
+  for (let line = 0; line < maxLines - 1; line++) {
+    const room = line === 0 ? firstWidth : nextWidth;
+    if (Bun.stringWidth(rest) <= room) {
+      lines.push(rest);
+      return { lines, truncated: false };
+    }
+    const limit = Math.max(1, room);
+    let used = 0;
+    let fitEnd = 0;
+    let breakEnd = -1;
+    let breakNext = -1;
+    let inSpace = false;
+    let hasWord = false;
+    let brokeAtEndSpace = false;
+
+    for (const { segment, index } of graphemes.segment(rest)) {
+      const space = segment === " ";
+      const cells = Bun.stringWidth(segment);
+      if (used + cells > limit) {
+        if (space && hasWord) brokeAtEndSpace = true;
+        break;
+      }
+      if (space) {
+        if (hasWord && !inSpace) breakEnd = index;
+        inSpace = true;
+        if (hasWord) breakNext = index + segment.length;
+      } else {
+        hasWord = true;
+        inSpace = false;
+      }
+      used += cells;
+      fitEnd = index + segment.length;
+    }
+
+    let splitEnd: number;
+    let restStart: number;
+    if (brokeAtEndSpace) {
+      splitEnd = fitEnd;
+      restStart = fitEnd;
+    } else if (breakEnd > 0) {
+      splitEnd = breakEnd;
+      restStart = breakNext;
+    } else if (fitEnd > 0) {
+      splitEnd = fitEnd;
+      restStart = fitEnd;
+    } else {
+      const firstSegment = graphemes.segment(rest)[Symbol.iterator]().next().value;
+      const step = firstSegment === undefined ? 1 : firstSegment.segment.length;
+      splitEnd = step;
+      restStart = step;
+    }
+
+    const head = rest.slice(0, splitEnd).trimEnd();
+    rest = rest.slice(restStart).trimStart();
+    lines.push(head);
+    if (rest === "") return { lines, truncated: false };
+  }
+
+  const lastRoom = Math.max(0, nextWidth);
+  const truncated = Bun.stringWidth(rest) > lastRoom;
+  lines.push(truncated ? cut(rest, lastRoom) : rest);
+  return { lines, truncated };
+}
+
 /** A stretch of a line that can be left out when the line is too narrow. */
 export interface LinePart {
   readonly text: string;

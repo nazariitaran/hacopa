@@ -155,8 +155,8 @@ interface Folded {
 
 const KEPT_MATCHES = 2;
 
-// What a ticket's filter matches, folded once per tickets array: the title, the tags, the
-// milestone and the assignee, one per line. A term holds no white space, so it never matches across two of them.
+// What a ticket's filter matches, folded once per tickets array: the id (`#N`), the title, the
+// tags, the milestone and the assignee, one per line. A term holds no white space, so it never matches across two of them.
 const folded = new WeakMap<readonly TicketRecord[], Folded>();
 
 function foldedOf(tickets: readonly TicketRecord[]): Folded {
@@ -165,7 +165,13 @@ function foldedOf(tickets: readonly TicketRecord[]): Folded {
     found = {
       texts: tickets.map((ticket) =>
         foldName(
-          [ticket.title, ...ticket.tags, ticket.milestone ?? "", ticket.assignee ?? ""].join("\n"),
+          [
+            `#${ticket.id}`,
+            ticket.title,
+            ...ticket.tags,
+            ticket.milestone ?? "",
+            ticket.assignee ?? "",
+          ].join("\n"),
         ),
       ),
       recent: [],
@@ -207,7 +213,7 @@ function matchesOf(tickets: readonly TicketRecord[], terms: readonly string[]): 
 
 /**
  * The tickets of `list` that the filter matches, in the list's order: each word of the filter,
- * ignoring case, is part of the title, a tag, the milestone or the assignee. `tickets` is every ticket, which the
+ * ignoring case, is part of the id (`#N`), the title, a tag, the milestone or the assignee. `tickets` is every ticket, which the
  * list is drawn from. An empty filter matches every ticket.
  */
 export function filterTickets(
