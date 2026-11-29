@@ -1,4 +1,4 @@
-# OpenTUI 0.9.2 checks that need a pty or a real terminal
+# OpenTUI checks that need a pty or a real terminal
 
 The headless probes are in `tests/opentui/`. The scripts here run the real program: under a
 pseudo-terminal (`Bun.Terminal`, which `Bun.spawn` takes as its `terminal` option), or by hand in Rex,
@@ -38,5 +38,5 @@ tmux and Terminal.app. They use the root install; run them from this folder.
 
 ## Other
 
-- `list-exports.ts`: lists the renderables and JSX elements that 0.9.2 exports, into
+- `list-exports.ts`: lists the renderables and JSX elements that the pinned OpenTUI exports, into
   `results/exports.txt`.
