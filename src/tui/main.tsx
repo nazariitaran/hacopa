@@ -3,6 +3,7 @@ import { type CliRenderer, createCliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
 import { createRoot } from "@opentui/react";
 import { exitCodeOf, HacopaError } from "../core/errors.ts";
+import type { OpenTarget } from "../core/open-target.ts";
 import { sanitize } from "../core/sanitize.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
@@ -31,11 +32,12 @@ import { createLookStore, LookProvider, rendererColours, startLook } from "./the
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** Where the TUI runs, and the project `--project` names, if any. */
+/** Where the TUI runs, the project `--project` names, if any, and what to open over its page. */
 export interface TuiPlace {
   readonly cwd: string;
   readonly env: Env;
   readonly project?: string | undefined;
+  readonly open?: OpenTarget | undefined;
 }
 
 const SIGNAL_NUMBERS: Record<SignalName, number> = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
@@ -85,13 +87,15 @@ function tuiLogger(env: Env): Logger {
 
 /**
  * The project the TUI opens: the one `--project` names, else the working directory's; null when the
- * folder opens none, so the start page offers to create or link one. Any other failure throws.
+ * folder opens none, so the start page offers to create or link one. Any other failure throws, and
+ * so does `no-project` when the place names something to open.
  */
 export function lookUpProject(place: TuiPlace): Project | null {
   try {
     return resolveProject(place);
   } catch (error) {
-    if (error instanceof HacopaError && error.code === "no-project") return null;
+    const startPage = place.open === undefined;
+    if (startPage && error instanceof HacopaError && error.code === "no-project") return null;
     throw error;
   }
 }
@@ -109,7 +113,9 @@ export async function openAppState(
   const { createAppStore } = await import("./state/app-state.ts");
   const app = createAppStore({ log, env: place.env, cwd: place.cwd });
   if (project === null) app.actions.showStart();
-  else await app.actions.open(project);
+  else if ((await app.actions.open(project)) && place.open !== undefined) {
+    app.actions.showTarget(place.open);
+  }
   return app;
 }
 
@@ -158,7 +164,7 @@ async function closeClipboard(clipboard: AppClipboard | undefined): Promise<void
  */
 export async function runTui(
   env: Env = process.env,
-  options: { readonly project?: string } = {},
+  options: { readonly project?: string; readonly open?: OpenTarget } = {},
 ): Promise<void> {
   const started = performance.now();
   const log = tuiLogger(env);
@@ -167,7 +173,7 @@ export async function runTui(
   let project: Project | null;
   try {
     // A working directory that was removed makes process.cwd() throw.
-    place = { cwd: process.cwd(), env, project: options.project };
+    place = { cwd: process.cwd(), env, project: options.project, open: options.open };
     project = lookUpProject(place);
   } catch (error) {
     lookUpFailed(error, log, started);

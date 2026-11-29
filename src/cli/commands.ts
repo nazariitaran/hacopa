@@ -150,6 +150,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
   },
   {
+    name: "ticket open",
+    summary:
+      "in a terminal, open the TUI on the ticket over the startup page; else check that it exists",
+    needsProject: true,
+    args: [{ name: "id", summary: "the ticket's id" }],
+    check: async (line) => (await import("./tickets.ts")).checkTicketId(line, "ticket open"),
+    run: async (call) => (await import("./open.ts")).openCheck(call, "ticket"),
+  },
+  {
     name: "ticket list",
     summary: "list the tickets in rank order, keeping those that match every filter given",
     needsProject: true,
@@ -371,6 +380,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./milestones.ts")).milestoneShow(call),
   },
   {
+    name: "milestone open",
+    summary:
+      "in a terminal, open the TUI on the milestone over the startup page; else check that it exists",
+    needsProject: true,
+    args: [MILESTONE_ARG],
+    run: async (call) => (await import("./open.ts")).openCheck(call, "milestone"),
+  },
+  {
     name: "milestone create",
     summary: "create a milestone at the end of the order",
     needsProject: true,
@@ -451,6 +468,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./plans.ts")).planShow(call),
   },
   {
+    name: "plan open",
+    summary:
+      "in a terminal, open the TUI on the plan over the startup page; else check that it exists",
+    needsProject: true,
+    args: [PLAN_ARG],
+    run: async (call) => (await import("./open.ts")).openCheck(call, "plan"),
+  },
+  {
     name: "plan create",
     summary: "create a plan; with no include filter it holds every ticket",
     needsProject: true,
@@ -523,6 +548,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [PAGE_ARG],
     run: async (call) => (await import("./pages.ts")).pageShow(call),
+  },
+  {
+    name: "page open",
+    summary:
+      "in a terminal, open the TUI on the page over the startup page; else check that it exists",
+    needsProject: true,
+    args: [PAGE_ARG],
+    run: async (call) => (await import("./open.ts")).openCheck(call, "page"),
   },
   {
     name: "page create",

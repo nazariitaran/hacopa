@@ -6,9 +6,15 @@ the keys; this file holds the mechanics behind them.
 
 ## Start-up and exit
 
-- `src/main.ts` opens the TUI when `process.stdout.isTTY` and the arguments are none, or only
-  `--project <name>`; any other line, and any line without a terminal, runs the CLI. It loads
-  `src/tui/main.tsx` with `import()`, so the CLI never loads OpenTUI.
+- `src/main.ts` opens the TUI when `process.stdout.isTTY` and `tuiLine()` (`src/cli/tui-line.ts`)
+  takes the line: none, only `--project <name>`, or an open command (`ticket|page|plan|milestone
+  open`) with at most `--project`. Any other line, a malformed open command included, and any line
+  without a terminal, runs the CLI. It loads `src/tui/main.tsx` with `import()`, so the CLI never
+  loads OpenTUI.
+- An open command's target is pushed over the startup page once the project loads
+  (`showTarget()`), so `escape` goes to that page. With a target, `no-project` fails the start-up
+  like any other lookup failure, instead of opening the start page; a target the project does not
+  have becomes the notice.
 - Before it touches the terminal, `runTui()` looks the project up (`lookUpProject()`). `no-project`
   is no failure: the app opens on the start page. Any other failure writes one `hacopa: <message>`
   line to stderr and exits with `exitCodeOf()`, before any byte reaches the terminal. A data folder

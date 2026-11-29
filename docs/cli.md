@@ -101,6 +101,14 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
   read first, so a missing plan is reported before a missing ticket.
 
+## Open commands
+
+- `ticket open`, `page open`, `plan open` and `milestone open` run in the TUI when stdout is a
+  terminal (see "Start-up and exit" in `docs/tui.md`). Without one, the CLI runs them: they check
+  the target exists and print `{kind, id, name}`, so an agent can test a line before handing it to
+  the user. Both paths take the same line, so a new open command goes in `OPEN_COMMANDS` in
+  `src/cli/tui-line.ts`, in `COMMANDS` and in `OpenTarget`.
+
 ## CLI startup budget
 
 - `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture, its tickets spread

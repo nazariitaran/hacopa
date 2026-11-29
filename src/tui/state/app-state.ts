@@ -13,6 +13,7 @@ import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
 import type { MilestoneChange, MilestoneDeletion, MilestoneRecord } from "../../core/milestone.ts";
 import { sameName } from "../../core/names.ts";
+import { type OpenTarget, openTargetNotFound } from "../../core/open-target.ts";
 import {
   type PageDeletion,
   type PageRecord,
@@ -345,6 +346,12 @@ export interface AppActions {
   /** Pushes the detail of a ticket. */
   pushTicket(id: number): Screen;
   /**
+   * Pushes the ticket's detail, the page's view, the plan's screen or the milestone's screen over
+   * the page below, selecting a ticket or page there too, so `escape` leaves it for that page. A
+   * target the project does not have becomes the notice.
+   */
+  showTarget(target: OpenTarget): void;
+  /**
    * Makes the page the only screen. A page of that kind at the bottom of the stack stays, with its
    * state, and the screens over it close; any other stack gives way to a new page.
    */
@@ -620,6 +627,20 @@ function projectTheme(settings: readonly SettingEntry[]): string | undefined {
 function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): string {
   const name = settings.find((entry) => entry.key === "name")?.value;
   return typeof name === "string" ? name : handle.name;
+}
+
+/** The id of the thing `target` addresses in the project; undefined when it has none. */
+function targetId(project: ProjectState, target: OpenTarget): number | undefined {
+  if (target.kind === "ticket") {
+    return project.tickets.some((ticket) => ticket.id === target.id) ? target.id : undefined;
+  }
+  const named: readonly { readonly id: number; readonly name: string }[] =
+    target.kind === "page"
+      ? project.pages
+      : target.kind === "plan"
+        ? project.plans
+        : project.milestones;
+  return named.find((each) => sameName(each.name, target.name))?.id;
 }
 
 /** The page the project setting `startupPage` names: `board` is on the Tickets page. */
@@ -2000,6 +2021,32 @@ export function createAppStore(options: {
       set({ screens: [...state.screens, top] });
       void showTicketComments(id);
       return top;
+    },
+    showTarget(target) {
+      const project = state.project;
+      if (project === null) return;
+      const id = targetId(project, target);
+      if (id === undefined) {
+        fail(openTargetNotFound(target));
+        return;
+      }
+      switch (target.kind) {
+        case "ticket":
+          actions.selectTicket(id);
+          actions.pushTicket(id);
+          return;
+        case "page":
+          // Not selectDoc(): it reads the body, which pushDoc() reads too.
+          set({ docsPage: { ...state.docsPage, selected: { kind: "page", id } } });
+          actions.pushDoc(id);
+          return;
+        case "plan":
+          actions.pushPlan(id);
+          return;
+        case "milestone":
+          actions.pushMilestone(id);
+          return;
+      }
     },
     showPage(kind) {
       const [bottom] = state.screens;

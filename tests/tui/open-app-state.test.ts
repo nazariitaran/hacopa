@@ -2,9 +2,19 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { OpenTarget } from "../../src/core/open-target.ts";
 import { createLogger, type Logger } from "../../src/log/logger.ts";
-import { createProject, defaultNameFor } from "../../src/service/projects.ts";
+import { createMilestone } from "../../src/service/milestones.ts";
+import { createPage } from "../../src/service/pages.ts";
+import { createPlan } from "../../src/service/plans.ts";
+import {
+  createProject,
+  defaultNameFor,
+  openProject,
+  resolveProject,
+} from "../../src/service/projects.ts";
 import { setProjectSetting } from "../../src/service/settings.ts";
+import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
@@ -146,5 +156,92 @@ describe("the app state at start-up", () => {
       { event: "tui.error", project: id, code: "validation" },
       { event: "test.after", project: null },
     ]);
+  });
+});
+
+describe("the app state opened on a ticket, page, plan or milestone", () => {
+  async function filled() {
+    const where = await place();
+    const project = resolveProject({ cwd: where.cwd, env: where.env });
+    const handle = await openProject(project, where.env);
+    await createTicket(handle, { title: "Parse flags" });
+    await createTicket(handle, { title: "Write help" });
+    await createPage(handle, { name: "Alpha" });
+    await createPage(handle, { name: "Install Guide" });
+    await createMilestone(handle, "Beta");
+    await createPlan(handle, { name: "Rollout" });
+    await handle.close();
+    return where;
+  }
+
+  async function openedOn(open: OpenTarget, startupPage?: "docs") {
+    const { cwd, env, log } = await filled();
+    if (startupPage !== undefined) {
+      const handle = await openProject(resolveProject({ cwd, env }), env);
+      await setProjectSetting(handle, { key: "startupPage", value: startupPage }, env);
+      await handle.close();
+    }
+    return opened({ cwd, env, open }, log);
+  }
+
+  /** Closes the handle once the reads the pushed screen queued have run. */
+  async function closeAfterReads(app: AppStore) {
+    await app.actions.refresh();
+    await app.getState().project?.handle.close();
+  }
+
+  test("a ticket's detail over the startup page, with the ticket selected below it", async () => {
+    const app = await openedOn({ kind: "ticket", id: 2 });
+    expect(app.getState().screens).toMatchObject([
+      { kind: "tickets" },
+      { kind: "ticket", ticketId: 2 },
+    ]);
+    expect(app.getState().ticketsPage.selected).toBe(2);
+    app.actions.popScreen();
+    expect(kinds(app)).toEqual(["tickets"]);
+    await closeAfterReads(app);
+  });
+
+  test("a page's view, found by name ignoring case, with the page selected on Docs", async () => {
+    const app = await openedOn({ kind: "page", name: "install guide" }, "docs");
+    expect(app.getState().screens).toMatchObject([{ kind: "docs" }, { kind: "doc", pageId: 2 }]);
+    expect(app.getState().docsPage.selected).toEqual({ kind: "page", id: 2 });
+    await closeAfterReads(app);
+  });
+
+  test("a plan's screen and a milestone's screen", async () => {
+    const plan = await openedOn({ kind: "plan", name: "ROLLOUT" });
+    expect(plan.getState().screens).toMatchObject([
+      { kind: "tickets" },
+      { kind: "plan", planId: 1 },
+    ]);
+    await closeAfterReads(plan);
+    const milestone = await openedOn({ kind: "milestone", name: "beta" });
+    expect(milestone.getState().screens).toMatchObject([
+      { kind: "tickets" },
+      { kind: "milestone", milestoneId: 1 },
+    ]);
+    await closeAfterReads(milestone);
+  });
+
+  test("a target the project does not have leaves the startup page with the notice", async () => {
+    const ticket = await openedOn({ kind: "ticket", id: 9 });
+    expect(kinds(ticket)).toEqual(["tickets"]);
+    expect(ticket.getState()).toMatchObject({
+      notice: "ticket 9 does not exist",
+      noticeKind: "error",
+    });
+    await closeAfterReads(ticket);
+    const plan = await openedOn({ kind: "plan", name: "Nope" });
+    expect(kinds(plan)).toEqual(["tickets"]);
+    expect(plan.getState().notice).toBe('no plan is named "Nope"');
+    await closeAfterReads(plan);
+  });
+
+  test("with no project for the working directory, the lookup fails instead of the start page", async () => {
+    const env = { HACOPA_HOME: freshHome() };
+    const lookUp = () =>
+      lookUpProject({ cwd: workFolder("repo"), env, open: { kind: "ticket", id: 1 } });
+    expect(lookUp).toThrow(expect.objectContaining({ code: "no-project" }));
   });
 });

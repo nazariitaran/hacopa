@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
 import { createProject, openProject } from "../../src/service/projects.ts";
 import { createTicket } from "../../src/service/tickets.ts";
@@ -512,6 +513,46 @@ describe("the entry point", () => {
       });
       expect(run.exitCode).toBe(0);
       expect(stripSequences(run.output)).toContain("alpha");
+      expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 0 }]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("an open command", () => {
+  test(
+    "opens the page over the startup page from any folder, and escape goes to that page",
+    async () => {
+      const home = newHome();
+      const env = { HACOPA_HOME: home };
+      const { project } = await createProject({ cwd: workFolder("repo"), env, name: "demo" });
+      const handle = await openProject(project, env);
+      try {
+        await createPage(handle, { name: "Install", body: "Run the installer twice." });
+      } finally {
+        await handle.close();
+      }
+      let escaped = 0;
+      const run = await runTui({
+        kitty: false,
+        home,
+        cwd: workFolder("elsewhere"),
+        args: ["page", "open", "install", "--project", "demo"],
+        actions: [
+          {
+            after: [...ready(false), "Run the installer twice."],
+            delay: 50,
+            run: async (session) => {
+              escaped = session.outputLength();
+              session.write("\x1b");
+              await untilQuiet(session, { from: escaped });
+              session.write(CTRL_C);
+            },
+          },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      expect(stripSequences(run.output.slice(escaped))).toContain("No tickets");
       expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 0 }]);
     },
     TIMEOUT,

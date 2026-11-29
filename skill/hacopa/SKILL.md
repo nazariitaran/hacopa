@@ -377,6 +377,24 @@ hacopa ticket show 1 --json | jq .commentCount
 hacopa ticket comment delete 1 --json
 ```
 
+## Handing the user a view
+
+After you create or change a ticket, page, plan or milestone, you can give the user a line to run
+in a new terminal tab: it opens the TUI on that screen, and `escape` goes on to the project's
+startup page. Put `--project <name>` in it, since the tab may open in another folder. Run it
+yourself first: without a terminal it opens nothing and only checks that the thing exists,
+returning `{kind, id, name}`.
+
+```sh
+hacopa ticket open 1 --project demo --json
+hacopa page open Guide --project demo --json
+hacopa plan open "Rollout 1" --project demo --json
+hacopa milestone open "Beta 1" --project demo --json
+hacopa page open Nope --project demo --json  # exits 1, code: not-found
+```
+
+Then tell the user, for example: open it with `hacopa page open Guide --project demo`.
+
 ## Errors
 
 Exit codes: 0 success, 1 error, 2 usage. Branch on `code`, never on the message. On failure stdout
