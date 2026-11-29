@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import * as core from "@opentui/core";
+import * as react from "@opentui/react";
 import { getComponentCatalogue } from "@opentui/react";
 
 test("the React binding has these JSX elements", () => {
@@ -29,6 +30,23 @@ test("the React binding has these JSX elements", () => {
     "time-to-first-draw",
     "u",
     "video",
+  ]);
+});
+
+test("the React binding exports these hooks", () => {
+  const hooks = Object.keys(react).filter((name) => /^use[A-Z]/.test(name));
+  expect(hooks.sort()).toEqual([
+    "useAnimationTick",
+    "useAppContext",
+    "useBlur",
+    "useFocus",
+    "useKeyboard",
+    "useOnResize",
+    "usePaste",
+    "useRenderer",
+    "useSelectionHandler",
+    "useTerminalDimensions",
+    "useTimeline",
   ]);
 });
 
