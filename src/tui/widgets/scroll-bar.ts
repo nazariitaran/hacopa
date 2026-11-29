@@ -7,7 +7,7 @@ export interface ScrollBarSlot {
 
 /**
  * Sets how many rows a scrollbar covers and how many show; every size goes through here. OpenTUI
- * 0.9.2 sizes the thumb only when the view's size changes, cut to what could scroll at that moment,
+ * (0.9.2 to 0.9.9) sizes the thumb only when the view's size changes, cut to what could scroll at that moment,
  * so rows that arrive after the view would leave the thumb at its smallest.
  */
 export function sizeScrollBar(bar: ScrollBarSlot, rows: number, view: number): void {

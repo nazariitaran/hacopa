@@ -1,10 +1,10 @@
-# OpenTUI 0.9.2 notes
+# OpenTUI 0.9.9 notes
 
-What OpenTUI 0.9.2 does in the areas hacopa relies on, the rule hacopa follows for each, and the probe
-that shows it. Pins: `@opentui/core`, `@opentui/react` and `@opentui/keymap` 0.9.2, Bun 1.4.4.
+What OpenTUI 0.9.9 does in the areas hacopa relies on, the rule hacopa follows for each, and the probe
+that shows it. Pins: `@opentui/core`, `@opentui/react` and `@opentui/keymap` 0.9.9, Bun 1.4.4.
 Measured on darwin arm64 (Apple M2 Max).
 
-- Headless probes: `tests/opentui/`. They assert what 0.9.2 does, so after an OpenTUI bump
+- Headless probes: `tests/opentui/`. They assert what 0.9.9 does, so after an OpenTUI bump
   `bun test tests/opentui` shows what changed. Then update this doc.
 - Pty checks: `spikes/opentui-0.9.2/run-all.sh` writes `spikes/opentui-0.9.2/results/`.
 - By-hand scripts: `spikes/opentui-0.9.2/`, run in Rex, tmux and Terminal.app.
@@ -16,7 +16,7 @@ TypeScript tokenizers in `src/core/syntax-highlight.ts`, and hacopa draws no `<c
 
 ## Results
 
-| # | Behaviour on 0.9.2 | Rule | Probe |
+| # | Behaviour on 0.9.9 | Rule | Probe |
 | --- | --- | --- | --- |
 | K1 | Every `useKeyboard` listener sees a key typed into a focused input, in subscription order, before the input. `preventDefault()` keeps the key from the input; later listeners still run, with `defaultPrevented` set. `stopPropagation()` also skips the later listeners. `renderer.keyInput.prependListener` runs first; the keymap subscribes that way, so its bindings run before `useKeyboard`. | The keymap is the one key dispatcher. A handler that consumes a key calls `preventDefault()`, and `stopPropagation()` to keep it from later listeners. | `keys.test.tsx`, "global key listeners and a focused input" |
 | K2 | A keymap layer is not turned off by a focused field: a global layer takes `q` and `r` from a focused input and runs their commands. A layer with `enabled: () => renderer.currentFocusedEditor === null` runs nothing while the input has focus, and the input gets the letters. A layer with `targetMode: "focus"` is active only while its target has focus. `mod+` needs `registerModBindings`; it resolves to `super` on macOS and `ctrl` on Linux, Windows and unknown platforms, from `process.platform`. `getCommandEntries()` lists every command with its fields and bindings. | Global and page layers carry the focus gate. Field bindings live in focus-targeted layers. Install `registerModBindings`. Build the keymap host with injectable metadata, so tests set the platform. | `keymap.test.tsx`, "keymap layers and a focused input", "mod+ bindings", "the command registry" |
@@ -37,14 +37,14 @@ TypeScript tokenizers in `src/core/syntax-highlight.ts`, and hacopa draws no `<c
 | W4 | A `<textarea>` draws a control character in caret notation: escape as `^[`, BEL as `^G`, NUL as `^@`, so none reaches the terminal. `plainText` keeps the characters as given. On a 1 MB text, creating it takes about 15 ms, a key to the next frame under 0.5 ms, and `plainText` about 1.3 ms. | The page editor gives the text area the body as stored and saves `plainText` as it is, escape sequences included; it reads `plainText` only on save and close. | `widgets.test.tsx`, "a textarea draws control characters in caret notation …"; `tests/tui/docs/editor-speed.test.tsx` |
 | W5 | A box created on the native scene cannot listen for `layout-changed`: `on("layout-changed")` throws "Native scene does not support layout-changed hooks", so no event tells a box that it moved. `renderBefore` runs on every frame drawn, also when nothing changed, after that frame's layout: it reads the box's new `y`. | A widget that must follow where a box sits on screen (the open select's list) measures in `renderBefore` and sets state only when the measure changes. | `frame-hooks.test.tsx` |
 | W6 | `ScrollBarRenderable` hands `viewportSize` to its slider only when that value changes, and the slider cuts it to the range of that moment; a change of `scrollSize` moves the range and leaves the thumb. A viewport set before its content keeps the thumb at its smallest. `<scrollbox>` draws its own bars and sizes them right. | Every size of a scrollbar goes through `sizeScrollBar()` (`src/tui/widgets/scroll-bar.ts`). | `widgets.test.tsx`, "a scrollbar given its view before its content …", "a scrollbox sizes its own thumb …" |
-| L1 | The first frame of a one-line app comes at a median of 77 to 81 ms in a terminal that answers no query, and 92 ms in one that answers like a Kitty terminal (where the first frame drawn is blank and the text follows 10 ms later). Keys sent before the renderer's first write are dropped and echoed by the pty; keys sent after the first frame arrive. A key at 100 ms arrives when the first frame came before it. Loading the modules is most of the time: `bun -e` takes 17 ms, importing `@opentui/react` 53 ms. Numbers below. | A scripted or pty test waits for the first frame before it sends keys. | `spikes/opentui-0.9.2/pty-first-frame.ts`, `results/first-frame.out` |
+| L1 | The first frame of a one-line app comes at a median of 79 to 80 ms in a terminal that answers no query, and 94 to 95 ms in one that answers like a Kitty terminal (where the first frame drawn is blank and the text follows 10 ms later). Keys sent before the renderer's first write are dropped and echoed by the pty; keys sent after the first frame arrive. A key at 100 ms arrives when the first frame came before it. Loading the modules is most of the time: `bun -e` takes 17 ms, importing `@opentui/react` 53 ms. Numbers below. | A scripted or pty test waits for the first frame before it sends keys. | `spikes/opentui-0.9.2/pty-first-frame.ts`, `results/first-frame.out` |
 | L2 | After `destroy()`, SIGTERM, SIGINT and SIGHUP the terminal is fully restored and the exit code is 0. An error in a component, a timer or a promise does not end the app: the modes stay on until something calls `destroy()`, and the stack is never printed after exit. With the guard (own error boundary, `process.on` handlers, `openConsoleOnError: false`), each case restores the terminal, prints one line and exits 1. By hand: see below. | hacopa ends a crash itself: destroy, await `renderer.closed`, log the stack, print one line, exit 1. | `spikes/opentui-0.9.2/pty-exit-bytes.ts`, `results/exit-bytes.out`; by hand `spikes/opentui-0.9.2/exit-check.tsx` |
 | L3 | `createCliRenderer` defaults to `consoleMode: "console-overlay"`: it replaces the global console's `log`, `info`, `warn`, `error` and `debug`, keeps up to 1000 lines off screen until `renderer.console.show()`, offers them as text through `renderer.console.getCachedLogs()`, and has no per-line event. It puts the original console back on destroy. `testRender()` defaults to `consoleMode: "disabled"`, where console calls reach whatever the app installed and never the frame. A keymap warning goes to `console.warn("[code] message")` unless `keymap.on("warning")` has a listener, and then only to the listener; errors work the same through `console.error` and `keymap.on("error")`. `createOpenTuiKeymap()` has no binding parser; `createDefaultOpenTuiKeymap()` has. | The renderer runs with `consoleMode: "disabled"`, and hacopa installs console methods that write to the log. `keymap.on("warning")` and `keymap.on("error")` write to the log. The keymap is `createDefaultOpenTuiKeymap`. | `console.test.tsx` |
 | L4 | `backgroundColor` paints the cells no box covers. A palette switch through React repaints boxes and text but not the renderer's background; `renderer.setBackgroundColor()` repaints it on the next frame. Text with no colour set is drawn white (`38;2;255;255;255`) whatever the terminal's background, so on Terminal.app's light "Basic" profile it is nearly invisible. | The theme is applied before the renderer is created, `backgroundColor` included, and a switch also calls `setBackgroundColor`. A theme sets the text colour as well as the background. | `theme.test.tsx` |
 | T1 | `captureCharFrame()` gives the drawn characters and `captureSpans()` their colours. `pressKey("tab")` types `t`, `a`, `b`; `pressKey("TAB")` (a key code name) presses Tab. `pressTab()`, `pressArrow()` and `pressEnter()` press the keys; enter is named `return`. Hit testing uses the last drawn layout: a click after a state change but before a frame hits the old layout. `waitForFrame()` and `flush()` count render passes, not time. | Drive changes with `act()` and `renderOnce()`. Read click targets from a frame drawn after the change. Use the `press*` helpers or key code names. | `test-utils.test.tsx`, `smoke.test.tsx` |
 | D1 | `FrameBufferRenderable` is not a JSX element; a subclass registered with `extend()` is. A resize clears the buffer; a subclass that repaints from `onResize` keeps its drawing. Painted in `useLayoutEffect`, the first frame after a change is right; in `useEffect`, with the render loop running, it showed the old drawing. A painter draws into `OptimizedBuffer.create(w, h, "unicode", { owner: new ResourceContext(…) })` and `getSpanLines()` reads text and colours, with no renderer. In a scrollbox the canvas clips and scrolls. A 200 by 50 `setCell` loop takes a median of 1.1 to 1.7 ms. | Reach React through an `extend()`-registered subclass, repaint from `onResize`, paint in `useLayoutEffect`, unit-test painters on an `OptimizedBuffer`. A test that calls `extend()` removes its names afterwards (`extendForFile()` in the harness). | `framebuffer.test.tsx` |
 | D2 | Each text node's `getSelection()` gives `{ start, end }` in display columns, end exclusive (日本語 counts 2 per character, a combining accent 0). A selection over several nodes lists them in `selectedRenderables` with their `id`s, each with its own range; `getSelectedText()` joins them with a newline. `lineInfo` has `lineStartCols`, `lineWidthCols`, `lineSources`, `lineWraps` and `lineWidthColsMax`, which is the longest source line, not the longest visual line. `renderer.startSelection()` and `updateSelection()` select from code and emit no selection event. A double click selects a word, a triple click the line. Shift and the arrows do not move a selection over plain text. | Convert between display columns and string indices. Key text nodes by `id`. Use `lineInfo` for wrapped lines, not `lineWidthColsMax` as a visual width. A selection made from code does not trigger copy-on-select. | `selection.test.tsx` |
-| D3 | Retired: hacopa no longer uses Tree-sitter (syntax highlighting moved to pure TypeScript tokenizers in `src/core/syntax-highlight.ts`). On 0.9.2, starting a renderer or importing `@opentui/core` or `@opentui/react` makes no Tree-sitter client and writes no folder; `<code>` without a `treeSitterClient` prop instantiates OpenTUI's default client and writes to `$XDG_DATA_HOME/opentui/tree-sitter/…` or `~/.local/share/opentui/…`. | Never install `web-tree-sitter`, never instantiate `TreeSitterClient` or call `getTreeSitterClient()`, `addFiletypeParser()` or `addDefaultParsers()`, and draw no `<code>`. | — |
+| D3 | Retired: hacopa no longer uses Tree-sitter (syntax highlighting moved to pure TypeScript tokenizers in `src/core/syntax-highlight.ts`). On 0.9.9, starting a renderer or importing `@opentui/core` or `@opentui/react` makes no Tree-sitter client and writes no folder; `<code>` without a `treeSitterClient` prop instantiates OpenTUI's default client and writes to `$XDG_DATA_HOME/opentui/tree-sitter/…` or `~/.local/share/opentui/…`. | Never install `web-tree-sitter`, never instantiate `TreeSitterClient` or call `getTreeSitterClient()`, `addFiletypeParser()` or `addDefaultParsers()`, and draw no `<code>`. | — |
 | K8 | Terminal shortcuts act behind the app. Terminal.app keeps `cmd+r` and uses it to turn "Allow Mouse Reporting" off, so the mouse silently stops working in the app. Its `cmd+k` clears the screen and the scrollback without telling the app, and OpenTUI's next frame writes only the cells that changed, so the screen stays wrong. Rex keeps `cmd+r` (it refreshes its sessions) and opens its session picker on `cmd+k`; the app sees the focus go and come back. `requestRender()` and `resize()` to the current size write nothing. `resize()` one row smaller and then back repaints every cell and stays on the alternate screen; `suspend()` then `resume()` repaints too, but leaves the alternate screen for a moment. | No command relies on `cmd+r` or `cmd+k`: each has a `ctrl+` binding. Refresh repaints every cell, through `resize()` one row smaller and back. | by hand, `spikes/opentui-0.9.2/key-inspector.tsx`; `spikes/opentui-0.9.2/pty-repaint.ts`, `results/repaint.out` |
 | K9 | Rex sends `cmd+left` and `cmd+right` as `ctrl+a` and `ctrl+e` (`\e[97;5u`, `\e[101;5u`), and so does tmux inside Rex (`\x01`, `\x05`). | Line start and end keep `ctrl+a` and `ctrl+e` in the mac family. | by hand, `key-inspector.tsx` |
 | K10 | A selection made with `shift` and a key holds the character after the cursor as well, in an input and a textarea: from between "th" and "ree", `shift+left` selects "hr", `shift+right` "re" and `shift+home` "one two thr", and a cut deletes the same. A selection to the end of the text holds what it should, since there is no character after it. | The editing keys keep OpenTUI's selection; the tests assert what it gives. | `editor-keys.test.tsx`, "a selection made with shift and a key" |
@@ -55,7 +55,7 @@ TypeScript tokenizers in `src/core/syntax-highlight.ts`, and hacopa draws no `<c
 
 ### By hand
 
-Run with real macOS key and mouse input, using the scripts in `spikes/opentui-0.9.2/`.
+Run with real macOS key and mouse input, using the scripts in `spikes/opentui-0.9.2/`, on 0.9.9.
 
 - Rex: "Rex Beta" 0.1.0 (build 2061), reporting `rex 0.1.0-preview.19`; `TERM=xterm-256color`.
 - tmux: 3.8 inside Rex; `TERM=tmux-256color`, `mouse on`, `extended-keys off`, `set-clipboard external`.
@@ -75,21 +75,21 @@ one warm-up run, with nothing else running.
 
 | First frame of `one-line.tsx` | Series | Median | Min | Max |
 | --- | --- | --- | --- | --- |
-| Terminal answers no query | 1 | 76.9 ms | 67.1 ms | 80.6 ms |
-| Terminal answers no query | 2 | 80.7 ms | 73.3 ms | 81.9 ms |
-| Terminal answers like a Kitty terminal | 1 | 92.2 ms | 79.7 ms | 94.6 ms |
-| Terminal answers like a Kitty terminal | 2 | 92.3 ms | 86.1 ms | 95.2 ms |
+| Terminal answers no query | 1 | 80.0 ms | 78.5 ms | 82.2 ms |
+| Terminal answers no query | 2 | 79.4 ms | 73.4 ms | 83.5 ms |
+| Terminal answers like a Kitty terminal | 1 | 94.9 ms | 89.1 ms | 99.5 ms |
+| Terminal answers like a Kitty terminal | 2 | 94.0 ms | 92.4 ms | 100.3 ms |
 
 - The first frame is the first output that holds the app's text, after the switch to the alternate
   screen.
-- Keys: of 'a' sent at 0, 25 and 100 ms, 0 of 19 sent before the first write arrived, 1 of 3 sent
-  between the first write and the first frame, and 11 of 11 sent after the first frame.
+- Keys: of 'a' sent at 0, 25 and 100 ms, 0 of 22 sent before the first write arrived, 0 of 2 sent
+  between the first write and the first frame, and 9 of 9 sent after the first frame.
 - Turned on at start: the alternate screen, mouse modes 1000, 1002, 1003 and 1006, bracketed paste
   2004, grapheme mode 2027, theme reports 2031, cursor hidden, `modifyOtherKeys`; with Kitty replies
   also `CSI > 5 u`. Focus reports (1004) are queried, not turned on. Every one is off
   once the app has ended, in each exit case.
 
-## What 0.9.2 exports
+## What 0.9.9 exports
 
 Generated by `bun spikes/opentui-0.9.2/list-exports.ts` (`spikes/opentui-0.9.2/results/exports.txt`)
 and guarded by `tests/opentui/exports.test.ts`.

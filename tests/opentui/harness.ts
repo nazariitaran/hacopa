@@ -1,10 +1,17 @@
 import { afterAll, afterEach, beforeAll } from "bun:test";
+import type { CliRenderer, RenderContext } from "@opentui/core";
 import type { TestRendererOptions, TestRendererSetup } from "@opentui/core/testing";
 import { extend, getComponentCatalogue, type RenderableConstructor } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { act, type ReactNode } from "react";
 
 export type Setup = TestRendererSetup;
+
+// OpenTUI 0.9.9 types `CliRenderer.selectionBg` as `RGBA | undefined` but `RenderContext` as an
+// optional `RGBA`, which `exactOptionalPropertyTypes` rejects; the renderer is a valid context.
+export function contextOf(renderer: CliRenderer): RenderContext {
+  return renderer as RenderContext;
+}
 
 // Call at the top of a test file: every renderer mounted in a test is disposed after it.
 export function renderersPerTest(): (

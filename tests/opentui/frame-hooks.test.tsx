@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { BoxRenderable } from "@opentui/core";
 import { act, useState } from "react";
-import { renderersPerTest } from "./harness.ts";
+import { contextOf, renderersPerTest } from "./harness.ts";
 
 const mount = renderersPerTest();
 
 test("a box cannot listen for layout-changed", async () => {
   const setup = await mount(<box />);
-  const box = new BoxRenderable(setup.renderer, { height: 1 });
+  const box = new BoxRenderable(contextOf(setup.renderer), { height: 1 });
   setup.renderer.root.add(box);
   expect(() => box.on("layout-changed", () => {})).toThrow(
     "Native scene does not support layout-changed hooks",

@@ -8,7 +8,7 @@ import {
   TextRenderable,
   TextTableRenderable,
 } from "@opentui/core";
-import { extendForFile, renderersPerTest, step } from "./harness.ts";
+import { contextOf, extendForFile, renderersPerTest, step } from "./harness.ts";
 
 declare module "@opentui/react" {
   interface OpenTUIComponents {
@@ -195,7 +195,7 @@ test("a textarea draws control characters in caret notation and keeps them in it
 
 test("a scrollbar given its view before its content keeps the thumb at its smallest", async () => {
   const setup = await mount(<box />, { width: 3, height: 20 });
-  const bar = new ScrollBarRenderable(setup.renderer, {
+  const bar = new ScrollBarRenderable(contextOf(setup.renderer), {
     orientation: "vertical",
     width: 1,
     height: 20,
@@ -222,11 +222,11 @@ test("a scrollbar given its view before its content keeps the thumb at its small
 
 test("a scrollbox sizes its own thumb though its content arrives after it", async () => {
   const setup = await mount(<box />, { width: 20, height: 24 });
-  const scrollbox = new ScrollBoxRenderable(setup.renderer, { width: 20, height: 24 });
+  const scrollbox = new ScrollBoxRenderable(contextOf(setup.renderer), { width: 20, height: 24 });
   setup.renderer.root.add(scrollbox);
   await setup.renderOnce();
   const content = Array.from({ length: 96 }, (_, n) => `row ${n}`).join("\n");
-  scrollbox.add(new TextRenderable(setup.renderer, { content, flexShrink: 0 }));
+  scrollbox.add(new TextRenderable(contextOf(setup.renderer), { content, flexShrink: 0 }));
   await setup.renderOnce();
   await setup.renderOnce();
   const thumb = setup

@@ -2,7 +2,7 @@
 
 Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
-`docs/opentui-notes.md` holds what OpenTUI 0.9.2 does and the probe behind each rule. After an OpenTUI
+`docs/opentui-notes.md` holds what OpenTUI 0.9.9 does and the probe behind each rule. After an OpenTUI
 bump, run `bun test tests/opentui` and update the notes.
 
 - The renderer runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`, `openConsoleOnError: false`
