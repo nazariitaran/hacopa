@@ -48,6 +48,14 @@ function withProject(context: CommandContext): AppStore | undefined {
   return app === undefined || app.getState().project === null ? undefined : app;
 }
 
+/** The milestone of the milestone screen on top, while the project holds it. */
+function shownMilestoneId(context: CommandContext): number | undefined {
+  const state = withProject(context)?.getState();
+  const top = state?.screens.at(-1);
+  if (state === undefined || top?.kind !== "milestone") return undefined;
+  return screenMilestone(state, top.milestoneId)?.milestone.id;
+}
+
 /** A command on the milestone under the page's cursor, which it hands to `act`. */
 function onCursor(
   act: (app: AppStore, milestone: MilestoneRecord, index: number) => boolean | undefined,
@@ -161,6 +169,20 @@ export const MILESTONE_COMMANDS: readonly CommandSpec[] = [
       if (app === undefined || cursor === undefined) return false;
       app.actions.selectMilestoneTicket(cursor.ticket.id, cursor.index);
       app.actions.pushTicket(cursor.ticket.id);
+    },
+  },
+  {
+    id: "milestone.plan",
+    title: "Plan of milestone",
+    layer: MILESTONE_LAYER,
+    keys: ["p"],
+    footer: { title: "Plan", order: 2 },
+    available: (context) => shownMilestoneId(context) !== undefined,
+    run(context) {
+      const app = context.app();
+      const id = shownMilestoneId(context);
+      if (app === undefined || id === undefined) return false;
+      app.actions.pushMilestonePlan(id);
     },
   },
 ];

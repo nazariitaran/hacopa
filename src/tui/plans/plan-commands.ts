@@ -14,6 +14,7 @@ import {
   clearTrace,
   fitted,
   LAST_INCLUDE_NOTICE,
+  milestonePlan,
   moveCard,
   type PlanViewState,
   panned,
@@ -36,7 +37,9 @@ const BODY_WIDTH = DIALOG_WIDTH - 4;
 export interface ShownPlan {
   readonly app: AppStore;
   readonly screen: Screen;
-  readonly plan: PlanRecord;
+  readonly name: string;
+  /** The stored plan; undefined for a milestone's plan, which nothing stores. */
+  readonly plan: PlanRecord | undefined;
   readonly graph: PlanGraph;
   readonly view: PlanViewState;
 }
@@ -48,10 +51,25 @@ export function shownPlan(app: AppStore | undefined, screen?: Screen): ShownPlan
   const shown = screen ?? state.screens.at(-1);
   const project = state.project;
   if (shown?.kind !== "plan" || shown.planView === undefined || project === null) return undefined;
+  const view = shown.planView;
+  if (shown.planId === undefined) {
+    const milestone = project.milestones.find((each) => each.id === shown.milestoneId);
+    if (milestone === undefined) return undefined;
+    const graph = planGraphOf(project.tickets, milestonePlan(milestone));
+    return { app, screen: shown, name: milestone.name, plan: undefined, graph, view };
+  }
   const plan = project.plans.find((each) => each.id === shown.planId);
   if (plan === undefined) return undefined;
   const graph = planGraphOf(project.tickets, plan);
-  return { app, screen: shown, plan, graph, view: shown.planView };
+  return { app, screen: shown, name: plan.name, plan, graph, view };
+}
+
+/** The plan on top when it is a stored one. */
+function storedShown(
+  app: AppStore | undefined,
+): (ShownPlan & { readonly plan: PlanRecord }) | undefined {
+  const shown = shownPlan(app);
+  return shown?.plan === undefined ? undefined : { ...shown, plan: shown.plan };
 }
 
 /** The plan screen of that id as the state holds it now, wherever it stands on the stack. */
@@ -71,6 +89,18 @@ function withCard(context: CommandContext): (ShownPlan & { readonly card: number
   const shown = shownPlan(context.app());
   const card = shown === undefined ? null : shownCard(shown.graph, shown.view);
   return shown === undefined || card === null ? undefined : { ...shown, card };
+}
+
+/** The selected card of the plan on top, when the plan is a stored one and holds the card itself. */
+function withOwnCard(
+  context: CommandContext,
+): (ShownPlan & { readonly plan: PlanRecord; readonly card: number }) | undefined {
+  const shown = withCard(context);
+  // An outside card is drawn for a dependency; the plan's filters do not hold it.
+  if (shown?.plan === undefined || shown.graph.nodes.get(shown.card)?.outside !== false) {
+    return undefined;
+  }
+  return { ...shown, plan: shown.plan };
 }
 
 /** A command that changes what the plan on top shows; a change to nothing passes the key on. */
@@ -99,7 +129,9 @@ function removeQuestion(plan: PlanRecord, card: number, title: string): string {
   return `Remove ${ticket}?\n\nFrom plan ${name}: the ticket stays as it is.`;
 }
 
-async function removeWithConfirm(shown: ShownPlan & { readonly card: number }): Promise<void> {
+async function removeWithConfirm(
+  shown: ShownPlan & { readonly plan: PlanRecord; readonly card: number },
+): Promise<void> {
   const { app, plan, graph, card, screen } = shown;
   if (removesLastInclude(plan, card)) {
     app.actions.showNotice(LAST_INCLUDE_NOTICE, "error");
@@ -169,14 +201,10 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
     layer: PLAN_LAYER,
     keys: ["x"],
     footer: { title: "Remove", order: 2 },
-    // An outside card is drawn for a dependency; the plan's filters do not hold it.
-    available: (context) => {
-      const shown = withCard(context);
-      return shown !== undefined && shown.graph.nodes.get(shown.card)?.outside === false;
-    },
+    available: (context) => withOwnCard(context) !== undefined,
     run(context) {
-      const shown = withCard(context);
-      if (shown === undefined || shown.graph.nodes.get(shown.card)?.outside !== false) return false;
+      const shown = withOwnCard(context);
+      if (shown === undefined) return false;
       removeWithConfirm(shown).catch(shown.app.actions.showError);
     },
   },
@@ -186,9 +214,9 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
     layer: PLAN_LAYER,
     keys: ["e"],
     footer: { title: "Edit", order: 3 },
-    available: (context) => shownPlan(context.app()) !== undefined,
+    available: (context) => storedShown(context.app()) !== undefined,
     run(context) {
-      const shown = shownPlan(context.app());
+      const shown = storedShown(context.app());
       if (shown === undefined) return false;
       shown.app.actions.pushPlanForm(shown.plan.id);
     },

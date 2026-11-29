@@ -21,6 +21,9 @@ export function screenName(
   if ((kind === "doc" || kind === "doc-editor") && page !== undefined) return page.name;
   if (kind === "milestone" && milestone !== undefined) return milestone.name;
   if (kind === "plan" && plan !== undefined) return plan.name;
+  if (kind === "plan" && screen.planId === undefined && milestone !== undefined) {
+    return `${milestone.name} plan`;
+  }
   if (kind === "plan-form") {
     if (screen.planId === undefined) return "New plan";
     return plan === undefined ? "Edit plan" : `Edit ${plan.name}`;

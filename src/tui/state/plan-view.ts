@@ -1,3 +1,4 @@
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import {
   type CellGeometry,
   cardAt,
@@ -8,9 +9,14 @@ import {
   fitDensity,
   neighbourOf,
 } from "../../core/plan/geometry.ts";
-import { LANE_KINDS } from "../../core/plan/lanes.ts";
+import { LANE_KINDS, type LaneChoice } from "../../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph, planInput } from "../../core/plan/layout.ts";
-import { type PlanChange, type PlanRecord, planMembership } from "../../core/plan/record.ts";
+import {
+  type PlanChange,
+  type PlanFilters,
+  type PlanRecord,
+  planMembership,
+} from "../../core/plan/record.ts";
 import { type PlanRoutes, routeEdges } from "../../core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
@@ -42,14 +48,32 @@ export interface ViewSize {
   readonly height: number;
 }
 
-const graphs = new WeakMap<readonly TicketRecord[], WeakMap<PlanRecord, PlanGraph>>();
+/** What a plan view lays out: a stored plan, or the plan of a milestone that nothing stores. */
+export type PlanShape = PlanFilters & { readonly lanes: LaneChoice };
+
+const graphs = new WeakMap<readonly TicketRecord[], WeakMap<PlanShape, PlanGraph>>();
+const milestonePlans = new WeakMap<MilestoneRecord, PlanShape>();
 const geometries = new WeakMap<PlanGraph, Map<Density, CellGeometry>>();
 const fits = new WeakMap<PlanGraph, Map<string, Density>>();
 const routes = new WeakMap<CellGeometry, PlanRoutes>();
 const traces = new WeakMap<PlanGraph, Map<number, PlanTrace>>();
 
-/** The plan laid out over the project's tickets in rank order, once per tickets and plan record. */
-export function planGraphOf(tickets: readonly TicketRecord[], plan: PlanRecord): PlanGraph {
+/** The plan of the milestone's tickets, one object per milestone record so its layout is kept. */
+export function milestonePlan(milestone: MilestoneRecord): PlanShape {
+  let plan = milestonePlans.get(milestone);
+  if (plan === undefined) {
+    plan = {
+      include: { tickets: [], milestones: [milestone.name] },
+      exclude: { tickets: [], milestones: [] },
+      lanes: "none",
+    };
+    milestonePlans.set(milestone, plan);
+  }
+  return plan;
+}
+
+/** The plan laid out over the project's tickets in rank order, once per tickets and plan object. */
+export function planGraphOf(tickets: readonly TicketRecord[], plan: PlanShape): PlanGraph {
   let byPlan = graphs.get(tickets);
   if (byPlan === undefined) {
     byPlan = new WeakMap();

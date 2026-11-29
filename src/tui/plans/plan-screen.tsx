@@ -156,7 +156,7 @@ export function PlanScreen() {
         overflow="hidden"
       >
         <Line bold grow fg={colours.accent}>
-          {shown.plan.name}
+          {shown.name}
         </Line>
         <Legend />
       </box>

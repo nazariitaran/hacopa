@@ -188,7 +188,7 @@ export interface Screen {
   readonly pageId?: number;
   /** Optional initial thread to activate and reveal when a `doc` screen opens. */
   readonly threadId?: number;
-  /** The milestone a `milestone` screen shows. */
+  /** The milestone a `milestone` screen shows, or whose tickets a `plan` screen with no `planId` lays out. */
   readonly milestoneId?: number;
   /** The plan a `plan` screen shows, or a `plan-form` screen edits; none for a new plan. */
   readonly planId?: number;
@@ -538,6 +538,8 @@ export interface AppActions {
   deletePlan(id: number): Promise<PlanDeletion | undefined>;
   /** Pushes the plan's screen, its first card in layout order selected and traced. */
   pushPlan(id: number): Screen;
+  /** Pushes a plan screen over the milestone's tickets, a plan that nothing stores. */
+  pushMilestonePlan(id: number): Screen;
   /** Sets what the plan screen of `screenId` shows. */
   setPlanView(screenId: number, view: PlanViewState): void;
   /**
@@ -706,11 +708,14 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const gonePage = (screen: Screen) =>
     screen.kind === "doc" &&
     (!sameProject || screen.pageId === undefined || !pages.has(screen.pageId));
+  const milestonePlan = (screen: Screen) =>
+    screen.kind === "plan" && screen.planId === undefined && screen.milestoneId !== undefined;
   const goneMilestone = (screen: Screen) =>
-    screen.kind === "milestone" &&
+    (screen.kind === "milestone" || milestonePlan(screen)) &&
     (!sameProject || screen.milestoneId === undefined || !milestones.has(screen.milestoneId));
   const gonePlan = (screen: Screen) =>
     screen.kind === "plan" &&
+    !milestonePlan(screen) &&
     (!sameProject || screen.planId === undefined || !plans.has(screen.planId));
   const gone = next.screens.filter(
     (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen) || gonePlan(screen),
@@ -2803,6 +2808,17 @@ export function createAppStore(options: {
         ...screen("plan"),
         planId: id,
         ...(project === null || plan === undefined ? {} : { planView: planViewStart() }),
+      };
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    pushMilestonePlan(id) {
+      const project = state.project;
+      const milestone = project?.milestones.find((each) => each.id === id);
+      const top: Screen = {
+        ...screen("plan"),
+        milestoneId: id,
+        ...(project === null || milestone === undefined ? {} : { planView: planViewStart() }),
       };
       set({ screens: [...state.screens, top] });
       return top;

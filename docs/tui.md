@@ -409,6 +409,10 @@ the keys; this file holds the mechanics behind them.
   is traced, the density, the pan, the wheel's part of a cell and the canvas's size) is the
   screen's `planView`, changed only by `setPlanView()`. A command computes the next one with the
   pure moves of `src/tui/state/plan-view.ts` from the state as it runs.
+- `pushMilestonePlan(id)` opens a plan screen with a `milestoneId` and no `planId`: the plan of
+  that milestone's tickets, which nothing stores. `milestonePlan()` makes its filters once per
+  milestone record, so the layout is kept as a stored plan's is; the screen closes with its
+  milestone, and offers no edit or remove, which need a stored plan.
 - The screen reads no plan contents of its own: `planGraphOf()` lays the plan out with
   `planInput()` over the state's tickets, which is what `getPlan` reads, so every read that puts
   the tickets or the plans into the state draws the plan again.
