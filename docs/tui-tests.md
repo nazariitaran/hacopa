@@ -20,7 +20,6 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   and the preload's `afterEach` fails the test even when it caught the error. The host clipboard's
   native calls are replaced by a `Bun.plugin` load hook as `@opentui/core` loads, so a run that
   never loads OpenTUI pays nothing for it.
-- The OpenTUI probes' pty and by-hand checks live in `spikes/opentui-0.9.2/`.
 
 ## Harnesses
 

@@ -56,7 +56,7 @@ if (docsCode) {
 const APPS = [
   {
     name: "one-line",
-    argv: [process.execPath, join(REPO, "spikes/opentui-0.9.2/one-line.tsx")],
+    argv: [process.execPath, join(REPO, "scripts/one-line-app.tsx")],
     text: "one-line",
   },
   { name: "hacopa", argv: [process.execPath, join(REPO, "src/main.ts")], text: FIRST_FRAME },
