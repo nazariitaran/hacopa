@@ -266,7 +266,7 @@ describe("the form", () => {
       await page.press("s", { ctrl: true });
       const date = "a milestone date is a real day written as YYYY-MM-DD";
       frame = await page.wait(() => page.setup.captureCharFrame().includes("a milestone date"));
-      expect(dialogText(frame, "2026-02-30", "[ Create ]")).toBe(date);
+      expect(dialogText(frame, "2026-02-30", "Description")).toBe(date);
     });
   }
 

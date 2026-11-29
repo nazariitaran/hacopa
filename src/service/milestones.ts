@@ -19,13 +19,14 @@ export function getMilestone(project: ProjectHandle, name: string): Promise<Mile
   return storeOf(project).getMilestone(name);
 }
 
-/** Adds the milestone at the end of the order. An empty or null date is none. */
+/** Adds the milestone at the end of the order. An empty or null date or description is none. */
 export function createMilestone(
   project: ProjectHandle,
   name: string,
   date?: string | null,
+  description?: string | null,
 ): Promise<MilestoneRecord> {
-  return storeOf(project).createMilestone(name, date);
+  return storeOf(project).createMilestone(name, date, description);
 }
 
 /**
@@ -51,9 +52,20 @@ export async function setMilestoneDate(
   return (await storeOf(project).updateMilestone(name, { date }, Date.now(), ifEtag)).milestone;
 }
 
+/** Sets the description, or clears it when it is empty or null. `ifEtag` works as for a rename. */
+export async function setMilestoneDescription(
+  project: ProjectHandle,
+  name: string,
+  description: string | null,
+  ifEtag?: string,
+): Promise<MilestoneRecord> {
+  return (await storeOf(project).updateMilestone(name, { description }, Date.now(), ifEtag))
+    .milestone;
+}
+
 /**
- * Sets the name and the date the change gives in one write, checked against `ifEtag` even when
- * neither differs from the stored one.
+ * Sets the fields the change gives in one write, checked against `ifEtag` even when none differs
+ * from the stored one.
  */
 export function updateMilestone(
   project: ProjectHandle,

@@ -1,12 +1,17 @@
-import { useMemo } from "react";
+import type { BoxRenderable } from "@opentui/core";
+import type { ReactiveMatcher } from "@opentui/keymap";
+import { useCallback, useMemo, useState } from "react";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
+import type { AppStore, ProjectState } from "../state/app-state.ts";
 import { cursorRow } from "../state/milestones-page.ts";
 import { useColours, useIcons } from "../theme.tsx";
+import { useDescriptionData, useDescriptionProblems } from "../tickets/description-data.ts";
 import { lineWidth } from "../widgets/cut.ts";
+import { Reader } from "../widgets/markdown/reader.tsx";
 import { ProgressBar } from "../widgets/progress-bar.tsx";
 import { type Column, Table } from "../widgets/table.tsx";
 import { Line } from "../widgets/text.tsx";
@@ -15,9 +20,13 @@ import { BAR_WIDTH, progressText } from "./milestones-page.tsx";
 
 const KEEP_FOCUS = () => {};
 
+/** The share of the screen's rows a description takes at most, so the tickets keep the most. */
+const DESCRIPTION_SHARE = 1 / 3;
+
 /**
- * The milestone the screen names: its name, its date and its progress over its tickets in rank
- * order, each with its status. A screen whose milestone is gone is closed by the state.
+ * The milestone the screen names: its name, its date, its progress, its description when it has
+ * one, and its tickets in rank order, each with its status. A screen whose milestone is gone is
+ * closed by the state.
  */
 export function MilestoneScreen() {
   const app = useAppStore();
@@ -62,11 +71,18 @@ export function MilestoneScreen() {
       },
     ];
   }, [allTickets, statuses, icons]);
+  const [rows, setRows] = useState<number | undefined>(undefined);
+  const onSize = useCallback(function (this: BoxRenderable) {
+    if (this.height > 0) setRows((was) => (was === this.height ? was : this.height));
+  }, []);
 
-  if (app === undefined || shown === undefined || tickets === undefined) return null;
+  const project = state?.project ?? undefined;
+  if (app === undefined || shown === undefined || tickets === undefined || project === undefined) {
+    return null;
+  }
   const { milestone } = shown;
   return (
-    <box flexDirection="column" flexGrow={1} flexBasis={0}>
+    <box flexDirection="column" flexGrow={1} flexBasis={0} onSizeChange={onSize}>
       <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingBottom={1}>
         <Line bold fg={colours.accent}>
           {milestone.name}
@@ -83,6 +99,15 @@ export function MilestoneScreen() {
           </box>
         )}
       </box>
+      {milestone.description === null || rows === undefined ? null : (
+        <MilestoneDescription
+          app={app}
+          project={project}
+          description={milestone.description}
+          rows={Math.max(3, Math.floor(rows * DESCRIPTION_SHARE))}
+          active={active}
+        />
+      )}
       <Table
         title="Tickets"
         rows={tickets}
@@ -102,5 +127,29 @@ export function MilestoneScreen() {
         active={active}
       />
     </box>
+  );
+}
+
+/** The description, read-only and not focused: the wheel scrolls it, and `d` shows it whole. */
+function MilestoneDescription(props: {
+  app: AppStore;
+  project: ProjectState;
+  description: string;
+  rows: number;
+  active: ReactiveMatcher;
+}) {
+  const data = useDescriptionData(props.app, props.project);
+  const findProblems = useDescriptionProblems(props.project);
+  return (
+    <Reader
+      title="Description"
+      body={props.description}
+      problems={findProblems}
+      data={data}
+      readOnly
+      fitRows={props.rows}
+      onFocusRequest={KEEP_FOCUS}
+      active={props.active}
+    />
   );
 }

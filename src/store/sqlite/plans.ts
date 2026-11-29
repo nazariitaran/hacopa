@@ -25,7 +25,13 @@ import {
 } from "../../core/plan/record.ts";
 import { unknownTicket } from "../../core/rank.ts";
 import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
-import { isEtag, isTicketId, newEtag, type RandomBytes } from "../../core/ticket.ts";
+import {
+  isEtag,
+  isTicketId,
+  newEtag,
+  type RandomBytes,
+  storedDescription,
+} from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
 import { readStatuses } from "./status-rows.ts";
@@ -34,6 +40,7 @@ import { readTickets } from "./tickets.ts";
 interface PlanRow {
   id: number;
   name: string;
+  description: string | null;
   lanes: string;
   etag: string;
 }
@@ -66,7 +73,7 @@ interface Member {
 
 /** Every plan, sorted by name ignoring case. */
 function readPlanRows(db: Database): PlanRow[] {
-  const rows = db.query<PlanRow, []>("SELECT id, name, lanes, etag FROM plan").all();
+  const rows = db.query<PlanRow, []>("SELECT id, name, description, lanes, etag FROM plan").all();
   return rows.sort((a, b) => compareNames(a.name, b.name) || a.id - b.id);
 }
 
@@ -187,6 +194,7 @@ function planRecord(
   return {
     id: row.id,
     name: row.name,
+    description: row.description,
     lanes: checkStoredLanes(row),
     include: filters.include,
     exclude: filters.exclude,
@@ -217,7 +225,7 @@ function readPlan(db: Database, row: PlanRow): PlanRecord {
 
 function readPlanById(db: Database, id: number): PlanRecord {
   const row = db
-    .query<PlanRow, [number]>("SELECT id, name, lanes, etag FROM plan WHERE id = ?")
+    .query<PlanRow, [number]>("SELECT id, name, description, lanes, etag FROM plan WHERE id = ?")
     .get(id);
   if (row === null) throw new HacopaError("unexpected", `plan ${id} is gone`, { id });
   return readPlan(db, row);
@@ -362,10 +370,10 @@ export function createPlan(db: Database, plan: NewPlan, random?: RandomBytes): P
       exclude: { tickets: [], milestones: [], ...plan.exclude },
     });
     const row = db
-      .query<{ id: number }, [string, string, string]>(
-        "INSERT INTO plan (name, lanes, etag) VALUES (?, ?, ?) RETURNING id",
+      .query<{ id: number }, [string, string | null, string, string]>(
+        "INSERT INTO plan (name, description, lanes, etag) VALUES (?, ?, ?, ?) RETURNING id",
       )
-      .get(plan.name, lanes, newEtag(undefined, random));
+      .get(plan.name, storedDescription(plan.description), lanes, newEtag(undefined, random));
     if (row === null) throw new HacopaError("unexpected", "a new plan got no id");
     writeLists(db, row.id, emptyLists(), lists);
     return readPlanById(db, row.id);
@@ -387,6 +395,8 @@ export function updatePlan(
 ): PlanRename {
   if (change.name !== undefined) checkPlanName(change.name);
   const lanes = change.lanes === undefined ? undefined : checkPlanLanes(change.lanes);
+  const description =
+    change.description === undefined ? undefined : storedDescription(change.description);
   checkIfEtag(ifEtag);
   const work = () => {
     const rows = readPlanRows(db);
@@ -395,15 +405,21 @@ export function updatePlan(
     if (expected !== plan.etag) throw planConflict(plan, expected, plan.etag);
     const newName = change.name ?? plan.name;
     const newLanes = lanes ?? plan.lanes;
+    const newDescription = description === undefined ? plan.description : description;
     if (newName !== plan.name) checkPlanNameFree(newName, rows, plan.id);
     const stored = readLists(db, plan.id).get(plan.id) ?? emptyLists();
     const lists = changedLists(db, stored, change);
-    if (newName === plan.name && newLanes === plan.lanes && sameLists(stored, lists)) {
+    const same =
+      newName === plan.name &&
+      newDescription === plan.description &&
+      newLanes === plan.lanes &&
+      sameLists(stored, lists);
+    if (same) {
       return { plan: readPlan(db, plan), previousName: plan.name };
     }
     const updated = db.run(
-      "UPDATE plan SET name = ?, lanes = ?, etag = ? WHERE id = ? AND etag = ?",
-      [newName, newLanes, newEtag(plan.etag, random), plan.id, expected],
+      "UPDATE plan SET name = ?, description = ?, lanes = ?, etag = ? WHERE id = ? AND etag = ?",
+      [newName, newDescription, newLanes, newEtag(plan.etag, random), plan.id, expected],
     );
     if (updated.changes === 0) throw planConflict(plan, expected, plan.etag);
     writeLists(db, plan.id, stored, lists);

@@ -100,6 +100,7 @@ describe("the plan service", () => {
       expect(Object.keys(created)).toEqual([
         "id",
         "name",
+        "description",
         "lanes",
         "include",
         "exclude",

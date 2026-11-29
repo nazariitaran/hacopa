@@ -113,6 +113,8 @@ describe("quit with unsaved work", () => {
     await mounted.press("n");
     expect(kinds(loaded)).toEqual(["milestones", "dialog"]);
     await step(setup, () => setup.mockInput.typeText(typed));
+    // Past the date and the description, onto the buttons.
+    await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.pressTab());
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
     await step(setup, () => setup.mockInput.pressTab());

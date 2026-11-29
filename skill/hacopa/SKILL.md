@@ -81,9 +81,9 @@ and out of every plan's lists (see Plans).
 
 ## Milestones
 
-A milestone is `{id, name, date, position, tickets, complete, etag}`. The name is unique ignoring case,
-not blank, with no control character, and kept as written (spaces included: `--milestone "Beta "`
-does not find Beta). `date` is `YYYY-MM-DD` or `null` and orders nothing. `position` is the index in
+A milestone is `{id, name, description, date, position, tickets, complete, etag}`. The name is
+unique ignoring case, not blank, with no control character, and kept as written (spaces included:
+`--milestone "Beta "` does not find Beta). `date` is `YYYY-MM-DD` or `null` and orders nothing. `position` is the index in
 the order from 0, renumbered by a move or a delete; a new milestone goes last, and `milestone list`
 and `milestone move` (`--before` or `--after`) return the whole ordered list. `tickets` counts its
 tickets, Backlog ones included, and `complete` those in a status of the `complete` category;
@@ -92,10 +92,11 @@ milestone or none: `--milestone <name>` (ignoring case) on `ticket create`, `upd
 it) and `list`. No flag lists the tickets in none: list them all and keep `milestone: null`. A
 milestone named by a flag or as a move target that does not exist is `validation`, rule
 `unknown-milestone`; one named as the command's argument is `not-found`; both carry
-`details.milestones`.
+`details.milestones`. `description` is markdown or `null`: `--description` on `milestone create`,
+then `milestone describe <name> <text>`, where `-` reads stdin and `""` clears it.
 
 ```sh
-hacopa milestone create Beta --date 2027-03-31 --json
+hacopa milestone create Beta --date 2027-03-31 --description "The **public** beta." --json
 hacopa milestone create Later --json
 hacopa milestone create later --json                       # exits 1, code: name-taken
 hacopa milestone create Gamma --date 2027-02-30 --json     # exits 1, code: validation, rule: milestone-date
@@ -112,11 +113,13 @@ hacopa ticket list --milestone beta --json
 hacopa milestone show Beta --json | jq '{tickets, complete}'
 hacopa milestone date Later 2027-04-30 --json
 hacopa milestone date Beta "" --json
+printf '# Goal\n\nShip the beta.\n' | hacopa milestone describe beta - --json | jq -e '.description == "# Goal\n\nShip the beta.\n"'
+hacopa milestone describe Later "" --json | jq -e '.description == null'
 hacopa milestone list --json
 ```
 
-A rename or a date change gives the milestone a new etag; a move does not. `milestone rename` and
-`milestone date` take `--if-etag` as `ticket update` does: `conflict` means the milestone changed
+A rename, a description or a date change gives the milestone a new etag; a move does not.
+`milestone rename`, `milestone describe` and `milestone date` take `--if-etag` as `ticket update` does: `conflict` means the milestone changed
 since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds,
 changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds, changedPlanIds}`. Both change
 the `milestone` of every ticket in the milestone: each gets a new etag and `updated`,
@@ -139,8 +142,8 @@ hacopa ticket show 3 --json | jq .milestone
 
 ## Plans
 
-A plan is `{id, name, lanes, include: {tickets, milestones}, exclude: {tickets, milestones},
-tickets, complete, etag}`: a saved set of tickets drawn as their dependency graph. Ticket ids are in
+A plan is `{id, name, description, lanes, include: {tickets, milestones}, exclude: {tickets,
+milestones}, tickets, complete, etag}`: a saved set of tickets drawn as their dependency graph. Ticket ids are in
 id order, milestone names in milestone order; `tickets` counts what it holds, `complete` those in a
 `complete` status. The first rule that applies to a ticket decides: its id is excluded, out; its id
 is included, in; its milestone is excluded, out; its milestone is included, in; otherwise it is in
@@ -150,7 +153,8 @@ ticket, an id adds a ticket from elsewhere or keeps one out, and statuses filter
 `--exclude-milestone` take one name each (ignoring case) and repeat. Each flag replaces its whole
 list and leaves the others; `""` alone clears one. A name follows the milestone name rules (rule
 `plan-name`); `plan list` sorts by name ignoring case. `--lanes assignee` gives a lane per assignee,
-`--lanes none` (the default) one lane.
+`--lanes none` (the default) one lane. `description` is markdown or `null`, set with `--description`
+on `plan create` and `plan update` (`-` reads stdin, `""` clears it).
 
 ```sh
 hacopa milestone create Launch --json
@@ -166,6 +170,7 @@ hacopa plan create Other --include 3 --exclude 3 --json    # exits 1, code: vali
 hacopa plan create Other --include 99 --json               # exits 1, code: validation, rule: unknown-ticket
 hacopa plan create Other --include-milestone Nope --json   # exits 1, code: validation, rule: unknown-milestone
 hacopa plan update Rollout --lanes assignee --json
+hacopa plan update Rollout --description "Launch, minus the announcement." --json | jq .description
 hacopa plan update Rollout --json                          # exits 2, code: usage
 ```
 

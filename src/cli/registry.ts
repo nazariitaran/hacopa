@@ -22,6 +22,8 @@ export interface ArgSpec {
   readonly summary: string;
   /** An optional trailing argument may be omitted. */
   readonly optional?: boolean;
+  /** Given `-`, the argument's value is all of stdin. */
+  readonly body?: boolean;
 }
 
 export interface CommandOutput {
@@ -64,7 +66,7 @@ export interface CommandSpec {
   readonly flags?: readonly FlagSpec[];
   /**
    * Checks the arguments and flags before the project is looked up or stdin is read, so a malformed
-   * argument is a usage error wherever the call runs. A body flag still holds `-` here.
+   * argument is a usage error wherever the call runs. A body flag or argument still holds `-` here.
    */
   readonly check?: (line: CallLine) => void | Promise<void>;
   /**

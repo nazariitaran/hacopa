@@ -234,7 +234,8 @@ the keys; this file holds the mechanics behind them.
 - Every change that puts the project into the state closes the details of tickets, the views of
   pages (`doc` screens) and the screens of milestones and plans it no longer holds, wherever they
   stand on the stack, with the notice `#N was deleted`, `page "Name" was deleted`, `milestone
-  "Name" was deleted` or `plan "Name" was deleted`. Loading another project closes every one of
+  "Name" was deleted` or `plan "Name" was deleted`. A `description` overlay closes with the plan
+  (`planId`) or the milestone (`milestoneId`) it shows. Loading another project closes every one of
   them, with no notice.
 - The look (theme and icons) is read at creation, on `load()` and on `refresh()`. A theme name no
   theme has gives dark and a notice; a settings file that does not read gives the defaults and its
@@ -384,9 +385,9 @@ the keys; this file holds the mechanics behind them.
 - A milestone action takes the milestone's id and finds its name in the store's list in its own
   turn: the store addresses milestones by name, and a rename elsewhere must not make the write miss.
   One deleted elsewhere is read away, with the tickets, before its failure is the notice.
-- The edit form saves both fields in one write (`updateMilestone`) against the etag of the record
-  it opened on, so a rename or a date change elsewhere is a `conflict` even when the form changed
-  the other field only, and a refused field writes neither. The conflict asks as the ticket form
+- The edit form saves its fields in one write (`updateMilestone`) against the etag of the record
+  it opened on, so a change elsewhere is a `conflict` even when the form changed another field
+  only, and a refused field writes none. The conflict asks as the ticket form
   does; Reload and Overwrite read the milestones and the tickets again first, and Reload opens the
   form again on the fresh values through `AskedForm.reload()`.
 
@@ -412,7 +413,8 @@ the keys; this file holds the mechanics behind them.
 - `pushMilestonePlan(id)` opens a plan screen with a `milestoneId` and no `planId`: the plan of
   that milestone's tickets, which nothing stores. `milestonePlan()` makes its filters once per
   milestone record, so the layout is kept as a stored plan's is; the screen closes with its
-  milestone, and offers no edit or remove, which need a stored plan.
+  milestone, and offers no edit or remove, which need a stored plan. Its `d` shows the milestone's
+  description, as the milestone screen's does.
 - The screen reads no plan contents of its own: `planGraphOf()` lays the plan out with
   `planInput()` over the state's tickets, which is what `getPlan` reads, so every read that puts
   the tickets or the plans into the state draws the plan again.
@@ -476,6 +478,10 @@ the keys; this file holds the mechanics behind them.
 - A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.
   A view that hides content keeps to this, and a later stop that must reach hidden content opens
   its block through `context.state`.
+- A reader given `fitRows` is as tall as its page needs, up to that many rows. Only the model knows
+  the page's lines, once its slots have a width, so the reader takes its height from the model's
+  change callback: it fits one frame after its first layout, and its parent's measured room one
+  frame before that.
 - `context.readOnly` is the reader's `readOnly`, as a ticket's description sets it: a stop that
   writes the page is left out there, as the task hook leaves out the task's stop.
 - A tick goes through `ReaderData.tick` to the app state's `tickTask()` with the etag of the body on

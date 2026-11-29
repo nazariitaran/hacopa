@@ -24,6 +24,7 @@ function plan(fields: Partial<PlanRecord> = {}): PlanRecord {
   return {
     id: 1,
     name: "P",
+    description: null,
     lanes: "none",
     include: { tickets: [], milestones: [] },
     exclude: { tickets: [], milestones: [] },

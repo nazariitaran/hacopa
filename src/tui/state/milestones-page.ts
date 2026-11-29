@@ -80,3 +80,8 @@ export function typedDate(text: string): string | null {
   const date = text.trim();
   return date === "" ? null : date;
 }
+
+/** A description as typed in a form: empty is none; anything else is kept as written. */
+export function typedDescription(text: string): string | null {
+  return text === "" ? null : text;
+}

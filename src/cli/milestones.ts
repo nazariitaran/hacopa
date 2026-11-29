@@ -7,6 +7,7 @@ import {
   moveMilestone,
   renameMilestone,
   setMilestoneDate,
+  setMilestoneDescription,
 } from "../service/milestones.ts";
 import { usageError } from "./args.ts";
 import { changedPlansText } from "./output.ts";
@@ -32,13 +33,15 @@ export function milestoneListText(milestones: readonly MilestoneRecord[]): strin
     .join("\n");
 }
 
+/** The fields one per line, then the description as written. */
 export function milestoneText(milestone: MilestoneRecord): string {
-  return [
+  const fields = [
     `milestone ${milestone.name}`,
     `date      ${milestone.date ?? "-"}`,
     `tickets   ${milestone.tickets}, ${milestone.complete} complete`,
     `etag      ${milestone.etag}`,
   ].join("\n");
+  return milestone.description === null ? fields : `${fields}\n\n${milestone.description}`;
 }
 
 function changed(ticketIds: readonly number[], planIds: readonly number[]): string {
@@ -67,6 +70,7 @@ export async function milestoneCreate(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     call.arg("name"),
     call.string("date"),
+    call.string("description"),
   );
   const date = milestone.date === null ? "" : ` (${milestone.date})`;
   return { value: milestone, text: `created milestone ${milestone.name}${date}` };
@@ -97,6 +101,20 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
     milestone.date === null
       ? `milestone ${milestone.name} has no date`
       : `milestone ${milestone.name} is dated ${milestone.date}`;
+  return { value: milestone, text };
+}
+
+export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
+  const milestone = await setMilestoneDescription(
+    call.resolvedProject(),
+    call.arg("name"),
+    call.arg("description"),
+    call.string("if-etag"),
+  );
+  const text =
+    milestone.description === null
+      ? `milestone ${milestone.name} has no description`
+      : `milestone ${milestone.name} has a description`;
   return { value: milestone, text };
 }
 

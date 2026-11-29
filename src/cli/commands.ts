@@ -375,7 +375,10 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "create a milestone at the end of the order",
     needsProject: true,
     args: [MILESTONE_ARG],
-    flags: [{ name: "date", kind: "string", value: "YYYY-MM-DD", summary: "its date" }],
+    flags: [
+      { name: "date", kind: "string", value: "YYYY-MM-DD", summary: "its date" },
+      { name: "description", kind: "string", summary: "its description", body: true },
+    ],
     run: async (call) => (await import("./milestones.ts")).milestoneCreate(call),
   },
   {
@@ -393,6 +396,17 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [MILESTONE_ARG, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
     flags: [MILESTONE_IF_ETAG],
     run: async (call) => (await import("./milestones.ts")).milestoneDate(call),
+  },
+  {
+    name: "milestone describe",
+    summary: "set a milestone's description, or clear it",
+    needsProject: true,
+    args: [
+      MILESTONE_ARG,
+      { name: "description", summary: 'the new description; "" clears it', body: true },
+    ],
+    flags: [MILESTONE_IF_ETAG],
+    run: async (call) => (await import("./milestones.ts")).milestoneDescribe(call),
   },
   {
     name: "milestone move",
@@ -441,16 +455,28 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "create a plan; with no include filter it holds every ticket",
     needsProject: true,
     args: [PLAN_ARG],
-    flags: PLAN_FLAGS,
+    flags: [
+      { name: "description", kind: "string", summary: "its description", body: true },
+      ...PLAN_FLAGS,
+    ],
     check: async (line) => (await import("./plans.ts")).checkPlanCreate(line),
     run: async (call) => (await import("./plans.ts")).planCreate(call),
   },
   {
     name: "plan update",
-    summary: "change the lanes or replace the lists named; the others stay",
+    summary: "change the description or the lanes, or replace the lists named; the others stay",
     needsProject: true,
     args: [PLAN_ARG],
-    flags: [...PLAN_FLAGS, PLAN_IF_ETAG],
+    flags: [
+      {
+        name: "description",
+        kind: "string",
+        summary: 'the new description; "" clears it',
+        body: true,
+      },
+      ...PLAN_FLAGS,
+      PLAN_IF_ETAG,
+    ],
     check: async (line) => (await import("./plans.ts")).checkPlanUpdate(line),
     run: async (call) => (await import("./plans.ts")).planUpdate(call),
   },

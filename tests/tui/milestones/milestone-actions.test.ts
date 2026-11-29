@@ -6,6 +6,7 @@ import { deleteQuestion, TICKETS_SHOWN } from "../../../src/tui/milestones/miles
 const ALPHA: MilestoneRecord = {
   id: 1,
   name: "Alpha",
+  description: null,
   date: null,
   position: 0,
   tickets: 0,

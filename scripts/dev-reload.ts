@@ -2,9 +2,10 @@
 // database, `load` with the new one. Both read and write the rows with SQL, keeping every id, rank,
 // etag and time, so the new database lists the same tickets, statuses, milestones, plans, folders,
 // pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
-// (before comments), format 3 (before milestones), format 4 (before milestone etags) and format 5
-// (before plans) dumps, filling the absent tables as empty and giving each milestone of a format 4
-// dump a new etag.
+// (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
+// (before plans) and format 6 (before milestone and plan descriptions) dumps, filling the absent
+// tables as empty, the absent descriptions as null, and giving each milestone of a format 4 dump a
+// new etag.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -54,24 +55,26 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 6;
+export const DUMP_VERSION = 7;
 
 /**
  * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
- * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, and format 5 no
- * plans.
+ * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
+ * plans, and format 6 no milestone or plan descriptions.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
 const THIRD_VERSION = 3;
 const FOURTH_VERSION = 4;
 const FIFTH_VERSION = 5;
+const SIXTH_VERSION = 6;
 const VERSIONS = [
   FIRST_VERSION,
   SECOND_VERSION,
   THIRD_VERSION,
   FOURTH_VERSION,
   FIFTH_VERSION,
+  SIXTH_VERSION,
   DUMP_VERSION,
 ];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
@@ -92,6 +95,7 @@ const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
   [THIRD_VERSION]: THIRD_SEQUENCES,
   [FOURTH_VERSION]: FOURTH_SEQUENCES,
   [FIFTH_VERSION]: FOURTH_SEQUENCES,
+  [SIXTH_VERSION]: SEQUENCES,
   [DUMP_VERSION]: SEQUENCES,
 };
 
@@ -107,6 +111,7 @@ export interface DumpStatus {
 export interface DumpMilestone {
   readonly id: number;
   readonly name: string;
+  readonly description: string | null;
   readonly position: number;
   /** `YYYY-MM-DD`, or null. */
   readonly date: string | null;
@@ -122,6 +127,7 @@ export interface DumpPlanSide {
 export interface DumpPlan {
   readonly id: number;
   readonly name: string;
+  readonly description: string | null;
   readonly lanes: string;
   readonly etag: string;
   readonly include: DumpPlanSide;
@@ -260,11 +266,14 @@ function readDump(db: Database): Omit<Dump, "version"> {
     .query<{ id: number; name: string }, []>("SELECT id, name FROM tag ORDER BY id")
     .all();
   const milestones = db
-    .query<DumpMilestone, []>("SELECT id, name, position, date, etag FROM milestone ORDER BY id")
+    .query<DumpMilestone, []>(
+      "SELECT id, name, description, position, date, etag FROM milestone ORDER BY id",
+    )
     .all()
     .map((row) => ({
       id: row.id,
       name: row.name,
+      description: row.description,
       position: row.position,
       date: row.date,
       etag: row.etag,
@@ -348,13 +357,15 @@ function readDump(db: Database): Omit<Dump, "version"> {
     sideOf(row.plan_id, row.included).milestones.push(row.milestone_id);
   }
   const plans: DumpPlan[] = db
-    .query<{ id: number; name: string; lanes: string; etag: string }, []>(
-      "SELECT id, name, lanes, etag FROM plan ORDER BY id",
-    )
+    .query<
+      { id: number; name: string; description: string | null; lanes: string; etag: string },
+      []
+    >("SELECT id, name, description, lanes, etag FROM plan ORDER BY id")
     .all()
     .map((row) => ({
       id: row.id,
       name: row.name,
+      description: row.description,
       lanes: row.lanes,
       etag: row.etag,
       include: sides.get(row.id)?.include ?? { tickets: [], milestones: [] },
@@ -684,12 +695,14 @@ export function parseDump(value: unknown): Dump {
       position: isInt,
       date: isTextOrNull,
       ...(version >= FIFTH_VERSION ? { etag: isText } : {}),
+      ...(version >= DUMP_VERSION ? { description: isTextOrNull } : {}),
     });
   }
-  if (version >= DUMP_VERSION) {
+  if (version >= SIXTH_VERSION) {
     checkList(value.plans, "plans", {
       id: isId,
       name: isText,
+      ...(version >= DUMP_VERSION ? { description: isTextOrNull } : {}),
       lanes: isText,
       etag: isText,
       include: isPlanSide,
@@ -741,8 +754,13 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       })),
     };
   }
-  if (version < DUMP_VERSION) {
+  if (version < SIXTH_VERSION) {
     data = { ...data, sequences: { ...sequences(), plan: 0 }, plans: [] };
+  }
+  if (version < DUMP_VERSION) {
+    const described = (rows: unknown) =>
+      (rows as Record<string, unknown>[]).map((row) => ({ ...row, description: null }));
+    data = { ...data, milestones: described(data.milestones), plans: described(data.plans) };
   }
   return { ...data, version: DUMP_VERSION };
 }
@@ -763,6 +781,9 @@ function checkPlans(data: Dump): void {
     if (holder !== undefined) throw invalid(`plans ${holder.id} and ${plan.id} have the same name`);
     kept.push(plan);
     if (!isLaneChoice(plan.lanes)) throw invalid(`plan ${plan.id} has lanes of an unknown kind`);
+    if (plan.description === "") {
+      throw invalid(`plan ${plan.id} has an empty description rather than null`);
+    }
     if (!isEtag(plan.etag)) throw invalid(`plan ${plan.id} has a malformed etag`);
     for (const [what, known, listed] of [
       ["ticket", ticketIds, [...plan.include.tickets, ...plan.exclude.tickets]],
@@ -796,6 +817,9 @@ function checkMilestones(data: Dump): void {
       throw invalid(`milestone ${milestone.id} has a date that is not a real day`);
     }
     if (!isEtag(milestone.etag)) throw invalid(`milestone ${milestone.id} has a malformed etag`);
+    if (milestone.description === "") {
+      throw invalid(`milestone ${milestone.id} has an empty description rather than null`);
+    }
   }
   const positions = data.milestones.map((m) => m.position).sort((a, b) => a - b);
   if (positions.some((position, n) => position !== n)) {
@@ -994,9 +1018,12 @@ function writeRows(db: Database, data: Dump): void {
   const tag = db.query("INSERT INTO tag (id, name) VALUES (?, ?)");
   for (const t of data.tags) tag.run(t.id, t.name);
   const milestone = db.query(
-    "INSERT INTO milestone (id, name, position, date, etag) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO milestone (id, name, description, position, date, etag)
+     VALUES (?, ?, ?, ?, ?, ?)`,
   );
-  for (const m of data.milestones) milestone.run(m.id, m.name, m.position, m.date, m.etag);
+  for (const m of data.milestones) {
+    milestone.run(m.id, m.name, m.description, m.position, m.date, m.etag);
+  }
   const ticket = db.query(
     `INSERT INTO ticket
        (id, title, description, status_id, assignee, milestone_id, rank, created, updated, etag)
@@ -1024,7 +1051,9 @@ function writeRows(db: Database, data: Dump): void {
     for (const id of t.tagIds) ticketTag.run(t.id, id);
     for (const id of t.dependsOn) dependency.run(t.id, id);
   }
-  const plan = db.query("INSERT INTO plan (id, name, lanes, etag) VALUES (?, ?, ?, ?)");
+  const plan = db.query(
+    "INSERT INTO plan (id, name, description, lanes, etag) VALUES (?, ?, ?, ?, ?)",
+  );
   const planTicket = db.query(
     "INSERT INTO plan_ticket (plan_id, ticket_id, included) VALUES (?, ?, ?)",
   );
@@ -1032,7 +1061,7 @@ function writeRows(db: Database, data: Dump): void {
     "INSERT INTO plan_milestone (plan_id, milestone_id, included) VALUES (?, ?, ?)",
   );
   for (const p of data.plans) {
-    plan.run(p.id, p.name, p.lanes, p.etag);
+    plan.run(p.id, p.name, p.description, p.lanes, p.etag);
     for (const [side, included] of [
       [p.include, 1],
       [p.exclude, 0],

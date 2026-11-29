@@ -167,17 +167,21 @@ export type ScreenKind =
   | "milestone"
   | "plan"
   | "plan-form"
+  | "description"
   | "syntax";
 
 /**
  * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's
  * view from `pushDoc()`, its editor from `pushDocEditor()`, a milestone's screen from
- * `pushMilestone()` and a plan's from `pushPlan()`.
+ * `pushMilestone()`, a plan's from `pushPlan()` and a description from `pushDescription()`.
  */
 export type PlainScreenKind = Exclude<
   ScreenKind,
-  "ticket" | "doc" | "doc-editor" | "milestone" | "plan"
+  "ticket" | "doc" | "doc-editor" | "milestone" | "plan" | "description"
 >;
+
+/** Whose description a `description` screen shows: a stored plan's, or a milestone's. */
+export type DescriptionOf = { readonly planId: number } | { readonly milestoneId: number };
 
 export interface Screen {
   readonly id: number;
@@ -188,9 +192,15 @@ export interface Screen {
   readonly pageId?: number;
   /** Optional initial thread to activate and reveal when a `doc` screen opens. */
   readonly threadId?: number;
-  /** The milestone a `milestone` screen shows, or whose tickets a `plan` screen with no `planId` lays out. */
+  /**
+   * The milestone a `milestone` screen shows, whose tickets a `plan` screen with no `planId` lays
+   * out, or whose description a `description` screen shows.
+   */
   readonly milestoneId?: number;
-  /** The plan a `plan` screen shows, or a `plan-form` screen edits; none for a new plan. */
+  /**
+   * The plan a `plan` screen shows, whose description a `description` screen shows, or a
+   * `plan-form` screen edits; none for a new plan.
+   */
   readonly planId?: number;
   /** What a `plan` screen shows of its plan. */
   readonly planView?: PlanViewState;
@@ -496,10 +506,14 @@ export interface AppActions {
   /** Selects the ticket on the milestone screen's row `index`. */
   selectMilestoneTicket(id: number, index: number): void;
   /** Creates the milestone at the end of the order, and selects it. */
-  createMilestone(name: string, date: string | null): Promise<MilestoneSave | undefined>;
+  createMilestone(
+    name: string,
+    date: string | null,
+    description?: string | null,
+  ): Promise<MilestoneSave | undefined>;
   /**
-   * Sets the milestone's name and date, as the change gives them, in one write against `ifEtag`, the
-   * etag the form loaded.
+   * Sets the milestone's fields, as the change gives them, in one write against `ifEtag`, the etag
+   * the form loaded.
    */
   editMilestone(
     id: number,
@@ -540,6 +554,8 @@ export interface AppActions {
   pushPlan(id: number): Screen;
   /** Pushes a plan screen over the milestone's tickets, a plan that nothing stores. */
   pushMilestonePlan(id: number): Screen;
+  /** Pushes the overlay that shows a plan's or a milestone's description. */
+  pushDescription(of: DescriptionOf): Screen;
   /** Sets what the plan screen of `screenId` shows. */
   setPlanView(screenId: number, view: PlanViewState): void;
   /**
@@ -695,7 +711,8 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
     screen.kind === "ticket" ||
     screen.kind === "doc" ||
     screen.kind === "milestone" ||
-    screen.kind === "plan";
+    screen.kind === "plan" ||
+    screen.kind === "description";
   if (!next.screens.some(detail)) return {};
   const tickets = new Set(next.project?.tickets.map((ticket) => ticket.id));
   const pages = new Set(next.project?.pages.map((page) => page.id));
@@ -708,15 +725,17 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const gonePage = (screen: Screen) =>
     screen.kind === "doc" &&
     (!sameProject || screen.pageId === undefined || !pages.has(screen.pageId));
-  const milestonePlan = (screen: Screen) =>
-    screen.kind === "plan" && screen.planId === undefined && screen.milestoneId !== undefined;
+  const ofMilestone = (screen: Screen) =>
+    (screen.kind === "plan" || screen.kind === "description") &&
+    screen.planId === undefined &&
+    screen.milestoneId !== undefined;
+  const ofPlan = (screen: Screen) =>
+    (screen.kind === "plan" || screen.kind === "description") && !ofMilestone(screen);
   const goneMilestone = (screen: Screen) =>
-    (screen.kind === "milestone" || milestonePlan(screen)) &&
+    (screen.kind === "milestone" || ofMilestone(screen)) &&
     (!sameProject || screen.milestoneId === undefined || !milestones.has(screen.milestoneId));
   const gonePlan = (screen: Screen) =>
-    screen.kind === "plan" &&
-    !milestonePlan(screen) &&
-    (!sameProject || screen.planId === undefined || !plans.has(screen.planId));
+    ofPlan(screen) && (!sameProject || screen.planId === undefined || !plans.has(screen.planId));
   const gone = next.screens.filter(
     (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen) || gonePlan(screen),
   );
@@ -731,9 +750,7 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const milestoneNames = (before.project?.milestones ?? [])
     .filter((milestone) => milestoneIds.has(milestone.id))
     .map((milestone) => milestone.name);
-  const planIds = new Set(
-    gone.flatMap((screen) => (screen.kind === "plan" ? (screen.planId ?? []) : [])),
-  );
+  const planIds = new Set(gone.flatMap((screen) => (ofPlan(screen) ? (screen.planId ?? []) : [])));
   const planNames = (before.project?.plans ?? [])
     .filter((plan) => planIds.has(plan.id))
     .map((plan) => plan.name);
@@ -2649,9 +2666,9 @@ export function createAppStore(options: {
         set({ milestonesPage: { ...page, ticket: id, ticketIndex: index } });
       }
     },
-    createMilestone(name, date) {
+    createMilestone(name, date, description) {
       return milestoneSave(async (handle) => {
-        const created = await createMilestone(handle, name, date);
+        const created = await createMilestone(handle, name, date, description);
         const milestones = await listMilestones(handle);
         const tickets = await ticketsAfter(handle, milestones);
         return { milestones, id: created.id, ...(tickets === undefined ? {} : { tickets }) };
@@ -2820,6 +2837,11 @@ export function createAppStore(options: {
         milestoneId: id,
         ...(project === null || milestone === undefined ? {} : { planView: planViewStart() }),
       };
+      set({ screens: [...state.screens, top] });
+      return top;
+    },
+    pushDescription(of) {
+      const top: Screen = { ...screen("description"), ...of };
       set({ screens: [...state.screens, top] });
       return top;
     },

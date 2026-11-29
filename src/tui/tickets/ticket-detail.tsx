@@ -1,8 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { pageCheckProject } from "../../core/markdown/page-check.ts";
-import type { ParsedPage } from "../../core/markdown/segments.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -10,7 +8,6 @@ import { confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
-import { problemsOf } from "../state/doc-editor.ts";
 import { rankPositions } from "../state/tickets.ts";
 import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
@@ -18,7 +15,7 @@ import { Reader } from "../widgets/markdown/reader.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { Text } from "../widgets/text.tsx";
 import { openTicket } from "./commands.ts";
-import { useDescriptionData } from "./description-data.ts";
+import { useDescriptionData, useDescriptionProblems } from "./description-data.ts";
 import { TICKET_DETAILS, type TicketDetailControl } from "./detail-commands.ts";
 import { railWidth, WIDE_TICKET_COLUMNS } from "./layout.ts";
 import { CommentComposer, TicketComments } from "./ticket-comments.tsx";
@@ -94,7 +91,7 @@ function Detail(props: {
   active: ReactiveMatcher;
 }) {
   const { app, ticket, project, isTop, active } = props;
-  const { statuses, milestones, plans, pages, tickets } = project;
+  const { tickets } = project;
   const page = useRef<BoxRenderable | null>(null);
   const screenSize = useScreenSize();
   const wide = screenSize.width >= WIDE_TICKET_COLUMNS;
@@ -125,11 +122,7 @@ function Detail(props: {
   // Where focus lands in the description when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
   const data = useDescriptionData(app, project);
-  const check = useMemo(
-    () => pageCheckProject({ statuses, milestones, plans, pages, tickets }),
-    [statuses, milestones, plans, pages, tickets],
-  );
-  const findProblems = useCallback((parsed: ParsedPage) => problemsOf(parsed, check), [check]);
+  const findProblems = useDescriptionProblems(project);
 
   const dependencies: readonly Dependency[] = ticket.dependsOn.map((id) => ({
     id,

@@ -854,6 +854,7 @@ describe("at 80x24 with many milestones", () => {
       "Exclude milestones",
       "Include tickets",
       "Exclude tickets",
+      "Description",
       "[ Save ]",
       "[ Cancel ]",
     ]) {

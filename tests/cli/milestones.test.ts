@@ -64,6 +64,7 @@ describe("the JSON contract", () => {
         {
           "complete": 1,
           "date": "2026-12-01",
+          "description": null,
           "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
@@ -73,6 +74,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "description": null,
           "etag": "<etag>",
           "id": 2,
           "name": "Beta",
@@ -82,6 +84,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "description": null,
           "etag": "<etag>",
           "id": 3,
           "name": "Gamma",
@@ -101,6 +104,7 @@ describe("the JSON contract", () => {
       {
         "complete": 1,
         "date": "2026-12-01",
+        "description": null,
         "etag": "<etag>",
         "id": 1,
         "name": "Alpha",
@@ -115,6 +119,7 @@ describe("the JSON contract", () => {
       {
         "complete": 0,
         "date": "2027-02-28",
+        "description": null,
         "etag": "<etag>",
         "id": 4,
         "name": "Delta",
@@ -142,6 +147,7 @@ describe("the JSON contract", () => {
         "milestone": {
           "complete": 1,
           "date": "2026-12-01",
+          "description": null,
           "etag": "<etag>",
           "id": 1,
           "name": "Launch",
@@ -167,6 +173,7 @@ describe("the JSON contract", () => {
       {
         "complete": 0,
         "date": "2028-02-29",
+        "description": null,
         "etag": "<etag>",
         "id": 2,
         "name": "Beta",
@@ -177,6 +184,67 @@ describe("the JSON contract", () => {
     const cleared = ok(await run(["milestone", "date", "Alpha", "", "--json"], place));
     expect(cleared).toMatchObject({ name: "Alpha", date: null });
     expect(await tickets(place)).toEqual(before);
+  });
+
+  test('describe sets the description from the argument or stdin, and "" clears it; the tickets do not change', async () => {
+    const place = await planned();
+    const before = await tickets(place);
+    const loaded = await shown(place, "Beta");
+    const described = ok(
+      await run(["milestone", "describe", "beta", "# Goal\n\nShip **it**.", "--json"], place),
+    ) as Milestone & { description: string | null };
+    expect(described).toMatchObject({ name: "Beta", description: "# Goal\n\nShip **it**." });
+    expect(described.etag).not.toBe(loaded.etag);
+    const piped = ok(
+      await run(["milestone", "describe", "Beta", "-", "--json"], place, "From\nstdin\n"),
+    );
+    expect(piped).toMatchObject({ description: "From\nstdin\n" });
+    expect(await shown(place, "beta")).toMatchObject({ description: "From\nstdin\n" });
+    const cleared = ok(await run(["milestone", "describe", "Beta", "", "--json"], place));
+    expect(cleared).toMatchObject({ description: null });
+    expect(await tickets(place)).toEqual(before);
+  });
+
+  test("describe's help says its description argument reads stdin", async () => {
+    const help = await run(["milestone", "describe", "--help"], await newProject());
+    expect(help.stdout).toContain(
+      `<description>  the new description; "" clears it ("-" reads stdin)`,
+    );
+    const json = ok(await run(["milestone", "describe", "--help", "--json"], await newProject()));
+    expect(json).toMatchObject({ args: [{ name: "name" }, { name: "description", body: true }] });
+  });
+
+  test("create takes --description, from stdin with -", async () => {
+    const place = await planned();
+    const created = ok(
+      await run(["milestone", "create", "Delta", "--description", "-", "--json"], place, "Why"),
+    );
+    expect(created).toMatchObject({ name: "Delta", description: "Why" });
+    const empty = ok(
+      await run(["milestone", "create", "Echo", "--description", "", "--json"], place),
+    );
+    expect(empty).toMatchObject({ name: "Echo", description: null });
+  });
+
+  test("describe takes --if-etag; a stale one is a conflict that writes nothing", async () => {
+    const place = await planned();
+    const loaded = await shown(place, "Alpha");
+    const described = ok(
+      await run(
+        ["milestone", "describe", "Alpha", "Kept", "--if-etag", loaded.etag, "--json"],
+        place,
+      ),
+    ) as Milestone;
+    const refused = await run(
+      ["milestone", "describe", "Alpha", "Lost", "--if-etag", loaded.etag, "--json"],
+      place,
+    );
+    expect(refused.exitCode).toBe(1);
+    expect(JSON.parse(refused.stderr).error).toMatchObject({
+      code: "conflict",
+      details: { id: described.id, ifEtag: loaded.etag, etag: described.etag },
+    });
+    expect(await shown(place, "Alpha")).toMatchObject({ description: "Kept" });
   });
 
   test("rename and date take --if-etag; each gives a new etag, and a stale one is a conflict that writes nothing", async () => {
@@ -243,6 +311,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "description": null,
           "etag": "<etag>",
           "id": 3,
           "name": "Gamma",
@@ -252,6 +321,7 @@ describe("the JSON contract", () => {
         {
           "complete": 1,
           "date": "2026-12-01",
+          "description": null,
           "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
@@ -261,6 +331,7 @@ describe("the JSON contract", () => {
         {
           "complete": 0,
           "date": null,
+          "description": null,
           "etag": "<etag>",
           "id": 2,
           "name": "Beta",
@@ -289,6 +360,7 @@ describe("the JSON contract", () => {
         "deleted": {
           "complete": 1,
           "date": "2026-12-01",
+          "description": null,
           "etag": "<etag>",
           "id": 1,
           "name": "Alpha",
@@ -335,6 +407,7 @@ describe("the plans a milestone write changes", () => {
         "milestone": {
           "complete": 1,
           "date": "2026-12-01",
+          "description": null,
           "etag": "<etag>",
           "id": 1,
           "name": "Launch",
@@ -357,6 +430,7 @@ describe("the plans a milestone write changes", () => {
         "deleted": {
           "complete": 0,
           "date": null,
+          "description": null,
           "etag": "<etag>",
           "id": 2,
           "name": "Beta",
@@ -456,6 +530,31 @@ describe("human-readable output", () => {
       "
     `);
     expect(
+      (await run(["milestone", "describe", "Launch", "Why\n\n- this"], place)).stdout,
+    ).toMatchInlineSnapshot(`
+      "milestone Launch has a description
+      "
+    `);
+    expect(
+      stableText((await run(["milestone", "show", "Launch"], place)).stdout),
+    ).toMatchInlineSnapshot(`
+      "milestone Launch
+      date      -
+      tickets   2, 1 complete
+      etag      <etag>
+
+      Why
+
+      - this
+      "
+    `);
+    expect(
+      (await run(["milestone", "describe", "Launch", ""], place)).stdout,
+    ).toMatchInlineSnapshot(`
+      "milestone Launch has no description
+      "
+    `);
+    expect(
       (await run(["milestone", "move", "Epsilon", "--before", "launch"], place)).stdout,
     ).toMatchInlineSnapshot(`
       "Epsilon  -           0/0
@@ -507,6 +606,7 @@ const LINES = [
   ["milestone", "create", "Delta"],
   ["milestone", "rename", "Alpha", "Launch"],
   ["milestone", "date", "Alpha", "2027-01-01"],
+  ["milestone", "describe", "Alpha", "Why"],
   ["milestone", "move", "Alpha", "--after", "Beta"],
   ["milestone", "delete", "Alpha"],
 ];
@@ -559,6 +659,27 @@ const ERROR_ROWS: readonly Row[] = [
     code: "usage",
   },
   { name: "date: missing date", argv: () => ["milestone", "date", "Alpha"], code: "usage" },
+  {
+    name: "describe: missing description",
+    argv: () => ["milestone", "describe", "Alpha"],
+    code: "usage",
+  },
+  {
+    name: "describe: extra argument",
+    argv: () => ["milestone", "describe", "Alpha", "Why", "Not"],
+    code: "usage",
+  },
+  {
+    name: "describe: a milestone that does not exist",
+    argv: () => ["milestone", "describe", "Delta", "Why"],
+    code: "not-found",
+  },
+  {
+    name: "describe: a malformed --if-etag",
+    argv: () => ["milestone", "describe", "Alpha", "Why", "--if-etag", "x"],
+    code: "validation",
+    rule: "etag",
+  },
   {
     name: "date: extra argument",
     argv: () => ["milestone", "date", "Alpha", "2027-01-01", "2027-01-02"],

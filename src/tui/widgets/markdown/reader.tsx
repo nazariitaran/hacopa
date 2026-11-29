@@ -39,6 +39,11 @@ export interface ReaderProps extends FocusProps {
   readonly frame?: "border" | "rule";
   /** Minimum height of the reader box, in terminal rows. */
   readonly minHeight?: number;
+  /**
+   * Given, the reader takes the rows its page and frame need, at most this many, rather than the
+   * room its parent leaves; a longer page scrolls.
+   */
+  readonly fitRows?: number;
   /** The page's source: null for an empty page, undefined while it has not been read. */
   readonly body: string | null | undefined;
   /** Shown for an empty page. */
@@ -186,8 +191,20 @@ export function Reader(props: ReaderProps) {
     onComment: props.onComment,
     onNotice: props.onNotice,
   };
+  const [pageRows, setPageRows] = useState<number | undefined>(undefined);
   const [model] = useState(
-    () => new ReaderModel(input, () => target.current?.requestRender(), notifyAvailability),
+    () =>
+      new ReaderModel(
+        input,
+        () => {
+          target.current?.requestRender();
+          // The page's rows change with its width, which only the model's slots know.
+          if (latest.current.fitRows === undefined) return;
+          const lines = model.layout()?.lines.length;
+          if (lines !== undefined) setPageRows((was) => (was === lines ? was : lines));
+        },
+        notifyAvailability,
+      ),
   );
   useLayoutEffect(() => {
     model.update(input);
@@ -390,6 +407,24 @@ export function Reader(props: ReaderProps) {
     });
   })();
   const extraProblems = Math.max(0, problemCount - shownProblems.length);
+  const problemRows =
+    problemCount === 0
+      ? 0
+      : problemCount === 1 || compactProblems
+        ? 1
+        : 1 + shownProblems.length + (extraProblems > 0 ? 1 : 0);
+  const fitRows = props.fitRows;
+  const sized =
+    fitRows === undefined
+      ? { flexGrow: 1, flexBasis: 0 }
+      : {
+          height: Math.max(
+            1,
+            // A blank page lays out no line, and the box would close on its border.
+            Math.min(fitRows, Math.max(1, pageRows ?? fitRows) + (ruled ? 1 : 2) + problemRows),
+          ),
+          flexShrink: 0,
+        };
 
   return (
     <kit-box
@@ -406,8 +441,7 @@ export function Reader(props: ReaderProps) {
             focusedBorderColor: colours.focus,
           })}
       flexDirection="column"
-      flexGrow={1}
-      flexBasis={0}
+      {...sized}
       {...(props.minHeight === undefined ? {} : { minHeight: props.minHeight })}
       onSizeChange={onBoxSize}
       onMouseDown={onMouseDown}

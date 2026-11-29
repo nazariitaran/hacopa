@@ -21,6 +21,8 @@ export const PLANS_PAGE_START: PlansPageState = { selected: null, index: 0 };
 /** The plan form's values, its milestones and tickets kept by id. */
 export interface PlanFields {
   readonly name: string;
+  /** As typed; empty is none. */
+  readonly description: string;
   readonly lanes: LaneChoice;
   readonly includeMilestones: readonly number[];
   readonly excludeMilestones: readonly number[];
@@ -51,6 +53,7 @@ export function planFields(
   }
   return {
     name: plan?.name ?? "",
+    description: plan?.description ?? "",
     lanes: plan?.lanes ?? "none",
     includeMilestones: dependencySet(includeMilestones),
     excludeMilestones: dependencySet(excludeMilestones),
@@ -82,8 +85,17 @@ function filtersOf(
   };
 }
 
+function storedText(text: string): string | null {
+  return text === "" ? null : text;
+}
+
 export function newPlanOf(fields: PlanFields, milestones: readonly MilestoneRecord[]): NewPlan {
-  return { name: fields.name, lanes: fields.lanes, ...filtersOf(fields, milestones) };
+  return {
+    name: fields.name,
+    description: storedText(fields.description),
+    lanes: fields.lanes,
+    ...filtersOf(fields, milestones),
+  };
 }
 
 function sameNames(a: readonly string[], b: readonly string[]): boolean {
@@ -112,8 +124,10 @@ export function planChangeOf(
   };
   const include = side(lists.include, plan.include);
   const exclude = side(lists.exclude, plan.exclude);
+  const description = storedText(fields.description);
   return {
     ...(fields.name === plan.name ? {} : { name: fields.name }),
+    ...(description === plan.description ? {} : { description }),
     ...(fields.lanes === plan.lanes ? {} : { lanes: fields.lanes }),
     ...(include === undefined ? {} : { include }),
     ...(exclude === undefined ? {} : { exclude }),

@@ -74,6 +74,7 @@ export function planContract(factory: StoreFactory): void {
           expect(created).toEqual({
             id: 1,
             name: "All",
+            description: null,
             lanes: "none",
             ...NO_LISTS,
             tickets: 5,
@@ -84,6 +85,7 @@ export function planContract(factory: StoreFactory): void {
           expect(Object.keys(created)).toEqual([
             "id",
             "name",
+            "description",
             "lanes",
             "include",
             "exclude",
@@ -332,6 +334,9 @@ export function planContract(factory: StoreFactory): void {
             { include: { milestones: ["Alpha"] } },
             { exclude: { tickets: [3] } },
             { exclude: { milestones: ["Beta"] } },
+            { description: "Why" },
+            { description: "" },
+            { description: "Again" },
             { name: "P" },
           ]) {
             const { plan: updated } = await store.updatePlan(current.name, change);
@@ -346,10 +351,26 @@ export function planContract(factory: StoreFactory): void {
             { include: { tickets: [1, 1] } },
             { include: { milestones: ["ALPHA"] } },
             { exclude: { tickets: [3], milestones: ["beta"] } },
+            { description: "Again" },
           ]) {
             const same = await store.updatePlan("P", change, before.etag);
             expect(same).toEqual({ plan: before, previousName: "P" });
           }
+        });
+      });
+
+      test("a description is set on create and changed or cleared on update; empty is none", async () => {
+        await withNewStore(factory, async (store) => {
+          await seeded(store);
+          expect((await plan(store, "A", { description: "# Why\n\nBecause." })).description).toBe(
+            "# Why\n\nBecause.",
+          );
+          expect((await plan(store, "B", { description: "" })).description).toBeNull();
+          expect((await store.getPlan("a")).plan.description).toBe("# Why\n\nBecause.");
+          const changed = await store.updatePlan("A", { description: "Other" });
+          expect(changed.plan.description).toBe("Other");
+          expect((await store.updatePlan("A", { description: null })).plan.description).toBeNull();
+          expect((await store.listPlans()).map((each) => each.description)).toEqual([null, null]);
         });
       });
 

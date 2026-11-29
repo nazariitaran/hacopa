@@ -24,6 +24,7 @@ const MILESTONES = [
 const PLAN = {
   id: 1,
   name: "Launch",
+  description: null,
   lanes: "none",
   include: { tickets: [12, 4], milestones: ["alpha"] },
   exclude: { tickets: [], milestones: ["Gamma"] },
@@ -37,6 +38,7 @@ describe("the form's values", () => {
     const fields = planFields(PLAN, MILESTONES);
     expect(fields).toEqual({
       name: "Launch",
+      description: "",
       lanes: "none",
       includeMilestones: [7],
       excludeMilestones: [9],
@@ -45,6 +47,7 @@ describe("the form's values", () => {
     });
     expect(planFields(undefined, MILESTONES)).toEqual({
       name: "",
+      description: "",
       lanes: "none",
       includeMilestones: [],
       excludeMilestones: [],
@@ -56,6 +59,7 @@ describe("the form's values", () => {
   test("give a new plan its milestones in milestone order", () => {
     const fields: PlanFields = {
       name: "New",
+      description: "Why\n",
       lanes: "assignee",
       includeMilestones: [9, 7],
       excludeMilestones: [3],
@@ -64,6 +68,7 @@ describe("the form's values", () => {
     };
     expect(newPlanOf(fields, MILESTONES)).toEqual({
       name: "New",
+      description: "Why\n",
       lanes: "assignee",
       include: { tickets: [2], milestones: ["Alpha", "Gamma"] },
       exclude: { tickets: [], milestones: ["Beta"] },
@@ -81,6 +86,14 @@ describe("the form's values", () => {
     });
     expect(planChangeOf(PLAN, { ...fields, includeMilestones: [7, 3] }, MILESTONES)).toEqual({
       include: { milestones: ["Alpha", "Beta"] },
+    });
+    expect(planChangeOf(PLAN, { ...fields, description: "Why" }, MILESTONES)).toEqual({
+      description: "Why",
+    });
+    const described = { ...PLAN, description: "Why" };
+    expect(planChangeOf(described, { ...fields, description: "Why" }, MILESTONES)).toEqual({});
+    expect(planChangeOf(described, { ...fields, description: "" }, MILESTONES)).toEqual({
+      description: null,
     });
   });
 

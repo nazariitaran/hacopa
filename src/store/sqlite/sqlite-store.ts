@@ -345,8 +345,12 @@ export class SqliteStore implements Store {
     return getMilestone(this.#db, name);
   }
 
-  async createMilestone(name: string, date?: string | null): Promise<MilestoneRecord> {
-    return createMilestone(this.#db, name, date, this.#random);
+  async createMilestone(
+    name: string,
+    date?: string | null,
+    description?: string | null,
+  ): Promise<MilestoneRecord> {
+    return createMilestone(this.#db, name, date, description, this.#random);
   }
 
   async updateMilestone(

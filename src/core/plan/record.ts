@@ -20,6 +20,8 @@ export interface PlanFilters {
 export interface PlanRecord extends PlanFilters {
   readonly id: number;
   readonly name: string;
+  /** Markdown, or null when it has none. */
+  readonly description: string | null;
   readonly lanes: LaneChoice;
   /** How many tickets the plan holds. */
   readonly tickets: number;
@@ -31,6 +33,8 @@ export interface PlanRecord extends PlanFilters {
 /** What a new plan starts with; a list left out is empty, and lanes are off unless given. */
 export interface NewPlan {
   readonly name: string;
+  /** Empty or null is none. */
+  readonly description?: string | null;
   readonly lanes?: LaneChoice;
   readonly include?: Partial<PlanFilter>;
   readonly exclude?: Partial<PlanFilter>;
@@ -39,6 +43,8 @@ export interface NewPlan {
 /** What a plan update sets: a list given replaces that list, and anything left out stays. */
 export interface PlanChange {
   readonly name?: string;
+  /** Empty or null clears it. */
+  readonly description?: string | null;
   readonly lanes?: LaneChoice;
   readonly include?: Partial<PlanFilter>;
   readonly exclude?: Partial<PlanFilter>;

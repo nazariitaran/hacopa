@@ -13,16 +13,20 @@ export interface MilestoneProgress {
 export interface MilestoneRecord extends MilestoneProgress {
   readonly id: number;
   readonly name: string;
+  /** Markdown, or null when it has none. */
+  readonly description: string | null;
   /** A calendar day as `YYYY-MM-DD`, or null. It orders nothing. */
   readonly date: string | null;
   readonly position: number;
-  /** Changes with every rename and date change, so a stale write can be refused. */
+  /** Changes when its name, description or date does, so a stale write can be refused. */
   readonly etag: string;
 }
 
 /** What a milestone update sets; a field left out stays as it is. */
 export interface MilestoneChange {
   readonly name?: string;
+  /** Empty or null clears it. */
+  readonly description?: string | null;
   /** Empty or null clears it. */
   readonly date?: string | null;
 }

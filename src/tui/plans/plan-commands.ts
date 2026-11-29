@@ -8,7 +8,7 @@ import {
   type LayerId,
 } from "../commands/registry.ts";
 import { confirm } from "../shell/dialogs.tsx";
-import type { AppStore, Screen } from "../state/app-state.ts";
+import type { AppStore, DescriptionOf, Screen } from "../state/app-state.ts";
 import {
   cardAfter,
   clearTrace,
@@ -70,6 +70,24 @@ function storedShown(
 ): (ShownPlan & { readonly plan: PlanRecord }) | undefined {
   const shown = shownPlan(app);
   return shown?.plan === undefined ? undefined : { ...shown, plan: shown.plan };
+}
+
+/** Whose description the plan on top shows with `d`: its own, or its milestone's; none when empty. */
+function describedShown(context: CommandContext): { app: AppStore; of: DescriptionOf } | undefined {
+  const shown = shownPlan(context.app());
+  if (shown === undefined) return undefined;
+  if (shown.plan !== undefined) {
+    return shown.plan.description === null
+      ? undefined
+      : { app: shown.app, of: { planId: shown.plan.id } };
+  }
+  const milestoneId = shown.screen.milestoneId;
+  const milestone = shown.app
+    .getState()
+    .project?.milestones.find((each) => each.id === milestoneId);
+  return milestone?.description == null
+    ? undefined
+    : { app: shown.app, of: { milestoneId: milestone.id } };
 }
 
 /** The plan screen of that id as the state holds it now, wherever it stands on the stack. */
@@ -219,6 +237,19 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
       const shown = storedShown(context.app());
       if (shown === undefined) return false;
       shown.app.actions.pushPlanForm(shown.plan.id);
+    },
+  },
+  {
+    id: "plan.description",
+    title: "Description",
+    layer: PLAN_LAYER,
+    keys: ["d"],
+    footer: { title: "Description", order: 3 },
+    available: (context) => describedShown(context) !== undefined,
+    run(context) {
+      const described = describedShown(context);
+      if (described === undefined) return false;
+      described.app.actions.pushDescription(described.of);
     },
   },
   {

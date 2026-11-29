@@ -57,7 +57,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   to `k`), so a lookup that `NOCASE` narrows also reads every name outside ASCII
   (`pageNamed` in `src/store/sqlite/page-names.ts`).
 - Names, ticket titles and assignees are not blank and hold no control character (`checkName`). An
-  empty description or assignee is stored as NULL.
+  empty description (of a ticket, a milestone or a plan) or assignee is stored as NULL.
 
 ## Tickets
 
@@ -105,12 +105,12 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A ticket shows its milestone's name, so a rename (`updateMilestone` with a new name) is an edit of
   every ticket in it (new etag and `updated`), as `renameTag` is. `deleteMilestone` clears
   `milestone_id` on its tickets with the same edit, in the same transaction, before it deletes the
-  row; the foreign key has no cascade, so a delete that skipped them fails. A date change or a move
-  touches no ticket.
+  row; the foreign key has no cascade, so a delete that skipped them fails. A date or description
+  change or a move touches no ticket.
 - A milestone's etag works as a ticket's: `createMilestone` gives one, and `updateMilestone`, the
-  one write of the name and the date, gives a new one in the `UPDATE` that checks the etag the
+  one write of the name, the description and the date, gives a new one in the `UPDATE` that checks the etag the
   caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction; no changed row
-  is `conflict`. A write that leaves both fields as stored writes nothing but still checks the
+  is `conflict`. A write that leaves every field as stored writes nothing but still checks the
   caller's etag. A move, a ticket write and a write to another milestone leave it.
 - The `tickets` and `complete` counts are read with the milestones, through `progressOf` in `core`;
   nothing stores them.
@@ -129,11 +129,11 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   deleted; a delete that skipped it fails on the foreign key. A milestone rename calls it too,
   keeping the rows. Their results list those plans in `changedPlanIds`.
 - A plan's etag works as a milestone's: `createPlan` gives one, and `updatePlan`, the one write of
-  the name, the lanes and the lists, gives a new one in the `UPDATE` that checks the etag the
-  caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction. The caller's
-  etag is checked before every rule that reads the database (a taken name, an unknown ticket or
-  milestone, an overlap), so a stale write is always `conflict`. A write that leaves the plan as
-  stored writes nothing but still checks the caller's etag.
+  the name, the description, the lanes and the lists, gives a new one in the `UPDATE` that checks
+  the etag the caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction.
+  The caller's etag is checked before every rule that reads the database (a taken name, an unknown
+  ticket or milestone, an overlap), so a stale write is always `conflict`. A write that leaves the
+  plan as stored writes nothing but still checks the caller's etag.
 - The etag follows what the record shows, not the counts: a ticket's status change, a ticket edit,
   a move, and a milestone date change or move leave it.
 - An update replaces each list it gives and keeps the others; the overlap is judged on the lists

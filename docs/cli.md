@@ -61,9 +61,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   registry entry last: a project folder that the registry does not name is a leftover of a crash,
   and nothing opens it.
 - Flags are `boolean`, `string` or `strings` (repeatable). A string flag takes the next token
-  whatever it starts with, and `--` ends the flags. A flag marked `body` reads all of stdin when
-  given `-`; one body per call. The global flags `--project`, `--json`, `--debug`, `--help` and
-  `--version` stand anywhere on the line, and a command's flags cannot reuse their names.
+  whatever it starts with, and `--` ends the flags. A flag or an argument marked `body` reads all
+  of stdin when given `-`; one body per call. The global flags `--project`, `--json`, `--debug`,
+  `--help` and `--version` stand anywhere on the line, and a command's flags cannot reuse their
+  names.
 - A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
   prints `value` as one JSON document, with every control character escaped. Otherwise it prints
   `text` (or the value as indented JSON) through `core/sanitize`.

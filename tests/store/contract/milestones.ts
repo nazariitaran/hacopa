@@ -98,13 +98,21 @@ export function milestoneContract(factory: StoreFactory): void {
           await create(store, { milestone: "Beta", status: "In progress" });
           const listed = await store.listMilestones();
           expect(listed.map(({ id: _, etag: _etag, ...rest }) => rest)).toEqual([
-            { name: "Alpha", date: null, position: 0, tickets: 5, complete: 2 },
-            { name: "Beta", date: "2026-12-01", position: 1, tickets: 2, complete: 0 },
-            { name: "Gamma", date: null, position: 2, tickets: 0, complete: 0 },
+            { name: "Alpha", description: null, date: null, position: 0, tickets: 5, complete: 2 },
+            {
+              name: "Beta",
+              description: null,
+              date: "2026-12-01",
+              position: 1,
+              tickets: 2,
+              complete: 0,
+            },
+            { name: "Gamma", description: null, date: null, position: 2, tickets: 0, complete: 0 },
           ]);
           expect(Object.keys(listed[0] as MilestoneRecord)).toEqual([
             "id",
             "name",
+            "description",
             "date",
             "position",
             "tickets",
@@ -132,6 +140,7 @@ export function milestoneContract(factory: StoreFactory): void {
           expect({ ...got, id: 0 }).toEqual({
             id: 0,
             name: "Über",
+            description: null,
             date: "2026-01-31",
             position: 0,
             tickets: 1,
@@ -161,6 +170,7 @@ export function milestoneContract(factory: StoreFactory): void {
           expect(first).toEqual({
             id: first.id,
             name: "Alpha",
+            description: null,
             date: null,
             position: 0,
             tickets: 0,
@@ -330,6 +340,7 @@ export function milestoneContract(factory: StoreFactory): void {
             milestone: {
               id: 0,
               name: "First",
+              description: null,
               date: null,
               position: 0,
               tickets: 2,
@@ -447,6 +458,74 @@ export function milestoneContract(factory: StoreFactory): void {
       test("a milestone that does not exist is not found", async () => {
         await withNewStore(factory, async (store) => {
           expect((await rejectionOf(setDate(store, "Delta", null))).code).toBe("not-found");
+        });
+      });
+    });
+
+    describe("describing", () => {
+      test("a new milestone takes a description, and an empty one is none", async () => {
+        await withNewStore(factory, async (store) => {
+          const described = await store.createMilestone("Alpha", null, "# Goal\n\nShip it.");
+          expect(described.description).toBe("# Goal\n\nShip it.");
+          expect((await store.createMilestone("Beta", null, "")).description).toBeNull();
+          expect((await store.createMilestone("Gamma")).description).toBeNull();
+          expect((await store.getMilestone("alpha")).description).toBe("# Goal\n\nShip it.");
+        });
+      });
+
+      test("sets, changes and clears the description with a new etag each, and its tickets and plans do not change", async () => {
+        await withNewStore(factory, async (store) => {
+          const before = await planned(store);
+          const listing = await store.createPlan({
+            name: "P",
+            include: { milestones: ["Alpha"] },
+          });
+          const seen = [(await store.getMilestone("Alpha")).etag];
+          for (const description of ["One", "Two\n\n- item", "", "Again", null]) {
+            const { milestone } = await store.updateMilestone("alpha", { description }, LATER);
+            expect(milestone.description).toBe(description === "" ? null : description);
+            seen.push(milestone.etag);
+          }
+          expect(new Set(seen).size).toBe(seen.length);
+          await expectEdited(store, before, [], LATER);
+          expect((await store.getPlan("P")).plan.etag).toBe(listing.etag);
+        });
+      });
+
+      test("a description as stored writes nothing but still checks the etag", async () => {
+        await withNewStore(factory, async (store) => {
+          await store.createMilestone("Alpha", null, "Same");
+          const { etag } = await store.getMilestone("Alpha");
+          const same = await store.updateMilestone("Alpha", { description: "Same" }, LATER, etag);
+          expect(same.milestone.etag).toBe(etag);
+          const stale = await rejectionOf(
+            store.updateMilestone("Alpha", { description: "Same" }, LATER, "AAAAAA"),
+          );
+          expect(stale.code).toBe("conflict");
+        });
+      });
+
+      test("a stale etag fails with conflict and writes no field", async () => {
+        await withNewStore(factory, async (store) => {
+          await planned(store);
+          const { etag } = await store.getMilestone("Alpha");
+          await setDate(store, "Alpha", "2027-01-01");
+          const error = await rejectionOf(
+            store.updateMilestone("Alpha", { name: "First", description: "New" }, LATER, etag),
+          );
+          expect(error.code).toBe("conflict");
+          const after = await store.getMilestone("Alpha");
+          expect([after.name, after.description]).toEqual(["Alpha", null]);
+        });
+      });
+
+      test("lasts when the project is opened again", async () => {
+        const project = await withNewStore(factory, async (store, project) => {
+          await store.createMilestone("Alpha", null, "Kept");
+          return project;
+        });
+        await withOpenedStore(factory, project.id, async (store) => {
+          expect((await store.getMilestone("Alpha")).description).toBe("Kept");
         });
       });
     });
@@ -668,6 +747,7 @@ export function milestoneContract(factory: StoreFactory): void {
             deleted: {
               id: 0,
               name: "Alpha",
+              description: null,
               date: null,
               position: 0,
               tickets: 2,

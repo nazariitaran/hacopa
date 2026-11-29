@@ -29,10 +29,15 @@ export interface CallOutcome {
   readonly durationMs: number;
 }
 
+interface Bodies {
+  readonly flags: ReadonlyMap<string, FlagValue>;
+  readonly args: readonly string[];
+}
+
 function makeCall(
   command: CommandSpec,
   line: ParsedLine,
-  flags: ReadonlyMap<string, FlagValue>,
+  { flags, args }: Bodies,
   io: CliIo,
   log: Logger,
   project: ProjectHandle | undefined,
@@ -50,14 +55,14 @@ function makeCall(
     log,
     arg(name) {
       const index = command.args?.findIndex((arg) => arg.name === name) ?? -1;
-      const value = line.args[index];
+      const value = args[index];
       if (value === undefined) throw new Error(`"${command.name}" has no argument "${name}"`);
       return value;
     },
     optionalArg(name) {
       const index = command.args?.findIndex((arg) => arg.name === name) ?? -1;
       if (index === -1) throw new Error(`"${command.name}" has no argument "${name}"`);
-      return line.args[index];
+      return args[index];
     },
     string: (name) => {
       const value = flag(name, "string");
@@ -84,25 +89,31 @@ async function openCallProject(line: ParsedLine, io: CliIo, log: Logger): Promis
   return projects.openProject(project, io.env);
 }
 
-/** One body per call: at most one body flag may be given `-`. */
-async function readBodies(
-  command: CommandSpec,
-  line: ParsedLine,
-  io: CliIo,
-): Promise<ReadonlyMap<string, FlagValue>> {
-  const fromStdin = (command.flags ?? []).filter(
+/** One body per call: at most one body flag or argument may be given `-`. */
+async function readBodies(command: CommandSpec, line: ParsedLine, io: CliIo): Promise<Bodies> {
+  const flagsFromStdin = (command.flags ?? []).filter(
     (flag) => flag.body && line.flags.get(flag.name) === "-",
   );
-  const [first, second] = fromStdin;
-  if (first === undefined) return line.flags;
-  if (second !== undefined) {
-    const names = fromStdin.map((flag) => `--${flag.name}`);
-    const message = `only one flag can read stdin, and ${names.join(" and ")} both ask`;
+  const argsFromStdin = (command.args ?? []).flatMap((arg, index) =>
+    arg.body && line.args[index] === "-" ? [{ name: arg.name, index }] : [],
+  );
+  const names = [
+    ...flagsFromStdin.map((flag) => `--${flag.name}`),
+    ...argsFromStdin.map((arg) => `<${arg.name}>`),
+  ];
+  if (names.length === 0) return { flags: line.flags, args: line.args };
+  if (names.length > 1) {
+    const message = `only one flag or argument can read stdin, and ${names.join(" and ")} both ask`;
     throw usageError(message, line.path, { flags: names });
   }
+  const body = decodeBody(await io.stdin());
   const flags = new Map(line.flags);
-  flags.set(first.name, decodeBody(await io.stdin()));
-  return flags;
+  const args = [...line.args];
+  const [flag] = flagsFromStdin;
+  const [arg] = argsFromStdin;
+  if (flag !== undefined) flags.set(flag.name, body);
+  if (arg !== undefined) args[arg.index] = body;
+  return { flags, args };
 }
 
 /** The one place a call's log level is chosen: debug with `--debug`, else the user setting. */
@@ -226,7 +237,7 @@ export async function runCli(
       const spec = checkComplete(line);
       command = spec.name;
       if (configured.error !== undefined) throw configured.error;
-      const early = makeCall(spec, line, line.flags, io, logger, undefined);
+      const early = makeCall(spec, line, line, io, logger, undefined);
       await spec.check?.(early);
       const needsProject =
         typeof spec.needsProject === "function"
@@ -234,8 +245,8 @@ export async function runCli(
           : spec.needsProject === true;
       const project = needsProject ? await openCallProject(line, io, logger) : undefined;
       try {
-        const flags = await readBodies(spec, line, io);
-        output = await spec.run(makeCall(spec, line, flags, io, logger, project));
+        const bodies = await readBodies(spec, line, io);
+        output = await spec.run(makeCall(spec, line, bodies, io, logger, project));
       } finally {
         await project?.close();
       }

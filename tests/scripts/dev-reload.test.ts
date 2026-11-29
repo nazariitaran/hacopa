@@ -155,7 +155,7 @@ async function build(place: Place): Promise<void> {
     await deleteTicketComment(project, droppedComment.id);
     await addTicketComment(project, 2, "Kept note", "Bob");
 
-    await createMilestone(project, "Alpha", "2026-12-31");
+    await createMilestone(project, "Alpha", "2026-12-31", "The **first** cut.");
     await createMilestone(project, "Beta");
     await createMilestone(project, "Dropped");
     await createMilestone(project, "Über");
@@ -168,6 +168,7 @@ async function build(place: Place): Promise<void> {
 
     await createPlan(project, {
       name: "Launch",
+      description: "Ship it.\n\n- then rest",
       lanes: "assignee",
       include: { tickets: [3], milestones: ["Alpha", "über"] },
       exclude: { tickets: [2] },
@@ -257,7 +258,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(6);
+    expect(data.version).toBe(7);
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -275,6 +276,7 @@ describe("dev-reload", () => {
       {
         id: 1,
         name: "Launch",
+        description: "Ship it.\n\n- then rest",
         lanes: "assignee",
         etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
         include: { tickets: [3], milestones: [1, 4] },
@@ -283,6 +285,7 @@ describe("dev-reload", () => {
       {
         id: 3,
         name: "Ärger",
+        description: null,
         lanes: "none",
         etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
         include: { tickets: [1], milestones: [] },
@@ -395,7 +398,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4, 5 and 6");
+    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4, 5, 6 and 7");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -432,10 +435,24 @@ describe("dev-reload", () => {
   });
 
   /** The source's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(source: Place, version: 2 | 3 | 4 | 5): Promise<string> {
-    const v6File = join(workFolder(), "v6.json");
-    expect(reload(["dump", v6File], source.home, source.cwd).exitCode).toBe(0);
-    const { plans: _p, ...v6 } = await Bun.file(v6File).json();
+  async function olderDump(source: Place, version: 2 | 3 | 4 | 5 | 6): Promise<string> {
+    const v7File = join(workFolder(), "v7.json");
+    expect(reload(["dump", v7File], source.home, source.cwd).exitCode).toBe(0);
+    const v7 = await Bun.file(v7File).json();
+    const undescribed = (rows: Record<string, unknown>[]) =>
+      rows.map(({ description: _, ...row }) => row);
+    const v6Full = {
+      ...v7,
+      version: 6,
+      milestones: undescribed(v7.milestones),
+      plans: undescribed(v7.plans),
+    };
+    if (version === 6) {
+      const file = join(workFolder(), "v6.json");
+      await Bun.write(file, JSON.stringify(v6Full));
+      return file;
+    }
+    const { plans: _p, ...v6 } = v6Full;
     const { plan: _ps, ...v5Sequences } = v6.sequences;
     const v5 = { ...v6, version: 5, sequences: v5Sequences };
     const file = join(workFolder(), `v${version}.json`);
@@ -540,7 +557,7 @@ describe("dev-reload", () => {
     expect(await listings(target)).toEqual(await listings(source.home));
     const etagless = (found: unknown) => {
       const [milestones, tickets] = found as [{ etag: string }[], unknown];
-      return [milestones.map(({ etag: _, ...rest }) => rest), tickets];
+      return [milestones.map(({ etag: _, ...rest }) => ({ ...rest, description: null })), tickets];
     };
     const [before, after] = [await milestonesOf(source.home), await milestonesOf(target)];
     expect(etagless(after)).toEqual(etagless(before));
@@ -562,12 +579,39 @@ describe("dev-reload", () => {
     const loaded = reload(["load", v5File], target, workFolder());
     expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
     expect(await listings(target)).toEqual(await listings(source.home));
-    expect(await milestonesOf(target)).toEqual(await milestonesOf(source.home));
+    const [milestones, tickets] = (await milestonesOf(source.home)) as [
+      Record<string, unknown>[],
+      unknown,
+    ];
+    expect(await milestonesOf(target)).toEqual([
+      milestones.map((milestone) => ({ ...milestone, description: null })),
+      tickets,
+    ]);
     expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
     expect(await plansOf(target)).toEqual([]);
     await withHandle(target, async (project) => {
       expect((await createPlan(project, { name: "First" })).id).toBe(1);
     });
+  });
+
+  test("load takes a format 6 dump written before descriptions, with every one null", async () => {
+    const source = await newProject();
+    await build(source);
+    const v6File = await olderDump(source, 6);
+    const target = freshHome();
+    const loaded = reload(["load", v6File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await listings(target)).toEqual(await listings(source.home));
+    const undescribed = (found: unknown) =>
+      (found as Record<string, unknown>[]).map((row) => ({ ...row, description: null }));
+    const [milestones, tickets] = (await milestonesOf(target)) as [unknown, unknown];
+    const [sourceMilestones, sourceTickets] = (await milestonesOf(source.home)) as [
+      unknown,
+      unknown,
+    ];
+    expect(milestones).toEqual(undescribed(sourceMilestones));
+    expect(tickets).toEqual(sourceTickets);
+    expect(await plansOf(target)).toEqual(undescribed(await plansOf(source.home)));
   });
 
   test("load --name gives the loaded project another name", async () => {
@@ -681,6 +725,16 @@ describe("dev-reload", () => {
         "page 1 has an empty body rather than null",
       ],
       ["a malformed page etag", (d) => (d.pages[0].etag = "x"), "page 1 has a malformed etag"],
+      [
+        "an empty milestone description",
+        (d) => (d.milestones[0].description = ""),
+        `milestone ${good.milestones[0].id} has an empty description rather than null`,
+      ],
+      [
+        "a plan description that is not text",
+        (d) => (d.plans[0].description = 1),
+        "plans[0].description is missing or has the wrong type",
+      ],
       [
         "two tickets with one rank",
         (d) => (d.tickets[1].rank = d.tickets[0].rank),

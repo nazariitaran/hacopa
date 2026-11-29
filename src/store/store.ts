@@ -141,16 +141,20 @@ export interface Store {
   /** Every milestone, in order. */
   listMilestones(): Promise<MilestoneRecord[]>;
   getMilestone(name: string): Promise<MilestoneRecord>;
-  /** Adds a milestone at the end of the order. An empty or null date is none. */
-  createMilestone(name: string, date?: string | null): Promise<MilestoneRecord>;
+  /** Adds a milestone at the end of the order. An empty or null date or description is none. */
+  createMilestone(
+    name: string,
+    date?: string | null,
+    description?: string | null,
+  ): Promise<MilestoneRecord>;
   /**
-   * Sets the name and the date `change` gives, in one transaction, and gives the milestone a new
-   * etag, in one statement that checks the etag the change was based on: `ifEtag` when given, so a
-   * milestone with another etag fails with `conflict`, else the one read in the transaction. A
-   * change that leaves both fields as stored writes nothing, but still checks `ifEtag`. A new name
-   * is an edit of every ticket in the milestone: each gets a new etag and is updated at `now`; and
-   * every plan whose lists name it gets a new etag. An empty or null date clears it; a date change
-   * touches no ticket and no plan.
+   * Sets the name, the description and the date `change` gives, in one transaction, and gives the
+   * milestone a new etag, in one statement that checks the etag the change was based on: `ifEtag`
+   * when given, so a milestone with another etag fails with `conflict`, else the one read in the
+   * transaction. A change that leaves the fields as stored writes nothing, but still checks
+   * `ifEtag`. A new name is an edit of every ticket in the milestone: each gets a new etag and is
+   * updated at `now`; and every plan whose lists name it gets a new etag. An empty or null date or
+   * description clears it; a date or description change touches no ticket and no plan.
    */
   updateMilestone(
     name: string,
@@ -184,10 +188,11 @@ export interface Store {
   createPlan(plan: NewPlan): Promise<PlanRecord>;
   /**
    * Sets what `change` gives in one transaction: a list given replaces that list, and the others
-   * stay. A change of the name, the lanes or a list gives the plan a new etag, in one statement that
-   * checks the etag the change was based on: `ifEtag` when given, so a plan with another etag fails
-   * with `conflict` before any other rule, else the one read in the transaction. A change that
-   * leaves the plan as stored writes nothing, but still checks `ifEtag`.
+   * stay. A change of the name, the description, the lanes or a list gives the plan a new etag, in
+   * one statement that checks the etag the change was based on: `ifEtag` when given, so a plan with
+   * another etag fails with `conflict` before any other rule, else the one read in the transaction.
+   * A change that leaves the plan as stored writes nothing, but still checks `ifEtag`. An empty or
+   * null description is none.
    */
   updatePlan(name: string, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
   deletePlan(name: string): Promise<PlanDeletion>;

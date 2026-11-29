@@ -31,11 +31,13 @@ CREATE UNIQUE INDEX status_single_starting ON status (is_starting) WHERE is_star
 CREATE TABLE milestone (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   name     TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- NULL when the milestone has none.
+  description TEXT,
   -- The order milestones are listed in, lowest first.
   position INTEGER NOT NULL,
   -- A calendar day as YYYY-MM-DD; NULL when the milestone has none.
   date     TEXT,
-  -- Changes with every rename and date change, so a stale write can be refused.
+  -- Changes with every rename, description and date change, so a stale write can be refused.
   etag     TEXT NOT NULL
 ) STRICT;
 
@@ -168,6 +170,8 @@ CREATE INDEX ticket_comment_ticket ON ticket_comment (ticket_id, id);
 CREATE TABLE plan (
   id    INTEGER PRIMARY KEY AUTOINCREMENT,
   name  TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- NULL when the plan has none.
+  description TEXT,
   -- The lane kind the plan's layout splits its tickets by.
   lanes TEXT NOT NULL,
   -- Changes with every write that changes what the plan shows, so a stale write can be refused.

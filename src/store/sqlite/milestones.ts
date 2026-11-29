@@ -18,13 +18,14 @@ import {
   storedMilestoneDate,
 } from "../../core/milestone.ts";
 import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
-import { isEtag, newEtag, type RandomBytes } from "../../core/ticket.ts";
+import { isEtag, newEtag, type RandomBytes, storedDescription } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 import { editPlansListing } from "./plan-links.ts";
 
 export interface MilestoneRow {
   id: number;
   name: string;
+  description: string | null;
   position: number;
   date: string | null;
   etag: string;
@@ -34,7 +35,7 @@ export interface MilestoneRow {
 export function readMilestoneRows(db: Database): MilestoneRow[] {
   return db
     .query<MilestoneRow, []>(
-      "SELECT id, name, position, date, etag FROM milestone ORDER BY position, id",
+      "SELECT id, name, description, position, date, etag FROM milestone ORDER BY position, id",
     )
     .all();
 }
@@ -64,8 +65,8 @@ function categoriesByMilestone(db: Database, id?: number): Map<number, Categoris
 
 function toMilestone(row: MilestoneRow, categories: Map<number, Categorised[]>): MilestoneRecord {
   const progress = progressOf(categories.get(row.id) ?? []);
-  const { id, name, date, position, etag } = row;
-  return { id, name, date, position, ...progress, etag };
+  const { id, name, description, date, position, etag } = row;
+  return { id, name, description, date, position, ...progress, etag };
 }
 
 function milestoneRecord(db: Database, row: MilestoneRow): MilestoneRecord {
@@ -148,6 +149,7 @@ export function createMilestone(
   db: Database,
   name: string,
   date: string | null | undefined,
+  description: string | null | undefined,
   random?: RandomBytes,
 ): MilestoneRecord {
   checkMilestoneName(name);
@@ -157,17 +159,18 @@ export function createMilestone(
     checkMilestoneNameFree(name, rows);
     const position = Math.max(-1, ...rows.map((m) => m.position)) + 1;
     const row = db
-      .query<{ id: number }, [string, number, string | null, string]>(
-        "INSERT INTO milestone (name, position, date, etag) VALUES (?, ?, ?, ?) RETURNING id",
+      .query<{ id: number }, [string, string | null, number, string | null, string]>(
+        `INSERT INTO milestone (name, description, position, date, etag) VALUES (?, ?, ?, ?, ?)
+         RETURNING id`,
       )
-      .get(name, position, stored, newEtag(undefined, random));
+      .get(name, storedDescription(description), position, stored, newEtag(undefined, random));
     if (row === null) throw new HacopaError("unexpected", "a new milestone got no id");
     return readMilestone(db, row.id);
   });
 }
 
 /**
- * Sets the fields `change` gives, in one transaction. A change that leaves both as stored writes
+ * Sets the fields `change` gives, in one transaction. A change that leaves them as stored writes
  * nothing; any other gives the milestone a new etag, in one statement that checks the etag the
  * change was based on: `ifEtag` when given, else the one read in this transaction. `ifEtag` is
  * checked first, so a stale write is `conflict` before any other refusal, and when nothing is
@@ -184,6 +187,8 @@ export function updateMilestone(
 ): MilestoneRename {
   if (change.name !== undefined) checkMilestoneName(change.name);
   const date = change.date === undefined ? undefined : storedMilestoneDate(change.date);
+  const description =
+    change.description === undefined ? undefined : storedDescription(change.description);
   if (ifEtag !== undefined && !isEtag(ifEtag)) {
     throw new HacopaError("validation", "an etag is 6 letters or digits", { rule: "etag" });
   }
@@ -194,9 +199,10 @@ export function updateMilestone(
     const newName = change.name ?? milestone.name;
     const renamed = newName !== milestone.name;
     const newDate = date === undefined ? milestone.date : date;
+    const newDescription = description === undefined ? milestone.description : description;
     // Before the name check, so a stale write is a conflict whatever name it would take.
     if (expected !== milestone.etag) throw milestoneConflict(milestone, expected, milestone.etag);
-    if (!renamed && newDate === milestone.date) {
+    if (!renamed && newDate === milestone.date && newDescription === milestone.description) {
       return {
         milestone: milestoneRecord(db, milestone),
         previousName: milestone.name,
@@ -206,8 +212,8 @@ export function updateMilestone(
     }
     if (renamed) checkMilestoneNameFree(newName, rows, milestone.id);
     const updated = db.run(
-      "UPDATE milestone SET name = ?, date = ?, etag = ? WHERE id = ? AND etag = ?",
-      [newName, newDate, newEtag(milestone.etag, random), milestone.id, expected],
+      "UPDATE milestone SET name = ?, description = ?, date = ?, etag = ? WHERE id = ? AND etag = ?",
+      [newName, newDescription, newDate, newEtag(milestone.etag, random), milestone.id, expected],
     );
     if (updated.changes === 0) throw milestoneConflict(milestone, expected, milestone.etag);
     const changedTicketIds = renamed

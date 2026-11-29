@@ -54,6 +54,7 @@ function plan(id: number, name: string, tickets: readonly number[]): PlanRecord 
   return {
     id,
     name,
+    description: null,
     lanes: "none",
     include: { tickets, milestones: [] },
     exclude: { tickets: [], milestones: [] },

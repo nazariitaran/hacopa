@@ -169,6 +169,7 @@ export const HINT_ORDER: readonly string[] = [
   "Add",
   "Folder",
   "Edit",
+  "Description",
   "Comment",
   "Reply",
   "Status",

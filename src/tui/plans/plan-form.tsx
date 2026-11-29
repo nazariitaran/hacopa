@@ -75,6 +75,7 @@ function formFields(pickers: PlanPickers): readonly FormField[] {
       label: "Exclude tickets",
       ...pickers.excludeTickets,
     },
+    { kind: "textarea", key: "description", label: "Description" },
   ];
 }
 
@@ -104,6 +105,7 @@ function describeTickets(ids: readonly number[], tickets: readonly TicketRecord[
 function valuesOf(fields: PlanFields): FormValues {
   return {
     name: fields.name,
+    description: fields.description,
     lanes: fields.lanes,
     includeMilestones: idsText(fields.includeMilestones),
     excludeMilestones: idsText(fields.excludeMilestones),
@@ -120,6 +122,7 @@ function fieldsOf(values: FormValues): PlanFields {
   const lanes = text("lanes");
   return {
     name: text("name"),
+    description: text("description"),
     lanes: isLaneChoice(lanes) ? lanes : "none",
     includeMilestones: idsOf(text("includeMilestones")),
     excludeMilestones: idsOf(text("excludeMilestones")),

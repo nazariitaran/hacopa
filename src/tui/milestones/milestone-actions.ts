@@ -7,6 +7,7 @@ import {
   refusedMilestoneField,
   ticketCount,
   typedDate,
+  typedDescription,
 } from "../state/milestones-page.ts";
 import { cut, oneLine } from "../widgets/cut.ts";
 import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
@@ -17,9 +18,13 @@ const BODY_WIDTH = DIALOG_WIDTH - 4;
 /** The most tickets the delete dialog names; it counts the rest. */
 export const TICKETS_SHOWN = 8;
 
+/** The description field's rows in the dialog. */
+const DESCRIPTION_ROWS = 6;
+
 const FIELDS: readonly FormField[] = [
   { kind: "text", key: "name", label: "Name" },
   { kind: "text", key: "date", label: "Date", placeholder: "YYYY-MM-DD, or blank for none" },
+  { kind: "textarea", key: "description", label: "Description", height: DESCRIPTION_ROWS },
 ];
 
 /**
@@ -32,21 +37,31 @@ function messagesOf(result: MilestoneSave | undefined): Record<string, string> |
   return { [refusedMilestoneField(result.refused) ?? "name"]: result.refused.message };
 }
 
-function typed(values: FormValues): { name: string; date: string | null } {
-  return { name: String(values.name ?? ""), date: typedDate(String(values.date ?? "")) };
+interface Typed {
+  readonly name: string;
+  readonly date: string | null;
+  readonly description: string | null;
 }
 
-/** Asks for a name and a date and creates the milestone at the end of the order. */
+function typed(values: FormValues): Typed {
+  return {
+    name: String(values.name ?? ""),
+    date: typedDate(String(values.date ?? "")),
+    description: typedDescription(String(values.description ?? "")),
+  };
+}
+
+/** Asks for a name, a date and a description and creates the milestone at the end of the order. */
 export async function newMilestone(app: AppStore): Promise<void> {
   let saved: MilestoneRecord | undefined;
   await askForm(app, {
     title: "New milestone",
     fields: FIELDS,
-    values: { name: "", date: "" },
+    values: { name: "", date: "", description: "" },
     submitLabel: "Create",
     async submit(values) {
-      const { name, date } = typed(values);
-      const result = await app.actions.createMilestone(name, date);
+      const { name, date, description } = typed(values);
+      const result = await app.actions.createMilestone(name, date, description);
       if (result !== undefined && "saved" in result) saved = result.saved;
       return messagesOf(result);
     },
@@ -61,19 +76,23 @@ const CONFLICT_BUTTONS = [
 ];
 
 function valuesOf(milestone: MilestoneRecord): FormValues {
-  return { name: milestone.name, date: milestone.date ?? "" };
+  return {
+    name: milestone.name,
+    date: milestone.date ?? "",
+    description: milestone.description ?? "",
+  };
 }
 
 /**
- * Opens the form on the milestone as the state holds it, and saves both fields against the etag of
- * the record it loaded. A milestone changed since asks whether to overwrite it, reload the form or
+ * Opens the form on the milestone as the state holds it, and saves its fields in one write against
+ * the etag of the record it loaded. A milestone changed since asks whether to overwrite it, reload the form or
  * keep editing.
  */
 export async function editMilestone(app: AppStore, milestone: MilestoneRecord): Promise<void> {
   let loaded = milestone;
   let saved: MilestoneRecord | undefined;
   const save = async (
-    change: { name: string; date: string | null },
+    change: Typed,
     base: MilestoneRecord,
     form: AskedForm,
   ): Promise<Record<string, string> | undefined> => {
@@ -103,7 +122,11 @@ export async function editMilestone(app: AppStore, milestone: MilestoneRecord): 
     submitLabel: "Save",
     async submit(values, form) {
       const change = typed(values);
-      if (change.name === loaded.name && change.date === loaded.date) return undefined;
+      const same =
+        change.name === loaded.name &&
+        change.date === loaded.date &&
+        change.description === loaded.description;
+      if (same) return undefined;
       return save(change, loaded, form);
     },
   });

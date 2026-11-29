@@ -1,4 +1,5 @@
 import {
+  type ArgSpec,
   type CommandOutput,
   type CommandSpec,
   type FlagSpec,
@@ -32,6 +33,14 @@ function flagSummary(flag: FlagSpec): string {
 
 function argForm(arg: { readonly name: string; readonly optional?: boolean }): string {
   return arg.optional ? `[<${arg.name}>]` : `<${arg.name}>`;
+}
+
+function argSummary(arg: ArgSpec): string {
+  const notes = [
+    arg.optional ? "optional" : undefined,
+    arg.body ? `"-" reads stdin` : undefined,
+  ].filter((note) => note !== undefined);
+  return notes.length === 0 ? arg.summary : `${arg.summary} (${notes.join(", ")})`;
 }
 
 function usageLine(command: CommandSpec): string {
@@ -75,7 +84,7 @@ function commandHelp(command: CommandSpec): CommandOutput {
     command.summary,
     ...section(
       "Arguments",
-      args.map((arg) => [argForm(arg), arg.optional ? `${arg.summary} (optional)` : arg.summary]),
+      args.map((arg) => [argForm(arg), argSummary(arg)]),
     ),
     ...section(
       "Flags",
@@ -92,6 +101,7 @@ function commandHelp(command: CommandSpec): CommandOutput {
         name: arg.name,
         summary: arg.summary,
         ...(arg.optional ? { optional: true } : {}),
+        ...(arg.body ? { body: true } : {}),
       })),
       flags: flags.map(flagJson),
       globalFlags: GLOBAL_FLAGS.map(flagJson),

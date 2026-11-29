@@ -74,6 +74,7 @@ describe("the JSON contract", () => {
       [
         {
           "complete": 0,
+          "description": null,
           "etag": "<etag>",
           "exclude": {
             "milestones": [],
@@ -92,6 +93,7 @@ describe("the JSON contract", () => {
         },
         {
           "complete": 1,
+          "description": null,
           "etag": "<etag>",
           "exclude": {
             "milestones": [],
@@ -108,6 +110,7 @@ describe("the JSON contract", () => {
         },
         {
           "complete": 1,
+          "description": null,
           "etag": "<etag>",
           "exclude": {
             "milestones": [],
@@ -147,6 +150,7 @@ describe("the JSON contract", () => {
     expect(stable(created)).toMatchInlineSnapshot(`
       {
         "complete": 1,
+        "description": null,
         "etag": "<etag>",
         "exclude": {
           "milestones": [],
@@ -194,6 +198,7 @@ describe("the JSON contract", () => {
     ).toMatchInlineSnapshot(`
       {
         "complete": 1,
+        "description": null,
         "etag": "<etag>",
         "exclude": {
           "milestones": [],
@@ -275,6 +280,7 @@ describe("the JSON contract", () => {
     ).toMatchInlineSnapshot(`
       {
         "complete": 1,
+        "description": null,
         "etag": "<etag>",
         "exclude": {
           "milestones": [],
@@ -369,6 +375,7 @@ describe("the JSON contract", () => {
     ).toMatchInlineSnapshot(`
       {
         "complete": 0,
+        "description": null,
         "etag": "<etag>",
         "exclude": {
           "milestones": [],
@@ -417,6 +424,7 @@ describe("the JSON contract", () => {
     expect(stable(updated)).toMatchInlineSnapshot(`
       {
         "complete": 1,
+        "description": null,
         "etag": "<etag>",
         "exclude": {
           "milestones": [
@@ -450,6 +458,26 @@ describe("the JSON contract", () => {
     expect(same).toEqual(cleared);
   });
 
+  test('create and update take --description, from stdin with -; update with "" clears it', async () => {
+    const place = await tracked();
+    const created = ok(
+      await run(["plan", "create", "Launch", "--description", "-", "--json"], place, "# Why\n"),
+    ) as Plan & { description: string | null };
+    expect(created.description).toBe("# Why\n");
+    const changed = ok(
+      await run(["plan", "update", "launch", "--description", "Because", "--json"], place),
+    ) as Plan & { description: string | null };
+    expect(changed.description).toBe("Because");
+    expect(changed.etag).not.toBe(created.etag);
+    expect(await shown(place, "Launch")).toMatchObject({ description: "Because" });
+    const cleared = ok(
+      await run(["plan", "update", "Launch", "--description", "", "--json"], place),
+    );
+    expect(cleared).toMatchObject({ description: null });
+    const same = ok(await run(["plan", "update", "Launch", "--description", "", "--json"], place));
+    expect(same).toEqual(cleared);
+  });
+
   test("rename returns the plan and its previous name; delete the plan as it was", async () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
@@ -460,6 +488,7 @@ describe("the JSON contract", () => {
       {
         "plan": {
           "complete": 1,
+          "description": null,
           "etag": "<etag>",
           "exclude": {
             "milestones": [],
@@ -489,6 +518,7 @@ describe("the JSON contract", () => {
       {
         "deleted": {
           "complete": 1,
+          "description": null,
           "etag": "<etag>",
           "exclude": {
             "milestones": [],
@@ -643,6 +673,37 @@ describe("human-readable output", () => {
       exclude   tickets -; milestones -
       tickets   6, 1 complete
       etag      <etag>
+      "
+    `);
+    expect(
+      stableText(
+        (await run(["plan", "update", "one", "--description", "Why\n\n- this"], place)).stdout,
+      ),
+    ).toMatchInlineSnapshot(`
+      "plan      one
+      lanes     none
+      include   tickets -; milestones -
+      exclude   tickets -; milestones -
+      tickets   6, 1 complete
+      etag      <etag>
+
+      Why
+
+      - this
+      "
+    `);
+    expect((await run(["plan", "show", "one"], place)).stdout).toMatchInlineSnapshot(`
+      "step 1                      step 2                      step 3                      step 4
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+      ● #1 Design schema          ▷ #2 Write store            ◐ #4 CLI commands           ⊘ #5 Docs
+                                    ← #1                        ← #2, #3                    ← #4
+      ▷ #3 Outside prep
+
+      ▷ #6 Polish
+
+      Why
+
+      - this
       "
     `);
     expect((await run(["plan", "list"], place)).stdout).toMatchInlineSnapshot(`

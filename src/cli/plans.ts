@@ -74,9 +74,11 @@ function side(
 /** What the flags set; a flag left out leaves its part as it is. */
 function planChange(line: CallLine, command: string): PlanChange {
   const lanes = lanesFlag(line, command);
+  const description = line.string("description");
   const include = side(line, "include", "include-milestone", command);
   const exclude = side(line, "exclude", "exclude-milestone", command);
   return {
+    ...(description === undefined ? {} : { description }),
     ...(lanes === undefined ? {} : { lanes }),
     ...(include === undefined ? {} : { include }),
     ...(exclude === undefined ? {} : { exclude }),
@@ -84,6 +86,7 @@ function planChange(line: CallLine, command: string): PlanChange {
 }
 
 const CHANGE_FLAGS = [
+  "--description",
   "--lanes",
   "--include",
   "--exclude",
@@ -141,8 +144,9 @@ export function planListText(plans: readonly PlanRecord[]): string {
     .join("\n");
 }
 
+/** The fields one per line, then the description as written. */
 export function planRecordText(plan: PlanRecord): string {
-  return [
+  const fields = [
     `plan      ${plan.name}`,
     `lanes     ${plan.lanes}`,
     `include   ${filterText(plan.include)}`,
@@ -150,6 +154,7 @@ export function planRecordText(plan: PlanRecord): string {
     `tickets   ${plan.tickets}, ${plan.complete} complete`,
     `etag      ${plan.etag}`,
   ].join("\n");
+  return plan.description === null ? fields : `${fields}\n\n${plan.description}`;
 }
 
 function traceText(trace: PlanTrace, graph: PlanGraph): string {
@@ -180,7 +185,9 @@ export async function planList(call: Call): Promise<CommandOutput> {
 
 export async function planShow(call: Call): Promise<CommandOutput> {
   const { plan, graph } = await shownGraph(call);
-  return { value: { ...plan, layout: graph.layout }, text: planText(graph) };
+  const grid = planText(graph);
+  const text = plan.description === null ? grid : `${grid.trimEnd()}\n\n${plan.description}`;
+  return { value: { ...plan, layout: graph.layout }, text };
 }
 
 export async function planCreate(call: Call): Promise<CommandOutput> {
