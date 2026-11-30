@@ -669,7 +669,9 @@ describe("the key bindings", () => {
     const { app } = await loadedApp();
     const frame = await (await openSettings(app)).show("keys");
     expect(paneOf(frame, "Keys ─")).toStartWith("Keys ─");
-    expect(rowOf(frame, "Editing keys")).toBeLessThan(rowOf(frame, "Filter"));
+    const hint = rowOf(frame, "Copy, paste and word keys");
+    expect(hint).toBe(rowOf(frame, "Editing keys") + 1);
+    expect(hint).toBeLessThan(rowOf(frame, "Filter") - 1);
   });
 
   test("every command falls in an area of its own", () => {
