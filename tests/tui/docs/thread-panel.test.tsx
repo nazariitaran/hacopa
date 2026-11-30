@@ -10,7 +10,7 @@ import { writePageBody } from "../../../src/service/pages.ts";
 import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { until } from "../frame.ts";
-import { type Mounted, mountPerTest, step } from "../render.ts";
+import { type Mounted, mountPerTest, step, wheelBurst } from "../render.ts";
 import { anchorFor, closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
 import { cliJson } from "../tickets/helpers.tsx";
 import {
@@ -594,11 +594,8 @@ describe("scrolling a long thread", () => {
 
     const row = rowOf(frame, "Opening note");
     const column = columnOf(lines(frame)[row] ?? "", "Opening note");
-    for (let n = 0; n < 3; n++)
-      await step(setup, () => setup.mockMouse.scroll(column, row, "down"));
-    expect(setup.captureCharFrame()).not.toContain("Opening note");
-    for (let n = 0; n < 3; n++) await step(setup, () => setup.mockMouse.scroll(column, row, "up"));
-    expect(setup.captureCharFrame()).toContain("Opening note");
+    expect(await wheelBurst(setup, column, row, "down", 3)).not.toContain("Opening note");
+    expect(await wheelBurst(setup, column, row, "up", 3)).toContain("Opening note");
   });
 
   test("a reply posted from the panel scrolls it to the end", async () => {

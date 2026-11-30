@@ -16,7 +16,7 @@ import {
   stacked,
 } from "../../../../src/tui/widgets/markdown/runs.ts";
 import { HOSTILE } from "../../../fixtures/markdown/hostile.ts";
-import { DARK_LOOK, type Mounted, mountPerTest, step } from "../../render.ts";
+import { DARK_LOOK, type Mounted, mountPerTest, step, wheelBurst } from "../../render.ts";
 import { cellColours, inKit, lines, lineWith, rowOf } from "../helpers.tsx";
 import { hostileReader, LAYOUT_HAZARDS, pageLines, shownRows } from "./reader-helpers.tsx";
 
@@ -208,6 +208,11 @@ describe("scrolling", () => {
     expect(first).not.toBe("• Line 1");
     const up = await step(setup, () => setup.mockMouse.scroll(5, 5, "up"));
     expect(shownRows(up, VIEWPORT)[0]).toBe("• Line 1");
+  });
+
+  test("wheel events that arrive in one write each scroll a line", async () => {
+    const { setup } = await mountReader({ body: items(100) });
+    expect(shownRows(await wheelBurst(setup, 5, 5, "down", 10), VIEWPORT)[0]).toBe("• Line 11");
   });
 
   test("a resize lays the page out at the new width, from the same line", async () => {

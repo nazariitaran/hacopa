@@ -3,7 +3,7 @@ import { TextAttributes } from "@opentui/core";
 import { useState } from "react";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { type Column, Table, type TableSort } from "../../../src/tui/widgets/table.tsx";
-import { mountPerTest, step } from "../render.ts";
+import { mountPerTest, step, wheelBurst } from "../render.ts";
 import { CURSOR, cellOf, charAt, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -184,6 +184,12 @@ describe("a table", () => {
     expect(seen.cursor).toBeUndefined();
     frame = await step(setup, () => setup.mockMouse.scroll(10, 4, "up"));
     expect(rowOf(frame, "ticket 1 ")).toBe(1);
+  });
+
+  test("wheel events that arrive in one write each scroll a row", async () => {
+    const { setup } = await mountTable();
+    expect(rowOf(await wheelBurst(setup, 10, 4, "down", 10), "ticket 11")).toBe(1);
+    expect(rowOf(await wheelBurst(setup, 10, 4, "up", 7), "ticket 4")).toBe(1);
   });
 
   test("in a narrow pane the header is clipped to the table, short of the scrollbar and border", async () => {

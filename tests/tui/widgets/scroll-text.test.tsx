@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { rendererColours } from "../../../src/tui/theme.tsx";
 import { ScrollText } from "../../../src/tui/widgets/scroll-text.tsx";
-import { DARK_LOOK, mountPerTest, step } from "../render.ts";
+import { DARK_LOOK, mountPerTest, step, wheelBurst } from "../render.ts";
 import { inKit, lines, strayColours } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -66,6 +66,12 @@ describe("scroll text", () => {
     for (let i = 0; i < 3; i++)
       frame = await step(setup, () => setup.mockMouse.scroll(3, 3, "down"));
     expect(top(frame)).toBeGreaterThan(1);
+  });
+
+  test("wheel events that arrive in one write each scroll a row", async () => {
+    const { setup } = await mountText({ focused: false });
+    const before = top(setup.captureCharFrame());
+    expect(top(await wheelBurst(setup, 3, 3, "down", 4))).toBe(before + 4);
   });
 
   test("with a title it has a border, and every colour is the theme's", async () => {

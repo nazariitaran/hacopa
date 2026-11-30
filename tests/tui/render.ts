@@ -171,3 +171,21 @@ export async function step(setup: TestRendererSetup, run: () => unknown = () => 
   await drawInAct(setup);
   return setup.captureCharFrame();
 }
+
+/**
+ * Turns the wheel `times` times at a cell (0-based), all in one terminal write, as a fast flick
+ * can arrive: every event is handled before the next render.
+ */
+export function wheelBurst(
+  setup: TestRendererSetup,
+  x: number,
+  y: number,
+  direction: "up" | "down",
+  times: number,
+): Promise<string> {
+  const button = direction === "up" ? 64 : 65;
+  const event = `\x1b[<${button};${x + 1};${y + 1}M`;
+  return step(setup, () => {
+    setup.renderer.stdin.emit("data", Buffer.from(event.repeat(times)));
+  });
+}

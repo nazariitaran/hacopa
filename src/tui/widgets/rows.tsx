@@ -530,8 +530,10 @@ export function RowsView(props: RowsViewProps) {
       const { count: rows } = latest.current;
       pendingReveal.current = false;
       const heights = lineCountForWidth(viewport.current?.width ?? renderedViewportWidth.current);
+      const clamped = clampTop(Math.round(next), rows, measured(), heights);
+      // Wheel events that arrive in one write run before the next render; each builds on this one.
+      shownTop.current = clamped;
       setView((current) => {
-        const clamped = clampTop(Math.round(next), rows, measured(), heights);
         return clamped === current.top && !current.reveal
           ? current
           : { ...current, top: clamped, reveal: false };

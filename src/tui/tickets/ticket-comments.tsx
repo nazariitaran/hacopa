@@ -160,10 +160,11 @@ export function TicketComments(props: TicketCommentsProps) {
   const latest = useLatest({ props, selectedIndex, top, totalRows, effectiveWidth });
 
   const scrollTo = useCallback(
-    (next: number) => {
+    (next: number | ((top: number) => number)) => {
       const { totalRows: total } = latest.current;
       setView((current) => {
-        const clamped = clampRowTop(next, total, viewportHeightRef.current);
+        const wanted = typeof next === "number" ? next : next(current.top);
+        const clamped = clampRowTop(wanted, total, viewportHeightRef.current);
         return clamped === current.top ? current : { ...current, top: clamped };
       });
     },
@@ -251,9 +252,10 @@ export function TicketComments(props: TicketCommentsProps) {
   const onWheel = useCallback(
     (event: MouseEvent) => {
       const delta = wheelRows(event);
-      if (delta !== 0) scrollTo(latest.current.top + delta);
+      // From the state, not the last render: wheel events that arrive in one write each add to it.
+      if (delta !== 0) scrollTo((top) => top + delta);
     },
-    [latest, scrollTo],
+    [scrollTo],
   );
 
   const onSize = useCallback(

@@ -11,7 +11,7 @@ import { BoardView } from "../../../src/tui/tickets/board-view.tsx";
 import { shownTicket } from "../../../src/tui/tickets/shown.ts";
 import { TICKET_VIEW_DEFINITIONS, TicketsPageOf } from "../../../src/tui/tickets/tickets-page.tsx";
 import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
-import { type Mounted, mountPerTest, step } from "../render.ts";
+import { type Mounted, mountPerTest, step, wheelBurst } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import { charAt, columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
@@ -612,10 +612,7 @@ describe("the board with the mouse", () => {
     const before = setup.captureCharFrame();
     const x = columnOf(headerLine(before, "To do"), "To do");
     const y = rowOf(before, " To do ") + 2;
-    let frame = before;
-    for (let turn = 0; turn < 3; turn++) {
-      frame = await step(setup, () => setup.mockMouse.scroll(x, y, "down"));
-    }
+    const frame = await wheelBurst(setup, x, y, "down", 3);
     expect(boardCursor(setup)).toBeNull();
     expect(columnsOf(frame, ["To do"])[0]?.[0]).toBe(4);
     expect(selectedId(app)).toBeNull();

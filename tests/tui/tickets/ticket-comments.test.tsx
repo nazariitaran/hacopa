@@ -8,7 +8,7 @@ import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import { RESTART_NOTICE } from "../../../src/tui/state/app-state.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
-import { type Mounted, mountPerTest, step } from "../render.ts";
+import { type Mounted, mountPerTest, step, wheelBurst } from "../render.ts";
 import { closeHandles, type LoadedApp, topKind } from "../state/helpers.ts";
 import {
   cellColours,
@@ -441,9 +441,7 @@ describe("scrolling", () => {
 
     const commentRow = rowOf(scrolled, "TallAuthor");
     for (let i = 0; i < 6; i++) scrolled = await arrow("down");
-    for (let i = 0; i < 10; i++) {
-      scrolled = await step(setup, () => setup.mockMouse.scroll(10, commentRow, "down"));
-    }
+    scrolled = await wheelBurst(setup, 10, commentRow, "down", 10);
     expect(scrolled).toContain("tall line 14");
 
     const back = await press("HOME");

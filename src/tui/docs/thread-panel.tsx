@@ -148,21 +148,23 @@ export function ThreadPanel(props: ThreadPanelProps) {
   const latest = useLatest({ props, top, totalRows, effectiveWidth });
 
   const scrollTo = useCallback(
-    (next: number) => {
+    (next: number | ((top: number) => number)) => {
       const { totalRows: total } = latest.current;
       setView((current) => {
-        const clamped = clampRowTop(next, total, viewportHeightRef.current);
+        const wanted = typeof next === "number" ? next : next(current.top);
+        const clamped = clampRowTop(wanted, total, viewportHeightRef.current);
         return clamped === current.top ? current : { ...current, top: clamped };
       });
     },
     [latest],
   );
 
+  // From the state, not the last render: wheel events that arrive in one write each add to it.
   const scrollBy = useCallback(
     (delta: number) => {
-      scrollTo(latest.current.top + delta);
+      scrollTo((top) => top + delta);
     },
-    [latest, scrollTo],
+    [scrollTo],
   );
 
   const rowsControl = useMemo<RowsControl>(
