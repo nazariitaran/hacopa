@@ -10,16 +10,13 @@ const end = process.argv[3] === undefined ? start + 1 : Number(process.argv[3]);
 
 for (let index = start; index < end; index++) {
   const [, source = ""] = HOSTILE[index] ?? [];
-  const started = performance.now();
   const page = parsePage(source);
-  const ms = performance.now() - started;
   const blocks = blocksOf(page);
   const segments = segmentsOf(page);
   const control = controlStrings([page, segments]).length > 0;
   console.log(
     JSON.stringify({
       index,
-      ms,
       blocks: blocks.length,
       segments: segments.length,
       problems: page.problems.length,

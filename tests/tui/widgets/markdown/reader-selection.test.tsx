@@ -6,9 +6,7 @@ import { APP_COMMANDS } from "../../../../src/tui/commands/app-commands.ts";
 import { useCommandLayer } from "../../../../src/tui/commands/layers.tsx";
 import { Reader, type ReaderProps } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import { MOVE_ONTO_WORD_NOTICE } from "../../../../src/tui/widgets/markdown/reader-model.ts";
-import { benchPage } from "../../../fixtures/markdown/bench-page.ts";
 import { mountApp } from "../../commands/harness.tsx";
-import { median } from "../../pty.ts";
 import { mountPerTest, step } from "../../render.ts";
 import { cellOf, coloursOf } from "../helpers.tsx";
 import { mountReader as mountWith, READER_SIZE, shownRows, threadOn } from "./reader-helpers.tsx";
@@ -288,34 +286,3 @@ describe("a code block with a tab", () => {
     expect(commented[1]?.[0]?.quote).toBe("let");
   });
 });
-
-test("1 MB reader stays within scroll and caret budgets with onComment and threads", async () => {
-  const body = benchPage(1 << 20);
-  const threads = [threadOn(1, body, "proof of concept")];
-  const startMount = performance.now();
-  const { setup, press } = await mountReader(
-    { body, threads, activeThreadId: 1, onComment: () => {} },
-    { width: 120, height: 40 },
-  );
-  const showMs = performance.now() - startMount;
-
-  const scrolls: number[] = [];
-  for (let i = 0; i < 30; i++) {
-    const t0 = performance.now();
-    await press("ARROW_DOWN");
-    scrolls.push(performance.now() - t0);
-  }
-
-  await press("v");
-  const carets: number[] = [];
-  for (let i = 0; i < 30; i++) {
-    const t0 = performance.now();
-    await press(i % 2 === 0 ? "ARROW_RIGHT" : "ARROW_DOWN");
-    carets.push(performance.now() - t0);
-  }
-
-  expect(showMs).toBeLessThan(1000);
-  expect(median(scrolls)).toBeLessThan(16);
-  expect(median(carets)).toBeLessThan(16);
-  expect(setup.captureCharFrame().length).toBeGreaterThan(0);
-}, 30_000);

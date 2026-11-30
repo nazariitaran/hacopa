@@ -1,6 +1,6 @@
 import type { Renderable } from "@opentui/core";
 import type { ManualClock, TestRendererSetup } from "@opentui/core/testing";
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../../src/core/comment.ts";
 import { createAnchor } from "../../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
@@ -121,4 +121,38 @@ export function ThreadedReader(props: {
       onComment={props.onComment}
     />
   );
+}
+
+/**
+ * The hostile pages that stress the reader's layout: widths, nesting, tabs, tables and control
+ * characters. `tests/core/markdown/hostile.test.ts` parses every one of them.
+ */
+export const LAYOUT_HAZARDS = [
+  "all C0 and C1",
+  "1 MB of ESC [",
+  "bidi and zero width",
+  "lone surrogates",
+  "1 MB line, one word",
+  "1 MB of tabs",
+  "table 5k cols",
+  "list depth 3000, tab indented",
+  "quote depth 3000 over 3000 lines",
+  "mixed '> - ' depth 2000 on 2000 lines",
+  "blocks: 50k nested opens then 50k closes",
+];
+
+interface PageSlot {
+  show(title: string, body: string): void;
+}
+
+function Hostile({ slot }: { slot: PageSlot }) {
+  const [page, setPage] = useState({ title: "", body: "" });
+  slot.show = (title, body) => setPage({ title, body });
+  return <Reader key={page.title} title={page.title} body={page.body} focused />;
+}
+
+/** A reader mounted anew for each page `show` gives it, as a newly shown page is. */
+export function hostileReader(): { node: ReactNode; show(title: string, body: string): void } {
+  const slot: PageSlot = { show: () => {} };
+  return { node: inKit(<Hostile slot={slot} />), show: (title, body) => slot.show(title, body) };
 }

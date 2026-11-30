@@ -6,6 +6,7 @@ import {
   tokenizeCode,
 } from "../../src/core/syntax-highlight.ts";
 import { COLOUR_TOKENS, type ColourToken } from "../../src/core/themes/tokens.ts";
+import { largeCode } from "../fixtures/code.ts";
 
 const SYNTAX_TOKENS = new Set<string>(COLOUR_TOKENS.filter((t) => t.startsWith("syntax")));
 
@@ -507,7 +508,7 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(code, spans, "return")).toBe("syntaxKeyword");
   });
 
-  test("every tokenizer handles empty, unclosed, hostile-nesting and 50 KB inputs cleanly in linear time", () => {
+  test("every tokenizer handles empty, unclosed, hostile-nesting and 50 KB inputs cleanly", () => {
     const hostileInputs = [
       "",
       "   \n\t\n  ",
@@ -531,34 +532,12 @@ describe("built-in syntax tokenizers", () => {
       }
     }
 
-    const largeChunks: Record<CodeFiletype, string> = {
-      javascript: 'const msg = greet("hello\\nworld", 42) && items.length; // note\n',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: TS template literal sample
-      typescript: "export function run(x: number): string { return `v=${x}`; } // note\n",
-      typescriptreact: 'const el = <Card title="hi" count={42}><span /></Card>;\n',
-      zig: "pub fn add(a: u32) u32 { return std.math.add(a, 42); } // note\n",
-      markdown: "# Heading\n- [x] **bold** and `code` with [docs](https://example.com)\n",
-      sh: 'if test -f "$FILE"; then echo 42 --json | grep ok; fi # note\n',
-      python: 'def run(n: int) -> str: return f"v={n + 1}" if True else "" # note\n',
-      json: '{"name": "ha\\u0063opa", "count": 42, "ok": true, "empty": null},\n',
-      css: ".card:hover { display: flex; color: #1e1e2e; width: calc(100% - 2px); }\n",
-      html: '<div class="hero" data-n="3"><a href="/a?x=1&amp;y=2">Tom &amp; Jerry</a></div>\n',
-      xml: '<svg:g xlink:href="x"><!-- icon --><![CDATA[<raw>&text</raw>]]></svg:g>\n',
-      csharp: 'public string Greet(int n) => $"Hi {n}\\n" + @"C:\\""dir"""; // note\n',
-      java: 'public final String run(int n) { return System.out.format("%d\\n", n); }\n',
-      lua: "local function add(a, b) return table.insert(items, a + b) or nil end -- note\n",
-      php: '<?php $msg = "hi $id\\n"; $this->send($msg, 42, TRUE); ?> // note\n',
-    };
-    const TARGET_BYTES = 50_000;
+    // At 50 KB a tokenizer that does quadratic work runs past the test's timeout.
     for (const filetype of CODE_FILETYPES as readonly CodeFiletype[]) {
-      const chunk = largeChunks[filetype];
-      const large = chunk.repeat(Math.ceil(TARGET_BYTES / chunk.length));
-      const start = performance.now();
+      const large = largeCode(filetype, 50_000);
       const spans = tokenizeCode(filetype, large);
-      const elapsed = performance.now() - start;
       assertValidSpans(large, spans);
       expect(spans.length).toBeGreaterThan(100);
-      expect(elapsed).toBeLessThan(200);
     }
   });
 });

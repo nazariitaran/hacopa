@@ -290,7 +290,7 @@ the keys; this file holds the mechanics behind them.
   the key's command, so a notice that command shows stays.
 - The palette lists the commands, and once a query is typed the project's tickets (by `#id` and
   title), pages, milestones and plans too, all through `rankMatches()`, the best `MOST_MATCHES`
-  of them: drawing every ticket's row costs a frame per key, which `palette-speed.test.tsx` checks. Its `enter` closes it and
+  of them: drawing every ticket's row costs a frame per key, which `bench/tui/shell/palette.test.tsx` checks. Its `enter` closes it and
   runs the chosen command's handler, or opens the chosen thing, once the palette has unmounted (from its effect's cleanup), so the command acts on the screen that was under it, with
   focus back on the widget that had it. Closing blurs the palette's field first: a removed field
   keeps focus until the renderer destroys it, which comes after the effects.
@@ -308,7 +308,7 @@ the keys; this file holds the mechanics behind them.
   `cursorTicket()`: the selected ticket when the view holds it, else the next one at or after it in
   rank order, else the last. A view whose list does not hold the selection leaves it alone until the
   user moves.
-- Views draw only what is on screen, so a 4,000-ticket project stays fast; the `*-speed` tests
+- Views draw only what is on screen, so a 4,000-ticket project stays fast; the benches in `bench/tui/`
   enforce the budgets.
 - A board card with a milestone is a line taller than one without, so `board-layout.ts` counts a
   column's room in lines (`cardRoom()`, `cardsFrom()`, `clampTop()`, `revealCard()`), never in
@@ -351,7 +351,7 @@ the keys; this file holds the mechanics behind them.
 - Folder and page ids overlap, so the tree's keys are `f<id>` and `p<id>`.
 - A folder is created by its path, which `createFolder` splits at `/`: the name is checked with
   `checkFolderName()` first, and the parent's path is read by its id in the same queued call.
-- The tree draws only the rows on screen; `docs-speed.test.tsx` enforces the budgets on the
+- The tree draws only the rows on screen; `bench/tui/docs/docs.test.tsx` enforces the budgets on the
   1,000-page fixture.
 - The editor (`doc-editor`) takes the body the state holds when it opens, or the first one read
   after, once. It saves against that body's etag, and then against the one each save returns; a

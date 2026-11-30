@@ -12,8 +12,9 @@
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "test": "bun test --parallel=6",
+    "bench": "bun scripts/bench.ts",
     "bench-cli": "bun scripts/bench-cli.ts",
-    "check": "bun run check-pins && bun run lint && bun run typecheck && bun run test && bun run bench-cli"
+    "check": "bun run check-pins && bun run lint && bun run typecheck && bun run test && bun run bench && bun run bench-cli"
   },
   "dependencies": {
     "@opentui/core": "0.9.9",

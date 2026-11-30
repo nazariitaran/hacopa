@@ -2,8 +2,8 @@
 
 Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
-`docs/opentui-notes.md` holds what OpenTUI 0.9.9 does and the probe behind each rule. After an OpenTUI
-bump, run `bun test tests/opentui` and update the notes.
+`docs/opentui-notes.md` holds what OpenTUI 0.9.9 does and the rule hacopa follows for it, and what to
+recheck after an OpenTUI bump.
 
 - The renderer runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`, `openConsoleOnError: false`
   and `autoFocus: false`. The mouse is on.

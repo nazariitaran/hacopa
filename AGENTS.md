@@ -22,11 +22,12 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | Command | What it does |
 | --- | --- |
 | `bun install --frozen-lockfile` | install exactly what `bun.lock` lists |
-| `bun run check` | the pin check, lint, the type check, the tests, then the CLI startup bench; must pass before every merge |
+| `bun run check` | the pin check, lint, the type check, the tests, the speed budgets, then the CLI startup bench; must pass before every merge |
 | `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
-| `bun run test` | `bun test` over `tests/` on 6 workers; with one per core the speed budgets fail |
+| `bun run test` | `bun test` over `tests/` on 6 workers |
+| `bun run bench` | `scripts/bench.ts [part of a path]`: the speed budgets in `bench/`, each file alone in its own `bun test`, one after another; a file that fails runs once more and fails only if it fails again |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, in `docs/cli.md` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
@@ -86,7 +87,11 @@ before handing the work over.
 
 ## Other folders
 
-- `tests/` mirrors `src/`. `tests/opentui/` holds the OpenTUI probes.
+- `tests/` mirrors `src/`. A test there holds no time budget: one that guards against quadratic
+  work uses an input large enough to run past the test's timeout.
+- `bench/` holds the speed budgets, as `bun test` files outside the test root that `bunfig.toml` sets,
+  so `bun run test` skips them. Each budget is a median, measured by the helpers of
+  `bench/budget.ts`.
 - `scripts/` holds development scripts.
 - `skill/hacopa/SKILL.md` is the hand-written hacopa skill. `.claude/skills/hacopa` links to its
   folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the lines of its
@@ -128,7 +133,7 @@ before handing the work over.
   `web-tree-sitter`, never calls `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()`
   or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a client it makes OpenTUI's
   default Tree-sitter client, which writes to `~/.local/share/opentui`.
-- After an OpenTUI bump, run `bun test tests/opentui` and update `docs/opentui-notes.md`.
+- After an OpenTUI bump, recheck the rows of `docs/opentui-notes.md`, as its top says.
 
 ## Where to read more
 

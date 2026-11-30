@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { TestRendererSetup } from "@opentui/core/testing";
 import { testRender } from "@opentui/react/test-utils";
-import { act, useState, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { rendererColours } from "../../../../src/tui/theme.tsx";
@@ -18,7 +18,7 @@ import {
 import { HOSTILE } from "../../../fixtures/markdown/hostile.ts";
 import { DARK_LOOK, type Mounted, mountPerTest, step } from "../../render.ts";
 import { cellColours, inKit, lines, lineWith, rowOf } from "../helpers.tsx";
-import { pageLines, shownRows } from "./reader-helpers.tsx";
+import { hostileReader, LAYOUT_HAZARDS, pageLines, shownRows } from "./reader-helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -508,38 +508,12 @@ function Switching({ store }: { store: ReturnType<typeof focusStore> }) {
   return <Reader title="A page" body={STOPS} views={views()} focused={focused} />;
 }
 
-let showHostile: (title: string, body: string) => void = () => {};
-
-/** A reader for each hostile page shown, mounted anew in the same renderer. */
-function Hostile() {
-  const [page, setPage] = useState({ title: "", body: "" });
-  showHostile = (title, body) => setPage({ title, body });
-  return <Reader key={page.title} title={page.title} body={page.body} focused />;
-}
-
-/**
- * The hostile pages that stress the reader's layout: widths, nesting, tabs, tables and control
- * characters. `tests/core/markdown/hostile.test.ts` parses every one of them.
- */
-const LAYOUT_HAZARDS = [
-  "all C0 and C1",
-  "1 MB of ESC [",
-  "bidi and zero width",
-  "lone surrogates",
-  "1 MB line, one word",
-  "1 MB of tabs",
-  "table 5k cols",
-  "list depth 3000, tab indented",
-  "quote depth 3000 over 3000 lines",
-  "mixed '> - ' depth 2000 on 2000 lines",
-  "blocks: 50k nested opens then 50k closes",
-];
-
 // biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters.
 const CONTROL = /[\x00-\x09\x0b-\x1f\x7f-\x9f]/;
 
 describe("hostile pages", () => {
   // One renderer for them all: each case mounts a new reader in it, as a newly shown page does.
+  const hostile = hostileReader();
   let shared: TestRendererSetup | undefined;
   afterAll(async () => {
     const setup = shared;
@@ -552,20 +526,19 @@ describe("hostile pages", () => {
 
   for (const title of LAYOUT_HAZARDS) {
     const source = HOSTILE.find(([name]) => name === title)?.[1];
-    test(`${title}: the first frame comes in under 1 second, every line within the width, no control byte drawn`, async () => {
+    test(`${title}: every line is within the width and no control byte is drawn`, async () => {
       if (source === undefined) throw new Error(`no hostile page "${title}"`);
-      shared ??= await testRender(inKit(<Hostile />), {
+      shared ??= await testRender(hostile.node, {
         width: 80,
         height: 24,
         exitOnCtrlC: false,
         autoFocus: false,
       });
       const setup = shared;
-      const started = performance.now();
-      await act(async () => showHostile(title, source));
-      await setup.renderOnce();
-      setup.captureCharFrame();
-      expect(performance.now() - started).toBeLessThan(1000);
+      await act(async () => hostile.show(title, source));
+      await act(async () => {
+        await setup.renderOnce();
+      });
       const layout = pageLines(setup)[0]?.model.layout();
       expect(layout?.width).toBe(80 - 5);
       const texts = (layout?.lines ?? []).map((line) => line.runs.map((run) => run.text).join(""));

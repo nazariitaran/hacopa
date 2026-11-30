@@ -6,8 +6,6 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 - A headless TUI test renders with `testRender()` from `@opentui/react/test-utils` and reads the frame
   with `captureCharFrame()`. It disposes the renderer inside `act()`.
-- `tests/opentui/harness.ts`: `renderersPerTest()` mounts and disposes renderers, `step()` runs a
-  change in `act()` and draws a frame, `extendForFile()` registers components for one file.
 - `testRender()` defaults to `exitOnCtrlC: true`; a test that presses `ctrl+c` turns it off.
 - `pressKey("tab")` types the letters `t`, `a`, `b`. Use `pressTab()`, `pressArrow()`, `pressEnter()`
   or a key code name such as `pressKey("TAB")`. Enter is named `return`.

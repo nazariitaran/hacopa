@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
-import { ScrollBarRenderable } from "@opentui/core";
+import { type CliRenderer, type RenderContext, ScrollBarRenderable } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 import { sizeScrollBar } from "../../../src/tui/widgets/scroll-bar.ts";
-import { contextOf } from "../../opentui/harness.ts";
+
+// OpenTUI 0.9.9 types `CliRenderer.selectionBg` as `RGBA | undefined` but `RenderContext` as an
+// optional `RGBA`, which `exactOptionalPropertyTypes` rejects; the renderer is a valid context.
+function contextOf(renderer: CliRenderer): RenderContext {
+  return renderer as RenderContext;
+}
 
 test("sizing a scrolled bar again keeps its position and reports no scroll", async () => {
   const { renderer } = await createTestRenderer({ width: 3, height: 24 });

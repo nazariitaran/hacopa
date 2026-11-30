@@ -125,30 +125,19 @@ describe("properties", () => {
   });
 });
 
+// At 1 MB, quadratic work runs past the test's timeout.
 describe("hostile input", () => {
   const megabyte = 1024 * 1024;
 
-  function timed(input: string): number {
-    const start = performance.now();
-    sanitize(input);
-    return performance.now() - start;
-  }
-
-  test("1 MB of repeated CSI introducers finishes within 1 s", () => {
-    const input = `${ESC}[`.repeat(megabyte / 2);
-    expect(sanitize(input)).toBe("");
-    expect(timed(input)).toBeLessThan(1000);
+  test("1 MB of repeated CSI introducers strips to nothing", () => {
+    expect(sanitize(`${ESC}[`.repeat(megabyte / 2))).toBe("");
   });
 
-  test("1 MB of OSC introducers with no terminator finishes within 1 s", () => {
-    const input = `${ESC}]`.repeat(megabyte / 2);
-    expect(sanitize(input)).toBe("");
-    expect(timed(input)).toBeLessThan(1000);
+  test("1 MB of OSC introducers with no terminator strips to nothing", () => {
+    expect(sanitize(`${ESC}]`.repeat(megabyte / 2))).toBe("");
   });
 
-  test("1 MB of lone ESC before controls finishes within 1 s", () => {
-    const input = `${ESC}\x01`.repeat(megabyte / 2);
-    expect(sanitize(input)).toBe("");
-    expect(timed(input)).toBeLessThan(1000);
+  test("1 MB of lone ESC before controls strips to nothing", () => {
+    expect(sanitize(`${ESC}\x01`.repeat(megabyte / 2))).toBe("");
   });
 });
