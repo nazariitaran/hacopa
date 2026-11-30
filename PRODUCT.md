@@ -72,7 +72,8 @@ dependency plans sit in one tool and link to each other.
   light, monokai, high-contrast dark and light).
 - `scripts/widget-gallery.tsx` shows the widget kit in any theme; gallery snapshots per theme live in
   the tests.
-- No users, testimonials, benchmarks against competitors, pricing or licence yet; do not invent them.
+- Licence: MIT (`LICENSE`).
+- No users, testimonials, benchmarks against competitors or pricing yet; do not invent them.
 
 ## Product Principles
 
