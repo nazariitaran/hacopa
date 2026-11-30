@@ -29,6 +29,7 @@ import { cut, oneLine } from "../widgets/cut.ts";
 import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
 
 export const PLAN_LAYER = "page:plan" satisfies LayerId;
+export const DESCRIPTION_LAYER = "overlay:description" satisfies LayerId;
 
 /** The cells of a dialog's body line: the dialog less its border and padding. */
 const BODY_WIDTH = DIALOG_WIDTH - 4;
@@ -250,6 +251,18 @@ export const PLAN_VIEW_COMMANDS: readonly CommandSpec[] = [
       const described = describedShown(context);
       if (described === undefined) return false;
       described.app.actions.pushDescription(described.of);
+    },
+  },
+  {
+    id: "plan.close-description",
+    title: "Hide description",
+    layer: DESCRIPTION_LAYER,
+    keys: ["d"],
+    footer: { title: "Description", order: 3 },
+    run(context) {
+      const app = context.app();
+      if (app?.getState().screens.at(-1)?.kind !== "description") return false;
+      app.actions.popScreen();
     },
   },
   {

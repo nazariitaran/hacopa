@@ -4,15 +4,18 @@ import { useCallback, useMemo, useState } from "react";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { DESCRIPTION_WIDTH } from "../plans/description-screen.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import { cursorRow } from "../state/milestones-page.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { useDescriptionData, useDescriptionProblems } from "../tickets/description-data.ts";
+import { WIDE_TICKET_COLUMNS } from "../tickets/layout.ts";
 import { lineWidth } from "../widgets/cut.ts";
 import { Reader } from "../widgets/markdown/reader.tsx";
 import { ProgressBar } from "../widgets/progress-bar.tsx";
+import { useScreenSize } from "../widgets/screen-size.ts";
 import { type Column, Table } from "../widgets/table.tsx";
 import { Line } from "../widgets/text.tsx";
 import { screenMilestone } from "./commands.ts";
@@ -22,6 +25,17 @@ const KEEP_FOCUS = () => {};
 
 /** The share of the screen's rows a description takes at most, so the tickets keep the most. */
 const DESCRIPTION_SHARE = 1 / 3;
+/** The share of a wide screen's columns the description beside the tickets takes at most. */
+const SIDE_SHARE = 2 / 5;
+
+/** A box's rows once laid out, and the size callback that measures them. */
+function useMeasuredRows() {
+  const [rows, setRows] = useState<number | undefined>(undefined);
+  const onSize = useCallback(function (this: BoxRenderable) {
+    if (this.height > 0) setRows((was) => (was === this.height ? was : this.height));
+  }, []);
+  return [rows, onSize] as const;
+}
 
 /**
  * The milestone the screen names: its name, its date, its progress, its description when it has
@@ -71,10 +85,10 @@ export function MilestoneScreen() {
       },
     ];
   }, [allTickets, statuses, icons]);
-  const [rows, setRows] = useState<number | undefined>(undefined);
-  const onSize = useCallback(function (this: BoxRenderable) {
-    if (this.height > 0) setRows((was) => (was === this.height ? was : this.height));
-  }, []);
+  const { width: screenWidth } = useScreenSize();
+  const wide = screenWidth >= WIDE_TICKET_COLUMNS;
+  const [rows, onSize] = useMeasuredRows();
+  const [sideRows, onSideSize] = useMeasuredRows();
 
   const project = state?.project ?? undefined;
   if (app === undefined || shown === undefined || tickets === undefined || project === undefined) {
@@ -99,7 +113,7 @@ export function MilestoneScreen() {
           </box>
         )}
       </box>
-      {milestone.description === null || rows === undefined ? null : (
+      {wide || milestone.description === null || rows === undefined ? null : (
         <MilestoneDescription
           app={app}
           project={project}
@@ -108,24 +122,41 @@ export function MilestoneScreen() {
           active={active}
         />
       )}
-      <Table
-        title="Tickets"
-        rows={tickets}
-        rowKey={(ticket) => ticket.id}
-        columns={columns}
-        cursor={cursor}
-        onCursorChange={(key) => {
-          const id = Number(key);
-          app.actions.selectMilestoneTicket(
-            id,
-            tickets.findIndex((ticket) => ticket.id === id),
-          );
-        }}
-        empty="No tickets in this milestone"
-        focused={isTop}
-        onFocusRequest={KEEP_FOCUS}
-        active={active}
-      />
+      <box flexDirection="row" flexGrow={1} flexBasis={0} gap={1} onSizeChange={onSideSize}>
+        <Table
+          title="Tickets"
+          rows={tickets}
+          rowKey={(ticket) => ticket.id}
+          columns={columns}
+          cursor={cursor}
+          onCursorChange={(key) => {
+            const id = Number(key);
+            app.actions.selectMilestoneTicket(
+              id,
+              tickets.findIndex((ticket) => ticket.id === id),
+            );
+          }}
+          empty="No tickets in this milestone"
+          focused={isTop}
+          onFocusRequest={KEEP_FOCUS}
+          active={active}
+        />
+        {!wide || milestone.description === null || sideRows === undefined ? null : (
+          <box
+            flexDirection="column"
+            flexShrink={0}
+            width={Math.min(DESCRIPTION_WIDTH, Math.floor(screenWidth * SIDE_SHARE))}
+          >
+            <MilestoneDescription
+              app={app}
+              project={project}
+              description={milestone.description}
+              rows={sideRows}
+              active={active}
+            />
+          </box>
+        )}
+      </box>
     </box>
   );
 }

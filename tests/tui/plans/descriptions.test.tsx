@@ -91,7 +91,7 @@ function focusedText(setup: Mounted): string {
 function boxRows(frame: string, title: string): number {
   const shown = lines(frame);
   const top = rowOf(frame, `─${title}`);
-  const column = shown[top]?.indexOf("┌") ?? -1;
+  const column = (shown[top]?.indexOf(`─${title}`) ?? 0) - 1;
   const bottom = shown.findIndex((line, row) => row > top && line[column] === "└");
   return bottom - top + 1;
 }
@@ -119,9 +119,9 @@ describe("the milestone screen", () => {
     expect(screens()).toEqual(["milestones", "milestone"]);
   });
 
-  test("draws a short description as markdown, as tall as it is, above the tickets", async () => {
+  test("under 100 columns draws a short description as markdown, as tall as it is, above the tickets", async () => {
     const loaded = await project({ milestone: "Ship the **first** cut.\n\n- then rest" });
-    const { openMilestone } = await mountApp(loaded);
+    const { openMilestone } = await mountApp(loaded, { width: 99, height: 30 });
     const frame = await openMilestone("Alpha");
     expect(frame).toContain("Ship the first cut.");
     expect(frame).not.toContain("**");
@@ -132,13 +132,38 @@ describe("the milestone screen", () => {
     expect(footerOf(frame)).toContain("d Description");
   });
 
-  test("draws the description at its own height from the first frame it shows in", async () => {
+  test("from 100 columns draws the description right of the tickets, as tall as it is", async () => {
     const loaded = await project({ milestone: "Ship the **first** cut.\n\n- then rest" });
-    const { setup } = await mountApp(loaded);
-    await step(setup, () => loaded.app.actions.showPage("milestones"));
-    const heights = await boxRowsPerFrame(setup, "Description", () => setup.mockInput.pressEnter());
-    expect([...new Set(heights)]).toEqual([5]);
+    const { openMilestone } = await mountApp(loaded, { width: 100, height: 30 });
+    const frame = await openMilestone("Alpha");
+    expect(rowOf(frame, "─Description")).toBe(rowOf(frame, "─Tickets"));
+    const top = lines(frame)[rowOf(frame, "─Tickets")] ?? "";
+    expect(top.indexOf("─Description")).toBeGreaterThan(top.indexOf("─Tickets"));
+    expect(boxRows(frame, "Description")).toBe(5);
+    expect(rowOf(frame, "─Tickets")).toBe(rowOf(frame, "░") + 2);
+    expect(footerOf(frame)).toContain("d Description");
   });
+
+  test("from 100 columns a long description is at most as tall as the tickets", async () => {
+    const loaded = await project({ milestone: LONG });
+    const { openMilestone } = await mountApp(loaded, { width: 100, height: 30 });
+    const frame = await openMilestone("Alpha");
+    expect(boxRows(frame, "Description")).toBe(boxRows(frame, "Tickets"));
+    expect(frame).toContain("Line 1 of the goal.");
+    expect(frame).not.toContain("Line 30 of the goal.");
+  });
+
+  for (const width of [99, 100]) {
+    test(`at ${width} columns draws the description at its own height from the first frame it shows in`, async () => {
+      const loaded = await project({ milestone: "Ship the **first** cut.\n\n- then rest" });
+      const { setup } = await mountApp(loaded, { width, height: 30 });
+      await step(setup, () => loaded.app.actions.showPage("milestones"));
+      const heights = await boxRowsPerFrame(setup, "Description", () =>
+        setup.mockInput.pressEnter(),
+      );
+      expect([...new Set(heights)]).toEqual([5]);
+    });
+  }
 
   test("a blank description keeps one row inside its box", async () => {
     const loaded = await project({ milestone: "\n" });
@@ -213,6 +238,22 @@ describe("the plan screen's d", () => {
     await press("p");
     const heights = await boxRowsPerFrame(setup, "Alpha", () => setup.mockInput.pressKey("d"));
     expect([...new Set(heights)]).toEqual([3]);
+  });
+
+  test("d toggles the description: a second d closes it, as escape does", async () => {
+    const loaded = await project({ milestone: "Alpha's own goal." });
+    const { openMilestone, press, pressEscape, screens } = await mountApp(loaded);
+    await openMilestone("Alpha");
+    const before = await press("p");
+    let frame = await press("d");
+    expect(screens()).toEqual(["milestones", "milestone", "plan", "description"]);
+    expect(footerOf(frame)).toContain("d Description");
+    frame = await press("d");
+    expect(screens()).toEqual(["milestones", "milestone", "plan"]);
+    expect(frame).toBe(before);
+    await press("d");
+    await pressEscape();
+    expect(screens()).toEqual(["milestones", "milestone", "plan"]);
   });
 
   test("is not offered without a description, and d does nothing", async () => {

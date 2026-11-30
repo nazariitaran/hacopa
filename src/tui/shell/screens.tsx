@@ -10,7 +10,7 @@ import { MilestoneScreen } from "../milestones/milestone-screen.tsx";
 import { MilestonesPage } from "../milestones/milestones-page.tsx";
 import { PLAN_FORM_LAYER, PLANS_LAYER } from "../plans/commands.ts";
 import { DescriptionScreen } from "../plans/description-screen.tsx";
-import { PLAN_LAYER } from "../plans/plan-commands.ts";
+import { DESCRIPTION_LAYER, PLAN_LAYER } from "../plans/plan-commands.ts";
 import { PlanFormScreen } from "../plans/plan-form.tsx";
 import { PlanScreen } from "../plans/plan-screen.tsx";
 import { PlansPage } from "../plans/plans-page.tsx";
@@ -114,6 +114,6 @@ export const APP_SCREENS: ScreenSet = {
   milestone: { title: "Milestone", layer: "page:milestone", Component: MilestoneScreen },
   plan: { title: "Plan", layer: PLAN_LAYER, Component: PlanScreen },
   "plan-form": { title: "Plan form", layer: PLAN_FORM_LAYER, Component: PlanFormScreen },
-  description: { title: "Description", layer: "overlay:description", Component: DescriptionScreen },
+  description: { title: "Description", layer: DESCRIPTION_LAYER, Component: DescriptionScreen },
   syntax: { title: "Syntax reference", layer: "page:syntax", Component: SyntaxScreen },
 };
