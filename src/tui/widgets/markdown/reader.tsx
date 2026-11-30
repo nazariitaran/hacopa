@@ -417,14 +417,18 @@ export function Reader(props: ReaderProps) {
   const sized =
     fitRows === undefined
       ? { flexGrow: 1, flexBasis: 0 }
-      : {
-          height: Math.max(
-            1,
-            // A blank page lays out no line, and the box would close on its border.
-            Math.min(fitRows, Math.max(1, pageRows ?? fitRows) + (ruled ? 1 : 2) + problemRows),
-          ),
-          flexShrink: 0,
-        };
+      : pageRows === undefined
+        ? // Laid out for its width only, out of the flow and unpainted, so no frame shows the
+          // reader at a height it is not going to keep.
+          { position: "absolute" as const, width: "100%" as const, height: fitRows, opacity: 0 }
+        : {
+            height: Math.max(
+              1,
+              // A blank page lays out no line, and the box would close on its border.
+              Math.min(fitRows, Math.max(1, pageRows) + (ruled ? 1 : 2) + problemRows),
+            ),
+            flexShrink: 0,
+          };
 
   return (
     <kit-box

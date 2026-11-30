@@ -488,7 +488,8 @@ the keys; this file holds the mechanics behind them.
 - A reader given `fitRows` is as tall as its page needs, up to that many rows. Only the model knows
   the page's lines, once its slots have a width, so the reader takes its height from the model's
   change callback: it fits one frame after its first layout, and its parent's measured room one
-  frame before that.
+  frame before that. Until it fits it is laid out out of the flow at opacity 0, so no frame draws
+  it, or pushes what follows it, at a height it will not keep.
 - `context.readOnly` is the reader's `readOnly`, as a ticket's description sets it: a stop that
   writes the page is left out there, as the task hook leaves out the task's stop.
 - A tick goes through `ReaderData.tick` to the app state's `tickTask()` with the etag of the body on

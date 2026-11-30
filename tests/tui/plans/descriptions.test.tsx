@@ -96,6 +96,17 @@ function boxRows(frame: string, title: string): number {
   return bottom - top + 1;
 }
 
+/** `boxRows` of `title` in each of the four frames from `run` on that draws the box. */
+async function boxRowsPerFrame(setup: Mounted, title: string, run: () => unknown) {
+  const heights: number[] = [];
+  let frame = await step(setup, run);
+  for (let n = 0; n < 4; n++) {
+    if (frame.includes(`─${title}`)) heights.push(boxRows(frame, title));
+    frame = await step(setup);
+  }
+  return heights;
+}
+
 describe("the milestone screen", () => {
   test("with no description draws the tickets right under the progress and offers no d", async () => {
     const loaded = await project();
@@ -119,6 +130,14 @@ describe("the milestone screen", () => {
     expect(rowOf(frame, "─Tickets")).toBe(rowOf(frame, "─Description") + 5);
     expect(frame).toContain("Upper");
     expect(footerOf(frame)).toContain("d Description");
+  });
+
+  test("draws the description at its own height from the first frame it shows in", async () => {
+    const loaded = await project({ milestone: "Ship the **first** cut.\n\n- then rest" });
+    const { setup } = await mountApp(loaded);
+    await step(setup, () => loaded.app.actions.showPage("milestones"));
+    const heights = await boxRowsPerFrame(setup, "Description", () => setup.mockInput.pressEnter());
+    expect([...new Set(heights)]).toEqual([5]);
   });
 
   test("a blank description keeps one row inside its box", async () => {
@@ -185,6 +204,15 @@ describe("the plan screen's d", () => {
     frame = await press("d");
     expect(screens()).toEqual(["milestones", "milestone", "plan", "description"]);
     expect(frame).toContain("Alpha's own goal.");
+  });
+
+  test("draws a short description at its own height from the first frame it shows in", async () => {
+    const loaded = await project({ milestone: "Alpha's own goal." });
+    const { openMilestone, press, setup } = await mountApp(loaded);
+    await openMilestone("Alpha");
+    await press("p");
+    const heights = await boxRowsPerFrame(setup, "Alpha", () => setup.mockInput.pressKey("d"));
+    expect([...new Set(heights)]).toEqual([3]);
   });
 
   test("is not offered without a description, and d does nothing", async () => {
