@@ -37,6 +37,7 @@ recheck after an OpenTUI bump.
   through the field's `handlePaste()`, and on a remote session copies through the terminal's OSC 52
   alone and never reads or starts the host clipboard.
 - A selection made with `shift` and a key holds the character after the cursor too (row K10).
+- With a selection, a line or text move only collapses it; hacopa's fields move on (row K12).
 - React:
   - An element never switches between the `content` prop and children, and never drops `content`. A
     block that changes type gets a new key.

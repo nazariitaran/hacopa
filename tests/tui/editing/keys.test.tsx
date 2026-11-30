@@ -276,6 +276,34 @@ for (const family of ["mac", "pc"] as const) {
         expect(results).toEqual(expected);
       });
 
+      test("a line or document move drops a selection and goes where it goes without one", async () => {
+        const { setup, editor } = await mountField(mount, family, kind);
+        const [selectWord] = MOVES[family]["select word backward"];
+        if (selectWord === undefined) throw new Error("no select word backward key");
+        const moves = ["line start", "line end", "document start", "document end"] as const;
+        const results: Record<string, Result> = {};
+        const expected: Record<string, Result> = {};
+        for (const move of moves) {
+          for (const press of MOVES[family][move]) {
+            const label = `${move}: ${describePress(press)}`;
+            await step(setup, () => {
+              editor().setText(START[kind].text);
+              editor().cursorOffset = START[kind].cursor;
+            });
+            await step(setup, () => setup.mockInput.pressKey(selectWord[0], selectWord[1]));
+            expect(editor().getSelectedText()).not.toBe("");
+            await step(setup, () => setup.mockInput.pressKey(press[0], press[1]));
+            results[label] = {
+              text: editor().plainText,
+              cursor: editor().cursorOffset,
+              selected: editor().getSelectedText(),
+            };
+            expected[label] = EXPECTED[kind][move];
+          }
+        }
+        expect(results).toEqual(expected);
+      });
+
       test("undo and redo", async () => {
         const { setup, editor } = await mountField(mount, family, kind);
         const results: Record<string, string[]> = {};

@@ -180,6 +180,8 @@ the keys; this file holds the mechanics behind them.
 - A text field is OpenTUI's `<input>` or `<textarea>` with `useTextField("input" | "textarea",
   active?)` from `src/tui/editing/field.tsx`: put its `ref` and `keyBindings` on the element. The
   hook registers the `field:text` layer on that field, so copy, cut and paste run while it has focus.
+  It also makes the field's line and text moves drop a selection and move from the cursor (row K12
+  of `docs/opentui-notes.md`); a field made without it keeps OpenTUI's collapse.
 - The family is `editingFamily()` in `keys.ts`: the user setting `editingKeys`, where `platform` is
   mac on macOS and pc elsewhere. `runTui()` reads it once at start. `fieldKeyBindings(family, kind)`
   is a field's `keyBindings`, merged over OpenTUI's defaults, so it holds only what differs; the mac

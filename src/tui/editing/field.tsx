@@ -1,6 +1,19 @@
-import type { InputKeyBinding, InputRenderable, TextareaRenderable } from "@opentui/core";
+import type {
+  EditBufferRenderable,
+  InputKeyBinding,
+  InputRenderable,
+  TextareaRenderable,
+} from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { createContext, type ReactNode, type RefObject, useContext, useMemo, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { type EditingFamily, editingFamily, type FieldKind, fieldKeyBindings } from "./keys.ts";
 
@@ -38,6 +51,36 @@ export function useTextField(
   const family = useEditingFamily();
   const ref = useRef<TextareaRenderable | null>(null);
   useCommandLayer("field:text", { target: ref, ...(active === undefined ? {} : { active }) });
+  useLayoutEffect(() => {
+    if (ref.current !== null) moveLinesPastSelection(ref.current);
+  });
   const keyBindings = useMemo(() => fieldKeyBindings(family, kind), [family, kind]);
   return { ref, keyBindings };
+}
+
+const LINE_MOVES = [
+  "gotoLineHome",
+  "gotoLineEnd",
+  "gotoVisualLineHome",
+  "gotoVisualLineEnd",
+  "gotoBufferHome",
+  "gotoBufferEnd",
+] as const;
+
+const movedPastSelection = new WeakSet<EditBufferRenderable>();
+
+/**
+ * OpenTUI's line and text moves only collapse a selection to its edge; in macOS and Windows fields
+ * they drop it and go to the line's or the text's start or end, from the cursor.
+ */
+function moveLinesPastSelection(field: EditBufferRenderable): void {
+  if (movedPastSelection.has(field)) return;
+  movedPastSelection.add(field);
+  for (const name of LINE_MOVES) {
+    const move = field[name].bind(field);
+    field[name] = (options) => {
+      if (options?.select !== true) field.clearSelection();
+      return move(options);
+    };
+  }
 }
