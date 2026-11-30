@@ -94,22 +94,28 @@ describe("a milestone's progress", () => {
 });
 
 describe("finding a milestone", () => {
-  test("matches the name ignoring case", () => {
-    expect(addressedMilestone(MILESTONES, "über").id).toBe(4);
-    expect(namedMilestone(MILESTONES, "BETA").id).toBe(2);
+  test("an addressed one is found by id, and a missing id is not-found", () => {
+    expect(addressedMilestone(MILESTONES, 4).name).toBe("Über");
+    const error = expectHacopaError(() => addressedMilestone(MILESTONES, 9), {
+      code: "not-found",
+      details: { id: 9 },
+    });
+    expect(error.message).toBe("milestone 9 does not exist");
   });
 
-  test("an addressed one that does not exist is not-found, with the milestones", () => {
-    expectHacopaError(() => addressedMilestone(MILESTONES, "Gamma"), {
-      code: "not-found",
-      details: { name: "Gamma", milestones: ["Alpha", "Über", "Beta"] },
-    });
+  test("one named as a value matches the name ignoring case, or the id", () => {
+    expect(namedMilestone(MILESTONES, "BETA").id).toBe(2);
+    expect(namedMilestone(MILESTONES, 4).name).toBe("Über");
   });
 
   test("one named as a value that does not exist is unknown-milestone, with the milestones", () => {
     expectHacopaError(() => namedMilestone([], "Gamma"), {
       code: "validation",
       details: { rule: "unknown-milestone", name: "Gamma", milestones: [] },
+    });
+    expectHacopaError(() => namedMilestone(MILESTONES, 9), {
+      code: "validation",
+      details: { rule: "unknown-milestone", id: 9, milestones: ["Alpha", "Über", "Beta"] },
     });
   });
 });

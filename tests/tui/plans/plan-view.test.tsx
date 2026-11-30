@@ -10,7 +10,7 @@ import { footerOf } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import { cliJson, idArg, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { columnOf, focusConfirm, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -517,7 +517,12 @@ describe("removing a ticket", () => {
     await page.arrow("right");
     await page.arrow("right");
     await page.press("x");
-    await runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]);
+    await runElsewhere(loaded, [
+      "plan",
+      "rename",
+      await idArg(loaded, "plan", "Launch"),
+      "Renamed",
+    ]);
     await focusConfirm(page.setup);
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.name === "Renamed");
@@ -600,7 +605,13 @@ describe("refresh", () => {
     const page = await openPlan(loaded);
     await page.arrow("right");
     await page.arrow("right");
-    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "3"]);
+    await runElsewhere(loaded, [
+      "plan",
+      "update",
+      await idArg(loaded, "plan", "Launch"),
+      "--exclude",
+      "3",
+    ]);
     await runElsewhere(loaded, ["ticket", "update", "2", "--status", "Done"]);
     const frame = await page.refresh();
     expect(frame).not.toContain("Lower");
@@ -612,7 +623,7 @@ describe("refresh", () => {
   test("closes the view of a plan deleted elsewhere, saying so", async () => {
     const loaded = await planProject(DIAMOND);
     const page = await openPlan(loaded);
-    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Launch")]);
     const frame = await page.refresh();
     expect(page.screens()).toEqual(["plans"]);
     expect(loaded.app.getState().notice).toBe('plan "Launch" was deleted');
@@ -630,7 +641,13 @@ describe("refresh", () => {
     expect(bottom).not.toContain("#13 ");
     // 12 loose tickets stay: 13 rows of cards, nine more than the view shows.
     const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
-    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", loose]);
+    await runElsewhere(loaded, [
+      "plan",
+      "update",
+      await idArg(loaded, "plan", "Launch"),
+      "--exclude",
+      loose,
+    ]);
     const frame = await page.refresh();
     expect(frame).toContain("#42 ");
     const at = rowOf(frame, "▌ ▷ #35 ");
@@ -649,7 +666,13 @@ describe("refresh", () => {
     await page.arrow("right");
     await page.arrow("right");
     expect(selected(loaded)).toBe(4);
-    await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", "4"]);
+    await runElsewhere(loaded, [
+      "plan",
+      "update",
+      await idArg(loaded, "plan", "Launch"),
+      "--exclude",
+      "4",
+    ]);
     const frame = await page.refresh();
     expect(selected(loaded)).toBe(1);
     expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 2");

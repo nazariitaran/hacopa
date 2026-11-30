@@ -54,7 +54,11 @@ import {
   replyToPageThread,
 } from "../../../src/service/comments.ts";
 import { handleFor, type ProjectHandle } from "../../../src/service/handle.ts";
-import { createMilestone, deleteMilestone } from "../../../src/service/milestones.ts";
+import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+} from "../../../src/service/milestones.ts";
 import { createPage, getPage, writePageBody } from "../../../src/service/pages.ts";
 import { createPlan, getPlan, updatePlan } from "../../../src/service/plans.ts";
 import {
@@ -327,7 +331,7 @@ async function writePlans(id: string, args: readonly number[], name: string): Pr
   await nextLine();
   const doomedTicket = (n: number) => firstDoomed + (n % doomed);
   const doomedMilestone = (n: number) => `Doomed ${n % milestones}`;
-  const created: { name: string; etag: string }[] = [];
+  const created: { id: number; etag: string }[] = [];
   for (let n = 0; n < count; n++) {
     const seed = offset + n;
     let tickets = { include: [kept, doomedTicket(seed)], exclude: [doomedTicket(seed + 1)] };
@@ -339,7 +343,7 @@ async function writePlans(id: string, args: readonly number[], name: string): Pr
           include: { tickets: tickets.include, milestones: named.include },
           exclude: { tickets: tickets.exclude, milestones: named.exclude },
         });
-        created.push({ name: plan.name, etag: plan.etag });
+        created.push({ id: plan.id, etag: plan.etag });
         break;
       } catch (error) {
         const item = refusedItem(error);
@@ -359,12 +363,12 @@ async function writePlans(id: string, args: readonly number[], name: string): Pr
     let etag = plan.etag;
     for (;;) {
       try {
-        await updatePlan(project, plan.name, { lanes: "assignee" }, etag);
+        await updatePlan(project, plan.id, { lanes: "assignee" }, etag);
         break;
       } catch (error) {
         if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
         conflicts++;
-        etag = (await getPlan(project, plan.name)).plan.etag;
+        etag = (await getPlan(project, plan.id)).plan.etag;
       }
     }
   }
@@ -375,13 +379,15 @@ async function writePlans(id: string, args: readonly number[], name: string): Pr
 async function deleteDoomed(id: string, args: readonly number[]): Promise<void> {
   const [firstDoomed = 0, doomed = 0, milestones = 0] = args;
   const project = await openHandle(id);
+  const milestoneIds = new Map((await listMilestones(project)).map((m) => [m.name, m.id]));
   reply("ready");
   await nextLine();
   let changed = 0;
   for (let n = 0; n < Math.max(doomed, milestones); n++) {
     if (n < doomed) changed += (await deleteTicket(project, firstDoomed + n)).changedPlanIds.length;
     if (n < milestones) {
-      changed += (await deleteMilestone(project, `Doomed ${n}`)).changedPlanIds.length;
+      const doomedId = milestoneIds.get(`Doomed ${n}`) ?? 0;
+      changed += (await deleteMilestone(project, doomedId)).changedPlanIds.length;
     }
     await Bun.sleep(2);
   }

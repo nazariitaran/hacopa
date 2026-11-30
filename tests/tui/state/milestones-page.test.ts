@@ -110,7 +110,7 @@ describe("the milestone actions", () => {
     const { app } = loaded;
     const alpha = app.getState().project?.milestones[0]?.id ?? -1;
     const etag = app.getState().project?.milestones[0]?.etag ?? "";
-    await deleteMilestone(loaded.handle, "Alpha");
+    await deleteMilestone(loaded.handle, alpha);
     expect(await app.actions.moveMilestoneBy(alpha, 1)).toBeUndefined();
     expect(app.getState().notice).toBe('milestone "Alpha" was deleted');
     expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
@@ -128,9 +128,9 @@ describe("the milestone actions", () => {
     app.actions.pushMilestone(id);
     const write = milestoneService.updateMilestone;
     const spy = spyOn(milestoneService, "updateMilestone").mockImplementation(
-      async (handle, name, change, ifEtag) => {
-        const written = await write(handle, name, change, ifEtag);
-        await deleteMilestone(handle, name);
+      async (handle, milestone, change, ifEtag) => {
+        const written = await write(handle, milestone, change, ifEtag);
+        await deleteMilestone(handle, milestone);
         return written;
       },
     );
@@ -150,8 +150,8 @@ describe("the milestone actions", () => {
   test("a write that finds a milestone renamed elsewhere reads the tickets again", async () => {
     const loaded = await project();
     const { app } = loaded;
-    const beta = app.getState().project?.milestones[1]?.id ?? -1;
-    await renameMilestone(loaded.handle, "Alpha", "Renamed");
+    const [alpha = -1, beta = -1] = app.getState().project?.milestones.map((each) => each.id) ?? [];
+    await renameMilestone(loaded.handle, alpha, "Renamed");
     await app.actions.moveMilestoneBy(beta, -1);
     expect(app.getState().project?.milestones.map((each) => each.name)).toEqual([
       "Beta",
@@ -165,8 +165,9 @@ describe("the milestone actions", () => {
     const loaded = await project();
     const { app } = loaded;
     const [, , three = -1] = loaded.ids;
-    const gamma = app.getState().project?.milestones[2]?.id ?? -1;
-    await renameMilestone(loaded.handle, "Beta", "Second");
+    const [, beta = -1, gamma = -1] =
+      app.getState().project?.milestones.map((each) => each.id) ?? [];
+    await renameMilestone(loaded.handle, beta, "Second");
     const deletion = await app.actions.deleteMilestone(gamma);
     expect(deletion?.changedTicketIds).toEqual([]);
     const held = app.getState().project;
@@ -183,14 +184,15 @@ describe("the milestone actions", () => {
     const loaded = await project();
     const { app } = loaded;
     const [one = -1, , three = -1] = loaded.ids;
-    await renameMilestone(loaded.handle, "Beta", "Second");
+    const beta = app.getState().project?.milestones[1]?.id ?? -1;
+    await renameMilestone(loaded.handle, beta, "Second");
     expect(await app.actions.changeTicketStatus(one, "Done")).toBeDefined();
     const held = app.getState().project;
     expect(held?.milestones.map((each) => each.name)).toEqual(["Alpha", "Second", "Gamma"]);
     expect(held?.tickets.find((each) => each.id === three)?.milestone).toBe("Second");
     expect(held?.tickets).toEqual(await listTickets(loaded.handle));
 
-    await renameMilestone(loaded.handle, "Second", "Third");
+    await renameMilestone(loaded.handle, beta, "Third");
     const two = held?.tickets.find((each) => each.id === loaded.ids[1]);
     const saved = await app.actions.saveTicket(two?.id ?? -1, { title: "Two!" }, two?.etag ?? "");
     expect(saved !== undefined && "saved" in saved).toBe(true);
@@ -225,7 +227,7 @@ describe("the milestone actions", () => {
         date: "2027-01-01",
       });
       expect(spy.mock.calls.map((call) => call.slice(1))).toEqual([
-        ["Alpha", { name: "Launch", date: "2027-01-01" }, alpha?.etag],
+        [alpha?.id, { name: "Launch", date: "2027-01-01" }, alpha?.etag],
       ]);
     } finally {
       spy.mockRestore();
@@ -239,7 +241,7 @@ describe("the milestone actions", () => {
     const { app } = loaded;
     const alpha = app.getState().project?.milestones[0];
     const id = alpha?.id ?? -1;
-    await renameMilestone(loaded.handle, "Alpha", "Renamed");
+    await renameMilestone(loaded.handle, id, "Renamed");
     const before = databaseHash(databaseOf(loaded));
     const result = await app.actions.editMilestone(id, { date: null }, alpha?.etag ?? "");
     expect(result !== undefined && "refused" in result && result.refused.code).toBe("conflict");

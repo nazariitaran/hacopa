@@ -14,7 +14,14 @@ import { footerOf } from "../commands/harness.tsx";
 import { cursorLine, tabToField, unmark, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, logLines, screenKinds } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import {
+  cliJson,
+  idArg,
+  idOf,
+  mountTickets,
+  runElsewhere,
+  ticketsProject,
+} from "../tickets/helpers.tsx";
 import {
   cellColours,
   columnOf,
@@ -42,7 +49,11 @@ async function project(): Promise<LoadedApp & { ids: number[] }> {
     [],
     ["Alpha", "Beta", "Gamma"],
   );
-  await setMilestoneDate(loaded.handle, "Alpha", "2026-12-01");
+  await setMilestoneDate(
+    loaded.handle,
+    await idOf(loaded.handle, "milestone", "Alpha"),
+    "2026-12-01",
+  );
   await loaded.app.actions.refresh();
   return loaded;
 }
@@ -172,7 +183,7 @@ describe("the Date column", () => {
   test("shows only while a milestone has a date, and gives its room to the names", async () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
-    await cliJson(loaded, ["milestone", "date", "Alpha", ""]);
+    await cliJson(loaded, ["milestone", "date", await idArg(loaded, "milestone", "Alpha"), ""]);
     await page.press("r", { ctrl: true });
     const frame = await page.wait(() => milestones(loaded).every((each) => each.date === null));
     expect(cursorLine(frame)).toContain("Alpha");
@@ -340,7 +351,7 @@ describe("the form", () => {
     const [one = -1] = loaded.ids;
     const page = await mountMilestones(loaded);
     await page.press("e");
-    await deleteMilestone(loaded.handle, "Alpha");
+    await deleteMilestone(loaded.handle, await idOf(loaded.handle, "milestone", "Alpha"));
     await page.field("Date");
     await page.erase(2);
     await page.type("24");
@@ -361,12 +372,12 @@ describe("the form", () => {
 const OUTSIDE = [
   {
     what: "a rename",
-    argv: ["milestone", "rename", "Alpha", "Renamed"],
+    argv: (id: string) => ["milestone", "rename", id, "Renamed"],
     stored: { name: "Renamed", date: "2026-12-01" },
   },
   {
     what: "a date change",
-    argv: ["milestone", "date", "Alpha", "2027-06-01"],
+    argv: (id: string) => ["milestone", "date", id, "2027-06-01"],
     stored: { name: "Alpha", date: "2027-06-01" },
   },
 ] as const;
@@ -384,7 +395,7 @@ async function conflicted(outside: Outside) {
   await page.field("Date");
   await page.erase(2);
   await page.type("24");
-  await runElsewhere(loaded, outside.argv);
+  await runElsewhere(loaded, outside.argv(await idArg(loaded, "milestone", "Alpha")));
   const stored = await cliJson(loaded, ["milestone", "show", outside.stored.name]);
   expect(stored).toMatchObject(outside.stored);
   await page.press("s", { ctrl: true });
@@ -447,7 +458,11 @@ describe("the form's conflict dialog", () => {
     'a milestone deleted while it is open: "%s" says so, and the form keeps its values',
     async (choice) => {
       const { loaded, page } = await conflicted(OUTSIDE[1]);
-      await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+      await runElsewhere(loaded, [
+        "milestone",
+        "delete",
+        await idArg(loaded, "milestone", "Alpha"),
+      ]);
       await page.arrow("left");
       if (choice === "Overwrite") await page.arrow("left");
       expect(focusedButton(page.setup)).toBe(`[ ${choice} ]`);
@@ -654,9 +669,25 @@ describe("a refresh after a write elsewhere", () => {
     const page = await mountMilestones(loaded);
     await page.arrow("down");
     await runElsewhere(loaded, ["milestone", "create", "Delta", "--date", "2027-02-01"]);
-    await runElsewhere(loaded, ["milestone", "rename", "Beta", "Second"]);
-    await runElsewhere(loaded, ["milestone", "move", "Gamma", "--before", "Alpha"]);
-    await runElsewhere(loaded, ["milestone", "date", "Alpha", ""]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "rename",
+      await idArg(loaded, "milestone", "Beta"),
+      "Second",
+    ]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "move",
+      await idArg(loaded, "milestone", "Gamma"),
+      "--before",
+      "Alpha",
+    ]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "date",
+      await idArg(loaded, "milestone", "Alpha"),
+      "",
+    ]);
     await runElsewhere(loaded, ["ticket", "update", String(loaded.ids[3]), "--milestone", "Delta"]);
     const frame = await page.refresh();
     expect(names(loaded)).toEqual(["Gamma", "Alpha", "Second", "Delta"]);
@@ -674,7 +705,7 @@ describe("a refresh after a write elsewhere", () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
     await page.enter();
-    await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Alpha")]);
     const frame = await page.refresh();
     expect(page.screens()).toEqual(["milestones"]);
     expect(loaded.app.getState().notice).toBe('milestone "Alpha" was deleted');
@@ -690,7 +721,7 @@ describe("a refresh after a write elsewhere", () => {
       loaded.fixture.env,
     );
     try {
-      await renameMilestone(other, "Alpha", "Launch");
+      await renameMilestone(other, await idOf(other, "milestone", "Alpha"), "Launch");
     } finally {
       await other.close();
     }

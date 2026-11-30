@@ -190,7 +190,7 @@ describe("page comments JSON contract", () => {
     // Edit Guide to remove the first thread's quoted text ("token"), detaching thread 1 while keeping thread 2.
     ok(
       await run(
-        ["page", "update", "Guide", "--body", "# Guide\n\nCheck **the config** first.\n", "--json"],
+        ["page", "update", "1", "--body", "# Guide\n\nCheck **the config** first.\n", "--json"],
         place,
       ),
     );
@@ -802,5 +802,36 @@ describe("every error path", () => {
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
     await expectErrorRow(row, row.place === "none" ? none : project);
+  });
+});
+
+describe("a nested page", () => {
+  test("is commented on and filtered by its path, not its name alone", async () => {
+    const place = await newProject();
+    ok(await run(["folder", "create", "guides", "--json"], place));
+    ok(
+      await run(
+        ["page", "create", "Install", "--folder", "guides", "--body", "Run the setup.", "--json"],
+        place,
+      ),
+    );
+    const created = ok(
+      await run(
+        ["comment", "create", "GUIDES/install", "--quote", "setup", "--body", "Which?", "--json"],
+        place,
+      ),
+    );
+    expect(created).toMatchObject({ pageId: 1 });
+    const listed = ok(
+      await run(["comment", "list", "--page", "guides/Install", "--json"], place),
+    ) as unknown[];
+    expect(listed).toHaveLength(1);
+    for (const argv of [
+      ["comment", "create", "Install", "--quote", "setup", "--body", "Which?"],
+      ["comment", "list", "--page", "Install"],
+      ["comment", "list", "--page", "1"],
+    ]) {
+      await expectErrorRow({ name: argv.join(" "), argv: () => argv, code: "not-found" }, place);
+    }
   });
 });

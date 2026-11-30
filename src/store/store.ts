@@ -133,14 +133,15 @@ export interface Store {
    */
   deleteTag(name: string, now: number): Promise<TagDeletion>;
 
-  // Milestones. A milestone is addressed by name, ignoring case, and looked up in the write's own
-  // transaction, as a status is. An addressed milestone that does not exist is `not-found`; one named
-  // as a value (a move target, a ticket's milestone, a filter) is `validation` with the rule
-  // `unknown-milestone`; a taken name is `name-taken`. Each record carries its ticket counts.
+  // Milestones. A milestone is addressed by id, and one named as a value (a move target, a ticket's
+  // milestone, a filter) by name, ignoring case, or by id for a move target; each is looked up in the
+  // write's own transaction. An addressed milestone that does not exist is `not-found`; one named as
+  // a value is `validation` with the rule `unknown-milestone`; a taken name is `name-taken`. Each
+  // record carries its ticket counts.
 
   /** Every milestone, in order. */
   listMilestones(): Promise<MilestoneRecord[]>;
-  getMilestone(name: string): Promise<MilestoneRecord>;
+  getMilestone(id: number): Promise<MilestoneRecord>;
   /** Adds a milestone at the end of the order. An empty or null date or description is none. */
   createMilestone(
     name: string,
@@ -157,7 +158,7 @@ export interface Store {
    * description clears it; a date or description change touches no ticket and no plan.
    */
   updateMilestone(
-    name: string,
+    id: number,
     change: MilestoneChange,
     now: number,
     ifEtag?: string,
@@ -166,25 +167,29 @@ export interface Store {
    * Places the milestone before or after `anchor`, and returns every milestone in the new order. No
    * etag changes.
    */
-  moveMilestone(name: string, place: MilestonePlace, anchor: string): Promise<MilestoneRecord[]>;
+  moveMilestone(
+    id: number,
+    place: MilestonePlace,
+    anchor: number | string,
+  ): Promise<MilestoneRecord[]>;
   /**
    * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, takes
    * it out of the lists of every plan that names it, each getting a new etag, and deletes it, in one
    * transaction.
    */
-  deleteMilestone(name: string, now: number): Promise<MilestoneDeletion>;
+  deleteMilestone(id: number, now: number): Promise<MilestoneDeletion>;
 
-  // Plans. A plan is addressed by name, ignoring case, and looked up in the write's own
-  // transaction, as are the tickets and milestones its lists name. An addressed plan that does not
-  // exist is `not-found`; a taken name is `name-taken`; a list naming no ticket is `validation` with
-  // the rule `unknown-ticket`, one naming no milestone `unknown-milestone`, and a ticket or milestone
-  // both included and excluded once the write is applied `plan-overlap`. Each record carries the
-  // counts of the tickets the plan holds.
+  // Plans. A plan is addressed by id and looked up in the write's own transaction, as are the
+  // tickets and milestones its lists name. An addressed plan that does not exist is `not-found`; a
+  // taken name is `name-taken`; a list naming no ticket is `validation` with the rule
+  // `unknown-ticket`, one naming no milestone `unknown-milestone`, and a ticket or milestone both
+  // included and excluded once the write is applied `plan-overlap`. Each record carries the counts
+  // of the tickets the plan holds.
 
   /** Every plan, sorted by name ignoring case. */
   listPlans(): Promise<PlanRecord[]>;
   /** The plan with the tickets its layout draws, read at one moment. */
-  getPlan(name: string): Promise<PlanContents>;
+  getPlan(id: number): Promise<PlanContents>;
   createPlan(plan: NewPlan): Promise<PlanRecord>;
   /**
    * Sets what `change` gives in one transaction: a list given replaces that list, and the others
@@ -194,8 +199,8 @@ export interface Store {
    * A change that leaves the plan as stored writes nothing, but still checks `ifEtag`. An empty or
    * null description is none.
    */
-  updatePlan(name: string, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
-  deletePlan(name: string): Promise<PlanDeletion>;
+  updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
+  deletePlan(id: number): Promise<PlanDeletion>;
 
   // Folders and pages. A page is addressed by its id or by its name, ignoring case, and a folder by
   // its id or its path, each name ignoring case; the place a page or a folder goes to is a folder's

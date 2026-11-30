@@ -1647,10 +1647,26 @@ export function createAppStore(options: {
     const all = await listMilestones(handle);
     const milestone = all.find((each) => each.id === id);
     if (milestone !== undefined) return { milestone, all };
-    throw milestoneDeleted(
+    throw heldMilestoneDeleted(id);
+  }
+
+  function heldMilestoneDeleted(id: number): HacopaError {
+    return milestoneDeleted(
       id,
       state.project?.milestones.find((each) => each.id === id),
     );
+  }
+
+  /** A write to the milestone that, when the milestone is gone, fails as the state names it. */
+  async function onHeldMilestone<T>(id: number, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof HacopaError && error.code === "not-found" && error.details.id === id) {
+        throw heldMilestoneDeleted(id);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1786,13 +1802,19 @@ export function createAppStore(options: {
   }
 
   /** The plan of `id` as the store holds it now. */
-  async function heldPlan(handle: ProjectHandle, id: number): Promise<PlanRecord> {
-    const plan = (await listPlans(handle)).find((each) => each.id === id);
-    if (plan !== undefined) return plan;
-    throw planDeleted(
-      id,
-      state.project?.plans.find((each) => each.id === id),
-    );
+  /** A write to the plan that, when the plan is gone, fails as the state names it. */
+  async function onHeldPlan<T>(id: number, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof HacopaError && error.code === "not-found" && error.details.id === id) {
+        throw planDeleted(
+          id,
+          state.project?.plans.find((each) => each.id === id),
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -2730,8 +2752,7 @@ export function createAppStore(options: {
     },
     editMilestone(id, change, ifEtag) {
       return milestoneSave(async (handle) => {
-        const { milestone } = await heldMilestone(handle, id);
-        const update = await updateMilestone(handle, milestone.name, change, ifEtag);
+        const update = await onHeldMilestone(id, () => updateMilestone(handle, id, change, ifEtag));
         // A rename gives the milestone's tickets its new name and new etags.
         const renamed = update.changedTicketIds.length > 0;
         const milestones = await listMilestones(handle);
@@ -2776,7 +2797,7 @@ export function createAppStore(options: {
           const milestones =
             neighbour === undefined
               ? all
-              : await moveMilestone(handle, milestone.name, place, neighbour.name);
+              : await onHeldMilestone(id, () => moveMilestone(handle, id, place, neighbour.id));
           // A plan lists its milestones in milestone order.
           const plans = await listPlans(handle);
           return { milestones, plans, tickets: await ticketsAfter(handle, milestones) };
@@ -2800,9 +2821,8 @@ export function createAppStore(options: {
     deleteMilestone(id) {
       return ticketWrite(
         milestoneWork(async (handle) => {
-          const { milestone } = await heldMilestone(handle, id);
           // Gone from the milestones read after it, so its tickets are read again with them.
-          return deleteMilestone(handle, milestone.name);
+          return onHeldMilestone(id, () => deleteMilestone(handle, id));
         }),
         (project) => project,
         (_, deletion) => ({ notice: milestoneDeletionNotice(deletion), noticeKind: "info" }),
@@ -2824,8 +2844,7 @@ export function createAppStore(options: {
     },
     savePlan(id, change, ifEtag) {
       return planSave(async (handle) => {
-        const held = await heldPlan(handle, id);
-        return updatePlan(handle, held.name, change, ifEtag);
+        return onHeldPlan(id, () => updatePlan(handle, id, change, ifEtag));
       });
     },
     readPlan(id) {
@@ -2860,8 +2879,7 @@ export function createAppStore(options: {
     async deletePlan(id) {
       const result = await write(
         planWork(async (handle) => {
-          const held = await heldPlan(handle, id);
-          const deletion = await deletePlan(handle, held.name);
+          const deletion = await onHeldPlan(id, () => deletePlan(handle, id));
           return { deletion, plans: await listPlans(handle) };
         }),
         (project, { plans }) => ({ ...project, plans }),
@@ -2927,10 +2945,11 @@ export function createAppStore(options: {
           await checkProjectSchema(handle);
           const ticket = project.tickets.find((each) => each.id === ticketId);
           if (ticket === undefined) throw ticketNotFound(ticketId);
-          await planWork(async (held) => {
-            const stored = await heldPlan(held, plan.id);
-            return updatePlan(held, stored.name, removalChange(plan, ticket), plan.etag);
-          })(handle);
+          await planWork((held) =>
+            onHeldPlan(plan.id, () =>
+              updatePlan(held, plan.id, removalChange(plan, ticket), plan.etag),
+            ),
+          )(handle);
           const plans = await listPlans(handle);
           const current = state.project;
           if (current?.handle === handle) {

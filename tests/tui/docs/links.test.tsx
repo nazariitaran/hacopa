@@ -5,7 +5,7 @@ import { createTicket } from "../../../src/service/tickets.ts";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
-import { cliJson } from "../tickets/helpers.tsx";
+import { cliJson, idArg } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
 import { createDocs, type DocsSpec, docsProject, mountDocs, pageNamed } from "./helpers.tsx";
 
@@ -157,7 +157,7 @@ describe("page links", () => {
     await tab();
     await enter();
     expect(screenKinds(loaded)).toEqual(["docs", "doc"]);
-    await cliJson(loaded, ["page", "delete", "Setup"]);
+    await cliJson(loaded, ["page", "delete", await idArg(loaded, "page", "Setup")]);
     const frame = await refresh();
     expect(screenKinds(loaded)).toEqual(["docs"]);
     expect(app.getState().notice).toBe('page "Setup" was deleted');

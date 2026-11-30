@@ -12,6 +12,8 @@ import {
   boardCursor,
   cliJson,
   columnsOf,
+  idArg,
+  idOf,
   mountTickets,
   runElsewhere,
   spread,
@@ -143,7 +145,9 @@ describe("the form", () => {
     await form.enter();
     await form.arrow("down");
     await form.enter();
-    await elsewhere(loaded, (other) => deleteMilestone(other, "Zeta"));
+    await elsewhere(loaded, async (other) =>
+      deleteMilestone(other, await idOf(other, "milestone", "Zeta")),
+    );
     await form.press("s", { ctrl: true });
     const frame = await until(form.setup, () =>
       form.setup.captureCharFrame().includes('no milestone is named "Zeta"'),
@@ -405,7 +409,12 @@ describe("a refresh after a write elsewhere", () => {
     await runElsewhere(loaded, ["ticket", "update", String(one), "--status", "Done"]);
     await runElsewhere(loaded, ["ticket", "delete", String(four)]);
     await runElsewhere(loaded, ["ticket", "update", String(two), "--milestone", "zeta"]);
-    await runElsewhere(loaded, ["milestone", "rename", "Alpha", "Alef"]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "rename",
+      await idArg(loaded, "milestone", "Alpha"),
+      "Alef",
+    ]);
 
     const board = await mounted.refresh();
     const alpha = app.getState().project?.milestones.find((each) => each.id === 2);

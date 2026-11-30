@@ -9,7 +9,7 @@ import { mountApp } from "../commands/harness.tsx";
 import { cursorLine, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp, screenKinds } from "../state/helpers.ts";
-import { runElsewhere } from "../tickets/helpers.tsx";
+import { idArg, runElsewhere } from "../tickets/helpers.tsx";
 import { focusConfirm, focusedButton, lines, lineWith } from "../widgets/helpers.tsx";
 import {
   cliDocs,
@@ -392,7 +392,7 @@ describe("outside changes", () => {
     const { app } = loaded;
     const { refresh } = await mountDocs(mount, loaded);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
-    await runElsewhere(loaded, ["page", "delete", "Inner"]);
+    await runElsewhere(loaded, ["page", "delete", await idArg(loaded, "page", "Inner")]);
     const frame = await refresh();
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
     expect(cursorLine(frame)).toContain("≡ Setup");
@@ -414,7 +414,13 @@ describe("outside changes", () => {
   test("a refresh reads the shown page's body again", async () => {
     const loaded = await docsProject(GUIDES);
     const { refresh } = await mountDocs(mount, loaded);
-    await runElsewhere(loaded, ["page", "update", "Inner", "--body", "Written elsewhere"]);
+    await runElsewhere(loaded, [
+      "page",
+      "update",
+      await idArg(loaded, "page", "Inner"),
+      "--body",
+      "Written elsewhere",
+    ]);
     expect(await refresh()).toContain("Written elsewhere");
   });
 
@@ -465,7 +471,7 @@ describe("the narrow layout", () => {
     const { app } = loaded;
     const { enter, refresh } = await mountDocs(mount, loaded, { width: 60, height: 16 });
     await enter();
-    await runElsewhere(loaded, ["page", "delete", "Inner"]);
+    await runElsewhere(loaded, ["page", "delete", await idArg(loaded, "page", "Inner")]);
     const frame = await refresh();
     expect(screenKinds({ app })).toEqual(["docs"]);
     expect(frame).toContain('page "Inner" was deleted');

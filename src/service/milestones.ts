@@ -7,16 +7,16 @@ import type {
 } from "../core/milestone.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
-// Milestones are addressed by name, compared ignoring case. The store looks a name up in the same
-// transaction as the write.
+// A milestone is addressed by id; a move target by id or by name, compared ignoring case. The store
+// looks each up in the same transaction as the write.
 
 /** Every milestone in order, each with its ticket counts. */
 export function listMilestones(project: ProjectHandle): Promise<MilestoneRecord[]> {
   return storeOf(project).listMilestones();
 }
 
-export function getMilestone(project: ProjectHandle, name: string): Promise<MilestoneRecord> {
-  return storeOf(project).getMilestone(name);
+export function getMilestone(project: ProjectHandle, id: number): Promise<MilestoneRecord> {
+  return storeOf(project).getMilestone(id);
 }
 
 /** Adds the milestone at the end of the order. An empty or null date or description is none. */
@@ -35,31 +35,31 @@ export function createMilestone(
  */
 export function renameMilestone(
   project: ProjectHandle,
-  name: string,
+  id: number,
   newName: string,
   ifEtag?: string,
 ): Promise<MilestoneRename> {
-  return storeOf(project).updateMilestone(name, { name: newName }, Date.now(), ifEtag);
+  return storeOf(project).updateMilestone(id, { name: newName }, Date.now(), ifEtag);
 }
 
 /** Sets the date, or clears it when it is empty or null. `ifEtag` works as for a rename. */
 export async function setMilestoneDate(
   project: ProjectHandle,
-  name: string,
+  id: number,
   date: string | null,
   ifEtag?: string,
 ): Promise<MilestoneRecord> {
-  return (await storeOf(project).updateMilestone(name, { date }, Date.now(), ifEtag)).milestone;
+  return (await storeOf(project).updateMilestone(id, { date }, Date.now(), ifEtag)).milestone;
 }
 
 /** Sets the description, or clears it when it is empty or null. `ifEtag` works as for a rename. */
 export async function setMilestoneDescription(
   project: ProjectHandle,
-  name: string,
+  id: number,
   description: string | null,
   ifEtag?: string,
 ): Promise<MilestoneRecord> {
-  return (await storeOf(project).updateMilestone(name, { description }, Date.now(), ifEtag))
+  return (await storeOf(project).updateMilestone(id, { description }, Date.now(), ifEtag))
     .milestone;
 }
 
@@ -69,24 +69,24 @@ export async function setMilestoneDescription(
  */
 export function updateMilestone(
   project: ProjectHandle,
-  name: string,
+  id: number,
   change: MilestoneChange,
   ifEtag?: string,
 ): Promise<MilestoneRename> {
-  return storeOf(project).updateMilestone(name, change, Date.now(), ifEtag);
+  return storeOf(project).updateMilestone(id, change, Date.now(), ifEtag);
 }
 
 /** Places the milestone before or after `anchor`, and returns every milestone in the new order. */
 export function moveMilestone(
   project: ProjectHandle,
-  name: string,
+  id: number,
   place: MilestonePlace,
-  anchor: string,
+  anchor: number | string,
 ): Promise<MilestoneRecord[]> {
-  return storeOf(project).moveMilestone(name, place, anchor);
+  return storeOf(project).moveMilestone(id, place, anchor);
 }
 
 /** Clears the milestone from every ticket in it, each an edit, and deletes it. */
-export function deleteMilestone(project: ProjectHandle, name: string): Promise<MilestoneDeletion> {
-  return storeOf(project).deleteMilestone(name, Date.now());
+export function deleteMilestone(project: ProjectHandle, id: number): Promise<MilestoneDeletion> {
+  return storeOf(project).deleteMilestone(id, Date.now());
 }

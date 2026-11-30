@@ -213,12 +213,12 @@ describe("hacopa page check", () => {
     ]);
   });
 
-  test("help shows [<name>] as optional", async () => {
+  test("help shows [<ref>] as optional", async () => {
     const place: Place = { home: freshHome(), cwd: workFolder("help") };
     const text = await run(["page", "check", "--help"], place);
     expect(text.exitCode).toBe(0);
-    expect(text.stdout).toContain("Usage: hacopa page check [<name>] [--body -]");
-    expect(text.stdout).toContain("[<name>]");
+    expect(text.stdout).toContain("Usage: hacopa page check [<ref>] [--body -]");
+    expect(text.stdout).toContain("[<ref>]");
     expect(text.stdout).toContain("(optional)");
   });
 

@@ -341,8 +341,8 @@ export class SqliteStore implements Store {
     return listMilestones(this.#db);
   }
 
-  async getMilestone(name: string): Promise<MilestoneRecord> {
-    return getMilestone(this.#db, name);
+  async getMilestone(id: number): Promise<MilestoneRecord> {
+    return getMilestone(this.#db, id);
   }
 
   async createMilestone(
@@ -354,44 +354,44 @@ export class SqliteStore implements Store {
   }
 
   async updateMilestone(
-    name: string,
+    id: number,
     change: MilestoneChange,
     now: number,
     ifEtag?: string,
   ): Promise<MilestoneRename> {
-    return updateMilestone(this.#db, name, change, now, ifEtag, this.#random);
+    return updateMilestone(this.#db, id, change, now, ifEtag, this.#random);
   }
 
   async moveMilestone(
-    name: string,
+    id: number,
     place: MilestonePlace,
-    anchor: string,
+    anchor: number | string,
   ): Promise<MilestoneRecord[]> {
-    return moveMilestone(this.#db, name, place, anchor);
+    return moveMilestone(this.#db, id, place, anchor);
   }
 
-  async deleteMilestone(name: string, now: number): Promise<MilestoneDeletion> {
-    return deleteMilestone(this.#db, name, now, this.#random);
+  async deleteMilestone(id: number, now: number): Promise<MilestoneDeletion> {
+    return deleteMilestone(this.#db, id, now, this.#random);
   }
 
   async listPlans(): Promise<PlanRecord[]> {
     return listPlans(this.#db);
   }
 
-  async getPlan(name: string): Promise<PlanContents> {
-    return getPlan(this.#db, name);
+  async getPlan(id: number): Promise<PlanContents> {
+    return getPlan(this.#db, id);
   }
 
   async createPlan(plan: NewPlan): Promise<PlanRecord> {
     return createPlan(this.#db, plan, this.#random);
   }
 
-  async updatePlan(name: string, change: PlanChange, ifEtag?: string): Promise<PlanRename> {
-    return updatePlan(this.#db, name, change, ifEtag, this.#random);
+  async updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanRename> {
+    return updatePlan(this.#db, id, change, ifEtag, this.#random);
   }
 
-  async deletePlan(name: string): Promise<PlanDeletion> {
-    return deletePlan(this.#db, name);
+  async deletePlan(id: number): Promise<PlanDeletion> {
+    return deletePlan(this.#db, id);
   }
 
   async listFolders(): Promise<FolderRecord[]> {

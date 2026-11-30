@@ -106,21 +106,27 @@ export function findMilestone<T extends { readonly name: string }>(
 }
 
 /** The milestone a call acts on. */
-export function addressedMilestone<T extends { readonly name: string }>(
+export function addressedMilestone<T extends { readonly id: number }>(
   milestones: readonly T[],
-  name: string,
+  id: number,
 ): T {
-  const milestone = findMilestone(milestones, name);
-  if (milestone === undefined) throw milestoneNotFound(name, milestones);
+  const milestone = milestones.find((m) => m.id === id);
+  if (milestone === undefined) throw milestoneNotFound(id);
   return milestone;
 }
 
-/** A milestone given as a value: a ticket's milestone, a filter or a move target. */
-export function namedMilestone<T extends { readonly name: string }>(
+/**
+ * A milestone given as a value: a ticket's milestone, a filter or a move target, by name, or by id
+ * where the caller holds one.
+ */
+export function namedMilestone<T extends { readonly id: number; readonly name: string }>(
   milestones: readonly T[],
-  name: string,
+  name: string | number,
 ): T {
-  const milestone = findMilestone(milestones, name);
+  const milestone =
+    typeof name === "number"
+      ? milestones.find((m) => m.id === name)
+      : findMilestone(milestones, name);
   if (milestone === undefined) throw unknownMilestone(name, milestones);
   return milestone;
 }
@@ -177,19 +183,20 @@ export function milestoneConflict(
   );
 }
 
-function milestoneNotFound(name: string, milestones: readonly { name: string }[]): HacopaError {
-  const names = milestones.map((m) => m.name);
-  return new HacopaError("not-found", `no milestone is named "${name}"; ${known(names)}`, {
-    name,
-    milestones: names,
-  });
+export function milestoneNotFound(id: number): HacopaError {
+  return new HacopaError("not-found", `milestone ${id} does not exist`, { id });
 }
 
-function unknownMilestone(name: string, milestones: readonly { name: string }[]): HacopaError {
+function unknownMilestone(
+  name: string | number,
+  milestones: readonly { name: string }[],
+): HacopaError {
   const names = milestones.map((m) => m.name);
-  return new HacopaError("validation", `no milestone is named "${name}"; ${known(names)}`, {
+  const what =
+    typeof name === "number" ? `milestone ${name} exists` : `milestone is named "${name}"`;
+  return new HacopaError("validation", `no ${what}; ${known(names)}`, {
     rule: "unknown-milestone",
-    name,
+    ...(typeof name === "number" ? { id: name } : { name }),
     milestones: names,
   });
 }

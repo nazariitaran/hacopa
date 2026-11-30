@@ -14,8 +14,8 @@ import {
 } from "../service/plans.ts";
 import { getTicket } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
+import { idArg, parsedId, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
-import { parsedId } from "./tickets.ts";
 
 function path(command: string): string[] {
   return command.split(" ");
@@ -98,7 +98,12 @@ export function checkPlanCreate(line: CallLine): void {
   planChange(line, "plan create");
 }
 
+export function checkPlanId(line: CallLine, command: string): void {
+  idArg(line, command, "plan");
+}
+
 export function checkPlanUpdate(line: CallLine): void {
+  idArg(line, "plan update", "plan");
   if (Object.keys(planChange(line, "plan update")).length === 0) {
     throw usageError(
       `the update names nothing to change: give at least one of ${CHANGE_FLAGS.join(", ")}`,
@@ -132,14 +137,20 @@ function progress(plan: PlanRecord): string {
   return `${plan.complete}/${plan.tickets}`;
 }
 
-/** One line per plan by name: name, lanes, then complete over all its tickets. */
+/** One line per plan by name: id, name, lanes, then complete over all its tickets. */
 export function planListText(plans: readonly PlanRecord[]): string {
   if (plans.length === 0) return "no plans";
+  const idWidth = Math.max(...plans.map((plan) => String(plan.id).length));
   const nameWidth = Math.max(...plans.map((plan) => plan.name.length));
   const lanesWidth = Math.max(...plans.map((plan) => plan.lanes.length));
   return plans
     .map((plan) =>
-      [plan.name.padEnd(nameWidth), plan.lanes.padEnd(lanesWidth), progress(plan)].join("  "),
+      [
+        String(plan.id).padStart(idWidth),
+        plan.name.padEnd(nameWidth),
+        plan.lanes.padEnd(lanesWidth),
+        progress(plan),
+      ].join("  "),
     )
     .join("\n");
 }
@@ -148,6 +159,7 @@ export function planListText(plans: readonly PlanRecord[]): string {
 export function planRecordText(plan: PlanRecord): string {
   const fields = [
     `plan      ${plan.name}`,
+    `id        ${plan.id}`,
     `lanes     ${plan.lanes}`,
     `include   ${filterText(plan.include)}`,
     `exclude   ${filterText(plan.exclude)}`,
@@ -169,7 +181,8 @@ function traceText(trace: PlanTrace, graph: PlanGraph): string {
 }
 
 async function shownGraph(call: Call): Promise<{ plan: PlanRecord; graph: PlanGraph }> {
-  const contents = await getPlan(call.resolvedProject(), call.arg("name"));
+  const project = call.resolvedProject();
+  const contents = await getPlan(project, await refId(project, "plan", call.arg("ref")));
   const graph = layoutPlan({
     tickets: contents.tickets,
     outside: contents.outside,
@@ -196,13 +209,13 @@ export async function planCreate(call: Call): Promise<CommandOutput> {
     ...planChange(call, "plan create"),
   });
   const held = plan.tickets === 1 ? "1 ticket" : `${plan.tickets} tickets`;
-  return { value: plan, text: `created plan ${plan.name}, holding ${held}` };
+  return { value: plan, text: `created plan ${plan.id}: ${plan.name}, holding ${held}` };
 }
 
 export async function planUpdate(call: Call): Promise<CommandOutput> {
   const plan = await updatePlan(
     call.resolvedProject(),
-    call.arg("name"),
+    idArg(call, "plan update", "plan"),
     planChange(call, "plan update"),
     call.string("if-etag"),
   );
@@ -212,7 +225,7 @@ export async function planUpdate(call: Call): Promise<CommandOutput> {
 export async function planRename(call: Call): Promise<CommandOutput> {
   const rename = await renamePlan(
     call.resolvedProject(),
-    call.arg("name"),
+    idArg(call, "plan rename", "plan"),
     call.arg("new name"),
     call.string("if-etag"),
   );
@@ -224,7 +237,7 @@ export async function planRename(call: Call): Promise<CommandOutput> {
 }
 
 export async function planDelete(call: Call): Promise<CommandOutput> {
-  const deletion = await deletePlan(call.resolvedProject(), call.arg("name"));
+  const deletion = await deletePlan(call.resolvedProject(), idArg(call, "plan delete", "plan"));
   return { value: deletion, text: `deleted plan ${deletion.deleted.name}` };
 }
 

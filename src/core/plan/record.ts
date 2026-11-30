@@ -109,18 +109,17 @@ export function planConflict(
 }
 
 /** The plan a call acts on. */
-export function addressedPlan<T extends { readonly name: string }>(
+export function addressedPlan<T extends { readonly id: number }>(
   plans: readonly T[],
-  name: string,
+  id: number,
 ): T {
-  const plan = plans.find((each) => sameName(each.name, name));
+  const plan = plans.find((each) => each.id === id);
   if (plan !== undefined) return plan;
-  const names = plans.map((each) => each.name);
-  const known = names.length === 0 ? "there are no plans" : `the plans: ${names.join(", ")}`;
-  throw new HacopaError("not-found", `no plan is named "${name}"; ${known}`, {
-    name,
-    plans: names,
-  });
+  throw planNotFound(id);
+}
+
+export function planNotFound(id: number): HacopaError {
+  return new HacopaError("not-found", `plan ${id} does not exist`, { id });
 }
 
 /** No ticket or milestone may be both included and excluded. */

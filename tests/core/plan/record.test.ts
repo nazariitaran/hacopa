@@ -49,16 +49,13 @@ describe("a plan name", () => {
     });
   });
 
-  test("addresses a plan ignoring case, and a missing one is not-found with the names", () => {
-    expect(addressedPlan(PLANS, "launch").id).toBe(1);
-    expectHacopaError(() => addressedPlan(PLANS, "Gone"), {
+  test("addresses a plan by id, and a missing id is not-found", () => {
+    expect(addressedPlan(PLANS, 3).name).toBe("Über plan");
+    const error = expectHacopaError(() => addressedPlan(PLANS, 9), {
       code: "not-found",
-      details: { name: "Gone", plans: ["Launch", "Über plan"] },
+      details: { id: 9 },
     });
-    expectHacopaError(() => addressedPlan([], "Gone"), {
-      code: "not-found",
-      details: { name: "Gone", plans: [] },
-    });
+    expect(error.message).toBe("plan 9 does not exist");
   });
 });
 

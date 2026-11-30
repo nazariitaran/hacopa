@@ -7,7 +7,7 @@ import { footerOf } from "../commands/harness.tsx";
 import { cursorLine, tabToField, until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, logLines, screenKinds } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import { cliJson, idArg, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import {
   cellColours,
   columnOf,
@@ -481,7 +481,15 @@ describe("an edit", () => {
 
   test("opens on the plan's values", async () => {
     const loaded = await project();
-    await runElsewhere(loaded, ["plan", "update", "Launch", "--include", "4", "--exclude", "5"]);
+    await runElsewhere(loaded, [
+      "plan",
+      "update",
+      await idArg(loaded, "plan", "Launch"),
+      "--include",
+      "4",
+      "--exclude",
+      "5",
+    ]);
     await loaded.app.actions.refresh();
     const { frame } = await editLaunch(loaded);
     expect(lineAfter(frame, "Name")).toContain("Launch");
@@ -621,7 +629,7 @@ describe("an edit", () => {
     const page = await editLaunch(loaded);
     await page.field("Include tickets");
     await page.pick(["#4"]);
-    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Launch")]);
     await page.save();
     const frame = await page.wait(
       () => loaded.app.getState().notice === 'plan "Launch" was deleted',
@@ -639,7 +647,7 @@ describe("an edit", () => {
     await page.field("Include milestones");
     await page.pick(["Gamma"]);
     expect(lineAfter(page.setup.captureCharFrame(), "Include milestones")).toContain("Gamma");
-    await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Gamma")]);
     const before = loaded.app.getState().project;
     await page.press("r", { ctrl: true });
     let frame = await page.wait(() => loaded.app.getState().project !== before);
@@ -657,7 +665,7 @@ describe("an edit", () => {
     const page = await editLaunch(loaded);
     await page.field("Include milestones");
     await page.pick(["Gamma"]);
-    await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Gamma")]);
     await page.save();
     const frame = await page.wait(() => loaded.app.getState().notice !== null);
     expect(lineAfter(frame, "Include milestones")).not.toContain("Gamma");
@@ -676,12 +684,19 @@ describe("an edit", () => {
 const OUTSIDE = [
   {
     what: "a rename",
-    change: (loaded: LoadedApp) => runElsewhere(loaded, ["plan", "rename", "Launch", "Renamed"]),
+    change: async (loaded: LoadedApp) =>
+      runElsewhere(loaded, ["plan", "rename", await idArg(loaded, "plan", "Launch"), "Renamed"]),
     stored: { name: "Renamed", milestones: ["Alpha"] },
   },
   {
     what: "a rename of its milestone by the CLI",
-    change: (loaded: LoadedApp) => runElsewhere(loaded, ["milestone", "rename", "Alpha", "First"]),
+    change: async (loaded: LoadedApp) =>
+      runElsewhere(loaded, [
+        "milestone",
+        "rename",
+        await idArg(loaded, "milestone", "Alpha"),
+        "First",
+      ]),
     stored: { name: "Launch", milestones: ["First"] },
   },
 ] as const;
@@ -762,7 +777,7 @@ describe("the form's conflict dialog", () => {
     'a plan deleted while it is open: "%s" says so, and the form keeps its values',
     async (choice) => {
       const { loaded, page } = await conflicted(OUTSIDE[0]);
-      await runElsewhere(loaded, ["plan", "delete", "Renamed"]);
+      await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Renamed")]);
       await page.arrow("left");
       if (choice === "Overwrite") await page.arrow("left");
       expect(focusedButton(page.setup)).toBe(`[ ${choice} ]`);
@@ -812,7 +827,7 @@ describe("deleting", () => {
   test("a plan deleted elsewhere: the delete says so, and the page drops it", async () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
-    await runElsewhere(loaded, ["plan", "delete", "Everything"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Everything")]);
     await page.press("DELETE");
     await focusConfirm(page.setup);
     await page.enter();
@@ -869,10 +884,15 @@ describe("a refresh after a write elsewhere", () => {
     const page = await mountPlans(loaded);
     await page.arrow("down");
     await runElsewhere(loaded, ["ticket", "update", String(loaded.ids[0]), "--status", "Done"]);
-    await runElsewhere(loaded, ["milestone", "rename", "Alpha", "First"]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "rename",
+      await idArg(loaded, "milestone", "Alpha"),
+      "First",
+    ]);
     await runElsewhere(loaded, ["ticket", "delete", String(loaded.ids[4])]);
     await runElsewhere(loaded, ["plan", "create", "Beta work", "--include-milestone", "Beta"]);
-    await runElsewhere(loaded, ["plan", "delete", "Everything"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Everything")]);
     const frame = await page.refresh();
     expect(plans(loaded).map((each) => each.name)).toEqual(["Beta work", "Launch"]);
     expect(lineWith(frame, "Beta work")).toMatch(/Beta work +[█░]{20} +0\/1 │/);

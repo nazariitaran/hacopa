@@ -349,9 +349,9 @@ export function listPlans(db: Database): PlanRecord[] {
 }
 
 /** The plan with the tickets its layout draws, read at one moment. */
-export function getPlan(db: Database, name: string): PlanContents {
+export function getPlan(db: Database, id: number): PlanContents {
   return db.transaction(() => {
-    const row = addressedPlan(readPlanRows(db), name);
+    const row = addressedPlan(readPlanRows(db), id);
     const filters = filtersOf(readLists(db, row.id).get(row.id) ?? emptyLists());
     const input = planInput(filters, readTickets(db), LANE_KINDS[checkStoredLanes(row)]);
     const held = input.tickets.filter((ticket) => !input.outside.has(ticket.id));
@@ -388,7 +388,7 @@ export function createPlan(db: Database, plan: NewPlan, random?: RandomBytes): P
  */
 export function updatePlan(
   db: Database,
-  name: string,
+  id: number,
   change: PlanChange,
   ifEtag?: string,
   random?: RandomBytes,
@@ -400,7 +400,7 @@ export function updatePlan(
   checkIfEtag(ifEtag);
   const work = () => {
     const rows = readPlanRows(db);
-    const plan = addressedPlan(rows, name);
+    const plan = addressedPlan(rows, id);
     const expected = ifEtag ?? plan.etag;
     if (expected !== plan.etag) throw planConflict(plan, expected, plan.etag);
     const newName = change.name ?? plan.name;
@@ -429,9 +429,9 @@ export function updatePlan(
 }
 
 /** Deletes the plan; its list rows go with it. */
-export function deletePlan(db: Database, name: string): PlanDeletion {
+export function deletePlan(db: Database, id: number): PlanDeletion {
   return writeTransaction(db, () => {
-    const deleted = readPlan(db, addressedPlan(readPlanRows(db), name));
+    const deleted = readPlan(db, addressedPlan(readPlanRows(db), id));
     db.run("DELETE FROM plan WHERE id = ?", [deleted.id]);
     return { deleted };
   });

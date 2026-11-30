@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createMilestone, listMilestones } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
 import { updateTicket } from "../../../src/service/tickets.ts";
-import { runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import { idArg, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { closeHandles, type LoadedApp } from "./helpers.ts";
 
 afterEach(closeHandles);
@@ -94,7 +94,12 @@ test("a refresh after another process's writes reads the milestones and their co
   await runElsewhere(loaded, ["ticket", "update", String(one), "--status", "Done"]);
   await runElsewhere(loaded, ["ticket", "delete", String(two)]);
   await runElsewhere(loaded, ["milestone", "create", "Delta"]);
-  await runElsewhere(loaded, ["milestone", "rename", "Beta", "Bravo"]);
+  await runElsewhere(loaded, [
+    "milestone",
+    "rename",
+    await idArg(loaded, "milestone", "Beta"),
+    "Bravo",
+  ]);
   expect(counts(loaded)[0]).toEqual(["Alpha", 2, 1]);
 
   expect(await loaded.app.actions.refresh()).toBe(true);

@@ -82,12 +82,12 @@ describe("the CLI does not load the markdown parser", () => {
     ["src/cli/plans.ts", ["plan", "show", "Ship"]],
     ["src/cli/folders.ts", ["folder", "list"]],
     ["src/cli/pages.ts", ["page", "list"]],
-    ["src/cli/pages.ts", ["page", "show", "Install"]],
+    ["src/cli/pages.ts", ["page", "show", "guides/Install"]],
     ["src/cli/pages.ts", ["page", "create", "Spare", "--body", "# Spare"]],
-    ["src/cli/pages.ts", ["page", "update", "Install", "--body", "# Install twice"]],
-    ["src/cli/pages.ts", ["page", "rename", "Spare", "Extra"]],
-    ["src/cli/pages.ts", ["page", "move", "Extra", "--folder", "guides"]],
-    ["src/cli/pages.ts", ["page", "delete", "Extra"]],
+    ["src/cli/pages.ts", ["page", "update", "1", "--body", "# Install twice"]],
+    ["src/cli/pages.ts", ["page", "rename", "3", "Extra"]],
+    ["src/cli/pages.ts", ["page", "move", "3", "--folder", "guides"]],
+    ["src/cli/pages.ts", ["page", "delete", "3"]],
     ["src/cli/comments.ts", ["comment", "list"]],
     ["src/cli/comments.ts", ["comment", "show", "1"]],
     ["src/cli/comments.ts", ["comment", "reply", "1", "--body", "Done."]],
@@ -124,7 +124,7 @@ describe("the CLI does not load the markdown parser", () => {
     expect(highlightingModules(created)).toEqual([]);
 
     const updated = await loadedModules([
-      ...[MAIN, "page", "update", "Commented", "--body", "# Guide\n\nPlease check the config.\n"],
+      ...[MAIN, "page", "update", "2", "--body", "# Guide\n\nPlease check the config.\n"],
       ...["--project", fixture.name],
     ]);
     expect(updated).toContain(join(REPO, "src/cli/pages.ts"));

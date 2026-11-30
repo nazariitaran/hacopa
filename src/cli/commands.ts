@@ -10,6 +10,8 @@ const DEPENDS_ON_FLAG: FlagSpec = {
 const STATUS_ARG: ArgSpec = { name: "name", summary: "the status's name" };
 const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 const MILESTONE_ARG: ArgSpec = { name: "name", summary: "the milestone's name" };
+const MILESTONE_ID: ArgSpec = { name: "id", summary: "the milestone's id" };
+const MILESTONE_REF: ArgSpec = { name: "ref", summary: 'the milestone\'s id, or its "name"' };
 const MILESTONE_IF_ETAG: FlagSpec = {
   name: "if-etag",
   kind: "string",
@@ -18,6 +20,8 @@ const MILESTONE_IF_ETAG: FlagSpec = {
 };
 
 const PLAN_ARG: ArgSpec = { name: "name", summary: "the plan's name" };
+const PLAN_ID: ArgSpec = { name: "id", summary: "the plan's id" };
+const PLAN_REF: ArgSpec = { name: "ref", summary: 'the plan\'s id, or its "name"' };
 const PLAN_IF_ETAG: FlagSpec = {
   name: "if-etag",
   kind: "string",
@@ -57,8 +61,12 @@ const PLAN_FLAGS: readonly FlagSpec[] = [
   },
 ];
 
-const PAGE_ARG: ArgSpec = { name: "name", summary: "the page's name" };
-const FOLDER_ARG: ArgSpec = { name: "path", summary: "the folder's path, as in guides/setup" };
+const PAGE_ID: ArgSpec = { name: "id", summary: "the page's id" };
+const PAGE_REF: ArgSpec = {
+  name: "ref",
+  summary: 'the page\'s id, or its "path", as in "guides/Install"',
+};
+const FOLDER_ID: ArgSpec = { name: "id", summary: "the folder's id" };
 const THREAD_ARG: ArgSpec = { name: "id", summary: "the thread's id" };
 
 const AUTHOR_FLAG: FlagSpec = {
@@ -145,8 +153,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "ticket show",
     summary: "show a ticket",
     needsProject: true,
-    args: [{ name: "id", summary: "the ticket's id" }],
-    check: async (line) => (await import("./tickets.ts")).checkTicketId(line, "ticket show"),
+    args: [{ name: "ref", summary: 'the ticket\'s id, or its "title"' }],
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
   },
   {
@@ -375,7 +382,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "milestone show",
     summary: "show a milestone with its date and ticket counts",
     needsProject: true,
-    args: [MILESTONE_ARG],
+    args: [MILESTONE_REF],
     run: async (call) => (await import("./milestones.ts")).milestoneShow(call),
   },
   {
@@ -383,7 +390,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the milestone over the startup page; else check that it exists",
     needsProject: true,
-    args: [{ name: "ref", summary: 'the milestone\'s id, or its "name"' }],
+    args: [MILESTONE_REF],
     run: async (call) => (await import("./open.ts")).openCheck(call, "milestone"),
   },
   {
@@ -401,16 +408,20 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "milestone rename",
     summary: "rename a milestone; its tickets keep it",
     needsProject: true,
-    args: [MILESTONE_ARG, { name: "new name", summary: "its new name" }],
+    args: [MILESTONE_ID, { name: "new name", summary: "its new name" }],
     flags: [MILESTONE_IF_ETAG],
+    check: async (line) =>
+      (await import("./milestones.ts")).checkMilestoneId(line, "milestone rename"),
     run: async (call) => (await import("./milestones.ts")).milestoneRename(call),
   },
   {
     name: "milestone date",
     summary: "set a milestone's date, or clear it",
     needsProject: true,
-    args: [MILESTONE_ARG, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
+    args: [MILESTONE_ID, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
     flags: [MILESTONE_IF_ETAG],
+    check: async (line) =>
+      (await import("./milestones.ts")).checkMilestoneId(line, "milestone date"),
     run: async (call) => (await import("./milestones.ts")).milestoneDate(call),
   },
   {
@@ -418,17 +429,19 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "set a milestone's description, or clear it",
     needsProject: true,
     args: [
-      MILESTONE_ARG,
+      MILESTONE_ID,
       { name: "description", summary: 'the new description; "" clears it', body: true },
     ],
     flags: [MILESTONE_IF_ETAG],
+    check: async (line) =>
+      (await import("./milestones.ts")).checkMilestoneId(line, "milestone describe"),
     run: async (call) => (await import("./milestones.ts")).milestoneDescribe(call),
   },
   {
     name: "milestone move",
     summary: "place a milestone before or after another",
     needsProject: true,
-    args: [MILESTONE_ARG],
+    args: [MILESTONE_ID],
     flags: [
       {
         name: "before",
@@ -450,7 +463,9 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "milestone delete",
     summary: "delete a milestone; its tickets are left in none",
     needsProject: true,
-    args: [MILESTONE_ARG],
+    args: [MILESTONE_ID],
+    check: async (line) =>
+      (await import("./milestones.ts")).checkMilestoneId(line, "milestone delete"),
     run: async (call) => (await import("./milestones.ts")).milestoneDelete(call),
   },
   {
@@ -463,7 +478,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "plan show",
     summary: "show a plan with its layout: lanes, steps and a card per ticket",
     needsProject: true,
-    args: [PLAN_ARG],
+    args: [PLAN_REF],
     run: async (call) => (await import("./plans.ts")).planShow(call),
   },
   {
@@ -471,7 +486,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the plan over the startup page; else check that it exists",
     needsProject: true,
-    args: [{ name: "ref", summary: 'the plan\'s id, or its "name"' }],
+    args: [PLAN_REF],
     run: async (call) => (await import("./open.ts")).openCheck(call, "plan"),
   },
   {
@@ -490,7 +505,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "plan update",
     summary: "change the description or the lanes, or replace the lists named; the others stay",
     needsProject: true,
-    args: [PLAN_ARG],
+    args: [PLAN_ID],
     flags: [
       {
         name: "description",
@@ -508,22 +523,24 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "plan rename",
     summary: "rename a plan",
     needsProject: true,
-    args: [PLAN_ARG, { name: "new name", summary: "its new name" }],
+    args: [PLAN_ID, { name: "new name", summary: "its new name" }],
     flags: [PLAN_IF_ETAG],
+    check: async (line) => (await import("./plans.ts")).checkPlanId(line, "plan rename"),
     run: async (call) => (await import("./plans.ts")).planRename(call),
   },
   {
     name: "plan delete",
     summary: "delete a plan; its tickets stay",
     needsProject: true,
-    args: [PLAN_ARG],
+    args: [PLAN_ID],
+    check: async (line) => (await import("./plans.ts")).checkPlanId(line, "plan delete"),
     run: async (call) => (await import("./plans.ts")).planDelete(call),
   },
   {
     name: "plan trace",
     summary: "list what a ticket of the plan depends on and what it blocks",
     needsProject: true,
-    args: [PLAN_ARG, { name: "ticket id", summary: "the ticket's id" }],
+    args: [PLAN_REF, { name: "ticket id", summary: "the ticket's id" }],
     check: async (line) => (await import("./plans.ts")).checkPlanTrace(line),
     run: async (call) => (await import("./plans.ts")).planTrace(call),
   },
@@ -545,7 +562,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "page show",
     summary: "show a page with its body",
     needsProject: true,
-    args: [PAGE_ARG],
+    args: [PAGE_REF],
     run: async (call) => (await import("./pages.ts")).pageShow(call),
   },
   {
@@ -553,7 +570,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the page over the startup page; else check that it exists",
     needsProject: true,
-    args: [{ name: "ref", summary: 'the page\'s id, or its "path", as in "guides/Install"' }],
+    args: [PAGE_REF],
     run: async (call) => (await import("./open.ts")).openCheck(call, "page"),
   },
   {
@@ -572,7 +589,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "page update",
     summary: "replace a page's whole body",
     needsProject: true,
-    args: [PAGE_ARG],
+    args: [PAGE_ID],
     flags: [
       {
         name: "body",
@@ -588,29 +605,36 @@ export const COMMANDS: readonly CommandSpec[] = [
         summary: "fail with conflict unless the page still has this etag",
       },
     ],
+    check: async (line) => (await import("./pages.ts")).checkPageId(line, "page update"),
     run: async (call) => (await import("./pages.ts")).pageUpdate(call),
   },
   {
     name: "page rename",
     summary: "rename a page; links to the old name are left as they are",
     needsProject: true,
-    args: [PAGE_ARG, { name: "new name", summary: "its new name" }],
-    check: async (line) => (await import("./pages.ts")).checkNewPageName(line, "new name"),
+    args: [PAGE_ID, { name: "new name", summary: "its new name" }],
+    check: async (line) => {
+      const pages = await import("./pages.ts");
+      pages.checkPageId(line, "page rename");
+      pages.checkNewPageName(line, "new name");
+    },
     run: async (call) => (await import("./pages.ts")).pageRename(call),
   },
   {
     name: "page move",
     summary: "move a page to another folder",
     needsProject: true,
-    args: [PAGE_ARG],
+    args: [PAGE_ID],
     flags: [{ ...FOLDER_FLAG, required: true }],
+    check: async (line) => (await import("./pages.ts")).checkPageId(line, "page move"),
     run: async (call) => (await import("./pages.ts")).pageMove(call),
   },
   {
     name: "page delete",
     summary: "delete a page",
     needsProject: true,
-    args: [PAGE_ARG],
+    args: [PAGE_ID],
+    check: async (line) => (await import("./pages.ts")).checkPageId(line, "page delete"),
     run: async (call) => (await import("./pages.ts")).pageDelete(call),
   },
   {
@@ -619,8 +643,8 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [
       {
-        name: "name",
-        summary: "the page's name; omit to check every page",
+        name: "ref",
+        summary: 'the page\'s id, or its "path"; omit to check every page',
         optional: true,
       },
     ],
@@ -658,7 +682,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "folder rename",
     summary: "rename a folder; what it holds stays in it",
     needsProject: true,
-    args: [FOLDER_ARG, { name: "new name", summary: "its new name, without a path" }],
+    args: [FOLDER_ID, { name: "new name", summary: "its new name, without a path" }],
     check: async (line) => (await import("./folders.ts")).checkFolderRename(line),
     run: async (call) => (await import("./folders.ts")).folderRename(call),
   },
@@ -666,15 +690,17 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "folder move",
     summary: "move a folder, with everything in it, into another folder",
     needsProject: true,
-    args: [FOLDER_ARG],
+    args: [FOLDER_ID],
     flags: [{ ...FOLDER_FLAG, required: true }],
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder move"),
     run: async (call) => (await import("./folders.ts")).folderMove(call),
   },
   {
     name: "folder delete",
     summary: "delete a folder, the folders below it and every page in them",
     needsProject: true,
-    args: [FOLDER_ARG],
+    args: [FOLDER_ID],
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder delete"),
     run: async (call) => (await import("./folders.ts")).folderDelete(call),
   },
   {
@@ -682,7 +708,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "list page comment threads, open by default",
     needsProject: true,
     flags: [
-      { name: "page", kind: "string", value: "name", summary: "keep threads on this page" },
+      { name: "page", kind: "string", value: "path", summary: "keep threads on this page" },
       {
         name: "status",
         kind: "string",
@@ -704,7 +730,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "comment create",
     summary: "start a quote-anchored comment thread on a page",
     needsProject: true,
-    args: [{ name: "page", summary: "the page's name" }],
+    args: [{ name: "page", summary: "the page's path, as in guides/Install" }],
     flags: [
       {
         name: "quote",

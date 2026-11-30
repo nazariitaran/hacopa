@@ -5,7 +5,7 @@ import { shownCard } from "../../../src/tui/state/plan-view.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import { cliJson, idArg, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { lineWith } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -76,7 +76,12 @@ describe("a milestone's plan", () => {
     const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
     const { refresh, screens } = await openMilestonePlan(loaded);
     await runElsewhere(loaded, ["ticket", "update", "4", "--milestone", "Alpha"]);
-    await runElsewhere(loaded, ["milestone", "rename", "Alpha", "Launch"]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "rename",
+      await idArg(loaded, "milestone", "Alpha"),
+      "Launch",
+    ]);
     const frame = await refresh();
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
     expect(nameLine(frame)).toMatch(/^ +Launch +● done/);
@@ -86,7 +91,7 @@ describe("a milestone's plan", () => {
   test("closes with the milestone's screen when the milestone is deleted elsewhere, saying so", async () => {
     const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
     const { refresh, screens } = await openMilestonePlan(loaded);
-    await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Alpha")]);
     await refresh();
     expect(screens()).toEqual(["milestones"]);
     expect(loaded.app.getState().notice).toBe('milestone "Alpha" was deleted');

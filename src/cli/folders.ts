@@ -6,6 +6,7 @@ import {
   moveFolder,
   renameFolder,
 } from "../service/folders.ts";
+import { idArg } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 function counted(count: number, one: string, many: string): string {
@@ -16,8 +17,12 @@ function counted(count: number, one: string, many: string): string {
 export function folderListText(folders: readonly FolderRecord[]): string {
   if (folders.length === 0) return "no folders";
   const width = Math.max(...folders.map((f) => f.path.length));
+  const idWidth = Math.max(...folders.map((f) => String(f.id).length));
   return folders
-    .map((f) => `${f.path.padEnd(width)}  ${counted(f.pages, "page", "pages")}`)
+    .map(
+      (f) =>
+        `${String(f.id).padStart(idWidth)}  ${f.path.padEnd(width)}  ${counted(f.pages, "page", "pages")}`,
+    )
     .join("\n");
 }
 
@@ -27,7 +32,12 @@ export function checkFolderCreate(line: CallLine): void {
   if (parseFolderPath(path).length === 0) checkFolderName(path);
 }
 
+export function checkFolderId(line: CallLine, command: string): void {
+  idArg(line, command, "folder");
+}
+
 export function checkFolderRename(line: CallLine): void {
+  idArg(line, "folder rename", "folder");
   checkFolderName(line.arg("new name"));
 }
 
@@ -44,25 +54,32 @@ export async function folderList(call: Call): Promise<CommandOutput> {
 
 export async function folderCreate(call: Call): Promise<CommandOutput> {
   const folder = await createFolder(call.resolvedProject(), call.arg("path"));
-  return { value: folder, text: `created folder ${folder.path}` };
+  return { value: folder, text: `created folder ${folder.id}: ${folder.path}` };
 }
 
 export async function folderRename(call: Call): Promise<CommandOutput> {
-  const folder = await renameFolder(call.resolvedProject(), call.arg("path"), call.arg("new name"));
+  const folder = await renameFolder(
+    call.resolvedProject(),
+    idArg(call, "folder rename", "folder"),
+    call.arg("new name"),
+  );
   return { value: folder, text: `renamed the folder to ${folder.path}` };
 }
 
 export async function folderMove(call: Call): Promise<CommandOutput> {
   const folder = await moveFolder(
     call.resolvedProject(),
-    call.arg("path"),
+    idArg(call, "folder move", "folder"),
     call.string("folder") ?? "",
   );
   return { value: folder, text: `moved the folder: its path is ${folder.path}` };
 }
 
 export async function folderDelete(call: Call): Promise<CommandOutput> {
-  const deletion = await deleteFolder(call.resolvedProject(), call.arg("path"));
+  const deletion = await deleteFolder(
+    call.resolvedProject(),
+    idArg(call, "folder delete", "folder"),
+  );
   const text = [
     `deleted folder ${deletion.deleted.path}`,
     went(deletion.folders, "folder", "folders"),

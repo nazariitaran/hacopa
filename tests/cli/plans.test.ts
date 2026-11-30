@@ -140,7 +140,7 @@ describe("the JSON contract", () => {
 
   test("show by assignee: a lane per assignee, no assignee last, the outside card in its own lane", async () => {
     const place = await planned();
-    ok(await run(["plan", "update", "Launch", "--lanes", "assignee", "--json"], place));
+    ok(await run(["plan", "update", "1", "--lanes", "assignee", "--json"], place));
     const { layout } = ok(await run(["plan", "show", "Launch", "--json"], place)) as {
       layout: { lanes: unknown; nodes: { ticket: number; lane: number; outside: boolean }[] };
     };
@@ -179,7 +179,7 @@ describe("the JSON contract", () => {
     const updated = ok(
       await run(
         [
-          ...["plan", "update", "Launch", "--exclude", "2", "--include", ""],
+          ...["plan", "update", "1", "--exclude", "2", "--include", ""],
           ...["--exclude-milestone", "Beta", "--if-etag", loaded.etag, "--json"],
         ],
         place,
@@ -192,13 +192,13 @@ describe("the JSON contract", () => {
     });
     expect(updated.etag).not.toBe(loaded.etag);
     const cleared = ok(
-      await run(["plan", "update", "Launch", "--exclude-milestone", "", "--json"], place),
+      await run(["plan", "update", "1", "--exclude-milestone", "", "--json"], place),
     );
     expect(cleared).toMatchObject({
       include: { tickets: [], milestones: ["Alpha"] },
       exclude: { tickets: [2], milestones: [] },
     });
-    const same = ok(await run(["plan", "update", "Launch", "--lanes", "none", "--json"], place));
+    const same = ok(await run(["plan", "update", "1", "--lanes", "none", "--json"], place));
     expect(same).toEqual(cleared);
   });
 
@@ -209,14 +209,14 @@ describe("the JSON contract", () => {
     ) as Plan & { description: string | null };
     expect(created.description).toBe("# Why\n");
     const changed = ok(
-      await run(["plan", "update", "launch", "--description", "Because", "--json"], place),
+      await run(["plan", "update", "1", "--description", "Because", "--json"], place),
     ) as Plan & { description: string | null };
     expect(changed.description).toBe("Because");
     expect(changed.etag).not.toBe(created.etag);
     expect(await shown(place, "Launch")).toMatchObject({ description: "Because" });
     const fromStdin = ok(
       await run(
-        ["plan", "update", "launch", "--description", "-", "--json"],
+        ["plan", "update", "1", "--description", "-", "--json"],
         place,
         "From stdin\nline 2\n",
       ),
@@ -224,11 +224,9 @@ describe("the JSON contract", () => {
     expect(fromStdin.description).toBe("From stdin\nline 2\n");
     expect(fromStdin.etag).not.toBe(changed.etag);
     expect(await shown(place, "Launch")).toMatchObject({ description: "From stdin\nline 2\n" });
-    const cleared = ok(
-      await run(["plan", "update", "Launch", "--description", "", "--json"], place),
-    );
+    const cleared = ok(await run(["plan", "update", "1", "--description", "", "--json"], place));
     expect(cleared).toMatchObject({ description: null });
-    const same = ok(await run(["plan", "update", "Launch", "--description", "", "--json"], place));
+    const same = ok(await run(["plan", "update", "1", "--description", "", "--json"], place));
     expect(same).toEqual(cleared);
   });
 
@@ -236,16 +234,16 @@ describe("the JSON contract", () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
     const rename = ok(
-      await run(["plan", "rename", "launch", "Ship", "--if-etag", loaded.etag, "--json"], place),
+      await run(["plan", "rename", "1", "Ship", "--if-etag", loaded.etag, "--json"], place),
     ) as { plan: Plan };
     expect(rename).toMatchObject({
       previousName: "Launch",
       plan: { id: 1, name: "Ship", include: { milestones: ["Alpha"], tickets: [5] } },
     });
     expect(rename.plan.etag).not.toBe(loaded.etag);
-    const same = ok(await run(["plan", "rename", "ship", "Ship", "--json"], place));
+    const same = ok(await run(["plan", "rename", "1", "Ship", "--json"], place));
     expect(same).toMatchObject({ previousName: "Ship", plan: { etag: rename.plan.etag } });
-    const deletion = ok(await run(["plan", "delete", "SHIP", "--json"], place));
+    const deletion = ok(await run(["plan", "delete", "1", "--json"], place));
     expect(deletion).toEqual({ deleted: (same as { plan: Plan }).plan });
     expect((await plans(place)) as Plan[]).toMatchObject([{ name: "Everything" }]);
   });
@@ -257,7 +255,7 @@ describe("the JSON contract", () => {
       needs: [1, 3, 2],
       unblocks: [5],
     });
-    expect(ok(await run(["plan", "trace", "Launch", "3", "--json"], place))).toEqual({
+    expect(ok(await run(["plan", "trace", "1", "3", "--json"], place))).toEqual({
       origin: 3,
       needs: [],
       unblocks: [4, 5],
@@ -273,13 +271,13 @@ describe("the JSON contract", () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
     const current = ok(
-      await run(["plan", "update", "Launch", "--lanes", "assignee", "--json"], place),
+      await run(["plan", "update", "1", "--lanes", "assignee", "--json"], place),
     ) as Plan;
     const before = await plans(place);
     for (const argv of [
-      ["plan", "update", "Launch", "--lanes", "none", "--if-etag", loaded.etag],
-      ["plan", "update", "Launch", "--lanes", "assignee", "--if-etag", loaded.etag],
-      ["plan", "rename", "Launch", "Ship", "--if-etag", loaded.etag],
+      ["plan", "update", "1", "--lanes", "none", "--if-etag", loaded.etag],
+      ["plan", "update", "1", "--lanes", "assignee", "--if-etag", loaded.etag],
+      ["plan", "rename", "1", "Ship", "--if-etag", loaded.etag],
     ]) {
       const refused = await run([...argv, "--json"], place);
       expect({ exitCode: refused.exitCode, stdout: refused.stdout }).toEqual({
@@ -306,11 +304,11 @@ describe("the JSON contract", () => {
       ).error.details;
     expect(
       await details([
-        ...["plan", "update", "Launch", "--exclude", "5,1"],
+        ...["plan", "update", "1", "--exclude", "5,1"],
         ...["--exclude-milestone", "alpha", "--include", "1,5"],
       ]),
     ).toEqual({ rule: "plan-overlap", tickets: [1, 5], milestones: ["Alpha"] });
-    expect(await details(["plan", "update", "Launch", "--exclude", "5"])).toEqual({
+    expect(await details(["plan", "update", "1", "--exclude", "5"])).toEqual({
       rule: "plan-overlap",
       tickets: [5],
       milestones: [],
@@ -340,22 +338,22 @@ describe("human-readable output", () => {
         )
       ).stdout,
     ).toMatchInlineSnapshot(`
-      "created plan Launch, holding 4 tickets
+      "created plan 1: Launch, holding 4 tickets
       "
     `);
     expect(
       (await run(["plan", "create", "one", "--include", "6"], place)).stdout,
     ).toMatchInlineSnapshot(`
-      "created plan one, holding 1 ticket
+      "created plan 2: one, holding 1 ticket
       "
     `);
     expect(
       stableText(
-        (await run(["plan", "update", "launch", "--lanes", "assignee", "--exclude", "2"], place))
-          .stdout,
+        (await run(["plan", "update", "1", "--lanes", "assignee", "--exclude", "2"], place)).stdout,
       ),
     ).toMatchInlineSnapshot(`
       "plan      Launch
+      id        1
       lanes     assignee
       include   tickets #5; milestones Alpha
       exclude   tickets #2; milestones -
@@ -364,9 +362,10 @@ describe("human-readable output", () => {
       "
     `);
     expect(
-      stableText((await run(["plan", "update", "one", "--include", ""], place)).stdout),
+      stableText((await run(["plan", "update", "2", "--include", ""], place)).stdout),
     ).toMatchInlineSnapshot(`
       "plan      one
+      id        2
       lanes     none
       include   tickets -; milestones -
       exclude   tickets -; milestones -
@@ -376,10 +375,11 @@ describe("human-readable output", () => {
     `);
     expect(
       stableText(
-        (await run(["plan", "update", "one", "--description", "Why\n\n- this"], place)).stdout,
+        (await run(["plan", "update", "2", "--description", "Why\n\n- this"], place)).stdout,
       ),
     ).toMatchInlineSnapshot(`
       "plan      one
+      id        2
       lanes     none
       include   tickets -; milestones -
       exclude   tickets -; milestones -
@@ -406,22 +406,29 @@ describe("human-readable output", () => {
       "
     `);
     expect((await run(["plan", "list"], place)).stdout).toMatchInlineSnapshot(`
-      "Launch  assignee  1/3
-      one     none      1/6
+      "1  Launch  assignee  1/3
+      2  one     none      1/6
       "
     `);
-    expect((await run(["plan", "rename", "ONE", "Rest"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["plan", "rename", "2", "Rest"], place)).stdout).toMatchInlineSnapshot(`
       "renamed plan one to Rest
       "
     `);
-    expect((await run(["plan", "rename", "rest", "Rest"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["plan", "rename", "2", "Rest"], place)).stdout).toMatchInlineSnapshot(`
       "plan Rest already has that name: no change
       "
     `);
-    expect((await run(["plan", "delete", "Rest"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["plan", "delete", "2"], place)).stdout).toMatchInlineSnapshot(`
       "deleted plan Rest
       "
     `);
+  });
+
+  test("list right-aligns the ids to the widest", async () => {
+    const place = await newProject();
+    for (let n = 1; n <= 10; n++) ok(await run(["plan", "create", `P${n}`, "--json"], place));
+    const lines = (await run(["plan", "list"], place)).stdout.split("\n");
+    expect([lines[0], lines[1]]).toEqual([" 1  P1   none  0/0", "10  P10  none  0/0"]);
   });
 
   test("show draws the plan as a text grid, with lanes off and by assignee", async () => {
@@ -435,7 +442,7 @@ describe("human-readable output", () => {
         outside the plan
       "
     `);
-    ok(await run(["plan", "update", "Launch", "--lanes", "assignee", "--json"], place));
+    ok(await run(["plan", "update", "1", "--lanes", "assignee", "--json"], place));
     expect((await run(["plan", "show", "Launch"], place)).stdout).toMatchInlineSnapshot(`
       "             step 1                      step 2                      step 3                      step 4
       ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -484,15 +491,52 @@ type Row = ErrorRow<"none">;
 
 const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 
+const EDITS: readonly string[][] = [
+  ["plan", "update", "<id>", "--lanes", "none"],
+  ["plan", "rename", "<id>", "Ship"],
+  ["plan", "delete", "<id>"],
+];
+
+const withId = (line: readonly string[], id: string) =>
+  line.map((part) => (part === "<id>" ? id : part));
+
 const MISSING_PLAN: readonly string[][] = [
   ["plan", "show", "Nope"],
-  ["plan", "update", "Nope", "--lanes", "none"],
-  ["plan", "rename", "Nope", "Ship"],
-  ["plan", "delete", "Nope"],
+  ["plan", "show", "9"],
   ["plan", "trace", "Nope", "1"],
+  ["plan", "trace", "9", "1"],
+  ...EDITS.map((line) => withId(line, "9")),
 ];
 
 const ERROR_ROWS: readonly Row[] = [
+  ...EDITS.flatMap((line): Row[] => [
+    {
+      name: `${line[1]}: a name for the id`,
+      argv: () => withId(line, "Launch"),
+      code: "usage",
+      argument: "id",
+    },
+    {
+      name: `${line[1]}: a name for the id with no project`,
+      argv: () => withId(line, "Launch"),
+      code: "usage",
+      argument: "id",
+      place: "none",
+    },
+  ]),
+  {
+    name: "update: id 0",
+    argv: () => ["plan", "update", "0", "--lanes", "none"],
+    code: "usage",
+    argument: "id",
+  },
+  {
+    name: "update: a name for the id is refused before no change",
+    argv: () => ["plan", "update", "Launch"],
+    code: "usage",
+    argument: "id",
+    place: "none",
+  },
   {
     name: "create: a bad --lanes",
     argv: () => ["plan", "create", "New", "--lanes", "status"],
@@ -501,13 +545,13 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: a bad --lanes",
-    argv: () => ["plan", "update", "Launch", "--lanes", "Assignee"],
+    argv: () => ["plan", "update", "1", "--lanes", "Assignee"],
     code: "usage",
     flag: "--lanes",
   },
   {
     name: "update: a bad --lanes with no project",
-    argv: () => ["plan", "update", "Launch", "--lanes", ""],
+    argv: () => ["plan", "update", "1", "--lanes", ""],
     code: "usage",
     flag: "--lanes",
     place: "none",
@@ -520,7 +564,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: --exclude with a space",
-    argv: () => ["plan", "update", "Launch", "--exclude", "1, 2"],
+    argv: () => ["plan", "update", "1", "--exclude", "1, 2"],
     code: "usage",
     flag: "--exclude",
   },
@@ -540,27 +584,19 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: 'update: "" beside a milestone name',
-    argv: () => [
-      "plan",
-      "update",
-      "Launch",
-      "--exclude-milestone",
-      "",
-      "--exclude-milestone",
-      "Beta",
-    ],
+    argv: () => ["plan", "update", "1", "--exclude-milestone", "", "--exclude-milestone", "Beta"],
     code: "usage",
     flag: "--exclude-milestone",
   },
-  { name: "update: no change", argv: () => ["plan", "update", "Launch"], code: "usage" },
+  { name: "update: no change", argv: () => ["plan", "update", "1"], code: "usage" },
   {
     name: "update: --if-etag alone is no change",
-    argv: (etag) => ["plan", "update", "Launch", "--if-etag", etag],
+    argv: (etag) => ["plan", "update", "1", "--if-etag", etag],
     code: "usage",
   },
   {
     name: "update: no change with no project",
-    argv: () => ["plan", "update", "Launch"],
+    argv: () => ["plan", "update", "1"],
     code: "usage",
     place: "none",
   },
@@ -580,7 +616,7 @@ const ERROR_ROWS: readonly Row[] = [
 
   ...MISSING_PLAN.map(
     (line): Row => ({
-      name: `${line.slice(0, 2).join(" ")}: no such plan`,
+      name: `${line.slice(0, 3).join(" ")}: no such plan`,
       argv: () => line,
       code: "not-found",
     }),
@@ -599,7 +635,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "rename: to a blank name",
-    argv: () => ["plan", "rename", "Launch", ""],
+    argv: () => ["plan", "rename", "1", ""],
     code: "validation",
     rule: "plan-name",
   },
@@ -610,7 +646,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "rename: to a name in use",
-    argv: () => ["plan", "rename", "Launch", "EVERYTHING"],
+    argv: () => ["plan", "rename", "1", "EVERYTHING"],
     code: "name-taken",
   },
   {
@@ -621,7 +657,7 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: an unknown ticket",
-    argv: () => ["plan", "update", "Launch", "--exclude", "99"],
+    argv: () => ["plan", "update", "1", "--exclude", "99"],
     code: "validation",
     rule: "unknown-ticket",
   },
@@ -636,7 +672,7 @@ const ERROR_ROWS: readonly Row[] = [
     argv: () => [
       "plan",
       "update",
-      "Launch",
+      "1",
       "--exclude-milestone",
       "Beta",
       "--exclude-milestone",
@@ -653,13 +689,13 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: a milestone both included and excluded",
-    argv: () => ["plan", "update", "Launch", "--exclude-milestone", "ALPHA"],
+    argv: () => ["plan", "update", "1", "--exclude-milestone", "ALPHA"],
     code: "validation",
     rule: "plan-overlap",
   },
   {
     name: "update: a new list overlapping a kept one",
-    argv: () => ["plan", "update", "Launch", "--exclude", "5"],
+    argv: () => ["plan", "update", "1", "--exclude", "5"],
     code: "validation",
     rule: "plan-overlap",
   },
@@ -671,48 +707,40 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: a malformed etag",
-    argv: () => ["plan", "update", "Launch", "--lanes", "none", "--if-etag", "abc"],
+    argv: () => ["plan", "update", "1", "--lanes", "none", "--if-etag", "abc"],
     code: "validation",
     rule: "etag",
   },
   {
     name: "rename: a malformed etag",
-    argv: () => ["plan", "rename", "Launch", "Ship", "--if-etag", "abcdefg"],
+    argv: () => ["plan", "rename", "1", "Ship", "--if-etag", "abcdefg"],
     code: "validation",
     rule: "etag",
   },
 
   {
     name: "update: another etag",
-    argv: (etag) => [
-      "plan",
-      "update",
-      "Launch",
-      "--lanes",
-      "assignee",
-      "--if-etag",
-      otherEtag(etag),
-    ],
+    argv: (etag) => ["plan", "update", "1", "--lanes", "assignee", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "update: another etag, to the plan as it is",
-    argv: (etag) => ["plan", "update", "Launch", "--lanes", "none", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "update", "1", "--lanes", "none", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "update: another etag, with an overlap",
-    argv: (etag) => ["plan", "update", "Launch", "--exclude", "5", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "update", "1", "--exclude", "5", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag",
-    argv: (etag) => ["plan", "rename", "Launch", "Ship", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "rename", "1", "Ship", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag, to a name in use",
-    argv: (etag) => ["plan", "rename", "Launch", "Everything", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "rename", "1", "Everything", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
 ];
@@ -739,12 +767,59 @@ describe("every error path", () => {
   });
 });
 
+describe("addressing a plan", () => {
+  async function failure(place: Place, argv: string[]) {
+    const result = await run([...argv, "--json"], place);
+    return (JSON.parse(result.stderr) as { error: unknown }).error;
+  }
+
+  test("show and trace take the id, or the name ignoring case; a name of digits keeps its quotes", async () => {
+    const place = await planned();
+    const byName = ok(await run(["plan", "show", "eVeRyThInG", "--json"], place));
+    expect(ok(await run(["plan", "show", "2", "--json"], place))).toEqual(byName);
+    expect(byName).toMatchObject({ id: 2, name: "Everything" });
+    expect(ok(await run(["plan", "trace", "2", "4", "--json"], place))).toEqual(
+      ok(await run(["plan", "trace", "everything", "4", "--json"], place)),
+    );
+    ok(await run(["plan", "create", "2026", "--json"], place));
+    expect(ok(await run(["plan", "show", '"2026"', "--json"], place))).toMatchObject({
+      id: 3,
+      name: "2026",
+    });
+    expect(await failure(place, ["plan", "show", "2026"])).toEqual({
+      code: "not-found",
+      message: "plan 2026 does not exist",
+      details: { id: 2026 },
+    });
+  });
+
+  test("an unknown id or name says which, and a name given for an id is not echoed", async () => {
+    const place = await planned();
+    expect(await failure(place, ["plan", "rename", "9", "Ship"])).toEqual({
+      code: "not-found",
+      message: "plan 9 does not exist",
+      details: { id: 9 },
+    });
+    expect(await failure(place, ["plan", "show", "Nope"])).toEqual({
+      code: "not-found",
+      message: 'no plan is named "Nope"; the plans: Everything, Launch',
+      details: { name: "Nope", plans: ["Everything", "Launch"] },
+    });
+    const refused = await run(["plan", "delete", "ZZMARKER", "--json"], place);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stderr).not.toContain("ZZMARKER");
+    const { error } = JSON.parse(refused.stderr) as { error: { message: string } };
+    expect(error).toMatchObject({ code: "usage", details: { argument: "id" } });
+    expect(error.message).toStartWith("<id> is a plan id, a positive whole number;");
+  });
+});
+
 describe("plan names", () => {
   test("a bad new name never reaches an error message", async () => {
     const place = await planned();
     for (const argv of [
       ["plan", "create", "ZZMARKER\x07"],
-      ["plan", "rename", "Launch", "ZZMARKER\x07"],
+      ["plan", "rename", "1", "ZZMARKER\x07"],
     ]) {
       for (const json of [[], ["--json"]]) {
         const result = await run([...argv, ...json], place);

@@ -35,6 +35,9 @@ describe("the line the TUI runs in a terminal", () => {
       open: { kind: "ticket", name: "Parse flags" },
     });
     expect(line("ticket", "open", '"2026"')).toEqual({ open: { kind: "ticket", name: "2026" } });
+    expect(line("ticket", "open", '"Quoted"')).toEqual({
+      open: { kind: "ticket", name: '"Quoted"' },
+    });
     expect(line("ticket", "open", "0")).toEqual({ open: { kind: "ticket", name: "0" } });
     expect(line("page", "open", "guides/Install")).toEqual({
       open: { kind: "page", name: "guides/Install" },

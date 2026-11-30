@@ -24,6 +24,19 @@ hacopa project list --json
 `no-project` lists projects in `details.projects`. Use `hacopa init --link <name>` to attach an
 existing project, or `hacopa init` (from a worktree root it registers the main checkout) to create.
 
+## Addressing a thing
+
+A command that changes or deletes a ticket, milestone, plan, page or folder takes its id; anything
+else there is `usage` (exit 2, `details.argument: "id"`). Read the id from the create result or a
+list. `show`, `open`, `plan trace` and `page check` take the id or the name, ignoring case: a
+ticket's title, a page's path (`guides/Install`; a top-level page's path is its name), a plan's or
+milestone's name. Digits are always an id; a name of digits only keeps its quotes inside single
+ones (`'"2026"'`). A title two tickets share is `validation`, rule `ambiguous-title`, with
+`details.ids`. A plan or milestone name no thing has is `not-found` with the names in
+`details.plans` or `details.milestones`. Flags and arguments that name another thing
+(`--milestone`, `--folder`, `--before`, a comment's page) take its name, a page's path for a page,
+never an id; statuses and tags are always named.
+
 ## Tickets
 
 A ticket is `{id, title, description, status, category, tags, assignee, milestone, dependsOn,
@@ -39,7 +52,8 @@ hacopa ticket list --status "To do" --tag cli --assignee ada --json
 printf 'One page per command, with examples.' | hacopa ticket update 2 --description - --add-tag docs --remove-tag cli --assignee "" --json
 hacopa ticket move 3 --top --json
 hacopa ticket show 99 --json    # exits 1, code: not-found
-hacopa ticket show abc --json   # exits 2, code: usage
+hacopa ticket show "write help" --json
+hacopa ticket update "Write help" --title "Write the help" --json  # exits 2, code: usage
 ```
 
 New tickets go last in the starting status. `ticket list` is in rank order, matching every filter
@@ -91,30 +105,32 @@ tickets, Backlog ones included, and `complete` those in a status of the `complet
 milestone or none: `--milestone <name>` (ignoring case) on `ticket create`, `update` (`""` clears
 it) and `list`. No flag lists the tickets in none: list them all and keep `milestone: null`. A
 milestone named by a flag or as a move target that does not exist is `validation`, rule
-`unknown-milestone`; one named as the command's argument is `not-found`; both carry
-`details.milestones`. `description` is markdown or `null`: `--description` on `milestone create`,
-then `milestone describe <name> <text>`, where `-` reads stdin and `""` clears it.
+`unknown-milestone`, with `details.milestones`; one the command addresses is `not-found`.
+`description` is markdown or `null`: `--description` on `milestone create`, then
+`milestone describe <id> <text>`, where `-` reads stdin and `""` clears it.
 
 ```sh
 hacopa milestone create Beta --date 2027-03-31 --description "The **public** beta." --json
 hacopa milestone create Later --json
 hacopa milestone create later --json                       # exits 1, code: name-taken
 hacopa milestone create Gamma --date 2027-02-30 --json     # exits 1, code: validation, rule: milestone-date
-hacopa milestone rename Later " " --json                   # exits 1, code: validation, rule: milestone-name
-hacopa milestone move Later --before beta --json
-hacopa milestone move Later --after later --json           # exits 1, code: validation, rule: same-milestone
+hacopa milestone rename 2 " " --json                       # exits 1, code: validation, rule: milestone-name
+hacopa milestone rename Later Soon --json                  # exits 2, code: usage
+hacopa milestone move 2 --before beta --json
+hacopa milestone move 2 --after later --json               # exits 1, code: validation, rule: same-milestone
 hacopa ticket update 1 --milestone beta --json
 hacopa ticket update 2 --milestone Nope --json             # exits 1, code: validation, rule: unknown-milestone
-hacopa milestone move Later --after Nope --json            # exits 1, code: validation, rule: unknown-milestone
+hacopa milestone move 2 --after Nope --json                # exits 1, code: validation, rule: unknown-milestone
 hacopa milestone show Nope --json                          # exits 1, code: not-found
+hacopa milestone show 9 --json                             # exits 1, code: not-found
 hacopa ticket create --title "Release notes" --milestone Beta --json
 hacopa ticket update 3 --milestone Later --json
 hacopa ticket list --milestone beta --json
 hacopa milestone show Beta --json | jq '{tickets, complete}'
-hacopa milestone date Later 2027-04-30 --json
-hacopa milestone date Beta "" --json
-printf '# Goal\n\nShip the beta.\n' | hacopa milestone describe beta - --json | jq -e '.description == "# Goal\n\nShip the beta.\n"'
-hacopa milestone describe Later "" --json | jq -e '.description == null'
+hacopa milestone date 2 2027-04-30 --json
+hacopa milestone date 1 "" --json
+printf '# Goal\n\nShip the beta.\n' | hacopa milestone describe 1 - --json | jq -e '.description == "# Goal\n\nShip the beta.\n"'
+hacopa milestone describe 2 "" --json | jq -e '.description == null'
 hacopa milestone list --json
 ```
 
@@ -131,12 +147,12 @@ clears the milestone from its tickets, and both change the plans that name it, l
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
 loaded=$(hacopa milestone show Beta --json | jq -r .etag)
-hacopa milestone date Beta 2027-05-31 --if-etag "$loaded" --json
-hacopa milestone rename Beta "Beta 1" --if-etag "$loaded" --json  # exits 1, code: conflict
-loaded=$(hacopa milestone show Beta --json | jq -r .etag)
-hacopa milestone rename Beta "Beta 1" --if-etag "$loaded" --json | jq .changedTicketIds
+hacopa milestone date 1 2027-05-31 --if-etag "$loaded" --json
+hacopa milestone rename 1 "Beta 1" --if-etag "$loaded" --json  # exits 1, code: conflict
+loaded=$(hacopa milestone show 1 --json | jq -r .etag)
+hacopa milestone rename 1 "Beta 1" --if-etag "$loaded" --json | jq .changedTicketIds
 hacopa ticket update 1 --title "Parse all flags" --if-etag "$etag" --json  # exits 1, code: conflict
-hacopa milestone delete Later --json
+hacopa milestone delete 2 --json
 hacopa ticket show 3 --json | jq .milestone
 ```
 
@@ -169,9 +185,9 @@ hacopa plan create " " --json                              # exits 1, code: vali
 hacopa plan create Other --include 3 --exclude 3 --json    # exits 1, code: validation, rule: plan-overlap
 hacopa plan create Other --include 99 --json               # exits 1, code: validation, rule: unknown-ticket
 hacopa plan create Other --include-milestone Nope --json   # exits 1, code: validation, rule: unknown-milestone
-hacopa plan update Rollout --lanes assignee --json
-hacopa plan update Rollout --description "Launch, minus the announcement." --json | jq .description
-hacopa plan update Rollout --json                          # exits 2, code: usage
+hacopa plan update 1 --lanes assignee --json
+hacopa plan update 1 --description "Launch, minus the announcement." --json | jq .description
+hacopa plan update 1 --json                                # exits 2, code: usage
 ```
 
 Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan-overlap` is one ticket or
@@ -212,9 +228,8 @@ not draw is `not-in-plan`; an id no ticket has is `not-found`.
 
 A plan's etag works as a ticket's: every write that changes what its record shows gives it a new
 one. `plan update` and `plan rename` take `--if-etag`; on `conflict`, show the plan again, check
-your change still makes sense, retry with the new etag. A plan is addressed by name only: after a
-rename elsewhere, a write by the old name is `not-found` before any etag check, and `details.plans`
-lists the plans; find yours there (or in `plan list`), reload and retry. `ticket delete` takes the
+your change still makes sense, retry with the new etag. Writes address a plan by id, so a rename
+elsewhere does not lose it; a show by the old name is `not-found`. `ticket delete` takes the
 ticket out of every plan's lists, `milestone delete` the milestone, and `milestone rename` renames
 it there (the lists hold ids); each gives those plans a new etag and lists them in `changedPlanIds`.
 A status change gives none: the counts are not part of the record. A delete that takes a plan's last
@@ -224,11 +239,11 @@ only 3. In jq, `include` is a keyword: write `.include`, never `{include}`.
 ```sh
 loaded=$(hacopa plan show Rollout --json | jq -r .etag)
 hacopa ticket delete 7 --json | jq -c .changedPlanIds
-hacopa plan update Rollout --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
-loaded=$(hacopa plan show Rollout --json | jq -r .etag)
-hacopa plan update Rollout --lanes none --if-etag "$loaded" --json | jq -c .exclude
-hacopa milestone rename Launch "Launch 1" --json | jq -c .changedPlanIds
-hacopa milestone delete "Launch 1" --json | jq -c .changedPlanIds
+hacopa plan update 1 --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
+loaded=$(hacopa plan show 1 --json | jq -r .etag)
+hacopa plan update 1 --lanes none --if-etag "$loaded" --json | jq -c .exclude
+hacopa milestone rename 3 "Launch 1" --json | jq -c .changedPlanIds
+hacopa milestone delete 3 --json | jq -c .changedPlanIds
 hacopa plan show Rollout --json | jq -c '[.tickets, .include]'
 ```
 
@@ -240,10 +255,11 @@ returns `{plan, previousName}` and `plan delete` `{deleted}`, the plan as it was
 ```sh
 printf '::plan name=rollout\n' | hacopa page check --body - --json
 printf '::plan\n\n::plan name=Nope\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
-hacopa plan rename Rollout "Rollout 1" --json | jq -c '{name: .plan.name, previousName}'
-hacopa plan update Rollout --lanes assignee --json        # exits 1, code: not-found
+hacopa plan rename 1 "Rollout 1" --json | jq -c '{name: .plan.name, previousName}'
+hacopa plan show Rollout --json                           # exits 1, code: not-found
+hacopa plan update 1 --lanes assignee --json
 hacopa plan list --json
-hacopa plan delete All --json | jq .deleted.name
+hacopa plan delete 2 --json | jq .deleted.name
 ```
 
 ## Statuses, tags, settings and logs
@@ -280,27 +296,28 @@ pointing nowhere (`page check` finds them). Lists are in tree order; `folder del
 everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
 links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
 JSON, CSS, HTML, XML, C#, Java, Lua and PHP highlight in the TUI, others show plain (CLI prints
-bodies as written). `page check` checks `--body -`, `<name>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
+bodies as written). `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
 
 ```sh
 hacopa folder create guides/setup --json
 printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 printf '# Install\n\nSee [[Next]].\n' | hacopa page create Install --folder guides --body - --json
 hacopa page list --folder guides --json
-hacopa page check Install --json  # exits 1, code: validation, rule: page-problems
+hacopa page check guides/install --json  # exits 1, code: validation, rule: page-problems
+hacopa page show Install --json  # exits 1, code: not-found
 hacopa page create Next --folder guides/setup --json
 hacopa page check --json
-etag=$(hacopa page show install --json | jq -r .etag)
-printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update Install --body - --if-etag "$etag" --json
-hacopa page rename Install Setup --json
-hacopa page move Setup --folder guides/setup --json
+etag=$(hacopa page show guides/install --json | jq -r .etag)
+printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update 1 --body - --if-etag "$etag" --json
+hacopa page rename 1 Setup --json
+hacopa page move 1 --folder guides/setup --json
 hacopa syntax --json
-hacopa folder rename guides/setup linux --json
-hacopa folder move guides --folder guides/linux --json  # exits 1, code: validation, rule: folder-cycle
-hacopa folder move guides/linux --folder "" --json
+hacopa folder rename 2 linux --json
+hacopa folder move 1 --folder guides/linux --json  # exits 1, code: validation, rule: folder-cycle
+hacopa folder move 2 --folder "" --json
 hacopa folder list --json
-hacopa page delete Setup --json
-hacopa folder delete linux --json
+hacopa page delete 1 --json
+hacopa folder delete 2 --json
 ```
 
 ## Comments
@@ -359,7 +376,7 @@ several blocks has one anchor per block and is detached when all of them are.
 
 ```sh
 etag=$(hacopa page show Guide --json | jq -r .etag)
-printf '# Guide\n\nFirst, check the **config** file.\n\n- Restart\n' | hacopa page update Guide --body - --if-etag "$etag" --json
+printf '# Guide\n\nFirst, check the **config** file.\n\n- Restart\n' | hacopa page update 3 --body - --if-etag "$etag" --json
 hacopa comment list --page Guide --json | jq '[.[] | select(all(.anchors[]; .detached)) | .id]'
 hacopa comment delete 2 --json
 hacopa comment show 2 --json  # exits 1, code: not-found
@@ -385,11 +402,7 @@ startup page. Put `--project <name>` in it, since the tab may open in another fo
 yourself first: without a terminal it opens nothing and only checks that the thing exists,
 returning `{kind, id, name}`.
 
-The thing is addressed by its id, or by its name in double quotes, ignoring case: a ticket's title,
-a page's path (`"guides/Install"`, its folder path before its name; a top-level page's path is its
-name), a plan's or milestone's name. Digits are always an id; a name of digits only keeps its
-quotes inside single ones (`'"2026"'`). A title two tickets share is `validation`, rule
-`ambiguous-title`, with `details.ids`; open one by its id.
+It takes an id or a name, as `show` does (see "Addressing a thing"); write a name in double quotes.
 
 ```sh
 hacopa ticket open 1 --project demo --json

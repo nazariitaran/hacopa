@@ -6,7 +6,7 @@ import { settle } from "../editing/fields.tsx";
 import { until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, screenKinds, topKind } from "../state/helpers.ts";
-import { cliJson, runElsewhere } from "../tickets/helpers.tsx";
+import { cliJson, idArg, runElsewhere } from "../tickets/helpers.tsx";
 import { focusConfirm, focusedButton, lineWith } from "../widgets/helpers.tsx";
 import { type DocsSpec, docsProject, mountDocs, pageNamed } from "./helpers.tsx";
 
@@ -21,20 +21,11 @@ async function shown(loaded: LoadedApp, name: string): Promise<PageRecord> {
   return (await cliJson(loaded, ["page", "show", name])) as PageRecord;
 }
 
-/** Runs `hacopa page update <name> --body -` in a process of its own, the body on its stdin. */
+/** Runs `hacopa page update <id> --body -` in a process of its own, the body on its stdin. */
 async function updateElsewhere(loaded: LoadedApp, name: string, body: string): Promise<void> {
+  const id = await idArg(loaded, "page", name);
   const child = Bun.spawn(
-    [
-      process.execPath,
-      MAIN,
-      "page",
-      "update",
-      name,
-      "--body",
-      "-",
-      "--project",
-      loaded.fixture.name,
-    ],
+    [process.execPath, MAIN, "page", "update", id, "--body", "-", "--project", loaded.fixture.name],
     {
       env: { ...process.env, ...loaded.fixture.env },
       stdin: new Blob([body]),
@@ -256,7 +247,7 @@ describe("typing and saving", () => {
     const loaded = await docsProject(SETUP);
     const editor = await openEditor(loaded);
     await editor.type("Kept ");
-    await runElsewhere(loaded, ["page", "delete", "Setup"]);
+    await runElsewhere(loaded, ["page", "delete", await idArg(loaded, "page", "Setup")]);
     await step(editor.setup, () => loaded.app.actions.refresh());
     expect(loaded.app.getState().project?.pages).toEqual([]);
     expect(topKind(loaded)).toBe("doc-editor");
@@ -386,7 +377,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
     'a page deleted while the dialog is open: "%s" says so, the lists drop it, and the editor keeps its text',
     async (choice) => {
       const { loaded, editor } = await conflicted();
-      await runElsewhere(loaded, ["page", "delete", "Setup"]);
+      await runElsewhere(loaded, ["page", "delete", await idArg(loaded, "page", "Setup")]);
       await editor.arrow("left");
       if (choice === "Overwrite") await editor.arrow("left");
       expect(focusedButton(editor.setup)).toBe(`[ ${choice} ]`);
@@ -409,7 +400,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
     await updateElsewhere(loaded, "Setup", "Theirs");
     await editor.save();
     await until(editor.setup, () => topKind(loaded) === "dialog");
-    await runElsewhere(loaded, ["page", "delete", "Setup"]);
+    await runElsewhere(loaded, ["page", "delete", await idArg(loaded, "page", "Setup")]);
     await editor.arrow("left");
     await editor.enter();
     await editor.noticed("does not exist");

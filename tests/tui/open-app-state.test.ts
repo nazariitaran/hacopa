@@ -253,7 +253,7 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     await closeAfterReads(ticket);
     const plan = await openedOn({ kind: "plan", name: "Nope" });
     expect(screenKinds({ app: plan })).toEqual(["tickets"]);
-    expect(plan.getState().notice).toBe('no plan is named "Nope"');
+    expect(plan.getState().notice).toBe('no plan is named "Nope"; the plans: Rollout');
     await closeAfterReads(plan);
     const page = await openedOn({ kind: "page", name: "Nested" });
     expect(screenKinds({ app: page })).toEqual(["tickets"]);

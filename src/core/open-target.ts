@@ -1,7 +1,9 @@
 import { HacopaError } from "./errors.ts";
 import { PATH_SEPARATOR } from "./folder.ts";
+import { milestoneNotFound } from "./milestone.ts";
 import { sameName } from "./names.ts";
 import { pageNotFound } from "./page.ts";
+import { planNotFound } from "./plan/record.ts";
 import { ticketNotFound } from "./ticket.ts";
 
 export type OpenKind = "ticket" | "page" | "plan" | "milestone";
@@ -26,12 +28,11 @@ const ID = /^[1-9][0-9]*$/;
 /**
  * The target an open command's argument addresses: digits are an id, anything else a name. The shell
  * drops the double quotes a name is written in, so a name of digits only is written with the quotes
- * kept, as `'"2026"'`, and they are dropped here.
+ * kept, as `'"2026"'`, and they are dropped here; quotes around anything else are part of the name.
  */
 export function openTarget(kind: OpenKind, ref: string): OpenTarget {
-  if (ref.length >= 2 && ref.startsWith('"') && ref.endsWith('"')) {
-    return { kind, name: ref.slice(1, -1) };
-  }
+  const quoted = ref.length >= 2 && ref.startsWith('"') && ref.endsWith('"');
+  if (quoted && ID.test(ref.slice(1, -1))) return { kind, name: ref.slice(1, -1) };
   const id = Number(ref);
   return ID.test(ref) && Number.isSafeInteger(id) ? { kind, id } : { kind, name: ref };
 }
@@ -64,8 +65,10 @@ function idNotFound(kind: OpenKind, id: number): HacopaError {
       return ticketNotFound(id);
     case "page":
       return pageNotFound(id);
-    default:
-      return new HacopaError("not-found", `${kind} ${id} does not exist`, { id });
+    case "plan":
+      return planNotFound(id);
+    case "milestone":
+      return milestoneNotFound(id);
   }
 }
 
@@ -79,8 +82,15 @@ function nameNotFound(
       return new HacopaError("not-found", "no ticket has that title");
     case "page":
       return pageNotAt(name, candidates);
-    default:
-      return new HacopaError("not-found", `no ${kind} is named "${name}"`, { name });
+    default: {
+      const names = candidates.map((each) => each.name);
+      const known =
+        names.length === 0 ? `there are no ${kind}s` : `the ${kind}s: ${names.join(", ")}`;
+      return new HacopaError("not-found", `no ${kind} is named "${name}"; ${known}`, {
+        name,
+        [`${kind}s`]: names,
+      });
+    }
   }
 }
 

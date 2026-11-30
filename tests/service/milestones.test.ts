@@ -14,21 +14,20 @@ import { rejectionOf } from "../store/contract/helpers.ts";
 import { withProject } from "./project.ts";
 
 describe("the milestone service", () => {
-  test("creates, dates, moves, renames and deletes by name ignoring case, editing the tickets now", async () => {
+  test("creates, dates, moves, renames and deletes by id, editing the tickets now", async () => {
     await withProject(async (project) => {
-      await createMilestone(project, "Alpha");
-      await createMilestone(project, "Beta", "2026-12-01");
+      const alpha = await createMilestone(project, "Alpha");
+      const beta = await createMilestone(project, "Beta", "2026-12-01");
       const loaded = await createTicket(project, { title: "First", milestone: "alpha" });
       await createTicket(project, { title: "Second", milestone: "BETA", status: "Done" });
-      expect((await setMilestoneDate(project, "ALPHA", "2026-06-30")).date).toBe("2026-06-30");
-      expect((await moveMilestone(project, "beta", "before", "alpha")).map((m) => m.name)).toEqual([
-        "Beta",
-        "Alpha",
-      ]);
-      expect(await getMilestone(project, "beta")).toMatchObject({ tickets: 1, complete: 1 });
+      expect((await setMilestoneDate(project, alpha.id, "2026-06-30")).date).toBe("2026-06-30");
+      expect((await moveMilestone(project, beta.id, "before", "alpha")).map((m) => m.name)).toEqual(
+        ["Beta", "Alpha"],
+      );
+      expect(await getMilestone(project, beta.id)).toMatchObject({ tickets: 1, complete: 1 });
 
       const before = Date.now();
-      const rename = await renameMilestone(project, "alpha", "First release");
+      const rename = await renameMilestone(project, alpha.id, "First release");
       expect([rename.previousName, rename.changedTicketIds]).toEqual(["Alpha", [1]]);
       const renamed = await getTicket(project, 1);
       expect(renamed.milestone).toBe("First release");
@@ -36,7 +35,7 @@ describe("the milestone service", () => {
       const stale = await rejectionOf(updateTicket(project, 1, { title: "x" }, loaded.etag));
       expect(stale.code).toBe("conflict");
 
-      const deletion = await deleteMilestone(project, "FIRST RELEASE");
+      const deletion = await deleteMilestone(project, alpha.id);
       expect(deletion.changedTicketIds).toEqual([1]);
       expect((await getTicket(project, 1)).milestone).toBeNull();
       expect((await listMilestones(project)).map((m) => [m.name, m.position])).toEqual([
@@ -49,17 +48,17 @@ describe("the milestone service", () => {
     await withProject(async (project) => {
       const loaded = await createMilestone(project, "Alpha");
       await createTicket(project, { title: "First", milestone: "Alpha" });
-      const dated = await setMilestoneDate(project, "alpha", "2026-06-30", loaded.etag);
+      const dated = await setMilestoneDate(project, loaded.id, "2026-06-30", loaded.etag);
       for (const write of [
-        renameMilestone(project, "Alpha", "Next", loaded.etag),
-        setMilestoneDate(project, "Alpha", null, loaded.etag),
-        updateMilestone(project, "Alpha", { name: "Alpha", date: "2026-06-30" }, loaded.etag),
+        renameMilestone(project, loaded.id, "Next", loaded.etag),
+        setMilestoneDate(project, loaded.id, null, loaded.etag),
+        updateMilestone(project, loaded.id, { name: "Alpha", date: "2026-06-30" }, loaded.etag),
       ]) {
         expect((await rejectionOf(write)).code).toBe("conflict");
       }
       const update = await updateMilestone(
         project,
-        "ALPHA",
+        loaded.id,
         { name: "Launch", date: null },
         dated.etag,
       );

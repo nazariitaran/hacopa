@@ -106,18 +106,30 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
   read first, so a missing plan is reported before a missing ticket.
 
+## Addressing
+
+- A command that changes or deletes a ticket, milestone, plan, page or folder takes its id; the
+  spec's `check` refuses anything else as `usage` with `details.argument: "id"`, so a name fails
+  before the project opens. The store and the services address milestones and plans by id too.
+- A read (`show`, `open`, `plan trace`, `page check`) takes a `<ref>`: `openTarget()` and
+  `resolveOpenTarget()` in `src/core/open-target.ts` read it, through `refId()` in
+  `src/cli/refs.ts`. Digits are an id; anything else is a name, which for a ticket is its title and
+  for a page its path. The shell drops the quotes a name is written in, so they cannot tell an id
+  from a name; `"…"` kept inside the argument forces a name.
+- A flag or argument that names another thing (`--milestone`, `--folder`, `--before`,
+  `--include-milestone`, a comment's page) takes a name, never an id: a milestone named after a year
+  would read as one. A page is named by its path there too (`pageIdAt()` in `src/cli/refs.ts`).
+  Statuses and tags have only names.
+- A ticket's title is content, so the refusal of a title never repeats it.
+
 ## Open commands
 
 - `ticket open`, `page open`, `plan open` and `milestone open` run in the TUI when stdout is a
   terminal (see "Start-up and exit" in `docs/tui.md`). Without one, the CLI runs them: they check
   the target exists and print `{kind, id, name}`, so an agent can test a line before handing it to
-  the user. Both paths take the same line, so a new open command goes in `OPEN_COMMANDS` in
-  `src/cli/tui-line.ts`, in `COMMANDS` and in `OpenKind`.
-- Both paths read the argument with `openTarget()` and find the thing with `resolveOpenTarget()`
-  (`src/core/open-target.ts`), so they agree on what a line opens. Digits are an id; anything else
-  is a name, which for a page is its path. The shell drops the quotes a name is written in, so they
-  cannot tell an id from a name; `"…"` kept inside the argument forces a name.
-- A ticket's title is content, so the refusal of a title never repeats it.
+  the user. Both paths take the same line and resolve it with the same functions (see
+  "Addressing"), so a new open command goes in `OPEN_COMMANDS` in `src/cli/tui-line.ts`, in
+  `COMMANDS` and in `OpenKind`.
 
 ## CLI startup budget
 

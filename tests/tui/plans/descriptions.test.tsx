@@ -7,7 +7,14 @@ import { footerOf } from "../commands/harness.tsx";
 import { tabToField, until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
+import {
+  cliJson,
+  idArg,
+  idOf,
+  mountTickets,
+  runElsewhere,
+  ticketsProject,
+} from "../tickets/helpers.tsx";
 import { lines, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -25,19 +32,20 @@ const LONG = Array.from({ length: 30 }, (_, n) => `Line ${n + 1} of the goal.`).
 /** Alpha and Beta; Launch holds Alpha and Bare holds Beta, neither described unless asked. */
 async function project(
   described: { milestone?: string; plan?: string } = {},
-): Promise<LoadedApp & { ids: number[] }> {
+): Promise<LoadedApp & { ids: number[]; launch: number }> {
   const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
-  await createPlan(loaded.handle, {
+  const launch = await createPlan(loaded.handle, {
     name: "Launch",
     include: { milestones: ["Alpha"] },
     description: described.plan ?? null,
   });
   await createPlan(loaded.handle, { name: "Bare", include: { milestones: ["Beta"] } });
   if (described.milestone !== undefined) {
-    await setMilestoneDescription(loaded.handle, "Alpha", described.milestone);
+    const alpha = await idOf(loaded.handle, "milestone", "Alpha");
+    await setMilestoneDescription(loaded.handle, alpha, described.milestone);
   }
   await loaded.app.actions.refresh();
-  return loaded;
+  return { ...loaded, launch: launch.id };
 }
 
 async function mountApp(loaded: LoadedApp, size = { width: 100, height: 30 }) {
@@ -297,7 +305,7 @@ describe("the plan screen's d", () => {
     await openPlan("Launch");
     await press("d");
     expect(screens()).toEqual(["plans", "plan", "description"]);
-    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Launch")]);
     await refresh();
     expect(screens()).toEqual(["plans"]);
     expect(loaded.app.getState().notice).toBe('plan "Launch" was deleted');
@@ -308,7 +316,7 @@ describe("the plan screen's d", () => {
     const { openMilestone, press, refresh, screens } = await mountApp(loaded);
     await openMilestone("Alpha");
     await press("d");
-    await runElsewhere(loaded, ["milestone", "delete", "Alpha"]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Alpha")]);
     await refresh();
     expect(screens()).toEqual(["milestones"]);
     expect(loaded.app.getState().notice).toBe('milestone "Alpha" was deleted');
@@ -319,7 +327,7 @@ describe("the plan screen's d", () => {
     const { openPlan, press, refresh } = await mountApp(loaded);
     await openPlan("Launch");
     await press("d");
-    await updatePlan(loaded.handle, "Launch", { description: "After." });
+    await updatePlan(loaded.handle, loaded.launch, { description: "After." });
     const frame = await refresh();
     expect(frame).toContain("After.");
     expect(frame).not.toContain("Before.");
@@ -364,7 +372,12 @@ describe("the forms", () => {
     const { press, type, wait, setup } = await mountApp(loaded);
     await step(setup, () => loaded.app.actions.showPage("milestones"));
     await press("e");
-    await runElsewhere(loaded, ["milestone", "describe", "Alpha", "Theirs."]);
+    await runElsewhere(loaded, [
+      "milestone",
+      "describe",
+      await idArg(loaded, "milestone", "Alpha"),
+      "Theirs.",
+    ]);
     await type("2");
     await press("s", { ctrl: true });
     await wait(() => setup.captureCharFrame().includes("Milestone changed"));

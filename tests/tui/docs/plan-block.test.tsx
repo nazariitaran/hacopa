@@ -5,7 +5,7 @@ import { createPlan } from "../../../src/service/plans.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { mountTickets, runElsewhere, until } from "../tickets/helpers.tsx";
+import { idArg, mountTickets, runElsewhere, until } from "../tickets/helpers.tsx";
 import { lines, lineWith } from "../widgets/helpers.tsx";
 import { mountDocs, pageNamed } from "./helpers.tsx";
 
@@ -160,7 +160,7 @@ describe("the plan block in a page", () => {
     const loaded = await planProject(DIAMOND, [{ name: "Roadmap", body: "::plan name=Launch" }]);
     const docs = await docsOn(loaded, "Roadmap");
     expect(docs.frame).toContain("#1 Root");
-    await runElsewhere(loaded, ["plan", "delete", "Launch"]);
+    await runElsewhere(loaded, ["plan", "delete", await idArg(loaded, "plan", "Launch")]);
     await docs.refresh();
     const after = await until(docs.setup, () =>
       docs.setup.captureCharFrame().includes('plan "Launch" does not exist'),

@@ -139,10 +139,8 @@ export function listMilestones(db: Database): MilestoneRecord[] {
   return db.transaction(() => readMilestones(db))();
 }
 
-export function getMilestone(db: Database, name: string): MilestoneRecord {
-  return db.transaction(() =>
-    milestoneRecord(db, addressedMilestone(readMilestoneRows(db), name)),
-  )();
+export function getMilestone(db: Database, id: number): MilestoneRecord {
+  return db.transaction(() => milestoneRecord(db, addressedMilestone(readMilestoneRows(db), id)))();
 }
 
 export function createMilestone(
@@ -179,7 +177,7 @@ export function createMilestone(
  */
 export function updateMilestone(
   db: Database,
-  name: string,
+  id: number,
   change: MilestoneChange,
   now: number,
   ifEtag?: string,
@@ -194,7 +192,7 @@ export function updateMilestone(
   }
   const work = () => {
     const rows = readMilestoneRows(db);
-    const milestone = addressedMilestone(rows, name);
+    const milestone = addressedMilestone(rows, id);
     const expected = ifEtag ?? milestone.etag;
     const newName = change.name ?? milestone.name;
     const renamed = newName !== milestone.name;
@@ -234,13 +232,13 @@ export function updateMilestone(
 
 export function moveMilestone(
   db: Database,
-  name: string,
+  id: number,
   place: MilestonePlace,
-  anchor: string,
+  anchor: number | string,
 ): MilestoneRecord[] {
   return writeTransaction(db, () => {
     const rows = readMilestoneRows(db);
-    const moving = addressedMilestone(rows, name);
+    const moving = addressedMilestone(rows, id);
     const other = namedMilestone(rows, anchor);
     checkOtherMilestone(moving, other);
     renumber(db, reorderedMilestoneIds(rows, moving.id, place, other.id));
@@ -254,12 +252,12 @@ export function moveMilestone(
  */
 export function deleteMilestone(
   db: Database,
-  name: string,
+  id: number,
   now: number,
   random?: RandomBytes,
 ): MilestoneDeletion {
   return writeTransaction(db, () => {
-    const deleted = milestoneRecord(db, addressedMilestone(readMilestoneRows(db), name));
+    const deleted = milestoneRecord(db, addressedMilestone(readMilestoneRows(db), id));
     const changedTicketIds = editMilestoneTickets(db, deleted.id, now, true, random);
     const changedPlanIds = editPlansListing(db, "milestone", deleted.id, true, random);
     db.run("DELETE FROM milestone WHERE id = ?", [deleted.id]);

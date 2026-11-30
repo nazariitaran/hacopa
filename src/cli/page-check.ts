@@ -19,8 +19,8 @@ export type ReportedProblem = {
 
 /** Reject giving both `<name>` and `--body` before the project opens or stdin is read. */
 export function checkPageCheck(line: CallLine): void {
-  if (line.optionalArg("name") !== undefined && line.string("body") !== undefined) {
-    throw usageError('give either <name> or "--body", not both', ["page", "check"], {
+  if (line.optionalArg("ref") !== undefined && line.string("body") !== undefined) {
+    throw usageError('give either <ref> or "--body", not both', ["page", "check"], {
       flag: "--body",
     });
   }
@@ -31,7 +31,7 @@ const TICKET_LOOKUP_LIMIT = 20;
 
 export async function pageCheck(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
-  const name = call.optionalArg("name");
+  const ref = call.optionalArg("ref");
   const body = call.string("body");
 
   let targets: readonly { readonly name: string | null; readonly body: string | null }[];
@@ -39,8 +39,9 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
 
   if (body !== undefined) {
     targets = [{ name: null, body }];
-  } else if (name !== undefined) {
-    const page = await getPage(project, name);
+  } else if (ref !== undefined) {
+    const { refId } = await import("./refs.ts");
+    const page = await getPage(project, await refId(project, "page", ref));
     targets = [{ name: page.name, body: page.body }];
   } else {
     const all = await readAllPages(project);
@@ -132,7 +133,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   const text =
     body !== undefined
       ? "checked 1 body; no problems"
-      : name !== undefined
+      : ref !== undefined
         ? `checked page ${targets[0]?.name}; no problems`
         : `checked ${checked} ${checked === 1 ? "page" : "pages"}; no problems`;
   return { value: { pages: checked, problems: [] }, text };

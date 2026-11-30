@@ -20,6 +20,7 @@ import {
 import { getPage, listPages } from "../service/pages.ts";
 import { userSettings } from "../service/user-settings.ts";
 import { usageError } from "./args.ts";
+import { pageIdAt } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 const POSITIVE_INT = /^[1-9][0-9]*$/;
@@ -166,7 +167,8 @@ export function checkTicketCommentId(line: CallLine, command: string): void {
 
 export async function commentList(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
-  const page = call.string("page");
+  const path = call.string("page");
+  const page = path === undefined ? undefined : await pageIdAt(project, path);
   const status = call.string("status") ?? "open";
   const rawThreads = await listPageThreads(project, {
     ...(page === undefined ? {} : { page }),
@@ -197,7 +199,7 @@ export async function commentShow(call: Call): Promise<CommandOutput> {
 
 export async function commentCreate(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
-  const page = await getPage(project, call.arg("page"));
+  const page = await getPage(project, await pageIdAt(project, call.arg("page")));
   const quote = call.string("quote") ?? "";
   const occurrence = occurrenceFlag(call);
   const body = call.string("body") ?? "";

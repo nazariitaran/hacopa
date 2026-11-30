@@ -5,7 +5,7 @@ import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
-import { cliJson, runElsewhere } from "../tickets/helpers.tsx";
+import { cliJson, idArg, runElsewhere } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf, thumbOf } from "../widgets/helpers.tsx";
 import { createDocs, docsProject, mountDocs, pageNamed, selectedDoc } from "./helpers.tsx";
 
@@ -344,7 +344,13 @@ describe("ticking a task on the Docs page", () => {
   test("after another process updates the page, a tick writes nothing and shows its body", async () => {
     const { loaded, app, setup, press } = await onSecondTask();
     const elsewhere = CHECKS.replace("Before the release:", "Changed elsewhere:");
-    await runElsewhere(loaded, ["page", "update", "Release", "--body", elsewhere]);
+    await runElsewhere(loaded, [
+      "page",
+      "update",
+      await idArg(loaded, "page", "Release"),
+      "--body",
+      elsewhere,
+    ]);
     const written = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
     await press(" ");
     const frame = await until(setup, () => app.getState().notice !== null);
@@ -388,7 +394,13 @@ describe("ticking a task on the Docs page", () => {
       "[ ] Rehearse the rollback",
       "[ ] Tell support",
     );
-    await runElsewhere(loaded, ["page", "update", "Release", "--body", elsewhere]);
+    await runElsewhere(loaded, [
+      "page",
+      "update",
+      await idArg(loaded, "page", "Release"),
+      "--body",
+      elsewhere,
+    ]);
     const written = (await cliJson(loaded, ["page", "show", "Release"])) as ShownPage;
     const seen = app.getState().project?.bodies.get(page.id)?.etag ?? "";
     const first = app.actions.tickTask(page.id, 9, seen);

@@ -537,17 +537,9 @@ const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 const ERROR_ROWS: readonly Row[] = [
   // Command-specific check() usage rules
   {
-    name: "show: bad id",
+    name: "show: no ticket has that title",
     argv: () => ["ticket", "show", "abc"],
-    code: "usage",
-    argument: "id",
-  },
-  {
-    name: "show: bad id with no project",
-    argv: () => ["ticket", "show", "0"],
-    code: "usage",
-    argument: "id",
-    place: "none",
+    code: "not-found",
   },
   {
     name: "update: bad id",

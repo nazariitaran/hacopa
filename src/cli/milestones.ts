@@ -11,6 +11,7 @@ import {
 } from "../service/milestones.ts";
 import { usageError } from "./args.ts";
 import { changedPlansText } from "./output.ts";
+import { idArg, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
 function tickets(count: number): string {
@@ -21,14 +22,20 @@ function progress(milestone: MilestoneRecord): string {
   return `${milestone.complete}/${milestone.tickets}`;
 }
 
-/** One line per milestone in order: name, date or `-`, then complete over all its tickets. */
+/** One line per milestone in order: id, name, date or `-`, then complete over all its tickets. */
 export function milestoneListText(milestones: readonly MilestoneRecord[]): string {
   if (milestones.length === 0) return "no milestones";
+  const idWidth = Math.max(...milestones.map((m) => String(m.id).length));
   const nameWidth = Math.max(...milestones.map((m) => m.name.length));
   const dateWidth = Math.max(...milestones.map((m) => (m.date ?? "-").length));
   return milestones
     .map((m) =>
-      [m.name.padEnd(nameWidth), (m.date ?? "-").padEnd(dateWidth), progress(m)].join("  "),
+      [
+        String(m.id).padStart(idWidth),
+        m.name.padEnd(nameWidth),
+        (m.date ?? "-").padEnd(dateWidth),
+        progress(m),
+      ].join("  "),
     )
     .join("\n");
 }
@@ -37,6 +44,7 @@ export function milestoneListText(milestones: readonly MilestoneRecord[]): strin
 export function milestoneText(milestone: MilestoneRecord): string {
   const fields = [
     `milestone ${milestone.name}`,
+    `id        ${milestone.id}`,
     `date      ${milestone.date ?? "-"}`,
     `tickets   ${milestone.tickets}, ${milestone.complete} complete`,
     `etag      ${milestone.etag}`,
@@ -61,7 +69,8 @@ export async function milestoneList(call: Call): Promise<CommandOutput> {
 }
 
 export async function milestoneShow(call: Call): Promise<CommandOutput> {
-  const milestone = await getMilestone(call.resolvedProject(), call.arg("name"));
+  const project = call.resolvedProject();
+  const milestone = await getMilestone(project, await refId(project, "milestone", call.arg("ref")));
   return { value: milestone, text: milestoneText(milestone) };
 }
 
@@ -73,13 +82,16 @@ export async function milestoneCreate(call: Call): Promise<CommandOutput> {
     call.string("description"),
   );
   const date = milestone.date === null ? "" : ` (${milestone.date})`;
-  return { value: milestone, text: `created milestone ${milestone.name}${date}` };
+  return {
+    value: milestone,
+    text: `created milestone ${milestone.id}: ${milestone.name}${date}`,
+  };
 }
 
 export async function milestoneRename(call: Call): Promise<CommandOutput> {
   const rename = await renameMilestone(
     call.resolvedProject(),
-    call.arg("name"),
+    idArg(call, "milestone rename", "milestone"),
     call.arg("new name"),
     call.string("if-etag"),
   );
@@ -93,7 +105,7 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
 export async function milestoneDate(call: Call): Promise<CommandOutput> {
   const milestone = await setMilestoneDate(
     call.resolvedProject(),
-    call.arg("name"),
+    idArg(call, "milestone date", "milestone"),
     call.arg("date"),
     call.string("if-etag"),
   );
@@ -107,7 +119,7 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
 export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
   const milestone = await setMilestoneDescription(
     call.resolvedProject(),
-    call.arg("name"),
+    idArg(call, "milestone describe", "milestone"),
     call.arg("description"),
     call.string("if-etag"),
   );
@@ -132,17 +144,26 @@ function milestonePlace(line: CallLine): [MilestonePlace, string] {
   return before === undefined ? ["after", after ?? ""] : ["before", before];
 }
 
+export function checkMilestoneId(line: CallLine, command: string): void {
+  idArg(line, command, "milestone");
+}
+
 export function checkMilestoneMove(line: CallLine): void {
+  idArg(line, "milestone move", "milestone");
   milestonePlace(line);
 }
 
 export async function milestoneMove(call: Call): Promise<CommandOutput> {
   const [place, anchor] = milestonePlace(call);
-  return shownList(await moveMilestone(call.resolvedProject(), call.arg("name"), place, anchor));
+  const id = idArg(call, "milestone move", "milestone");
+  return shownList(await moveMilestone(call.resolvedProject(), id, place, anchor));
 }
 
 export async function milestoneDelete(call: Call): Promise<CommandOutput> {
-  const deletion = await deleteMilestone(call.resolvedProject(), call.arg("name"));
+  const deletion = await deleteMilestone(
+    call.resolvedProject(),
+    idArg(call, "milestone delete", "milestone"),
+  );
   return {
     value: deletion,
     text: `deleted milestone ${deletion.deleted.name}\n${changed(deletion.changedTicketIds, deletion.changedPlanIds)}`,

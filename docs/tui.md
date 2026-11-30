@@ -391,9 +391,8 @@ the keys; this file holds the mechanics behind them.
   state's tickets and milestones must agree on names. Any write that reads the milestones, a ticket
   write through `withMilestones()` included, reads the tickets too when the list shows a milestone
   renamed or deleted since the state's was read (`ticketsAfter()`).
-- A milestone action takes the milestone's id and finds its name in the store's list in its own
-  turn: the store addresses milestones by name, and a rename elsewhere must not make the write miss.
-  One deleted elsewhere is read away, with the tickets, before its failure is the notice.
+- A milestone action writes by the milestone's id. One deleted elsewhere is read away, with the
+  tickets, before its failure is the notice, which names it as the state held it.
 - The edit form saves its fields in one write (`updateMilestone`) against the etag of the record
   it opened on, so a change elsewhere is a `conflict` even when the form changed another field
   only, and a refused field writes none. The conflict asks as the ticket form
@@ -405,8 +404,8 @@ the keys; this file holds the mechanics behind them.
 - A plan's counts follow the tickets and its lists name milestones, so the plans are read wherever
   the milestones are: on open, on refresh, in `withMilestones()` after every ticket write, and after
   every milestone write, a move included, since a plan lists its milestones in milestone order.
-- A plan action takes the plan's id and finds its name in the store's list in its own turn, as a
-  milestone action does. One deleted elsewhere is read away before its failure is the notice; an
+- A plan action writes by the plan's id, as a milestone action does. One deleted elsewhere is read
+  away before its failure is the notice; an
   unknown milestone reads the milestones again, so the form's selects show them as they are.
 - The plan form holds its included and excluded milestones by milestone id in two multiselect
   pickers and reads the state's milestones as it draws, so a rename elsewhere keeps the choice and

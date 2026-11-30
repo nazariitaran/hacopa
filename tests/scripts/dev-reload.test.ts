@@ -158,15 +158,15 @@ async function build(place: Place): Promise<void> {
     await addTicketComment(project, 2, "Kept note", "Bob");
 
     await createMilestone(project, "Alpha", "2026-12-31", "The **first** cut.");
-    await createMilestone(project, "Beta");
-    await createMilestone(project, "Dropped");
-    await createMilestone(project, "Über");
+    const beta = await createMilestone(project, "Beta");
+    const dropped = await createMilestone(project, "Dropped");
+    const uber = await createMilestone(project, "Über");
     await updateTicket(project, 1, { milestone: "alpha" });
     await updateTicket(project, 2, { milestone: "beta" });
     await updateTicket(project, 3, { milestone: "dropped" });
-    await deleteMilestone(project, "Dropped");
-    await moveMilestone(project, "über", "before", "Alpha");
-    await renameMilestone(project, "Beta", "Beta 2");
+    await deleteMilestone(project, dropped.id);
+    await moveMilestone(project, uber.id, "before", "Alpha");
+    await renameMilestone(project, beta.id, "Beta 2");
 
     await createPlan(project, {
       name: "Launch",
@@ -175,11 +175,11 @@ async function build(place: Place): Promise<void> {
       include: { tickets: [3], milestones: ["Alpha", "über"] },
       exclude: { tickets: [2] },
     });
-    await createPlan(project, { name: "Gone", include: { tickets: [1] } });
-    await createPlan(project, { name: "Rest", exclude: { milestones: ["Beta 2"] } });
-    await updatePlan(project, "rest", { include: { tickets: [1] } });
-    await renamePlan(project, "Rest", "Ärger");
-    await deletePlan(project, "Gone");
+    const gone = await createPlan(project, { name: "Gone", include: { tickets: [1] } });
+    const rest = await createPlan(project, { name: "Rest", exclude: { milestones: ["Beta 2"] } });
+    await updatePlan(project, rest.id, { include: { tickets: [1] } });
+    await renamePlan(project, rest.id, "Ärger");
+    await deletePlan(project, gone.id);
   });
 }
 

@@ -7,7 +7,10 @@ import type { StatusCategory } from "../../../src/core/status.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
-import { createMilestone } from "../../../src/service/milestones.ts";
+import type { ProjectHandle } from "../../../src/service/handle.ts";
+import { createMilestone, listMilestones } from "../../../src/service/milestones.ts";
+import { listPages } from "../../../src/service/pages.ts";
+import { listPlans } from "../../../src/service/plans.ts";
 import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
@@ -63,6 +66,32 @@ export async function ticketsProject(
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
   });
   return { ...loaded, ids };
+}
+
+/** The id of the milestone, plan or page named exactly `name`. */
+export async function idOf(
+  handle: ProjectHandle,
+  kind: "milestone" | "plan" | "page",
+  name: string,
+): Promise<number> {
+  const all =
+    kind === "milestone"
+      ? await listMilestones(handle)
+      : kind === "plan"
+        ? await listPlans(handle)
+        : await listPages(handle);
+  const found = all.find((each) => each.name === name);
+  if (found === undefined) throw new Error(`no ${kind} is named ${name}`);
+  return found.id;
+}
+
+/** `idOf` as a command-line argument. */
+export async function idArg(
+  loaded: LoadedApp,
+  kind: "milestone" | "plan" | "page",
+  name: string,
+): Promise<string> {
+  return String(await idOf(loaded.handle, kind, name));
 }
 
 export function selectedId(app: AppStore): number | null {

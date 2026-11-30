@@ -10,24 +10,11 @@ import {
 } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
 import { changedPlansText } from "./output.ts";
+import { idArg, parsedId, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
-const TICKET_ID = /^[1-9][0-9]*$/;
-
-export function parsedId(text: string): number | undefined {
-  const id = Number(text);
-  return TICKET_ID.test(text) && Number.isSafeInteger(id) ? id : undefined;
-}
-
-/** The id argument is a usage error when it is not a positive whole number; its value is not echoed. */
 function ticketId(line: CallLine, command: string): number {
-  const id = parsedId(line.arg("id"));
-  if (id === undefined) {
-    throw usageError("<id> is a ticket id, a positive whole number", command.split(" "), {
-      argument: "id",
-    });
-  }
-  return id;
+  return idArg(line, command, "ticket");
 }
 
 function badIdFlag(flag: string, command: string, what: string): never {
@@ -140,7 +127,7 @@ export async function ticketCreate(call: Call): Promise<CommandOutput> {
 
 export async function ticketShow(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
-  const id = ticketId(call, "ticket show");
+  const id = await refId(project, "ticket", call.arg("ref"));
   const ticket = await getTicket(project, id);
   const { countTicketComments } = await import("../service/comments.ts");
   const commentCount = await countTicketComments(project, id);
