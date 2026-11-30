@@ -119,16 +119,58 @@ describe("the call line", () => {
   });
 });
 
-describe("--debug", () => {
-  const probe: CommandSpec = {
-    name: "probe",
-    summary: "write a debug line",
-    run: (call) => {
-      call.log.debug("test.probe", { command: commandName("probe") });
-      return { value: {} };
-    },
-  };
+const probe: CommandSpec = {
+  name: "probe",
+  summary: "write a debug line",
+  run: (call) => {
+    call.log.debug("test.probe", { command: commandName("probe") });
+    return { value: {} };
+  },
+};
 
+describe("HACOPA_LOG_LEVEL", () => {
+  const commands = [...TEST_COMMANDS, probe];
+  const events = (home: string) => logLines(home).map((line) => line.event);
+
+  test("set to debug, a call writes debug lines and mirrors nothing", async () => {
+    const home = freshHome();
+    const probed = await run(["probe"], { home, commands, env: { HACOPA_LOG_LEVEL: "debug" } });
+    expect(probed.stderr).toBe("");
+    expect(events(home)).toEqual(["test.probe", "cli.call"]);
+  });
+
+  test("set to error, an info line is not written; --debug still writes debug lines", async () => {
+    const home = freshHome();
+    const env = { HACOPA_LOG_LEVEL: "error" };
+    await run(["probe"], { home, commands, env });
+    expect(events(home)).toEqual([]);
+    await run(["probe", "--debug"], { home, commands, env });
+    expect(events(home)).toEqual(["test.probe", "cli.call"]);
+  });
+
+  test("unset or empty, the level is info", async () => {
+    const home = freshHome();
+    await run(["probe"], { home, commands });
+    await run(["probe"], { home, commands, env: { HACOPA_LOG_LEVEL: "" } });
+    expect(events(home)).toEqual(["cli.call", "cli.call"]);
+  });
+
+  test("an unknown level fails a command with validation, but not --version or help", async () => {
+    const home = freshHome();
+    const env = { HACOPA_LOG_LEVEL: "verbose" };
+    const failed = await run(["probe", "--json"], { home, commands, env });
+    expect(failed.exitCode).toBe(1);
+    expect(JSON.parse(failed.stderr).error).toMatchObject({
+      code: "validation",
+      message: "HACOPA_LOG_LEVEL is one of error, warn, info, debug",
+      details: { rule: "log-level", levels: ["error", "warn", "info", "debug"] },
+    });
+    expect((await run(["--version"], { home, commands, env })).exitCode).toBe(0);
+    expect((await run(["--help"], { home, commands, env })).exitCode).toBe(0);
+  });
+});
+
+describe("--debug", () => {
   test("raises the level to debug and mirrors the lines to stderr", async () => {
     const home = freshHome();
     const commands = [...TEST_COMMANDS, probe];
@@ -479,7 +521,6 @@ describe("argument values", () => {
       [["milestone", "delete", "ZZMARKER-ms2"], null],
 
       // Settings
-      [["settings", "set", "logLevel", "debug"], null],
       [["settings", "set", "name", "ZZMARKER-user", "--scope", "user"], null],
       [["settings", "set", "name", "ZZMARKER-proj", "--scope", "project"], null],
       [["settings", "get", "name", "--scope", "user"], null],
@@ -487,7 +528,7 @@ describe("argument values", () => {
       [["settings", "set", "theme", "ZZMARKER", "--scope", "user"], "validation"],
       [["settings", "set", "keyBindings", '{"ZZMARKER":["ZZMARKER"]}'], null],
       [["settings", "set", "keyBindings", '{"ZZMARKER":"ZZMARKER"}'], "validation"],
-      [["settings", "set", "logLevel", "ZZMARKER"], "validation"],
+      [["settings", "set", "icons", "ZZMARKER"], "validation"],
       [["settings", "get", "ZZMARKER"], "not-found"],
       [["settings", "get", "name", "--scope", "ZZMARKER"], "validation"],
     ];

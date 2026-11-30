@@ -48,14 +48,14 @@ type Part = "nav" | "form" | "filter" | "keys" | "statuses";
 
 /** The parts of a section, in the order `tab` walks them, the sidebar first. */
 function partsOf(section: Section): readonly Part[] {
-  if (section.fields !== undefined) return ["nav", "form"];
-  return section.key === "keys" ? ["nav", "filter", "keys"] : ["nav", "statuses"];
+  if (section.key === "keys") return ["nav", "form", "filter", "keys"];
+  return section.fields !== undefined ? ["nav", "form"] : ["nav", "statuses"];
 }
 
 /** Where focus lands when it comes into the section from the sidebar. */
 function mainPart(section: Section): Part {
-  if (section.fields !== undefined) return "form";
-  return section.key === "keys" ? "keys" : "statuses";
+  if (section.key === "keys") return "keys";
+  return section.fields !== undefined ? "form" : "statuses";
 }
 
 /** The page's own actions, beside those its commands run. */
@@ -358,10 +358,19 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
     ? `Only in ${project?.name ?? ""}`
     : `Every project. Kept in ${shortPath(state.settingsFile)}`;
 
-  let body: ReactNode;
-  if (section.fields !== undefined) {
-    body = (
-      <box ref={formBox} flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
+  // In the keys section the form sits above the key table and takes only its fields' room.
+  const formGrows = section.key !== "keys";
+  const form =
+    section.fields === undefined ? null : (
+      <box
+        ref={formBox}
+        flexDirection="column"
+        flexShrink={0}
+        {...(formGrows ? { flexGrow: 1, flexBasis: 0 } : {})}
+        // Raised while it has focus, so an open select's list is drawn over the key table.
+        zIndex={formFocused ? 1 : 0}
+        paddingTop={1}
+      >
         <Form
           // Each section is a form of its own, opened on the values it shows.
           key={section.key}
@@ -384,8 +393,14 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
           }}
           active={active}
           {...(entry === undefined ? {} : { entry })}
+          fit={!formGrows}
           arrange={(slots) => (
-            <box flexDirection="column" flexGrow={1} flexBasis={0} gap={1}>
+            <box
+              flexDirection="column"
+              flexShrink={0}
+              {...(formGrows ? { flexGrow: 1, flexBasis: 0 } : {})}
+              gap={1}
+            >
               {fields.map((spec) => (
                 <box
                   key={spec.field.key}
@@ -412,23 +427,28 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         />
       </box>
     );
-  } else if (section.key === "keys") {
+
+  let body: ReactNode = form;
+  if (section.key === "keys") {
     body = (
-      <KeysSection
-        rows={shownBindings}
-        filter={filter}
-        onFilterChange={(text) => {
-          setFilter(text);
-          setKeyCursor(filterBindings(bindings, text)[0]?.id);
-        }}
-        cursor={keyCursor}
-        onCursorChange={setKeyCursor}
-        part={isTop ? shownPart : "nav"}
-        onFocus={(next) => control.focus(next)}
-        active={active}
-      />
+      <box flexDirection="column" flexGrow={1} flexBasis={0}>
+        {form}
+        <KeysSection
+          rows={shownBindings}
+          filter={filter}
+          onFilterChange={(text) => {
+            setFilter(text);
+            setKeyCursor(filterBindings(bindings, text)[0]?.id);
+          }}
+          cursor={keyCursor}
+          onCursorChange={setKeyCursor}
+          part={isTop ? shownPart : "nav"}
+          onFocus={(next) => control.focus(next)}
+          active={active}
+        />
+      </box>
     );
-  } else if (project !== null) {
+  } else if (form === null && project !== null) {
     body = (
       <box flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
         <StatusList
@@ -468,7 +488,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         paddingLeft={2}
         paddingTop={1}
       >
-        <SectionTitle title={section.title ?? section.label} />
+        <SectionTitle title={section.label} />
         <box height={1} flexShrink={0} flexDirection="row">
           <Line grow fg={colours.mutedText}>
             {scope}

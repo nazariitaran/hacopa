@@ -122,6 +122,8 @@ export interface FormProps {
    * form then scrolls nothing. `tab` still walks the fields in the order of `fields`.
    */
   readonly arrange?: (slots: FormSlots) => ReactNode;
+  /** With `arrange`, the form is as tall as its layout instead of filling the room it is given. */
+  readonly fit?: boolean;
 }
 
 /** The value a field shows when the values leave it out. */
@@ -500,7 +502,11 @@ export function Form(props: FormProps) {
       );
     };
     return (
-      <box ref={target} flexDirection="column" flexGrow={1} flexBasis={0} minHeight={0}>
+      <box
+        ref={target}
+        flexDirection="column"
+        {...(props.fit === true ? { flexShrink: 0 } : { flexGrow: 1, flexBasis: 0, minHeight: 0 })}
+      >
         {props.arrange({
           field: place,
           focusedKey: focusedField,

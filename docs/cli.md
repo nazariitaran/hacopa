@@ -23,10 +23,13 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
   never today's files. It does work only if this process created a day's file. The caller runs it
   after its output is written.
+- The level comes from the environment variable `HACOPA_LOG_LEVEL` (`error`, `warn`, `info` or
+  `debug`; info when unset or empty), in the CLI and the TUI; no setting holds it. Any other value is
+  a `validation` error with the rule `log-level`: it fails a CLI command, and the TUI does not start.
 - In the CLI, `runCli` creates one logger per call with the front end `cli`. `logLevel()` in
-  `src/cli/run.ts` is the one place the level is chosen: the user setting `logLevel` (info by
-  default), or debug with `--debug`, which also mirrors each line to stderr. The settings file is read
-  only for a call that runs a command, so `--version` and help skip it.
+  `src/cli/run.ts` is the one place the level is chosen: `HACOPA_LOG_LEVEL`, or debug with
+  `--debug`, which also mirrors each line to stderr. The variable and the settings file are checked
+  only for a call that runs a command, so `--version` and help skip them.
 - Every call ends with one info line `cli.call`. An `unexpected` failure writes `cli.unexpected` with
   the stack, and the error points to today's file.
 - `hacopa logs [--level <level>] [--project <name>]` prints the kept lines through `core/sanitize`.

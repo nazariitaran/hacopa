@@ -104,6 +104,8 @@ export async function run(
     home?: string;
     /** The working directory; a folder that does not exist by default. */
     cwd?: string;
+    /** More environment variables beside `HACOPA_HOME`. */
+    env?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<Result> {
   let stdout = "";
@@ -123,7 +125,7 @@ export async function run(
       return typeof stdin === "string" ? new TextEncoder().encode(stdin) : stdin;
     },
     cwd: options.cwd ?? "/work/here",
-    env: { HACOPA_HOME: options.home ?? process.env.HACOPA_HOME },
+    env: { HACOPA_HOME: options.home ?? process.env.HACOPA_HOME, ...options.env },
     flush: async () => {},
   };
   const outcome = await runCli(argv, io, options.commands ?? TEST_COMMANDS);

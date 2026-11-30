@@ -1,6 +1,5 @@
 import { HacopaError, type JsonValue } from "./errors.ts";
 import { ICON_SETS, type IconSet } from "./icons.ts";
-import { LOG_LEVELS, type LogLevel } from "./log-levels.ts";
 import { checkName } from "./names.ts";
 import {
   checkProjectName,
@@ -27,7 +26,6 @@ export interface UserSettings {
   readonly keyBindings: KeyBindings;
   readonly editingKeys: EditingKeys;
   readonly name: string | undefined;
-  readonly logLevel: LogLevel;
   readonly agentIntegration: boolean;
 }
 
@@ -42,7 +40,6 @@ export const USER_SETTING_DEFAULTS: UserSettings = {
   keyBindings: {},
   editingKeys: "platform",
   name: undefined,
-  logLevel: "info",
   agentIntegration: false,
 };
 
@@ -162,7 +159,6 @@ const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSetting
     fromText: asText,
     check: text("name", "user-name", (name) => checkName(name, "user name", "user-name")),
   },
-  logLevel: { fromText: asText, check: oneOf(LOG_LEVELS, "logLevel", "log-level") },
   agentIntegration: { fromText: booleanFromText, check: checkBoolean },
 };
 
@@ -241,7 +237,6 @@ export function userSettingsOf(stored: StoredUserSettings): UserSettings {
     keyBindings: stored.keyBindings ?? d.keyBindings,
     editingKeys: stored.editingKeys ?? d.editingKeys,
     name: stored.name ?? d.name,
-    logLevel: stored.logLevel ?? d.logLevel,
     agentIntegration: stored.agentIntegration ?? d.agentIntegration,
   };
 }

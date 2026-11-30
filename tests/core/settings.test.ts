@@ -33,7 +33,6 @@ describe("user settings", () => {
       "keyBindings",
       "editingKeys",
       "name",
-      "logLevel",
       "agentIntegration",
     ]);
     expect(userSettingsOf({})).toEqual({
@@ -42,7 +41,6 @@ describe("user settings", () => {
       keyBindings: {},
       editingKeys: "platform",
       name: undefined,
-      logLevel: "info",
       agentIntegration: false,
     });
     expect(USER_SETTING_DEFAULTS).toEqual(userSettingsOf({}));
@@ -63,9 +61,9 @@ describe("user settings", () => {
   });
 
   test("withUserSetting checks the value, keeps the other keys and removes a reset key", () => {
-    const stored = withUserSetting({ theme: "light" }, "logLevel", "debug");
-    expect(stored).toEqual({ theme: "light", logLevel: "debug" });
-    expect(withUserSetting(stored, "theme", undefined)).toEqual({ logLevel: "debug" });
+    const stored = withUserSetting({ theme: "light" }, "icons", "nerd-font");
+    expect(stored).toEqual({ theme: "light", icons: "nerd-font" });
+    expect(withUserSetting(stored, "theme", undefined)).toEqual({ icons: "nerd-font" });
     const refusals: [Parameters<typeof withUserSetting>[1], unknown, string][] = [
       ["theme", "", "theme-name"],
       ["theme", "nope", "theme-name"],
@@ -77,7 +75,6 @@ describe("user settings", () => {
       ["editingKeys", "windows", "editing-keys"],
       ["name", "a\nb", "user-name"],
       ["name", 7, "user-name"],
-      ["logLevel", "loud", "log-level"],
       ["agentIntegration", "yes", "agent-integration"],
     ];
     for (const [key, value, rule] of refusals) {
@@ -86,8 +83,8 @@ describe("user settings", () => {
   });
 
   test("a set checks the new theme against the registry, a kept one only as a name", () => {
-    const kept = withUserSetting({ theme: "from-a-newer-hacopa" }, "logLevel", "debug");
-    expect(kept).toEqual({ theme: "from-a-newer-hacopa", logLevel: "debug" });
+    const kept = withUserSetting({ theme: "from-a-newer-hacopa" }, "icons", "nerd-font");
+    expect(kept).toEqual({ theme: "from-a-newer-hacopa", icons: "nerd-font" });
     expectHacopaError(() => withUserSetting(kept, "theme", "nope"), {
       code: "validation",
       details: { rule: "theme-name", values: [...THEME_NAMES] },
@@ -114,9 +111,9 @@ describe("user settings", () => {
       code: "validation",
       details: { rule: "settings-file", key: "view" },
     });
-    expectHacopaError(() => checkStoredUserSettings({ logLevel: "loud" }), {
+    expectHacopaError(() => checkStoredUserSettings({ icons: "emoji" }), {
       code: "validation",
-      details: { rule: "settings-file", key: "logLevel" },
+      details: { rule: "settings-file", key: "icons" },
     });
     expect(checkStoredUserSettings({ theme: "nope" })).toEqual({ theme: "nope" });
     expectHacopaError(() => checkStoredUserSettings({ theme: " " }), {
@@ -184,7 +181,7 @@ describe("project settings", () => {
 test("name and theme are in both scopes, the other keys in one", () => {
   expect(scopesOf("name")).toEqual(["user", "project"]);
   expect(scopesOf("theme")).toEqual(["user", "project"]);
-  expect(scopesOf("logLevel")).toEqual(["user"]);
+  expect(scopesOf("icons")).toEqual(["user"]);
   expect(scopesOf("startupPage")).toEqual(["project"]);
   expect(scopesOf("nope")).toEqual([]);
 });

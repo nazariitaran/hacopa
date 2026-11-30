@@ -19,9 +19,9 @@ describe("settings.json", () => {
 
   test("a write is read back, its keys in their fixed order, with no file left beside it", () => {
     const { env, file, home } = place();
-    writeUserSettings(env, { logLevel: "debug", theme: "light" });
-    expect(readUserSettings(env)).toEqual({ theme: "light", logLevel: "debug" });
-    expect(readFileSync(file, "utf8")).toBe('{\n  "theme": "light",\n  "logLevel": "debug"\n}\n');
+    writeUserSettings(env, { name: "Ada", theme: "light" });
+    expect(readUserSettings(env)).toEqual({ theme: "light", name: "Ada" });
+    expect(readFileSync(file, "utf8")).toBe('{\n  "theme": "light",\n  "name": "Ada"\n}\n');
     expect(readdirSync(home)).toEqual(["settings.json"]);
   });
 
@@ -29,7 +29,7 @@ describe("settings.json", () => {
     const { env, file } = place();
     writeUserSettings(env, { theme: "light" });
     const before = readFileSync(file, "utf8");
-    const invalid = { logLevel: "loud" } as unknown as Parameters<typeof writeUserSettings>[1];
+    const invalid = { icons: "emoji" } as unknown as Parameters<typeof writeUserSettings>[1];
     const error = catchHacopaError(() => writeUserSettings(env, invalid));
     expect(error.code).toBe("unexpected");
     expect(readFileSync(file, "utf8")).toBe(before);
@@ -52,7 +52,7 @@ describe("settings.json", () => {
     const { env, file } = place();
     const cases: [string, string][] = [
       ['{"view":"board"}', "view"],
-      ['{"logLevel":"loud"}', "logLevel"],
+      ['{"icons":"emoji"}', "icons"],
       ['{"agentIntegration":"yes"}', "agentIntegration"],
       ['{"keyBindings":{"app.quit":"q"}}', "keyBindings"],
     ];

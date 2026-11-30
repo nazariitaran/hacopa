@@ -10,7 +10,6 @@ import {
   setUserSetting,
   shortPath,
   userEditingKeys,
-  userLogLevel,
   userSettings,
   userSettingsFile,
 } from "../../src/service/user-settings.ts";
@@ -62,8 +61,7 @@ describe("the user settings", () => {
     const home = freshHome();
     const env = { HACOPA_HOME: home };
     expect(userSettingsFile(env)).toBe(join(home, "settings.json"));
-    expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "unicode", logLevel: "info" });
-    expect(userLogLevel(env)).toBe("info");
+    expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "unicode" });
     expect(userEditingKeys(env)).toBe("platform");
     expect(getUserSetting(env, "theme")).toEqual({
       scope: "user",
@@ -73,9 +71,7 @@ describe("the user settings", () => {
     });
     expect(listUserSettings(env).map((entry) => entry.key)).toContain("editingKeys");
 
-    setUserSetting(env, "logLevel", "debug");
     setUserSetting(env, "editingKeys", "pc");
-    expect(userLogLevel(env)).toBe("debug");
     expect(userEditingKeys(env)).toBe("pc");
   });
 });

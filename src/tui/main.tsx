@@ -2,6 +2,7 @@ import { writeSync } from "node:fs";
 import { type CliRenderer, createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 import { exitCodeOf, HacopaError } from "../core/errors.ts";
+import { envLogLevel } from "../core/log-levels.ts";
 import type { OpenTarget } from "../core/open-target.ts";
 import { sanitize } from "../core/sanitize.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
@@ -65,7 +66,7 @@ function endingExitCode(ending: Ending): number {
 
 function tuiLogger(env: Env): Logger {
   try {
-    return createLogger({ folder: logFolder(env), front: "tui" });
+    return createLogger({ folder: logFolder(env), front: "tui", level: envLogLevel(env) });
   } catch (error) {
     const message = error instanceof HacopaError ? error.message : "the data folder is unusable";
     write(2, `hacopa: ${message}\n`);

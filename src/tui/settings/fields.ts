@@ -1,5 +1,4 @@
 import type { IconSet } from "../../core/icons.ts";
-import type { LogLevel } from "../../core/log-levels.ts";
 import { DEFAULT_STARTUP_PAGE, isStartupPage, type StartupPage } from "../../core/project.ts";
 import type { EditingKeys, UserSettings } from "../../core/settings.ts";
 import { THEME_NAMES } from "../../core/themes/registry.ts";
@@ -20,14 +19,12 @@ export interface SettingField {
 }
 
 /** A part of the settings, one entry of the sidebar. */
-export type SectionKey = "general" | "statuses" | "appearance" | "profile" | "advanced" | "keys";
+export type SectionKey = "general" | "statuses" | "appearance" | "profile" | "keys";
 
 export interface Section {
   readonly key: SectionKey;
   readonly label: string;
-  /** The pane's heading, when not the label. */
-  readonly title?: string;
-  /** The keys of its form's fields; none for the statuses and the keys. */
+  /** The keys of its form's fields; none for the statuses. */
   readonly fields?: readonly string[];
 }
 
@@ -43,8 +40,7 @@ export const PROJECT_SECTIONS: readonly Section[] = [
 export const GLOBAL_SECTIONS: readonly Section[] = [
   { key: "appearance", label: "Appearance", fields: ["user.theme", "user.icons"] },
   { key: "profile", label: "Profile", fields: ["user.name"] },
-  { key: "advanced", label: "Advanced", fields: ["user.editingKeys", "user.logLevel"] },
-  { key: "keys", label: "Keys", title: "Key bindings" },
+  { key: "keys", label: "Keys", fields: ["user.editingKeys"] },
 ];
 
 export function isProjectSection(key: SectionKey): boolean {
@@ -64,12 +60,6 @@ const THEME_OPTIONS: readonly SelectOption[] = THEME_NAMES.map((name) => ({
 export const NO_THEME: SelectOption = { value: "", label: "None" };
 
 const ICON_OPTIONS = options<IconSet>({ unicode: "Unicode", "nerd-font": "Nerd Font" });
-const LOG_LEVEL_OPTIONS = options<LogLevel>({
-  error: "error",
-  warn: "warn",
-  info: "info",
-  debug: "debug",
-});
 const EDITING_KEY_OPTIONS = options<EditingKeys>({
   platform: "Automatic",
   mac: "mac",
@@ -120,16 +110,10 @@ export function userFields(
       save: (value) => actions.setUserSetting("name", value === "" ? undefined : value),
     },
     select(
-      "logLevel",
-      "Log level",
-      LOG_LEVEL_OPTIONS,
-      "How much goes to the day's log in the data folder.",
-    ),
-    select(
       "editingKeys",
       "Editing keys",
       EDITING_KEY_OPTIONS,
-      "The copy, paste and word keys in text fields. Takes effect at the next start.",
+      "Copy, paste and word keys. Applies at the next start.",
     ),
   ];
 }

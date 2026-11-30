@@ -377,8 +377,8 @@ describe("settings writes", () => {
 
   test("a refused value gives back its message, logs its code, writes nothing and leaves the notice", async () => {
     const { app, fixture, logText } = await loadedApp();
-    expect(await app.actions.setUserSetting("logLevel", "loud")).toBe(
-      "logLevel is one of error, warn, info, debug",
+    expect(await app.actions.setUserSetting("icons", "emoji")).toBe(
+      "icons is one of unicode, nerd-font",
     );
     expect(app.getState().notice).toBeNull();
     expect(existsSync(join(fixture.env.HACOPA_HOME, "settings.json"))).toBe(false);

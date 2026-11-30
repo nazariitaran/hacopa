@@ -1,5 +1,6 @@
 import pkg from "../../package.json" with { type: "json" };
 import { type ErrorCode, exitCodeOf, HacopaError } from "../core/errors.ts";
+import { DEFAULT_LOG_LEVEL, envLogLevel } from "../core/log-levels.ts";
 import {
   type CommandName,
   commandName,
@@ -116,31 +117,33 @@ async function readBodies(command: CommandSpec, line: ParsedLine, io: CliIo): Pr
   return { flags, args };
 }
 
-/** The one place a call's log level is chosen: debug with `--debug`, else the user setting. */
+/** The one place a call's log level is chosen: debug with `--debug`, else `HACOPA_LOG_LEVEL`. */
 function logLevel(debug: boolean, configured: Level): Level {
   return debug ? "debug" : configured;
 }
 
 interface Configured {
   readonly level: Level;
-  /** Why the user settings did not read; the command fails with it. */
+  /** Why the user settings did not read or `HACOPA_LOG_LEVEL` was refused; the command fails. */
   readonly error?: unknown;
 }
 
 /**
- * The user settings' log level, read only for a call that runs a command, so `--version` and help
- * stay cheap and work with a broken settings file.
+ * The log level `HACOPA_LOG_LEVEL` gives, after a read of the user settings, so a settings file
+ * that does not read fails every command. Both happen only for a call that runs a command, so
+ * `--version` and help stay cheap and work with either broken.
  */
 async function configuredLevel(parsed: Parsed, io: CliIo): Promise<Configured> {
-  if (!("line" in parsed)) return { level: "info" };
+  if (!("line" in parsed)) return { level: DEFAULT_LOG_LEVEL };
   const { line } = parsed;
   if (line.globals.version || line.globals.help || line.command === undefined) {
-    return { level: "info" };
+    return { level: DEFAULT_LOG_LEVEL };
   }
   try {
-    return { level: (await import("../service/user-settings.ts")).userLogLevel(io.env) };
+    (await import("../service/user-settings.ts")).userSettings(io.env);
+    return { level: envLogLevel(io.env) };
   } catch (error) {
-    return { level: "info", error };
+    return { level: DEFAULT_LOG_LEVEL, error };
   }
 }
 

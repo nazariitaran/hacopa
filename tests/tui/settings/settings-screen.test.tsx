@@ -244,7 +244,6 @@ describe("opening the settings", () => {
       "Global",
       "Appearance",
       "Profile",
-      "Advanced",
       `Keys ${APP_COMMANDS.length}`,
     ]);
     expect(sidebarCursor(frame)).toBe("General");
@@ -269,8 +268,7 @@ describe("opening the settings", () => {
       statuses: "In progress",
       appearance: "Icons",
       profile: "Your name",
-      advanced: "Editing keys",
-      keys: "Key bindings ─",
+      keys: "Editing keys",
     };
     for (const [key, shown] of Object.entries(titles)) {
       const frame = await settings.show(key as SectionKey);
@@ -305,14 +303,14 @@ describe("opening the settings", () => {
   test("tab walks from the sidebar into the section and out again, wrapping", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
-    await settings.show("advanced");
+    await settings.show("appearance");
     await settings.tab();
     expect(footerOf(settings.setup.captureCharFrame())).toContain("Change");
     await settings.tab();
     await settings.tab();
     expect(inSidebar(settings)).toBe(true);
     await settings.tab(true);
-    expect(paneOf(settings.setup.captureCharFrame(), "Log level")).toContain("info");
+    expect(labelFocused(settings.setup, "Icons")).toBe(true);
     expect(activeIds(settings)).toContain("select.open");
   });
 });
@@ -337,7 +335,7 @@ describe("a section's form", () => {
     const settings = await openSettings(app);
     expect(footerOf(await settings.open("profile"))).not.toContain("Move");
     await settings.pressEscape();
-    expect(footerOf(await settings.open("advanced"))).toContain("↑↓ Move");
+    expect(footerOf(await settings.open("appearance"))).toContain("↑↓ Move");
   });
 
   test("each field has what it does under it", async () => {
@@ -532,24 +530,16 @@ describe("a section's form", () => {
   test("the selects open over the text below them, and a click chooses", async () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
-    await settings.open("advanced");
-    let frame = await settings.enter();
+    await settings.show("keys");
+    await settings.tab();
+    const frame = await settings.enter();
     for (const family of ["Automatic", "mac", "pc"]) {
-      expect(optionAt(frame, family).row).toBeGreaterThan(0);
+      expect(optionAt(frame, family).row).toBeGreaterThan(rowOf(frame, "Editing keys"));
     }
-    let at = optionAt(frame, "pc");
+    const at = optionAt(frame, "pc");
     await step(settings.setup, () => settings.setup.mockMouse.click(at.column, at.row));
     await settings.until(() => loaded.app.getState().user.editingKeys === "pc");
-
-    await settings.arrow("down");
-    frame = await settings.enter();
-    for (const level of ["error", "warn", "info", "debug"]) {
-      expect(optionAt(frame, level).row).toBeGreaterThan(0);
-    }
-    at = optionAt(frame, "debug");
-    await step(settings.setup, () => settings.setup.mockMouse.click(at.column, at.row));
-    await settings.until(() => loaded.app.getState().user.logLevel === "debug");
-    expect(userSettingsFile(loaded)).toEqual({ editingKeys: "pc", logLevel: "debug" });
+    expect(userSettingsFile(loaded)).toEqual({ editingKeys: "pc" });
   });
 
   test("escape in an open select closes the list and leaves focus on the field", async () => {
@@ -588,15 +578,15 @@ describe("a section's form", () => {
     const settings = await openSettings(loaded.app);
     await settings.open("profile");
     const frame = await settings.type("Ada");
-    const row = rowOf(frame, "Advanced");
+    const row = rowOf(frame, "Keys");
     await step(settings.setup, () =>
-      settings.setup.mockMouse.click(columnOf(lines(frame)[row] ?? "", "Advanced"), row),
+      settings.setup.mockMouse.click(columnOf(lines(frame)[row] ?? "", "Keys"), row),
     );
     await settings.until(() => loaded.app.getState().user.name === "Ada");
     await act(() => loaded.app.actions.refresh());
     expect(saved).toEqual(["Ada"]);
     expect(userSettingsFile(loaded)).toEqual({ name: "Ada" });
-    expect(settings.setup.captureCharFrame()).toContain("Log level");
+    expect(settings.setup.captureCharFrame()).toContain("Editing keys");
   });
 
   test("focus stays on its field while another screen covers the settings", async () => {
@@ -675,6 +665,13 @@ describe("the key bindings", () => {
     expect(frame).toContain("app.quit: rebind it under keyBindings");
   });
 
+  test("sit under the editing keys, in the section headed Keys", async () => {
+    const { app } = await loadedApp();
+    const frame = await (await openSettings(app)).show("keys");
+    expect(paneOf(frame, "Keys ─")).toStartWith("Keys ─");
+    expect(rowOf(frame, "Editing keys")).toBeLessThan(rowOf(frame, "Filter"));
+  });
+
   test("every command falls in an area of its own", () => {
     const named = new Set(BINDING_AREAS.flatMap(([, firsts]) => firsts));
     const firsts = new Set(APP_COMMANDS.map((spec) => spec.id.slice(0, spec.id.indexOf("."))));
@@ -734,10 +731,12 @@ describe("the key bindings", () => {
     expect(activeIds(settings)).not.toContain("field.paste");
   });
 
-  test("tab walks the sidebar, the filter and the table, and shift+tab walks back", async () => {
+  test("tab walks the sidebar, the editing keys, the filter and the table, and shift+tab walks back", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
     await settings.show("keys");
+    await settings.tab();
+    expect(activeIds(settings)).toContain("select.open");
     await settings.tab();
     expect(activeIds(settings)).toContain("field.paste");
     await settings.tab();
@@ -745,6 +744,8 @@ describe("the key bindings", () => {
     expect(activeIds(settings)).not.toContain("field.paste");
     await settings.tab(true);
     expect(activeIds(settings)).toContain("field.paste");
+    await settings.tab(true);
+    expect(activeIds(settings)).toContain("select.open");
     await settings.tab(true);
     expect(inSidebar(settings)).toBe(true);
   });
@@ -764,13 +765,13 @@ describe("the key bindings", () => {
     expect(moved).toContain("app.refresh: rebind");
   });
 
-  test("at 80x24 the table keeps a dozen rows", async () => {
+  test("at 80x24 the table keeps nine rows under the editing keys", async () => {
     const settings = await openSettings(emptyApp(), { renderer: { width: 80, height: 24 } });
     const frame = await settings.show("keys");
     const rows = lines(frame).filter((line) =>
       /│ +\S.*\s(ctrl\+|⇧|esc|tab|enter|[↑↓←→,?q]|None)/.test(unmark(line)),
     );
-    expect(rows.length).toBeGreaterThanOrEqual(12);
+    expect(rows.length).toBeGreaterThanOrEqual(9);
   });
 });
 

@@ -2,25 +2,12 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CommandSpec } from "../../src/cli/registry.ts";
 import { PROJECT_SETTING_KEYS, USER_SETTING_KEYS } from "../../src/core/settings.ts";
 import { THEME_NAMES } from "../../src/core/themes/registry.ts";
-import { commandName, logFileName } from "../../src/log/logger.ts";
 import { freshHome, projectFolders, registryOf, workFolder } from "../workspace.ts";
 import { ALL_COMMANDS, run as runWith } from "./harness.ts";
 
 const CRASH_ENTRY = join(import.meta.dir, "crash-entry.ts");
-
-const probe: CommandSpec = {
-  name: "probe",
-  summary: "write a debug line",
-  run: (call) => {
-    call.log.debug("test.probe", { command: commandName("probe") });
-    return { value: {} };
-  },
-};
-
-const commands = [...ALL_COMMANDS, probe];
 
 interface Place {
   readonly home: string;
@@ -29,7 +16,11 @@ interface Place {
 }
 
 function run(argv: readonly string[], place: { home: string; cwd?: string }) {
-  return runWith(argv, { home: place.home, cwd: place.cwd ?? workFolder(), commands });
+  return runWith(argv, {
+    home: place.home,
+    cwd: place.cwd ?? workFolder(),
+    commands: ALL_COMMANDS,
+  });
 }
 
 /** A data folder with one project, `demo`, opened by `cwd`. */
@@ -69,7 +60,6 @@ const USER_DEFAULTS = [
   setting("user", "keyBindings", {}, true),
   setting("user", "editingKeys", "platform", true),
   setting("user", "name", null, true),
-  setting("user", "logLevel", "info", true),
   setting("user", "agentIntegration", false, true),
 ];
 
@@ -81,15 +71,6 @@ const PROJECT_DEFAULTS = [
 
 async function projectSettings(place: Place): Promise<unknown> {
   return (await call(place, "settings", "list", "--scope", "project")).stdout;
-}
-
-function logEvents(home: string): string[] {
-  const path = join(home, "logs", logFileName(new Date()));
-  if (!existsSync(path)) return [];
-  return readFileSync(path, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line).event);
 }
 
 describe("settings list --json", () => {
@@ -147,9 +128,9 @@ describe("settings list --json", () => {
 describe("settings get --json", () => {
   test("a user setting, its scope taken from the key", async () => {
     const place = await withProject();
-    expect(await call(place, "settings", "get", "logLevel")).toEqual({
+    expect(await call(place, "settings", "get", "icons")).toEqual({
       exitCode: 0,
-      stdout: setting("user", "logLevel", "info", true),
+      stdout: setting("user", "icons", "unicode", true),
     });
   });
 
@@ -222,7 +203,6 @@ describe("settings set --json", () => {
       ],
       ["editingKeys", "pc", "pc"],
       ["name", "Ada", "Ada"],
-      ["logLevel", "warn", "warn"],
       ["agentIntegration", "true", true],
     ] as const) {
       expect(await call(place, "settings", "set", key, value, "--scope", "user")).toEqual({
@@ -236,7 +216,6 @@ describe("settings set --json", () => {
       keyBindings: { "app.quit": ["ctrl+q"], "app.refresh": ["ctrl+r", "f5"] },
       editingKeys: "pc",
       name: "Ada",
-      logLevel: "warn",
       agentIntegration: true,
     });
   });
@@ -244,12 +223,12 @@ describe("settings set --json", () => {
   test("an empty value puts a user setting back to its default and removes its key", async () => {
     const place = await withProject();
     await run(["settings", "set", "name", "Ada", "--scope", "user"], place);
-    await run(["settings", "set", "logLevel", "warn"], place);
+    await run(["settings", "set", "icons", "nerd-font"], place);
     expect((await call(place, "settings", "set", "name", "", "--scope", "user")).stdout).toEqual(
       setting("user", "name", null, true),
     );
-    expect((await call(place, "settings", "set", "logLevel", "")).stdout).toEqual(
-      setting("user", "logLevel", "info", true),
+    expect((await call(place, "settings", "set", "icons", "")).stdout).toEqual(
+      setting("user", "icons", "unicode", true),
     );
     expect(readFileSync(join(place.home, "settings.json"), "utf8")).toBe("{}\n");
   });
@@ -313,13 +292,12 @@ describe("settings set --json", () => {
     expect((await call(place, "settings", "get", "theme", "--scope", "user")).stdout).toEqual(
       setting("user", "theme", "nope", false),
     );
-    expect((await run(["settings", "set", "logLevel", "debug"], place)).exitCode).toBe(0);
+    expect((await run(["settings", "set", "icons", "nerd-font"], place)).exitCode).toBe(0);
   });
 
   test("refused values fail with validation and name the rule", async () => {
     const place = await withProject();
     const rows: [string[], Record<string, unknown>][] = [
-      [["logLevel", "loud"], { rule: "log-level", values: ["error", "warn", "info", "debug"] }],
       [["icons", "emoji"], { rule: "icon-set", values: ["unicode", "nerd-font"] }],
       [["editingKeys", "windows"], { rule: "editing-keys", values: ["platform", "mac", "pc"] }],
       [["agentIntegration", "yes"], { rule: "agent-integration" }],
@@ -380,7 +358,6 @@ describe("plain text", () => {
       ["user", "keyBindings", '{"app.quit":["ctrl+q"]}'],
       ["user", "editingKeys", "platform (default)"],
       ["user", "name", "(not set)"],
-      ["user", "logLevel", "info (default)"],
       ["user", "agentIntegration", "false (default)"],
       ["project", "name", "demo"],
       ["project", "startupPage", "board (default)"],
@@ -397,47 +374,14 @@ describe("plain text", () => {
   });
 });
 
-describe("the log level", () => {
-  test("set to debug in the user settings, the next call writes debug lines", async () => {
-    const place = await withProject();
-    await run(["probe"], place);
-    expect(logEvents(place.home)).not.toContain("test.probe");
-    expect((await run(["settings", "set", "logLevel", "debug"], place)).exitCode).toBe(0);
-    const probed = await run(["probe"], place);
-    expect(probed.stderr).toBe("");
-    expect(logEvents(place.home).filter((event) => event === "test.probe")).toHaveLength(1);
-  });
-
-  test("set to error, an info line is not written; --debug still writes debug lines", async () => {
-    const place = await withProject();
-    await run(["settings", "set", "logLevel", "error"], place);
-    const before = logEvents(place.home).length;
-    await run(["probe"], place);
-    expect(logEvents(place.home)).toHaveLength(before);
-    await run(["probe", "--debug"], place);
-    expect(logEvents(place.home).slice(before)).toEqual(["test.probe", "cli.call"]);
-  });
-
-  test("an invalid level exits 1 with validation and leaves the file unchanged", async () => {
-    const place = await withProject();
-    await run(["settings", "set", "theme", "light", "--scope", "user"], place);
-    const file = join(place.home, "settings.json");
-    const before = readFileSync(file);
-    const result = await run(["settings", "set", "logLevel", "verbose", "--json"], place);
-    expect(result.exitCode).toBe(1);
-    expect(errorOf(result)).toMatchObject({ code: "validation", details: { rule: "log-level" } });
-    expect(readFileSync(file).equals(before)).toBe(true);
-  });
-});
-
 describe("a settings file that does not read", () => {
   test("fails every command with an error naming the file and the key, and is never written over", async () => {
     const place = await withProject();
     const file = join(place.home, "settings.json");
-    writeFileSync(file, '{"logLevel":"loud"}');
+    writeFileSync(file, '{"icons":"emoji"}');
     for (const argv of [
       ["settings", "list", "--scope", "user"],
-      ["settings", "set", "logLevel", "info"],
+      ["settings", "set", "icons", "unicode"],
       ["settings", "set", "startupPage", "docs"],
       ["project", "list"],
     ]) {
@@ -445,10 +389,10 @@ describe("a settings file that does not read", () => {
       expect(result.exitCode).toBe(1);
       expect(errorOf(result)).toMatchObject({
         code: "validation",
-        details: { rule: "settings-file", file, key: "logLevel" },
+        details: { rule: "settings-file", file, key: "icons" },
       });
     }
-    expect(readFileSync(file, "utf8")).toBe('{"logLevel":"loud"}');
+    expect(readFileSync(file, "utf8")).toBe('{"icons":"emoji"}');
     writeFileSync(file, "not json");
     const unparsed = errorOf(await run(["settings", "get", "icons", "--json"], place));
     expect(unparsed.details).toEqual({ rule: "settings-file", file });
