@@ -44,4 +44,6 @@ export const DARK = defineTheme("dark", "dark", {
   syntaxPunctuation: "#a3aab6",
   syntaxHeading: "#5fb0de",
   syntaxLink: "#78a6de",
+  iconFolder: "#e0c46c",
+  iconPage: "#78c8d8",
 });

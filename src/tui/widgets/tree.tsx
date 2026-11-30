@@ -1,5 +1,6 @@
 import type { MouseEvent } from "@opentui/core";
 import { type ReactNode, useMemo, useRef } from "react";
+import type { ColourToken } from "../../core/themes/tokens.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { TREE_LAYER } from "./commands.ts";
@@ -14,6 +15,8 @@ export interface TreeNode {
   readonly depth: number;
   /** Optional leading icon drawn before the label on line 1, with wrapped lines indented past it. */
   readonly icon?: string;
+  /** The icon's colour; the label's when not given. */
+  readonly iconColour?: ColourToken;
   readonly label: string;
   /** Optional muted badge drawn at the right end of the row. */
   readonly badge?: string;
@@ -177,6 +180,11 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
         const badgeWidth = badgeText === undefined ? 0 : lineWidth(badgeText);
         const wrapped = wrapNode(row.node, width, maxLines);
         const multiLine = wrapped !== undefined && wrapped.lines.length > 1;
+        const icon = prefix !== "" && (
+          <Line width={lineWidth(prefix)} fg={colours[row.node.iconColour ?? "text"]}>
+            {prefix}
+          </Line>
+        );
         const continuation: ReactNode[] = [];
         if (multiLine) {
           const hang = prefix === "" ? 0 : lineWidth(prefix);
@@ -210,7 +218,7 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
             {multiLine ? (
               <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
                 <box flexDirection="row" height={1} flexShrink={0}>
-                  {prefix !== "" && <Line width={lineWidth(prefix)}>{prefix}</Line>}
+                  {icon}
                   <Line grow>{wrapped.lines[0]}</Line>
                   {badgeText !== undefined && (
                     <Line width={badgeWidth} shrink fg={colours.mutedText}>
@@ -222,7 +230,8 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
               </box>
             ) : (
               <>
-                <Line grow>{fullLabelOf(row.node)}</Line>
+                {icon}
+                <Line grow>{row.node.label}</Line>
                 {badgeText !== undefined && (
                   <Line width={badgeWidth} shrink fg={colours.mutedText}>
                     {badgeText}

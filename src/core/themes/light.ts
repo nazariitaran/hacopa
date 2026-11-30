@@ -44,4 +44,6 @@ export const LIGHT = defineTheme("light", "light", {
   syntaxPunctuation: "#4d525b",
   syntaxHeading: "#1d6cae",
   syntaxLink: "#2e68b0",
+  iconFolder: "#7a5a00",
+  iconPage: "#1f7487",
 });

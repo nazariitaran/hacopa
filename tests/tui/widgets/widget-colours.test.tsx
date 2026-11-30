@@ -16,7 +16,7 @@ import { Select } from "../../../src/tui/widgets/select.tsx";
 import { type Column, Table } from "../../../src/tui/widgets/table.tsx";
 import { Tabs } from "../../../src/tui/widgets/tabs.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
-import { Tree } from "../../../src/tui/widgets/tree.tsx";
+import { Tree, type TreeNode } from "../../../src/tui/widgets/tree.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { inKit, strayColours } from "./helpers.tsx";
 import { projectState, ticketRecord } from "./markdown/helpers.ts";
@@ -86,9 +86,9 @@ function describeFrame(frame: CapturedFrame): string {
 
 const nothing = () => {};
 
-const TREE = [
-  { key: "a", depth: 0, label: "open" },
-  { key: "b", depth: 1, label: "leaf" },
+const TREE: readonly TreeNode[] = [
+  { key: "a", depth: 0, icon: "■", iconColour: "iconFolder", label: "open" },
+  { key: "b", depth: 1, icon: "≡", label: "leaf" },
   { key: "c", depth: 0, label: "shut" },
   { key: "d", depth: 1, label: "hidden" },
 ];

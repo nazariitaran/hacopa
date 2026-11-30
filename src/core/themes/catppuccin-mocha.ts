@@ -45,4 +45,6 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   syntaxPunctuation: "#9399b2", // overlay 2
   syntaxHeading: "#f38ba8", // red
   syntaxLink: "#f5e0dc", // rosewater
+  iconFolder: "#f9e2af", // yellow
+  iconPage: "#74c7ec", // sapphire
 });

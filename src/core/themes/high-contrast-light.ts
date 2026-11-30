@@ -46,4 +46,6 @@ export const HIGH_CONTRAST_LIGHT = defineTheme("high-contrast-light", "light", {
   syntaxPunctuation: "#333333",
   syntaxHeading: "#0050b3",
   syntaxLink: "#0050b3",
+  iconFolder: "#7a5200",
+  iconPage: "#005f6b",
 });

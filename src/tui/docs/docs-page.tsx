@@ -67,6 +67,7 @@ function nodeOf(
       key: rowKey({ kind: "folder", id: row.folder.id }),
       depth: row.depth,
       icon: isClosed ? icons.folder : icons.folderOpen,
+      iconColour: "iconFolder",
       label: row.folder.name,
       ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
@@ -75,6 +76,7 @@ function nodeOf(
     key: rowKey({ kind: "page", id: row.page.id }),
     depth: row.depth,
     icon: icons.page,
+    iconColour: "iconPage",
     label: row.page.name,
     ...(row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     ...(changedPages.has(row.page.id) ? { changed: true } : {}),

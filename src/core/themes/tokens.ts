@@ -46,6 +46,8 @@ export const COLOUR_TOKENS = [
   "syntaxPunctuation",
   "syntaxHeading",
   "syntaxLink",
+  "iconFolder",
+  "iconPage",
 ] as const;
 export type ColourToken = (typeof COLOUR_TOKENS)[number];
 

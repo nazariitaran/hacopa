@@ -46,4 +46,6 @@ export const HIGH_CONTRAST_DARK = defineTheme("high-contrast-dark", "dark", {
   syntaxPunctuation: "#e0e0e0",
   syntaxHeading: "#4fc3ff",
   syntaxLink: "#7ab8ff",
+  iconFolder: "#ffd33d",
+  iconPage: "#9ee6ff",
 });

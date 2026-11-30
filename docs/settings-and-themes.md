@@ -42,7 +42,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   background set apart from both lane bands (`background` and `surface`), `planFaded` a faint text
   fainter than muted text, `planReady` and `planBlocked` distinct colours for the ready and blocked
   readiness marks, and the two sides of a trace two hues apart from the status categories (orange
-  for needs, purple for unblocks where the palette has them). A palette colour
+  for needs, purple for unblocks where the palette has them). `iconFolder` and `iconPage` colour the
+  Docs tree's icons, a yellow for folders and a cyan or blue for pages. A palette colour
   that fails the contrast check is replaced by another of the palette that fits the role, or else
   shifted in lightness by the least that passes, with a comment naming the original.
 - `checkContrast(theme)` (`contrast.ts`) measures each pair in `CONTRAST_PAIRS` on the background,
@@ -51,8 +52,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   comment highlights. On `commentHighlight` and `commentActive`, it measures `text`, the coloured
   foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`. Non-text UI
   indicators that carry meaning on their own (`fieldBorder` on `background` and `surface`, `caret`
-  on `background`, `surface`, `selection`, `commentHighlight` and `commentActive`, and `focus` via
-  the coloured tokens) are checked at 3:1 (4.5:1 in high-contrast themes), while decorative
+  on `background`, `surface`, `selection`, `commentHighlight` and `commentActive`, `iconFolder` and
+  `iconPage` on `background`, `surface` and `selection`, and `focus` via the coloured tokens) are checked at 3:1 (4.5:1 in high-contrast themes), while decorative
   `border` stays subtle. On the plan's card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`),
   and the plan's edge colours on both lane bands.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,

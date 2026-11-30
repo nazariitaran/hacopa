@@ -63,9 +63,9 @@ export const TREE_NODES: readonly TreeNode[] = [
   { key: "m2.1.1", depth: 3, label: "日本語のノード" },
   { key: "m2.1.2", depth: 3, label: "👩‍💻 an emoji node" },
   { key: "m2.2", depth: 2, label: "Help overlay and command palette" },
-  { key: "docs", depth: 0, label: "docs" },
-  { key: "docs.1", depth: 1, label: "v0.1-approach.md" },
-  { key: "docs.2", depth: 1, label: "v0.1-plan.md" },
+  { key: "docs", depth: 0, icon: "▣", iconColour: "iconFolder", label: "docs" },
+  { key: "docs.1", depth: 1, icon: "≡", iconColour: "iconPage", label: "v0.1-approach.md" },
+  { key: "docs.2", depth: 1, icon: "≡", iconColour: "iconPage", label: "v0.1-plan.md" },
   ...Array.from({ length: 20 }, (_, i) => ({
     key: `more${i}`,
     depth: 0,

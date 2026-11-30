@@ -74,8 +74,8 @@ const PLAN_CARD_PAIRS: readonly ContrastPair[] = [
 
 /**
  * Non-text UI indicators that carry meaning on their own (WCAG 1.4.11, 3:1): the field edge where
- * a text field has no other boundary, and the keyboard caret on every background it crosses. Focus
- * indicators (`focus` on `background`, `surface` and `selection`) are checked in `COLOURED`;
+ * a text field has no other boundary, the keyboard caret on every background it crosses, and the
+ * Docs tree's folder and page icons on the rows they sit in. Focus indicators (`focus` on `background`, `surface` and `selection`) are checked in `COLOURED`;
  * decorative `border` stays subtle.
  */
 const NON_TEXT_PAIRS: readonly ContrastPair[] = [
@@ -83,6 +83,9 @@ const NON_TEXT_PAIRS: readonly ContrastPair[] = [
   { fg: "fieldBorder", bg: "surface", minimum: 3 },
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "caret", bg, minimum: 3 })),
   ...COMMENT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "caret", bg, minimum: 3 })),
+  ...BACKGROUNDS.flatMap((bg) =>
+    (["iconFolder", "iconPage"] as const).map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
+  ),
 ];
 
 /** The pairs the contrast check measures, with the WCAG ratio each needs. */

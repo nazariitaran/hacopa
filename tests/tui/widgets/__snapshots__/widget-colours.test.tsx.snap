@@ -82,24 +82,26 @@ list, focused
   └──────────┘
     focus on background: "└──────────┘"
 tree
-    ▾ open
+    ▾ ■ open
     mutedText on background: "  ▾"
+    iconFolder on background: "■"
     text on background: "open"
-  ›     leaf
+  ›     ≡ leaf
     mutedText on surface: "›"
     on surface: 4 blank
-    text on surface: "leaf"
+    text on surface: "≡ leaf"
     ▸ shut
     mutedText on background: "  ▸"
     text on background: "shut"
 tree, focused
-    ▾ open
+    ▾ ■ open
     mutedText on background: "▾"
+    iconFolder on background: "■"
     text on background: "open"
-  ›     leaf
+  ›     ≡ leaf
     focus on selection: "›"
     on selection: 4 blank
-    text on selection: "leaf"
+    text on selection: "≡ leaf"
     ▸ shut
     mutedText on background: "▸"
     text on background: "shut"
