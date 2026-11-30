@@ -112,7 +112,12 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   terminal (see "Start-up and exit" in `docs/tui.md`). Without one, the CLI runs them: they check
   the target exists and print `{kind, id, name}`, so an agent can test a line before handing it to
   the user. Both paths take the same line, so a new open command goes in `OPEN_COMMANDS` in
-  `src/cli/tui-line.ts`, in `COMMANDS` and in `OpenTarget`.
+  `src/cli/tui-line.ts`, in `COMMANDS` and in `OpenKind`.
+- Both paths read the argument with `openTarget()` and find the thing with `resolveOpenTarget()`
+  (`src/core/open-target.ts`), so they agree on what a line opens. Digits are an id; anything else
+  is a name, which for a page is its path. The shell drops the quotes a name is written in, so they
+  cannot tell an id from a name; `"…"` kept inside the argument forces a name.
+- A ticket's title is content, so the refusal of a title never repeats it.
 
 ## CLI startup budget
 

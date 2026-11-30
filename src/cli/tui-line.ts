@@ -1,4 +1,4 @@
-import type { OpenTarget } from "../core/open-target.ts";
+import { type OpenTarget, openTarget } from "../core/open-target.ts";
 import { parseLine } from "./args.ts";
 import { type CommandSpec, createRegistry } from "./registry.ts";
 
@@ -8,20 +8,12 @@ export interface TuiLine {
   readonly open?: OpenTarget;
 }
 
-const TICKET_ID = /^[1-9][0-9]*$/;
-
 const OPEN_COMMANDS: Readonly<Record<string, OpenTarget["kind"]>> = {
   "ticket open": "ticket",
   "page open": "page",
   "plan open": "plan",
   "milestone open": "milestone",
 };
-
-function targetOf(kind: OpenTarget["kind"], ref: string): OpenTarget | undefined {
-  if (kind !== "ticket") return { kind, name: ref };
-  const id = Number(ref);
-  return TICKET_ID.test(ref) && Number.isSafeInteger(id) ? { kind, id } : undefined;
-}
 
 /**
  * The line the TUI runs in a terminal: none, only `--project <name>`, or an open command with at
@@ -53,6 +45,5 @@ export function tuiLine(
   const kind = command === undefined ? undefined : OPEN_COMMANDS[command.name];
   const [ref] = args;
   if (kind === undefined || ref === undefined || args.length !== 1) return undefined;
-  const open = targetOf(kind, ref);
-  return open === undefined ? undefined : { ...project, open };
+  return { ...project, open: openTarget(kind, ref) };
 }

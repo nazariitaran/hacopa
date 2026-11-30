@@ -27,6 +27,20 @@ describe("the line the TUI runs in a terminal", () => {
     });
   });
 
+  test("digits are an id for every kind; anything else, or digits in double quotes, a name", () => {
+    expect(line("page", "open", "3")).toEqual({ open: { kind: "page", id: 3 } });
+    expect(line("plan", "open", "3")).toEqual({ open: { kind: "plan", id: 3 } });
+    expect(line("milestone", "open", "3")).toEqual({ open: { kind: "milestone", id: 3 } });
+    expect(line("ticket", "open", "Parse flags")).toEqual({
+      open: { kind: "ticket", name: "Parse flags" },
+    });
+    expect(line("ticket", "open", '"2026"')).toEqual({ open: { kind: "ticket", name: "2026" } });
+    expect(line("ticket", "open", "0")).toEqual({ open: { kind: "ticket", name: "0" } });
+    expect(line("page", "open", "guides/Install")).toEqual({
+      open: { kind: "page", name: "guides/Install" },
+    });
+  });
+
   test("any other line is the CLI's, a malformed one included", () => {
     for (const argv of [
       ["--project"],
@@ -37,8 +51,6 @@ describe("the line the TUI runs in a terminal", () => {
       ["ticket"],
       ["ticket", "show", "12"],
       ["ticket", "open"],
-      ["ticket", "open", "x"],
-      ["ticket", "open", "0"],
       ["ticket", "open", "12", "13"],
       ["ticket", "open", "12", "--json"],
       ["ticket", "open", "12", "--help"],

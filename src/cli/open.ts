@@ -1,25 +1,27 @@
-import type { OpenKind } from "../core/open-target.ts";
-import { addressedPlan } from "../core/plan/record.ts";
-import { getMilestone } from "../service/milestones.ts";
-import { getPage } from "../service/pages.ts";
+import {
+  type OpenCandidate,
+  type OpenKind,
+  openTarget,
+  pagePath,
+  resolveOpenTarget,
+} from "../core/open-target.ts";
+import { listMilestones } from "../service/milestones.ts";
+import { listPages } from "../service/pages.ts";
 import { listPlans } from "../service/plans.ts";
-import { getTicket } from "../service/tickets.ts";
+import type { ProjectHandle } from "../service/projects.ts";
+import { listTickets } from "../service/tickets.ts";
 import type { Call, CommandOutput } from "./registry.ts";
-import { parsedId } from "./tickets.ts";
 
-async function opened(call: Call, kind: OpenKind): Promise<{ id: number; name: string }> {
-  const project = call.resolvedProject();
+async function candidates(project: ProjectHandle, kind: OpenKind): Promise<OpenCandidate[]> {
   switch (kind) {
-    case "ticket": {
-      const ticket = await getTicket(project, parsedId(call.arg("id")) ?? 0);
-      return { id: ticket.id, name: ticket.title };
-    }
+    case "ticket":
+      return (await listTickets(project)).map(({ id, title }) => ({ id, name: title }));
     case "page":
-      return getPage(project, call.arg("name"));
+      return (await listPages(project)).map((page) => ({ id: page.id, name: pagePath(page) }));
     case "plan":
-      return addressedPlan(await listPlans(project), call.arg("name"));
+      return listPlans(project);
     case "milestone":
-      return getMilestone(project, call.arg("name"));
+      return listMilestones(project);
   }
 }
 
@@ -28,7 +30,9 @@ async function opened(call: Call, kind: OpenKind): Promise<{ id: number; name: s
  * line can be handed to the user to run in a terminal.
  */
 export async function openCheck(call: Call, kind: OpenKind): Promise<CommandOutput> {
-  const { id, name } = await opened(call, kind);
+  const project = call.resolvedProject();
+  const target = openTarget(kind, call.arg("ref"));
+  const { id, name } = resolveOpenTarget(target, await candidates(project, kind));
   const what = kind === "ticket" ? `ticket #${id}` : `${kind} "${name}"`;
   return {
     value: { kind, id, name },

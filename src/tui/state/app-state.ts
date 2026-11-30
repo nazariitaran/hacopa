@@ -13,7 +13,12 @@ import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
 import type { MilestoneChange, MilestoneDeletion, MilestoneRecord } from "../../core/milestone.ts";
 import { sameName } from "../../core/names.ts";
-import { type OpenTarget, openTargetNotFound } from "../../core/open-target.ts";
+import {
+  type OpenCandidate,
+  type OpenTarget,
+  pagePath,
+  resolveOpenTarget,
+} from "../../core/open-target.ts";
 import {
   type PageDeletion,
   type PageRecord,
@@ -629,18 +634,18 @@ function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): 
   return typeof name === "string" ? name : handle.name;
 }
 
-/** The id of the thing `target` addresses in the project; undefined when it has none. */
-function targetId(project: ProjectState, target: OpenTarget): number | undefined {
-  if (target.kind === "ticket") {
-    return project.tickets.some((ticket) => ticket.id === target.id) ? target.id : undefined;
+/** Every thing of the target's kind, with the name an open command addresses it by. */
+function openCandidates(project: ProjectState, target: OpenTarget): readonly OpenCandidate[] {
+  switch (target.kind) {
+    case "ticket":
+      return project.tickets.map(({ id, title }) => ({ id, name: title }));
+    case "page":
+      return project.pages.map((page) => ({ id: page.id, name: pagePath(page) }));
+    case "plan":
+      return project.plans;
+    case "milestone":
+      return project.milestones;
   }
-  const named: readonly { readonly id: number; readonly name: string }[] =
-    target.kind === "page"
-      ? project.pages
-      : target.kind === "plan"
-        ? project.plans
-        : project.milestones;
-  return named.find((each) => sameName(each.name, target.name))?.id;
 }
 
 /** The page the project setting `startupPage` names: `board` is on the Tickets page. */
@@ -2025,9 +2030,11 @@ export function createAppStore(options: {
     showTarget(target) {
       const project = state.project;
       if (project === null) return;
-      const id = targetId(project, target);
-      if (id === undefined) {
-        fail(openTargetNotFound(target));
+      let id: number;
+      try {
+        id = resolveOpenTarget(target, openCandidates(project, target)).id;
+      } catch (error) {
+        fail(error);
         return;
       }
       switch (target.kind) {

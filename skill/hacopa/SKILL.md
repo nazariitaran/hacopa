@@ -385,15 +385,26 @@ startup page. Put `--project <name>` in it, since the tab may open in another fo
 yourself first: without a terminal it opens nothing and only checks that the thing exists,
 returning `{kind, id, name}`.
 
+The thing is addressed by its id, or by its name in double quotes, ignoring case: a ticket's title,
+a page's path (`"guides/Install"`, its folder path before its name; a top-level page's path is its
+name), a plan's or milestone's name. Digits are always an id; a name of digits only keeps its
+quotes inside single ones (`'"2026"'`). A title two tickets share is `validation`, rule
+`ambiguous-title`, with `details.ids`; open one by its id.
+
 ```sh
 hacopa ticket open 1 --project demo --json
-hacopa page open Guide --project demo --json
+hacopa ticket open "Parse flags" --project demo --json
+hacopa page open "Guide" --project demo --json
+hacopa page create Notes --folder guides --json
+hacopa page open "guides/notes" --project demo --json
+hacopa page open "Notes" --project demo --json  # exits 1, code: not-found
 hacopa plan open "Rollout 1" --project demo --json
 hacopa milestone open "Beta 1" --project demo --json
-hacopa page open Nope --project demo --json  # exits 1, code: not-found
+hacopa milestone open 1 --project demo --json
+hacopa page open "Nope" --project demo --json  # exits 1, code: not-found
 ```
 
-Then tell the user, for example: open it with `hacopa page open Guide --project demo`.
+Then tell the user, for example: open it with `hacopa page open "guides/Notes" --project demo`.
 
 ## Errors
 

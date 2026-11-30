@@ -154,8 +154,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the ticket over the startup page; else check that it exists",
     needsProject: true,
-    args: [{ name: "id", summary: "the ticket's id" }],
-    check: async (line) => (await import("./tickets.ts")).checkTicketId(line, "ticket open"),
+    args: [{ name: "ref", summary: 'the ticket\'s id, or its "title"' }],
     run: async (call) => (await import("./open.ts")).openCheck(call, "ticket"),
   },
   {
@@ -384,7 +383,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the milestone over the startup page; else check that it exists",
     needsProject: true,
-    args: [MILESTONE_ARG],
+    args: [{ name: "ref", summary: 'the milestone\'s id, or its "name"' }],
     run: async (call) => (await import("./open.ts")).openCheck(call, "milestone"),
   },
   {
@@ -472,7 +471,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the plan over the startup page; else check that it exists",
     needsProject: true,
-    args: [PLAN_ARG],
+    args: [{ name: "ref", summary: 'the plan\'s id, or its "name"' }],
     run: async (call) => (await import("./open.ts")).openCheck(call, "plan"),
   },
   {
@@ -554,7 +553,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the page over the startup page; else check that it exists",
     needsProject: true,
-    args: [PAGE_ARG],
+    args: [{ name: "ref", summary: 'the page\'s id, or its "path", as in "guides/Install"' }],
     run: async (call) => (await import("./open.ts")).openCheck(call, "page"),
   },
   {

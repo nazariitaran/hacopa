@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpenTarget } from "../../src/core/open-target.ts";
 import { createLogger, type Logger } from "../../src/log/logger.ts";
+import { createFolder } from "../../src/service/folders.ts";
 import { createMilestone } from "../../src/service/milestones.ts";
 import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
@@ -164,6 +165,8 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     await createTicket(handle, { title: "Write help" });
     await createPage(handle, { name: "Alpha" });
     await createPage(handle, { name: "Install Guide" });
+    await createFolder(handle, "guides");
+    await createPage(handle, { name: "Nested", folder: "guides" });
     await createMilestone(handle, "Beta");
     await createPlan(handle, { name: "Rollout" });
     await handle.close();
@@ -205,6 +208,26 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     await closeAfterReads(app);
   });
 
+  test("a ticket by its title, a page by its id or its path", async () => {
+    const ticket = await openedOn({ kind: "ticket", name: "write HELP" });
+    expect(ticket.getState().screens).toMatchObject([
+      { kind: "tickets" },
+      { kind: "ticket", ticketId: 2 },
+    ]);
+    await closeAfterReads(ticket);
+    for (const open of [
+      { kind: "page", id: 3 },
+      { kind: "page", name: "GUIDES/nested" },
+    ] as const) {
+      const app = await openedOn(open);
+      expect(app.getState().screens).toMatchObject([
+        { kind: "tickets" },
+        { kind: "doc", pageId: 3 },
+      ]);
+      await closeAfterReads(app);
+    }
+  });
+
   test("a plan's screen and a milestone's screen", async () => {
     const plan = await openedOn({ kind: "plan", name: "ROLLOUT" });
     expect(plan.getState().screens).toMatchObject([
@@ -232,6 +255,12 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     expect(screenKinds({ app: plan })).toEqual(["tickets"]);
     expect(plan.getState().notice).toBe('no plan is named "Nope"');
     await closeAfterReads(plan);
+    const page = await openedOn({ kind: "page", name: "Nested" });
+    expect(screenKinds({ app: page })).toEqual(["tickets"]);
+    expect(page.getState().notice).toBe(
+      'no page is at "Nested"; a page of that name is at "guides/Nested"',
+    );
+    await closeAfterReads(page);
   });
 
   test("with no project for the working directory, the lookup fails instead of the start page", async () => {
