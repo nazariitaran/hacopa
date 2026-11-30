@@ -1,28 +1,26 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "react";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { moveTicket } from "../../../src/service/tickets.ts";
 import { footerOf } from "../commands/harness.tsx";
+import { CURSOR, tabToField } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, type LoadedApp, topKind } from "../state/helpers.ts";
 import { columnOf, lines, lineWith, rowOf as rowIn } from "../widgets/helpers.tsx";
 import { cliJson, mountTickets, runElsewhere, spread, ticketsProject, until } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-/** The tabs from the title to the Depends on field. */
-const TABS_TO_DEPENDS_ON = 6;
-
-function topKind(loaded: LoadedApp): string | undefined {
-  return loaded.app.getState().screens.at(-1)?.kind;
-}
-
 async function shown(loaded: LoadedApp, id: number): Promise<TicketRecord> {
   return (await cliJson(loaded, ["ticket", "show", String(id)])) as TicketRecord;
 }
 
-/** The picker's box: its title line, then each line inside its borders, trimmed. */
-function pickerOf(frame: string): { title: string; rows: string[] } {
+/**
+ * The picker's box: its title line, each line inside its borders trimmed and without the cursor
+ * mark, and the index of the row the cursor is on.
+ */
+function pickerOf(frame: string): { title: string; rows: string[]; cursor: number } {
   const all = lines(frame);
   const top = all.findIndex((line) => line.includes("picked)"));
   if (top < 0) throw new Error(`no picker in the frame:\n${frame}`);
@@ -36,7 +34,18 @@ function pickerOf(frame: string): { title: string; rows: string[] } {
     inside.push(line.slice(left + 1, right).trim());
   }
   // The first line inside is the filter field.
-  return { title, rows: inside.slice(1).filter((row) => row !== "") };
+  const marked = inside.slice(1).filter((row) => row !== "");
+  return {
+    title,
+    rows: marked.map((row) => (row.startsWith(CURSOR) ? row.slice(CURSOR.length).trim() : row)),
+    cursor: marked.findIndex((row) => row.startsWith(CURSOR)),
+  };
+}
+
+/** The picker's row the cursor is on, without the mark. */
+function pickerCursor(frame: string): string | undefined {
+  const picker = pickerOf(frame);
+  return picker.rows[picker.cursor];
 }
 
 /** The picker's row for ticket `id`. */
@@ -58,9 +67,7 @@ async function formOn(loaded: LoadedApp, id: number | undefined, size = {}) {
   const tab = () => step(setup, () => setup.mockInput.pressTab());
   const backspace = () => step(setup, () => setup.mockInput.pressBackspace());
   const save = () => mounted.press("s", { ctrl: true });
-  const toDependsOn = async () => {
-    for (let i = 0; i < TABS_TO_DEPENDS_ON; i++) await tab();
-  };
+  const toDependsOn = () => tabToField(setup, "Depends on");
   /** `enter` on the Depends on field, then frames until the picker is drawn with its field focused. */
   const openPicker = async () => {
     await mounted.enter();
@@ -92,7 +99,7 @@ describe("picking dependencies", () => {
     const [one, two, three] = loaded.ids as [number, number, number];
     const form = await formOn(loaded, one);
     await form.toDependsOn();
-    expect(lineWith(form.setup.captureCharFrame(), "Depends on")).toBeDefined();
+    lineWith(form.setup.captureCharFrame(), "Depends on");
     await form.openPicker();
     await form.toggle(String(two));
     const picked = await form.toggle(String(three));
@@ -138,7 +145,7 @@ describe("picking dependencies", () => {
     await form.openPicker();
     await form.arrow("down");
     const frame = await form.arrow("down");
-    expect(rowOf(frame, 4)).toMatch(/^› □ #4/);
+    expect(pickerCursor(frame)).toMatch(/^□ #4/);
     expect(footerOf(frame)).toStartWith("↑↓ Move  enter Done  tab Toggle  esc Close");
     const back = await form.enter();
     expect(topKind(loaded)).toBe("ticket-form");
@@ -159,7 +166,7 @@ describe("picking dependencies", () => {
     const frame = await form.enter();
     expect(topKind(loaded)).toBe("dialog");
     expect(pickerOf(frame).title).toContain("(0 picked)");
-    expect(rowOf(frame, 2)).toMatch(/^› □ #2/);
+    expect(pickerCursor(frame)).toMatch(/^□ #2/);
     await form.click("#2 ", rowIn(frame, "picked)") + 1);
     expect(pickerOf(form.setup.captureCharFrame()).title).toContain("(0 picked)");
     await form.pressEscape();
@@ -241,10 +248,10 @@ describe("picking dependencies", () => {
     await form.toggle("2");
     await form.enter();
     await runElsewhere(loaded, ["ticket", "update", "2", "--add-dep", "1"]);
-    expect(await loaded.app.actions.refresh()).toBe(true);
+    expect(await act(() => loaded.app.actions.refresh())).toBe(true);
     const frame = await form.openPicker();
     expect(pickerOf(frame).title).toContain("(1 picked)");
-    expect(rowOf(frame, 2)).toMatch(/^› ▣ #2 +Draw the board +depends on #1$/);
+    expect(pickerCursor(frame)).toMatch(/^▣ #2 +Draw the board +depends on #1$/);
     const dropped = await form.toggle("2");
     expect(pickerOf(dropped).title).toContain("(0 picked)");
     const again = await form.toggle("2");
@@ -254,14 +261,14 @@ describe("picking dependencies", () => {
   test("the filter 12 puts ticket 12 first, ahead of ids that start with 12", async () => {
     const loaded = await ticketsProject(spread(125, ["To do"]));
     await moveTicket(loaded.handle, 12, "bottom");
-    expect(await loaded.app.actions.refresh()).toBe(true);
+    expect(await act(() => loaded.app.actions.refresh())).toBe(true);
     const form = await formOn(loaded, 1, { height: 40 });
     await form.toDependsOn();
     await form.openPicker();
     const frame = await form.type("12");
     const ids = pickerOf(frame).rows.map((row) => Number(/#(\d+)/.exec(row)?.[1]));
     expect(ids.slice(0, 4)).toEqual([12, 120, 121, 122]);
-    expect(pickerOf(frame).rows[0]).toMatch(/^› /);
+    expect(pickerOf(frame).cursor).toBe(0);
   });
 
   test("a filter matches titles too", async () => {
@@ -270,9 +277,8 @@ describe("picking dependencies", () => {
     await form.toDependsOn();
     await form.openPicker();
     const frame = await form.type("board");
-    expect(pickerOf(frame).rows).toEqual([
-      expect.stringMatching(/^› □ #2 +Draw the board +To do$/),
-    ]);
+    expect(pickerOf(frame).rows).toEqual([expect.stringMatching(/^□ #2 +Draw the board +To do$/)]);
+    expect(pickerOf(frame).cursor).toBe(0);
   });
 
   test("a new ticket can depend on tickets, and is created with them", async () => {
@@ -336,7 +342,7 @@ describe("closing the picker", () => {
     await form.toggle("2");
     await form.toggle("3");
     const frame = await form.enter();
-    expect(lineWith(frame, "Depends on")).toBeDefined();
+    lineWith(frame, "Depends on");
     expect(frame).not.toContain("#2 Draw the board");
     await form.save();
     await until(form.setup, () => topKind(loaded) === "tickets");
@@ -399,7 +405,7 @@ describe("a picked ticket deleted elsewhere", () => {
     await form.toggle("3");
     await form.enter();
     await runElsewhere(loaded, ["ticket", "delete", "3"]);
-    expect(await loaded.app.actions.refresh()).toBe(true);
+    expect(await act(() => loaded.app.actions.refresh())).toBe(true);
     const field = await step(form.setup);
     expect(field).toContain("#3 unknown ticket");
     const frame = await form.openPicker();

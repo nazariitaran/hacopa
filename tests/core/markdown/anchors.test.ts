@@ -626,23 +626,21 @@ describe("splitting tokens", () => {
       { text: "wiki", page: "Home", label: true, lineOffset: 2 },
     ];
     const pieces = splitTokens(rich, [{ start: 2, end: 12, thread: 5 }]);
+    const p0 = pieces.filter((p) => p.source === 0);
+    const p1 = pieces.filter((p) => p.source === 1);
+    const p2 = pieces.filter((p) => p.source === 2);
+    const p3 = pieces.filter((p) => p.source === 3);
+    expect(p0.length).toBeGreaterThan(0);
+    expect(p0.every((p) => p.token.italic && p.token.strike && p.token.code)).toBe(true);
+    expect(p1.length).toBeGreaterThan(0);
+    expect(p1.every((p) => p.token.href === "https://x.y" && p.token.title === "Tip")).toBe(true);
+    expect(p2.length).toBeGreaterThan(0);
+    expect(p2.every((p) => p.token.image === "a.png")).toBe(true);
+    expect(p3.length).toBeGreaterThan(0);
     expect(
-      pieces
-        .filter((p) => p.source === 0)
-        .every((p) => p.token.italic && p.token.strike && p.token.code),
-    ).toBe(true);
-    expect(
-      pieces
-        .filter((p) => p.source === 1)
-        .every((p) => p.token.href === "https://x.y" && p.token.title === "Tip"),
-    ).toBe(true);
-    expect(pieces.filter((p) => p.source === 2).every((p) => p.token.image === "a.png")).toBe(true);
-    expect(
-      pieces
-        .filter((p) => p.source === 3)
-        .every(
-          (p) => p.token.page === "Home" && p.token.label === true && p.token.lineOffset === 2,
-        ),
+      p3.every(
+        (p) => p.token.page === "Home" && p.token.label === true && p.token.lineOffset === 2,
+      ),
     ).toBe(true);
     expect(pieces.map((p) => p.token.text).join("")).toBe("itallnkpicwiki");
   });

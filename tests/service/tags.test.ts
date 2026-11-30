@@ -32,31 +32,4 @@ describe("the tag service", () => {
       expect(await listTags(project)).toEqual([{ name: "docs", tickets: 1 }]);
     });
   });
-
-  test("passes the store's errors on", async () => {
-    await withProject(async (project) => {
-      await createTicket(project, { title: "T", tags: ["cli", "tui"] });
-      expect((await rejectionOf(renameTag(project, "cli", "TUI"))).code).toBe("name-taken");
-      expect((await rejectionOf(renameTag(project, "nope", "x"))).code).toBe("not-found");
-      expect((await rejectionOf(renameTag(project, "cli", " "))).details).toEqual({
-        rule: "tag-name",
-      });
-      expect((await rejectionOf(deleteTag(project, "nope"))).code).toBe("not-found");
-    });
-  });
-
-  test("the results are plain JSON with camelCase fields", async () => {
-    await withProject(async (project) => {
-      await createTicket(project, { title: "T", tags: ["cli", "tui"] });
-      const tags = await listTags(project);
-      expect(JSON.parse(JSON.stringify(tags))).toEqual(tags);
-      expect(Object.keys(tags[0] ?? {})).toEqual(["name", "tickets"]);
-      expect(Object.keys(await renameTag(project, "cli", "tools"))).toEqual([
-        "tag",
-        "previousName",
-        "changedTicketIds",
-      ]);
-      expect(Object.keys(await deleteTag(project, "tui"))).toEqual(["deleted", "changedTicketIds"]);
-    });
-  });
 });

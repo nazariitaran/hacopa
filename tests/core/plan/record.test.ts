@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../../src/core/errors.ts";
 import { progressOf } from "../../../src/core/milestone.ts";
 import { isLaneChoice, LANE_CHOICES } from "../../../src/core/plan/lanes.ts";
 import {
@@ -13,16 +12,7 @@ import {
   type TicketCount,
 } from "../../../src/core/plan/record.ts";
 import { generator } from "../../fixtures/tickets.ts";
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { expectHacopaError } from "../../hacopa-error.ts";
 
 function filters(
   include: Partial<PlanFilters["include"]> = {},
@@ -43,26 +33,32 @@ describe("a plan name", () => {
   test("follows the name rules, with the rule plan-name", () => {
     expect(() => checkPlanName("Milestone 7: plans")).not.toThrow();
     for (const bad of ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m"]) {
-      const error = errorOf(() => checkPlanName(bad));
-      expect([error.code, error.details]).toEqual(["validation", { rule: "plan-name" }]);
+      expectHacopaError(() => checkPlanName(bad), {
+        code: "validation",
+        details: { rule: "plan-name" },
+      });
     }
   });
 
   test("is free unless another plan has it ignoring case", () => {
     expect(() => checkPlanNameFree("Beta", PLANS)).not.toThrow();
     expect(() => checkPlanNameFree("über PLAN", PLANS, 3)).not.toThrow();
-    const error = errorOf(() => checkPlanNameFree("ÜBER plan", PLANS, 1));
-    expect([error.code, error.details]).toEqual(["name-taken", { name: "Über plan" }]);
+    expectHacopaError(() => checkPlanNameFree("ÜBER plan", PLANS, 1), {
+      code: "name-taken",
+      details: { name: "Über plan" },
+    });
   });
 
   test("addresses a plan ignoring case, and a missing one is not-found with the names", () => {
     expect(addressedPlan(PLANS, "launch").id).toBe(1);
-    const error = errorOf(() => addressedPlan(PLANS, "Gone"));
-    expect([error.code, error.details]).toEqual([
-      "not-found",
-      { name: "Gone", plans: ["Launch", "Über plan"] },
-    ]);
-    expect(errorOf(() => addressedPlan([], "Gone")).message).toContain("there are no plans");
+    expectHacopaError(() => addressedPlan(PLANS, "Gone"), {
+      code: "not-found",
+      details: { name: "Gone", plans: ["Launch", "Über plan"] },
+    });
+    expectHacopaError(() => addressedPlan([], "Gone"), {
+      code: "not-found",
+      details: { name: "Gone", plans: [] },
+    });
   });
 });
 
@@ -83,25 +79,29 @@ describe("the overlap rule", () => {
   });
 
   test("refuses a ticket or a milestone both included and excluded, naming each once", () => {
-    const error = errorOf(() =>
-      checkPlanOverlap(
-        filters(
-          { tickets: [5, 2, 2, 9], milestones: ["Alpha", "Beta", "alpha"] },
-          { tickets: [2, 5], milestones: ["ALPHA"] },
+    expectHacopaError(
+      () =>
+        checkPlanOverlap(
+          filters(
+            { tickets: [5, 2, 2, 9], milestones: ["Alpha", "Beta", "alpha"] },
+            { tickets: [2, 5], milestones: ["ALPHA"] },
+          ),
         ),
-      ),
+      {
+        code: "validation",
+        details: { rule: "plan-overlap", tickets: [2, 5], milestones: ["Alpha"] },
+      },
     );
-    expect([error.code, error.details]).toEqual([
-      "validation",
-      { rule: "plan-overlap", tickets: [2, 5], milestones: ["Alpha"] },
-    ]);
   });
 
   test("names empty lists when only one kind overlaps", () => {
-    const error = errorOf(() =>
-      checkPlanOverlap(filters({ milestones: ["M"] }, { milestones: ["m"] })),
+    expectHacopaError(
+      () => checkPlanOverlap(filters({ milestones: ["M"] }, { milestones: ["m"] })),
+      {
+        code: "validation",
+        details: { rule: "plan-overlap", tickets: [], milestones: ["M"] },
+      },
     );
-    expect(error.details).toEqual({ rule: "plan-overlap", tickets: [], milestones: ["M"] });
   });
 });
 

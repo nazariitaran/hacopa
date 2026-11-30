@@ -62,8 +62,8 @@ describe("the plan block in a page", () => {
     const wide = await docsOn(loaded, "Roadmap", { width: 160, height: 30 });
     expect(lineWith(wide.frame, "▌ Root")).toContain("▶▌ Upper");
     expect(lineWith(wide.frame, "▌ ● #1 · done")).toContain("▌ ◐ #2 · in-progress");
-    expect(lineWith(wide.frame, "▶▌ Lower")).toBeDefined();
-    expect(lineWith(wide.frame, "Launch")).toBeDefined();
+    lineWith(wide.frame, "▶▌ Lower");
+    lineWith(wide.frame, "Launch");
     expect(wide.frame).not.toContain("cut at right");
     // Untraced: the edges are light.
     expect(lines(wide.frame).slice(2).join("\n")).not.toContain("━");
@@ -73,7 +73,7 @@ describe("the plan block in a page", () => {
     const loaded = await planProject(DIAMOND, [{ name: "Roadmap", body: "::plan name=Launch" }]);
     const { frame } = await docsOn(loaded, "Roadmap", { width: 122, height: 30 });
     expect(lineWith(frame, "▌ ● #1 Root")).toContain("▶▌ ◐ #2 Upper");
-    expect(lineWith(frame, "▌ ▷ #3 Lower")).toBeDefined();
+    lineWith(frame, "▌ ▷ #3 Lower");
     expect(frame).not.toContain("· done");
     expect(frame).not.toContain("cut at right");
   });
@@ -112,7 +112,7 @@ describe("the plan block in a page", () => {
     let shown = docs.setup.captureCharFrame();
     for (let i = 0; i < 80 && !shown.includes("Lower"); i++) shown = await docs.arrow("down");
     const left = await docs.tab();
-    expect(lineWith(left, "#1 Root")).toBeDefined();
+    lineWith(left, "#1 Root");
 
     await docs.enter();
     const plan = app.getState().project?.plans[0];
@@ -144,7 +144,7 @@ describe("the plan block in a page", () => {
       { name: "Broken", body: "::plan name=Ghost\n\n::plan Launch" },
     ]);
     const { frame, tab, enter } = await docsOn(loaded, "Broken");
-    expect(lineWith(frame, "┌─Broken")).toBeDefined();
+    lineWith(frame, "┌─Broken");
     expect(frame).toContain("▲ 2 problems");
     expect(frame).toContain("line 1:");
     expect(frame).toContain("line 3:");
@@ -161,12 +161,11 @@ describe("the plan block in a page", () => {
     const docs = await docsOn(loaded, "Roadmap");
     expect(docs.frame).toContain("#1 Root");
     await runElsewhere(loaded, ["plan", "delete", "Launch"]);
-    const frame = await docs.refresh();
+    await docs.refresh();
     const after = await until(docs.setup, () =>
       docs.setup.captureCharFrame().includes('plan "Launch" does not exist'),
     );
     expect(after).not.toContain("#1 Root");
-    expect(frame).toBeDefined();
   });
 });
 

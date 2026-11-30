@@ -5,7 +5,7 @@ import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
 import { Tree, type TreeNode } from "../../../src/tui/widgets/tree.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { charAt, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { charAt, columnOf, cursorLine, inKit, lines, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -92,7 +92,7 @@ describe("the cursor", () => {
     await step(setup, () => setup.mockInput.pressKey("END"));
     await step(setup, () => setup.mockInput.pressArrow("up"));
     expect(seen).toEqual(["item 01", "item 01", "item 29"]);
-    expect(lineWith(setup.captureCharFrame(), "item 00")).toStartWith("› item 00");
+    expect(cursorLine(setup.captureCharFrame())).toContain("item 00");
   });
 
   test("keeps its place when the row under it is removed", async () => {
@@ -102,7 +102,7 @@ describe("the cursor", () => {
     const frame = await change(setup, () =>
       controls.setItems(ITEMS.filter((item) => item !== "item 03")),
     );
-    expect(lineWith(frame, "item 04")).toStartWith("› item 04");
+    expect(cursorLine(frame)).toContain("item 04");
     expect(rowOf(frame, "item 04")).toBe(3);
     await step(setup, () => setup.mockInput.pressArrow("down"));
     expect(seen.at(-1)).toBe("item 05");

@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "react";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { placeInList, type TicketMove } from "../../../src/tui/state/ticket-moves.ts";
 import { viewTickets } from "../../../src/tui/state/tickets.ts";
-import { BACKLOG_EMPTY } from "../../../src/tui/tickets/backlog-view.tsx";
 import { generator } from "../../fixtures/tickets.ts";
+import { cursorLine, unmark } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, stampDatabase } from "../state/helpers.ts";
 import { lines, lineWith } from "../widgets/helpers.tsx";
@@ -51,11 +52,6 @@ function listedIds(frame: string, ids: readonly number[]): number[] {
   });
 }
 
-/** The row the cursor is on. */
-function cursorRow(frame: string): string {
-  return lineWith(frame, "›");
-}
-
 function backlogOrder(app: AppStore): number[] {
   return viewTickets("backlog", app.getState().project?.tickets ?? []).map((each) => each.id);
 }
@@ -95,15 +91,16 @@ describe("the backlog view", () => {
     const { ids, setup } = await backlogPage(tickets);
     const frame = setup.captureCharFrame();
     expect(listedIds(frame, ids)).toEqual([ids[0] ?? -1, ids[2] ?? -1]);
-    expect(lineWith(frame, "Ticket 1")).toMatch(
-      new RegExp(`› +${ids[0]} Ticket 1 +perf, tui +ada$`),
+    expect(cursorLine(frame)).toContain("Ticket 1");
+    expect(unmark(lineWith(frame, "Ticket 1"))).toMatch(
+      new RegExp(`^\\s+${ids[0]} Ticket 1 +perf, tui +ada$`),
     );
     expect(lineWith(frame, "Title")).toMatch(/# Title +Tags +Assignee/);
   });
 
   test("an empty backlog says so", async () => {
     const { setup } = await backlogPage(spread(2, ["To do"]));
-    expect(setup.captureCharFrame()).toContain(BACKLOG_EMPTY);
+    expect(setup.captureCharFrame()).toContain("No tickets in the backlog");
   });
 
   test("move a ticket down twice: the list's order equals the CLI's, the cursor on the ticket", async () => {
@@ -118,7 +115,7 @@ describe("the backlog view", () => {
     expect(await cliBacklog(loaded)).toEqual(expected);
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
     expect(selectedId(app)).toBe(first);
-    expect(cursorRow(frame)).toContain("Ticket 1");
+    expect(cursorLine(frame)).toContain("Ticket 1");
   });
 
   test("20 random moves, each one service call, with the CLI's order after each", async () => {
@@ -171,15 +168,16 @@ describe("the backlog view", () => {
     const { app, ids, press, setup } = loaded;
     const path = loaded.fixture.databasePath;
     const hash = databaseHash(path);
-    const before = app.getState().project;
+    const before = rankOrder(app);
     await press("ARROW_UP", { shift: true });
     await press("HOME", { shift: true });
     await press("END");
     await press("ARROW_DOWN", { shift: true });
     await press("END", { shift: true });
-    await step(setup, () => Bun.sleep(5));
+    // A refresh queues behind any write the keys started, so one would have landed by now.
+    await step(setup, () => app.actions.refresh());
     expect(databaseHash(path)).toBe(hash);
-    expect(app.getState().project).toBe(before);
+    expect(rankOrder(app)).toEqual(before);
     expect(selectedId(app)).toBe(ids[6] ?? -1);
   });
 
@@ -200,10 +198,10 @@ describe("the backlog view", () => {
     const { app, ids, setup, move } = loaded;
     // Ticket 2 is in To do: the cursor is on the next backlog ticket in rank order, Ticket 3.
     const shown = await step(setup, () => app.actions.selectTicket(ids[1] ?? -1));
-    expect(cursorRow(shown)).toContain("Ticket 3");
+    expect(cursorLine(shown)).toContain("Ticket 3");
     const frame = await move("down");
     expect(selectedId(app)).toBe(ids[2] ?? -1);
-    expect(cursorRow(frame)).toContain("Ticket 3");
+    expect(cursorLine(frame)).toContain("Ticket 3");
     expect(await cliBacklog(loaded)).toEqual([0, 3, 2, 5, 6].map((at) => ids[at] ?? -1));
   });
 
@@ -219,7 +217,7 @@ describe("the backlog view", () => {
     expect(listedIds(frame, ids)).toEqual(expected);
     expect(await cliBacklog(loaded)).toEqual(expected);
     expect(selectedId(app)).toBe(chosen);
-    expect(cursorRow(frame)).toContain("Ticket 3");
+    expect(cursorLine(frame)).toContain("Ticket 3");
 
     const after = await loaded.move("bottom");
     const moved = [6, 0, 3, 5, 2].map((at) => ids[at] ?? -1);
@@ -295,8 +293,8 @@ describe("the backlog view", () => {
     expect(backlogOrder(app)).toEqual([0, 2, 3, 5, 6].map((at) => ids[at] ?? -1));
 
     await step(setup, () => app.actions.clearNotice());
-    const result = await app.actions.moveTicket(ids[0] ?? -1, "top", (tickets) =>
-      viewTickets("backlog", tickets),
+    const result = await act(() =>
+      app.actions.moveTicket(ids[0] ?? -1, "top", (tickets) => viewTickets("backlog", tickets)),
     );
     expect(result?.id).toBe(ids[0] ?? -1);
     expect(app.getState().notice).toBeNull();

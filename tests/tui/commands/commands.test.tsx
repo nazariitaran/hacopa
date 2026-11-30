@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import type { CliRenderer } from "@opentui/core";
 import { useBindings } from "@opentui/keymap/react";
 import { useState } from "react";
+import { createLogger } from "../../../src/log/logger.ts";
 import { repaintAll } from "../../../src/tui/commands/app-commands.ts";
 import { footerHints } from "../../../src/tui/commands/footer.tsx";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
+import { createAppStore } from "../../../src/tui/state/app-state.ts";
+import { freshHome } from "../../workspace.ts";
 import { mountPerTest, step } from "../render.ts";
 import { footerOf, mountApp } from "./harness.tsx";
 
@@ -133,6 +138,13 @@ describe("repaintAll", () => {
 });
 
 describe("the footer", () => {
+  test("shows the global commands, the most used first", async () => {
+    const { setup } = await mountApp(mount, { renderer: { width: 80 } });
+    expect(footerOf(await step(setup))).toBe(
+      "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
+    );
+  });
+
   for (const kitty of [false, true]) {
     for (const platform of ["macos", "linux"] as const) {
       test(`shows ctrl+r for refresh on ${platform} ${kitty ? "with" : "without"} the Kitty keyboard protocol`, async () => {
@@ -140,9 +152,10 @@ describe("the footer", () => {
           host: { platform, super: kitty ? "supported" : "unknown" },
           renderer: { kittyKeyboard: kitty, width: 80 },
         });
-        expect(footerOf(await step(setup))).toBe(
-          "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
-        );
+        const footer = footerOf(await step(setup));
+        expect(footer).toContain("ctrl+r Refresh");
+        expect(footer).toContain("ctrl+k Commands");
+        expect(footer).not.toContain("cmd+");
       });
     }
   }
@@ -194,9 +207,7 @@ describe("the footer", () => {
       renderer: { width: 80 },
       children: <RankedLayers />,
     });
-    expect(footerOf(await step(setup))).toBe(
-      "b Higher  a Lower  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
-    );
+    expect(footerOf(await step(setup))).toStartWith("b Higher  a Lower  ");
   });
 });
 
@@ -222,7 +233,8 @@ describe("rebinding in settings.json", () => {
       setup.mockInput.pressCtrlC();
     });
     expect(ran).toEqual([]);
-    expect(footerOf(frame)).toBe("? Help  ctrl+k Commands  x Quit");
+    expect(footerOf(frame)).toContain("x Quit");
+    expect(footerOf(frame)).not.toContain("q Quit");
     await step(setup, () => setup.mockInput.pressKey("x"));
     expect(ran).toEqual(["quit"]);
     expect(logLines()).toEqual([]);
@@ -290,6 +302,21 @@ describe("rebinding in settings.json", () => {
     ]);
     for (const line of lines) expect(line).not.toHaveProperty("command");
     expect(JSON.stringify(lines)).not.toContain("secret");
+  });
+
+  test("a key-binding problem does not overwrite an existing project notice", async () => {
+    const home = freshHome();
+    const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
+    const existing = createAppStore({ log, env: { HACOPA_HOME: home } });
+    existing.actions.showNotice("project notice stays", "error");
+    const { app, logLines } = await mountApp(mount, {
+      app: existing,
+      settings: { keyBindings: { "app.quit": ["ctrl+r"] } },
+    });
+    expect(app.getState().notice).toBe("project notice stays");
+    expect(logLines()).toMatchObject([
+      { level: "warn", event: "tui.key-binding-clash", command: "app.quit", other: "app.refresh" },
+    ]);
   });
 
   test("a settings file that does not read leaves the default keys and adds no line of its own", async () => {

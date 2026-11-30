@@ -3,9 +3,10 @@ import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
-import { mountPerTest } from "../render.ts";
+import { until } from "../frame.ts";
+import { mountPerTest, step } from "../render.ts";
 import { closeHandles, loadedApp } from "../state/helpers.ts";
-import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
+import { cliJson, runElsewhere } from "../tickets/helpers.tsx";
 import { mountDocs, pageNamed } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -88,7 +89,7 @@ describe("ticket blocks in the Docs reader", () => {
     const docs = await mountDocs(mount, loaded, { width: 110, height: 30 });
     for (const [name, , cliArgs] of cases) {
       const page = pageNamed(app, name);
-      app.actions.selectDoc({ kind: "page", id: page.id });
+      await step(docs.setup, () => app.actions.selectDoc({ kind: "page", id: page.id }));
       await until(docs.setup, () => app.getState().project?.bodies.has(page.id) === true);
       const frame = await until(docs.setup, () => docs.setup.captureCharFrame().includes(name));
       const cli = (await cliJson(loaded, cliArgs)) as TicketRecord[];
@@ -159,6 +160,9 @@ describe("ticket blocks in the Docs reader", () => {
     expect(rowOrder(back)).toEqual(["Alpha", "Beta"]);
     const byTitle = await docs.press("o");
     expect(rowOrder(byTitle)).toEqual(["Alpha", "Beta"]);
+    // Reversing title sort puts Gamma before Epsilon (unlike id sort's Epsilon, Delta), proving o switched columns.
+    const byTitleDesc = await docs.press("O", { shift: true });
+    expect(rowOrder(byTitleDesc)).toEqual(["Gamma", "Epsilon"]);
   });
 
   test("enter on a row opens the ticket detail and escape returns to the same scroll and stop", async () => {
@@ -225,7 +229,7 @@ describe("ticket blocks in the Docs reader", () => {
     const docs = await mountDocs(mount, loaded, { width: 110, height: 30 });
     const show = async (name: string) => {
       const page = pageNamed(app, name);
-      app.actions.selectDoc({ kind: "page", id: page.id });
+      await step(docs.setup, () => app.actions.selectDoc({ kind: "page", id: page.id }));
       await until(docs.setup, () => app.getState().project?.bodies.has(page.id) === true);
       return until(docs.setup, () => docs.setup.captureCharFrame().includes(name));
     };

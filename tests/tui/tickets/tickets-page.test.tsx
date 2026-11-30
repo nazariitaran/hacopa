@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { TicketRecord } from "../../../src/core/ticket.ts";
 import type { RunContext } from "../../../src/tui/commands/registry.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
-import { type TicketView, viewTickets } from "../../../src/tui/state/tickets.ts";
+import {
+  cursorTicket,
+  rankPositions,
+  type TicketView,
+  viewTickets,
+} from "../../../src/tui/state/tickets.ts";
+import { useColours } from "../../../src/tui/theme.tsx";
 import { TICKETS_COMMANDS } from "../../../src/tui/tickets/commands.ts";
 import { useShownTicket } from "../../../src/tui/tickets/shown.ts";
 import {
@@ -10,12 +17,14 @@ import {
   type TicketViewDefinitions,
 } from "../../../src/tui/tickets/tickets-page.tsx";
 import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
-import { ViewPlaceholder } from "../../../src/tui/tickets/view-placeholder.tsx";
 import { Button } from "../../../src/tui/widgets/button.tsx";
+import { List } from "../../../src/tui/widgets/list.tsx";
+import { Line } from "../../../src/tui/widgets/text.tsx";
 import { mountApp } from "../commands/harness.tsx";
+import { cursorLine, cursorRow } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
-import { lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { lines, lineWith } from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   cliRankOrder,
@@ -34,11 +43,6 @@ afterEach(closeHandles);
 /** Six tickets: Backlog, To do, In progress, Done, Done, then Backlog again. */
 const MIXED = spread(6, ["Backlog", ...BOARD_STATUSES, "Done"]);
 
-/** The row of the view's list that the cursor is on. */
-function cursorRow(frame: string): string {
-  return lineWith(frame, "› #");
-}
-
 /** The view's line: its name, its count and the selected ticket. */
 function viewLine(frame: string): string {
   return lineWith(frame, " tickets; selected: ");
@@ -50,10 +54,40 @@ function runOpen(app: ReturnType<typeof createAppStore>): unknown {
   return open?.run({ app: () => app } as unknown as RunContext);
 }
 
+/** A test-only stub view drawing its tickets as a plain list with name, count and selection. */
+function StubView(
+  props: TicketViewProps & { readonly name: string; readonly list: readonly TicketRecord[] },
+) {
+  const { name, list, tickets, selected, onSelect } = props;
+  const colours = useColours();
+  const cursor = cursorTicket(list, tickets, selected);
+  useShownTicket(() => cursor ?? null);
+  const at = selected === null ? undefined : rankPositions(tickets).get(selected);
+  const chosen = at === undefined ? undefined : tickets[at];
+  const summary = chosen === undefined ? "None" : `#${chosen.id} ${chosen.title}`;
+  const count = list.length === 1 ? "1 ticket" : `${list.length} tickets`;
+  return (
+    <box flexDirection="column" flexGrow={1} flexBasis={0}>
+      <Line fg={colours.mutedText}>{`${name}: ${count}; selected: ${summary}`}</Line>
+      <List
+        items={list}
+        itemKey={(ticket) => ticket.id}
+        label={(ticket) => `#${ticket.id} ${ticket.title} (${ticket.status})`}
+        cursor={cursor}
+        onCursorChange={(key) => onSelect(Number(key))}
+        empty="No tickets"
+        focused={props.focused}
+        onFocusRequest={props.onFocusRequest}
+        active={props.active}
+      />
+    </box>
+  );
+}
+
 /** Every ticket, the last in rank order first: its cursor is not on the first of `viewTickets`. */
 function ReversedView(props: TicketViewProps) {
   const list = [...viewTickets("table", props.tickets)].reverse();
-  return <ViewPlaceholder {...props} name="Reversed" list={list} />;
+  return <StubView {...props} name="Reversed" list={list} />;
 }
 
 /** A view with tickets but no cursor on any, as a board with an empty column focused. */
@@ -92,7 +126,7 @@ const TEST_SCREENS: ScreenSet = {
 
 function placeholder(view: TicketView, name: string) {
   return (props: TicketViewProps) => (
-    <ViewPlaceholder {...props} name={name} list={viewTickets(view, props.tickets)} />
+    <StubView {...props} name={name} list={viewTickets(view, props.tickets)} />
   );
 }
 
@@ -179,7 +213,7 @@ describe("the Tickets page", () => {
     await click("Table");
     const frame = await arrow("down");
     expect(selectedId(app)).toBe(ids[1] ?? -1);
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
+    expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2`);
     await arrow("right");
     expect(viewOf(app)).toBe("table");
   });
@@ -213,17 +247,17 @@ describe("the selection", () => {
     const frame = await arrow("down");
     const chosen = ids[2];
     expect(selectedId(app)).toBe(chosen ?? -1);
-    expect(cursorRow(frame)).toContain(`#${chosen} Ticket 3 (In progress)`);
+    expect(cursorLine(frame)).toContain(`#${chosen} Ticket 3 (In progress)`);
 
     // The backlog does not hold it: its cursor is on the next backlog ticket, the selection stays.
     const backlog = await press("3");
-    expect(cursorRow(backlog)).toContain(`#${ids[5]} Ticket 6 (Backlog)`);
+    expect(cursorLine(backlog)).toContain(`#${ids[5]} Ticket 6 (Backlog)`);
     expect(viewLine(backlog)).toContain(`selected: #${chosen} Ticket 3`);
-    expect(cursorRow(await press("1"))).toContain(`#${chosen} Ticket 3`);
+    expect(cursorLine(await press("1"))).toContain(`#${chosen} Ticket 3`);
 
     const back = await press("2");
     expect(selectedId(app)).toBe(chosen ?? -1);
-    expect(cursorRow(back)).toContain(`#${chosen} Ticket 3 (In progress)`);
+    expect(cursorLine(back)).toContain(`#${chosen} Ticket 3 (In progress)`);
   });
 
   test("a view that does not hold the selection changes it only when the user moves", async () => {
@@ -231,11 +265,11 @@ describe("the selection", () => {
     const { app, ids } = loaded;
     const { arrow, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     const shown = await step(setup, () => app.actions.selectTicket(ids[4] ?? -1));
-    expect(cursorRow(shown)).toContain(`#${ids[5]} Ticket 6 (Backlog)`);
+    expect(cursorLine(shown)).toContain(`#${ids[5]} Ticket 6 (Backlog)`);
     expect(selectedId(app)).toBe(ids[4] ?? -1);
     const frame = await arrow("up");
     expect(selectedId(app)).toBe(ids[0] ?? -1);
-    expect(cursorRow(frame)).toContain(`#${ids[0]} Ticket 1 (Backlog)`);
+    expect(cursorLine(frame)).toContain(`#${ids[0]} Ticket 1 (Backlog)`);
   });
 
   test("survives another page: Docs and back keep the view and the selection", async () => {
@@ -252,7 +286,7 @@ describe("the selection", () => {
     const frame = await click("Tickets");
     expect(viewOf(app)).toBe("table");
     expect(selectedId(app)).toBe(ids[1] ?? -1);
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
+    expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2`);
   });
 
   test("another process deletes the selected ticket: after a refresh the next one in order is selected", async () => {
@@ -269,7 +303,7 @@ describe("the selection", () => {
 
     const frame = await refresh();
     expect(selectedId(app)).toBe(third ?? -1);
-    expect(cursorRow(frame)).toContain(`#${third} Ticket 3`);
+    expect(cursorLine(frame)).toContain(`#${third} Ticket 3`);
     expect(frame).not.toContain(`#${second} Ticket 2`);
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
   });
@@ -283,7 +317,7 @@ describe("the selection", () => {
     await runElsewhere(loaded, ["ticket", "delete", String(ids[2])]);
     const frame = await refresh();
     expect(selectedId(app)).toBe(ids[1] ?? -1);
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
+    expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2`);
   });
 
   test("a view whose list holds no ticket at or after the selection puts its cursor on its last", async () => {
@@ -292,7 +326,7 @@ describe("the selection", () => {
     const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
     const frame = await press("1");
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
+    expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
     expect(selectedId(app)).toBe(ids[2] ?? -1);
   });
 
@@ -322,9 +356,9 @@ describe("the selection", () => {
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
     expect(rankOrder(app)[0]).toBe(ids[1] ?? -1);
     expect(selectedId(app)).toBe(ids[1] ?? -1);
-    expect(cursorRow(frame)).toContain(`#${ids[1]} Ticket 2`);
+    expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2`);
     // The first row of the list, under the view's line.
-    expect(lines(frame)[rowOf(frame, "› #") - 1]).toBe(viewLine(frame));
+    expect(lines(frame)[cursorRow(frame) - 1]).toBe(viewLine(frame));
   });
 });
 

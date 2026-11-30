@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { DARK } from "../../../src/core/themes/dark.ts";
 import { Button } from "../../../src/tui/widgets/button.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, inKit, lineWith, rowOf } from "./helpers.tsx";
+import { cellColours, columnOf, inKit, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -31,6 +32,18 @@ describe("a button", () => {
   test("draws its label between brackets", async () => {
     const { setup } = await mountButton();
     expect(lineWith(setup.captureCharFrame(), "Save")).toBe("[ Save ]");
+  });
+
+  test("is drawn on the selection colour with focus, and on the surface without", async () => {
+    for (const [focused, background] of [
+      [true, DARK.colours.selection],
+      [false, DARK.colours.surface],
+    ] as const) {
+      const { setup } = await mountButton(focused);
+      const row = rowOf(setup.captureCharFrame(), "Save");
+      const cells = cellColours(setup.captureSpans(), row).slice(0, "[ Save ]".length);
+      expect(cells.map((cell) => cell.bg)).toEqual(Array(cells.length).fill(background));
+    }
   });
 
   test("enter and space press it", async () => {

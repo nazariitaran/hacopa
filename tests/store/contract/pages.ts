@@ -47,15 +47,9 @@ export function pageContract(factory: StoreFactory): void {
             updated: iso(NOW),
             etag: page.etag,
           });
-          expect(Object.keys(page)).toEqual([
-            "id",
-            "name",
-            "folder",
-            "body",
-            "created",
-            "updated",
-            "etag",
-          ]);
+          expect(new Set(Object.keys(page))).toEqual(
+            new Set(["id", "name", "folder", "body", "created", "updated", "etag"]),
+          );
           expect(isEtag(page.etag)).toBe(true);
         });
       });
@@ -253,14 +247,9 @@ export function pageContract(factory: StoreFactory): void {
           const [first] = await store.listPages();
           const { body: _, ...summary } = await store.getPage("Install");
           expect(first).toEqual(summary);
-          expect(Object.keys(first ?? {})).toEqual([
-            "id",
-            "name",
-            "folder",
-            "created",
-            "updated",
-            "etag",
-          ]);
+          expect(new Set(Object.keys(first ?? {}))).toEqual(
+            new Set(["id", "name", "folder", "created", "updated", "etag"]),
+          );
         });
       });
 

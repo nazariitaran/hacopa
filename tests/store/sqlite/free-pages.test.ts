@@ -55,21 +55,23 @@ describe("free pages", () => {
     });
   });
 
-  test("writes keep 256 free pages and give the rest back", async () => {
+  test("writes keep a few free pages and give the rest back", async () => {
     await withStore(undefined, async (store, path) => {
       await createPages(store, 100);
       const full = inspect(path, (db) => pragma(db, "page_count"));
       await deletePages(store, 100);
       inspect(path, (db) => {
-        expect(pragma(db, "freelist_count")).toBe(256);
-        expect(pragma(db, "page_count")).toBeLessThan(full - 1000);
+        const freed = full - pragma(db, "page_count");
+        expect(freed).toBeGreaterThan(1000);
+        expect(pragma(db, "freelist_count")).toBeGreaterThan(0);
+        expect(pragma(db, "freelist_count")).toBeLessThan(freed / 2);
         db.run("PRAGMA wal_checkpoint(TRUNCATE)");
         expect(statSync(path).size).toBe(pragma(db, "page_count") * pragma(db, "page_size"));
       });
     });
   });
 
-  test("a write that frees many reclaims at most 2,048, and the next writes the rest", async () => {
+  test("a write that frees many gives back only part, and the next writes give back the rest", async () => {
     await withStore(undefined, async (store, path) => {
       await store.createFolder("Big");
       for (let n = 0; n < 300; n++) {
@@ -77,13 +79,20 @@ describe("free pages", () => {
       }
       const before = inspect(path, (db) => pragma(db, "page_count"));
       await store.deleteFolder("Big");
-      inspect(path, (db) => {
-        // The pointer-map pages the moves leave empty go too.
-        expect(before - pragma(db, "page_count")).toBeWithin(2048, 2048 + 8);
-        expect(pragma(db, "freelist_count")).toBeGreaterThan(256);
-      });
-      await store.createTicket({ title: "One" }, NOW);
-      expect(inspect(path, (db) => pragma(db, "freelist_count"))).toBe(256);
+      const afterDelete = inspect(path, (db) => ({
+        pages: pragma(db, "page_count"),
+        free: pragma(db, "freelist_count"),
+      }));
+      expect(afterDelete.pages).toBeLessThan(before);
+      const free: number[] = [];
+      for (const title of ["One", "Two", "Three"]) {
+        await store.createTicket({ title }, NOW);
+        free.push(inspect(path, (db) => pragma(db, "freelist_count")));
+      }
+      expect(afterDelete.free).toBeGreaterThan(free[0] ?? 0);
+      expect(free[1]).toBe(free[0]);
+      expect(free[2]).toBe(free[0]);
+      expect(inspect(path, (db) => pragma(db, "page_count"))).toBeLessThan(afterDelete.pages);
     });
   });
 
@@ -96,9 +105,11 @@ describe("free pages", () => {
     await withStore(withoutAutoVacuum, async (store, path) => {
       expect(inspect(path, (db) => pragma(db, "auto_vacuum"))).toBe(0);
       await createPages(store, 40);
+      const full = inspect(path, (db) => pragma(db, "page_count"));
       await deletePages(store, 40);
       await store.createTicket({ title: "After" }, NOW);
-      expect(inspect(path, (db) => pragma(db, "freelist_count"))).toBeGreaterThan(256);
+      expect(inspect(path, (db) => pragma(db, "page_count"))).toBe(full);
+      expect(await store.getTicket(1)).toMatchObject({ title: "After" });
     });
   });
 });

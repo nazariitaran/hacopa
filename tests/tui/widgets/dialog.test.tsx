@@ -15,7 +15,16 @@ import { TextField } from "../../../src/tui/widgets/text-field.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, focusedButton, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import {
+  CURSOR,
+  columnOf,
+  focusedButton,
+  hintsOf,
+  inKit,
+  lines,
+  lineWith,
+  rowOf,
+} from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -179,7 +188,7 @@ describe("a choice dialog", () => {
   test("opens with the given option under the cursor, the list focused", async () => {
     const { setup } = await mountChoice();
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, "Backlog")).toContain("│ › Backlog");
+    expect(lineWith(frame, "Backlog")).toContain(`│ ${CURSOR} Backlog`);
     expect(lineWith(frame, "Move ]")).toContain("[ Move ] [ Cancel ] │");
   });
 

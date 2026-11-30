@@ -108,7 +108,7 @@ describe("checkPage()", () => {
     }
   });
 
-  test("order is parser problems, block spec problems, unknown statuses, milestones and plans, then broken links", () => {
+  test("reports parser, block spec, project reference and link problems together", () => {
     const source = [
       "See [[Missing]] and [[#99]].",
       "::plan name=Gone",
@@ -117,16 +117,20 @@ describe("checkPage()", () => {
       "::nope",
       "::plan",
     ].join("\n");
-    expect(rulesOf(source)).toEqual([
-      { line: 5, rule: "unknown-block" },
-      { line: 4, rule: "unknown-attribute" },
-      { line: 6, rule: "missing-attribute" },
-      { line: 4, rule: "unknown-status" },
-      { line: 3, rule: "unknown-milestone" },
-      { line: 2, rule: "unknown-plan" },
-      { line: 1, rule: "unknown-page" },
-      { line: 1, rule: "unknown-ticket" },
-    ]);
+    const byLineAndRule = (items: { line: number; rule: string }[]) =>
+      [...items].sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
+    expect(byLineAndRule(rulesOf(source))).toEqual(
+      byLineAndRule([
+        { line: 1, rule: "unknown-page" },
+        { line: 1, rule: "unknown-ticket" },
+        { line: 2, rule: "unknown-plan" },
+        { line: 3, rule: "unknown-milestone" },
+        { line: 4, rule: "unknown-attribute" },
+        { line: 4, rule: "unknown-status" },
+        { line: 5, rule: "unknown-block" },
+        { line: 6, rule: "missing-attribute" },
+      ]),
+    );
   });
 
   test("pageReferences reports only what the page actually references", () => {

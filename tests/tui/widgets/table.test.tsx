@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { TextAttributes } from "@opentui/core";
 import { useState } from "react";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { type Column, Table, type TableSort } from "../../../src/tui/widgets/table.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { charAt, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { CURSOR, cellOf, charAt, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -85,11 +86,22 @@ describe("a table", () => {
     const header = lines(frame)[0] ?? "";
     expect(header).toMatch(/^ {4}Id Title +Owner +Status/);
     const row = lineWith(frame, "ticket 1 ");
-    expect(row).toStartWith("›    1 ticket 1");
+    expect(row).toStartWith(`${CURSOR}    1 ticket 1`);
     expect(columnOf(row, "ann")).toBe(columnOf(header, "Owner"));
     expect(columnOf(row, "open")).toBe(columnOf(header, "Status"));
     expect(frame).toContain("ticket 9");
     expect(frame).not.toContain("ticket 10");
+  });
+
+  test("draws the header's titles in bold and the rows without", async () => {
+    const { setup } = await mountTable();
+    const boldText = (row: number) =>
+      (setup.captureSpans().lines[row]?.spans ?? [])
+        .filter((span) => (span.attributes & TextAttributes.BOLD) !== 0)
+        .map((span) => span.text.trim())
+        .filter((text) => text !== "");
+    expect(boldText(0)).toEqual(["Id", "Title", "Owner", "Status"]);
+    expect(boldText(rowOf(setup.captureCharFrame(), "ticket 2 "))).toEqual([]);
   });
 
   test("flexible columns share the free width over their least widths; fixed ones keep theirs", async () => {
@@ -147,7 +159,8 @@ describe("a table", () => {
 
   test("a click on a row moves the cursor; a click on a header asks for a sort", async () => {
     const { setup, seen } = await mountTable({ focused: false });
-    await step(setup, () => setup.mockMouse.click(10, 3));
+    const third = cellOf(setup, "ticket 3 ");
+    await step(setup, () => setup.mockMouse.click(third.x, third.y));
     expect(seen.cursor).toBe(3);
     expect(seen.focusRequests).toBe(1);
     const header = lines(setup.captureCharFrame())[0] ?? "";
@@ -192,7 +205,7 @@ describe("a table", () => {
     );
     const frame = setup.captureCharFrame().split("\n");
     expect(frame[1]?.slice(0, 17)).toMatch(/^│ {4}Id Title {2}[▀█▄]│$/);
-    expect(frame[2]?.slice(0, 17)).toMatch(/^│› {4}1 ticke… [▀█▄ ]│$/);
+    expect(frame[2]?.slice(0, 17)).toMatch(new RegExp(`^│${CURSOR} {4}1 ticke… [▀█▄ ]│$`));
     expect(frame[1]?.slice(17).trim()).toBe("");
   });
 
@@ -287,12 +300,15 @@ describe("a table", () => {
     // stays free at the right edge.
     expect(await at(37)).toEqual([
       "   Id Name       Note          Bytes",
-      "›   1 a long fi… a long note  123456",
+      `${CURSOR}   1 a long fi… a long note  123456`,
     ]);
     // 5 cells short: Name and Note each give up half of their cells above 4.
-    expect(await at(28)).toEqual(["   Id Name    Note    Bytes", "›   1 a long… a lon… 123456"]);
-    expect(await at(23)).toEqual(["   Id Name Note  Bytes", "›   1 a l… a l… 123456"]);
-    expect(await at(21)).toEqual(["   Id Name Note  Byt", "›   1 a l… a l… 1234"]);
+    expect(await at(28)).toEqual([
+      "   Id Name    Note    Bytes",
+      `${CURSOR}   1 a long… a lon… 123456`,
+    ]);
+    expect(await at(23)).toEqual(["   Id Name Note  Bytes", `${CURSOR}   1 a l… a l… 123456`]);
+    expect(await at(21)).toEqual(["   Id Name Note  Byt", `${CURSOR}   1 a l… a l… 1234`]);
   });
 
   test("with no rows, it shows the header and the empty text under the first column", async () => {

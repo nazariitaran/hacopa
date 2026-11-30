@@ -1,16 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { docsProject, mountDocs } from "../docs/helpers.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, screenKinds } from "../state/helpers.ts";
 import { mountTickets, spread, ticketsProject, until } from "../tickets/helpers.tsx";
 import { focusedButton } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
-
-function kinds(loaded: LoadedApp): string[] {
-  return loaded.app.getState().screens.map((screen) => screen.kind);
-}
 
 /** A new ticket's form, its title typed when `title` is given, focus on the Status select. */
 async function newTicketForm(title?: string) {
@@ -31,16 +27,16 @@ describe("quit with unsaved work", () => {
     const form = await newTicketForm("Draft");
     await form.press("q");
     expect(form.ran).toEqual([]);
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
   });
 
   test("q in the discard dialog does nothing", async () => {
     const form = await newTicketForm("Draft");
     await form.pressEscape();
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form", "dialog"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form", "dialog"]);
     await form.press("q");
     expect(form.ran).toEqual([]);
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form", "dialog"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form", "dialog"]);
   });
 
   test("ctrl+c on a changed form asks, Keep editing focused; a second ctrl+c quits", async () => {
@@ -58,7 +54,7 @@ describe("quit with unsaved work", () => {
     await form.ctrlC();
     await form.enter();
     expect(form.ran).toEqual([]);
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
   });
 
   test("ctrl+c on an unchanged form quits at once", async () => {
@@ -88,15 +84,16 @@ describe("quit with unsaved work", () => {
     await docs.press("e");
     await until(
       setup,
-      () => kinds(loaded).at(-1) === "doc-editor" && setup.renderer.currentFocusedEditor !== null,
+      () =>
+        screenKinds(loaded).at(-1) === "doc-editor" && setup.renderer.currentFocusedEditor !== null,
     );
     await step(setup, () => setup.mockInput.typeText("x"));
     await docs.pressEscape();
-    expect(kinds(loaded)).toEqual(["docs", "doc-editor", "dialog"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc-editor", "dialog"]);
     expect(focusedButton(setup)).toBe("[ Keep editing ]");
     await docs.press("q");
     expect(docs.ran).toEqual([]);
-    expect(kinds(loaded)).toEqual(["docs", "doc-editor", "dialog"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc-editor", "dialog"]);
     const frame = await step(setup, () => setup.mockInput.pressCtrlC());
     expect(frame).toContain("Quit hacopa?");
     expect(docs.ran).toEqual([]);
@@ -111,7 +108,7 @@ describe("quit with unsaved work", () => {
     const { setup } = mounted;
     await step(setup, () => loaded.app.actions.showPage("milestones"));
     await mounted.press("n");
-    expect(kinds(loaded)).toEqual(["milestones", "dialog"]);
+    expect(screenKinds(loaded)).toEqual(["milestones", "dialog"]);
     await step(setup, () => setup.mockInput.typeText(typed));
     // Past the date and the description, onto the buttons.
     await step(setup, () => setup.mockInput.pressTab());
@@ -127,13 +124,13 @@ describe("quit with unsaved work", () => {
   test("a page key in a form does nothing; with unsaved work elsewhere it asks first", async () => {
     const form = await newTicketForm("Draft");
     await form.press("T", { shift: true });
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form"]);
     const { setup, app } = { setup: form.setup, app: form.loaded.app };
     await step(setup, () => app.actions.pushScreen("help"));
     const frame = await form.press("M", { shift: true });
     expect(frame).toContain("Leave the changes?");
     expect(focusedButton(setup)).toBe("[ Keep editing ]");
     await form.enter();
-    expect(kinds(form.loaded)).toEqual(["tickets", "ticket-form", "help"]);
+    expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form", "help"]);
   });
 });

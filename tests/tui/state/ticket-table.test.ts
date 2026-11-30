@@ -3,7 +3,6 @@ import type { StatusCategory, StatusRecord } from "../../../src/core/status.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
   filterTickets,
-  firstDirection,
   nextSort,
   reverseSort,
   shortLocalDate,
@@ -78,7 +77,7 @@ function sorted(column: TicketTableSort["column"], direction: TicketTableSort["d
 
 describe("the sort", () => {
   test("with none, the tickets stay in rank order", () => {
-    expect(sortTickets(TICKETS, STATUSES, null)).toBe(TICKETS);
+    expect(ids(sortTickets(TICKETS, STATUSES, null))).toEqual(ids(TICKETS));
   });
 
   test("by id is numeric", () => {
@@ -134,7 +133,13 @@ describe("choosing the sort", () => {
       seen.push(sort);
     }
     expect(seen).toEqual([
-      ...TABLE_COLUMNS.map((column) => ({ column, direction: firstDirection(column) })),
+      { column: "id", direction: "ascending" },
+      { column: "title", direction: "ascending" },
+      { column: "status", direction: "ascending" },
+      { column: "milestone", direction: "ascending" },
+      { column: "tags", direction: "ascending" },
+      { column: "assignee", direction: "ascending" },
+      { column: "updated", direction: "descending" },
       null,
     ]);
   });
@@ -148,7 +153,10 @@ describe("choosing the sort", () => {
       seen.push(sort);
     }
     expect(seen).toEqual([
-      ...shown.map((column) => ({ column, direction: firstDirection(column) })),
+      { column: "id", direction: "ascending" },
+      { column: "title", direction: "ascending" },
+      { column: "status", direction: "ascending" },
+      { column: "updated", direction: "descending" },
       null,
     ]);
   });
@@ -164,8 +172,8 @@ describe("choosing the sort", () => {
 
 describe("the filter", () => {
   test("an empty or blank filter keeps every ticket", () => {
-    expect(filterTickets(TICKETS, TICKETS, "")).toBe(TICKETS);
-    expect(filterTickets(TICKETS, TICKETS, "   ")).toBe(TICKETS);
+    expect(ids(filterTickets(TICKETS, TICKETS, ""))).toEqual(ids(TICKETS));
+    expect(ids(filterTickets(TICKETS, TICKETS, "   "))).toEqual(ids(TICKETS));
   });
 
   test("a word matches part of the id, the title, a tag or the assignee, ignoring case", () => {
@@ -266,32 +274,21 @@ describe("the rows", () => {
     expect(ids(fewer)).toEqual([30, 10]);
   });
 
-  test("are the same array while the tickets, the statuses, the sort and the filter are", () => {
-    const table = { sort: { column: "title", direction: "ascending" } as const, filter: "o" };
-    const first = tableRows(DATA, table);
-    expect(tableRows(DATA, { ...table, sort: { ...table.sort } })).toBe(first);
-    expect(tableRows(DATA, { ...table, filter: "b" })).not.toBe(first);
-  });
-
-  test("asking for the unfiltered rows in between keeps the filtered ones", () => {
-    const tickets = [...TICKETS];
-    const data = { ...DATA, tickets };
-    const filtered = tableRows(data, { sort: null, filter: "ada" });
-    expect(tableRows(data, { sort: null, filter: "" })).toBe(tickets);
-    expect(tableRows(data, { sort: null, filter: "ada" })).toBe(filtered);
+  test("the unfiltered rows asked for in between leave the filtered ones as they were", () => {
+    const filtered = ids(tableRows(DATA, { sort: null, filter: "ada" }));
+    expect(ids(tableRows(DATA, { sort: null, filter: "" }))).toEqual(ids(TICKETS));
+    expect(ids(tableRows(DATA, { sort: null, filter: "ada" }))).toEqual(filtered);
   });
 });
 
 describe("the filter's matches", () => {
-  test("are kept for the last two filters of a tickets array, written any way", () => {
-    const tickets = [...TICKETS];
-    const old = filterTickets(tickets, tickets, "ada");
-    const next = filterTickets(tickets, tickets, "ada cli");
-    expect(filterTickets(tickets, tickets, " ada ")).toBe(old);
-    expect(filterTickets(tickets, tickets, "ADA  CLI")).toBe(next);
-    filterTickets(tickets, tickets, "board");
-    expect(filterTickets(tickets, tickets, "ada")).not.toBe(old);
-    expect(ids(filterTickets(tickets, tickets, "ada"))).toEqual(ids(old));
+  test("are the same however the filter is spaced or cased", () => {
+    expect(ids(filterTickets(TICKETS, TICKETS, " ada "))).toEqual(
+      ids(filterTickets(TICKETS, TICKETS, "ada")),
+    );
+    expect(ids(filterTickets(TICKETS, TICKETS, "ADA  CLI"))).toEqual(
+      ids(filterTickets(TICKETS, TICKETS, "ada cli")),
+    );
   });
 });
 

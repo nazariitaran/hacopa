@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { matchQuote } from "../../../src/core/markdown/anchors.ts";
+import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
 import { openProject, type ProjectHandle } from "../../../src/service/projects.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
@@ -49,6 +51,23 @@ export async function loadedApp(
   if (!(await app.actions.load(handle))) throw new Error("the fixture project did not load");
   const logText = () => (existsSync(log.file()) ? readFileSync(log.file(), "utf8") : "");
   return { app, handle, fixture, log, logText };
+}
+
+/** The kind of the screen on top of the stack. */
+export function topKind(loaded: { app: AppStore }): string | undefined {
+  return loaded.app.getState().screens.at(-1)?.kind;
+}
+
+/** The kinds of the screens on the stack, the top last. */
+export function screenKinds(loaded: { app: AppStore }): string[] {
+  return loaded.app.getState().screens.map((screen) => screen.kind);
+}
+
+/** The anchor of the one place `quote` matches in the page `body`, as a new thread takes it. */
+export function anchorFor(body: string, quote: string) {
+  const match = matchQuote(segmentsOf(parsePage(body)), quote);
+  if (match.kind !== "matched") throw new Error(`quote not matched: ${quote} (${match.kind})`);
+  return match.occurrence.anchor;
 }
 
 export function logLines(text: string): Record<string, unknown>[] {

@@ -6,6 +6,7 @@ import type { AppKeymap } from "../../../src/tui/commands/keymap.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { screenKinds } from "../state/helpers.ts";
 import {
   DRAFT_THEN_PAGE,
   LIST_THEN_DIALOG,
@@ -80,7 +81,7 @@ describe("a covered screen", () => {
     expect(covered).not.toContain("row 5");
 
     const after = await harness.pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(list(harness).scrollTop).toBe(scrolled);
     expect(after).toBe(before);
   });
@@ -153,7 +154,7 @@ describe("an overlay", () => {
 
     await harness.pressEscape();
     const last = await harness.pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(last).toContain("> row 1");
   });
 });
@@ -175,7 +176,9 @@ describe("the key layers", () => {
       app.actions.pushScreen("docs");
       app.actions.pushScreen("tickets");
     });
-    expect(footerOf(frame)).toStartWith("esc Back  m Mark  ? Help");
+    const footer = footerOf(frame);
+    expect(footer).toStartWith("esc Back  m Mark  ");
+    expect(footer.indexOf("q Quit")).toBeGreaterThan(footer.indexOf("m Mark"));
   });
 
   test("a page that binds escape itself takes it from Back", async () => {
@@ -205,7 +208,7 @@ describe("the key layers", () => {
         registry: harness.registry,
       }),
     );
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("after 20 pushes and pops, every active and registered binding is as at the start, and each key runs once", async () => {
@@ -218,7 +221,7 @@ describe("the key layers", () => {
       if (i % 3 === 0) await harness.pressEscape();
       else await step(setup, () => app.actions.popScreen());
     }
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(activeBindings(keymap)).toBe(before.active);
     expect(registeredBindings(keymap)).toBe(before.registered);
     expect(activeLayers(keymap)).toEqual(["global", "page:list"]);

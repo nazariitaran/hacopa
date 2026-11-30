@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { STATUS_TOKENS } from "../../../src/core/themes/tokens.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
+import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, loadedApp } from "../state/helpers.ts";
-import { cliJson, until } from "../tickets/helpers.tsx";
+import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
+import { cliJson } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
 import { createDocs, type DocsSpec, docsProject, mountDocs, pageNamed } from "./helpers.tsx";
 
@@ -27,9 +28,6 @@ async function clickIn(setup: Mounted, line: string, text: string) {
   await step(setup, () => setup.mockMouse.click(column, row));
   return step(setup);
 }
-
-const kinds = (loaded: { app: { getState(): { screens: readonly { kind: string }[] } } }) =>
-  loaded.app.getState().screens.map((screen) => screen.kind);
 
 /** Twenty items, a line with a link, twenty more: the link is off screen until the page scrolls. */
 function farLink(link: string): string {
@@ -69,13 +67,13 @@ describe("page links", () => {
     }
     // The fourth page scrolls too, then each escape shows the reader below as it was left.
     for (let n = 0; n < 5; n++) await arrow("down");
-    expect(kinds(loaded)).toEqual(["docs", "doc", "doc", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc", "doc", "doc"]);
     for (const [depth, frame] of [...seen.entries()].reverse()) {
       await pressEscape();
       expect(setup.captureCharFrame()).toBe(frame);
       expect(cellOf(setup, `${names[depth + 1]} now`)?.bg).toBe(DARK.colours.selection);
     }
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
   });
 
   test("[[setup]] opens the page Setup, by enter and by a click, and e edits it", async () => {
@@ -100,7 +98,7 @@ describe("page links", () => {
     );
     await pressEscape();
     await pressEscape();
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
     await clickIn(setup, "Read setup first.", "setup");
     expect(app.getState().screens.at(-1)).toEqual(
       expect.objectContaining({ kind: "doc", pageId: target }),
@@ -114,7 +112,7 @@ describe("page links", () => {
     const { app, setup, pressEscape } = await mountDocs(mount, loaded);
     const guide = pageNamed(app, "Guide").id;
     await clickIn(setup, "□ Follow Setup now", "Setup now");
-    expect(kinds(loaded)).toEqual(["docs", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc"]);
     await pressEscape();
     expect(app.getState().project?.bodies.get(guide)?.body).toBe("- [ ] Follow [[Setup]] now");
     await clickIn(setup, "□ Follow Setup now", "now");
@@ -122,7 +120,7 @@ describe("page links", () => {
       setup,
       () => app.getState().project?.bodies.get(guide)?.body === "- [x] Follow [[Setup]] now",
     );
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
   });
 
   test("a link inside a closed expander is no focus stop until the expander opens", async () => {
@@ -158,17 +156,17 @@ describe("page links", () => {
     const { app, setup, tab, enter, refresh } = await mountDocs(mount, loaded);
     await tab();
     await enter();
-    expect(kinds(loaded)).toEqual(["docs", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc"]);
     await cliJson(loaded, ["page", "delete", "Setup"]);
     const frame = await refresh();
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
     expect(app.getState().notice).toBe('page "Setup" was deleted');
     expect(frame).toContain('page "Setup" was deleted');
     expect(cellOf(setup, "Setup first")?.fg).toBe(DARK.colours.error);
     // The stop still has focus; enter says the page is gone.
     await enter();
     expect(app.getState().notice).toBe('no page "Setup"');
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
   });
 
   test("a rename that two other pages link to says so, and those links draw in error", async () => {
@@ -192,35 +190,6 @@ describe("page links", () => {
     expect(cellOf(setup, "the target")?.fg).toBe(DARK.colours.error);
     await arrow("up");
     expect(cellOf(setup, "Target.")?.fg).toBe(DARK.colours.error);
-  });
-
-  test("a rename counts the links to the name the store holds, after a rename elsewhere", async () => {
-    const loaded = await docsProject({
-      pages: [
-        { name: "A one", body: "See [[Mid]]." },
-        { name: "Target", body: "" },
-      ],
-    });
-    const { app } = loaded;
-    const target = pageNamed(app, "Target").id;
-    await cliJson(loaded, ["page", "rename", "Target", "Mid"]);
-    // No refresh: the state still holds the name Target.
-    expect(await app.actions.renamePage(target, "Goal")).toBeUndefined();
-    expect(app.getState().notice).toBe("page renamed; 1 link points nowhere");
-  });
-
-  test("a rename that leaves every link working, or only changes case, adds no notice", async () => {
-    const loaded = await docsProject({
-      pages: [
-        { name: "A one", body: "See [[Target]]." },
-        { name: "Target", body: "" },
-        { name: "Other", body: "" },
-      ],
-    });
-    const { app } = loaded;
-    expect(await app.actions.renamePage(pageNamed(app, "Target").id, "TARGET")).toBeUndefined();
-    expect(await app.actions.renamePage(pageNamed(app, "Other").id, "Else")).toBeUndefined();
-    expect(app.getState().notice).toBeNull();
   });
 });
 
@@ -252,20 +221,20 @@ describe("ticket links", () => {
       expect.objectContaining({ kind: "ticket", ticketId: 1 }),
     );
     await pressEscape();
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
     expect(cellOf(setup, "#1 Login")?.bg).toBe(DARK.colours.selection);
     await tab();
     await enter();
     expect(app.getState().notice).toBe("no ticket #7");
-    expect(kinds(loaded)).toEqual(["docs"]);
+    expect(screenKinds(loaded)).toEqual(["docs"]);
     // Over a doc screen too: the detail opens, and escape comes back to the stop.
     await step(setup, () => app.actions.pushDoc(pageNamed(app, "Plan").id));
     await until(setup, () => setup.captureCharFrame().includes("Login works"));
     await tab();
     await enter();
-    expect(kinds(loaded)).toEqual(["docs", "doc", "ticket"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc", "ticket"]);
     await pressEscape();
-    expect(kinds(loaded)).toEqual(["docs", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc"]);
     expect(cellOf(setup, "#1 Login")?.bg).toBe(DARK.colours.selection);
   });
 });

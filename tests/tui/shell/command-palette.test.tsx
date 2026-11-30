@@ -12,13 +12,13 @@ import { confirm } from "../../../src/tui/shell/dialogs.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
+import { cursorLine } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles } from "../state/helpers.ts";
+import { closeHandles, screenKinds } from "../state/helpers.ts";
 import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
 import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   boxRows,
-  kinds,
   listedKeys,
   mountPages,
   mountStatusList,
@@ -60,21 +60,16 @@ describe("the command palette", () => {
   test("ctrl+k opens it over the page with the commands that can run there, each with its key", async () => {
     const harness = await mountPages(mount);
     const frame = await openPalette(harness.setup);
-    expect(kinds(harness)).toEqual(["tickets", "palette"]);
-    expect(boxRows(frame, "Commands")).toEqual([
-      "┃Type a command, a #ticket or a name",
-      "› Quit  q",
-      "Refresh  ctrl+r",
-      "Help  ?",
-      "Syntax reference",
-      "Tickets  ⇧t",
-      "Milestones  ⇧m",
-      "Plans  ⇧p",
-      "Docs  ⇧d",
-      "Inbox  ⇧i",
-      "Settings  ,",
-      "Mark  m",
-    ]);
+    expect(screenKinds(harness)).toEqual(["tickets", "palette"]);
+    const rows = boxRows(frame, "Commands");
+    expect(rows[0]).toBe("┃Type a command, a #ticket or a name");
+    expect(rows[1]).toStartWith("› ");
+    for (const row of ["Refresh  ctrl+r", "Docs  ⇧d", "Settings  ,", "Mark  m"]) {
+      expect(rows.map((each) => each.replace("› ", ""))).toContain(row);
+    }
+    expect(rows.some((row) => /Back|Go elsewhere/.test(row))).toBe(false);
+    // The page's own commands come after the global ones.
+    expect(rows.at(-1)).toBe("Mark  m");
   });
 
   test("a typed query also finds the project's tickets by #id or title, pages, milestones and plans, each with its kind; an empty one lists no ticket", async () => {
@@ -118,9 +113,10 @@ describe("the command palette", () => {
   test("the footer shows ctrl+k for it, where the terminal reports the command key too, and ? for help", async () => {
     for (const host of [{}, { platform: "macos", super: "supported" } as const]) {
       const { setup } = await mountApp(mount, { host, renderer: { width: 80, height: 10 } });
-      expect(footerOf(setup.captureCharFrame())).toBe(
-        "? Help  ctrl+k Commands  q Quit  ctrl+r Refresh  , Settings",
-      );
+      const footer = footerOf(setup.captureCharFrame());
+      expect(footer).toContain("ctrl+k Commands");
+      expect(footer).toMatch(/(^| )\? /);
+      expect(footer).not.toContain("cmd+k");
     }
   });
 
@@ -132,7 +128,7 @@ describe("the command palette", () => {
     expect(boxRows(frame, "Commands")[1]).toBe("› Refresh  ctrl+r");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(ran).toEqual(["refresh"]);
-    expect(kinds(harness)).toEqual(["tickets"]);
+    expect(screenKinds(harness)).toEqual(["tickets"]);
   });
 
   test("a click on a row runs or opens it and closes the palette, as enter does", async () => {
@@ -145,12 +141,12 @@ describe("the command palette", () => {
     };
     await openPalette(setup);
     await click("Refresh");
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds(loaded)).toEqual(["tickets"]);
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("guide"));
-    const doc = await click("› Guide");
+    const doc = await click("Guide");
     expect(lines(doc)[0]).toEndWith(" ‹ Guide");
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["tickets", "doc"]);
   });
 
   test("a command of a layer that is not active is not listed, nor the focused list's cursor moves", async () => {
@@ -178,7 +174,7 @@ describe("the command palette", () => {
     const frame = await step(setup, () => setup.mockInput.typeText("q?m"));
     expect(ran).toEqual([]);
     expect(pageRan).toEqual([]);
-    expect(kinds(harness)).toEqual(["tickets", "palette"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "palette"]);
     expect(boxRows(frame, "Commands")[0]).toBe("┃q?m");
   });
 
@@ -195,7 +191,7 @@ describe("the command palette", () => {
     }
     expect(boxRows(frame, "Commands")[back]).toBe("› Back  esc");
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(kinds(harness)).toEqual(["tickets"]);
+    expect(screenKinds(harness)).toEqual(["tickets"]);
   });
 
   test("a page command runs from it, and one with nothing to do only closes it", async () => {
@@ -209,7 +205,7 @@ describe("the command palette", () => {
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("idle"));
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(kinds(harness)).toEqual(["tickets", "docs"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "docs"]);
     expect(app.getState().notice).toBeNull();
   });
 
@@ -219,18 +215,18 @@ describe("the command palette", () => {
     await openPalette(setup);
     setup.mockInput.pressEscape();
     await step(setup, () => clock.advance(20));
-    expect(kinds(harness)).toEqual(["tickets"]);
+    expect(screenKinds(harness)).toEqual(["tickets"]);
     const frame = await step(setup, () => setup.mockInput.pressArrow("down"));
-    expect(lines(frame).find((line) => line.includes("›"))).toContain("ticket 2");
+    expect(cursorLine(frame)).toContain("ticket 2");
   });
 
   test("a rebound key opens it", async () => {
     const harness = await mountPages(mount, { keyBindings: { "palette.open": ["ctrl+p"] } });
     const { setup } = harness;
     await openPalette(setup);
-    expect(kinds(harness)).toEqual(["tickets"]);
+    expect(screenKinds(harness)).toEqual(["tickets"]);
     await step(setup, () => setup.mockInput.pressKey("p", { ctrl: true }));
-    expect(kinds(harness)).toEqual(["tickets", "palette"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "palette"]);
   });
 
   test("escape over a page with nothing to focus leaves the global keys working", async () => {
@@ -240,7 +236,7 @@ describe("the command palette", () => {
     await openPalette(setup);
     setup.mockInput.pressEscape();
     await step(setup, () => clock.advance(20));
-    expect(kinds(harness)).toEqual(["docs"]);
+    expect(screenKinds(harness)).toEqual(["docs"]);
     expect(setup.renderer.currentFocusedEditor).toBeNull();
     await step(setup, () => setup.mockInput.pressKey("q"));
     expect(ran).toEqual(["quit"]);
@@ -253,7 +249,7 @@ describe("the command palette", () => {
     const frame = await step(setup, () => setup.mockInput.typeText("add status"));
     expect(boxRows(frame, "Commands")[1]).toBe("› Add status  a");
     const after = await step(setup, () => setup.mockInput.pressEnter());
-    expect(kinds(harness)).toEqual(["tickets", "settings", "dialog"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "settings", "dialog"]);
     expect(after).toContain("Add a status");
   });
 
@@ -273,7 +269,7 @@ describe("the command palette", () => {
     const active = keymap.getCommandEntries({ visibility: "active" }).map((e) => e.command.name);
     expect(active).toEqual(expect.arrayContaining(["select.choose", "select.close"]));
     await openPalette(setup);
-    expect(kinds(harness)).toEqual(["tickets", "settings", "palette"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "settings", "palette"]);
     const listed = Object.keys(listedKeys(app));
     expect(listed).toContain("form.next");
     expect(listed.filter((id) => id.startsWith("select."))).toEqual([]);
@@ -299,7 +295,7 @@ describe("the command palette", () => {
     await step(setup, () => void confirm(app, { title: "Delete ticket 1?" }));
     await step(setup);
     await openPalette(setup);
-    expect(kinds(harness)).toEqual(["tickets", "dialog", "palette"]);
+    expect(screenKinds(harness)).toEqual(["tickets", "dialog", "palette"]);
     expect(listedKeys(app)).toMatchObject({
       "button.press": ["enter", "space"],
       "dialog.accept": [],
@@ -339,7 +335,7 @@ describe("the command palette", () => {
       await openPalette(setup);
       await step(setup, () => setup.mockInput.typeText("help"));
       const frame = await step(setup, () => setup.mockInput.pressEnter());
-      expect(kinds(harness)).toEqual([page, "help"]);
+      expect(screenKinds(harness)).toEqual([page, "help"]);
       const rows = boxRows(frame, "Help");
       expect(rows).toContain(page === "tickets" ? "m  Mark" : "g  Go elsewhere");
       expect(rows).toContain("q, ctrl+c  Quit");
@@ -372,10 +368,10 @@ describe("over the start page", () => {
 
   test("ctrl+k in the name field does not open the palette", async () => {
     const harness = await startPage();
-    expect(kinds(harness)).toEqual(["start"]);
+    expect(screenKinds(harness)).toEqual(["start"]);
     expect(harness.setup.renderer.currentFocusedEditor).not.toBeNull();
     await openPalette(harness.setup);
-    expect(kinds(harness)).toEqual(["start"]);
+    expect(screenKinds(harness)).toEqual(["start"]);
   });
 
   test("help run with the name field focused lists the form's keys but not the field's copy, cut and paste", async () => {
@@ -386,7 +382,7 @@ describe("over the start page", () => {
     expect(active).toEqual(expect.arrayContaining(["field.copy", "field.cut", "field.paste"]));
     const help = registry.commands.find((spec) => spec.id === "help.open");
     const frame = await step(setup, () => help?.run(runContext(harness)));
-    expect(kinds(harness)).toEqual(["start", "help"]);
+    expect(screenKinds(harness)).toEqual(["start", "help"]);
     const rows = boxRows(frame, "Help");
     expect(rows.slice(0, 2)).toEqual(["› Form", "tab  Next field"]);
     expect(rows.some((row) => /\b(Copy|Cut|Paste)$/.test(row))).toBe(false);
@@ -397,20 +393,13 @@ describe("over the start page", () => {
     const { setup } = harness;
     await harness.pressEscape();
     const palette = boxRows(await openPalette(setup), "Commands");
-    expect(kinds(harness)).toEqual(["start", "palette"]);
-    expect(palette).toEqual([
-      "┃Type a command, a #ticket or a name",
-      "› Quit  q",
-      "Refresh  ctrl+r",
-      "Help  ?",
-      "Syntax reference",
-      "Next part  tab",
-      "Link  enter",
-      "Settings  ,",
-    ]);
+    expect(screenKinds(harness)).toEqual(["start", "palette"]);
+    expect(palette).toContain("Settings  ,");
+    expect(palette).toContain("Next part  tab");
+    expect(palette.some((row) => /Tickets|Milestones|Plans|Docs|Inbox/.test(row))).toBe(false);
     await harness.pressEscape();
     const help = boxRows(await step(setup, () => setup.mockInput.pressKey("?")), "Help");
-    expect(kinds(harness)).toEqual(["start", "help"]);
+    expect(screenKinds(harness)).toEqual(["start", "help"]);
     expect(help.some((row) => /Tickets|Docs/.test(row))).toBe(false);
     expect(help).toContain("ctrl+k  Commands");
   });

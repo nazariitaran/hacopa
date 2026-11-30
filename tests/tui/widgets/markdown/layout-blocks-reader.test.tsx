@@ -4,7 +4,8 @@ import { DARK } from "../../../../src/core/themes/dark.ts";
 import { rendererColours } from "../../../../src/tui/theme.tsx";
 import { Reader, type ReaderProps } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import { DARK_LOOK, type Mounted, mountPerTest, step } from "../../render.ts";
-import { cellColours, columnOf, inKit, lines, lineWith, rowOf } from "../helpers.tsx";
+import { coloursOf, columnOf, inKit, lineWith, rowOf } from "../helpers.tsx";
+import { shownRows } from "./reader-helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -31,19 +32,16 @@ async function mountReader(props: Props, size = SIZE) {
   return { setup, press, click };
 }
 
-/** The text inside the reader's padded viewport on each row. */
-function shownRows(frame: string, viewport = VIEWPORT): string[] {
-  return lines(frame)
-    .slice(1, 1 + viewport)
-    .map((line) => line.slice(2, -3).trimEnd())
-    .filter((line, index, all) => line !== "" || all.slice(index).some((rest) => rest !== ""));
+/** The text inside the reader's padded viewport on each row, but the blank rows at its end. */
+function shown(frame: string, viewport = VIEWPORT): string[] {
+  return shownRows(frame, viewport).filter(
+    (line, index, all) => line !== "" || all.slice(index).some((rest) => rest !== ""),
+  );
 }
 
 /** The background of the first cell of `text`. */
 function backgroundAt(setup: Mounted, text: string): string | undefined {
-  const frame = setup.captureCharFrame();
-  const row = rowOf(frame, text);
-  return cellColours(setup.captureSpans(), row)[columnOf(lines(frame)[row] ?? "", text)]?.bg;
+  return coloursOf(setup, text)[0]?.bg;
 }
 
 const TABS = [
@@ -68,16 +66,16 @@ describe("tabs in the reader", () => {
     const { setup, press, click } = await mountReader({ body: TABS });
     await press("TAB");
     expect(backgroundAt(setup, "◆ One")).toBe(DARK.colours.selection);
-    const second = shownRows(await press("ARROW_RIGHT"));
+    const second = shown(await press("ARROW_RIGHT"));
     expect(second.slice(0, 3)).toEqual(["  One ◆ Two", RULE, "second body"]);
     expect(second.join("\n")).not.toContain("first body");
     // Past the last tab the key does nothing.
-    expect(shownRows(await press("ARROW_RIGHT"))[2]).toBe("second body");
-    expect(shownRows(await press("ARROW_LEFT"))[2]).toBe("first body");
+    expect(shown(await press("ARROW_RIGHT"))[2]).toBe("second body");
+    expect(shown(await press("ARROW_LEFT"))[2]).toBe("first body");
     await press("TAB");
     await press("TAB");
     expect(backgroundAt(setup, "▸ After")).toBe(DARK.colours.selection);
-    const clicked = shownRows(await click("Two"));
+    const clicked = shown(await click("Two"));
     expect(clicked[2]).toBe("second body");
     // The click gave the row focus.
     expect(backgroundAt(setup, "◆ Two")).toBe(DARK.colours.selection);
@@ -111,9 +109,9 @@ const DETAILS = [
 describe("expanders in the reader", () => {
   test("enter, space and a click open and close one", async () => {
     const { setup, press, click } = await mountReader({ body: DETAILS });
-    expect(shownRows(setup.captureCharFrame())).toEqual(["▸ More", "", "▸ Last"]);
+    expect(shown(setup.captureCharFrame())).toEqual(["▸ More", "", "▸ Last"]);
     await press("TAB");
-    expect(shownRows(await press("RETURN"))).toEqual([
+    expect(shown(await press("RETURN"))).toEqual([
       "▾ More",
       "  hidden words",
       "",
@@ -122,12 +120,12 @@ describe("expanders in the reader", () => {
       "▸ Last",
     ]);
     expect(backgroundAt(setup, "▾ More")).toBe(DARK.colours.selection);
-    expect(shownRows(await press(" "))).toEqual(["▸ More", "", "▸ Last"]);
-    expect(shownRows(await click("Last"))).toEqual(["▸ More", "", "▾ Last"]);
+    expect(shown(await press(" "))).toEqual(["▸ More", "", "▸ Last"]);
+    expect(shown(await click("Last"))).toEqual(["▸ More", "", "▾ Last"]);
     expect(backgroundAt(setup, "▾ Last")).toBe(DARK.colours.selection);
-    expect(shownRows(await click("More"))[0]).toBe("▾ More");
+    expect(shown(await click("More"))[0]).toBe("▾ More");
     // A second click on an open expander's title closes it.
-    expect(shownRows(await click("Last"))).toEqual([
+    expect(shown(await click("Last"))).toEqual([
       "▾ More",
       "  hidden words",
       "",
@@ -135,7 +133,7 @@ describe("expanders in the reader", () => {
       "",
       "▸ Last",
     ]);
-    expect(shownRows(await click("More"))).toEqual(["▸ More", "", "▸ Last"]);
+    expect(shown(await click("More"))).toEqual(["▸ More", "", "▸ Last"]);
   });
 
   test("a closed expander's content has no stops", async () => {
@@ -181,7 +179,7 @@ describe("the blocks' state", () => {
     await step(setup, () => setup.mockInput.pressKey("TAB"));
     await step(setup, () => setup.mockInput.pressKey("RETURN"));
     const changed = TABS.replace("second body", "second body, changed elsewhere");
-    const rows = shownRows(await step(setup, () => store.set(changed)));
+    const rows = shown(await step(setup, () => store.set(changed)));
     expect(rows).toEqual(["  One ◆ Two", RULE, "second body, changed elsewhere", "", "▾ After"]);
   });
 });
@@ -207,7 +205,7 @@ describe("read-only", () => {
     await reading.press(" ");
     await reading.press("RETURN");
     await reading.click("a task");
-    expect(shownRows(reading.setup.captureCharFrame())).toEqual(["□ a task"]);
+    expect(shown(reading.setup.captureCharFrame())).toEqual(["□ a task"]);
     expect(backgroundAt(reading.setup, "□ a task")).toBe(DARK.colours.background);
     expect(ticked).toEqual([0, 0]);
   });

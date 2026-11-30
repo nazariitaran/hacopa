@@ -5,9 +5,9 @@ import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
-import { mountPerTest } from "../render.ts";
+import { until } from "../frame.ts";
+import { mountPerTest, step } from "../render.ts";
 import { closeHandles, loadedApp } from "../state/helpers.ts";
-import { until } from "../tickets/helpers.tsx";
 import { mountDocs } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -101,7 +101,7 @@ describe("syntax reference and page checker in the TUI", () => {
     expect(docsFrame).toContain("4 problems");
 
     // Ticket detail counts all 4 project-aware problems in the description.
-    loaded.app.actions.pushTicket(1);
+    await step(setup, () => loaded.app.actions.pushTicket(1));
     const detailFrame = await until(
       setup,
       () =>

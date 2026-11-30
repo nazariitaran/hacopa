@@ -4,8 +4,9 @@ import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { settle } from "../editing/fields.tsx";
+import { atCursor, cursorRow, tabToField } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, databaseHash, type LoadedApp, topKind } from "../state/helpers.ts";
 import { focusConfirm, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   cliJson,
@@ -13,16 +14,13 @@ import {
   runElsewhere,
   selectedId,
   spread,
+  tabToButton,
   ticketsProject,
   until,
 } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
-
-function topKind(loaded: LoadedApp): string | undefined {
-  return loaded.app.getState().screens.at(-1)?.kind;
-}
 
 async function shown(loaded: LoadedApp, id: number): Promise<TicketRecord> {
   return (await cliJson(loaded, ["ticket", "show", String(id)])) as TicketRecord;
@@ -54,6 +52,7 @@ async function mountForm(
   const { setup } = mounted;
   const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
   const tab = (shift = false) => step(setup, () => setup.mockInput.pressTab({ shift }));
+  const toField = (label: string) => tabToField(setup, label);
   const save = () => mounted.press("s", { ctrl: true });
   /** Empties the focused field. */
   const clear = async () => {
@@ -62,7 +61,7 @@ async function mountForm(
     for (let i = 0; i < length; i++) await mounted.press("BACKSPACE");
   };
   const closed = () => until(setup, () => topKind(loaded) !== "ticket-form");
-  return { ...mounted, type, tab, save, clear, closed };
+  return { ...mounted, type, tab, toField, save, clear, closed };
 }
 
 /** The form on the ticket under the cursor of the table, opened by `e`. */
@@ -139,9 +138,7 @@ describe("from 100 columns", () => {
     await runElsewhere(loaded, ["status", "rename", "In progress", long]);
     await loaded.app.actions.refresh();
     const form = await editForm(loaded, 31, { width: 100, height: 24 });
-    // Title, description, status.
-    await form.tab();
-    await form.tab();
+    await form.toField("Status");
     await form.enter();
     await form.arrow("down");
     await form.enter();
@@ -158,7 +155,7 @@ describe("from 100 columns", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Kept title");
-    await form.tab();
+    await form.toField("Description");
     await form.type("Kept body");
     const narrow = await step(form.setup, () => form.setup.resize(80, 24));
     expect(narrow).toContain("Kept title");
@@ -177,18 +174,18 @@ describe("a new ticket", () => {
     const opened = await form.press("n");
     expect(topKind(loaded)).toBe("ticket-form");
     expect(opened).toContain("New ticket");
-    expect(lineWith(opened, "To do")).toBeDefined();
+    lineWith(opened, "To do");
 
     await form.type("Fix the login page");
-    await form.tab();
+    await form.toField("Description");
     await form.type("The form loses the name.");
     await form.enter();
     await form.type("Safari only.");
-    await form.tab();
+    await form.toField("Status");
     await form.enter();
     await form.arrow("down");
     await form.enter();
-    await form.tab();
+    await form.toField("Milestone");
     const milestones = await form.enter();
     expect(lineAfter(milestones, "Milestone ", 1)).toContain("None");
     expect(lineAfter(milestones, "Milestone ", 2)).toContain("Alpha");
@@ -196,9 +193,9 @@ describe("a new ticket", () => {
     await form.arrow("down");
     await form.arrow("down");
     await form.enter();
-    await form.tab();
+    await form.toField("Assignee");
     await form.type("ana");
-    await form.tab();
+    await form.toField("Tags");
     await form.type("ui, Auth, , UI ,auth,web");
     await form.save();
     const frame = await form.closed();
@@ -224,7 +221,7 @@ describe("a new ticket", () => {
     expect(await loaded.app.actions.refresh()).toBe(true);
     const form = await mountForm(loaded, "backlog");
     const frame = await form.press("n");
-    expect(lineWith(frame, "In progress")).toBeDefined();
+    lineWith(frame, "In progress");
     await form.type("Only a title");
     await form.enter();
     await form.closed();
@@ -254,8 +251,7 @@ describe("a new ticket", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("By the button");
-    for (let i = 0; i < 8; i++) await form.tab();
-    expect(focusedButton(form.setup)).toBe("[ Save ]");
+    await tabToButton(form.setup, "[ Save ]");
     await form.enter();
     await form.closed();
     expect((await listed(loaded)).map((ticket) => ticket.title)).toEqual(["By the button"]);
@@ -288,7 +284,7 @@ describe("the keys in a field", () => {
     await form.press("n");
     const frame = await form.type("qnre?");
     expect(focusedText(form)).toBe("qnre?");
-    expect(lineWith(frame, "qnre?")).toBeDefined();
+    lineWith(frame, "qnre?");
     expect(form.ran).toEqual([]);
     expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
       "tickets",
@@ -304,7 +300,7 @@ describe("the keys in a field", () => {
     await form.press("v", { ctrl: true });
     await settle(form.setup);
     expect(focusedText(form)).toBe("onetwo");
-    await form.tab();
+    await form.toField("Description");
     await form.press("v", { ctrl: true });
     await settle(form.setup);
     expect(focusedText(form)).toBe("one\ntwo");
@@ -326,12 +322,12 @@ describe("an edit", () => {
     await form.type("Renamed");
     await form.enter();
     const table = await form.closed();
-    expect(lineWith(table, "Renamed")).toBeDefined();
+    lineWith(table, "Renamed");
     expect((await shown(loaded, id)).title).toBe("Renamed");
     expect(loaded.app.getState().notice).toBe(`#${id} saved`);
 
     const board = await form.press("1");
-    expect(lineWith(board, "Renamed")).toBeDefined();
+    lineWith(board, "Renamed");
     await form.enter();
     expect(topKind(loaded)).toBe("ticket");
     await form.press("e");
@@ -351,10 +347,10 @@ describe("an edit", () => {
     ]);
     const id = loaded.ids[0] ?? -1;
     const form = await editForm(loaded, id);
-    for (let i = 0; i < 4; i++) await form.tab();
+    await form.toField("Assignee");
     expect(focusedText(form)).toBe("ana");
     await form.clear();
-    await form.tab();
+    await form.toField("Tags");
     expect(focusedText(form)).toBe("ui, web");
     await form.clear();
     await form.save();
@@ -408,7 +404,7 @@ describe("an edit", () => {
     expect(focusedText(form)).toBe("Ticket 1 typed");
     await form.save();
     const frame = await until(form.setup, () => loaded.app.getState().notice !== null);
-    expect(lineWith(frame, `ticket ${id} does not exist`)).toBeDefined();
+    lineWith(frame, `ticket ${id} does not exist`);
     expect(topKind(loaded)).toBe("ticket-form");
     expect(focusedText(form)).toBe("Ticket 1 typed");
   });
@@ -432,7 +428,7 @@ async function conflicted(
   const loaded = await ticketsProject(spread(1, ["To do"]));
   const id = loaded.ids[0] ?? -1;
   const form = await editForm(loaded, id);
-  for (let i = 0; i < 4; i++) await form.tab();
+  await form.toField("Assignee");
   await form.type("ana");
   await outside(loaded, id);
   const stored = await shown(loaded, id);
@@ -463,7 +459,7 @@ describe("a ticket changed elsewhere after the form loaded it", () => {
     await form.enter();
     await until(form.setup, () => topKind(loaded) === "ticket-form");
     const reloaded = await until(form.setup, () => focusedText(form) === "X");
-    expect(lineWith(reloaded, "‹ Edit #")).toBeDefined();
+    lineWith(reloaded, "‹ Edit #");
     expect(reloaded).not.toContain("ana");
     expect(await shown(loaded, id)).toEqual(stored);
     await form.type("Y");
@@ -513,7 +509,7 @@ describe("after the conflict dialog", () => {
       await form.enter();
       const notice = `ticket ${id} does not exist`;
       const frame = await until(form.setup, () => loaded.app.getState().notice === notice);
-      expect(lineWith(frame, notice)).toBeDefined();
+      lineWith(frame, notice);
       expect(topKind(loaded)).toBe("ticket-form");
       expect(focusedText(form)).toBe("ana");
       expect(loaded.app.getState().project?.tickets).toEqual([]);
@@ -539,7 +535,7 @@ describe("messages under the fields", () => {
     await form.clear();
     expect(await form.save()).toContain("a ticket title cannot be blank");
     await form.type("Valid");
-    for (let i = 0; i < 4; i++) await form.tab();
+    await form.toField("Assignee");
     await form.type("ana");
 
     await runElsewhere(loaded, ["ticket", "update", String(id), "--title", "X"]);
@@ -564,7 +560,7 @@ describe("messages under the fields", () => {
     const form = await mountForm(loaded);
     await form.press("n");
     await form.type("Spaces");
-    for (let i = 0; i < 4; i++) await form.tab();
+    await form.toField("Assignee");
     await form.type("   ");
     await form.save();
     const frame = await until(form.setup, () =>
@@ -693,21 +689,20 @@ describe("a form on a short screen", () => {
       );
       const form = await editForm(loaded, loaded.ids[0] ?? -1, { width: 80, height });
       const lists = [
-        { tabs: 2, names: ["Backlog", "To do", "In progress", "Done"], start: 2 },
-        { tabs: 1, names: ["None", ...seven], start: 4 },
+        { label: "Status", names: ["Backlog", "To do", "In progress", "Done"], start: 2 },
+        { label: "Milestone", names: ["None", ...seven], start: 4 },
       ];
       for (const list of lists) {
-        for (let i = 0; i < list.tabs; i++) await form.tab();
+        await form.toField(list.label);
         // The list scrolls to its cursor once its rows are measured, on the frame after it opens.
         await act(async () => form.setup.mockInput.pressEnter());
         await act(async () => form.setup.renderOnce());
         let frame = await step(form.setup);
         const seen: string[] = [];
         const look = () => {
-          const all = lines(frame);
-          const row = all.findIndex((line) => line.includes("› "));
+          const row = cursorRow(frame);
           if (row < PAGE_TOP || row >= height - 2) return `off the page at row ${row}`;
-          return /› (.*?)(?: {2,}|$)/.exec(all[row] ?? "")?.[1] ?? "";
+          return /^(.*?)(?: {2,}|$)/.exec(atCursor(frame))?.[1] ?? "";
         };
         seen.push(look());
         for (let i = 0; i < list.start; i++) {
@@ -732,7 +727,7 @@ describe("a form on a short screen", () => {
     const description = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join("\n");
     const loaded = await ticketsProject([{ title: "Check B", description }]);
     const form = await editForm(loaded, loaded.ids[0] ?? -1, { width: 80, height });
-    await form.tab();
+    await form.toField("Description");
     /** The line the text area's cursor is on, once it is inside the form's rows of the page. */
     const caret = () => {
       const editor = form.setup.renderer.currentFocusedEditor as unknown as {

@@ -4,9 +4,10 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
 import { footerOf } from "../commands/harness.tsx";
+import { cursorLine, tabToField, until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import { closeHandles, type LoadedApp, logLines, screenKinds } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import {
   cellColours,
   columnOf,
@@ -50,6 +51,8 @@ async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) 
   await step(setup, () => loaded.app.actions.showPage("plans"));
   const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
   const tab = (shift = false) => step(setup, () => setup.mockInput.pressTab({ shift }));
+  /** Moves focus to the form's field labelled `label`. */
+  const field = (label: string, shift = false) => tabToField(setup, label, { shift });
   const save = () => mounted.press("s", { ctrl: true });
   /** Empties the focused text field. */
   const clear = async () => {
@@ -79,7 +82,7 @@ async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) 
     for (const text of texts) await mounted.click(text, rowOf(opened, "picked)") + 1);
     return mounted.enter();
   };
-  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const screens = () => screenKinds(loaded);
   const wait = (check: () => boolean) => until(setup, check);
   const closed = () => wait(() => screens().at(-1) === "plans");
   return {
@@ -87,6 +90,7 @@ async function mountPlans(loaded: LoadedApp, size = { width: 100, height: 30 }) 
     frame: await step(setup),
     type,
     tab,
+    field,
     save,
     clear,
     choose,
@@ -121,11 +125,6 @@ async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
   expect(await cliPlans(loaded)).toEqual([...plans(loaded)]);
 }
 
-/** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
-function cursorLine(frame: string): string {
-  return lines(frame).find((line) => /^ │› /.test(line)) ?? "";
-}
-
 /** The line under the first one that holds `label`. */
 function lineAfter(frame: string, label: string): string {
   return lines(frame)[rowOf(frame, label) + 1] ?? "";
@@ -135,7 +134,7 @@ describe("the Plans page", () => {
   test("is the header's fourth tab, and says how to create a plan in a project with none", async () => {
     const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
     const { frame, press, screens } = await mountPlans(loaded);
-    expect(lines(frame)[0]).toMatch(/^ demo +│ +Tickets +Docs +Milestones +Plans +Inbox$/);
+    expect(lineWith(frame, "Tickets")).toMatch(/Milestones +Plans +Inbox$/);
     expect(screens()).toEqual(["plans"]);
     expect(frame).toContain("No plans: n makes one");
     const footer = footerOf(frame);
@@ -195,8 +194,9 @@ describe("the Plans page", () => {
   test("a ticket's status changed elsewhere in the app shows in the count", async () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
-    await loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done");
-    const frame = await step(page.setup);
+    const frame = await step(page.setup, () =>
+      loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done"),
+    );
     expect(lineWith(frame, "Launch")).toMatch(/[█░]{20} +2\/3 │/);
     expect(lineWith(frame, "Everything")).toMatch(/[█░]{20} +2\/5 │/);
   });
@@ -225,15 +225,15 @@ describe("a new plan", () => {
     expect(lineAfter(frame, "Include tickets")).toContain("None");
 
     await page.type("Release");
-    await page.tab();
+    await page.field("Lanes");
     await page.choose(1);
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Alpha"]);
-    await page.tab();
+    await page.field("Exclude milestones");
     await page.pick(["Beta"]);
-    await page.tab();
+    await page.field("Include tickets");
     await page.pick([`#${four}`, `#${three}`]);
-    await page.tab();
+    await page.field("Exclude tickets");
     await page.pick([`#${five}`]);
     frame = await page.save();
     frame = await page.closed();
@@ -258,16 +258,15 @@ describe("a new plan", () => {
     const page = await mountPlans(loaded);
     await page.press("n");
     await page.type("Release");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     let frame = await page.clickPick(["Gamma", "Alpha"]);
     expect(lineAfter(frame, "Include milestones")).toContain("Alpha, Gamma");
-    await page.tab();
+    await page.field("Exclude milestones");
     frame = await page.clickPick(["Beta"]);
     expect(lineAfter(frame, "Exclude milestones")).toContain("Beta");
-    await page.tab();
+    await page.field("Include tickets");
     await page.clickPick([`#${four}`, `#${three}`]);
-    await page.tab();
+    await page.field("Exclude tickets");
     await page.clickPick([`#${five}`]);
     await page.save();
     await page.closed();
@@ -283,24 +282,23 @@ describe("a new plan", () => {
     const page = await mountPlans(loaded);
     await page.press("n");
     await page.type("Release");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.enter();
     let frame = await page.arrow("down");
     expect(footerOf(frame)).toStartWith("↑↓ Move  enter Done  tab Toggle  esc Close");
     frame = await page.enter();
     expect(lineAfter(frame, "Include milestones")).toContain("Beta");
-    await page.tab();
+    await page.field("Exclude milestones");
     await page.enter();
     await page.arrow("down");
     await page.arrow("down");
     frame = await page.enter();
     expect(lineAfter(frame, "Exclude milestones")).toContain("Gamma");
-    await page.tab();
+    await page.field("Include tickets");
     await page.enter();
     await page.type(`#${four}`);
     await page.enter();
-    await page.tab();
+    await page.field("Exclude tickets");
     await page.enter();
     await page.type(`#${five}`);
     await page.enter();
@@ -316,13 +314,12 @@ describe("a new plan", () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
     await page.press("n");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Alpha"]);
-    await page.tab();
+    await page.field("Exclude milestones");
     const opened = await page.enter();
     expect(lineWith(opened, "Alpha")).toContain("included");
-    expect(lineWith(opened, "Alpha")).toContain("›");
+    expect(cursorLine(opened, rowOf(opened, "picked)"))).toContain("Alpha");
     let frame = await page.enter();
     expect(page.screens().at(-1)).toBe("dialog");
     expect(frame).toContain("Exclude milestones (0 picked)");
@@ -336,8 +333,7 @@ describe("a new plan", () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
     await page.press("n");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.enter();
     await page.tab();
     await page.tab();
@@ -350,10 +346,9 @@ describe("a new plan", () => {
     const loaded = await project();
     const page = await mountPlans(loaded);
     await page.press("n");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Alpha"]);
-    await page.tab();
+    await page.field("Exclude milestones");
     const milestonePicker = await page.enter();
     expect(milestonePicker).toContain("Exclude milestones (0 picked)");
     expect(lineWith(milestonePicker, "Alpha")).toContain("included");
@@ -365,9 +360,9 @@ describe("a new plan", () => {
     expect(page.setup.captureCharFrame()).toContain("Exclude milestones (1 picked)");
     await page.enter();
 
-    await page.tab();
+    await page.field("Include tickets");
     await page.pick(["#1"]);
-    await page.tab();
+    await page.field("Exclude tickets");
     const ticketPicker = await page.enter();
     expect(ticketPicker).toContain("Exclude tickets (0 picked)");
     expect(lineWith(ticketPicker, "#1")).toContain("included");
@@ -378,21 +373,19 @@ describe("a new plan", () => {
     await page.tab();
     await page.enter();
 
-    await page.tab(true);
+    await page.field("Include tickets", true);
     const includeTicketPicker = await page.enter();
     expect(lineWith(includeTicketPicker, "#2")).toContain("excluded");
     // Unpicking #1 frees it for Exclude tickets.
     await page.tab();
     await page.enter();
-    await page.tab();
+    await page.field("Exclude tickets");
     const excludeAgain = await page.enter();
     expect(lineWith(excludeAgain, "#1")).not.toContain("included");
     await page.pressEscape();
 
     // Reverse check for milestones: Beta (excluded) is marked excluded in Include milestones.
-    await page.tab(true);
-    await page.tab(true);
-    await page.tab(true);
+    await page.field("Include milestones", true);
     const includeMilestonePicker = await page.enter();
     expect(lineWith(includeMilestonePicker, "Beta")).toContain("excluded");
     await page.pressEscape();
@@ -402,12 +395,10 @@ describe("a new plan", () => {
     const loaded = await ticketsProject([]);
     const page = await mountPlans(loaded);
     await page.press("n");
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     expect(await page.enter()).toContain("No milestones");
     await page.pressEscape();
-    await page.tab();
-    await page.tab();
+    await page.field("Include tickets");
     expect(await page.enter()).toContain("No tickets");
     await page.pressEscape();
   });
@@ -444,7 +435,7 @@ describe("a new plan", () => {
     const page = await mountPlans(loaded);
     await page.press("n");
     await page.type("Release");
-    for (let i = 0; i < 4; i++) await page.tab();
+    await page.field("Include tickets");
     await page.pick(["#4"]);
     await runElsewhere(loaded, ["ticket", "delete", "4"]);
     await page.save();
@@ -503,38 +494,38 @@ describe("an edit", () => {
 
   type Form = Awaited<ReturnType<typeof editLaunch>>;
 
-  /** Launch holds tickets 1, 2 and 5; each edit is made on the part `tabs` away from the name. */
+  /** Launch holds tickets 1, 2 and 5; each edit is made on the field labelled `field`. */
   const EDITS = [
     {
       what: "the lanes",
-      tabs: 1,
+      field: "Lanes",
       edit: (page: Form) => page.choose(1),
       stored: { lanes: "assignee" },
     },
     {
       what: "a milestone included",
-      tabs: 2,
+      field: "Include milestones",
       edit: (page: Form) => page.pick(["Beta"]),
       stored: { include: { tickets: [], milestones: ["Alpha", "Beta"] }, tickets: 4 },
     },
     {
       what: "a milestone included by a click",
-      tabs: 2,
+      field: "Include milestones",
       edit: (page: Form) => page.clickPick(["Beta"]),
       stored: { include: { tickets: [], milestones: ["Alpha", "Beta"] }, tickets: 4 },
     },
     {
       what: "a milestone dropped by a click",
-      tabs: 2,
+      field: "Include milestones",
       edit: (page: Form) => page.clickPick(["Alpha"]),
       stored: { include: { tickets: [], milestones: [] }, tickets: 5, complete: 1 },
     },
     {
       what: "a milestone made excluded",
-      tabs: 2,
+      field: "Include milestones",
       edit: async (page: Form) => {
         await page.pick(["Alpha"]);
-        await page.tab();
+        await page.field("Exclude milestones");
         await page.pick(["Alpha"]);
       },
       stored: {
@@ -546,13 +537,13 @@ describe("an edit", () => {
     },
     {
       what: "the included tickets",
-      tabs: 4,
+      field: "Include tickets",
       edit: (page: Form) => page.pick(["#4"]),
       stored: { include: { tickets: [4], milestones: ["Alpha"] }, tickets: 4 },
     },
     {
       what: "the excluded tickets",
-      tabs: 5,
+      field: "Exclude tickets",
       edit: (page: Form) => page.pick(["#5"]),
       stored: { exclude: { tickets: [5], milestones: [] }, tickets: 2 },
     },
@@ -560,11 +551,11 @@ describe("an edit", () => {
 
   test.each(EDITS)(
     "a change of $what is saved, and leaves the rest as it was",
-    async ({ tabs, edit, stored }) => {
+    async ({ field, edit, stored }) => {
       const loaded = await project();
       const before = plan(loaded, "Launch");
       const page = await editLaunch(loaded);
-      for (let i = 0; i < tabs; i++) await page.tab();
+      await page.field(field);
       await edit(page);
       await page.save();
       const frame = await page.closed();
@@ -615,7 +606,7 @@ describe("an edit", () => {
   test("a picked ticket in Exclude tickets deleted elsewhere shows under that field", async () => {
     const loaded = await project();
     const page = await editLaunch(loaded);
-    for (let i = 0; i < 5; i++) await page.tab();
+    await page.field("Exclude tickets");
     await page.pick(["#5"]);
     await runElsewhere(loaded, ["ticket", "delete", "5"]);
     await page.save();
@@ -628,7 +619,7 @@ describe("an edit", () => {
   test("a plan deleted elsewhere keeps the form and its values; the save says so, and the page drops it", async () => {
     const loaded = await project();
     const page = await editLaunch(loaded);
-    for (let i = 0; i < 4; i++) await page.tab();
+    await page.field("Include tickets");
     await page.pick(["#4"]);
     await runElsewhere(loaded, ["plan", "delete", "Launch"]);
     await page.save();
@@ -645,8 +636,7 @@ describe("an edit", () => {
   test("a milestone deleted elsewhere is gone from the form after a refresh, and a save then writes", async () => {
     const loaded = await project();
     const page = await editLaunch(loaded);
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Gamma"]);
     expect(lineAfter(page.setup.captureCharFrame(), "Include milestones")).toContain("Gamma");
     await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
@@ -654,7 +644,7 @@ describe("an edit", () => {
     await page.press("r", { ctrl: true });
     let frame = await page.wait(() => loaded.app.getState().project !== before);
     expect(lineAfter(frame, "Include milestones")).not.toContain("Gamma");
-    await page.tab(true);
+    await page.field("Lanes", true);
     await page.choose(1);
     await page.save();
     frame = await page.closed();
@@ -665,8 +655,7 @@ describe("an edit", () => {
   test("a milestone chosen in the form and deleted elsewhere: the save says so, and it drops from the field", async () => {
     const loaded = await project();
     const page = await editLaunch(loaded);
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Gamma"]);
     await runElsewhere(loaded, ["milestone", "delete", "Gamma"]);
     await page.save();
@@ -705,7 +694,7 @@ async function conflicted(outside: Outside) {
   const page = await mountPlans(loaded);
   await page.arrow("down");
   await page.press("e");
-  await page.tab();
+  await page.field("Lanes");
   await page.choose(1);
   await outside.change(loaded);
   const stored = (await cliPlans(loaded)).find((each) => each.name === outside.stored.name);
@@ -743,10 +732,9 @@ describe.each(OUTSIDE)("the form after $what elsewhere", (outside) => {
     expect(lineAfter(frame, "Lanes")).toContain("None");
     expect(lineAfter(frame, "Include milestones")).toContain(outside.stored.milestones[0] ?? "");
     expect((await cliPlans(loaded)).find((each) => each.id === stored?.id)).toEqual(stored);
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick([outside.stored.milestones[0] ?? ""]);
-    await page.tab();
+    await page.field("Exclude milestones");
     await page.pick([outside.stored.milestones[0] ?? ""]);
     await page.save();
     await page.closed();
@@ -866,8 +854,7 @@ describe("at 80x24 with many milestones", () => {
     expect(lineAfter(frame, "Exclude tickets")).toContain(`#${two} Two`);
 
     // Filter and pick Milestone 15 in Include milestones.
-    await page.tab();
-    await page.tab();
+    await page.field("Include milestones");
     await page.pick(["Milestone 15"]);
     await page.save();
     await page.closed();

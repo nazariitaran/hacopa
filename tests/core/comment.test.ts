@@ -13,18 +13,12 @@ import {
   threadNotFound,
   ticketCommentNotFound,
 } from "../../src/core/comment.ts";
-import { HacopaError } from "../../src/core/errors.ts";
+import { catchHacopaError } from "../hacopa-error.ts";
 
-function validationRule(fn: () => void): string | undefined {
-  try {
-    fn();
-    return undefined;
-  } catch (error) {
-    expect(error).toBeInstanceOf(HacopaError);
-    const err = error as HacopaError;
-    expect(err.code).toBe("validation");
-    return String(err.details.rule);
-  }
+function validationRule(fn: () => void): unknown {
+  const error = catchHacopaError(fn);
+  expect(error.code).toBe("validation");
+  return error.details.rule;
 }
 
 const sampleAnchor: PageThreadAnchor = {
@@ -86,11 +80,19 @@ describe("checkThreadAnchors", () => {
     expect(validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: -1 }]))).toBe(
       "thread-anchors",
     );
+    // Negative start whose length still matches quote.length violates only the range check.
+    expect(validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: -1, end: 4 }]))).toBe(
+      "thread-anchors",
+    );
     expect(validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: 5, end: 5 }]))).toBe(
       "thread-anchors",
     );
     expect(
       validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: 1.5, end: 4 }])),
+    ).toBe("thread-anchors");
+    // Non-integer bounds whose difference still equals quote.length violate only the range check.
+    expect(
+      validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: 1.5, end: 6.5 }])),
     ).toBe("thread-anchors");
     expect(validationRule(() => checkThreadAnchors([{ ...sampleAnchor, start: 0, end: 4 }]))).toBe(
       "thread-anchors",

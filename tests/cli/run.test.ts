@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import pkg from "../../package.json" with { type: "json" };
 import { encodeJson } from "../../src/cli/output.ts";
+import { freshHome, workFolder } from "../workspace.ts";
 import { run, TEST_COMMANDS } from "./harness.ts";
+import { newerSchemaProject } from "./project-calls.ts";
 
 const ESC = "\x1b";
 const OSC52 = `${ESC}]52;c;aGk=\x07`;
@@ -73,6 +75,18 @@ describe("version and help", () => {
     );
     const show = JSON.parse((await run(["sample", "show", "--help", "--json"])).stdout);
     expect(show).toMatchObject({ command: "sample show", args: [{ name: "id" }] });
+    const create = JSON.parse((await run(["sample", "create", "--help", "--json"])).stdout);
+    expect(create).toMatchObject({
+      command: "sample create",
+      flags: [
+        { name: "title", kind: "string", value: "title", required: true, body: false },
+        { name: "description", kind: "string", value: "-", required: false, body: true },
+        { name: "note", kind: "string", value: "-", required: false, body: true },
+        { name: "status", kind: "string", value: "s", required: false, body: false },
+        { name: "tag", kind: "strings", value: "tag", required: false, body: false },
+        { name: "top", kind: "boolean", required: false, body: false },
+      ],
+    });
   });
 });
 
@@ -240,6 +254,26 @@ describe("command errors", () => {
     const twice = { name: "init", summary: "", run: () => ({ value: {} }) };
     const result = await run(["init"], { commands: [twice, twice] });
     expect(result.exitCode).toBe(1);
+  });
+
+  test("a needsProject command with no project fails with no-project", async () => {
+    const place = { home: freshHome(), cwd: workFolder() };
+    const json = await run(["where", "--json"], place);
+    expect(json).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(errorOf(json.stderr)).toMatchObject({ code: "no-project", details: { projects: [] } });
+    const human = await run(["where"], place);
+    expect(human).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(human.stderr).toMatch(/^hacopa: [^\n]+\n$/);
+  });
+
+  test("a needsProject command on a newer database schema fails with schema-version", async () => {
+    const place = await newerSchemaProject();
+    const json = await run(["where", "--json"], place);
+    expect(json).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(errorOf(json.stderr)).toMatchObject({ code: "schema-version" });
+    const human = await run(["where"], place);
+    expect(human).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(human.stderr).toMatch(/^hacopa: [^\n]+\n$/);
   });
 });
 

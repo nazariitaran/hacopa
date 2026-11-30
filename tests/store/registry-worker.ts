@@ -34,14 +34,17 @@ switch (mode) {
     let reads = 0;
     let failures = 0;
     let most = 0;
-    while (!existsSync(stop)) {
+    const readOnce = () => {
       try {
         most = Math.max(most, readRegistry().projects.length);
       } catch {
         failures++;
       }
       reads++;
-    }
+    };
+    while (!existsSync(stop)) readOnce();
+    // One final read after the writers have exited so `most` observes the final state.
+    readOnce();
     report({ reads, failures, most });
     break;
   }

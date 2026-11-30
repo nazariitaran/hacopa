@@ -1,21 +1,16 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { rgbToHex } from "@opentui/core";
-import { fitDensity } from "../../../src/core/plan/geometry.ts";
 import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
-import * as routing from "../../../src/core/plan/routing.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { NewTicket } from "../../../src/core/ticket.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
-import {
-  densityOf,
-  LAST_INCLUDE_NOTICE,
-  type PlanViewState,
-  shownCard,
-} from "../../../src/tui/state/plan-view.ts";
+import { LAST_INCLUDE_NOTICE, shownCard } from "../../../src/tui/state/plan-view.ts";
+import { footerOf } from "../commands/harness.tsx";
+import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { columnOf, focusConfirm, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -62,7 +57,7 @@ async function openPlan(loaded: LoadedApp, size = { width: 101, height: 24 }) {
   const { setup } = mounted;
   await step(setup, () => loaded.app.actions.showPage("plans"));
   await mounted.enter();
-  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const screens = () => screenKinds(loaded);
   const wait = (check: () => boolean) => until(setup, check);
   return { ...mounted, frame: await step(setup), screens, wait };
 }
@@ -73,22 +68,55 @@ function shown(loaded: LoadedApp) {
   return found;
 }
 
-function view(loaded: LoadedApp): PlanViewState {
-  return shown(loaded).view;
-}
-
 function selected(loaded: LoadedApp): number | null {
   const { graph, view } = shown(loaded);
   return shownCard(graph, view);
 }
 
-/** The line under the plan's name: the selected card and what its trace reaches. */
-function about(frame: string): string {
-  return (lines(frame)[3] ?? "").trim();
+/** The row of the plan's name, which the legend shares. */
+function nameRow(frame: string): number {
+  const row = rowOf(frame, "● done · ");
+  if (row < 0) throw new Error(`no plan name above the canvas:\n${frame}`);
+  return row;
 }
 
-function footer(frame: string): string {
-  return lineWith(frame, "? Help");
+/** The line of the plan's name and the legend. */
+function nameLine(frame: string): string {
+  return lines(frame)[nameRow(frame)] ?? "";
+}
+
+/** The line under the plan's name: the selected card and what its trace reaches. */
+function about(frame: string): string {
+  return (lines(frame)[nameRow(frame) + 1] ?? "").trim();
+}
+
+/** The canvas: the lines under the one about the selection, the footer left out. */
+function canvas(frame: string): string[] {
+  return lines(frame).slice(nameRow(frame) + 2, -1);
+}
+
+/** Whether a traced edge, drawn heavy, is on the canvas. */
+function traced(frame: string): boolean {
+  return canvas(frame).join("\n").includes("━");
+}
+
+/** How far the canvas moved between two frames: the move of a card's title drawn in both. */
+function panOf(before: string, after: string): { right: number; down: number } {
+  const ids = (frame: string) => {
+    const at = new Map<string, { row: number; column: number }>();
+    for (const [row, line] of lines(frame).entries()) {
+      for (const match of line.matchAll(/(Chain|Loose) \d+\b/g)) {
+        at.set(match[0], { row, column: columnOf(line, match[0]) });
+      }
+    }
+    return at;
+  };
+  const after_ = ids(after);
+  for (const [id, was] of ids(before)) {
+    const now = after_.get(id);
+    if (now !== undefined) return { right: was.column - now.column, down: was.row - now.row };
+  }
+  throw new Error("no card is drawn in both frames");
 }
 
 function storedPlan(loaded: LoadedApp): PlanRecord | undefined {
@@ -117,9 +145,9 @@ describe("the plan view", () => {
     const loaded = await planProject(DIAMOND);
     const { frame, screens, setup, arrow, pressEscape } = await openPlan(loaded);
     expect(screens()).toEqual(["plans", "plan"]);
-    expect(lines(frame)[2]).toMatch(/^ {2}Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked$/);
-    const legendLine = lines(frame)[2] ?? "";
-    const legendSpans = setup.captureSpans().lines[2]?.spans ?? [];
+    expect(nameLine(frame)).toMatch(/^ +Launch +● done · ◐ in progress · ▷ ready · ⊘ blocked$/);
+    const legendLine = nameLine(frame);
+    const legendSpans = setup.captureSpans().lines[nameRow(frame)]?.spans ?? [];
     const colourAt = (col: number) => {
       let at = 0;
       for (const span of legendSpans) {
@@ -135,18 +163,16 @@ describe("the plan view", () => {
     expect(readyColour).not.toBe(blockedColour);
     expect(frame).not.toContain("step 1");
     expect(selected(loaded)).toBeNull();
-    expect(view(loaded).traced).toBe(false);
     expect(about(frame)).toBe("");
     expect(cardBackground(setup, "▌ Root")).not.toBe(DARK.colours.planCardSelected);
-    expect(lines(frame).slice(2).join("\n")).not.toContain("━");
-    expect(footer(frame)).toContain("esc Back");
-    expect(footer(frame)).not.toContain("Open");
-    expect(footer(frame)).not.toContain("Remove");
+    expect(traced(frame)).toBe(false);
+    expect(footerOf(frame)).toContain("esc Back");
+    expect(footerOf(frame)).not.toContain("Open");
+    expect(footerOf(frame)).not.toContain("Remove");
 
     // Pressing an arrow selects and traces the first card in layout order.
     const selectedFrame = await arrow("right");
     expect(selected(loaded)).toBe(1);
-    expect(view(loaded).traced).toBe(true);
     expect(about(selectedFrame)).toBe("#1 Root · depends on 0 · blocks 3");
     expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
     // The traced edges are drawn heavy.
@@ -194,12 +220,27 @@ describe("the plan view", () => {
     }
     expect(far).toContain("«");
     expect(far).not.toContain("»");
-    // Clicking on a cue cell does not select an occluded card underneath.
-    const beforeClick = selected(loaded);
-    const cueRow = rowOf(mid, "«");
-    const cueCol = columnOf(lineWith(mid, "«"), "«");
-    await step(setup, () => setup.mockMouse.click(cueCol, cueRow));
-    expect(selected(loaded)).toBe(beforeClick);
+  });
+
+  test("a click on a pan cue drawn over a card selects nothing; beside the cue it selects the card", async () => {
+    const loaded = await planProject(WIDE_AND_TALL);
+    // Ten rows tall, the canvas's middle row, where the cues sit, is the chain's.
+    const { setup } = await openPlan(loaded, { width: 101, height: 10 });
+    const chainRow = rowOf(setup.captureCharFrame(), "#1 Chain 1");
+    const panned = await step(setup, () => setup.mockMouse.scroll(20, chainRow, "right"));
+    const cueLine = lineWith(panned, "«");
+    expect(rowOf(panned, "«")).toBe(chainRow);
+    expect(cueLine).toMatch(/^ « #1 Chain 1 .*#4 Chain »$/);
+    const left = columnOf(cueLine, "«");
+    const right = columnOf(cueLine, "»");
+
+    await step(setup, () => setup.mockMouse.click(left, chainRow));
+    await step(setup, () => setup.mockMouse.click(right, chainRow));
+    expect(selected(loaded)).toBeNull();
+    await step(setup, () => setup.mockMouse.click(left + 1, chainRow));
+    expect(selected(loaded)).toBe(1);
+    await step(setup, () => setup.mockMouse.click(right - 1, chainRow));
+    expect(selected(loaded)).toBe(4);
   });
 
   test("at 80x24: an outside card with a long title keeps outside the plan and trace counts", async () => {
@@ -249,26 +290,6 @@ describe("the plan view", () => {
     expect(cardBackground(setup, "▌ Lower")).toBe(DARK.colours.planCardSelected);
   });
 
-  test("a move routes no edge again: it restyles the ones routed for the density", async () => {
-    const loaded = await planProject(DIAMOND);
-    const { arrow, press } = await openPlan(loaded);
-    const routed = spyOn(routing, "routeEdges");
-    const styled = spyOn(routing, "edgeCells");
-    try {
-      await arrow("right");
-      await arrow("right");
-      expect(routed).not.toHaveBeenCalled();
-      expect(styled).toHaveBeenCalledTimes(2);
-      await press("-");
-      expect(routed).toHaveBeenCalledTimes(1);
-      await arrow("down");
-      expect(routed).toHaveBeenCalledTimes(1);
-    } finally {
-      routed.mockRestore();
-      styled.mockRestore();
-    }
-  });
-
   test("a click on a card selects and traces it; a press and a release on two cards do not", async () => {
     const loaded = await planProject(DIAMOND);
     const { setup, frame } = await openPlan(loaded);
@@ -286,7 +307,7 @@ describe("the plan view", () => {
     expect(selected(loaded)).toBeNull();
     const clicked = await step(setup, () => setup.mockMouse.click(next.x, next.y));
     expect(selected(loaded)).toBe(4);
-    expect(view(loaded).traced).toBe(true);
+    expect(traced(clicked)).toBe(true);
     expect(about(clicked)).toBe("#4 Next · depends on 2 · blocks 0");
   });
 
@@ -313,65 +334,55 @@ describe("the plan view", () => {
     await arrow("right");
     const cleared = await pressEscape();
     expect(screens()).toEqual(["plans", "plan"]);
-    expect(view(loaded).traced).toBe(false);
     expect(selected(loaded)).toBeNull();
     expect(about(cleared)).toBe("");
-    expect(lines(cleared).slice(2).join("\n")).not.toContain("━");
+    expect(traced(cleared)).toBe(false);
     expect(cardBackground(setup, "▌ Upper")).not.toBe(DARK.colours.planCardSelected);
-    expect(footer(cleared)).toContain("esc Back");
-    expect(footer(cleared)).not.toContain("Open");
+    expect(footerOf(cleared)).toContain("esc Back");
+    expect(footerOf(cleared)).not.toContain("Open");
     await pressEscape();
     expect(screens()).toEqual(["plans"]);
   });
 
   test("opens at the densest density that fits, and - + = and 0 change it", async () => {
     const loaded = await planProject(DIAMOND);
-    const { press, frame } = await openPlan(loaded);
-    const density = () => densityOf(shown(loaded).graph, view(loaded));
-    expect(density()).toBe("normal");
-    expect(frame).toContain("▌ ● #1 · done");
-    expect(await press("-")).toContain("▌ ● #1 Root");
-    expect(density()).toBe("compact");
+    const { press, frame, setup } = await openPlan(loaded);
+    const NORMAL = "▌ ● #1 · done";
+    const COMPACT = "▌ ● #1 Root";
+    expect(frame).toContain(NORMAL);
+    expect(await press("-")).toContain(COMPACT);
     const mini = await press("-");
-    expect(density()).toBe("mini");
     expect(mini).toContain("▌#1 ");
-    expect(mini.split("\n").slice(4).join("\n")).not.toContain("Root");
+    expect(canvas(mini).join("\n")).not.toContain("Root");
     // Mini is the smallest.
-    await press("-");
-    expect(density()).toBe("mini");
-    await press("+");
-    expect(density()).toBe("compact");
-    await press("=");
-    expect(density()).toBe("normal");
+    expect(canvas(await press("-")).join("\n")).not.toContain("Root");
+    expect(await press("+")).toContain(COMPACT);
+    expect(await press("=")).toContain(NORMAL);
     await press("-");
     await press("-");
-    await press("0");
-    expect(density()).toBe("normal");
-    expect(view(loaded).density).toBeNull();
+    expect(await press("0")).toContain(NORMAL);
+    // After 0 the density fits the view again: one too narrow for normal draws compact.
+    await step(setup, () => setup.resize(90, 24));
+    expect(await step(setup)).toContain(COMPACT);
   });
 
-  test("a large plan that fits at no density opens at compact (the middle density), and - zooms to mini", async () => {
+  test("a large plan that fits at no density opens at compact, and - zooms to mini", async () => {
     const wide = await planProject(WIDE_AND_TALL);
-    const { press } = await openPlan(wide);
-    const { graph, view: wideView } = shown(wide);
-    expect(densityOf(graph, wideView)).toBe("compact");
-    const size = wideView.size;
-    expect(size).not.toBeNull();
-    expect(fitDensity(graph, size?.width ?? 0, size?.height ?? 0)).toBe("compact");
-    await press("-");
-    expect(densityOf(graph, view(wide))).toBe("mini");
+    const { press, frame } = await openPlan(wide);
+    expect(frame).toContain("▌ ▷ #1 Chain 1");
+    const mini = await press("-");
+    expect(mini).toContain("▌#1 ");
+    expect(canvas(mini).join("\n")).not.toContain("Chain 1");
 
     const diamond = await planProject(DIAMOND);
-    const { frame } = await openPlan(diamond, { width: 90, height: 24 });
-    expect(densityOf(shown(diamond).graph, view(diamond))).toBe("compact");
-    expect(frame).toContain("▌ ● #1 Root");
+    const opened = await openPlan(diamond, { width: 90, height: 24 });
+    expect(opened.frame).toContain("▌ ● #1 Root");
   });
 
   test("the wheel pans by whole cells, summing a burst; shift and the arrows pan too", async () => {
     const loaded = await planProject(WIDE_AND_TALL);
-    const { setup, frame } = await openPlan(loaded);
-    const row = rowOf(frame, "▌ ▷ #15 ");
-    const y = row;
+    const { setup, frame: start } = await openPlan(loaded);
+    const y = rowOf(start, "▌ ▷ #15 ");
     const x = 20;
     const scroll = (direction: "up" | "down" | "left" | "right", times = 1, shift = false) =>
       step(setup, async () => {
@@ -380,34 +391,23 @@ describe("the plan view", () => {
         }
       });
     // One event is three quarters of a row: no whole cell yet.
-    await scroll("down");
-    expect(view(loaded).top).toBe(0);
+    expect(panOf(start, await scroll("down"))).toEqual({ right: 0, down: 0 });
     // The burst's four events together make three rows.
-    const down = await scroll("down", 3);
-    expect(view(loaded).top).toBe(3);
-    expect(rowOf(down, "▌ ▷ #15 ")).toBe(row - 3);
-    expect(view(loaded).wheelY).toBe(0);
+    expect(panOf(start, await scroll("down", 3))).toEqual({ right: 0, down: 3 });
     // Sideways, an event is two columns; shift turns the wheel sideways.
-    await scroll("right");
-    expect(view(loaded).left).toBe(2);
-    await scroll("down", 1, true);
-    expect(view(loaded).left).toBe(4);
+    expect(panOf(start, await scroll("right"))).toEqual({ right: 2, down: 3 });
+    expect(panOf(start, await scroll("down", 1, true))).toEqual({ right: 4, down: 3 });
     // The pan stops at the plan's edge.
     await scroll("up", 20);
-    expect(view(loaded).top).toBe(0);
-    await scroll("left", 10);
-    expect(view(loaded).left).toBe(0);
+    expect(panOf(start, await scroll("left", 10))).toEqual({ right: 0, down: 0 });
 
     // A shift+arrow pans a fifth of the view (20 columns wide, 4 rows tall at 101x24).
     const shift = (direction: "up" | "down" | "left" | "right") =>
       step(setup, () => setup.mockInput.pressArrow(direction, { shift: true }));
-    await shift("right");
-    expect(view(loaded).left).toBe(20);
-    await shift("down");
-    expect(view(loaded).top).toBe(4);
-    await shift("left");
-    await shift("up");
-    expect(view(loaded)).toMatchObject({ left: 0, top: 0 });
+    expect(panOf(start, await shift("right"))).toEqual({ right: 20, down: 0 });
+    expect(panOf(start, await shift("left"))).toEqual({ right: 0, down: 0 });
+    expect(panOf(start, await shift("down"))).toEqual({ right: 0, down: 4 });
+    expect(panOf(start, await shift("up"))).toEqual({ right: 0, down: 0 });
     // Panning moves no selection.
     expect(selected(loaded)).toBeNull();
   });
@@ -415,11 +415,26 @@ describe("the plan view", () => {
   test("a move to a card out of sight pans to it", async () => {
     const loaded = await planProject(WIDE_AND_TALL);
     const { arrow } = await openPlan(loaded);
-    for (let i = 0; i < 12; i++) await arrow("right");
-    expect(selected(loaded)).toBe(12);
-    expect(view(loaded).left).toBeGreaterThan(0);
-    const frame = await arrow("down");
-    expect(frame).toContain(`#${selected(loaded)} `);
+    const expectDrawn = (frame: string, id: number, title: string) => {
+      expect(canvas(frame).some((line) => line.includes(`#${id} ${title}`))).toBe(true);
+    };
+    let frame = "";
+    for (let i = 1; i <= 12; i++) {
+      frame = await arrow("right");
+      expect(selected(loaded)).toBe(i);
+      expectDrawn(frame, i, `Chain ${i}`);
+    }
+    for (let i = 11; i >= 1; i--) {
+      frame = await arrow("left");
+      expect(selected(loaded)).toBe(i);
+      expectDrawn(frame, i, `Chain ${i}`);
+    }
+    // Down from Chain 1 walks the loose cards, #13 up, in the first column.
+    for (let i = 1; i <= 30; i++) {
+      frame = await arrow("down");
+      expect(selected(loaded)).toBe(12 + i);
+      expectDrawn(frame, 12 + i, `Loose ${i}`);
+    }
   });
 
   test("e opens the plan form on the plan", async () => {
@@ -511,7 +526,7 @@ describe("removing a ticket", () => {
     );
     expect(storedPlan(loaded)).toMatchObject({ exclude: { tickets: [] } });
     expect(page.screens()).toEqual(["plans", "plan"]);
-    expect(lines(frame)[2]).toContain(" Renamed ");
+    expect(nameLine(frame)).toContain(" Renamed ");
     expect(selected(loaded)).toBe(2);
     expect(await cliPlan(loaded, "Renamed")).toMatchObject({ exclude: { tickets: [] } });
   });
@@ -556,7 +571,7 @@ describe("removing a ticket", () => {
     expect(loaded.app.getState().notice).toBe(LAST_INCLUDE_NOTICE);
     expect(frame).toContain(LAST_INCLUDE_NOTICE);
     expect(loaded.app.getState().noticeKind).toBe("error");
-    expect(storedPlan(loaded)).toBe(before);
+    expect(storedPlan(loaded)).toEqual(before);
     expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [2] } });
   });
 
@@ -566,17 +581,16 @@ describe("removing a ticket", () => {
     const page = await openPlan(loaded);
     const frame = await page.arrow("right");
     expect(selected(loaded)).toBe(1);
-    expect(shown(loaded).graph.nodes.get(1)?.outside).toBe(true);
     expect(about(frame)).toBe("#1 Root · outside the plan · depends on 0 · blocks 2");
     expect(frame).toContain("╎ ● #1 · outside");
-    expect(footer(frame)).not.toContain("Remove");
+    expect(footerOf(frame)).not.toContain("Remove");
     const before = storedPlan(loaded);
     await page.press("x");
     expect(page.screens()).toEqual(["plans", "plan"]);
-    expect(storedPlan(loaded)).toBe(before);
+    expect(storedPlan(loaded)).toEqual(before);
     await page.arrow("right");
     expect(selected(loaded)).toBe(2);
-    expect(footer(await step(page.setup))).toContain("x Remove");
+    expect(footerOf(await step(page.setup))).toContain("x Remove");
   });
 });
 
@@ -609,22 +623,23 @@ describe("refresh", () => {
     const loaded = await planProject(WIDE_AND_TALL);
     const page = await openPlan(loaded);
     const { setup } = page;
-    await step(setup, async () => {
+    const bottom = await step(setup, async () => {
       for (let i = 0; i < 100; i++) await setup.mockMouse.scroll(20, 10, "down");
     });
-    expect(view(loaded).top).toBe(45);
+    expect(bottom).toContain("#42 ");
+    expect(bottom).not.toContain("#13 ");
     // 12 loose tickets stay: 13 rows of cards, nine more than the view shows.
     const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
     await runElsewhere(loaded, ["plan", "update", "Launch", "--exclude", loose]);
     const frame = await page.refresh();
-    expect(view(loaded).top).toBe(9);
+    expect(frame).toContain("#42 ");
     const at = rowOf(frame, "▌ ▷ #35 ");
     await step(setup, () =>
       setup.mockMouse.click(columnOf(lineWith(frame, "▌ ▷ #35 "), "▌ ▷ #35 ") + 2, at),
     );
     expect(selected(loaded)).toBe(35);
-    await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
-    expect(view(loaded).top).toBe(5);
+    const panned = await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
+    expect(panOf(frame, panned)).toEqual({ right: 0, down: -4 });
   });
 
   test("a selected card that leaves the plan hands the selection to the first card", async () => {

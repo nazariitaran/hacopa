@@ -3,8 +3,6 @@ import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
 import type { PageSummary } from "../../../../src/core/page.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
-import type { TicketRecord } from "../../../../src/core/ticket.ts";
-import type { ProjectState } from "../../../../src/tui/state/app-state.ts";
 import { ReaderModel } from "../../../../src/tui/widgets/markdown/reader-model.ts";
 import {
   type PageLayout,
@@ -13,33 +11,19 @@ import {
   type Stop,
   sliceRuns,
 } from "../../../../src/tui/widgets/markdown/runs.ts";
-import { laidOut, stylesOf, texts } from "./helpers.ts";
+import { laidOut, projectState, stylesOf, texts, ticketRecord } from "./helpers.ts";
 
 function page(id: number, name: string): PageSummary {
   return { id, name, folder: null, created: "", updated: "", etag: "" };
 }
 
-function ticket(id: number, title: string, category: TicketRecord["category"]): TicketRecord {
-  return {
-    id,
-    title,
-    description: null,
-    status: category,
-    category,
-    tags: [],
-    assignee: null,
-    milestone: null,
-    dependsOn: [],
-    created: "",
-    updated: "",
-    etag: "",
-  };
-}
-
-const PROJECT = {
+const PROJECT = projectState({
   pages: [page(1, "Setup"), page(2, "Release notes")],
-  tickets: [ticket(12, "Fix the login form", "started"), ticket(13, "Ship it", "complete")],
-} as unknown as ProjectState;
+  tickets: [
+    ticketRecord(12, "Fix the login form", "started"),
+    ticketRecord(13, "Ship it", "complete"),
+  ],
+});
 
 /** Reader data over the project, which records what the links open. */
 function dataOf(opened: string[]): Partial<ReaderData> {

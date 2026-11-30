@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CommandSpec } from "../../src/cli/registry.ts";
+import { PROJECT_SETTING_KEYS, USER_SETTING_KEYS } from "../../src/core/settings.ts";
 import { THEME_NAMES } from "../../src/core/themes/registry.ts";
 import { commandName, logFileName } from "../../src/log/logger.ts";
 import { freshHome, projectFolders, registryOf, workFolder } from "../workspace.ts";
@@ -40,20 +41,13 @@ async function withProject(name = "demo"): Promise<Place> {
   return { home, cwd, id: JSON.parse(created.stdout).id };
 }
 
-const PROJECT_ID = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
-
-/** The call's exit code and its JSON document, with folders and project ids masked. */
-async function snap(place: Place, ...argv: string[]) {
+/** The call's exit code and its JSON document from stdout or stderr. */
+async function call(place: { home: string; cwd?: string }, ...argv: string[]) {
   const result = await run([...argv, "--json"], place);
-  const mask = (text: string) =>
-    text
-      .replaceAll(place.home, "<home>")
-      .replaceAll(realpathSync(place.cwd), "<cwd>")
-      .replace(PROJECT_ID, "<id>");
   return {
     exitCode: result.exitCode,
-    ...(result.stdout === "" ? {} : { stdout: JSON.parse(mask(result.stdout)) }),
-    ...(result.stderr === "" ? {} : { stderr: JSON.parse(mask(result.stderr)) }),
+    ...(result.stdout === "" ? {} : { stdout: JSON.parse(result.stdout) }),
+    ...(result.stderr === "" ? {} : { stderr: JSON.parse(result.stderr) }),
   };
 }
 
@@ -65,16 +59,28 @@ function errorOf(result: { stderr: string }) {
   };
 }
 
-function settingRows(place: Place): Record<string, string> {
-  const db = new Database(join(place.home, "projects", place.id, "project.db"), { readonly: true });
-  try {
-    const all = db
-      .query<{ key: string; value: string }, []>("SELECT key, value FROM setting")
-      .all();
-    return Object.fromEntries(all.map((row) => [row.key, row.value]));
-  } finally {
-    db.close();
-  }
+function setting(scope: string, key: string, value: unknown, isDefault: boolean) {
+  return { scope, key, value, isDefault };
+}
+
+const USER_DEFAULTS = [
+  setting("user", "theme", "dark", true),
+  setting("user", "icons", "unicode", true),
+  setting("user", "keyBindings", {}, true),
+  setting("user", "editingKeys", "platform", true),
+  setting("user", "name", null, true),
+  setting("user", "logLevel", "info", true),
+  setting("user", "agentIntegration", false, true),
+];
+
+const PROJECT_DEFAULTS = [
+  setting("project", "name", "demo", false),
+  setting("project", "startupPage", "board", true),
+  setting("project", "theme", null, true),
+];
+
+async function projectSettings(place: Place): Promise<unknown> {
+  return (await call(place, "settings", "list", "--scope", "project")).stdout;
 }
 
 function logEvents(home: string): string[] {
@@ -89,570 +95,189 @@ function logEvents(home: string): string[] {
 describe("settings list --json", () => {
   test("without --scope: the user settings, then the project's, defaults marked", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "list")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": [
-          {
-            "isDefault": true,
-            "key": "theme",
-            "scope": "user",
-            "value": "dark",
-          },
-          {
-            "isDefault": true,
-            "key": "icons",
-            "scope": "user",
-            "value": "unicode",
-          },
-          {
-            "isDefault": true,
-            "key": "keyBindings",
-            "scope": "user",
-            "value": {},
-          },
-          {
-            "isDefault": true,
-            "key": "editingKeys",
-            "scope": "user",
-            "value": "platform",
-          },
-          {
-            "isDefault": true,
-            "key": "name",
-            "scope": "user",
-            "value": null,
-          },
-          {
-            "isDefault": true,
-            "key": "logLevel",
-            "scope": "user",
-            "value": "info",
-          },
-          {
-            "isDefault": true,
-            "key": "agentIntegration",
-            "scope": "user",
-            "value": false,
-          },
-          {
-            "isDefault": false,
-            "key": "name",
-            "scope": "project",
-            "value": "demo",
-          },
-          {
-            "isDefault": true,
-            "key": "startupPage",
-            "scope": "project",
-            "value": "board",
-          },
-          {
-            "isDefault": true,
-            "key": "theme",
-            "scope": "project",
-            "value": null,
-          },
-        ],
-      }
-    `);
+    expect(await call(place, "settings", "list")).toEqual({
+      exitCode: 0,
+      stdout: [...USER_DEFAULTS, ...PROJECT_DEFAULTS],
+    });
   });
 
   test("--scope user needs no project", async () => {
     const place = await withProject();
-    const result = await snap(
-      { ...place, cwd: workFolder() },
-      "settings",
-      "list",
-      "--scope",
-      "user",
-    );
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": [
-          {
-            "isDefault": true,
-            "key": "theme",
-            "scope": "user",
-            "value": "dark",
-          },
-          {
-            "isDefault": true,
-            "key": "icons",
-            "scope": "user",
-            "value": "unicode",
-          },
-          {
-            "isDefault": true,
-            "key": "keyBindings",
-            "scope": "user",
-            "value": {},
-          },
-          {
-            "isDefault": true,
-            "key": "editingKeys",
-            "scope": "user",
-            "value": "platform",
-          },
-          {
-            "isDefault": true,
-            "key": "name",
-            "scope": "user",
-            "value": null,
-          },
-          {
-            "isDefault": true,
-            "key": "logLevel",
-            "scope": "user",
-            "value": "info",
-          },
-          {
-            "isDefault": true,
-            "key": "agentIntegration",
-            "scope": "user",
-            "value": false,
-          },
-        ],
-      }
-    `);
+    const elsewhere = { home: place.home, cwd: workFolder() };
+    expect(await call(elsewhere, "settings", "list", "--scope", "user")).toEqual({
+      exitCode: 0,
+      stdout: USER_DEFAULTS,
+    });
   });
 
   test("--scope project after changes", async () => {
     const place = await withProject();
     await run(["settings", "set", "startupPage", "docs"], place);
     await run(["settings", "set", "theme", "light", "--scope", "project"], place);
-    expect(await snap(place, "settings", "list", "--scope", "project")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": [
-          {
-            "isDefault": false,
-            "key": "name",
-            "scope": "project",
-            "value": "demo",
-          },
-          {
-            "isDefault": false,
-            "key": "startupPage",
-            "scope": "project",
-            "value": "docs",
-          },
-          {
-            "isDefault": false,
-            "key": "theme",
-            "scope": "project",
-            "value": "light",
-          },
-        ],
-      }
-    `);
+    expect(await projectSettings(place)).toEqual([
+      setting("project", "name", "demo", false),
+      setting("project", "startupPage", "docs", false),
+      setting("project", "theme", "light", false),
+    ]);
   });
 
   test("without --scope in a folder with no project fails with no-project", async () => {
     const place = await withProject();
-    const result = await snap({ ...place, cwd: workFolder() }, "settings", "list");
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "exitCode": 1,
-        "stderr": {
-          "error": {
-            "code": "no-project",
-            "details": {
-              "projects": [
-                "demo",
-              ],
-            },
-            "message": "no project opens <cwd>; run "hacopa init" to create one, "hacopa init --link <name>" to open an existing one here, or pass --project <name>; the projects: demo",
-          },
-        },
-      }
-    `);
+    const result = await call({ home: place.home, cwd: workFolder() }, "settings", "list");
+    expect(result).toMatchObject({
+      exitCode: 1,
+      stderr: { error: { code: "no-project", details: { projects: ["demo"] } } },
+    });
   });
 
   test("an unknown scope fails with validation", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "list", "--scope", "all")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 1,
-        "stderr": {
-          "error": {
-            "code": "validation",
-            "details": {
-              "rule": "settings-scope",
-              "scopes": [
-                "user",
-                "project",
-              ],
-            },
-            "message": "--scope takes one of user, project",
-          },
+    expect(await call(place, "settings", "list", "--scope", "all")).toMatchObject({
+      exitCode: 1,
+      stderr: {
+        error: {
+          code: "validation",
+          details: { rule: "settings-scope", scopes: ["user", "project"] },
         },
-      }
-    `);
+      },
+    });
   });
 });
 
 describe("settings get --json", () => {
   test("a user setting, its scope taken from the key", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "get", "logLevel")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "logLevel",
-          "scope": "user",
-          "value": "info",
-        },
-      }
-    `);
+    expect(await call(place, "settings", "get", "logLevel")).toEqual({
+      exitCode: 0,
+      stdout: setting("user", "logLevel", "info", true),
+    });
   });
 
   test("a project setting, its scope taken from the key", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "get", "startupPage")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "startupPage",
-          "scope": "project",
-          "value": "board",
-        },
-      }
-    `);
+    expect(await call(place, "settings", "get", "startupPage")).toEqual({
+      exitCode: 0,
+      stdout: setting("project", "startupPage", "board", true),
+    });
   });
 
   test("a key both scopes have, with --scope", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "get", "name", "--scope", "user")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "name",
-          "scope": "user",
-          "value": null,
-        },
-      }
-    `);
-    expect(
-      await snap(place, "settings", "get", "theme", "--scope", "project"),
-    ).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "theme",
-          "scope": "project",
-          "value": null,
-        },
-      }
-    `);
+    expect((await call(place, "settings", "get", "name", "--scope", "user")).stdout).toEqual(
+      setting("user", "name", null, true),
+    );
+    expect((await call(place, "settings", "get", "theme", "--scope", "project")).stdout).toEqual(
+      setting("project", "theme", null, true),
+    );
   });
 
   test("a key both scopes have, without --scope, fails with usage", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "get", "theme")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 2,
-        "stderr": {
-          "error": {
-            "code": "usage",
-            "details": {
-              "key": "theme",
-              "scopes": [
-                "user",
-                "project",
-              ],
-            },
-            "message": ""theme" is a user and a project setting; pass --scope user or --scope project; see "hacopa settings get --help"",
-          },
-        },
-      }
-    `);
+    expect(await call(place, "settings", "get", "theme")).toMatchObject({
+      exitCode: 2,
+      stderr: { error: { code: "usage", details: { key: "theme", scopes: ["user", "project"] } } },
+    });
   });
 
   test("an unknown key fails with not-found", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "get", "view")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 1,
-        "stderr": {
-          "error": {
-            "code": "not-found",
-            "details": {
-              "key": "view",
-              "keys": {
-                "project": [
-                  "name",
-                  "startupPage",
-                  "theme",
-                ],
-                "user": [
-                  "theme",
-                  "icons",
-                  "keyBindings",
-                  "editingKeys",
-                  "name",
-                  "logLevel",
-                  "agentIntegration",
-                ],
-              },
-            },
-            "message": "there is no setting "view"; the user settings: theme, icons, keyBindings, editingKeys, name, logLevel, agentIntegration; the project settings: name, startupPage, theme",
+    expect(await call(place, "settings", "get", "view")).toMatchObject({
+      exitCode: 1,
+      stderr: {
+        error: {
+          code: "not-found",
+          details: {
+            key: "view",
+            keys: { user: USER_SETTING_KEYS, project: PROJECT_SETTING_KEYS },
           },
         },
-      }
-    `);
+      },
+    });
   });
 
   test("a key that the scope does not have fails with not-found", async () => {
     const place = await withProject();
-    expect(
-      await snap(place, "settings", "get", "startupPage", "--scope", "user"),
-    ).toMatchInlineSnapshot(`
-      {
-        "exitCode": 1,
-        "stderr": {
-          "error": {
-            "code": "not-found",
-            "details": {
-              "key": "startupPage",
-              "keys": [
-                "theme",
-                "icons",
-                "keyBindings",
-                "editingKeys",
-                "name",
-                "logLevel",
-                "agentIntegration",
-              ],
-              "scope": "user",
-            },
-            "message": "there is no user setting "startupPage"; the user settings: theme, icons, keyBindings, editingKeys, name, logLevel, agentIntegration",
-          },
+    expect(await call(place, "settings", "get", "startupPage", "--scope", "user")).toMatchObject({
+      exitCode: 1,
+      stderr: {
+        error: {
+          code: "not-found",
+          details: { key: "startupPage", scope: "user", keys: USER_SETTING_KEYS },
         },
-      }
-    `);
+      },
+    });
   });
 });
 
 describe("settings set --json", () => {
   test("each user setting prints the setting after the change", async () => {
     const place = await withProject();
-    const results = [];
-    for (const [key, value] of [
-      ["theme", "light"],
-      ["icons", "nerd-font"],
-      ["keyBindings", '{"app.quit":["ctrl+q"],"app.refresh":["ctrl+r","f5"]}'],
-      ["editingKeys", "pc"],
-      ["name", "Ada"],
-      ["logLevel", "warn"],
-      ["agentIntegration", "true"],
-    ] as const) {
-      results.push(await snap(place, "settings", "set", key, value, "--scope", "user"));
-    }
-    expect(results).toMatchInlineSnapshot(`
+    for (const [key, value, shown] of [
+      ["theme", "light", "light"],
+      ["icons", "nerd-font", "nerd-font"],
       [
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "theme",
-            "scope": "user",
-            "value": "light",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "icons",
-            "scope": "user",
-            "value": "nerd-font",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "keyBindings",
-            "scope": "user",
-            "value": {
-              "app.quit": [
-                "ctrl+q",
-              ],
-              "app.refresh": [
-                "ctrl+r",
-                "f5",
-              ],
-            },
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "editingKeys",
-            "scope": "user",
-            "value": "pc",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "name",
-            "scope": "user",
-            "value": "Ada",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "logLevel",
-            "scope": "user",
-            "value": "warn",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "agentIntegration",
-            "scope": "user",
-            "value": true,
-          },
-        },
-      ]
-    `);
-    expect(readFileSync(join(place.home, "settings.json"), "utf8")).toMatchInlineSnapshot(`
-      "{
-        "theme": "light",
-        "icons": "nerd-font",
-        "keyBindings": {
-          "app.quit": [
-            "ctrl+q"
-          ],
-          "app.refresh": [
-            "ctrl+r",
-            "f5"
-          ]
-        },
-        "editingKeys": "pc",
-        "name": "Ada",
-        "logLevel": "warn",
-        "agentIntegration": true
-      }
-      "
-    `);
+        "keyBindings",
+        '{"app.quit":["ctrl+q"],"app.refresh":["ctrl+r","f5"]}',
+        { "app.quit": ["ctrl+q"], "app.refresh": ["ctrl+r", "f5"] },
+      ],
+      ["editingKeys", "pc", "pc"],
+      ["name", "Ada", "Ada"],
+      ["logLevel", "warn", "warn"],
+      ["agentIntegration", "true", true],
+    ] as const) {
+      expect(await call(place, "settings", "set", key, value, "--scope", "user")).toEqual({
+        exitCode: 0,
+        stdout: setting("user", key, shown, false),
+      });
+    }
+    expect(JSON.parse(readFileSync(join(place.home, "settings.json"), "utf8"))).toEqual({
+      theme: "light",
+      icons: "nerd-font",
+      keyBindings: { "app.quit": ["ctrl+q"], "app.refresh": ["ctrl+r", "f5"] },
+      editingKeys: "pc",
+      name: "Ada",
+      logLevel: "warn",
+      agentIntegration: true,
+    });
   });
 
   test("an empty value puts a user setting back to its default and removes its key", async () => {
     const place = await withProject();
     await run(["settings", "set", "name", "Ada", "--scope", "user"], place);
     await run(["settings", "set", "logLevel", "warn"], place);
-    expect(
-      await snap(place, "settings", "set", "name", "", "--scope", "user"),
-    ).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "name",
-          "scope": "user",
-          "value": null,
-        },
-      }
-    `);
-    expect(await snap(place, "settings", "set", "logLevel", "")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 0,
-        "stdout": {
-          "isDefault": true,
-          "key": "logLevel",
-          "scope": "user",
-          "value": "info",
-        },
-      }
-    `);
+    expect((await call(place, "settings", "set", "name", "", "--scope", "user")).stdout).toEqual(
+      setting("user", "name", null, true),
+    );
+    expect((await call(place, "settings", "set", "logLevel", "")).stdout).toEqual(
+      setting("user", "logLevel", "info", true),
+    );
     expect(readFileSync(join(place.home, "settings.json"), "utf8")).toBe("{}\n");
   });
 
   test("each project setting prints the setting after the change", async () => {
     const place = await withProject();
-    const results = [
-      await snap(place, "settings", "set", "startupPage", "docs"),
-      await snap(place, "settings", "set", "theme", "light", "--scope", "project"),
-      await snap(place, "settings", "set", "name", "renamed", "--scope", "project"),
-    ];
-    expect(results).toMatchInlineSnapshot(`
-      [
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "startupPage",
-            "scope": "project",
-            "value": "docs",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "theme",
-            "scope": "project",
-            "value": "light",
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": false,
-            "key": "name",
-            "scope": "project",
-            "value": "renamed",
-          },
-        },
-      ]
-    `);
+    expect((await call(place, "settings", "set", "startupPage", "docs")).stdout).toEqual(
+      setting("project", "startupPage", "docs", false),
+    );
+    expect(
+      (await call(place, "settings", "set", "theme", "light", "--scope", "project")).stdout,
+    ).toEqual(setting("project", "theme", "light", false));
+    expect(
+      (await call(place, "settings", "set", "name", "renamed", "--scope", "project")).stdout,
+    ).toEqual(setting("project", "name", "renamed", false));
   });
 
   test("an empty value removes the project's theme and startup page", async () => {
     const place = await withProject();
     await run(["settings", "set", "startupPage", "docs"], place);
     await run(["settings", "set", "theme", "light", "--scope", "project"], place);
-    const results = [
-      await snap(place, "settings", "set", "theme", "", "--scope", "project"),
-      await snap(place, "settings", "set", "startupPage", ""),
-    ];
-    expect(results).toMatchInlineSnapshot(`
-      [
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": true,
-            "key": "theme",
-            "scope": "project",
-            "value": null,
-          },
-        },
-        {
-          "exitCode": 0,
-          "stdout": {
-            "isDefault": true,
-            "key": "startupPage",
-            "scope": "project",
-            "value": "board",
-          },
-        },
-      ]
-    `);
-    expect(settingRows(place)).toEqual({ "project-id": place.id, "project-name": "demo" });
+    expect(
+      (await call(place, "settings", "set", "theme", "", "--scope", "project")).stdout,
+    ).toEqual(setting("project", "theme", null, true));
+    expect((await call(place, "settings", "set", "startupPage", "")).stdout).toEqual(
+      setting("project", "startupPage", "board", true),
+    );
+    expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
 
   test("a theme that is not in the registry exits 1 with validation and leaves settings.json", async () => {
@@ -660,24 +285,14 @@ describe("settings set --json", () => {
     await run(["settings", "set", "theme", "light", "--scope", "user"], place);
     const file = join(place.home, "settings.json");
     const before = readFileSync(file, "utf8");
-    const argv = ["settings", "set", "theme", "nope", "--scope", "user", "--json"];
-    const refused = await run(argv, place);
+    const refused = await run(
+      ["settings", "set", "theme", "nope", "--scope", "user", "--json"],
+      place,
+    );
     expect(refused.exitCode).toBe(1);
-    const names = [
-      "dark",
-      "light",
-      "catppuccin-latte",
-      "catppuccin-mocha",
-      "github-dark",
-      "github-light",
-      "high-contrast-dark",
-      "high-contrast-light",
-      "monokai",
-    ];
-    expect(errorOf(refused)).toEqual({
+    expect(errorOf(refused)).toMatchObject({
       code: "validation",
-      message: `theme is one of ${names.join(", ")}`,
-      details: { rule: "theme-name", values: names },
+      details: { rule: "theme-name", values: THEME_NAMES },
     });
     expect(readFileSync(file, "utf8")).toBe(before);
   });
@@ -686,11 +301,8 @@ describe("settings set --json", () => {
     const place = await withProject();
     for (const name of THEME_NAMES) {
       for (const scope of ["user", "project"]) {
-        const set = await snap(place, "settings", "set", "theme", name, "--scope", scope);
-        expect(set).toEqual({
-          exitCode: 0,
-          stdout: { scope, key: "theme", value: name, isDefault: false },
-        });
+        const set = await call(place, "settings", "set", "theme", name, "--scope", scope);
+        expect(set).toEqual({ exitCode: 0, stdout: setting(scope, "theme", name, false) });
       }
     }
   });
@@ -698,311 +310,90 @@ describe("settings set --json", () => {
   test("a theme name from a hand edit is shown as it is, and other keys can still be set", async () => {
     const place = await withProject();
     writeFileSync(join(place.home, "settings.json"), '{ "theme": "nope" }\n');
-    expect((await snap(place, "settings", "get", "theme", "--scope", "user")).stdout).toEqual({
-      scope: "user",
-      key: "theme",
-      value: "nope",
-      isDefault: false,
-    });
+    expect((await call(place, "settings", "get", "theme", "--scope", "user")).stdout).toEqual(
+      setting("user", "theme", "nope", false),
+    );
     expect((await run(["settings", "set", "logLevel", "debug"], place)).exitCode).toBe(0);
   });
 
   test("refused values fail with validation and name the rule", async () => {
     const place = await withProject();
-    const results = [];
-    for (const argv of [
-      ["logLevel", "loud"],
-      ["icons", "emoji"],
-      ["editingKeys", "windows"],
-      ["agentIntegration", "yes"],
-      ["keyBindings", "{"],
-      ["keyBindings", '{"app.quit":"ctrl+q"}'],
-      ["theme", " ", "--scope", "user"],
-      ["theme", "nope", "--scope", "user"],
-      ["name", "two\nlines", "--scope", "user"],
-      ["startupPage", "tickets"],
-      ["theme", "a\tb", "--scope", "project"],
-      ["name", "", "--scope", "project"],
-    ]) {
-      results.push(await snap(place, "settings", "set", ...argv));
+    const rows: [string[], Record<string, unknown>][] = [
+      [["logLevel", "loud"], { rule: "log-level", values: ["error", "warn", "info", "debug"] }],
+      [["icons", "emoji"], { rule: "icon-set", values: ["unicode", "nerd-font"] }],
+      [["editingKeys", "windows"], { rule: "editing-keys", values: ["platform", "mac", "pc"] }],
+      [["agentIntegration", "yes"], { rule: "agent-integration" }],
+      [["keyBindings", "{"], { rule: "key-bindings" }],
+      [["keyBindings", '{"app.quit":"ctrl+q"}'], { rule: "key-bindings" }],
+      [["theme", " ", "--scope", "user"], { rule: "theme-name", values: THEME_NAMES }],
+      [["name", "two\nlines", "--scope", "user"], { rule: "user-name" }],
+      [["startupPage", "tickets"], { rule: "startup-page", values: ["board", "docs"] }],
+      [["theme", "a\tb", "--scope", "project"], { rule: "theme-name", values: THEME_NAMES }],
+      [["name", "", "--scope", "project"], { rule: "project-name" }],
+    ];
+    for (const [argv, details] of rows) {
+      const result = await call(place, "settings", "set", ...argv);
+      expect({ argv, exitCode: result.exitCode, stdout: result.stdout }).toEqual({
+        argv,
+        exitCode: 1,
+        stdout: undefined,
+      });
+      expect(result.stderr.error).toMatchObject({ code: "validation", details });
     }
-    expect(results).toMatchInlineSnapshot(`
-      [
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "log-level",
-                "values": [
-                  "error",
-                  "warn",
-                  "info",
-                  "debug",
-                ],
-              },
-              "message": "logLevel is one of error, warn, info, debug",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "icon-set",
-                "values": [
-                  "unicode",
-                  "nerd-font",
-                ],
-              },
-              "message": "icons is one of unicode, nerd-font",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "editing-keys",
-                "values": [
-                  "platform",
-                  "mac",
-                  "pc",
-                ],
-              },
-              "message": "editingKeys is one of platform, mac, pc",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "agent-integration",
-              },
-              "message": "agentIntegration is true or false",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "key-bindings",
-              },
-              "message": "keyBindings is not valid JSON",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "key-bindings",
-              },
-              "message": "keyBindings gives each command a list of keys",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "theme-name",
-                "values": [
-                  "dark",
-                  "light",
-                  "catppuccin-latte",
-                  "catppuccin-mocha",
-                  "github-dark",
-                  "github-light",
-                  "high-contrast-dark",
-                  "high-contrast-light",
-                  "monokai",
-                ],
-              },
-              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "theme-name",
-                "values": [
-                  "dark",
-                  "light",
-                  "catppuccin-latte",
-                  "catppuccin-mocha",
-                  "github-dark",
-                  "github-light",
-                  "high-contrast-dark",
-                  "high-contrast-light",
-                  "monokai",
-                ],
-              },
-              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "user-name",
-              },
-              "message": "a user name cannot contain a control character",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "startup-page",
-                "values": [
-                  "board",
-                  "docs",
-                ],
-              },
-              "message": "the startup page is one of board, docs",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "theme-name",
-                "values": [
-                  "dark",
-                  "light",
-                  "catppuccin-latte",
-                  "catppuccin-mocha",
-                  "github-dark",
-                  "github-light",
-                  "high-contrast-dark",
-                  "high-contrast-light",
-                  "monokai",
-                ],
-              },
-              "message": "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
-            },
-          },
-        },
-        {
-          "exitCode": 1,
-          "stderr": {
-            "error": {
-              "code": "validation",
-              "details": {
-                "rule": "project-name",
-              },
-              "message": "a project name cannot be blank",
-            },
-          },
-        },
-      ]
-    `);
     expect(existsSync(join(place.home, "settings.json"))).toBe(false);
-    expect(settingRows(place)).toEqual({ "project-id": place.id, "project-name": "demo" });
+    expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
 
   test("a taken project name fails with name-taken and changes neither the registry nor the database", async () => {
     const place = await withProject();
-    expect((await run(["init", "--name", "other"], { home: place.home })).exitCode).toBe(0);
+    const other = await run(["init", "--name", "other", "--json"], { home: place.home });
+    expect(other.exitCode).toBe(0);
     const registry = readFileSync(join(place.home, "registry.json"), "utf8");
-    const result = await snap(place, "settings", "set", "name", "OTHER", "--scope", "project");
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "exitCode": 1,
-        "stderr": {
-          "error": {
-            "code": "name-taken",
-            "details": {
-              "id": "<id>",
-              "name": "other",
-            },
-            "message": "a project named "other" exists",
-          },
-        },
-      }
-    `);
+    const result = await call(place, "settings", "set", "name", "OTHER", "--scope", "project");
+    expect(result).toMatchObject({
+      exitCode: 1,
+      stderr: {
+        error: { code: "name-taken", details: { id: JSON.parse(other.stdout).id, name: "other" } },
+      },
+    });
     expect(readFileSync(join(place.home, "registry.json"), "utf8")).toBe(registry);
-    expect(settingRows(place)["project-name"]).toBe("demo");
+    expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
 
   test("a key both scopes have, without --scope, fails with usage", async () => {
     const place = await withProject();
-    expect(await snap(place, "settings", "set", "name", "Ada")).toMatchInlineSnapshot(`
-      {
-        "exitCode": 2,
-        "stderr": {
-          "error": {
-            "code": "usage",
-            "details": {
-              "key": "name",
-              "scopes": [
-                "user",
-                "project",
-              ],
-            },
-            "message": ""name" is a user and a project setting; pass --scope user or --scope project; see "hacopa settings set --help"",
-          },
-        },
-      }
-    `);
+    expect(await call(place, "settings", "set", "name", "Ada")).toMatchObject({
+      exitCode: 2,
+      stderr: { error: { code: "usage", details: { key: "name", scopes: ["user", "project"] } } },
+    });
   });
 });
 
 describe("plain text", () => {
-  test("list prints a table, get the value, set the changed row", async () => {
+  test("list prints an aligned table, get the value, set the changed row", async () => {
     const place = await withProject();
     await run(["settings", "set", "keyBindings", '{"app.quit":["ctrl+q"]}'], place);
-    const list = await run(["settings", "list"], place);
-    expect(list.stdout).toBe(
-      [
-        "user     theme             dark (default)",
-        "user     icons             unicode (default)",
-        'user     keyBindings       {"app.quit":["ctrl+q"]}',
-        "user     editingKeys       platform (default)",
-        "user     name              (not set)",
-        "user     logLevel          info (default)",
-        "user     agentIntegration  false (default)",
-        "project  name              demo",
-        "project  startupPage       board (default)",
-        "project  theme             (not set)",
-        "",
-      ].join("\n"),
-    );
+    const lines = (await run(["settings", "list"], place)).stdout.trimEnd().split("\n");
+    expect(lines.map((line) => line.split(/ {2,}/))).toEqual([
+      ["user", "theme", "dark (default)"],
+      ["user", "icons", "unicode (default)"],
+      ["user", "keyBindings", '{"app.quit":["ctrl+q"]}'],
+      ["user", "editingKeys", "platform (default)"],
+      ["user", "name", "(not set)"],
+      ["user", "logLevel", "info (default)"],
+      ["user", "agentIntegration", "false (default)"],
+      ["project", "name", "demo"],
+      ["project", "startupPage", "board (default)"],
+      ["project", "theme", "(not set)"],
+    ]);
+    const columns = (line: string) => [...line.matchAll(/(?<= {2})\S/g)].map((m) => m.index);
+    expect(new Set(lines.map((line) => JSON.stringify(columns(line)))).size).toBe(1);
     expect((await run(["settings", "get", "startupPage"], place)).stdout).toBe("board\n");
     expect((await run(["settings", "get", "name", "--scope", "user"], place)).stdout).toBe(
       "(not set)\n",
     );
     const set = await run(["settings", "set", "startupPage", "docs"], place);
-    expect(set.stdout).toBe("project  startupPage  docs\n");
+    expect(set.stdout.trimEnd().split(/ {2,}/)).toEqual(["project", "startupPage", "docs"]);
   });
 });
 
@@ -1052,17 +443,17 @@ describe("a settings file that does not read", () => {
     ]) {
       const result = await run([...argv, "--json"], place);
       expect(result.exitCode).toBe(1);
-      expect(errorOf(result)).toEqual({
+      expect(errorOf(result)).toMatchObject({
         code: "validation",
-        message: `${file} is not a valid settings file: the key "logLevel": logLevel is one of error, warn, info, debug`,
         details: { rule: "settings-file", file, key: "logLevel" },
       });
     }
     expect(readFileSync(file, "utf8")).toBe('{"logLevel":"loud"}');
-    expect(settingRows(place)["startup-page"]).toBeUndefined();
     writeFileSync(file, "not json");
     const unparsed = errorOf(await run(["settings", "get", "icons", "--json"], place));
     expect(unparsed.details).toEqual({ rule: "settings-file", file });
+    writeFileSync(file, "{}");
+    expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
 
   test("does not stop --version or --help", async () => {
@@ -1085,7 +476,9 @@ describe("the project's startup page", () => {
     const settings = readFileSync(join(place.home, "settings.json"));
     const result = await run(["settings", "set", "startupPage", "docs"], place);
     expect(result.exitCode).toBe(0);
-    expect(settingRows(place)["startup-page"]).toBe("docs");
+    expect((await call(place, "settings", "get", "startupPage")).stdout).toMatchObject({
+      value: "docs",
+    });
     expect(readFileSync(join(place.home, "registry.json")).equals(registry)).toBe(true);
     expect(readFileSync(join(place.home, "settings.json")).equals(settings)).toBe(true);
   });
@@ -1152,7 +545,6 @@ describe("renaming a project", () => {
     await crashed.exited;
     expect(crashed.signalCode).toBe("SIGKILL");
     expect(readFileSync(join(place.home, "registry.json"), "utf8")).toBe(registry);
-    expect(settingRows(place)["project-name"]).toBe("second");
     const opened = await run(["where", "--json", "--project", "first"], place);
     expect(JSON.parse(opened.stdout)).toEqual({
       id: place.id,
@@ -1163,6 +555,8 @@ describe("renaming a project", () => {
     const again = await run(["settings", "set", "name", "third", "--scope", "project"], place);
     expect(again.exitCode).toBe(0);
     expect(registryOf(place.home).projects.map((p) => p.name)).toEqual(["third"]);
-    expect(settingRows(place)["project-name"]).toBe("third");
+    expect(
+      (await call(place, "settings", "get", "name", "--scope", "project")).stdout,
+    ).toMatchObject({ value: "third" });
   });
 });

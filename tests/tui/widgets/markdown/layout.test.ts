@@ -14,7 +14,7 @@ import {
   stacked,
 } from "../../../../src/tui/widgets/markdown/runs.ts";
 import { SAMPLES } from "../../../fixtures/markdown/samples.ts";
-import { describeLayout, laidOut, lineText, stylesOf, texts } from "./helpers.ts";
+import { laidOut, lineText, stylesOf, texts } from "./helpers.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -151,16 +151,16 @@ describe("the blocks", () => {
     ]);
     expect(stylesOf(layout, "▣")).toEqual(["success", "success"]);
     expect(stylesOf(layout, "□")).toEqual(["accent", "accent", "accent"]);
-    expect(stylesOf(layout, "done")).toEqual(["mutedText"]);
+    expect(stylesOf(layout, "done")).toEqual(["mutedText", "mutedText"]);
     expect(stylesOf(layout, "quoted done")).toEqual(["mutedText"]);
-    expect(stylesOf(layout, "open")).toEqual(["text"]);
-    expect(stylesOf(layout, "quoted open")).toEqual(["text"]);
+    expect(stylesOf(layout, "open")).toEqual(["text", "text"]);
+    expect(stylesOf(layout, "numbered")).toEqual(["text"]);
   });
 
   test("a quote is behind a bar in mutedText with italic text, a quote in an item under the item's text", () => {
     const layout = laidOut("> quoted\n>\n> more\n> > deep", 20);
     expect(texts(layout)).toEqual(["│ quoted", "│", "│ more", "│", "│ │ deep"]);
-    expect(stylesOf(layout, "│")).toEqual(Array(4).fill("mutedText"));
+    expect(stylesOf(layout, "│")).toEqual(Array(6).fill("mutedText"));
     expect(stylesOf(layout, "│ │")).toEqual(["mutedText"]);
     expect(stylesOf(layout, "quoted")).toEqual(["text italic"]);
     expect(texts(laidOut("- item\n\n  > inner", 20))).toEqual(["• item", "", "  │ inner"]);
@@ -282,6 +282,49 @@ describe("the blocks", () => {
   });
 });
 
+test("a page of markdown and hacopa blocks lays each block out in turn", () => {
+  const source = [
+    "# Release",
+    "",
+    "Ship the **ledger** after [[setup]].",
+    "",
+    "::: callout tone=warning Freeze",
+    "- [ ] tag the build",
+    ":::",
+    "",
+    "::: details Why open=yes",
+    "```",
+    "make release",
+    "```",
+    ":::",
+    "",
+    "::: columns",
+    "::: column",
+    "Left",
+    ":::",
+    "::: column",
+    "Right",
+    ":::",
+    ":::",
+  ].join("\n");
+  const layout = laidOut(source, 60);
+  expect(texts(layout)).toEqual([
+    "Release",
+    "",
+    "Ship the ledger after setup.",
+    "",
+    "┃ ▲ Freeze",
+    "┃ □ tag the build",
+    "",
+    "▾ Why",
+    "   make release",
+    "",
+    `${"Left".padEnd(30)}Right`,
+  ]);
+  expect(stylesOf(layout, "▲")).toEqual(["warning"]);
+  expect(stylesOf(layout, "make release")).toEqual(["text on surface"]);
+});
+
 describe("display width", () => {
   test("CJK text and emoji wrap within the width", () => {
     const source = "日本語のテキストはスペースなしで折り返されます 👩‍💻👩‍💻👩‍💻 and café";
@@ -360,7 +403,6 @@ describe("segments", () => {
     for (const { name, text } of SAMPLES) {
       const page = parsePage(text);
       const segments = new Map(segmentsOf(page).map((segment) => [segment.key, segment.text]));
-      const lines = text.split("\n");
       const layout = laidOut(text, 80);
       let checked = 0;
       for (const line of layout.lines) {
@@ -381,7 +423,6 @@ describe("segments", () => {
         }
       }
       expect(checked).toBeGreaterThan(0);
-      expect(lines.length).toBeGreaterThan(0);
     }
   });
 
@@ -414,34 +455,10 @@ describe("segments", () => {
   });
 });
 
-// The report page runs to thousands of lines: its snapshot holds its start, its line count and a
-// hash of the whole layout, which any change to it changes.
-const LARGE = "poc-projecttui report.md";
-const LARGE_SHOWN = 80;
-
-describe("the sample pages", () => {
-  for (const { name, text } of SAMPLES) {
-    for (const width of [80, 120]) {
-      test(`${name} at ${width} columns`, () => {
-        const layout = laidOut(text, width);
-        for (const line of layout.lines) expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
-        const described = describeLayout(layout);
-        if (name !== LARGE) {
-          expect(described).toMatchSnapshot();
-          return;
-        }
-        const start = describeLayout({ ...layout, lines: layout.lines.slice(0, LARGE_SHOWN) });
-        const hash = Bun.hash(described).toString(16);
-        expect(`${layout.lines.length} lines, hash ${hash}\n${start}`).toMatchSnapshot();
-      });
-    }
-  }
-});
-
 describe("every line fits its width", () => {
-  test("on the sample pages at 20 and 40 columns", () => {
+  test("on the sample pages at 20, 40, 80 and 120 columns", () => {
     for (const { text } of SAMPLES) {
-      for (const width of [20, 40]) {
+      for (const width of [20, 40, 80, 120]) {
         for (const line of laidOut(text, width).lines) {
           expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
         }
@@ -520,9 +537,7 @@ describe("code colours", () => {
   });
 
   test("a block with no colours yet, or past the most the highlighter is given, draws plain", () => {
-    expect(describeLayout(laidOut(SOURCE, 40, { code: () => undefined }))).toBe(
-      describeLayout(laidOut(SOURCE, 40)),
-    );
+    expect(laidOut(SOURCE, 40, { code: () => undefined }).lines).toEqual(laidOut(SOURCE, 40).lines);
     const long = `\`\`\`ts\n${"x".repeat(MOST_HIGHLIGHTED_CHARS + 1)}\n\`\`\``;
     let asked = 0;
     laidOut(long, 40, {

@@ -51,6 +51,8 @@ describe("built-in syntax tokenizers", () => {
       "if true; then",
       "  echo 42 --json | grep ok",
       "fi",
+      'while read line; do echo "$line"; done',
+      "until test -f ready; do pwd; done",
       "cat <<EOF",
       "heredoc line with if and 123",
       "EOF",
@@ -74,7 +76,38 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(code, spans, "42")).toBe("syntaxNumber");
     expect(tokenOf(code, spans, "--json")).toBe("syntaxProperty");
     expect(tokenOf(code, spans, "|")).toBe("syntaxOperator");
+    expect(tokenOf(code, spans, "while")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "read")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "do", code.indexOf("do echo"))).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "done")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "until")).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "test")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "-f")).toBe("syntaxProperty");
+    expect(tokenOf(code, spans, "do", code.indexOf("do pwd"))).toBe("syntaxKeyword");
+    expect(tokenOf(code, spans, "pwd")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "done", code.indexOf("pwd; done"))).toBe("syntaxKeyword");
     expect(tokenOf(code, spans, "heredoc line with if and 123")).toBe("syntaxString");
+  });
+
+  test("sh: number at end of input and flag boundary rules", () => {
+    const endNum = "echo 42";
+    const endSpans = tokenizeCode("sh", endNum);
+    assertValidSpans(endNum, endSpans);
+    expect(tokenOf(endNum, endSpans, "42")).toBe("syntaxNumber");
+
+    const mixedNum = "echo 42px";
+    const mixedSpans = tokenizeCode("sh", mixedNum);
+    assertValidSpans(mixedNum, mixedSpans);
+    expect(tokenOf(mixedNum, mixedSpans, "42")).toBeUndefined();
+
+    const flagRules = ["-f arg", "echo -v --all - -1"].join("\n");
+    const flagSpans = tokenizeCode("sh", flagRules);
+    assertValidSpans(flagRules, flagSpans);
+    expect(tokenOf(flagRules, flagSpans, "-f")).toBeUndefined();
+    expect(tokenOf(flagRules, flagSpans, "-v")).toBe("syntaxProperty");
+    expect(tokenOf(flagRules, flagSpans, "--all")).toBe("syntaxProperty");
+    expect(tokenOf(flagRules, flagSpans, " - ", flagRules.indexOf("--all"))).toBeUndefined();
+    expect(tokenOf(flagRules, flagSpans, "-1")).toBeUndefined();
   });
 
   test("python: decorators, def/class, f-strings, raw/triple strings, comments, numbers and types", () => {
@@ -231,6 +264,7 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(code, spans, "Greet")).toBe("syntaxFunction");
     expect(tokenOf(code, spans, '$"Hi ')).toBe("syntaxString");
     expect(tokenOf(code, spans, "\\n")).toBe("syntaxEscape");
+    expect(tokenOf(code, spans, '@"C:\\')).toBe("syntaxString");
     expect(tokenOf(code, spans, '""')).toBe("syntaxEscape");
     expect(tokenOf(code, spans, "42m")).toBe("syntaxNumber");
     expect(tokenOf(code, spans, "Console")).toBe("syntaxType");
@@ -366,11 +400,25 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(tsCode, tsSpans, "split")).toBe("syntaxFunction");
     expect(tokenOf(tsCode, tsSpans, "length")).toBe("syntaxProperty");
 
-    const jsSpans = tokenizeCode("javascript", "const ok = true && null;\n");
-    assertValidSpans("const ok = true && null;\n", jsSpans);
-    expect(tokenOf("const ok = true && null;\n", jsSpans, "const")).toBe("syntaxKeyword");
-    expect(tokenOf("const ok = true && null;\n", jsSpans, "true")).toBe("syntaxNumber");
-    expect(tokenOf("const ok = true && null;\n", jsSpans, "null")).toBe("syntaxNumber");
+    const jsCode = [
+      "const ok = true && null;",
+      "const list = [...items, greet(item.count)];",
+      "const obj = { run: item.send(1) };",
+    ].join("\n");
+    const jsSpans = tokenizeCode("javascript", jsCode);
+    assertValidSpans(jsCode, jsSpans);
+    expect(tokenOf(jsCode, jsSpans, "const")).toBe("syntaxKeyword");
+    expect(tokenOf(jsCode, jsSpans, "true")).toBe("syntaxNumber");
+    expect(tokenOf(jsCode, jsSpans, "null")).toBe("syntaxNumber");
+    expect(tokenOf(jsCode, jsSpans, "&&")).toBe("syntaxOperator");
+    expect(tokenOf(jsCode, jsSpans, "...")).toBe("syntaxOperator");
+    expect(tokenOf(jsCode, jsSpans, "greet")).toBe("syntaxFunction");
+    expect(tokenOf(jsCode, jsSpans, "count")).toBe("syntaxProperty");
+    expect(tokenOf(jsCode, jsSpans, "send")).toBe("syntaxFunction");
+    for (const punct of ["(", ")", "[", "]", "{", "}", ",", ";", ":", "."]) {
+      const from = punct === "." ? jsCode.indexOf(".count") : 0;
+      expect(tokenOf(jsCode, jsSpans, punct, from)).toBe("syntaxPunctuation");
+    }
 
     const tsxCode = 'const view = <Panel title="hi" count={42}><span /></Panel>;';
     const tsxSpans = tokenizeCode("typescriptreact", tsxCode);
@@ -381,15 +429,23 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(tsxCode, tsxSpans, "count")).toBe("syntaxProperty");
     expect(tokenOf(tsxCode, tsxSpans, "42")).toBe("syntaxNumber");
     expect(tokenOf(tsxCode, tsxSpans, "span")).toBe("syntaxType");
+
+    // A JSX closing tag resets `afterDot`, so a following identifier is not coloured as a property.
+    const tsxReset = "const v = obj.</Panel> tail;";
+    const tsxResetSpans = tokenizeCode("typescriptreact", tsxReset);
+    assertValidSpans(tsxReset, tsxResetSpans);
+    expect(tokenOf(tsxReset, tsxResetSpans, "tail")).toBeUndefined();
   });
 
-  test("zig: comments, builtins, types, multiline strings, keywords and numbers", () => {
+  test("zig: comments, builtins, types, multiline strings, keywords, calls, punctuation and numbers", () => {
     const code = [
       "// entry point",
       'const std = @import("std");',
       "pub fn add(a: u32, b: i64) void {",
       "    const raw = \\\\multiline text",
-      "    return std.debug.print(raw, .{42});",
+      "    const nums = [2]u32{ 1, 2 };",
+      "    const total = compute(a + b, nums[0..1]);",
+      "    return std.debug.print(raw, .{42, total});",
       "}",
     ].join("\n");
     const spans = tokenizeCode("zig", code);
@@ -405,9 +461,23 @@ describe("built-in syntax tokenizers", () => {
     expect(tokenOf(code, spans, "i64")).toBe("syntaxType");
     expect(tokenOf(code, spans, "void")).toBe("syntaxType");
     expect(tokenOf(code, spans, "\\\\multiline text")).toBe("syntaxString");
+    expect(tokenOf(code, spans, "compute")).toBe("syntaxFunction");
+    expect(tokenOf(code, spans, "..")).toBe("syntaxOperator");
+    expect(tokenOf(code, spans, "+")).toBe("syntaxOperator");
     expect(tokenOf(code, spans, "debug")).toBe("syntaxProperty");
     expect(tokenOf(code, spans, "print")).toBe("syntaxFunction");
     expect(tokenOf(code, spans, "42")).toBe("syntaxNumber");
+    for (const punct of ["(", ")", "[", "]", "{", "}", ";", ",", ":", "."]) {
+      const from = punct === "." ? code.indexOf(".debug") : 0;
+      expect(tokenOf(code, spans, punct, from)).toBe("syntaxPunctuation");
+    }
+
+    // An unrecognized character resets `expectFunc` and `afterDot`.
+    const reset = "fn $ plain\na.#field";
+    const resetSpans = tokenizeCode("zig", reset);
+    assertValidSpans(reset, resetSpans);
+    expect(tokenOf(reset, resetSpans, "plain")).toBeUndefined();
+    expect(tokenOf(reset, resetSpans, "field")).toBeUndefined();
   });
 
   test("markdown: headings, quotes, lists, tasks, inline code, links, directives and nested fences", () => {
@@ -461,13 +531,33 @@ describe("built-in syntax tokenizers", () => {
       }
     }
 
-    const largeLine = 'const x = "hello\\nworld"; // comment 12345\n';
-    const large = largeLine.repeat(1_200); // ~50 KB
+    const largeChunks: Record<CodeFiletype, string> = {
+      javascript: 'const msg = greet("hello\\nworld", 42) && items.length; // note\n',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: TS template literal sample
+      typescript: "export function run(x: number): string { return `v=${x}`; } // note\n",
+      typescriptreact: 'const el = <Card title="hi" count={42}><span /></Card>;\n',
+      zig: "pub fn add(a: u32) u32 { return std.math.add(a, 42); } // note\n",
+      markdown: "# Heading\n- [x] **bold** and `code` with [docs](https://example.com)\n",
+      sh: 'if test -f "$FILE"; then echo 42 --json | grep ok; fi # note\n',
+      python: 'def run(n: int) -> str: return f"v={n + 1}" if True else "" # note\n',
+      json: '{"name": "ha\\u0063opa", "count": 42, "ok": true, "empty": null},\n',
+      css: ".card:hover { display: flex; color: #1e1e2e; width: calc(100% - 2px); }\n",
+      html: '<div class="hero" data-n="3"><a href="/a?x=1&amp;y=2">Tom &amp; Jerry</a></div>\n',
+      xml: '<svg:g xlink:href="x"><!-- icon --><![CDATA[<raw>&text</raw>]]></svg:g>\n',
+      csharp: 'public string Greet(int n) => $"Hi {n}\\n" + @"C:\\""dir"""; // note\n',
+      java: 'public final String run(int n) { return System.out.format("%d\\n", n); }\n',
+      lua: "local function add(a, b) return table.insert(items, a + b) or nil end -- note\n",
+      php: '<?php $msg = "hi $id\\n"; $this->send($msg, 42, TRUE); ?> // note\n',
+    };
+    const TARGET_BYTES = 50_000;
     for (const filetype of CODE_FILETYPES as readonly CodeFiletype[]) {
+      const chunk = largeChunks[filetype];
+      const large = chunk.repeat(Math.ceil(TARGET_BYTES / chunk.length));
       const start = performance.now();
       const spans = tokenizeCode(filetype, large);
       const elapsed = performance.now() - start;
       assertValidSpans(large, spans);
+      expect(spans.length).toBeGreaterThan(100);
       expect(elapsed).toBeLessThan(200);
     }
   });

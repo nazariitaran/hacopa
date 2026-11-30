@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { DARK } from "../../../src/core/themes/dark.ts";
-import type { BlockView, BlockViews } from "../../../src/tui/widgets/markdown/runs.ts";
-import { BLOCK_VIEWS } from "../../../src/tui/widgets/markdown/views.ts";
 import { footerOf } from "../commands/harness.tsx";
+import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
-import { closeHandles } from "../state/helpers.ts";
-import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
+import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
+import { cliJson, runElsewhere } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf, thumbOf } from "../widgets/helpers.tsx";
-import { docsProject, mountDocs, pageNamed, selectedDoc } from "./helpers.tsx";
+import { createDocs, docsProject, mountDocs, pageNamed, selectedDoc } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -27,17 +26,6 @@ function readerRows(frame: string): string[] {
   return rows.map((row) => row.slice(Number.isFinite(indent) ? indent : 0));
 }
 
-/** A `::progress`, the test's own, that counts the project's pages from the reader's data. */
-const PAGE_COUNT: BlockView = {
-  layout(_node, context) {
-    const pages = context.data.project?.pages.length ?? -1;
-    return {
-      lines: [{ runs: [{ text: `${pages} pages here`, style: { fg: "text" } }] }],
-      stops: [],
-    };
-  },
-};
-
 /** The background of the first cell of `text`. */
 function stopBackground(setup: Mounted, text: string): string | undefined {
   const frame = setup.captureCharFrame();
@@ -45,11 +33,6 @@ function stopBackground(setup: Mounted, text: string): string | undefined {
   const column = columnOf(lines(frame)[row] ?? "", text);
   return cellColours(setup.captureSpans(), row)[column]?.bg;
 }
-
-// A test registers a block of its own as a block's task would, by adding an entry, and puts back
-// what the table held.
-const views = BLOCK_VIEWS as { [name: string]: BlockView | undefined } & BlockViews;
-const progress = views.progress;
 
 describe("the reader on the Docs page", () => {
   test("a long page's thumb is its share of the track, though the page arrives after the reader", async () => {
@@ -59,11 +42,6 @@ describe("the reader on the Docs page", () => {
     const { drawn, share } = thumbOf(setup);
     expect(share).toBeGreaterThan(5);
     expect(Math.abs(drawn - share)).toBeLessThanOrEqual(1);
-  });
-
-  afterEach(() => {
-    if (progress === undefined) delete views.progress;
-    else views.progress = progress;
   });
 
   test("draws the selected page from its markdown, with its name in the border", async () => {
@@ -132,17 +110,14 @@ describe("the reader on the Docs page", () => {
   });
 
   test("a block view reads the app's data, and a task item is a stop that ticks the page", async () => {
-    views.progress = PAGE_COUNT;
     const body = "::progress\n\n- [ ] Ship it\n- plain item";
-    const loaded = await docsProject({ pages: [{ name: "A tasks", body }, { name: "B other" }] });
+    const loaded = await loadedApp(2, (handle) =>
+      createDocs(handle, { pages: [{ name: "A tasks", body }, { name: "B other" }] }),
+    );
     const { app, setup, tab, enter } = await mountDocs(mount, loaded);
-    expect(readerRows(setup.captureCharFrame()).slice(0, 5)).toEqual([
-      "2 pages here",
-      "",
-      "□ Ship it",
-      "",
-      "• plain item",
-    ]);
+    const rows = readerRows(setup.captureCharFrame());
+    expect(rows[0]).toContain("0 of 2 done");
+    expect(rows.slice(1, 5)).toEqual(["", "□ Ship it", "", "• plain item"]);
     await tab();
     expect(stopBackground(setup, "□ Ship it")).toBe(DARK.colours.selection);
     // The plain item is no stop: tab passes on, past the task.
@@ -163,7 +138,7 @@ describe("the reader on the Docs page", () => {
     });
     const { app, enter, setup } = await mountDocs(mount, loaded, { width: 60, height: 16 });
     await enter();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
+    expect(screenKinds({ app })).toEqual(["docs", "doc"]);
     const frame = setup.captureCharFrame();
     expect(frame).toContain("┌─Guide");
     expect(frame).toContain("│ Setting up ");

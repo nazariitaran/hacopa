@@ -70,39 +70,4 @@ describe("the milestone service", () => {
       });
     });
   });
-
-  test("passes the store's errors on", async () => {
-    await withProject(async (project) => {
-      await createMilestone(project, "Alpha");
-      expect((await rejectionOf(createMilestone(project, "ALPHA"))).code).toBe("name-taken");
-      expect((await rejectionOf(getMilestone(project, "nope"))).code).toBe("not-found");
-      expect((await rejectionOf(createMilestone(project, " "))).details).toEqual({
-        rule: "milestone-name",
-      });
-      expect((await rejectionOf(setMilestoneDate(project, "Alpha", "2026-02-30"))).details).toEqual(
-        { rule: "milestone-date" },
-      );
-      expect(
-        (await rejectionOf(createTicket(project, { title: "T", milestone: "Beta" }))).details,
-      ).toEqual({ rule: "unknown-milestone", name: "Beta", milestones: ["Alpha"] });
-    });
-  });
-
-  test("the results are plain JSON with camelCase fields", async () => {
-    await withProject(async (project) => {
-      const milestone = await createMilestone(project, "Alpha");
-      expect(JSON.parse(JSON.stringify(milestone))).toEqual(milestone);
-      await createTicket(project, { title: "T", milestone: "Alpha" });
-      const rename = await renameMilestone(project, "Alpha", "Beta");
-      expect(Object.keys(rename)).toEqual([
-        "milestone",
-        "previousName",
-        "changedTicketIds",
-        "changedPlanIds",
-      ]);
-      const deletion = await deleteMilestone(project, "Beta");
-      expect(Object.keys(deletion)).toEqual(["deleted", "changedTicketIds", "changedPlanIds"]);
-      expect(JSON.parse(JSON.stringify(deletion))).toEqual(deletion);
-    });
-  });
 });

@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { join } from "node:path";
 import { rgbToHex } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
+import { act } from "react";
 import type { StatusCategory } from "../../../src/core/status.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
@@ -14,9 +15,10 @@ import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { mountApp } from "../commands/harness.tsx";
+import { CURSOR, until } from "../frame.ts";
 import { type Mounted, step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 type Mount = Parameters<typeof mountApp>[0];
 
@@ -80,6 +82,8 @@ export function viewOf(app: AppStore): TicketView {
 export function rankOrder(app: AppStore): number[] {
   return app.getState().project?.tickets.map((ticket) => ticket.id) ?? [];
 }
+
+export { until } from "../frame.ts";
 
 const MAIN = join(import.meta.dir, "../../../src/main.ts");
 
@@ -180,13 +184,30 @@ export function parkedCell(
   return null;
 }
 
-/** Draws frames until the check holds: a service call ends after the key that starts it. */
-export async function until(setup: Mounted, check: () => boolean): Promise<string> {
-  for (let tries = 0; tries < 200; tries++) {
-    const frame = await step(setup, () => Bun.sleep(2));
-    if (check()) return frame;
+/**
+ * The row whose cursor mark stands right before `text`, from 0, or -1: for a frame where more than
+ * one list draws a cursor, as a help box over a screen does.
+ */
+export function markedRowOf(frame: string, text: string): number {
+  return lines(frame).findIndex((line) => {
+    const at = line.indexOf(CURSOR);
+    return (
+      at >= 0 &&
+      line
+        .slice(at + CURSOR.length)
+        .trimStart()
+        .startsWith(text)
+    );
+  });
+}
+
+/** Presses `tab` until the button labelled `label`, brackets included, has focus. */
+export async function tabToButton(setup: Mounted, label: string): Promise<string> {
+  for (let tries = 0; tries < 20; tries++) {
+    if (focusedButton(setup) === label) return setup.captureCharFrame();
+    await step(setup, () => setup.mockInput.pressTab());
   }
-  throw new Error("the check never held");
+  throw new Error(`no button ${label} took focus:\n${setup.captureCharFrame()}`);
 }
 
 /**
@@ -201,8 +222,11 @@ export async function mountTickets(
 ) {
   const { app } = loaded;
   const clock = new ManualClock();
-  app.actions.showPage("tickets");
-  if (options.view !== undefined) app.actions.showTicketsView(options.view);
+  // A frame mounted earlier in the test may still draw this app.
+  act(() => {
+    app.actions.showPage("tickets");
+    if (options.view !== undefined) app.actions.showTicketsView(options.view);
+  });
   const harness = await mountApp(mount, {
     app,
     followLook: true,

@@ -16,7 +16,7 @@ import {
   typedDate,
 } from "../../../src/tui/state/milestones-page.ts";
 import { ticketsProject } from "../tickets/helpers.tsx";
-import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "./helpers.ts";
+import { closeHandles, databaseHash, type LoadedApp, loadedApp, screenKinds } from "./helpers.ts";
 
 afterEach(closeHandles);
 
@@ -144,7 +144,7 @@ describe("the milestone actions", () => {
     expect(app.getState().notice).toBe('milestone "Alpha" was deleted');
     expect(app.getState().project?.milestones).toEqual(await listMilestones(loaded.handle));
     expect(app.getState().project?.tickets).toEqual(await listTickets(loaded.handle));
-    expect(app.getState().screens.map((screen) => screen.kind)).not.toContain("milestone");
+    expect(screenKinds({ app })).not.toContain("milestone");
   });
 
   test("a write that finds a milestone renamed elsewhere reads the tickets again", async () => {

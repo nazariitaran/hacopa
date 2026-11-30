@@ -9,7 +9,8 @@ import type { StoreFactory } from "./index.ts";
 
 const NOW = Date.UTC(2026, 10, 26, 9, 30);
 const LATER = NOW + 60_000;
-const BAD_NAMES = ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m", "Del\u007f"];
+/** One blank name and one with a control character; `tests/core` tries every rule. */
+const BAD_NAMES = ["  ", "Esc\u001b[31m"];
 const NO_LISTS = {
   include: { tickets: [], milestones: [] },
   exclude: { tickets: [], milestones: [] },
@@ -82,17 +83,19 @@ export function planContract(factory: StoreFactory): void {
             etag: created.etag,
           });
           expect(created.etag).toMatch(/^[A-Za-z0-9]{6}$/);
-          expect(Object.keys(created)).toEqual([
-            "id",
-            "name",
-            "description",
-            "lanes",
-            "include",
-            "exclude",
-            "tickets",
-            "complete",
-            "etag",
-          ]);
+          expect(new Set(Object.keys(created))).toEqual(
+            new Set([
+              "id",
+              "name",
+              "description",
+              "lanes",
+              "include",
+              "exclude",
+              "tickets",
+              "complete",
+              "etag",
+            ]),
+          );
           expect(JSON.parse(JSON.stringify(created))).toEqual(created);
           expect(await store.listPlans()).toEqual([created]);
           expect((await store.getPlan("ALL")).plan).toEqual(created);

@@ -5,9 +5,16 @@ import { addTicketComment } from "../../../src/service/comments.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { createDocs, type DocsSpec, pageNamed } from "../docs/helpers.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
+import {
+  closeHandles,
+  databaseHash,
+  type LoadedApp,
+  loadedApp,
+  topKind,
+} from "../state/helpers.ts";
 import {
   cellColours,
   columnOf,
@@ -17,6 +24,7 @@ import {
   strayColours,
 } from "../widgets/helpers.tsx";
 import {
+  markedRowOf,
   mountTickets,
   runElsewhere,
   selectedId,
@@ -61,10 +69,6 @@ function numbered(count: number): string {
 function topLine(frame: string): number {
   const match = frame.match(/line (\d{3})/);
   return match === null ? -1 : Number(match[1]);
-}
-
-function topKind(loaded: LoadedApp): string | undefined {
-  return loaded.app.getState().screens.at(-1)?.kind;
 }
 
 function topTicket(loaded: LoadedApp): number | undefined {
@@ -302,7 +306,7 @@ describe("dependencies", () => {
   test("Blocks lists tickets that depend on this ticket, tab focuses it, and enter opens the blocked ticket", async () => {
     const loaded = await chain();
     const { frame, pressTab, enter, pressEscape } = await openDetail(loaded, 1);
-    expect(lineWith(frame, "Blocks")).toBeDefined();
+    lineWith(frame, "Blocks");
     expect(lineWith(frame, "#3 Top")).toContain("○ #3 Top");
     await pressTab();
     const opened = await enter();
@@ -327,7 +331,7 @@ describe("dependencies", () => {
     expect(lineWith(frame, "Depends on")).toContain("○ #1  ● #2");
     expect(lineWith(frame, "Description")).toContain("┌─Description");
     expect(frame).not.toContain("#1 Base");
-    expect(lineWith(frame, "tab Next")).toContain("? Help  q Quit");
+    expect(footerOf(frame)).toContain("tab Next");
 
     // The title shows once the chip has the cursor.
     expect(await pressTab()).toContain("#1 Base (To do)");
@@ -345,9 +349,11 @@ describe("dependencies", () => {
       { title: "Many", dependsOn: many },
     ]);
     const { frame, pressTab, press } = await openDetail(loaded, 31, 24, 80);
-    expect(frame).toContain("#1 ");
-    expect(frame).not.toContain("#30");
-    expect(frame).toMatch(/\+\d+/);
+    const rows = lines(frame);
+    const first = rows.findIndex((line) => line.includes("Depends on"));
+    expect(rows[first]).toMatch(/Depends on +○ #1 .*○ #10$/);
+    expect(rows[first + 1]).toMatch(/^ \+11 +○ #11 .*○ #19$/);
+    expect(frame).not.toContain("#20");
     await pressTab();
     const end = await press("END");
     expect(end).toContain("#30 Ticket 30 (To do)");
@@ -374,7 +380,7 @@ describe("after a refresh", () => {
     await runElsewhere(loaded, ["ticket", "delete", "3"]);
     const frame = await refresh();
     expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
-    expect(lineWith(frame, "#3 was deleted")).toBeDefined();
+    lineWith(frame, "#3 was deleted");
     expect(frame).not.toContain("Description");
   });
 
@@ -424,7 +430,7 @@ describe("after a refresh", () => {
     await runElsewhere(loaded, ["ticket", "delete", "1"]);
     const frame = await refresh();
     expect(topTicket(loaded)).toBe(3);
-    expect(lineWith(frame, "#1 was deleted")).toBeDefined();
+    lineWith(frame, "#1 was deleted");
     expect(frame).toContain("#3 Top");
     await pressEscape();
     expect(topKind(loaded)).toBe("tickets");
@@ -439,7 +445,7 @@ describe("after a refresh", () => {
     const frame = await refresh();
     expect(loaded.app.getState().screens.map((screen) => screen.ticketId)).toEqual([undefined, 1]);
     expect(frame).toContain("#1 Base");
-    expect(lineWith(frame, "#3 was deleted")).toBeDefined();
+    lineWith(frame, "#3 was deleted");
     await pressEscape();
     expect(topKind(loaded)).toBe("tickets");
   });
@@ -482,7 +488,8 @@ describe("commands", () => {
     const { press, pressTab, pressEscape } = await openDetail(loaded, 3, 60);
     let help = await press("?");
     // The focused description's row keys come first, under their own heading.
-    expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "  Ticket  "));
+    expect(markedRowOf(help, "Rows")).toBeGreaterThan(0);
+    expect(markedRowOf(help, "Rows")).toBeLessThan(rowOf(help, "  Ticket  "));
     expect(lineWith(help, "pgdn")).toContain("Page down");
     expect(help).toContain("Ticket");
     for (const title of ["Next part", "Edit", "Change status"]) expect(help).toContain(title);
@@ -493,7 +500,8 @@ describe("commands", () => {
     await pressTab();
     help = await press("?");
     expect(help).toContain("Open dependency");
-    expect(rowOf(help, "› Rows")).toBeLessThan(rowOf(help, "Open dependency"));
+    expect(markedRowOf(help, "Rows")).toBeGreaterThan(0);
+    expect(markedRowOf(help, "Rows")).toBeLessThan(rowOf(help, "Open dependency"));
   });
 
   test("with no dependencies or blocked tickets, help leaves out the next part and opening a dependency", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { useEffect, useState } from "react";
+import { DARK } from "../../../src/core/themes/dark.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
@@ -10,7 +11,7 @@ import { Tabs } from "../../../src/tui/widgets/tabs.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, inKit, lineWith, rowOf } from "./helpers.tsx";
+import { cellColours, columnOf, inKit, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -81,6 +82,21 @@ describe("tabs", () => {
     const frame = setup.captureCharFrame();
     expect(lineWith(frame, "User")).toBe(" User  Project  Keys");
     expect(lineWith(frame, "body")).toBe("user body 1");
+  });
+
+  test("the tab on show stands on the selection colour with focus, and on the surface without", async () => {
+    for (const [focused, background] of [
+      [true, DARK.colours.selection],
+      [false, DARK.colours.surface],
+    ] as const) {
+      const { setup } = await mountTabs(focused);
+      const frame = setup.captureCharFrame();
+      const row = rowOf(frame, "User");
+      const line = lineWith(frame, "User");
+      const cells = cellColours(setup.captureSpans(), row);
+      expect(cells[columnOf(line, "User")]?.bg).toBe(background);
+      expect(cells[columnOf(line, "Project")]?.bg).not.toBe(background);
+    }
   });
 
   test("right and left move between the tabs and stop at the ends", async () => {

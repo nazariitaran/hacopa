@@ -5,35 +5,13 @@ import { DENSITIES, type Density } from "../../../../src/core/plan/geometry.ts";
 import { planPicture } from "../../../../src/core/plan/picture.ts";
 import type { PlanRecord } from "../../../../src/core/plan/record.ts";
 import type { TicketRecord } from "../../../../src/core/ticket.ts";
-import type { ProjectState } from "../../../../src/tui/state/app-state.ts";
 import { geometryOf, planGraphOf, routesOf } from "../../../../src/tui/state/plan-view.ts";
 import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import { pictureLines } from "../../../../src/tui/widgets/markdown/picture-lines.ts";
 import type { PageLayout, ReaderData } from "../../../../src/tui/widgets/markdown/runs.ts";
-import { lineText, styleName, texts } from "./helpers.ts";
+import { lineText, projectState, stylesOf, texts, ticketRecord } from "./helpers.ts";
 
-function ticket(
-  id: number,
-  title: string,
-  category: TicketRecord["category"],
-  extra: Partial<TicketRecord> = {},
-): TicketRecord {
-  return {
-    id,
-    title,
-    description: null,
-    status: category,
-    category,
-    tags: [],
-    assignee: null,
-    milestone: null,
-    dependsOn: [],
-    created: "2026-11-20T10:00:00.000Z",
-    updated: "2026-11-21T12:00:00.000Z",
-    etag: "AAAAAA",
-    ...extra,
-  };
-}
+const ticket = ticketRecord;
 
 /**
  * Root, then Upper and Lower on it, then Next on Upper: three steps. Spare is in no plan. Then a
@@ -74,26 +52,7 @@ const CHAIN = plan(
 const EMPTY: PlanRecord = { ...plan(2, "Empty", [5]), exclude: { tickets: [5], milestones: [] } };
 
 function dataFor(opened: string[] = [], plans = [LAUNCH, EMPTY, CHAIN]): Partial<ReaderData> {
-  const project = {
-    handle: {
-      id: "01900000-0000-7000-8000-000000000000" as never,
-      name: "demo",
-      close: async () => {},
-    },
-    name: "demo",
-    settings: [],
-    statuses: [],
-    tickets: TICKETS,
-    milestones: [],
-    plans,
-    folders: [],
-    pages: [],
-    bodies: new Map(),
-    openThreadCounts: {},
-    pageThreads: new Map(),
-    inboxThreads: undefined,
-    ticketComments: new Map(),
-  } satisfies ProjectState;
+  const project = projectState({ tickets: TICKETS, plans });
   return {
     project,
     openPlan: (name) => {
@@ -144,21 +103,12 @@ describe("the plan block", () => {
       { runs: [{ text: "Launch", style: { fg: "accent", bold: true } }] },
       ...lines,
     ]);
-    expect(texts(layout).join("\n")).toMatchInlineSnapshot(`
-      "Launch
-
-      ▌ Root                      ─┬───▶▌ Upper                     ─────▶▌ Next
-      ▌ ● #1 · done                │    ▌ ◐ #2 · in-progress              ▌ ⊘ #4 · blocked
-                                   │
-                                   ╰───▶▌ Lower
-                                        ▌ ▷ #3 · ready
-      "
-    `);
+    for (const title of ["Root", "Upper", "Lower", "Next"]) {
+      expect(texts(layout).filter((line) => line.includes(`▌ ${title}`))).toHaveLength(1);
+    }
     // No card is selected and nothing is traced: every card is drawn in its category's colour.
-    const cardStyles = layout.lines.flatMap((line) =>
-      line.runs.filter((run) => run.text.includes("Root")).map((run) => styleName(run.style)),
-    );
-    expect(cardStyles).toEqual(["text on planCardComplete bold"]);
+    expect(stylesOf(layout, "Root")).toEqual(["text on planCardComplete bold"]);
+    expect(stylesOf(layout, "Upper")).toEqual(["text on planCardStarted bold"]);
   });
 
   test("takes the densest density whose width fits, however tall the plan is", () => {
@@ -229,7 +179,7 @@ describe("the plan block", () => {
     ] as const) {
       const layout = laid(source, 60);
       expect(texts(layout)).toEqual([text]);
-      expect(layout.lines[0]?.runs.map((run) => styleName(run.style))).toEqual(["warning"]);
+      expect(stylesOf(layout, text)).toEqual(["warning"]);
       expect(layout.stops).toEqual([]);
     }
   });

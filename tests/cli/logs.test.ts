@@ -43,11 +43,11 @@ async function events(home: string, argv: string[]): Promise<string[]> {
 }
 
 describe("hacopa logs", () => {
-  test("prints every kept line oldest first, across day files", async () => {
+  test("prints every kept line oldest first, across day files, including debug by default", async () => {
     const home = freshHome();
     logger(home, 0).info("test.today");
     logger(home, 2).info("test.older");
-    logger(home, 1).info("test.yesterday");
+    logger(home, 1).debug("test.yesterday");
     expect(await events(home, ["logs"])).toEqual(["test.older", "test.yesterday", "test.today"]);
   });
 

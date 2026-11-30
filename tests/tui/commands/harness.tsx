@@ -6,6 +6,7 @@ import { KeymapProvider } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { type ReactNode, useMemo } from "react";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
+import { AppProviders, type AppWiring, createAppWiring } from "../../../src/tui/app-wiring.tsx";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import {
   type AppKeymap,
@@ -14,33 +15,18 @@ import {
 } from "../../../src/tui/commands/keymap.ts";
 import { CommandsProvider } from "../../../src/tui/commands/layers.tsx";
 import {
-  keyBindingNotice,
-  logKeyBindingProblems,
-  showKeyBindingNotice,
-  userKeyBindings,
-} from "../../../src/tui/commands/problems.ts";
-import {
   type CommandContext,
   type CommandRegistry,
   type CommandSpec,
   createCommandRegistry,
 } from "../../../src/tui/commands/registry.ts";
-import { EditingKeysProvider } from "../../../src/tui/editing/field.tsx";
 import type { EditingFamily } from "../../../src/tui/editing/keys.ts";
-import { SelectionClipboard } from "../../../src/tui/editing/selection.tsx";
 import { RootFrame } from "../../../src/tui/root-frame.tsx";
 import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/shell/app-slot.tsx";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
-import { createLookStore, LookProvider } from "../../../src/tui/theme.tsx";
 import { freshHome } from "../../workspace.ts";
-import {
-  DARK_LOOK,
-  type MemoryClipboard,
-  type Mounted,
-  memoryClipboard,
-  withLook,
-} from "../render.ts";
+import { DARK_LOOK, type MemoryClipboard, type Mounted, memoryClipboard, step } from "../render.ts";
 
 export interface Harness {
   setup: Mounted;
@@ -75,14 +61,7 @@ export interface HarnessOptions {
 }
 
 interface Made {
-  keymap?: AppKeymap;
-  registry?: CommandRegistry;
-}
-
-interface Built {
-  keymap: AppKeymap;
-  registry: CommandRegistry;
-  context: CommandContext;
+  wiring?: AppWiring;
 }
 
 function Root({
@@ -92,26 +71,19 @@ function Root({
   screens,
   children,
 }: {
-  build: (renderer: CliRenderer) => Built;
+  build: (renderer: CliRenderer) => AppWiring;
   family: EditingFamily;
   slot: AppSlot;
   screens?: ScreenSet;
   children?: ReactNode;
 }) {
   const renderer = useRenderer();
-  const { keymap, registry, context } = useMemo(() => build(renderer), [build, renderer]);
+  const wiring = useMemo(() => build(renderer), [build, renderer]);
   return (
-    <KeymapProvider keymap={keymap}>
-      <AppSlotProvider slot={slot}>
-        <CommandsProvider registry={registry} context={context}>
-          <EditingKeysProvider family={family}>
-            <SelectionClipboard />
-            {children}
-            <RootFrame {...(screens === undefined ? {} : { screens })} />
-          </EditingKeysProvider>
-        </CommandsProvider>
-      </AppSlotProvider>
-    </KeymapProvider>
+    <AppProviders wiring={wiring} slot={slot} family={family}>
+      {children}
+      <RootFrame {...(screens === undefined ? {} : { screens })} />
+    </AppProviders>
   );
 }
 
@@ -163,29 +135,27 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       },
     },
   };
-  const keyBindings = userKeyBindings(env);
+  const slot = createAppSlot(app);
   const made: Made = {};
   const build = (renderer: CliRenderer) => {
-    const keymap = createKeymap(renderer, options.host);
-    const registry = createCommandRegistry({
-      commands: options.commands ?? APP_COMMANDS,
-      keyBindings,
-      keymap,
-    });
-    logKeyBindingProblems(log, registry.problems);
-    const context: CommandContext = {
+    const wiring = createAppWiring({
       renderer,
-      app: () => app,
-      quit: () => void ran.push("quit"),
+      env,
+      log,
+      slot,
+      look: DARK_LOOK,
       clipboard: clipboard.appClipboard,
-    };
-    made.keymap = keymap;
-    made.registry = registry;
-    return { keymap, registry, context };
+      quit: () => void ran.push("quit"),
+      commands: options.commands,
+      host: options.host,
+      setBackgroundColor() {},
+      followLook: options.followLook === true,
+    });
+    made.wiring = wiring;
+    return wiring;
   };
 
-  const slot = createAppSlot(app);
-  const root = (
+  const setup = await mount(
     <Root
       build={build}
       family={options.editingKeys ?? "mac"}
@@ -193,23 +163,15 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       {...(options.screens === undefined ? {} : { screens: options.screens })}
     >
       {options.children}
-    </Root>
-  );
-  const looks = createLookStore(DARK_LOOK, { setBackgroundColor() {} });
-  if (options.followLook === true) looks.follow(app);
-  const setup = await mount(
-    options.followLook === true ? (
-      <LookProvider store={looks}>{root}</LookProvider>
-    ) : (
-      withLook(root)
-    ),
+    </Root>,
     options.renderer,
   );
-  // useBindings registers its layer in an effect; this frame shows the hints.
-  await setup.renderOnce();
-  const { keymap, registry } = made;
-  if (keymap === undefined || registry === undefined) throw new Error("the root did not render");
-  showKeyBindingNotice(app, keyBindingNotice(registry.problems));
+  const { wiring } = made;
+  if (wiring === undefined) throw new Error("the root did not render");
+  // Attaching follows the look (when requested), posts any key-binding notice, and flushes effects
+  // such as `useBindings` before drawing the frame.
+  await step(setup, () => wiring.attach(app));
+  const { keymap, registry } = wiring;
   const logLines = () =>
     existsSync(log.file())
       ? readFileSync(log.file(), "utf8")

@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { load, parseDump } from "../../scripts/dev-reload.ts";
 import {
   addTicketComment,
   createPageThread,
@@ -45,6 +46,7 @@ import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { listTickets, updateTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { databaseOf, newProject, ok, type Place, run } from "../cli/project-calls.ts";
+import { catchHacopaError } from "../hacopa-error.ts";
 import { freshHome, listTree, projectFolders, registryOf, workFolder } from "../workspace.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/dev-reload.ts");
@@ -248,6 +250,16 @@ async function listings(home: string, project = "demo"): Promise<string[]> {
 }
 
 describe("dev-reload", () => {
+  // A built project and its dump, which the tests below only read.
+  let built: Place;
+  let builtDump: string;
+  beforeAll(async () => {
+    built = await newProject();
+    await build(built);
+    builtDump = join(workFolder(), "built.json");
+    expect(reload(["dump", builtDump], built.home, built.cwd).exitCode).toBe(0);
+  });
+
   test("a dump loaded into another data folder lists the same tickets, statuses, folders and pages", async () => {
     const source = await newProject();
     await build(source);
@@ -398,7 +410,7 @@ describe("dev-reload", () => {
     await Bun.write(file, JSON.stringify({ version: 0 }));
     const refused = reload(["load", file], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("its version is 0; this script reads 1, 2, 3, 4, 5, 6 and 7");
+    expect(refused.stderr).toStartWith("dev-reload: the dump file is not valid: its version is 0");
   });
 
   test("load takes a dump written before folders and pages, as a project with none", async () => {
@@ -434,11 +446,9 @@ describe("dev-reload", () => {
     expect(created).toMatchObject({ id: 5 });
   });
 
-  /** The source's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(source: Place, version: 2 | 3 | 4 | 5 | 6): Promise<string> {
-    const v7File = join(workFolder(), "v7.json");
-    expect(reload(["dump", v7File], source.home, source.cwd).exitCode).toBe(0);
-    const v7 = await Bun.file(v7File).json();
+  /** The built project's dump, written again as an earlier format without what it lacks. */
+  async function olderDump(version: 2 | 3 | 4 | 5 | 6): Promise<string> {
+    const v7 = await Bun.file(builtDump).json();
     const undescribed = (rows: Record<string, unknown>[]) =>
       rows.map(({ description: _, ...row }) => row);
     const v6Full = {
@@ -491,9 +501,8 @@ describe("dev-reload", () => {
   }
 
   test("load takes a format 2 dump written before comments, as a project with none", async () => {
-    const source = await newProject();
-    await build(source);
-    const v2File = await olderDump(source, 2);
+    const source = built;
+    const v2File = await olderDump(2);
 
     const target = freshHome();
     const loaded = reload(["load", v2File], target, workFolder());
@@ -523,9 +532,8 @@ describe("dev-reload", () => {
   });
 
   test("load takes a format 3 dump written before milestones, as a project with none", async () => {
-    const source = await newProject();
-    await build(source);
-    const v3File = await olderDump(source, 3);
+    const source = built;
+    const v3File = await olderDump(3);
 
     const target = freshHome();
     const loaded = reload(["load", v3File], target, workFolder());
@@ -546,9 +554,8 @@ describe("dev-reload", () => {
   });
 
   test("load takes a format 4 dump written before milestone etags, giving each milestone a new one", async () => {
-    const source = await newProject();
-    await build(source);
-    const v4File = await olderDump(source, 4);
+    const source = built;
+    const v4File = await olderDump(4);
     expect(JSON.stringify((await Bun.file(v4File).json()).milestones)).not.toContain("etag");
 
     const target = freshHome();
@@ -570,9 +577,8 @@ describe("dev-reload", () => {
   });
 
   test("load takes a format 5 dump written before plans, as a project with none", async () => {
-    const source = await newProject();
-    await build(source);
-    const v5File = await olderDump(source, 5);
+    const source = built;
+    const v5File = await olderDump(5);
     expect(await Bun.file(v5File).json()).not.toHaveProperty("plans");
 
     const target = freshHome();
@@ -595,9 +601,8 @@ describe("dev-reload", () => {
   });
 
   test("load takes a format 6 dump written before descriptions, with every one null", async () => {
-    const source = await newProject();
-    await build(source);
-    const v6File = await olderDump(source, 6);
+    const source = built;
+    const v6File = await olderDump(6);
     const target = freshHome();
     const loaded = reload(["load", v6File], target, workFolder());
     expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
@@ -615,10 +620,8 @@ describe("dev-reload", () => {
   });
 
   test("load --name gives the loaded project another name", async () => {
-    const source = await newProject();
-    await build(source);
-    const file = join(workFolder(), "demo.json");
-    expect(reload(["dump", file], source.home, source.cwd).exitCode).toBe(0);
+    const source = built;
+    const file = builtDump;
     const target = freshHome();
     expect(reload(["load", file, "--name", "copy"], target, workFolder())).toMatchObject({
       exitCode: 0,
@@ -640,43 +643,29 @@ describe("dev-reload", () => {
     expect([tickets, statuses, tags]).toEqual((await listings(source.home)).slice(0, 3));
   });
 
-  describe("load refuses a broken dump and leaves nothing behind", async () => {
-    const source = await newProject();
-    await build(source);
-    const file = join(workFolder(), "demo.json");
-    expect(reload(["dump", file], source.home, source.cwd).exitCode).toBe(0);
-    const good = await Bun.file(file).json();
+  describe("load refuses a broken dump and leaves nothing behind", () => {
+    type Dump = Awaited<ReturnType<ReturnType<typeof Bun.file>["json"]>>;
+    let good: Dump;
 
-    type Change = (dump: typeof good) => void;
-    const cases: [string, Change, string][] = [
-      [
-        "a second fixed status",
-        (d) => (d.statuses[1].isFixed = true),
-        "it needs exactly one fixed status, in the backlog category",
-      ],
+    beforeAll(async () => {
+      good = await Bun.file(builtDump).json();
+    });
+
+    type Change = (dump: Dump) => void;
+    type ExpectedMessage = string | ((dump: Dump) => string);
+    const cases: [string, Change, ExpectedMessage][] = [
+      ["a second fixed status", (d) => (d.statuses[1].isFixed = true), "one fixed status"],
       [
         "no starting status",
         (d) => {
           for (const status of d.statuses) status.isStarting = false;
         },
-        "it needs exactly one starting status",
+        "one starting status",
       ],
-      [
-        "a ticket id of 0",
-        (d) => (d.tickets[0].id = 0),
-        "tickets[0].id is missing or has the wrong type",
-      ],
-      [
-        "a malformed rank",
-        (d) => (d.tickets[0].rank = "!"),
-        "ticket 1 has a rank that is not a valid key",
-      ],
+      ["a ticket id of 0", (d) => (d.tickets[0].id = 0), "tickets[0].id"],
+      ["a malformed rank", (d) => (d.tickets[0].rank = "!"), "ticket 1 has a rank"],
       ["a malformed etag", (d) => (d.tickets[0].etag = "x"), "ticket 1 has a malformed etag"],
-      [
-        "a cycle",
-        (d) => (d.tickets[0].dependsOn = [3]),
-        "ticket 1 cannot depend on ticket 3: it would make the cycle 1 -> 3 -> 1",
-      ],
+      ["a cycle", (d) => (d.tickets[0].dependsOn = [3]), "the cycle 1 -> 3 -> 1"],
       [
         "a self-dependency",
         (d) => (d.tickets[1].dependsOn = [2]),
@@ -692,64 +681,44 @@ describe("dev-reload", () => {
       [
         "a folder in a folder the dump lacks",
         (d) => (d.folders[1].parentId = 99),
-        "folder 2 is in folder 99, which the dump lacks",
+        "folder 2 is in folder 99",
       ],
       [
         "two sibling folders named apart only by case",
         (d) => (d.folders[3].name = "guide"),
-        "folders 1 and 4 have the same name in one folder",
+        "folders 1 and 4",
       ],
-      [
-        "a folder name with a slash",
-        (d) => (d.folders[0].name = "a/b"),
-        "folder 1: a folder name cannot contain /, |, [ or ]",
-      ],
+      ["a folder name with a slash", (d) => (d.folders[0].name = "a/b"), "folder 1:"],
       [
         "two pages named apart only by case outside ASCII",
         (d) => (d.pages[0].name = "ärger"),
-        "pages 1 and 2 have the same name",
+        "pages 1 and 2",
       ],
-      [
-        "a page name starting with #",
-        (d) => (d.pages[0].name = "#1"),
-        "page 1: a page name cannot start with #",
-      ],
+      ["a page name starting with #", (d) => (d.pages[0].name = "#1"), "page 1:"],
       [
         "a page in a folder the dump lacks",
         (d) => (d.pages[0].folderId = 99),
-        "page 1 is in folder 99, which the dump lacks",
+        "page 1 is in folder 99",
       ],
-      [
-        "an empty page body",
-        (d) => (d.pages[0].body = ""),
-        "page 1 has an empty body rather than null",
-      ],
+      ["an empty page body", (d) => (d.pages[0].body = ""), "page 1 has an empty body"],
       ["a malformed page etag", (d) => (d.pages[0].etag = "x"), "page 1 has a malformed etag"],
       [
         "an empty milestone description",
         (d) => (d.milestones[0].description = ""),
-        `milestone ${good.milestones[0].id} has an empty description rather than null`,
+        (d) => `milestone ${d.milestones[0].id} has an empty description`,
       ],
       [
         "a plan description that is not text",
         (d) => (d.plans[0].description = 1),
-        "plans[0].description is missing or has the wrong type",
+        "plans[0].description",
       ],
-      [
-        "two tickets with one rank",
-        (d) => (d.tickets[1].rank = d.tickets[0].rank),
-        "its rows do not fit the database: UNIQUE constraint failed: ticket.rank",
-      ],
+      ["two tickets with one rank", (d) => (d.tickets[1].rank = d.tickets[0].rank), "ticket.rank"],
       [
         "a page thread on a page the dump lacks",
         (d) => (d.pageThreads[0].pageId = 99),
-        "page thread 1 is on page 99, which the dump lacks",
+        "page thread 1 is on page 99",
       ],
-      [
-        "a page thread with no anchors",
-        (d) => (d.pageThreads[0].anchors = []),
-        "page thread 1: a comment thread needs at least one anchor",
-      ],
+      ["a page thread with no anchors", (d) => (d.pageThreads[0].anchors = []), "page thread 1:"],
       [
         "a page thread with no comments",
         (d) => (d.pageThreads[0].comments = []),
@@ -758,12 +727,12 @@ describe("dev-reload", () => {
       [
         "a page comment with a blank body",
         (d) => (d.pageThreads[0].comments[0].body = "   "),
-        "page comment 1: a comment body cannot be empty",
+        "page comment 1:",
       ],
       [
         "a page comment with an empty author string",
         (d) => (d.pageThreads[0].comments[0].author = ""),
-        "page comment 1 has an empty author rather than null",
+        "page comment 1 has an empty author",
       ],
       [
         "two page comments with the same id",
@@ -773,32 +742,28 @@ describe("dev-reload", () => {
       [
         "a ticket comment on a ticket the dump lacks",
         (d) => (d.ticketComments[0].ticketId = 99),
-        "ticket comment 1 is on ticket 99, which the dump lacks",
+        "ticket comment 1 is on ticket 99",
       ],
       [
         "a ticket comment with a blank body",
         (d) => (d.ticketComments[0].body = ""),
-        "ticket comment 1: a comment body cannot be empty",
+        "ticket comment 1:",
       ],
       [
         "two milestones named apart only by case outside ASCII",
         (d) => (d.milestones[0].name = "über"),
-        "milestones 1 and 4 have the same name",
+        "milestones 1 and 4",
       ],
-      [
-        "a blank milestone name",
-        (d) => (d.milestones[0].name = " "),
-        "milestone 1: a milestone name cannot be blank",
-      ],
+      ["a blank milestone name", (d) => (d.milestones[0].name = " "), "milestone 1:"],
       [
         "a milestone date that is not a real day",
         (d) => (d.milestones[0].date = "2026-02-30"),
-        "milestone 1 has a date that is not a real day",
+        "milestone 1 has a date",
       ],
       [
         "milestone positions that are not 0 to n - 1",
         (d) => (d.milestones[0].position = 5),
-        "the milestone positions are not 0 to n - 1",
+        "milestone positions",
       ],
       [
         "a malformed milestone etag",
@@ -808,33 +773,25 @@ describe("dev-reload", () => {
       [
         "a ticket in a milestone the dump lacks",
         (d) => (d.tickets[0].milestoneId = 99),
-        "ticket 1 is in milestone 99, which the dump lacks",
+        "ticket 1 is in milestone 99",
       ],
       [
         "two plans named apart only by case outside ASCII",
         (d) => (d.plans[0].name = "ärger"),
-        "plans 1 and 3 have the same name",
+        "plans 1 and 3",
       ],
-      [
-        "a plan name holding a control character",
-        (d) => (d.plans[0].name = "a\tb"),
-        "plan 1: a plan name cannot contain a control character",
-      ],
-      [
-        "plan lanes of an unknown kind",
-        (d) => (d.plans[0].lanes = "status"),
-        "plan 1 has lanes of an unknown kind",
-      ],
+      ["a plan name holding a control character", (d) => (d.plans[0].name = "a\tb"), "plan 1:"],
+      ["plan lanes of an unknown kind", (d) => (d.plans[0].lanes = "status"), "plan 1 has lanes"],
       ["a malformed plan etag", (d) => (d.plans[0].etag = ""), "plan 1 has a malformed etag"],
       [
         "a plan listing a ticket the dump lacks",
         (d) => (d.plans[0].exclude.tickets = [99]),
-        "plan 1 lists ticket 99, which the dump lacks",
+        "plan 1 lists ticket 99",
       ],
       [
         "a plan listing a milestone the dump lacks",
         (d) => (d.plans[1].include.milestones = [99]),
-        "plan 3 lists milestone 99, which the dump lacks",
+        "plan 3 lists milestone 99",
       ],
       [
         "a plan including and excluding one ticket",
@@ -849,35 +806,48 @@ describe("dev-reload", () => {
       [
         "plan lists that are not lists of ids",
         (d) => (d.plans[0].include = { tickets: [3] }),
-        "plans[0].include is missing or has the wrong type",
+        "plans[0].include",
       ],
       [
         "a ticket comment with an empty author string",
         (d) => (d.ticketComments[0].author = ""),
-        "ticket comment 1 has an empty author rather than null",
+        "ticket comment 1 has an empty author",
       ],
     ];
     for (const [name, change, message] of cases) {
       test(name, async () => {
         const broken = structuredClone(good);
         change(broken);
-        const path = join(workFolder(), "broken.json");
-        await Bun.write(path, JSON.stringify(broken));
         const home = freshHome();
-        const refused = reload(["load", path], home, workFolder());
-        expect(refused.exitCode).toBe(1);
-        expect(refused.stderr).toBe(`dev-reload: the dump file is not valid: ${message}\n`);
+        const error = await catchHacopaError(() =>
+          load(parseDump(broken), { env: { HACOPA_HOME: home } }),
+        );
+        expect([error.code, error.details]).toEqual(["validation", { rule: "dump-file" }]);
+        expect(error.message).toContain(typeof message === "function" ? message(good) : message);
         expect(projectFolders(home)).toEqual([]);
         expect(registryOf(home).projects).toEqual([]);
       });
     }
+
+    test("the script exits 1 on rows that do not fit the database, and leaves nothing behind", async () => {
+      const broken = structuredClone(good);
+      broken.tickets[1].rank = broken.tickets[0].rank;
+      const path = join(workFolder(), "broken.json");
+      await Bun.write(path, JSON.stringify(broken));
+      const home = freshHome();
+      const refused = reload(["load", path], home, workFolder());
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stderr).toStartWith("dev-reload: the dump file is not valid: ");
+      expect(projectFolders(home)).toEqual([]);
+      expect(registryOf(home).projects).toEqual([]);
+    });
   });
 
   test("load reports a file it cannot read", () => {
     const folder = workFolder();
     const refused = reload(["load", folder], freshHome(), workFolder());
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toBe(`dev-reload: ${folder} could not be read: EISDIR\n`);
+    expect(refused.stderr).toContain(`${folder} could not be read: EISDIR`);
   });
 
   test("dump refuses a project with no database or no name row, and writes no file", async () => {

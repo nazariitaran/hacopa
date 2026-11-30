@@ -1,16 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import { FolderTree, parseFolderPath } from "../../src/core/folder.ts";
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { catchHacopaError } from "../hacopa-error.ts";
 
 // 1 Guide, 2 Guide/Setup, 3 Guide/Setup/Linux, 4 Guide/apps, 5 Notes, 6 Notes/Setup
 const TREE = new FolderTree([
@@ -30,7 +20,7 @@ describe("a folder path", () => {
 
   test("each name follows the folder name rules", () => {
     for (const path of ["/", "a/", "/a", "a//b", "a/#b", "a/b|c", "a/\n", `a/${"x".repeat(81)}`]) {
-      const error = errorOf(() => parseFolderPath(path));
+      const error = catchHacopaError(() => parseFolderPath(path));
       expect([path, error.code, error.details]).toEqual([
         path,
         "validation",
@@ -51,16 +41,21 @@ describe("the folder tree", () => {
   });
 
   test("a missing folder is not-found when addressed and unknown-folder as a target", () => {
-    expect(errorOf(() => TREE.addressed("Guide/Nope")).details).toEqual({ path: "Guide/Nope" });
-    expect(errorOf(() => TREE.addressed("")).code).toBe("not-found");
-    expect(errorOf(() => TREE.target(7)).details).toEqual({ rule: "unknown-folder", id: 7 });
+    expect(catchHacopaError(() => TREE.addressed("Guide/Nope")).details).toEqual({
+      path: "Guide/Nope",
+    });
+    expect(catchHacopaError(() => TREE.addressed("")).code).toBe("not-found");
+    expect(catchHacopaError(() => TREE.target(7)).details).toEqual({
+      rule: "unknown-folder",
+      id: 7,
+    });
   });
 
   test("a path with a name no folder could have is not found, not a name error", () => {
     for (const path of ["Guide/", "/Guide", "Guide//Setup", " ", "#x", "a|b"]) {
-      const addressed = errorOf(() => TREE.addressed(path));
+      const addressed = catchHacopaError(() => TREE.addressed(path));
       expect([path, addressed.code, addressed.details]).toEqual([path, "not-found", { path }]);
-      const target = errorOf(() => TREE.target(path));
+      const target = catchHacopaError(() => TREE.target(path));
       expect([path, target.code, target.details]).toEqual([
         path,
         "validation",
@@ -96,7 +91,9 @@ describe("the folder tree", () => {
 
   test("refuses a move into the folder itself or below it", () => {
     for (const target of [1, 2, 3, 4]) {
-      expect(errorOf(() => TREE.checkMove(1, target)).details).toEqual({ rule: "folder-cycle" });
+      expect(catchHacopaError(() => TREE.checkMove(1, target)).details).toEqual({
+        rule: "folder-cycle",
+      });
     }
     for (const target of [null, 5, 6]) expect(() => TREE.checkMove(1, target)).not.toThrow();
     expect(() => TREE.checkMove(3, 1)).not.toThrow();

@@ -4,7 +4,7 @@ import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
 import { Tree, type TreeNode, treeRows } from "../../../src/tui/widgets/tree.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { CURSOR, cellOf, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -87,7 +87,7 @@ describe("a tree", () => {
   test("draws the open nodes indented under their parents, with their marks", async () => {
     const { setup } = await mountTree({}, { open: new Set(["g0"]) });
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, "group 0")).toStartWith("› ▾ group 0");
+    expect(lineWith(frame, "group 0")).toStartWith(`${CURSOR} ▾ group 0`);
     expect(lineWith(frame, "child 0.0")).toStartWith("    ▸ child 0.0");
     expect(lineWith(frame, "child 0.1")).toStartWith("      child 0.1");
     expect(frame).not.toContain("leaf 0.0.0");
@@ -142,12 +142,14 @@ describe("a tree", () => {
 
   test("a click on a row moves the cursor; a click on a mark opens and closes it", async () => {
     const { setup, seen } = await mountTree({ focused: false });
-    await step(setup, () => setup.mockMouse.click(10, 2));
+    const group2 = cellOf(setup, "group 2");
+    await step(setup, () => setup.mockMouse.click(group2.x, group2.y));
     expect(seen.cursor).toBe("g2");
     expect(seen.focusRequests).toBe(1);
     expect(seen.open.size).toBe(0);
-    const line = lineWith(setup.captureCharFrame(), "group 1");
-    await step(setup, () => setup.mockMouse.click(columnOf(line, "▸"), 1));
+    const frame = setup.captureCharFrame();
+    const line = lineWith(frame, "group 1");
+    await step(setup, () => setup.mockMouse.click(columnOf(line, "▸"), rowOf(frame, "group 1")));
     expect([...seen.open]).toEqual(["g1"]);
     expect(seen.cursor).toBe("g1");
     expect(seen.focusRequests).toBe(2);
@@ -218,7 +220,7 @@ describe("a tree", () => {
     );
     await step(setup);
     const frame = await step(setup, () => setup.mockMouse.moveTo(6, 0));
-    expect(lines(frame)[0]).toBe(`› ${label}`);
+    expect(lines(frame)[0]).toBe(`${CURSOR} ${label}`);
   });
 
   test("the full label is not shown with the mouse over the scrollbar", async () => {

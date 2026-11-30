@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { ColourToken } from "../../../src/core/themes/tokens.ts";
+import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { cellColours, columnOf, lines, rowOf } from "../widgets/helpers.tsx";
@@ -21,16 +22,6 @@ const TYPESCRIPT = [
   "export const answer = 42;",
   "```",
 ].join("\n");
-
-const WAIT_MS = 2_000;
-
-async function until(setup: Mounted, check: () => boolean, ms = WAIT_MS): Promise<void> {
-  const deadline = performance.now() + ms;
-  while (!check()) {
-    if (performance.now() > deadline) throw new Error("the check never held");
-    await step(setup, () => Bun.sleep(10));
-  }
-}
 
 /** The colour of the first cell of `text` on the first row that holds it. */
 function colourOf(setup: Mounted, text: string): string | undefined {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { lineWith } from "../widgets/helpers.tsx";
-import { mountTickets, selectedId, ticketsProject } from "./helpers.tsx";
+import { boardCursor, mountTickets, selectedId, ticketsProject, until } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -49,14 +49,16 @@ describe("the filter on the board", () => {
   });
 
   test("a filter that hides the selected card moves the cursor to a card it shows", async () => {
-    const { app, loaded } = await filtered("board", "tui");
+    const { app, loaded, setup } = await filtered("board", "tui");
     expect(selectedId(app)).toBe(loaded.ids[1] ?? -1);
+    expect(boardCursor(setup)).toBe(loaded.ids[1] ?? -1);
   });
 
   test("down from the field moves the cursor over the matching cards, in board order", async () => {
-    const { app, loaded, arrow } = await filtered("board", "cli");
+    const { app, loaded, arrow, setup } = await filtered("board", "cli");
     await arrow("down");
     expect(selectedId(app)).toBe(loaded.ids[2] ?? -1);
+    expect(boardCursor(setup)).toBe(loaded.ids[2] ?? -1);
   });
 
   test("the filter lasts through a switch to the table, which shows the same matches", async () => {
@@ -95,11 +97,7 @@ describe("the filter on the backlog", () => {
     expect(selectedId(app)).toBe(loaded.ids[2] ?? -1);
     await pressEscape();
     await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
-    for (let tries = 0; tries < 100; tries++) {
-      const order = app.getState().project?.tickets.map((ticket) => ticket.title);
-      if (order?.[0] === "Second cli") break;
-      await step(setup, () => Bun.sleep(2));
-    }
+    await until(setup, () => app.getState().project?.tickets[0]?.title === "Second cli");
     expect(app.getState().project?.tickets.map((ticket) => ticket.title)).toEqual([
       "Second cli",
       "First cli",

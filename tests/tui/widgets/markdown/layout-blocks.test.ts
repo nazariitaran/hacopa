@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { runsWidth, type ViewState } from "../../../../src/tui/widgets/markdown/runs.ts";
 import { BLOCK_VIEWS } from "../../../../src/tui/widgets/markdown/views.ts";
-import { describeLayout, laidOut, stylesOf, texts } from "./helpers.ts";
+import { laidOut, stylesOf, texts } from "./helpers.ts";
 
 /** A view state holding the values given, as a reader's would after the user switched them. */
 function stateOf(values: Record<string, unknown>): ViewState {
@@ -74,18 +74,6 @@ const COLUMNS = [
 
 const BLOCKS = { tabs: TABS, details: DETAILS, callouts: CALLOUTS, columns: COLUMNS };
 
-describe("each layout block at 80 and 40 columns", () => {
-  for (const [name, source] of Object.entries(BLOCKS)) {
-    for (const width of [80, 40]) {
-      test(`${name} at ${width} columns`, () => {
-        const layout = laidOut(source, width);
-        for (const line of layout.lines) expect(runsWidth(line.runs)).toBeLessThanOrEqual(width);
-        expect(describeLayout(layout)).toMatchSnapshot();
-      });
-    }
-  }
-});
-
 describe("tabs", () => {
   test("a row of the tabs over the open tab's body; only that body is laid out", () => {
     expect(texts(laidOut(TABS, 80))).toEqual([
@@ -99,8 +87,10 @@ describe("tabs", () => {
       "─".repeat(80),
       "□ hidden task",
     ]);
+    expect(stylesOf(second, "◆")).toEqual(["accent"]);
     expect(stylesOf(second, "Checklist")).toEqual(["accent bold"]);
     expect(stylesOf(second, "Summary")).toEqual(["mutedText"]);
+    expect(stylesOf(second, "─".repeat(80))).toEqual(["border"]);
   });
 
   test("the row is one stop, wrapped to the width, that switches tabs", () => {
@@ -168,11 +158,13 @@ describe("expanders", () => {
       "▾ Open from the start",
       "  Its body shows, under the title.",
     ]);
+    expect([stylesOf(layout, "▸"), stylesOf(layout, "▾")]).toEqual([["accent"], ["accent"]]);
+    expect(stylesOf(layout, "Why a rehearsal?")).toEqual(["text bold"]);
     expect(
-      layout.stops.map(({ actions, ...stop }) => ({ ...stop, keys: Object.keys(actions) })),
+      layout.stops.map(({ actions, ...stop }) => ({ ...stop, keys: Object.keys(actions).sort() })),
     ).toEqual([
-      { key: "0:details", line: 0, height: 1, from: 0, to: 18, keys: ["act", "toggle", "click"] },
-      { key: "1:details", line: 2, height: 1, from: 0, to: 21, keys: ["act", "toggle", "click"] },
+      { key: "0:details", line: 0, height: 1, from: 0, to: 18, keys: ["act", "click", "toggle"] },
+      { key: "1:details", line: 2, height: 1, from: 0, to: 21, keys: ["act", "click", "toggle"] },
     ]);
     layout.stops[0]?.actions.act?.();
     layout.stops[1]?.actions.toggle?.();
@@ -302,9 +294,9 @@ describe("task items", () => {
     const source = "Intro.\n\n> - [ ] quoted task\n\n- plain";
     const layout = laidOut(source, 40, { data });
     expect(
-      layout.stops.map(({ actions, ...stop }) => ({ ...stop, keys: Object.keys(actions) })),
+      layout.stops.map(({ actions, ...stop }) => ({ ...stop, keys: Object.keys(actions).sort() })),
     ).toEqual([
-      { key: "0:1:task", line: 2, height: 1, from: 2, to: 15, keys: ["act", "toggle", "click"] },
+      { key: "0:1:task", line: 2, height: 1, from: 2, to: 15, keys: ["act", "click", "toggle"] },
     ]);
     const [stop] = layout.stops;
     stop?.actions.act?.();

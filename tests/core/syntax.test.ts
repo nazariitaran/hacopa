@@ -2,48 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { CODE_FILETYPES, codeFiletype, FENCE_NAMES } from "../../src/core/syntax.ts";
 
 describe("fence names", () => {
-  test("every supported language and alias resolves in any case", () => {
-    const names: [string, string][] = [
-      ["js", "javascript"],
-      ["jsx", "javascript"],
-      ["mjs", "javascript"],
-      ["cjs", "javascript"],
-      ["javascript", "javascript"],
-      ["ts", "typescript"],
-      ["mts", "typescript"],
-      ["cts", "typescript"],
-      ["typescript", "typescript"],
-      ["TypeScript", "typescript"],
-      ["tsx", "typescriptreact"],
-      ["zig", "zig"],
-      ["md", "markdown"],
-      ["markdown", "markdown"],
-      ["sh", "sh"],
-      ["bash", "sh"],
-      ["BASH", "sh"],
-      ["zsh", "sh"],
-      ["shell", "sh"],
-      ["python", "python"],
-      ["py", "python"],
-      ["Python", "python"],
-      ["json", "json"],
-      ["jsonc", "json"],
-      ["css", "css"],
-      ["html", "html"],
-      ["htm", "html"],
-      ["xml", "xml"],
-      ["svg", "xml"],
-      ["c#", "csharp"],
-      ["C#", "csharp"],
-      ["cs", "csharp"],
-      ["csharp", "csharp"],
-      ["java", "java"],
-      ["lua", "lua"],
-      ["php", "php"],
-    ];
-    for (const [name, filetype] of names) expect(codeFiletype(name)).toBe(filetype as never);
-    expect(new Set(names.map(([, filetype]) => filetype))).toEqual(new Set(CODE_FILETYPES));
+  test("every registered fence name resolves in any case and covers every supported filetype", () => {
+    for (const [name, filetype] of Object.entries(FENCE_NAMES)) {
+      expect(codeFiletype(name)).toBe(filetype);
+      expect(codeFiletype(name.toUpperCase())).toBe(filetype);
+    }
     expect(new Set(Object.values(FENCE_NAMES))).toEqual(new Set(CODE_FILETYPES));
+  });
+
+  test("common aliases resolve to their canonical filetypes", () => {
+    expect(codeFiletype("js")).toBe("javascript");
+    expect(codeFiletype("TypeScript")).toBe("typescript");
+    expect(codeFiletype("BASH")).toBe("sh");
+    expect(codeFiletype("py")).toBe("python");
+    expect(codeFiletype("C#")).toBe("csharp");
   });
 
   test("any other name, or none, draws plain", () => {

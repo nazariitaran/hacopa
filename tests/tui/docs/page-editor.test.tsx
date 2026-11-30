@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { PageRecord } from "../../../src/core/page.ts";
-import { NOTHING_TO_SAVE } from "../../../src/tui/docs/page-editor.tsx";
 import { footerOf } from "../commands/harness.tsx";
 import { settle } from "../editing/fields.tsx";
+import { until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
+import { closeHandles, type LoadedApp, screenKinds, topKind } from "../state/helpers.ts";
+import { cliJson, runElsewhere } from "../tickets/helpers.tsx";
 import { focusConfirm, focusedButton, lineWith } from "../widgets/helpers.tsx";
 import { type DocsSpec, docsProject, mountDocs, pageNamed } from "./helpers.tsx";
 
@@ -16,10 +16,6 @@ afterEach(closeHandles);
 const MAIN = join(import.meta.dir, "../../../src/main.ts");
 
 const SETUP: DocsSpec = { pages: [{ name: "Setup", body: "Old" }] };
-
-function topKind(loaded: LoadedApp): string | undefined {
-  return loaded.app.getState().screens.at(-1)?.kind;
-}
 
 async function shown(loaded: LoadedApp, name: string): Promise<PageRecord> {
   return (await cliJson(loaded, ["page", "show", name])) as PageRecord;
@@ -92,11 +88,8 @@ describe("opening the editor", () => {
     await until(editor.setup, () => loaded.app.getState().project?.bodies.size === 1);
     await editor.press("e");
     const frame = await editor.opened();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "docs",
-      "doc-editor",
-    ]);
-    expect(lineWith(frame, "Setup")).toBeDefined();
+    expect(screenKinds(loaded)).toEqual(["docs", "doc-editor"]);
+    lineWith(frame, "Setup");
     expect(lineWith(frame, "Line one")).toContain("│ Line one");
     expect(editor.text()).toBe("Line one\nLine two");
     expect(footerOf(frame)).toBe("ctrl+s Save  esc Cancel  ctrl+c Copy  ctrl+x Cut  ctrl+v Paste");
@@ -111,11 +104,7 @@ describe("opening the editor", () => {
     expect(topKind(loaded)).toBe("doc");
     await editor.press("e");
     await editor.opened();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "docs",
-      "doc",
-      "doc-editor",
-    ]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc", "doc-editor"]);
     expect(editor.text()).toBe("Old");
     await editor.pressEscape();
     expect(topKind(loaded)).toBe("doc");
@@ -135,7 +124,7 @@ describe("opening the editor", () => {
     await editor.type("Notes");
     await editor.enter();
     const frame = await editor.opened();
-    expect(lineWith(frame, "Notes")).toBeDefined();
+    lineWith(frame, "Notes");
     expect(editor.text()).toBe("");
     await editor.pressEscape();
     expect(topKind(loaded)).toBe("docs");
@@ -149,7 +138,7 @@ describe("opening the editor", () => {
     const editor = await openEditor(loaded);
     expect(editor.frame).not.toContain("\u001b");
     expect(editor.frame).not.toContain("\u0007");
-    expect(lineWith(editor.frame, "^[]52;c;aGk=^Gb ^[[31mred")).toBeDefined();
+    lineWith(editor.frame, "^[]52;c;aGk=^Gb ^[[31mred");
     expect(editor.text()).toBe("a\u001b]52;c;aGk=\u0007b \u001b[31mred");
   });
 });
@@ -190,10 +179,7 @@ describe("typing and saving", () => {
     await editor.type("qne?,");
     expect(editor.text()).toBe("qne?,");
     expect(editor.ran).toEqual([]);
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "docs",
-      "doc-editor",
-    ]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc-editor"]);
   });
 
   test("a multi-line paste keeps its newlines, from the clipboard and from the terminal", async () => {
@@ -222,7 +208,7 @@ describe("typing and saving", () => {
     const frame = await editor.noticed("saved");
     const notice = 'page "Setup" saved; 1 problem, on line 2';
     expect(loaded.app.getState().notice).toBe(notice);
-    expect(lineWith(frame, notice)).toBeDefined();
+    lineWith(frame, notice);
     expect((await shown(loaded, "Setup")).body).toBe("intro\n::: details x\ntext");
   });
 
@@ -246,7 +232,7 @@ describe("typing and saving", () => {
     await editor.type("x");
     await editor.press("BACKSPACE");
     await editor.save();
-    expect(loaded.app.getState().notice).toBe(NOTHING_TO_SAVE);
+    expect(loaded.app.getState().notice).toBe("no changes to save");
     expect(await shown(loaded, "Setup")).toEqual(before);
   });
 
@@ -276,10 +262,10 @@ describe("typing and saving", () => {
     expect(topKind(loaded)).toBe("doc-editor");
     await editor.save();
     const frame = await editor.noticed("does not exist");
-    expect(lineWith(frame, "does not exist")).toBeDefined();
+    lineWith(frame, "does not exist");
     expect(topKind(loaded)).toBe("doc-editor");
     expect(editor.text()).toBe("Kept Old");
-    expect(lineWith(frame, "Setup")).toBeDefined();
+    lineWith(frame, "Setup");
   });
 
   test("a refresh leaves the typed text alone", async () => {
@@ -386,7 +372,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
     expect(editor.text()).toBe("Mine Old");
 
     await editor.save();
-    expect(loaded.app.getState().notice).not.toBe(NOTHING_TO_SAVE);
+    expect(loaded.app.getState().notice).not.toBe("no changes to save");
     const asked = await until(editor.setup, () => topKind(loaded) === "dialog");
     expect(asked).toContain("Page changed");
     await editor.enter();
@@ -406,7 +392,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
       expect(focusedButton(editor.setup)).toBe(`[ ${choice} ]`);
       await editor.enter();
       const frame = await editor.noticed("does not exist");
-      expect(lineWith(frame, "does not exist")).toBeDefined();
+      lineWith(frame, "does not exist");
       expect(loaded.app.getState().project?.pages).toEqual([]);
       expect(topKind(loaded)).toBe("doc-editor");
       expect(editor.text()).toBe("Mine Old");
@@ -427,10 +413,7 @@ describe("a page changed elsewhere after the editor loaded it", () => {
     await editor.arrow("left");
     await editor.enter();
     await editor.noticed("does not exist");
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "docs",
-      "doc-editor",
-    ]);
+    expect(screenKinds(loaded)).toEqual(["docs", "doc-editor"]);
     expect(editor.text()).toBe("Mine Old");
   });
 

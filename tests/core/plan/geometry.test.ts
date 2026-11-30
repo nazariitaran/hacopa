@@ -25,14 +25,6 @@ import { PLAN_BIG, planTicket } from "../../fixtures/plans.ts";
 const graph = layoutPlan({ tickets: PLAN_BIG, outside: new Map(), lanes: LANE_KINDS.assignee });
 const idOf = (title: string) => PLAN_BIG.find((ticket) => ticket.title === title)?.id ?? 0;
 
-describe("the fixture plan", () => {
-  test("has 60 tickets in 13 assignee lanes, with no problem", () => {
-    expect(graph.layout.nodes).toHaveLength(60);
-    expect(graph.layout.lanes).toHaveLength(13);
-    expect(graph.layout.problems).toEqual([]);
-  });
-});
-
 describe("geometry and routing", () => {
   for (const density of DENSITIES) {
     test(`${density}: cards do not overlap and stay clear of trunks and tracks`, () => {

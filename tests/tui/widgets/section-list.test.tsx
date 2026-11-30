@@ -4,7 +4,7 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import { rendererColours } from "../../../src/tui/theme.tsx";
 import { type SectionGroup, SectionList } from "../../../src/tui/widgets/section-list.tsx";
 import { DARK_LOOK, mountPerTest, step } from "../render.ts";
-import { cellColours, inKit, lines, rowOf } from "./helpers.tsx";
+import { CURSOR, cellColours, inKit, lines, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -59,7 +59,7 @@ describe("a section list", () => {
     const { setup } = await mountSections();
     expect(lines(setup.captureCharFrame()).slice(0, 5)).toEqual([
       " Fruit",
-      " › Apple",
+      ` ${CURSOR} Apple`,
       "   Pear           4",
       "",
       " Nuts",
@@ -72,7 +72,7 @@ describe("a section list", () => {
       await step(setup, () => setup.mockInput.pressArrow("down"));
     }
     expect(seen.cursors).toEqual(["pear", "hazel"]);
-    expect(lines(setup.captureCharFrame())[5]).toBe(" › Hazel");
+    expect(lines(setup.captureCharFrame())[5]).toBe(` ${CURSOR} Hazel`);
     await step(setup, () => setup.mockInput.pressKey("HOME"));
     expect(seen.cursors.at(-1)).toBe("apple");
   });

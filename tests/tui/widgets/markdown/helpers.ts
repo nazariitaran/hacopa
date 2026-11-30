@@ -1,7 +1,58 @@
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
+import type { TicketRecord } from "../../../../src/core/ticket.ts";
+import type { ProjectState } from "../../../../src/tui/state/app-state.ts";
 import { type LayoutOptions, layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import type { PageLayout, PageLine, RunStyle } from "../../../../src/tui/widgets/markdown/runs.ts";
+
+/** A ticket in its status, `category` by default, with nothing else set. */
+export function ticketRecord(
+  id: number,
+  title: string,
+  category: TicketRecord["category"],
+  extra: Partial<TicketRecord> = {},
+): TicketRecord {
+  return {
+    id,
+    title,
+    description: null,
+    status: category,
+    category,
+    tags: [],
+    assignee: null,
+    milestone: null,
+    dependsOn: [],
+    created: "2026-11-20T10:00:00.000Z",
+    updated: "2026-11-21T12:00:00.000Z",
+    etag: "AAAAAA",
+    ...extra,
+  };
+}
+
+/** A loaded project named demo, holding what is given and nothing else. */
+export function projectState(parts: Partial<ProjectState> = {}): ProjectState {
+  return {
+    handle: {
+      id: "01900000-0000-7000-8000-000000000000" as never,
+      name: "demo",
+      close: async () => {},
+    },
+    name: "demo",
+    settings: [],
+    statuses: [],
+    tickets: [],
+    milestones: [],
+    plans: [],
+    folders: [],
+    pages: [],
+    bodies: new Map(),
+    openThreadCounts: {},
+    pageThreads: new Map(),
+    inboxThreads: undefined,
+    ticketComments: new Map(),
+    ...parts,
+  };
+}
 
 /** The page's source laid out at a width, with the unicode icons and its own source lines. */
 export function laidOut(
@@ -37,25 +88,34 @@ export function styleName(style: RunStyle): string {
   return parts.join(" ");
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const WORD = /[\p{L}\p{N}]/u;
+
 /**
- * The layout as a person reads it in a diff: each line's text, then its runs with their styles; a
- * run of blank cells with no background is left out.
+ * The style of each place `text` stands on a line as a word (not inside a longer word): the styles
+ * of its non-blank cells, joined with ` + ` when they differ. How the line splits into runs does
+ * not matter.
  */
-export function describeLayout(layout: PageLayout): string {
+export function stylesOf(layout: PageLayout, text: string): string[] {
+  const wanted = [...graphemes.segment(text)].map(({ segment }) => segment);
   const out: string[] = [];
-  for (const [index, line] of layout.lines.entries()) {
-    out.push(`${String(index).padStart(4)} ${lineText(line)}`);
-    for (const run of line.runs) {
-      if (run.text.trim() === "" && run.style.bg === undefined) continue;
-      out.push(`       ${styleName(run.style)}: ${JSON.stringify(run.text)}`);
+  for (const line of layout.lines) {
+    const cells = line.runs.flatMap((run) =>
+      [...graphemes.segment(run.text)].map(({ segment }) => ({
+        char: segment,
+        style: styleName(run.style),
+      })),
+    );
+    const startsWord = WORD.test(wanted[0] ?? "");
+    const endsWord = WORD.test(wanted.at(-1) ?? "");
+    for (let at = 0; at + wanted.length <= cells.length; at++) {
+      if (!wanted.every((char, n) => cells[at + n]?.char === char)) continue;
+      if (startsWord && WORD.test(cells[at - 1]?.char ?? "")) continue;
+      if (endsWord && WORD.test(cells[at + wanted.length]?.char ?? "")) continue;
+      const found = cells.slice(at, at + wanted.length).filter(({ char }) => char.trim() !== "");
+      out.push([...new Set(found.map(({ style }) => style))].join(" + "));
+      at += wanted.length - 1;
     }
   }
-  return out.join("\n");
-}
-
-/** The styles of the runs whose text, its spaces at both ends trimmed, is `text`. */
-export function stylesOf(layout: PageLayout, text: string): string[] {
-  return layout.lines.flatMap((line) =>
-    line.runs.filter((run) => run.text.trim() === text).map((run) => styleName(run.style)),
-  );
+  return out;
 }

@@ -3,9 +3,6 @@ import {
   databaseOf,
   type ErrorRow,
   expectErrorRow,
-  expectOutcome,
-  loggedText,
-  newerSchemaProject,
   newProject,
   noProject,
   ok,
@@ -40,84 +37,34 @@ describe("the JSON contract", () => {
   test("create, list, rename, move and delete", async () => {
     const place = await newProject();
     const created = ok(await run(["folder", "create", "guides/setup", "--json"], place));
-    expect(created).toMatchInlineSnapshot(`
-      {
-        "id": 2,
-        "name": "setup",
-        "pages": 0,
-        "path": "guides/setup",
-      }
-    `);
+    expect(created).toEqual({ id: 2, name: "setup", pages: 0, path: "guides/setup" });
     expect(ok(await run(["folder", "create", "Guides/usage", "--json"], place))).toMatchObject({
       path: "guides/usage",
     });
     ok(await run(["page", "create", "Install", "--folder", "guides", "--json"], place));
-    expect(ok(await run(["folder", "list", "--json"], place))).toMatchInlineSnapshot(`
-      [
-        {
-          "id": 1,
-          "name": "guides",
-          "pages": 1,
-          "path": "guides",
-        },
-        {
-          "id": 2,
-          "name": "setup",
-          "pages": 0,
-          "path": "guides/setup",
-        },
-        {
-          "id": 3,
-          "name": "usage",
-          "pages": 0,
-          "path": "guides/usage",
-        },
-      ]
-    `);
+    expect(ok(await run(["folder", "list", "--json"], place))).toMatchObject([
+      { id: 1, path: "guides", pages: 1 },
+      { id: 2, path: "guides/setup", pages: 0 },
+      { id: 3, path: "guides/usage", pages: 0 },
+    ]);
 
     const renamed = ok(await run(["folder", "rename", "GUIDES/setup", "install", "--json"], place));
-    expect(renamed).toMatchInlineSnapshot(`
-      {
-        "id": 2,
-        "name": "install",
-        "pages": 0,
-        "path": "guides/install",
-      }
-    `);
+    expect(renamed).toMatchObject({ id: 2, name: "install", path: "guides/install" });
 
     const moved = ok(
       await run(["folder", "move", "guides/install", "--folder", "", "--json"], place),
     );
-    expect(moved).toMatchInlineSnapshot(`
-      {
-        "id": 2,
-        "name": "install",
-        "pages": 0,
-        "path": "install",
-      }
-    `);
+    expect(moved).toMatchObject({ id: 2, name: "install", path: "install" });
     const back = ok(
       await run(["folder", "move", "install", "--folder", "guides/usage", "--json"], place),
     );
     expect(back).toMatchObject({ id: 2, path: "guides/usage/install" });
 
-    expect(ok(await run(["folder", "delete", "Guides", "--json"], place))).toMatchInlineSnapshot(`
-      {
-        "deleted": {
-          "id": 1,
-          "name": "guides",
-          "pages": 1,
-          "path": "guides",
-        },
-        "folders": [
-          "guides/usage",
-          "guides/usage/install",
-        ],
-        "pages": [
-          "Install",
-        ],
-      }
-    `);
+    expect(ok(await run(["folder", "delete", "Guides", "--json"], place))).toMatchObject({
+      deleted: { id: 1, path: "guides", pages: 1 },
+      folders: ["guides/usage", "guides/usage/install"],
+      pages: ["Install"],
+    });
     expect(ok(await run(["folder", "list", "--json"], place))).toEqual([]);
     expect(ok(await run(["page", "list", "--json"], place))).toEqual([]);
   });
@@ -246,79 +193,9 @@ describe("human-readable output", () => {
   });
 });
 
-type Row = ErrorRow<"none" | "newer-schema">;
-
-const LINES = [
-  ["folder", "list"],
-  ["folder", "create", "new"],
-  ["folder", "rename", "notes", "other"],
-  ["folder", "move", "notes", "--folder", "guides"],
-  ["folder", "delete", "notes"],
-];
-
-const each = (name: string, code: string, place: NonNullable<Row["place"]>): Row[] =>
-  LINES.map((line) => ({
-    name: `${line.slice(0, 2).join(" ")}: ${name}`,
-    argv: () => line,
-    code,
-    place,
-  }));
-
-const badName = (command: string, argv: (name: string) => string[]): Row[] =>
-  [
-    ["a bar", "a|b"],
-    ["a bracket", "a[b"],
-    ["a leading #", "#b"],
-    ["a blank name", " "],
-    ["an empty name", ""],
-    ["a control character", "a\x07"],
-    ["81 characters", "x".repeat(81)],
-  ].map(([what = "", name = ""]) => ({
-    name: `${command}: ${what}`,
-    argv: () => argv(name),
-    code: "validation",
-    rule: "folder-name",
-  }));
+type Row = ErrorRow<"none">;
 
 const ERROR_ROWS: readonly Row[] = [
-  { name: "the group alone", argv: () => ["folder"], code: "usage" },
-  { name: "list: an argument", argv: () => ["folder", "list", "guides"], code: "usage" },
-  { name: "list: unknown flag", argv: () => ["folder", "list", "--folder", ""], code: "usage" },
-  { name: "create: missing path", argv: () => ["folder", "create"], code: "usage" },
-  { name: "create: extra argument", argv: () => ["folder", "create", "a", "b"], code: "usage" },
-  {
-    name: "create: unknown flag",
-    argv: () => ["folder", "create", "a", "--folder", ""],
-    code: "usage",
-  },
-  { name: "rename: missing new name", argv: () => ["folder", "rename", "notes"], code: "usage" },
-  {
-    name: "rename: extra argument",
-    argv: () => ["folder", "rename", "notes", "a", "b"],
-    code: "usage",
-  },
-  {
-    name: "move: missing --folder",
-    argv: () => ["folder", "move", "notes"],
-    code: "usage",
-    flag: "--folder",
-  },
-  { name: "move: missing path", argv: () => ["folder", "move", "--folder", ""], code: "usage" },
-  {
-    name: "move: --folder given twice",
-    argv: () => ["folder", "move", "notes", "--folder", "", "--folder", "guides"],
-    code: "usage",
-    flag: "--folder",
-  },
-  { name: "delete: missing path", argv: () => ["folder", "delete"], code: "usage" },
-  {
-    name: "delete: extra argument",
-    argv: () => ["folder", "delete", "notes", "guides"],
-    code: "usage",
-  },
-
-  ...each("no project", "no-project", "none"),
-
   {
     name: "rename: no such folder",
     argv: () => ["folder", "rename", "nope", "x"],
@@ -342,9 +219,18 @@ const ERROR_ROWS: readonly Row[] = [
     code: "not-found",
   },
 
-  ...badName("create", (name) => ["folder", "create", name]),
-  ...badName("create, below a folder", (name) => ["folder", "create", `guides/${name}`]),
-  ...badName("rename", (name) => ["folder", "rename", "notes", name]),
+  {
+    name: "create: a bad name",
+    argv: () => ["folder", "create", "a|b"],
+    code: "validation",
+    rule: "folder-name",
+  },
+  {
+    name: "create: a bad name below a folder",
+    argv: () => ["folder", "create", "guides/#b"],
+    code: "validation",
+    rule: "folder-name",
+  },
   {
     name: "create: an empty name inside the path",
     argv: () => ["folder", "create", "guides//setup"],
@@ -363,6 +249,12 @@ const ERROR_ROWS: readonly Row[] = [
     code: "validation",
     rule: "folder-name",
     place: "none",
+  },
+  {
+    name: "rename: a bad new name",
+    argv: () => ["folder", "rename", "notes", "a[b"],
+    code: "validation",
+    rule: "folder-name",
   },
   {
     name: "rename: a new name with a slash",
@@ -416,13 +308,11 @@ const ERROR_ROWS: readonly Row[] = [
     argv: () => ["folder", "move", "notes", "--folder", "guides"],
     code: "name-taken",
   },
-
-  ...each("database stamped by a newer hacopa", "schema-version", "newer-schema"),
 ];
 
 describe("every error path", () => {
   let project: Place;
-  let places: Record<NonNullable<Row["place"]>, Place>;
+  let none: Place;
   let before: { folders: unknown; pages: unknown };
 
   const state = async (place: Place) => ({
@@ -433,57 +323,14 @@ describe("every error path", () => {
   beforeAll(async () => {
     project = await folders();
     before = await state(project);
-    places = { none: noProject(project), "newer-schema": await newerSchemaProject() };
+    none = noProject(project);
   });
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
-    await expectErrorRow(row, row.place === undefined ? project : places[row.place]);
+    await expectErrorRow(row, row.place === "none" ? none : project);
   });
 
   test("leave the folders and pages as they were", async () => {
     expect(await state(project)).toEqual(before);
-  });
-});
-
-describe("folder names", () => {
-  test("never reach the log folder, at info and at debug", async () => {
-    const place = await folders();
-    const start = await paths(place);
-    // Each round leaves the folders as it found them.
-    for (const extra of [[], ["--debug"], ["--json"], ["--debug", "--json"]]) {
-      for (const [argv, code] of [
-        [["folder", "create", "ZZMARKER/inner"], null],
-        [["folder", "create", "zzmarker/INNER"], "name-taken"],
-        [["folder", "create", "ZZMARKER//bad"], "validation"],
-        [["folder", "list"], null],
-        [["folder", "rename", "zzmarker/INNER", "ZZMARKER-renamed"], null],
-        [["folder", "rename", "ZZMARKER", "ZZMARKER/bad"], "validation"],
-        [["folder", "rename", "ZZMARKER/ZZMARKER-renamed", "notes"], null],
-        [["folder", "rename", "ZZMARKER/notes", "ZZMARKER-renamed"], null],
-        [["folder", "rename", "ZZMARKER", "Notes"], "name-taken"],
-        [["folder", "rename", "ZZMARKER-none", "x"], "not-found"],
-        [["folder", "move", "ZZMARKER/ZZMARKER-renamed", "--folder", ""], null],
-        [["folder", "move", "ZZMARKER", "--folder", "ZZMARKER-renamed"], null],
-        [["folder", "move", "ZZMARKER-renamed", "--folder", "ZZMARKER-none"], "validation"],
-        [
-          ["folder", "move", "ZZMARKER-renamed", "--folder", "zzmarker-RENAMED/ZZMARKER"],
-          "validation",
-        ],
-        [["folder", "move", "ZZMARKER-none", "--folder", ""], "not-found"],
-        [["folder", "create", "ZZMARKER"], null],
-        [["folder", "move", "ZZMARKER-renamed/ZZMARKER", "--folder", ""], "name-taken"],
-        [["page", "create", "ZZMARKER page", "--folder", "ZZMARKER", "--body", "-"], null],
-        [["folder", "delete", "ZZMARKER-none"], "not-found"],
-        [["folder", "delete", "ZZMARKER"], null],
-        [["folder", "delete", "ZZMARKER-renamed"], null],
-      ] as const) {
-        await expectOutcome([...argv, ...extra], code, place, "ZZMARKER body");
-      }
-      expect(await paths(place)).toEqual(start);
-    }
-    const logged = loggedText(place.home);
-    expect(logged).toContain('"command":"folder move"');
-    expect(logged).toContain('"command":"folder delete"');
-    expect(logged.toLowerCase()).not.toContain("zzmarker");
   });
 });

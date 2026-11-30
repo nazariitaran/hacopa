@@ -23,6 +23,7 @@ import {
   databaseHash,
   loadedApp,
   logLines,
+  screenKinds,
   stampDatabase,
   ticketRows,
 } from "./helpers.ts";
@@ -37,7 +38,7 @@ function emptyApp(home = freshHome()) {
 describe("the app state", () => {
   test("starts with no project, no screen, no notice, writable, the dark theme and Unicode icons", () => {
     const home = freshHome();
-    expect(emptyApp(home).getState()).toEqual({
+    expect(emptyApp(home).getState()).toMatchObject({
       project: null,
       screens: [],
       notice: null,
@@ -128,7 +129,7 @@ describe("the screen stack", () => {
     expect(app.getState().screens).toEqual([{ id: docs?.id ?? 0, kind: "docs" }]);
     app.actions.pushScreen("tickets");
     app.actions.showPage("tickets");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(app.getState().screens[0]?.id).not.toBe(docs?.id);
   });
 });

@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { PAGE_CHECK_RULES, type PageCheckRule } from "../../src/core/markdown/page-check.ts";
 import SYNTAX_REFERENCE from "../../src/core/markdown/syntax.md" with { type: "text" };
+import { createTicket } from "../../src/service/tickets.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import {
   databaseHash,
   expectOutcome,
   loggedText,
-  newerSchemaProject,
   newProject,
-  noProject,
   ok,
   oneDocument,
   type Place,
   run,
+  withHandle,
 } from "./project-calls.ts";
 
 async function projectWithFixture(): Promise<Place> {
@@ -148,27 +148,14 @@ describe("hacopa page check", () => {
     );
     const brokenJson = await run(["page", "check", "Broken", "--json"], place);
     expect(brokenJson.exitCode).toBe(1);
-    expect(oneDocument(brokenJson.stderr)).toEqual({
+    expect(oneDocument(brokenJson.stderr)).toMatchObject({
       error: {
         code: "validation",
-        message:
-          '2 problems, first at Broken:1 (bad-value): tone="loud" is not allowed on "callout": it takes "note", "tip", "warning", "danger"',
         details: {
           rule: "page-problems",
           problems: [
-            {
-              page: "Broken",
-              line: 1,
-              rule: "bad-value",
-              message:
-                'tone="loud" is not allowed on "callout": it takes "note", "tip", "warning", "danger"',
-            },
-            {
-              page: "Broken",
-              line: 2,
-              rule: "unknown-page",
-              message: 'page "Ghost" does not exist',
-            },
+            { page: "Broken", line: 1, rule: "bad-value" },
+            { page: "Broken", line: 2, rule: "unknown-page" },
           ],
         },
       },
@@ -176,7 +163,7 @@ describe("hacopa page check", () => {
     const brokenText = await run(["page", "check", "Broken"], place);
     expect(brokenText.exitCode).toBe(1);
     expect(brokenText.stdout).toBe("");
-    expect(brokenText.stderr).toContain("2 problems, first at Broken:1 (bad-value)");
+    expect(brokenText.stderr).toMatch(/^hacopa: [^\n]+\n$/);
 
     // Whole-project check reports problems from Broken
     const allBad = await run(["page", "check", "--json"], place);
@@ -185,6 +172,45 @@ describe("hacopa page check", () => {
       error: { details: { problems: { page: string }[] } };
     };
     expect(allErr.error.details.problems.map((p) => p.page)).toEqual(["Broken", "Broken"]);
+  });
+
+  test("checks more than 20 ticket links in one page via bulk lookup", async () => {
+    const place = await newProject();
+    await withHandle(place, async (project) => {
+      for (let i = 1; i <= 22; i++) {
+        await createTicket(project, { title: `Ticket ${i}`, tags: [] });
+      }
+    });
+
+    const allValidBody = `${Array.from({ length: 22 }, (_, i) => `See [[#${i + 1}]].`).join("\n")}\n`;
+    const validRes = await run(["page", "check", "--body", "-", "--json"], place, allValidBody);
+    expect(ok(validRes)).toEqual({ pages: 1, problems: [] });
+
+    const mixedBody = `${allValidBody}Missing [[#23]], [[#24]] and [[#99]].\n`;
+    const mixedRes = await run(["page", "check", "--body", "-", "--json"], place, mixedBody);
+    expect(mixedRes.exitCode).toBe(1);
+    expect(mixedRes.stdout).toBe("");
+    const err = oneDocument(mixedRes.stderr) as {
+      error: {
+        code: string;
+        details: {
+          rule: string;
+          problems: { page: string | null; line: number; rule: string; message: string }[];
+        };
+      };
+    };
+    expect(err.error.code).toBe("validation");
+    expect(err.error.details.rule).toBe("page-problems");
+    expect(err.error.details.problems).toEqual([
+      expect.objectContaining({ page: null, line: 23, rule: "unknown-ticket" }),
+      expect.objectContaining({ page: null, line: 23, rule: "unknown-ticket" }),
+      expect.objectContaining({ page: null, line: 23, rule: "unknown-ticket" }),
+    ]);
+    expect(err.error.details.problems.map((p) => p.message)).toEqual([
+      expect.stringContaining("#23"),
+      expect.stringContaining("#24"),
+      expect.stringContaining("#99"),
+    ]);
   });
 
   test("help shows [<name>] as optional", async () => {
@@ -205,8 +231,6 @@ describe("hacopa page check", () => {
       "Hi\n",
     );
     await expectOutcome(["page", "check", "Nope", "--json"], "not-found", place);
-    await expectOutcome(["page", "check", "--json"], "no-project", noProject(place));
-    await expectOutcome(["page", "check", "--json"], "schema-version", await newerSchemaProject());
   });
 });
 

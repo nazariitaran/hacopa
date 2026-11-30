@@ -2,10 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { NewTicket } from "../../../src/core/ticket.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
 import { shownCard } from "../../../src/tui/state/plan-view.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
 import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
-import { lines, lineWith } from "../widgets/helpers.tsx";
+import { lineWith } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -25,12 +26,13 @@ async function openMilestonePlan(loaded: LoadedApp) {
   await step(setup, () => loaded.app.actions.showPage("milestones"));
   const milestoneFrame = await mounted.enter();
   const frame = await mounted.press("p");
-  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  const screens = () => screenKinds(loaded);
   return { ...mounted, milestoneFrame, frame, screens };
 }
 
-function footer(frame: string): string {
-  return lineWith(frame, "? Help");
+/** The line of the plan's name, which the legend shares. */
+function nameLine(frame: string): string {
+  return lineWith(frame, "● done · ");
 }
 
 function selected(loaded: LoadedApp): number | null {
@@ -42,15 +44,15 @@ describe("a milestone's plan", () => {
   test("p on the milestone screen lays out its tickets and their outside dependencies, and stores no plan", async () => {
     const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
     const { milestoneFrame, frame, screens, pressEscape } = await openMilestonePlan(loaded);
-    expect(footer(milestoneFrame)).toContain("p Plan");
+    expect(footerOf(milestoneFrame)).toContain("p Plan");
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
     expect(frame).toContain("Alpha plan");
-    expect(lines(frame)[2]).toMatch(/^ {2}Alpha +● done/);
+    expect(nameLine(frame)).toMatch(/^ +Alpha +● done/);
     expect(frame).toContain("╎ ● #1 · outside");
     expect(frame).toContain("▌ Upper");
     expect(frame).toContain("▌ Lower");
     expect(frame).not.toContain("Other");
-    expect(footer(frame)).not.toContain("Edit");
+    expect(footerOf(frame)).not.toContain("Edit");
     expect(loaded.app.getState().project?.plans).toEqual([]);
     expect(await cliJson(loaded, ["plan", "list"])).toEqual([]);
     await pressEscape();
@@ -64,7 +66,7 @@ describe("a milestone's plan", () => {
     await arrow("right");
     expect(selected(loaded)).toBe(2);
     const frame = await press("x");
-    expect(footer(frame)).not.toContain("Remove");
+    expect(footerOf(frame)).not.toContain("Remove");
     await press("e");
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
     expect(loaded.app.getState().project?.tickets.find((t) => t.id === 2)?.milestone).toBe("Alpha");
@@ -77,7 +79,7 @@ describe("a milestone's plan", () => {
     await runElsewhere(loaded, ["milestone", "rename", "Alpha", "Launch"]);
     const frame = await refresh();
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
-    expect(lines(frame)[2]).toMatch(/^ {2}Launch +● done/);
+    expect(nameLine(frame)).toMatch(/^ +Launch +● done/);
     expect(frame).toContain("▌ Other");
   });
 

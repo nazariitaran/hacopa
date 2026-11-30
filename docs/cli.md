@@ -78,14 +78,16 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   dependency or move target, is `validation`. A page name or folder path no page or folder could
   have is one that does not exist, not a rule broken; only a new name is checked against the name
   rules, in the spec's `check`, so a bad one fails before the project opens or stdin is read.
-- Each command's JSON and human-readable output has an inline snapshot in its test file, and every
-  error path is a row of that file's error table (`tests/cli/project-calls.ts` holds what they share).
+- Each command has concise JSON and human-readable output checks in its test file, using semantic
+  assertions rather than repeated full-record snapshots or raw JSON key-order snapshots. Each
+  command's error table covers its command-specific error paths (`tests/cli/project-calls.ts` holds
+  what they share), asserting `code` and `details` rather than exact English error prose; generic
+  parser syntax errors, `no-project` and `schema-version` are tested centrally in
+  `tests/cli/args.test.ts` and `tests/cli/run.test.ts`.
 - Tests run calls in-process with `run()` from `tests/cli/harness.ts`, which registers test-only
   commands, and takes `home` to run against a data folder of the test's own and `cwd` for the
   working directory. A test-only command never takes a shipped command's name.
   `tests/workspace.ts` makes data folders, work folders and git repositories with a linked worktree.
-  An agent session test runs its lines under `bash` with `jq` through `runSession` in
-  `tests/cli/shell-session.ts`, against the CLI of this checkout and a temporary data folder.
 
 ## Plan commands
 
@@ -123,5 +125,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   where it is used. The budgets are the user's to change.
 - The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `comment
   create` (and `page update` on a page that already has threads) load it, with `import()`.
-  `tests/cli/import-closure.test.ts` records the modules each listed call loads and fails when any
-  other command loads a parser module.
+  `tests/cli/import-closure.test.ts` records the modules each call loads: those three load the
+  parser, while one call per handler module and every other command of `src/cli/pages.ts` and
+  `src/cli/comments.ts` load none. A new `import()` of the parser in another handler module puts
+  that module's commands in the test.

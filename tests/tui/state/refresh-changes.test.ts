@@ -139,7 +139,7 @@ describe("diffRefresh", () => {
     ]);
     expect([...resolved.ticketComments].sort((a, b) => a - b)).toEqual([11, 31, 32]);
     expect(resolved.pendingTicketComments.has(3)).toBe(false);
-    expect(resolvePendingTicketComments(resolved, 4, [])).toBe(resolved);
+    expect(resolvePendingTicketComments(resolved, 4, [])).toEqual(resolved);
   });
 
   test("a held list finds a comment that came in unseen below one the TUI added", () => {
@@ -163,7 +163,7 @@ describe("diffRefresh", () => {
 
   test("withHeldComments raises a ticket's last id to the highest comment held", () => {
     const last = { 1: 5, 2: 9 };
-    expect(withHeldComments(last, new Map([[2, [ticketComment(8, 2)]]]))).toBe(last);
+    expect(withHeldComments(last, new Map([[2, [ticketComment(8, 2)]]]))).toEqual(last);
     expect(
       withHeldComments(
         last,

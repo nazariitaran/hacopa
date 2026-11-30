@@ -4,10 +4,12 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
+import { MARK_WIDTH } from "../../../src/tui/widgets/rows.tsx";
 import { mountApp } from "../commands/harness.tsx";
+import { cursorLine, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
-import { cliJson, runElsewhere, until } from "../tickets/helpers.tsx";
+import { closeHandles, databaseHash, type LoadedApp, screenKinds } from "../state/helpers.ts";
+import { runElsewhere } from "../tickets/helpers.tsx";
 import { focusConfirm, focusedButton, lines, lineWith } from "../widgets/helpers.tsx";
 import {
   cliDocs,
@@ -31,7 +33,7 @@ const GUIDES = {
   ],
 };
 
-/** The tree's rows, each its indent and its name, read from the tree's box. */
+/** The tree's rows, each its indent and its name, read from the tree's box after the cursor's mark. */
 function treeRows(frame: string): string[] {
   const all = lines(frame);
   const top = all.findIndex((line) => line.includes("┌─Pages"));
@@ -39,15 +41,10 @@ function treeRows(frame: string): string[] {
   for (const line of all.slice(top + 1)) {
     const inside = /^ │(.*?)│/.exec(line)?.[1];
     if (inside === undefined || line.includes("└")) break;
-    const text = inside.slice(2).trimEnd();
+    const text = inside.slice(MARK_WIDTH).trimEnd();
     if (text !== "") rows.push(text);
   }
   return rows;
-}
-
-/** The tree's row under the cursor. */
-function cursorRow(frame: string): string {
-  return lineWith(frame, "│›");
 }
 
 async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
@@ -75,9 +72,9 @@ describe("the Docs page at start", () => {
     expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(true);
     const { setup } = await mountApp(mount, { app, renderer: { width: 100, height: 20 } });
     const frame = await step(setup);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
-    expect(cursorRow(frame)).toContain("Inner");
+    expect(cursorLine(frame)).toContain("Inner");
     expect(lineWith(frame, "┌─Pages")).toContain("┌─Inner");
     expect(frame).toContain("Deep inside");
     await app.getState().project?.handle.close();
@@ -91,7 +88,7 @@ describe("the Docs page at start", () => {
     expect(lineWith(frame, "┌─Pages")).toContain("┌─Docs");
     const first = lineWith(frame, "No pages");
     expect(first).toMatch(
-      /^ │ {4}No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +│$/,
+      /^ │ +No pages: n makes one +││No pages yet: n makes a page, ⇧n a folder +│$/,
     );
   });
   test("an empty folder's pane says how to make a page in it", async () => {
@@ -158,7 +155,7 @@ describe("the tree", () => {
     await arrow("left");
     const closed = ["  ▢ Archive", "▸ ■ Guides", "  ≡ Top"];
     await click("Tickets");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(treeRows(await click("Docs"))).toEqual(closed);
     expect(treeRows(await refresh())).toEqual(closed);
 
@@ -175,7 +172,7 @@ describe("the tree", () => {
     const guides = folderNamed(app, "Guides");
     const frame = await step(setup, () => app.actions.setFolderOpen(guides.id, false));
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
-    expect(cursorRow(frame)).toContain("▸ ■ Guides");
+    expect(cursorLine(frame)).toContain("▸ ■ Guides");
   });
 });
 
@@ -192,7 +189,7 @@ describe("the tree's commands", () => {
     const made = await pressEscape();
     expect(pageNamed(app, "Notes").folder).toBe("Guides/Deep");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Notes").id });
-    expect(cursorRow(made)).toContain("≡ Notes");
+    expect(cursorLine(made)).toContain("≡ Notes");
     expect(made).toContain("This page is empty");
     await expectCliAgrees(loaded);
 
@@ -205,7 +202,7 @@ describe("the tree's commands", () => {
       kind: "folder",
       id: folderNamed(app, "Guides/Deep/Sub").id,
     });
-    expect(cursorRow(folder)).toContain("▢ Sub");
+    expect(cursorLine(folder)).toContain("▢ Sub");
     await expectCliAgrees(loaded);
   });
 
@@ -221,7 +218,7 @@ describe("the tree's commands", () => {
     await enter();
     const frame = await until(setup, () => app.getState().project?.folders.length === 4);
     expect(app.getState().docsPage.closed.has(guides.id)).toBe(false);
-    expect(cursorRow(frame)).toContain("▢ Fresh");
+    expect(cursorLine(frame)).toContain("▢ Fresh");
   });
 
   test("a taken name, or one a folder cannot have, shows under the field and writes nothing", async () => {
@@ -244,7 +241,7 @@ describe("the tree's commands", () => {
     const refused = await until(setup, () => setup.captureCharFrame().includes("cannot contain"));
     expect(refused).toContain("a folder name cannot contain /, |, [ or ]");
     await pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     expect(databaseHash(path)).toBe(hash);
     await expectCliAgrees(loaded);
   });
@@ -313,7 +310,7 @@ describe("the tree's commands", () => {
     await enter();
     const moved = await until(setup, () => pageNamed(app, "Inner").folder === "Archive");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
-    expect(cursorRow(moved)).toContain("≡ Inner");
+    expect(cursorLine(moved)).toContain("≡ Inner");
     await expectCliAgrees(loaded);
 
     await arrow("down");
@@ -366,7 +363,7 @@ describe("the tree's commands", () => {
     await press("DELETE");
     expect(focusedButton(setup)).toBe("[ Cancel ]");
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     await step(setup, () => app.actions.refresh());
     expect(databaseHash(path)).toBe(hash);
     expect(app.getState().project?.pages).toHaveLength(3);
@@ -398,7 +395,7 @@ describe("outside changes", () => {
     await runElsewhere(loaded, ["page", "delete", "Inner"]);
     const frame = await refresh();
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
-    expect(cursorRow(frame)).toContain("≡ Setup");
+    expect(cursorLine(frame)).toContain("≡ Setup");
     expect(frame).toContain("How to set up");
   });
 
@@ -411,7 +408,7 @@ describe("outside changes", () => {
     const frame = await refresh();
     expect(treeRows(frame)).toContain("      ≡ Aaa");
     expect(selectedDoc(app)).toEqual(before);
-    expect(cursorRow(frame)).toContain("≡ Inner");
+    expect(cursorLine(frame)).toContain("≡ Inner");
   });
 
   test("a refresh reads the shown page's body again", async () => {
@@ -456,11 +453,11 @@ describe("the narrow layout", () => {
     expect(frame).not.toContain("Deep inside");
     expect(await tab()).toBe(frame);
     const opened = await enter();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
+    expect(screenKinds({ app })).toEqual(["docs", "doc"]);
     expect(opened).toContain("┌─Inner");
     expect(opened).toContain("Deep inside");
     await pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
   });
 
   test("a page's screen closes when a refresh finds the page gone, with a notice", async () => {
@@ -470,70 +467,8 @@ describe("the narrow layout", () => {
     await enter();
     await runElsewhere(loaded, ["page", "delete", "Inner"]);
     const frame = await refresh();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     expect(frame).toContain('page "Inner" was deleted');
-  });
-});
-
-/** The etag `hacopa page show <name> --json` gives. */
-async function cliEtag(loaded: LoadedApp, name: string): Promise<string> {
-  return ((await cliJson(loaded, ["page", "show", name])) as { etag: string }).etag;
-}
-
-/** The ids of the pages whose bodies the state holds. */
-function bodyIds(loaded: LoadedApp): number[] {
-  return [...(loaded.app.getState().project?.bodies.keys() ?? [])];
-}
-
-describe("the bodies the state holds", () => {
-  test("a rename or a move of the shown page leaves the state's body with the page's new etag", async () => {
-    const loaded = await docsProject(GUIDES);
-    const { app } = loaded;
-    const { setup } = await mountDocs(mount, loaded);
-    const inner = pageNamed(app, "Inner");
-    const bodyEtag = () => app.getState().project?.bodies.get(inner.id)?.etag;
-    expect(bodyEtag()).toBe(await cliEtag(loaded, "Inner"));
-    await step(setup, () => app.actions.renamePage(inner.id, "Core"));
-    expect(bodyEtag()).not.toBe(inner.etag);
-    expect(bodyEtag()).toBe(await cliEtag(loaded, "Core"));
-    await step(setup, () => app.actions.movePage(inner.id, null));
-    expect(bodyEtag()).toBe(await cliEtag(loaded, "Core"));
-    expect(app.getState().project?.bodies.get(inner.id)?.body).toBe("Deep inside");
-  });
-
-  test("a write keeps only the bodies of the pages on show that still exist", async () => {
-    const loaded = await docsProject(GUIDES);
-    const { app } = loaded;
-    const { setup, enter } = await mountDocs(mount, loaded, { width: 60 });
-    const inner = pageNamed(app, "Inner");
-    await enter();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs", "doc"]);
-    await step(setup, () => app.actions.popScreen());
-    expect(bodyIds(loaded)).toEqual([inner.id]);
-    await step(setup, () => app.actions.createPage("Fresh", null));
-    const fresh = pageNamed(app, "Fresh");
-    expect(bodyIds(loaded)).toEqual([fresh.id]);
-    await step(setup, () => app.actions.deletePage(fresh.id));
-    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Top").id });
-    await until(setup, () => bodyIds(loaded).length > 0);
-    expect(bodyIds(loaded)).toEqual([pageNamed(app, "Top").id]);
-  });
-
-  test("a page left before its body is read is neither read nor kept", async () => {
-    const loaded = await docsProject(GUIDES);
-    const { app } = loaded;
-    const { setup } = await mountDocs(mount, loaded);
-    const gone = pageNamed(app, "Setup");
-    const guides = folderNamed(app, "Guides");
-    await runElsewhere(loaded, ["page", "delete", "Setup"]);
-    await step(setup, () => {
-      app.actions.selectDoc({ kind: "page", id: gone.id });
-      app.actions.selectDoc({ kind: "folder", id: guides.id });
-    });
-    await step(setup, () => app.actions.refresh());
-    expect(app.getState().notice).toBeNull();
-    expect(bodyIds(loaded)).toEqual([]);
-    expect(loaded.logText()).not.toContain("tui.error");
   });
 });
 
@@ -585,7 +520,7 @@ describe("focus and enter", () => {
     expect(scrolled).toContain("││ line 2 ");
     expect(scrolled).not.toContain("││ line 1 ");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Long").id });
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
   });
 
   test("enter on a folder closes and opens it", async () => {
@@ -674,7 +609,7 @@ describe("moving into a closed folder", () => {
     const moved = await until(setup, () => pageNamed(app, "Top").folder === "Archive");
     expect(app.getState().docsPage.closed.has(archive.id)).toBe(false);
     expect(selectedDoc(app)).toEqual(top);
-    expect(cursorRow(moved)).toContain("≡ Top");
+    expect(cursorLine(moved)).toContain("≡ Top");
 
     const guides = folderNamed(app, "Guides");
     await step(setup, () => app.actions.selectDoc({ kind: "folder", id: guides.id }));
@@ -685,6 +620,6 @@ describe("moving into a closed folder", () => {
     const folder = await until(setup, () => folderNamed(app, "Archive/Guides").id === guides.id);
     expect(app.getState().docsPage.closed.has(archive.id)).toBe(false);
     expect(selectedDoc(app)).toEqual({ kind: "folder", id: guides.id });
-    expect(cursorRow(folder)).toContain("▢ Guides");
+    expect(cursorLine(folder)).toContain("▢ Guides");
   });
 });

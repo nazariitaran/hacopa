@@ -143,16 +143,31 @@ export function mountPerTest(): (
       ...options,
     });
     open.push(setup);
-    await setup.renderOnce();
-    return { ...setup, ...memoryClipboard() };
+    const mounted = { ...setup, ...memoryClipboard(), renderOnce: () => drawInAct(setup) };
+    await mounted.renderOnce();
+    return mounted;
   };
 }
 
-/** Runs a state change or an input event inside act(), then draws a frame. */
+/**
+ * Draws a frame inside act(): laying out a frame runs OpenTUI's size and scroll hooks and keymap
+ * notices, which set React state, and a pending service call may settle meanwhile.
+ */
+async function drawInAct(setup: TestRendererSetup): Promise<void> {
+  await act(async () => {
+    await setup.renderOnce();
+  });
+}
+
+/**
+ * Runs a state change or an input event inside act(), then draws a frame. The frame gets an act()
+ * of its own: updates queued inside one act() are applied only when it ends, so a frame drawn in
+ * the first would not show the change.
+ */
 export async function step(setup: TestRendererSetup, run: () => unknown = () => {}) {
   await act(async () => {
     await run();
   });
-  await setup.renderOnce();
+  await drawInAct(setup);
   return setup.captureCharFrame();
 }

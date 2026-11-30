@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
+import { act } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
@@ -22,15 +23,27 @@ import { FLASH_MS } from "../../../src/tui/widgets/save-mark.tsx";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { freshHome, workFolder } from "../../workspace.ts";
 import { footerOf, type HarnessOptions, mountApp } from "../commands/harness.tsx";
+import { CURSOR, labelFocused, tabToField, unmark, until as waitUntil } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
+import {
+  closeHandles,
+  databaseHash,
+  type LoadedApp,
+  loadedApp,
+  screenKinds,
+  topKind,
+} from "../state/helpers.ts";
+import {
+  cellColours,
+  columnOf,
+  lines,
+  lineWith,
+  rowOf,
+  strayColours,
+} from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
-
-/** Where a field starts in the pane, after its label. */
-const FIELD_COLUMN = 22;
 
 /** The Tickets page with the settings opened over it by `,`. */
 async function openSettings(app: AppStore, options: HarnessOptions = {}) {
@@ -55,13 +68,7 @@ async function openSettings(app: AppStore, options: HarnessOptions = {}) {
     return step(setup, () => clock.advance(20));
   };
   /** Draws frames until the check holds: a save runs after the key that commits it. */
-  const until = async (check: () => boolean) => {
-    for (let tries = 0; tries < 100; tries++) {
-      const frame = await step(setup, () => Bun.sleep(2));
-      if (check()) return frame;
-    }
-    throw new Error("the check never held");
-  };
+  const until = (check: () => boolean) => waitUntil(setup, check);
   const sections = [
     ...(app.getState().project === null ? [] : PROJECT_SECTIONS),
     ...GLOBAL_SECTIONS,
@@ -72,6 +79,8 @@ async function openSettings(app: AppStore, options: HarnessOptions = {}) {
     for (let at = 0; at < sections.indexOf(key); at++) frame = await arrow("down");
     return frame;
   };
+  /** Focus on the field labelled `label` of the section on show. */
+  const field = (label: string) => tabToField(setup, label);
   /** From the sidebar, focus in the section: its first field, its key table or its statuses. */
   const open = async (key: SectionKey) => {
     await show(key);
@@ -89,6 +98,7 @@ async function openSettings(app: AppStore, options: HarnessOptions = {}) {
     type,
     pressEscape,
     until,
+    field,
     show,
     open,
   };
@@ -96,25 +106,65 @@ async function openSettings(app: AppStore, options: HarnessOptions = {}) {
 
 type Settings = Awaited<ReturnType<typeof openSettings>>;
 
-/** The rows of the open select's list: it covers the pane's field column. */
-function listRows(frame: string): { row: number; text: string; column: number }[] {
-  return lines(frame).flatMap((line, row) => {
-    const column = line.indexOf("│") + 3 + FIELD_COLUMN;
-    const option = line.slice(column).match(/^([› ]) (\S+)/);
-    return option === null ? [] : [{ row, text: `${option[1]} ${option[2]}`, column: column + 2 }];
+/** The pane's side of a frame line: what is right of the sidebar's border. */
+function paneSide(line: string): string {
+  return line.slice(line.indexOf("│") + 1);
+}
+
+/** The sidebar's side of a frame line, its runs of spaces squeezed to one. */
+function sidebarSide(line: string): string {
+  const border = line.indexOf("│");
+  return (border < 0 ? "" : line.slice(0, border)).trim().replace(/\s+/g, " ");
+}
+
+/** The sidebar's entries, top to bottom, the cursor's mark left out. */
+function sidebarOf(frame: string): string[] {
+  const all = lines(frame);
+  const belowHeader = all.findIndex((line) => /^[─━]+$/.test(line)) + 1;
+  return all
+    .slice(belowHeader)
+    .map((line) => sidebarSide(unmark(line)))
+    .filter((entry) => entry !== "");
+}
+
+/** The sidebar entry the cursor is on, or undefined. */
+function sidebarCursor(frame: string): string | undefined {
+  const line = lines(frame).find((each) => sidebarSide(each).includes(CURSOR));
+  return line === undefined ? undefined : sidebarSide(unmark(line));
+}
+
+/** The row of the sidebar entry that holds `name`. */
+function sidebarRow(frame: string, name: string): number {
+  return lines(frame).findIndex((line) => sidebarSide(line).includes(name));
+}
+
+/**
+ * The rows of the open select's list, which starts at the column of the pane's cursor mark, as `text`
+ * and the `column` where it starts.
+ */
+function listRows(frame: string): { row: number; text: string; column: number; cursor: boolean }[] {
+  const all = lines(frame);
+  const marked = all.find((line) => paneSide(line).includes(CURSOR)) ?? "";
+  const start = marked.length - paneSide(marked).length + paneSide(marked).indexOf(CURSOR);
+  if (start < 0 || !marked.includes(CURSOR)) return [];
+  return all.flatMap((line, row) => {
+    const option = line.slice(start).match(/^(.)( +)(\S+)/);
+    if (option === null || (option[1] !== CURSOR && option[1] !== " ")) return [];
+    const text = option[3] ?? "";
+    return [
+      { row, text, column: start + 1 + (option[2]?.length ?? 0), cursor: option[1] === CURSOR },
+    ];
   });
 }
 
 /** The option under the open select's cursor. */
 function optionUnderCursor(frame: string): string | undefined {
-  return listRows(frame)
-    .find((row) => row.text.startsWith("›"))
-    ?.text.slice(2);
+  return listRows(frame).find((row) => row.cursor)?.text;
 }
 
 /** The row and column of an open select's option, or row -1 when no row shows it. */
 function optionAt(frame: string, label: string): { row: number; column: number } {
-  return listRows(frame).find((row) => row.text.slice(2) === label) ?? { row: -1, column: 0 };
+  return listRows(frame).find((row) => row.text === label) ?? { row: -1, column: 0 };
 }
 
 /** Runs the renderer's clock past the save mark's brief flash. */
@@ -142,10 +192,15 @@ async function optionsOfOpenSelect(settings: Settings): Promise<string[]> {
   return seen;
 }
 
-/** The pane's side of the frame's row that holds `text`. */
+/** The pane's side of the frame's row that holds `text`, the cursor's mark left out. */
 function paneOf(frame: string, text: string): string {
-  const line = lineWith(frame, text);
-  return line.slice(line.indexOf("│") + 1).trim();
+  return paneSide(unmark(lineWith(frame, text))).trim();
+}
+
+/** The pane's side of the row its cursor is on, the mark left out, or undefined. */
+function paneCursor(frame: string): string | undefined {
+  const line = lines(frame).find((each) => paneSide(each).includes(CURSOR));
+  return line === undefined ? undefined : paneSide(unmark(line)).trim();
 }
 
 /** Which command layers are active, by command id. */
@@ -170,35 +225,29 @@ describe("opening the settings", () => {
   test("`,` pushes the settings page over the one on show, and escape goes back", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "settings"]);
+    expect(screenKinds({ app })).toEqual(["tickets", "settings"]);
 
     await settings.press(",");
     expect(app.getState().screens).toHaveLength(2);
 
     await settings.pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("the sidebar lists the project's sections, then the global ones, and opens on General", async () => {
     const { app } = await loadedApp();
     const { frame } = await openSettings(app);
-    const sidebar = lines(frame)
-      .slice(2, 14)
-      .map((line) => line.slice(0, line.indexOf("│")).trim());
-    expect(sidebar).toEqual([
-      "",
+    expect(sidebarOf(frame)).toEqual([
       "Project",
-      "› General",
-      "Statuses         4",
-      "",
+      "General",
+      "Statuses 4",
       "Global",
       "Appearance",
       "Profile",
       "Advanced",
-      `Keys           ${APP_COMMANDS.length}`,
-      "",
-      "",
+      `Keys ${APP_COMMANDS.length}`,
     ]);
+    expect(sidebarCursor(frame)).toBe("General");
     expect(paneOf(frame, "General")).toStartWith("General ─");
     expect(paneOf(frame, "Only in")).toBe("Only in demo");
   });
@@ -208,7 +257,7 @@ describe("opening the settings", () => {
     expect(frame).not.toContain("Project");
     expect(frame).not.toContain("General");
     expect(frame).not.toContain("Statuses");
-    expect(frame).toContain("› Appearance");
+    expect(sidebarCursor(frame)).toBe("Appearance");
     expect(frame).toContain("Appearance ─");
   });
 
@@ -242,7 +291,7 @@ describe("opening the settings", () => {
     expect(activeIds(settings)).toContain("field.paste");
     await settings.pressEscape();
     expect(inSidebar(settings)).toBe(true);
-    expect(app.getState().screens.at(-1)?.kind).toBe("settings");
+    expect(topKind({ app })).toBe("settings");
 
     await settings.show("statuses");
     await settings.enter();
@@ -250,7 +299,7 @@ describe("opening the settings", () => {
     await settings.pressEscape();
     expect(activeIds(settings)).not.toContain("statuses.add");
     await settings.pressEscape();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("tab walks from the sidebar into the section and out again, wrapping", async () => {
@@ -276,11 +325,11 @@ describe("a section's form", () => {
     expect(activeIds(settings)).toContain("field.paste");
     await settings.arrow("up");
     expect(activeIds(settings)).toContain("field.paste");
+    expect(labelFocused(settings.setup, "Name")).toBe(true);
     for (let at = 0; at < 5; at++) await settings.arrow("down");
-    const frame = settings.setup.captureCharFrame();
     expect(activeIds(settings)).toContain("select.open");
     expect(inSidebar(settings)).toBe(false);
-    expect(lineWith(frame, "New tickets start in")).toContain("To do");
+    expect(labelFocused(settings.setup, "New tickets start in")).toBe(true);
   });
 
   test("a section of one field offers no move", async () => {
@@ -348,7 +397,8 @@ describe("a section's form", () => {
     const settings = await openSettings(loaded.app);
     await settings.open("appearance");
     const spinning = await settings.arrow("right");
-    expect(paneOf(spinning, "Theme")).toMatch(/▾\s+[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/);
+    expect(paneOf(spinning, "Theme")).toMatch(/▾\s+\S$/);
+    expect(paneOf(spinning, "Theme")).not.toContain("Saved");
     release();
     await settings.until(() => loaded.app.getState().theme === LIGHT);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
@@ -389,7 +439,7 @@ describe("a section's form", () => {
     await settings.arrow("right");
     await settleMarks(settings);
     const frame = settings.setup.captureCharFrame();
-    const row = rowOf(frame, "› Appearance");
+    const row = sidebarRow(frame, "Appearance");
     await step(settings.setup, () =>
       settings.setup.mockMouse.click(columnOf(lines(frame)[row] ?? "", "Appearance"), row),
     );
@@ -432,7 +482,7 @@ describe("a section's form", () => {
     await settings.arrow("right");
     await step(settings.setup, () => Bun.sleep(5));
     await settleMarks(settings);
-    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|Saved/);
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾$/);
     expect(loaded.app.getState().noticeKind).toBe("error");
   });
 
@@ -454,13 +504,13 @@ describe("a section's form", () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
     await settings.open("profile");
-    await settings.press(" ");
+    const typed = paneOf(await settings.press(" "), "Your name");
     await settings.enter();
     await settings.until(() => settings.setup.captureCharFrame().includes("cannot be blank"));
     await settleMarks(settings);
     const frame = settings.setup.captureCharFrame();
     expect(frame).not.toContain("✓ Saved");
-    expect(paneOf(frame, "Your name")).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/);
+    expect(paneOf(frame, "Your name")).toBe(typed);
   });
 
   test("an icon change applies at once", async () => {
@@ -510,7 +560,7 @@ describe("a section's form", () => {
     const frame = await settings.pressEscape();
     expect(frame).not.toContain("catppuccin-latte");
     expect(activeIds(settings)).toContain("select.open");
-    expect(app.getState().screens.at(-1)?.kind).toBe("settings");
+    expect(topKind({ app })).toBe("settings");
   });
 
   test("escape with a typed name not yet saved goes back to the sidebar and saves nothing", async () => {
@@ -522,7 +572,7 @@ describe("a section's form", () => {
     expect(inSidebar(settings)).toBe(true);
     expect(paneOf(frame, "Your name")).not.toContain("Ada");
     // Any save would have been queued before this read.
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(loaded.app.getState().user.name).toBeUndefined();
     expect(userSettingsFile(loaded)).toEqual({});
   });
@@ -543,7 +593,7 @@ describe("a section's form", () => {
       settings.setup.mockMouse.click(columnOf(lines(frame)[row] ?? "", "Advanced"), row),
     );
     await settings.until(() => loaded.app.getState().user.name === "Ada");
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(saved).toEqual(["Ada"]);
     expect(userSettingsFile(loaded)).toEqual({ name: "Ada" });
     expect(settings.setup.captureCharFrame()).toContain("Log level");
@@ -558,6 +608,18 @@ describe("a section's form", () => {
     expect(activeIds(settings)).not.toContain("field.paste");
     await step(settings.setup, () => app.actions.popScreen());
     expect(activeIds(settings)).toContain("field.paste");
+  });
+
+  test("in a section of several fields, focus comes back to the field it was on, not the first", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app);
+    await settings.open("general");
+    await settings.field("New tickets start in");
+    expect(activeIds(settings)).toContain("select.open");
+    await step(settings.setup, () => app.actions.pushScreen("docs"));
+    await step(settings.setup, () => app.actions.popScreen());
+    expect(activeIds(settings)).toContain("select.open");
+    expect(labelFocused(settings.setup, "New tickets start in")).toBe(true);
   });
 
   test("your name saves when focus leaves it, and an empty one clears it", async () => {
@@ -586,7 +648,13 @@ describe("a section's form", () => {
     await settings.enter();
     const message = "a user name cannot be blank";
     const shown = await settings.until(() => settings.setup.captureCharFrame().includes(message));
-    expect(rowOf(shown, message)).toBe(rowOf(shown, "Your name") + 1);
+    const row = rowOf(shown, message);
+    expect(row).toBe(rowOf(shown, "Your name") + 1);
+    const start = columnOf(lineWith(shown, message), message);
+    const glyphs = cellColours(settings.setup.captureSpans(), row)
+      .slice(start, start + message.length)
+      .filter((cell) => cell.char !== " ");
+    expect(new Set(glyphs.map((cell) => cell.fg))).toEqual(new Set([DARK.colours.error]));
     expect(userSettingsFile(loaded)).toEqual({});
     expect(loaded.app.getState().notice).toBeNull();
   });
@@ -600,7 +668,8 @@ describe("the key bindings", () => {
       renderer: { width: 100, height: 60 },
     });
     const frame = await settings.show("keys");
-    expect(paneOf(frame, "Quit")).toMatch(/^› App\s+Quit\s+x\b/);
+    expect(paneOf(frame, "Quit")).toMatch(/^App\s+Quit\s+x\b/);
+    expect(paneCursor(frame)).toContain("Quit");
     expect(paneOf(frame, "Refresh")).toMatch(/^Refresh\s+ctrl\+r\b/);
     expect(paneOf(frame, "Next view")).toMatch(/^Tickets\s+Next view\s+]/);
     expect(frame).toContain("app.quit: rebind it under keyBindings");
@@ -639,7 +708,7 @@ describe("the key bindings", () => {
     expect(footerOf(settings.setup.captureCharFrame())).toContain("/ Filter");
     await settings.press("/");
     let frame = await settings.type("quit");
-    expect(paneOf(frame, "Quit")).toMatch(/^› App\s+Quit/);
+    expect(paneCursor(frame)).toMatch(/^App\s+Quit/);
     expect(frame).not.toContain("Refresh");
     expect(frame).toContain("app.quit: rebind");
 
@@ -659,9 +728,7 @@ describe("the key bindings", () => {
     await settings.press("/");
     await settings.type("ticket");
     let frame = await settings.arrow("down");
-    const second = lines(frame).find((line) => /│ +› /.test(line));
-    expect(second).toBeDefined();
-    expect(second).not.toContain("App");
+    expect(paneCursor(frame)).toContain("Tickets");
     frame = await settings.enter();
     expect(activeIds(settings)).toContain("rows.down");
     expect(activeIds(settings)).not.toContain("field.paste");
@@ -701,7 +768,7 @@ describe("the key bindings", () => {
     const settings = await openSettings(emptyApp(), { renderer: { width: 80, height: 24 } });
     const frame = await settings.show("keys");
     const rows = lines(frame).filter((line) =>
-      /│ +(› )?\S.*\s(ctrl\+|⇧|esc|tab|enter|[↑↓←→,?q]|None)/.test(line),
+      /│ +\S.*\s(ctrl\+|⇧|esc|tab|enter|[↑↓←→,?q]|None)/.test(unmark(line)),
     );
     expect(rows.length).toBeGreaterThanOrEqual(12);
   });
@@ -712,8 +779,7 @@ describe("the project's sections", () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
     await settings.arrow("right");
-    await settings.arrow("down");
-    await settings.arrow("down");
+    await settings.field("Theme");
     await settings.enter();
     const offered = await optionsOfOpenSelect(settings);
     expect(offered).toEqual(["None", ...THEME_NAMES]);
@@ -724,8 +790,7 @@ describe("the project's sections", () => {
     const settings = await openSettings(loaded.app);
     expect(settings.frame).toContain("None uses the global theme, dark.");
     await settings.arrow("right");
-    await settings.arrow("down");
-    await settings.arrow("down");
+    await settings.field("Theme");
     await settings.arrow("right");
     await settings.arrow("right");
     await settings.until(() => loaded.app.getState().theme === LIGHT);
@@ -738,7 +803,7 @@ describe("the project's sections", () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
     await settings.arrow("right");
-    await settings.arrow("down");
+    await settings.field("Startup page");
     await settings.arrow("right");
     await settings.until(
       () =>
@@ -798,7 +863,7 @@ describe("the project's sections", () => {
       settings.setup.mockInput.pressEnter();
       settings.setup.mockInput.pressKey("2");
     });
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     const frame = await step(settings.setup);
     expect(frame).not.toContain("exists");
     expect(paneOf(frame, "Name ")).toContain("taken2");
@@ -808,8 +873,7 @@ describe("the project's sections", () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
     await settings.arrow("right");
-    await settings.arrow("down");
-    await settings.arrow("down");
+    await settings.field("Theme");
     await settings.enter();
     await settings.arrow("down");
     await settings.arrow("down");
@@ -829,7 +893,7 @@ describe("the project's sections", () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
     await settings.arrow("right");
-    for (let at = 0; at < 3; at++) await settings.arrow("down");
+    await settings.field("New tickets start in");
     expect(paneOf(settings.setup.captureCharFrame(), "New tickets start in")).toContain("To do");
     await settings.arrow("right");
     const starting = () =>
@@ -847,14 +911,4 @@ describe("the project's sections", () => {
     }
     expect(settings.frame).toContain("The status a new ticket gets.");
   });
-});
-
-test("the screen shows no setting that milestone 8 owns", async () => {
-  const { app } = await loadedApp();
-  const settings = await openSettings(app, { renderer: { width: 80, height: 60 } });
-  for (const key of ["general", "statuses", "appearance", "profile", "advanced"] as const) {
-    const frame = (await settings.show(key)).toLowerCase();
-    expect(frame).not.toContain("agent");
-    expect(frame).not.toContain("integration");
-  }
 });

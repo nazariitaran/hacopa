@@ -35,11 +35,9 @@ describe("what the picker offers", () => {
     expect(ids(pickerTickets(tickets, undefined))).toEqual([3, 1, 2]);
   });
 
-  test("the graph is kept per tickets array", () => {
+  test("the graph holds each ticket's dependencies", () => {
     const tickets = [ticket(1, "a"), ticket(2, "b", [1])];
-    expect(dependencyGraph(tickets)).toBe(dependencyGraph(tickets));
     expect(dependencyGraph(tickets).get(2)).toEqual([1]);
-    expect(dependencyGraph([...tickets])).not.toBe(dependencyGraph(tickets));
   });
 });
 

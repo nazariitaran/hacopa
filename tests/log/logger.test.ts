@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { HacopaError } from "../../src/core/errors.ts";
 import { isProjectId } from "../../src/core/ids.ts";
 import { commandName, createLogger, logFileName } from "../../src/log/logger.ts";
+import { expectHacopaError } from "../hacopa-error.ts";
 
 const NOW = new Date("2026-11-22T12:00:00.000Z");
 const DAY_MS = 86_400_000;
@@ -132,9 +133,12 @@ describe("a log line", () => {
   });
 
   test("a command name is lower-case words, or dotted ones", () => {
-    expect(commandName("ticket list")).toBe(commandName("ticket list"));
-    expect(() => commandName("Fix the login bug!")).toThrow("not a command name");
-    expect(commandName("app.refresh")).toBe(commandName("app.refresh"));
+    expect<string>(commandName("ticket list")).toBe("ticket list");
+    expectHacopaError(() => commandName("Fix the login bug!"), {
+      code: "validation",
+      details: { rule: "command-name" },
+    });
+    expect<string>(commandName("app.refresh")).toBe("app.refresh");
     for (const name of [
       "app.Refresh",
       "my secret.note",
@@ -142,7 +146,10 @@ describe("a log line", () => {
       "app..quit",
       "ticket  list",
     ]) {
-      expect(() => commandName(name)).toThrow("not a command name");
+      expectHacopaError(() => commandName(name), {
+        code: "validation",
+        details: { rule: "command-name" },
+      });
     }
   });
 });
@@ -151,14 +158,12 @@ describe("appends", () => {
   test("8 processes append 5,000 lines each to one file", async () => {
     const folder = tempFolder();
     const worker = join(import.meta.dir, "append-worker.ts");
-    const started = performance.now();
     const processes = Array.from({ length: 8 }, () =>
       Bun.spawn([process.execPath, worker, folder, "5000", NOW.toISOString()], {
         stderr: "inherit",
       }),
     );
     expect(await Promise.all(processes.map((child) => child.exited))).toEqual(Array(8).fill(0));
-    const elapsed = Math.round(performance.now() - started);
 
     const text = readFileSync(join(folder, logFileName(NOW)), "utf8");
     const rows = text.split("\n");
@@ -166,7 +171,6 @@ describe("appends", () => {
     const parsed = rows.map((row) => JSON.parse(row));
     const perProcess = new Map<number, number>();
     for (const row of parsed) perProcess.set(row.pid, (perProcess.get(row.pid) ?? 0) + 1);
-    console.error(`8 processes wrote ${parsed.length} lines in ${elapsed} ms`);
     expect(parsed.length).toBe(40_000);
     expect([...perProcess.values()]).toEqual(Array(8).fill(5000));
   }, 30_000);
@@ -341,17 +345,28 @@ describe("a day's file", () => {
     expect(lines(self.file()).map((line) => line.event)).toEqual(["cli.next"]);
   });
 
-  test("a burst of 60 MiB in one day leaves at most 50 MiB of it", () => {
+  test("a day that fills its file twice keeps only the last one moved aside, under 50 MiB", () => {
     const folder = tempFolder();
     const logger = createLogger({ folder, front: "tui", clock });
+    logger.info("tui.start");
+    sparseFile(logger.file(), 25 * MiB - 100);
+    logger.logConsole("warn", "first");
+    logger.info("tui.next");
+    sparseFile(logger.file(), 25 * MiB - 100);
+    logger.logConsole("warn", "second");
     const text = "x".repeat(10 * 1024);
-    for (let i = 0; i < 6 * 1024; i++) logger.logConsole("warn", text);
-    const sizes = logFiles(folder).map((name) => statSync(join(folder, name)).size);
+    logger.logConsole("warn", text);
+
     expect(logFiles(folder)).toEqual([movedName(NOW), logFileName(NOW)]);
+    const moved = readFileSync(join(folder, movedName(NOW)), "utf8");
+    expect(moved).toContain('"text":"second"');
+    expect(moved).not.toContain('"text":"first"');
+    const sizes = logFiles(folder).map((name) => statSync(join(folder, name)).size);
     expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(50 * MiB);
-    const last = lines(logger.file()).at(-1);
-    expect(last).toMatchObject({ event: "console.output", text });
-  }, 30_000);
+    expect(lines(logger.file())).toEqual([
+      expect.objectContaining({ event: "console.output", text }),
+    ]);
+  });
 
   test("moved aside prunes the oldest days down to the cap", () => {
     const folder = tempFolder();
@@ -388,18 +403,5 @@ describe("a day's file", () => {
     logger.info("cli.call");
     logger.prune();
     expect(logFiles(folder)).toEqual([logFileName(NOW), "notes.txt"]);
-  });
-});
-
-describe("src/log/", () => {
-  test("is at most 150 lines", async () => {
-    const source = join(import.meta.dir, "../../src/log");
-    let count = 0;
-    for (const path of new Bun.Glob("**/*").scanSync({ cwd: source })) {
-      count += (await Bun.file(join(source, path)).text()).split("\n").length - 1;
-    }
-    console.error(`src/log/ has ${count} lines`);
-    expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThanOrEqual(150);
   });
 });

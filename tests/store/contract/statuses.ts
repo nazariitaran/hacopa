@@ -16,7 +16,8 @@ const NAMES = NEW_PROJECT_STATUSES.map((s) => s.name);
 
 const NOW = Date.UTC(2026, 10, 22);
 
-const BAD_NAMES = ["", "   ", "\t", "Two\nlines", "Tab\there", "Esc\u001b[31m", "Del\u007f"];
+/** One blank name and one with a control character; `tests/core` tries every rule. */
+const BAD_NAMES = ["  ", "Esc\u001b[31m"];
 
 async function names(store: Store): Promise<string[]> {
   return (await store.listStatuses()).map((s) => s.name);

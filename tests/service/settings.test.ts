@@ -1,8 +1,19 @@
 import { describe, expect, test } from "bun:test";
+import { homedir } from "node:os";
+import { join, sep } from "node:path";
 import { THEME_NAMES } from "../../src/core/themes/registry.ts";
 import { createProject, openProject, resolveProject } from "../../src/service/projects.ts";
 import { effectiveTheme, setProjectSetting } from "../../src/service/settings.ts";
-import { setUserSetting, userLogLevel, userSettings } from "../../src/service/user-settings.ts";
+import {
+  getUserSetting,
+  listUserSettings,
+  setUserSetting,
+  shortPath,
+  userEditingKeys,
+  userLogLevel,
+  userSettings,
+  userSettingsFile,
+} from "../../src/service/user-settings.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 
 async function withHandle(
@@ -48,10 +59,34 @@ describe("the effective theme", () => {
 
 describe("the user settings", () => {
   test("have their defaults with no file, and the log level follows the file", () => {
-    const env = { HACOPA_HOME: freshHome() };
+    const home = freshHome();
+    const env = { HACOPA_HOME: home };
+    expect(userSettingsFile(env)).toBe(join(home, "settings.json"));
     expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "unicode", logLevel: "info" });
     expect(userLogLevel(env)).toBe("info");
+    expect(userEditingKeys(env)).toBe("platform");
+    expect(getUserSetting(env, "theme")).toEqual({
+      scope: "user",
+      key: "theme",
+      value: "dark",
+      isDefault: true,
+    });
+    expect(listUserSettings(env).map((entry) => entry.key)).toContain("editingKeys");
+
     setUserSetting(env, "logLevel", "debug");
+    setUserSetting(env, "editingKeys", "pc");
     expect(userLogLevel(env)).toBe("debug");
+    expect(userEditingKeys(env)).toBe("pc");
+  });
+});
+
+describe("shortPath", () => {
+  test("replaces the home folder with ~ and leaves paths outside home unchanged", () => {
+    const home = homedir();
+    expect(shortPath(home)).toBe("~");
+    expect(shortPath(join(home, "code", "hacopa"))).toBe(`~${sep}code${sep}hacopa`);
+    // A sibling folder whose name merely starts with the home path is not inside home.
+    expect(shortPath(`${home}2${sep}project`)).toBe(`${home}2${sep}project`);
+    expect(shortPath(`${sep}var${sep}tmp${sep}hacopa`)).toBe(`${sep}var${sep}tmp${sep}hacopa`);
   });
 });

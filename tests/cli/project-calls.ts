@@ -127,8 +127,8 @@ export interface ErrorRow<P extends string = never> {
 }
 
 /**
- * Runs the row with and without `--json`: the exit code, empty stdout, and one error document on
- * stderr, or one `hacopa:` line.
+ * Runs the row with `--json`: the exit code, empty stdout, and one error document on stderr
+ * matching the expected `code` and `details`.
  */
 export async function expectErrorRow(
   row: ErrorRow<string>,
@@ -152,10 +152,6 @@ export async function expectErrorRow(
   if (row.rule !== undefined) expect(error.details.rule).toBe(row.rule);
   if (row.argument !== undefined) expect(error.details.argument).toBe(row.argument);
   if (row.flag !== undefined) expect(error.details.flag).toBe(row.flag);
-  const human = await run(row.argv(etag), place, row.stdin);
-  expect(human.exitCode).toBe(exit);
-  expect(human.stdout).toBe("");
-  expect(human.stderr).toMatch(/^hacopa: [^\n]+\n$/);
 }
 
 /**

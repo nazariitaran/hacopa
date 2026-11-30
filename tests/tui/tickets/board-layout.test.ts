@@ -12,6 +12,7 @@ import {
   cardsFrom,
   clampTop,
   columnSlice,
+  columnsShown,
   initialBoardCursor,
   linesThrough,
   revealCard,
@@ -206,5 +207,20 @@ describe("a column's cards in lines", () => {
     expect(cardAtLine(column, 0, 30, 10)).toBe(1);
     expect(cardAtLine(column, 0, 30, undefined)).toBe(5);
     expect(cardAtLine([], 0, 3, 20)).toBe(-1);
+  });
+});
+
+describe("the columns a board shows", () => {
+  test("every column shows from the width that holds them all, 24 cells each, a cell apart", () => {
+    expect(columnsShown(74, 3)).toBe(3);
+    expect(columnsShown(73, 3)).toBe(2);
+    expect(columnsShown(99, 4)).toBe(4);
+    expect(columnsShown(98, 4)).toBe(3);
+  });
+
+  test("past that, as many as fit between the side marks, and never none", () => {
+    expect(columnsShown(53, 4)).toBe(2);
+    expect(columnsShown(52, 4)).toBe(1);
+    expect(columnsShown(10, 4)).toBe(1);
   });
 });

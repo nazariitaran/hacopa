@@ -1,13 +1,11 @@
-import { Database } from "bun:sqlite";
+import type { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import { createAnchor, reanchorThreads } from "../../../src/core/markdown/anchors.ts";
+import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
-import { openDatabaseFile, SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
-import {
-  createProjectDatabase,
-  openProjectDatabase,
-} from "../../../src/store/sqlite/sqlite-store.ts";
+import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
+import { createProjectDatabase } from "../../../src/store/sqlite/sqlite-store.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { newProject, rejectionOf } from "../contract/helpers.ts";
 
@@ -27,6 +25,17 @@ async function withStoreAndDatabase(use: (store: Store, db: Database) => Promise
 
 function count(db: Database, table: string): number {
   return db.query<{ n: number }, []>(`SELECT count(*) AS n FROM ${table}`).get()?.n ?? -1;
+}
+
+function segments(body: string) {
+  return segmentsOf(parsePage(body));
+}
+
+function anchorFor(body: string, segment: number, quote: string): PageThreadAnchor {
+  const start = segments(body)[segment]?.text.indexOf(quote) ?? -1;
+  const anchor = createAnchor(segments(body), segment, start, start + quote.length);
+  if (start === -1 || anchor === undefined) throw new Error(`no "${quote}" in segment ${segment}`);
+  return anchor;
 }
 
 const ANCHORS: PageThreadAnchor[] = [
@@ -50,26 +59,8 @@ const ANCHORS: PageThreadAnchor[] = [
   },
 ];
 
-describe("the comment schema", () => {
-  test("a database stamped 2, before comments, is refused and left byte-for-byte unchanged", async () => {
-    const project = newProject();
-    await (await createProjectDatabase(project)).close();
-    const path = projectDatabasePath(project.id);
-    const db = new Database(path);
-    db.run("PRAGMA journal_mode = DELETE");
-    db.run("PRAGMA user_version = 2");
-    db.close();
-    const hash = () => new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
-    const before = hash();
-    const error = await rejectionOf(openProjectDatabase(project.id));
-    expect([error.code, error.details]).toEqual([
-      "schema-version",
-      { found: 2, expected: SCHEMA_VERSION },
-    ]);
-    expect(hash()).toBe(before);
-  });
-
-  test("ON DELETE CASCADE removes page_thread_anchor, page_comment, and ticket_comment rows on thread, page, folder, and ticket deletion", async () => {
+describe("comment rows", () => {
+  test("deleting a thread, a page, a folder or a ticket leaves none of its anchor or comment rows behind", async () => {
     await withStoreAndDatabase(async (store, db) => {
       await store.createFolder("Docs/Sub");
       const p1 = await store.createPage({ name: "One", body: "Hello world\n\nAgain" }, NOW);
@@ -126,7 +117,7 @@ describe("the comment schema", () => {
     });
   });
 
-  test("listing more than 500 threads chunks anchor and comment queries cleanly", async () => {
+  test("a page with 550 threads lists every one with its anchor and comment", async () => {
     await withStoreAndDatabase(async (store) => {
       const page = await store.createPage({ name: "Big", body: "Hello world" }, NOW);
       const single = ANCHORS.slice(0, 1);
@@ -139,6 +130,72 @@ describe("the comment schema", () => {
       expect(listed[0]?.comments[0]?.body).toBe("Thread 0");
       expect(listed[total - 1]?.comments[0]?.body).toBe(`Thread ${total - 1}`);
       expect(listed.every((t) => t.anchors.length === 1 && t.comments.length === 1)).toBe(true);
+    });
+  });
+
+  test("a body write rewrites the anchor rows of only the threads whose anchors changed", async () => {
+    await withStoreAndDatabase(async (store, db) => {
+      db.run("CREATE TABLE anchor_writes (thread_id INTEGER NOT NULL)");
+      db.run(
+        `CREATE TRIGGER anchor_write AFTER INSERT ON page_thread_anchor
+         BEGIN INSERT INTO anchor_writes VALUES (NEW.thread_id); END`,
+      );
+      const written = () => {
+        const ids = db
+          .query<{ thread_id: number }, []>("SELECT thread_id FROM anchor_writes ORDER BY rowid")
+          .all()
+          .map((row) => row.thread_id);
+        db.run("DELETE FROM anchor_writes");
+        return ids;
+      };
+
+      const initial = "First stays.\n\nSecond has target word.\n";
+      const page = await store.createPage({ name: "Guide", body: initial }, NOW);
+      const stay = await store.createPageThread(
+        page.id,
+        [anchorFor(initial, 0, "First")],
+        "Stay",
+        null,
+        NOW,
+      );
+      const move = await store.createPageThread(
+        page.id,
+        [anchorFor(initial, 1, "target")],
+        "Move",
+        null,
+        NOW,
+      );
+      written();
+      const write = (body: string, etag: string) =>
+        store.writePageBody(page.id, body, NOW, etag, (threads) =>
+          reanchorThreads(segments(body), threads),
+        );
+
+      const shifted = "First stays.\n\nNow Second has target word.\n";
+      const afterShift = await write(shifted, page.etag);
+      expect(written()).toEqual([move.id]);
+      expect((await store.getPageThread(stay.id)).anchors).toEqual(stay.anchors);
+      expect((await store.getPageThread(move.id)).anchors).toEqual([
+        anchorFor(shifted, 1, "target"),
+      ]);
+
+      const same = await write(shifted, afterShift.etag);
+      expect(written()).toEqual([]);
+
+      expect((await rejectionOf(write("Replaced.", afterShift.etag))).code).toBe("conflict");
+      expect(written()).toEqual([]);
+
+      const removed = "First stays.\n\nSecond has no match.\n";
+      const afterRemove = await write(removed, same.etag);
+      expect(written()).toEqual([move.id]);
+      expect((await store.getPageThread(move.id)).anchors[0]?.detached).toBe(true);
+
+      const restored = "First stays.\n\nBack with target word.\n";
+      await write(restored, afterRemove.etag);
+      expect(written()).toEqual([move.id]);
+      expect((await store.getPageThread(move.id)).anchors).toEqual([
+        anchorFor(restored, 1, "target"),
+      ]);
     });
   });
 });

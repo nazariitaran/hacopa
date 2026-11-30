@@ -41,7 +41,7 @@ describe("ticket details on the stack", () => {
     app.actions.pushTicket(1);
     const before = app.getState().screens;
     expect(await app.actions.refresh()).toBe(true);
-    expect(app.getState().screens).toBe(before);
+    expect(app.getState().screens).toEqual(before);
     expect(app.getState().notice).toBeNull();
   });
 

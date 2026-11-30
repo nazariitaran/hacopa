@@ -6,7 +6,7 @@ import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { DARK_LOOK, mountPerTest, step } from "../render.ts";
-import { cellColours, inKit, lines, lineWith, rowOf, thumbOf } from "./helpers.tsx";
+import { cellColours, cellOf, cursorLine, inKit, lines, rowOf, thumbOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -74,7 +74,7 @@ describe("a list", () => {
     const { setup } = await mountList();
     const frame = setup.captureCharFrame();
     // The last column is the scrollbar.
-    expect(lineWith(frame, "item 00")).toMatch(/^› item 00 +█$/);
+    expect(cursorLine(frame)).toMatch(/item 00 +█$/);
     expect(frame).toContain("item 07");
     expect(frame).not.toContain("item 08");
   });
@@ -89,7 +89,7 @@ describe("a list", () => {
     await press(PAGE_DOWN);
     expect(seen.cursor).toBe("item 08");
     let frame = setup.captureCharFrame();
-    expect(lineWith(frame, "item 08")).toStartWith("› item 08");
+    expect(cursorLine(frame)).toContain("item 08");
     expect(rowOf(frame, "item 08")).toBe(7);
     await press(PAGE_UP);
     expect(seen.cursor).toBe("item 00");
@@ -126,10 +126,11 @@ describe("a list", () => {
 
   test("a click moves the cursor and asks for focus", async () => {
     const { setup, seen } = await mountList({ focused: false });
-    const frame = await step(setup, () => setup.mockMouse.click(4, 3));
+    const at = cellOf(setup, "item 03");
+    const frame = await step(setup, () => setup.mockMouse.click(at.x, at.y));
     expect(seen.cursor).toBe("item 03");
     expect(seen.focusRequests).toBe(1);
-    expect(lineWith(frame, "item 03")).toStartWith("› item 03");
+    expect(cursorLine(frame)).toContain("item 03");
   });
 
   test("the wheel scrolls the rows and leaves the cursor", async () => {
@@ -148,7 +149,7 @@ describe("a list", () => {
     await act(async () => setup.renderOnce());
     const frame = await step(setup);
     expect(rowOf(frame, "item 20")).toBe(7);
-    expect(lineWith(frame, "item 20")).toStartWith("› item 20");
+    expect(cursorLine(frame)).toContain("item 20");
   });
 
   test("with no items, its row keys are not offered and pass the key to the command below", async () => {

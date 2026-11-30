@@ -22,7 +22,9 @@ import {
   workFolder,
 } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
+import { until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
+import { screenKinds } from "../state/helpers.ts";
 import { focusedButton } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -50,9 +52,7 @@ async function start(cwd: string, home: string, project?: string) {
   };
   /** Draws frames until a create or a link has opened a project. */
   const untilOpen = async () => {
-    for (let tries = 0; tries < 400 && app.getState().project === null; tries++) {
-      await step(setup, () => Bun.sleep(5));
-    }
+    await until(setup, () => app.getState().project !== null);
     return frame();
   };
   const logText = () => (existsSync(log.file()) ? readFileSync(log.file(), "utf8") : "");
@@ -115,7 +115,7 @@ describe("in a registered folder", () => {
     await handle.close();
     const { frame, app } = await start(cwd, home);
     const shown = await frame();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     expect(pageArea(shown)).toContain("Docs");
     expect(pageArea(shown)).not.toContain(BOARD);
   });
@@ -143,7 +143,7 @@ describe("the start page", () => {
     const cwd = workFolder("repo");
     const { frame, app } = await start(cwd, home);
     const shown = await frame();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(screenKinds({ app })).toEqual(["start"]);
     expect(shown.split("\n")[0]).toMatch(/^ +$/);
     expect(shown.split("\n")[1]).toMatch(/^─+$/);
     expect(shown).toContain("No project opens this folder.");
@@ -168,6 +168,22 @@ describe("the start page", () => {
     expect(shown).not.toContain("Create a project here");
   });
 
+  test("create: a second enter before the first create finishes does nothing", async () => {
+    const home = freshHome();
+    const cwd = workFolder("repo");
+    const { setup, app, untilOpen, logText } = await start(cwd, home);
+    await step(setup, () => {
+      setup.mockInput.pressEnter();
+      setup.mockInput.pressEnter();
+    });
+    await untilOpen();
+    // Refreshes queue behind any create, so a second one has finished by now.
+    await step(setup, () => app.actions.refresh());
+    expect(registryOf(home).projects).toHaveLength(1);
+    expect(app.getState().notice).toBeNull();
+    expect(logText()).not.toContain('"event":"tui.error"');
+  });
+
   test("create: a name typed over the default one", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
@@ -190,14 +206,11 @@ describe("the start page", () => {
     await step(setup, () => setup.mockInput.pressKey("u", { ctrl: true }));
     await step(setup, () => setup.mockInput.typeText("DUP"));
     await step(setup, () => setup.mockInput.pressEnter());
-    let shown = "";
-    for (let tries = 0; tries < 400 && !shown.includes("exists"); tries++) {
-      shown = await step(setup, () => Bun.sleep(5));
-    }
+    const shown = await until(setup, () => setup.captureCharFrame().includes("exists"));
     expect(shown).toContain('a project named "dup" exists; choose another name');
     expect(registryOf(home)).toEqual(before);
     expect(app.getState().project).toBeNull();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(screenKinds({ app })).toEqual(["start"]);
     expect(logText()).toContain('"code":"name-taken"');
     expectNoneLogged(logText(), ["dup", "DUP", realpathSync(cwd), realpathSync(other)]);
   });
@@ -213,11 +226,8 @@ describe("the start page", () => {
     await renameProject(handle, "gamma", env);
     await handle.close();
     await pressEscape();
-    let shown = "";
     await step(setup, () => setup.mockInput.pressEnter());
-    for (let tries = 0; tries < 400 && !shown.includes("no project"); tries++) {
-      shown = await step(setup, () => Bun.sleep(5));
-    }
+    await until(setup, () => app.getState().notice !== null);
     expect(app.getState().notice).toStartWith('no project is named "alpha"');
     expect(app.getState().project).toBeNull();
     expect(logText()).toContain('"code":"not-found"');
@@ -300,7 +310,7 @@ describe("the start page", () => {
   test("settings open over the start page with no project, and escape goes back to it", async () => {
     const home = freshHome();
     const { app, press, pressEscape, frame, ran } = await start(workFolder("repo"), home);
-    const kinds = () => app.getState().screens.map((screen) => screen.kind);
+    const kinds = () => screenKinds({ app });
     await press(",");
     expect(kinds()).toEqual(["start"]);
     await pressEscape();

@@ -11,6 +11,7 @@ import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { Tree, type TreeNode } from "../../../src/tui/widgets/tree.tsx";
 import { type Harness, mountApp } from "../commands/harness.tsx";
+import { CURSOR } from "../frame.ts";
 import { type mountPerTest, step } from "../render.ts";
 import { loadedApp } from "../state/helpers.ts";
 import { lines } from "../widgets/helpers.tsx";
@@ -148,12 +149,10 @@ export function listedKeys(app: AppStore): Record<string, readonly string[]> {
   );
 }
 
-/** The kinds of the screens on the stack, the top last. */
-export function kinds(harness: { app: AppStore }): string[] {
-  return harness.app.getState().screens.map((screen) => screen.kind);
-}
-
-/** The rows of the box titled `title`, their runs of spaces squeezed to two, the cursor's marked `›`. */
+/**
+ * The rows of the box titled `title`, their runs of spaces squeezed to two. The cursor's row starts
+ * `› `, whatever mark and width the app draws it with.
+ */
 export function boxRows(frame: string, title: string): string[] {
   const all = lines(frame);
   const top = all.findIndex((line) => line.includes(`┌─${title}`));
@@ -164,12 +163,9 @@ export function boxRows(frame: string, title: string): string[] {
   for (const line of all.slice(top + 1)) {
     const inside = line.slice(left, right + 1);
     if (inside.startsWith("└")) break;
-    rows.push(
-      inside
-        .slice(1, -1)
-        .trim()
-        .replace(/\s{2,}/g, "  "),
-    );
+    const row = inside.slice(1, -1).trim();
+    const text = row.startsWith(CURSOR) ? `› ${row.slice(CURSOR.length).trim()}` : row;
+    rows.push(text.replace(/\s{2,}/g, "  "));
   }
   return rows.filter((row) => row !== "");
 }

@@ -11,14 +11,20 @@ test("matches rank by prefix, word start, substring, then letters in order", () 
 });
 
 test("a word start counts after a space, a hyphen, an underscore, a slash, a dot or a colon", () => {
+  const prefix = termScore("check", "check");
+  const substring = termScore("acheck", "check");
+  expect(prefix).toBeGreaterThan(substring);
+  expect(substring).toBeGreaterThan(0);
   for (const text of ["a check", "a-check", "a_check", "a/check", "a.check", "a:check"]) {
-    expect(termScore(text, "check")).toBe(3);
+    const wordStart = termScore(text, "check");
+    expect(wordStart).toBeGreaterThan(substring);
+    expect(wordStart).toBeLessThan(prefix);
   }
-  expect(termScore("acheck", "check")).toBe(2);
 });
 
 test("a word start later in the text beats a substring before it", () => {
-  expect(termScore("spellcheck check", "check")).toBe(3);
+  expect(termScore("spellcheck check", "check")).toBeGreaterThan(termScore("spellcheck", "check"));
+  expect(termScore("spellcheck check", "check")).toBe(termScore("a check", "check"));
 });
 
 test("letters closer together rank higher", () => {

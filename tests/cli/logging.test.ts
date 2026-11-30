@@ -12,6 +12,7 @@ import type { CommandSpec } from "../../src/cli/registry.ts";
 import { commandName, logFileName } from "../../src/log/logger.ts";
 import { registryOf, workFolder } from "../workspace.ts";
 import { ALL_COMMANDS, run, TEST_COMMANDS } from "./harness.ts";
+import { expectOutcome, loggedText, newProject } from "./project-calls.ts";
 
 const MAIN = join(import.meta.dir, "../../src/main.ts");
 const ENTRY_WITH_TEST_COMMANDS = join(import.meta.dir, "entry.ts");
@@ -266,35 +267,250 @@ describe("argument values", () => {
     }
   });
 
-  test("from the settings commands, values never reach the log folder", async () => {
-    const home = freshHome();
-    const commands = ALL_COMMANDS;
-    const folder = workFolder();
-    await run(["init", "--name", "demo"], { home, commands, cwd: folder });
-    await run(["settings", "set", "logLevel", "debug"], { home, commands, cwd: folder });
-    const lines: string[][] = [
-      ["settings", "set", "name", "ZZMARKER", "--scope", "user"],
-      ["settings", "set", "theme", "ZZMARKER", "--scope", "user"],
-      ["settings", "set", "keyBindings", '{"ZZMARKER":["ZZMARKER"]}'],
-      ["settings", "set", "logLevel", "ZZMARKER"],
-      ["settings", "set", "theme", "ZZMARKER", "--scope", "project"],
-      ["settings", "set", "name", "ZZMARKER", "--scope", "project"],
-      ["settings", "set", "name", "ZZMARKER-again", "--scope", "project", "--project", "ZZMARKER"],
-      ["settings", "set", "name", "ZZMARKER", "--scope", "project"],
-      ["settings", "get", "ZZMARKER"],
-      ["settings", "get", "name", "--scope", "ZZMARKER"],
-      ["settings", "list"],
+  test("never reach the log folder across all entity commands, on success or failure", async () => {
+    const place = await newProject();
+    const calls: readonly [readonly string[], Parameters<typeof expectOutcome>[1], string?][] = [
+      // Statuses
+      [["status", "add", "ZZMARKER-status", "--category", "started"], null],
+      [["status", "add", "ZZMARKER-bad", "--category", "ZZMARKER"], "validation"],
+      [["status", "rename", "ZZMARKER-status", "ZZMARKER-status2"], null],
+      [["status", "move", "ZZMARKER-status2", "--before", "ZZMARKER-none"], "validation"],
+      [["status", "move", "ZZMARKER-status2", "--after", "To do"], null],
+      [["status", "default", "ZZMARKER-status2"], null],
+      [["status", "default", "To do"], null],
+      [["status", "list"], null],
+      [["status", "remove", "ZZMARKER-status2", "--move-to", "ZZMARKER-none"], "validation"],
+      [["status", "remove", "ZZMARKER-status2", "--move-to", "Done"], null],
+
+      // Milestones
+      [
+        ["milestone", "create", "ZZMARKER-ms", "--date", "2027-01-01", "--description", "-"],
+        null,
+        "ZZMARKER ms body",
+      ],
+      [["milestone", "create", "ZZMARKER-bad", "--date", "ZZMARKER"], "validation"],
+      [["milestone", "show", "ZZMARKER-ms"], null],
+      [["milestone", "rename", "ZZMARKER-ms", "ZZMARKER-ms2"], null],
+      [["milestone", "rename", "ZZMARKER-none", "x"], "not-found"],
+      [["milestone", "describe", "ZZMARKER-ms2", "-"], null, "ZZMARKER ms desc"],
+      [["milestone", "date", "ZZMARKER-ms2", ""], null],
+      [["milestone", "move", "ZZMARKER-ms2", "--before", "ZZMARKER-none"], "validation"],
+      [["milestone", "list"], null],
+
+      // Tickets
+      [
+        [
+          "ticket",
+          "create",
+          "--title",
+          "ZZMARKER title",
+          "--description",
+          "-",
+          "--tag",
+          "ZZMARKER-tag",
+          "--assignee",
+          "ZZMARKER-who",
+          "--milestone",
+          "ZZMARKER-ms2",
+        ],
+        null,
+        "ZZMARKER body",
+      ],
+      [["ticket", "show", "1"], null],
+      [
+        [
+          "ticket",
+          "list",
+          "--tag",
+          "ZZMARKER-tag",
+          "--assignee",
+          "ZZMARKER-who",
+          "--milestone",
+          "ZZMARKER-ms2",
+        ],
+        null,
+      ],
+      [
+        [
+          "ticket",
+          "update",
+          "1",
+          "--title",
+          "ZZMARKER updated",
+          "--description",
+          "-",
+          "--add-tag",
+          "ZZMARKER-tag2",
+          "--remove-tag",
+          "ZZMARKER-tag",
+          "--assignee",
+          "ZZMARKER-who2",
+        ],
+        null,
+        "ZZMARKER new body",
+      ],
+      [["ticket", "move", "1", "--top"], null],
+      [["ticket", "show", "ZZMARKER"], "usage"],
+      [["ticket", "create", "--title", "T", "--status", "ZZMARKER"], "validation"],
+      [["ticket", "create", "--title", "T", "--milestone", "ZZMARKER-none"], "validation"],
+      [["ticket", "create", "--title", "T", "--depends-on", "ZZMARKER"], "usage"],
+      [["ticket", "update", "1", "--title", "ZZMARKER\x07"], "validation"],
+      [["ticket", "update", "1", "--if-etag", "ZZMARKER", "--title", "T"], "validation"],
+      [["ticket", "move", "1", "--before", "ZZMARKER"], "usage"],
+
+      // Tags
+      [["tag", "list"], null],
+      [["tag", "rename", "ZZMARKER-tag2", "ZZMARKER-tag3"], null],
+      [["tag", "rename", "ZZMARKER-none", "x"], "not-found"],
+      [["tag", "rename", "ZZMARKER-tag3", "ZZMARKER\x07"], "validation"],
+      [["tag", "delete", "ZZMARKER-none"], "not-found"],
+      [["tag", "delete", "ZZMARKER-tag3"], null],
+
+      // Plans
+      [
+        [
+          "plan",
+          "create",
+          "ZZMARKER-plan",
+          "--include-milestone",
+          "ZZMARKER-ms2",
+          "--description",
+          "-",
+        ],
+        null,
+        "ZZMARKER plan desc",
+      ],
+      [["plan", "create", "ZZMARKER-bad", "--include-milestone", "ZZMARKER-none"], "validation"],
+      [["plan", "show", "ZZMARKER-plan"], null],
+      [["plan", "update", "ZZMARKER-plan", "--lanes", "assignee"], null],
+      [["plan", "trace", "ZZMARKER-plan", "1"], null],
+      [["plan", "rename", "ZZMARKER-plan", "ZZMARKER-plan2"], null],
+      [["plan", "rename", "ZZMARKER-none", "x"], "not-found"],
+      [["plan", "list"], null],
+      [["plan", "delete", "ZZMARKER-plan2"], null],
+
+      // Folders
+      [["folder", "create", "ZZMARKER-dir/inner"], null],
+      [["folder", "create", "ZZMARKER-dir//bad"], "validation"],
+      [["folder", "create", "zzmarker-DIR/INNER"], "name-taken"],
+      [["folder", "list"], null],
+      [["folder", "rename", "ZZMARKER-dir/inner", "ZZMARKER-sub"], null],
+      [["folder", "rename", "ZZMARKER-none", "x"], "not-found"],
+      [["folder", "move", "ZZMARKER-dir/ZZMARKER-sub", "--folder", ""], null],
+      [["folder", "move", "ZZMARKER-dir", "--folder", "ZZMARKER-sub"], null],
+      [["folder", "move", "ZZMARKER-sub", "--folder", "ZZMARKER-none"], "validation"],
+
+      // Pages
+      [
+        ["page", "create", "ZZMARKER page", "--folder", "ZZMARKER-sub", "--body", "-"],
+        null,
+        "Find ZZMARKER quote here.\n",
+      ],
+      [["page", "create", "ZZMARKER\x07"], "validation"],
+      [["page", "show", "zzmarker PAGE"], null],
+      [["page", "show", "ZZMARKER-none"], "not-found"],
+      [["page", "list", "--folder", "ZZMARKER-sub"], null],
+      [["page", "update", "ZZMARKER page", "--body", "-"], null, "Find ZZMARKER quote updated.\n"],
+      [
+        ["page", "update", "ZZMARKER page", "--body", "ZZMARKER", "--if-etag", "ZZMARKER"],
+        "validation",
+      ],
+      [
+        ["page", "update", "ZZMARKER page", "--body", "-", "--if-etag", "AAAAAA"],
+        "conflict",
+        "ZZMARKER lost body",
+      ],
+      [["page", "rename", "ZZMARKER page", "ZZMARKER renamed"], null],
+      [["page", "move", "ZZMARKER renamed", "--folder", ""], null],
+      [["page", "move", "ZZMARKER renamed", "--folder", "ZZMARKER-none"], "validation"],
+      [["page", "check", "ZZMARKER renamed"], null],
+
+      // Comments (page threads and ticket comments)
+      [
+        [
+          "comment",
+          "create",
+          "ZZMARKER renamed",
+          "--quote",
+          "ZZMARKER quote",
+          "--body",
+          "-",
+          "--author",
+          "ZZMARKER author",
+        ],
+        null,
+        "ZZMARKER comment body",
+      ],
+      [["comment", "list", "--page", "ZZMARKER renamed"], null],
+      [["comment", "list", "--page", "ZZMARKER-missing"], "not-found"],
+      [["comment", "list", "--status", "ZZMARKER"], "validation"],
+      [["comment", "show", "1"], null],
+      [["comment", "show", "ZZMARKER"], "usage"],
+      [
+        ["comment", "create", "ZZMARKER renamed", "--quote", "ZZMARKER-missing", "--body", "-"],
+        "validation",
+        "ZZMARKER failing body",
+      ],
+      [
+        ["comment", "reply", "1", "--body", "-", "--author", "ZZMARKER reply-author"],
+        null,
+        "ZZMARKER reply body",
+      ],
+      [["comment", "resolve", "1"], null],
+      [["comment", "reopen", "1"], null],
+      [["comment", "delete", "1"], null],
+      [
+        ["ticket", "comment", "add", "1", "--body", "-", "--author", "ZZMARKER ticket-author"],
+        null,
+        "ZZMARKER ticket body",
+      ],
+      [
+        ["ticket", "comment", "add", "1", "--body", "-", "--author", "ZZMARKER\x07bad"],
+        "validation",
+        "ZZMARKER failing body",
+      ],
+      [["ticket", "comment", "list", "1"], null],
+      [["ticket", "comment", "delete", "1"], null],
+
+      // Deletes
+      [["page", "delete", "ZZMARKER renamed"], null],
+      [["folder", "delete", "ZZMARKER-sub"], null],
+      [["ticket", "delete", "1"], null],
+      [["milestone", "delete", "ZZMARKER-ms2"], null],
+
+      // Settings
+      [["settings", "set", "logLevel", "debug"], null],
+      [["settings", "set", "name", "ZZMARKER-user", "--scope", "user"], null],
+      [["settings", "set", "name", "ZZMARKER-proj", "--scope", "project"], null],
+      [["settings", "get", "name", "--scope", "user"], null],
+      [["settings", "list"], null],
+      [["settings", "set", "theme", "ZZMARKER", "--scope", "user"], "validation"],
+      [["settings", "set", "keyBindings", '{"ZZMARKER":["ZZMARKER"]}'], null],
+      [["settings", "set", "keyBindings", '{"ZZMARKER":"ZZMARKER"}'], "validation"],
+      [["settings", "set", "logLevel", "ZZMARKER"], "validation"],
+      [["settings", "get", "ZZMARKER"], "not-found"],
+      [["settings", "get", "name", "--scope", "ZZMARKER"], "validation"],
     ];
-    for (const extra of [[], ["--debug"], ["--json"]]) {
-      for (const line of lines) await run([...line, ...extra], { home, commands, cwd: folder });
+
+    for (const [argv, code, stdin] of calls) {
+      await expectOutcome([...argv, "--debug", "--json"], code, place, stdin);
     }
-    await spawn(ENTRY_WITH_TEST_COMMANDS, ["settings", "list", "--project", "ZZMARKER"], home);
-    const logged = logLines(home);
-    expect(registryOf(home).projects.map((p) => p.name)).toEqual(["ZZMARKER"]);
-    expect(logged.filter((line) => line.event === "cli.call")).toHaveLength(36);
-    const logs = join(home, "logs");
-    for (const name of readdirSync(logs)) {
-      expect(readFileSync(join(logs, name)).includes("ZZMARKER")).toBe(false);
+
+    const logged = loggedText(place.home);
+    for (const command of [
+      "status remove",
+      "milestone delete",
+      "ticket update",
+      "tag rename",
+      "plan delete",
+      "folder move",
+      "page update",
+      "comment create",
+      "ticket comment add",
+      "settings set",
+    ]) {
+      expect(logged).toContain(`"command":"${command}"`);
     }
+    expect(logged.toLowerCase()).not.toContain("zzmarker");
   });
 });

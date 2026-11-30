@@ -107,48 +107,13 @@ const SMALL: readonly PlanTicket[] = [
   planTicket(9, { title: "Vendor SDK", assignee: "cy" }),
 ];
 
+const DENSITIES: readonly Density[] = ["normal", "compact", "mini"];
+
 function small(lanes: LaneKind): PlanGraph {
   return layoutPlan({ tickets: SMALL, outside: new Map([[9, false]]), lanes });
 }
 
 describe("frames", () => {
-  test("normal, lanes off", () => {
-    expect(
-      pictureText(paint(small(LANE_KINDS.none), { density: "normal" })),
-    ).toMatchInlineSnapshot(`
-      "                                                                                                 
-      ▌ Design the API            ─┬───▶▌ Build the API             ─┬───▶▌ Ship it                    
-      ▌ ● #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │    ▌ ⊘ #4 · blocked             
-                                   │                                 │                                 
-      ╎ Vendor SDK                ─┴───▶▌ Build the UI              ─╯                                 
-      ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked                                         
-                                                                                                       "
-    `);
-  });
-
-  test("normal, lanes by assignee", () => {
-    expect(
-      pictureText(paint(small(LANE_KINDS.assignee), { density: "normal" })),
-    ).toMatchInlineSnapshot(`
-      "                                                                                                              
-       ana         ▌ Design the API            ─┬───▶▌ Build the API             ─╮                                 
-                   ▌ ● #1 · @ana · done         │    ▌ ◐ #2 · @ana · in-progress  │                                 
-                                                │                                 │                                 
-                                                │                                 │                                 
-       bo                                       ╰┬──▶▌ Build the UI              ─┼╮                                
-                                                 │   ▌ ⊘ #3 · @bo · blocked       ││                                
-                                                 │                                ││                                
-                                                 │                                ││                                
-       cy          ╎ Vendor SDK                ──╯                                ││                                
-                   ╎ ⊘ #9 · @cy · outside                                         ││                                
-                                                                                  ││                                
-                                                                                  ││                                
-       no assignee                                                                ╰┴──▶▌ Ship it                    
-                                                                                       ▌ ⊘ #4 · blocked             
-                                                                                                                    "
-    `);
-  });
-
   test("compact, lanes off", () => {
     expect(
       pictureText(paint(small(LANE_KINDS.none), { density: "compact" })),
@@ -158,25 +123,6 @@ describe("frames", () => {
                                │                            │                            
       ╎ ⊘ #9 Vendor SDK       ─┴──▶▌ ⊘ #3 Build the UI     ─╯                            
                                                                                          "
-    `);
-  });
-
-  test("compact, lanes by assignee", () => {
-    expect(
-      pictureText(paint(small(LANE_KINDS.assignee), { density: "compact" })),
-    ).toMatchInlineSnapshot(`
-      "                                                                                                
-       ana         ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─╮                            
-                                            │                            │                            
-                                            │                            │                            
-       bo                                   ╰┬─▶▌ ⊘ #3 Build the UI     ─┼╮                           
-                                             │                           ││                           
-                                             │                           ││                           
-       cy          ╎ ⊘ #9 Vendor SDK       ──╯                           ││                           
-                                                                         ││                           
-                                                                         ││                           
-       no assignee                                                       ╰┴─▶▌ ⊘ #4 Ship it           
-                                                                                                      "
     `);
   });
 
@@ -190,101 +136,69 @@ describe("frames", () => {
     `);
   });
 
-  test("mini, lanes by assignee", () => {
-    expect(
-      pictureText(paint(small(LANE_KINDS.assignee), { density: "mini" })),
-    ).toMatchInlineSnapshot(`
-      "                                    
-       ana         ▌#1 ─┬──▶▌#2 ─╮        
-                        │        │        
-                        │        │        
-       bo               ╰┬─▶▌#3 ─┼╮       
-                         │       ││       
-                         │       ││       
-       cy          ╎#9 ──╯       ││       
-                                 ││       
-                                 ││       
-       no assignee               ╰┴─▶▌#4  
-                                          "
-    `);
+  test("lanes by assignee put each card on its lane's row, right of the lane names", () => {
+    const graph = small(LANE_KINDS.assignee);
+    const laneOf: Array<[number, string]> = [
+      [1, "ana"],
+      [2, "ana"],
+      [3, "bo"],
+      [9, "cy"],
+      [4, "no assignee"],
+    ];
+    for (const density of DENSITIES) {
+      const geometry = cellGeometry(graph, density);
+      const rows = pictureText(paint(graph, { density })).split("\n");
+      for (const [id, lane] of laneOf) {
+        const pos = geometry.positions.get(id);
+        if (pos === undefined) throw new Error(`missing card ${id}`);
+        expect(rows[pos.y]?.trimStart().startsWith(lane)).toBe(true);
+        expect(pos.x).toBeGreaterThanOrEqual(geometry.labelW);
+      }
+    }
   });
 
-  test("a trace from 3 at each density draws its edges heavy and the others light", () => {
+  test("a trace from 3 at each density draws its edges heavy in the trace colours and the others light", () => {
     const graph = small(LANE_KINDS.none);
     const trace = traceOf(graph, 3);
-    const frames = (["normal", "compact", "mini"] as const).map((density) =>
-      pictureText(paint(graph, { density, trace, selected: 3 })),
-    );
-    expect(frames.join("\n\n")).toMatchInlineSnapshot(`
-      "                                                                                                 
-      ▌ Design the API            ━┓───▶▌ Build the API             ─┏━━━▶▌ Ship it                    
-      ▌ ● #1 · @ana · done         ┃    ▌ ◐ #2 · @ana · in-progress  ┃    ▌ ⊘ #4 · blocked             
-                                   ┃    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ┃                                 
-      ╎ Vendor SDK                ━┻━━━▶▌ Build the UI             ▐━┛                                 
-      ╎ ⊘ #9 · @cy · outside            ▌ ⊘ #3 · @bo · blocked     ▐                                   
-                                        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                                   
-
-                                                                                         
-      ▌ ● #1 Design the API   ━┓──▶▌ ◐ #2 Build the API    ─┏━━▶▌ ⊘ #4 Ship it           
-                               ┃   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ┃                            
-      ╎ ⊘ #9 Vendor SDK       ━┻━━▶▌ ⊘ #3 Build the UI    ▐━┛                            
-                                   ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                              
-
-                           
-      ▌#1 ━┓─▶▌#2 ─┏━▶▌#4  
-           ┃  ▁▁▁▁ ┃       
-      ╎#9 ━┻━▶▌#3▐━┛       
-              ▔▔▔▔         "
-    `);
+    for (const density of DENSITIES) {
+      const geometry = cellGeometry(graph, density);
+      const picture = paint(graph, { density, trace, selected: 3 });
+      const arrowInto = (id: number) => {
+        const pos = geometry.positions.get(id);
+        if (pos === undefined) throw new Error(`missing card ${id}`);
+        return pictureCell(picture, pos.x - 1, pos.y);
+      };
+      expect(arrowInto(3)).toMatchObject({ char: "▶", fg: "planNeeds" });
+      expect(arrowInto(4)).toMatchObject({ char: "▶", fg: "planUnblocks" });
+      expect(arrowInto(2)).toMatchObject({ char: "▶", fg: "planFaded" });
+      const heavy = new Set<ColourToken>();
+      const light = new Set<ColourToken>();
+      for (let i = 0; i < picture.chars.length; i++) {
+        const char = picture.chars[i] ?? "";
+        if (/[━┃┏┓┗┛┣┫┳┻╋]/.test(char)) heavy.add(picture.fg[i] ?? "text");
+        if (/[─│╭╮╰╯├┤┬┴┼]/.test(char)) light.add(picture.fg[i] ?? "text");
+      }
+      expect(heavy).toEqual(new Set<ColourToken>(["planNeeds", "planUnblocks"]));
+      expect(light).toEqual(new Set<ColourToken>(["planFaded"]));
+    }
   });
 
   test("a plan wider than the view is cut at its edges, with cues where it continues and lane names kept", () => {
     const graph = small(LANE_KINDS.assignee);
-    const frames = (["normal", "compact", "mini"] as const).map((density) => {
+    for (const density of DENSITIES) {
       const whole = cellGeometry(graph, density);
       const width = Math.floor(whole.width / 2);
-      expect(whole.width).toBeGreaterThan(width);
+      const height = whole.height - 2;
       const left = Math.floor(whole.width / 3);
-      return pictureText(paint(graph, { density, width, height: whole.height - 2, left, top: 2 }));
-    });
-    expect(frames.join("\n\n")).toMatchInlineSnapshot(`
-      " ana         « #2 · @ana · in-progress  │             »
-                                              │              
-                                              │              
-       bo          «uild the UI              ─┼╮            »
-                     #3 · @bo · blocked       ││             
-                                              ││             
-                                              ││             
-       cy          «                          ││            »
-                                              ││             
-                                              ││             
-                                              ││             
-       no assignee «                          ╰┴──▶▌ Ship it»
-                                                   ▌ ⊘ #4 ·  
-                                                             
-
-       ana         «                     │           »
-                                         │            
-       bo          «#3 Build the UI     ─┼╮          »
-                                         ││           
-                                         ││           
-       cy          «                     ││          »
-                                         ││           
-                                         ││           
-       no assignee «                     ╰┴─▶▌ ⊘ #4 S»
-                                                      
-
-       ana         « │ »
-                     │  
-       bo          «─┼╮»
-                     ││ 
-                     ││ 
-       cy          « ││»
-                     ││ 
-                     ││ 
-       no assignee « ╰┴»
-                        "
-    `);
+      const view = paint(graph, { density, width, height, left, top: 2 });
+      const text = pictureText(view);
+      const lines = text.split("\n");
+      expect(lines).toHaveLength(height);
+      for (const line of lines) expect(Bun.stringWidth(line)).toBe(width);
+      for (const lane of ["ana", "bo", "cy", "no assignee"]) expect(text).toContain(lane);
+      expect(text).toContain("«");
+      expect(text).toContain("»");
+    }
   });
 
   test("sideways overflow cues appear only on the sides where the graph continues, using the icon set", () => {
@@ -388,16 +302,18 @@ describe("cards", () => {
     };
     expect(card("#2 Build").title).toMatchObject({ fg: "text", bg: "planCardSelected" });
     expect(card("#2 Build").bar).toMatchObject({ fg: "focus", bg: "planCardSelected" });
-    const selectedPos = find(picture, "#2 Build");
-    expect(pictureCell(picture, selectedPos.x - 4, selectedPos.y - 1)).toMatchObject({
+    const geometry = cellGeometry(graph, "compact");
+    const selectedPos = geometry.positions.get(2);
+    if (selectedPos === undefined) throw new Error("missing card 2");
+    expect(pictureCell(picture, selectedPos.x, selectedPos.y - 1)).toMatchObject({
       char: "▁",
       fg: "focus",
     });
-    expect(pictureCell(picture, selectedPos.x - 4, selectedPos.y + 1)).toMatchObject({
+    expect(pictureCell(picture, selectedPos.x, selectedPos.y + geometry.nodeH)).toMatchObject({
       char: "▔",
       fg: "focus",
     });
-    expect(pictureCell(picture, selectedPos.x - 4 + 23, selectedPos.y)).toMatchObject({
+    expect(pictureCell(picture, selectedPos.x + geometry.nodeW - 1, selectedPos.y)).toMatchObject({
       char: "▐",
       fg: "focus",
       bg: "planCardSelected",
@@ -469,7 +385,7 @@ describe("stored text", () => {
       outside: new Map(),
       lanes: LANE_KINDS.assignee,
     });
-    for (const density of ["normal", "compact", "mini"] as const) {
+    for (const density of DENSITIES) {
       const text = pictureText(paint(graph, { density }));
       const controls = [...text].filter((char) => {
         const code = char.charCodeAt(0);

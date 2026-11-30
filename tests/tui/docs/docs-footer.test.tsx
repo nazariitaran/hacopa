@@ -2,41 +2,39 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { footerOf } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
-import { docsProject, mountDocs } from "./helpers.tsx";
+import { docsProject, mountDocs, pageHints } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
 
 const FOOTERS: Record<60 | 80 | 120, string> = {
-  60: "↑↓←→ Move  enter Open  n New  ⇧n Folder  ? Help  q Quit",
-  80: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  ? Help  q Quit",
-  120: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  m Move  del Delete  tab Next  ? Help  q Quit",
+  60: "↑↓←→ Move  enter Open  n New  ⇧n Folder",
+  80: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename",
+  120: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  m Move  del Delete  tab Next",
 };
 
 const SAMPLE = { folders: ["Guides"], pages: [{ name: "Setup", folder: "Guides", body: "Body" }] };
 
 describe("the Docs page's footer", () => {
   for (const width of [60, 80, 120] as const) {
-    test(`at ${width} columns: the moves as one hint, then the tree's commands and the global keys`, async () => {
+    test(`at ${width} columns: the moves as one hint, then as many of the tree's commands as fit`, async () => {
       const loaded = await docsProject(SAMPLE);
       const { setup } = await mountDocs(mount, loaded, { width });
-      expect(footerOf(setup.captureCharFrame())).toBe(FOOTERS[width]);
+      expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(FOOTERS[width]);
     });
   }
 
   test("shows only what can act: no move, rename, delete or open with no row", async () => {
     const loaded = await docsProject();
     const { setup } = await mountDocs(mount, loaded, { width: 80 });
-    expect(footerOf(setup.captureCharFrame())).toBe(
-      "n New  ⇧n Folder  tab Next  ? Help  ctrl+k Commands  q Quit  ctrl+r Refresh",
-    );
+    expect(pageHints(footerOf(setup.captureCharFrame()))).toBe("n New  ⇧n Folder  tab Next");
   });
 
   test("with the page beside the tree focused, the moves scroll it and enter is gone", async () => {
     const loaded = await docsProject(SAMPLE);
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     await tab();
-    expect(footerOf(setup.captureCharFrame())).toStartWith(
+    expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(
       "↑↓ Move  n New  ⇧n Folder  e Edit  r Rename  m Move  v Select  del Delete  tab Next",
     );
   });
@@ -45,8 +43,8 @@ describe("the Docs page's footer", () => {
     const loaded = await docsProject(SAMPLE);
     const { setup, arrow } = await mountDocs(mount, loaded, { width: 71 });
     await arrow("down");
-    expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  ? Help  q Quit",
+    expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(
+      "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit",
     );
   });
 

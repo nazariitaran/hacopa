@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { join, posix } from "node:path";
@@ -666,13 +666,18 @@ const REPO = join(import.meta.dir, "..");
 const FIXTURES = join(import.meta.dir, "fixtures/architecture");
 
 describe("src/", () => {
+  let srcFiles: FileMap;
+  beforeAll(() => {
+    srcFiles = scanTree(REPO);
+  });
+
   test("the scan finds src/main.ts", () => {
-    expect(scanTree(REPO).has("src/main.ts")).toBe(true);
+    expect(srcFiles.has("src/main.ts")).toBe(true);
   });
 
   for (const rule of RULES) {
     test(rule.name, () => {
-      expect(report(rule.check(scanTree(REPO)))).toEqual([]);
+      expect(report(rule.check(srcFiles))).toEqual([]);
     });
   }
 });
@@ -832,6 +837,12 @@ describe("fixtures", () => {
       'src/core/markdown/reference.ts imports "commonmark"; commonmark is a devDependency, for tests and scripts only [no test-only package]',
       'src/tui/compare.ts imports "micromark": tui may not import the package micromark [layer table]',
       'src/tui/compare.ts imports "micromark"; micromark is a devDependency, for tests and scripts only [no test-only package]',
+    ]);
+  });
+
+  test("OpenTUI's Tree-sitter API anywhere in src/", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "tree-sitter")))).toEqual([
+      "src/tui/docs/highlight.ts uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/syntax-highlight.ts [no Tree-sitter client]",
     ]);
   });
 });

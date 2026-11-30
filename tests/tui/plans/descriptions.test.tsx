@@ -4,9 +4,10 @@ import type { NewTicket } from "../../../src/core/ticket.ts";
 import { setMilestoneDescription } from "../../../src/service/milestones.ts";
 import { createPlan, updatePlan } from "../../../src/service/plans.ts";
 import { footerOf } from "../commands/harness.tsx";
+import { tabToField, until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import { lines, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
@@ -43,8 +44,9 @@ async function mountApp(loaded: LoadedApp, size = { width: 100, height: 30 }) {
   const mounted = await mountTickets(mount, loaded, size);
   const { setup } = mounted;
   const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
-  const tab = () => step(setup, () => setup.mockInput.pressTab());
-  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  /** Moves focus to the form's field labelled `label`. */
+  const field = (label: string) => tabToField(setup, label);
+  const screens = () => screenKinds(loaded);
   const wait = (check: () => boolean) => until(setup, check);
   // A screen measures its rows on its first frame and fits its description to them on the next.
   const settled = async () => {
@@ -73,7 +75,7 @@ async function mountApp(loaded: LoadedApp, size = { width: 100, height: 30 }) {
     await mounted.enter();
     return settled();
   };
-  return { ...mounted, press, type, tab, screens, wait, openMilestone, openPlan };
+  return { ...mounted, press, type, field, screens, wait, openMilestone, openPlan };
 }
 
 function milestone(loaded: LoadedApp, name: string): MilestoneRecord | undefined {
@@ -95,7 +97,7 @@ function boxRows(frame: string, title: string): number {
 }
 
 describe("the milestone screen", () => {
-  test("with no description lays out as before and offers no d", async () => {
+  test("with no description draws the tickets right under the progress and offers no d", async () => {
     const loaded = await project();
     const { openMilestone, press, screens } = await mountApp(loaded);
     const frame = await openMilestone("Alpha");
@@ -161,8 +163,7 @@ describe("the plan screen's d", () => {
     const { openPlan, press, pressEscape, screens, arrow } = await mountApp(loaded);
     let frame = await openPlan("Launch");
     expect(footerOf(frame)).toContain("d Description");
-    await arrow("right");
-    const view = loaded.app.getState().screens.at(-1)?.planView;
+    const before = await arrow("right");
     frame = await press("d");
     expect(screens()).toEqual(["plans", "plan", "description"]);
     expect(frame).toContain("─Launch");
@@ -170,9 +171,8 @@ describe("the plan screen's d", () => {
     expect(frame).not.toContain("# Why");
     // The plan stays drawn around the overlay.
     expect(frame).toContain("▌ Upper");
-    await pressEscape();
+    expect(await pressEscape()).toBe(before);
     expect(screens()).toEqual(["plans", "plan"]);
-    expect(loaded.app.getState().screens.at(-1)?.planView).toBe(view);
   });
 
   test("a milestone's plan shows the milestone's description", async () => {
@@ -234,12 +234,11 @@ describe("the plan screen's d", () => {
 describe("the forms", () => {
   test("a new milestone's description is saved with it", async () => {
     const loaded = await project();
-    const { press, type, tab, wait, setup } = await mountApp(loaded);
+    const { press, type, field, wait, setup } = await mountApp(loaded);
     await step(setup, () => loaded.app.actions.showPage("milestones"));
     await press("n");
     await type("Gamma");
-    await tab();
-    await tab();
+    await field("Description");
     await type("The third.");
     await press("s", { ctrl: true });
     await wait(() => milestone(loaded, "Gamma") !== undefined);
@@ -251,13 +250,12 @@ describe("the forms", () => {
 
   test("the edit form shows the description, and a cleared one is saved as none in the same write", async () => {
     const loaded = await project({ milestone: "Old goal." });
-    const { press, tab, wait, setup } = await mountApp(loaded);
+    const { press, field, wait, setup } = await mountApp(loaded);
     await step(setup, () => loaded.app.actions.showPage("milestones"));
     const before = milestone(loaded, "Alpha");
     const frame = await press("e");
     expect(frame).toContain("Old goal.");
-    await tab();
-    await tab();
+    await field("Description");
     expect(focusedText(setup)).toBe("Old goal.");
     await press("END");
     for (let n = 0; n < "Old goal.".length; n++) await press("BACKSPACE");
@@ -283,12 +281,11 @@ describe("the forms", () => {
 
   test("a new plan's and an edited plan's description are saved", async () => {
     const loaded = await project();
-    const { press, type, tab, wait, setup, screens } = await mountApp(loaded);
+    const { press, type, field, wait, setup, screens } = await mountApp(loaded);
     await step(setup, () => loaded.app.actions.showPage("plans"));
     await press("n");
     await type("Third");
-    // Past the lanes and the four pickers.
-    for (let n = 0; n < 6; n++) await tab();
+    await field("Description");
     await type("Why it exists.");
     await press("s", { ctrl: true });
     const third = () => loaded.app.getState().project?.plans.find((p) => p.name === "Third");
@@ -299,7 +296,7 @@ describe("the forms", () => {
     const index = loaded.app.getState().project?.plans.findIndex((p) => p.name === "Third") ?? 0;
     await step(setup, () => loaded.app.actions.selectPlan(third()?.id ?? 0, index));
     await press("e");
-    for (let n = 0; n < 6; n++) await tab();
+    await field("Description");
     expect(focusedText(setup)).toBe("Why it exists.");
     await press("END");
     await type(" Still.");

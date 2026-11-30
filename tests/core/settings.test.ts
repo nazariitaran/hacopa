@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   checkStoredUserSettings,
   projectSettingEntry,
@@ -15,16 +14,7 @@ import {
 } from "../../src/core/settings.ts";
 import { DEFAULT_THEME, effectiveTheme } from "../../src/core/themes/names.ts";
 import { THEME_NAMES } from "../../src/core/themes/registry.ts";
-
-function refusal(work: () => unknown): HacopaError {
-  try {
-    work();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the effective theme", () => {
   test("is the project's theme when it is set, else the user's, else dark", () => {
@@ -66,8 +56,9 @@ describe("user settings", () => {
       "app.quit": ["ctrl+q"],
     });
     expect(userSettingFromText("name", RESET)).toBeUndefined();
-    expect(refusal(() => userSettingFromText("keyBindings", "{")).details).toEqual({
-      rule: "key-bindings",
+    expectHacopaError(() => userSettingFromText("keyBindings", "{"), {
+      code: "validation",
+      details: { rule: "key-bindings" },
     });
   });
 
@@ -90,17 +81,16 @@ describe("user settings", () => {
       ["agentIntegration", "yes", "agent-integration"],
     ];
     for (const [key, value, rule] of refusals) {
-      const error = refusal(() => withUserSetting(stored, key, value));
-      expect([key, error.code, error.details.rule]).toEqual([key, "validation", rule]);
+      expectHacopaError(() => withUserSetting(stored, key, value), { code: "validation", rule });
     }
   });
 
   test("a set checks the new theme against the registry, a kept one only as a name", () => {
     const kept = withUserSetting({ theme: "from-a-newer-hacopa" }, "logLevel", "debug");
     expect(kept).toEqual({ theme: "from-a-newer-hacopa", logLevel: "debug" });
-    expect(refusal(() => withUserSetting(kept, "theme", "nope")).details).toEqual({
-      rule: "theme-name",
-      values: [...THEME_NAMES],
+    expectHacopaError(() => withUserSetting(kept, "theme", "nope"), {
+      code: "validation",
+      details: { rule: "theme-name", values: [...THEME_NAMES] },
     });
   });
 
@@ -116,17 +106,27 @@ describe("user settings", () => {
       theme: "light",
       agentIntegration: true,
     });
-    expect(refusal(() => checkStoredUserSettings([])).details).toEqual({ rule: "settings-file" });
-    const unknown = refusal(() => checkStoredUserSettings({ view: "board" }));
-    expect(unknown.details).toEqual({ rule: "settings-file", key: "view" });
-    const invalid = refusal(() => checkStoredUserSettings({ logLevel: "loud" }));
-    expect(invalid.details).toEqual({ rule: "settings-file", key: "logLevel" });
-    expect(invalid.message).toBe('the key "logLevel": logLevel is one of error, warn, info, debug');
+    expectHacopaError(() => checkStoredUserSettings([]), {
+      code: "validation",
+      details: { rule: "settings-file" },
+    });
+    expectHacopaError(() => checkStoredUserSettings({ view: "board" }), {
+      code: "validation",
+      details: { rule: "settings-file", key: "view" },
+    });
+    expectHacopaError(() => checkStoredUserSettings({ logLevel: "loud" }), {
+      code: "validation",
+      details: { rule: "settings-file", key: "logLevel" },
+    });
     expect(checkStoredUserSettings({ theme: "nope" })).toEqual({ theme: "nope" });
-    const blankTheme = refusal(() => checkStoredUserSettings({ theme: " " }));
-    expect(blankTheme.details).toEqual({ rule: "settings-file", key: "theme" });
-    const unset = refusal(() => checkStoredUserSettings({ name: null }));
-    expect(unset.details).toEqual({ rule: "settings-file", key: "name" });
+    expectHacopaError(() => checkStoredUserSettings({ theme: " " }), {
+      code: "validation",
+      details: { rule: "settings-file", key: "theme" },
+    });
+    expectHacopaError(() => checkStoredUserSettings({ name: null }), {
+      code: "validation",
+      details: { rule: "settings-file", key: "name" },
+    });
   });
 
   test("an entry says whether the value is the default", () => {
@@ -165,7 +165,7 @@ describe("project settings", () => {
       ["name", RESET, "project-name"],
     ];
     for (const [key, text, rule] of refusals) {
-      expect(refusal(() => projectSettingFromText(key, text)).details.rule).toBe(rule);
+      expectHacopaError(() => projectSettingFromText(key, text), { code: "validation", rule });
     }
   });
 

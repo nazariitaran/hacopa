@@ -14,7 +14,7 @@ import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
+import { charAt, columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   boardCursor,
@@ -123,6 +123,22 @@ function boardRows(frame: string): string[] {
   return all.slice(top, bottom + 1);
 }
 
+/**
+ * The lines inside the border of the card with the id, from its title row down, as drawn (its
+ * padding kept).
+ */
+function cardLines(frame: string, id: number): string[] {
+  const all = lines(frame);
+  const row = rowOf(frame, `#${id} `);
+  const left = columnOf(all[row] ?? "", `#${id} `) - 2;
+  const right = columnOf(all[row] ?? "", "│", left + 1);
+  const out: string[] = [];
+  for (let at = row; charAt(all[at] ?? "", left) === "│"; at++) {
+    out.push([...(all[at] ?? "")].slice(left + 1, right).join(""));
+  }
+  return out;
+}
+
 /** The default statuses but Backlog, and Won't do after them, for a board of four columns. */
 const FOUR = [...BOARD_STATUSES, WONT_DO.name];
 
@@ -167,52 +183,6 @@ const SAMPLE = [
   { title: "Plain", status: "To do", description: "Never on the card" },
   { title: "Started", status: "In progress", assignee: "grace" },
 ];
-
-/** The board of `SAMPLE` with the cursor on its second card, by the terminal's width. */
-const BOARD_AT: Record<number, string[]> = {
-  80: [
-    " ┌───────────────────────┐ ┌────────────────────────┐ ┌───────────────────────┐",
-    " │ ○ To do             3 │ │ ◐ In progress        1 │ │ ● Done              0 │",
-    " │┌─────────────────────┐│ │┌──────────────────────┐│ │ No tickets            │",
-    " ││ #1 Fix the parser   ││ ││ #4 Started           ││ │                       │",
-    " ││ #bug #cli      @ada ││ ││               @grace ││ │                       │",
-    " │└─────────────────────┘│ │└──────────────────────┘│ │                       │",
-    " │┌─────────────────────┐│ │                        │ │                       │",
-    " ││ #2 Draw the board   ││ │                        │ │                       │",
-    " ││ as cards in border… ││ │                        │ │                       │",
-    " ││ #tui                ││ │                        │ │                       │",
-    " │└─────────────────────┘│ │                        │ │                       │",
-    " │┌─────────────────────┐│ │                        │ │                       │",
-    " ││ #3 Plain            ││ │                        │ │                       │",
-    " │└─────────────────────┘│ │                        │ │                       │",
-    " │                       │ │                        │ │                       │",
-    " │                       │ │                        │ │                       │",
-    " │                       │ │                        │ │                       │",
-    " │                       │ │                        │ │                       │",
-    " └───────────────────────┘ └────────────────────────┘ └───────────────────────┘",
-  ],
-  120: [
-    " ┌─────────────────────────────────────┐ ┌────────────────────────────────────┐ ┌─────────────────────────────────────┐",
-    " │ ○ To do                           3 │ │ ◐ In progress                    1 │ │ ● Done                            0 │",
-    " │┌───────────────────────────────────┐│ │┌──────────────────────────────────┐│ │ No tickets                          │",
-    " ││ #1 Fix the parser                 ││ ││ #4 Started                       ││ │                                     │",
-    " ││ #bug #cli                    @ada ││ ││                           @grace ││ │                                     │",
-    " │└───────────────────────────────────┘│ │└──────────────────────────────────┘│ │                                     │",
-    " │┌───────────────────────────────────┐│ │                                    │ │                                     │",
-    " ││ #2 Draw the board as cards in     ││ │                                    │ │                                     │",
-    " ││ bordered panels                   ││ │                                    │ │                                     │",
-    " ││ #tui                              ││ │                                    │ │                                     │",
-    " │└───────────────────────────────────┘│ │                                    │ │                                     │",
-    " │┌───────────────────────────────────┐│ │                                    │ │                                     │",
-    " ││ #3 Plain                          ││ │                                    │ │                                     │",
-    " │└───────────────────────────────────┘│ │                                    │ │                                     │",
-    " │                                     │ │                                    │ │                                     │",
-    " │                                     │ │                                    │ │                                     │",
-    " │                                     │ │                                    │ │                                     │",
-    " │                                     │ │                                    │ │                                     │",
-    " └─────────────────────────────────────┘ └────────────────────────────────────┘ └─────────────────────────────────────┘",
-  ],
-};
 
 describe("the board's columns", () => {
   test("a project with 5 tickets: each is in its status's column, in rank order", async () => {
@@ -410,13 +380,46 @@ describe("the board's columns", () => {
     expect(red?.text).toContain("a red word!");
   });
 
-  test.each([80, 120])("at %i columns the board draws as panels of cards", async (width) => {
-    const loaded = await ticketsProject(SAMPLE);
-    const { arrow, setup } = await mountTickets(mount, loaded, { width, height: 24 });
-    await arrow("down");
-    expect(boardCursor(setup)).toBe(2);
-    expect(boardRows(setup.captureCharFrame())).toEqual(BOARD_AT[width] ?? []);
-  });
+  test.each([80, 120])(
+    "at %i columns each status is a panel of its cards, across the width",
+    async (width) => {
+      const loaded = await ticketsProject(SAMPLE);
+      const { arrow, setup } = await mountTickets(mount, loaded, { width, height: 24 });
+      await arrow("down");
+      expect(boardCursor(setup)).toBe(2);
+      const frame = setup.captureCharFrame();
+      expect(columnsOf(frame, ["To do", "In progress", "Done"])).toEqual([[1, 2, 3], [4], []]);
+      expect(lineWith(frame, "○ To do")).toMatch(/│ ○ To do +3 │/);
+      expect(lineWith(frame, "◐ In progress")).toMatch(/│ ◐ In progress +1 │/);
+      expect(lineWith(frame, "● Done")).toMatch(/│ ● Done +0 │ *$/);
+      expect(lineWith(frame, "No tickets")).toMatch(/│ No tickets +│$/);
+
+      // Tags in order on the left, the assignee against the card's right edge.
+      const first = cardLines(frame, 1);
+      expect(first.map((line) => line.trim())).toEqual(["#1 Fix the parser", expect.any(String)]);
+      expect(first[1]).toMatch(/^ #bug #cli +@ada $/);
+      expect(cardLines(frame, 4)[1]).toMatch(/^ +@grace $/);
+      // A long title takes two lines at most, cut with … where it is longer still.
+      const [line1 = "", line2 = "", tags, ...rest] = cardLines(frame, 2).map((line) =>
+        line.trim(),
+      );
+      expect([tags, rest]).toEqual(["#tui", []]);
+      const title = "#2 Draw the board as cards in bordered panels";
+      expect(title.startsWith(`${line1} ${line2.replace(/…$/, "")}`)).toBe(true);
+      expect(line2.endsWith("…")).toBe(`${line1} ${line2}` !== title);
+      // A description is never on a card.
+      expect(cardLines(frame, 3).map((line) => line.trim())).toEqual(["#3 Plain"]);
+      expect(frame).not.toContain("Never on the card");
+
+      // Three panels as wide as each other within a cell, filling the width, ending on one row.
+      const rows = boardRows(frame);
+      const panels = [...(rows[0] ?? "").matchAll(/┌─+┐/g)].map((match) => match[0].length);
+      expect(panels).toHaveLength(3);
+      expect(Math.max(...panels) - Math.min(...panels)).toBeLessThanOrEqual(1);
+      expect(Bun.stringWidth(rows[0] ?? "")).toBeGreaterThanOrEqual(width - 2);
+      expect(rows.at(-1)?.match(/└─+┘/g)).toHaveLength(3);
+    },
+  );
 });
 describe("the board's cursor", () => {
   test("up and down move within a column, left and right between columns", async () => {
@@ -469,11 +472,15 @@ describe("the board's cursor", () => {
     expect(frame).not.toContain("#1 Ticket 1 ");
     await press(HOME);
     expect(boardCursor(setup)).toBe(ids[0] ?? -1);
+    // Without the top scroll cue, 7 cards fit; once scrolled, the cue leaves room for 6.
+    const firstPage = (columnsOf(setup.captureCharFrame(), ["To do"])[0] ?? []).length;
+    expect(firstPage).toBe(7);
     await press(PAGE_DOWN);
-    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBeGreaterThan(1);
-    // The cards on screen fill the column's height and no more.
-    const drawn = columnsOf(setup.captureCharFrame(), ["To do"])[0] ?? [];
-    expect(drawn.length).toBeLessThan(ids.length);
+    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(7);
+    await press(PAGE_DOWN);
+    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(13);
+    await press(PAGE_UP);
+    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(7);
     await press(PAGE_UP);
     expect(boardCursor(setup)).toBe(ids[0] ?? -1);
   });

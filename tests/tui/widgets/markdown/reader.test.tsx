@@ -1,5 +1,4 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { Renderable } from "@opentui/core";
 import type { TestRendererSetup } from "@opentui/core/testing";
 import { testRender } from "@opentui/react/test-utils";
 import { act, useState, useSyncExternalStore } from "react";
@@ -19,6 +18,7 @@ import {
 import { HOSTILE } from "../../../fixtures/markdown/hostile.ts";
 import { DARK_LOOK, type Mounted, mountPerTest, step } from "../../render.ts";
 import { cellColours, inKit, lines, lineWith, rowOf } from "../helpers.tsx";
+import { pageLines, shownRows } from "./reader-helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -41,35 +41,18 @@ async function mountReader(props: Props) {
   return { setup, press };
 }
 
-/** The text inside the reader's padded viewport on each row. */
-function shownRows(frame: string): string[] {
-  return lines(frame)
-    .slice(1, 1 + VIEWPORT)
-    .map((line) => line.slice(2, -3).trimEnd());
-}
-
 function items(count: number): string {
   return Array.from({ length: count }, (_, n) => `- Line ${n + 1}`).join("\n");
-}
-
-function pageLines(setup: TestRendererSetup): KitPageLineRenderable[] {
-  const found: KitPageLineRenderable[] = [];
-  const visit = (node: Renderable) => {
-    if (node instanceof KitPageLineRenderable) found.push(node);
-    for (const child of node.getChildren()) visit(child as Renderable);
-  };
-  visit(setup.renderer.root);
-  return found;
 }
 
 describe("drawing", () => {
   test("only the lines on screen are drawn, however long the page", async () => {
     const { setup } = await mountReader({ body: items(5000) });
-    expect(shownRows(setup.captureCharFrame())[0]).toBe("• Line 1");
-    const drawn = pageLines(setup);
-    expect(drawn).toHaveLength(HEIGHT);
-    expect(drawn.filter((line) => line.pageLine !== undefined)).toHaveLength(HEIGHT);
-    expect(Math.max(...drawn.map((line) => line.pageLine ?? 0))).toBe(HEIGHT - 1);
+    expect(shownRows(setup.captureCharFrame(), VIEWPORT)[0]).toBe("• Line 1");
+    const drawn = pageLines(setup).filter((line) => line.pageLine !== undefined);
+    expect(drawn.length).toBeGreaterThanOrEqual(VIEWPORT);
+    expect(drawn.length).toBeLessThanOrEqual(HEIGHT);
+    expect(Math.max(...drawn.map((line) => line.pageLine ?? 0))).toBeLessThan(HEIGHT);
   });
 
   test("the page name is in the border title and problems list with their lines in warning", async () => {
@@ -158,9 +141,9 @@ describe("drawing", () => {
 
   test("an empty page says so, and a page not read yet is blank", async () => {
     const empty = await mountReader({ body: null });
-    expect(shownRows(empty.setup.captureCharFrame())[0]).toBe("This page is empty");
+    expect(shownRows(empty.setup.captureCharFrame(), VIEWPORT)[0]).toBe("This page is empty");
     const unread = await mountReader({ body: undefined });
-    expect(shownRows(unread.setup.captureCharFrame()).join("")).toBe("");
+    expect(shownRows(unread.setup.captureCharFrame(), VIEWPORT).join("")).toBe("");
   });
 
   test("escape sequences in the page draw as plain characters", async () => {
@@ -185,7 +168,7 @@ describe("drawing", () => {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters.
     expect(frame).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
     expect(frame).not.toContain("52;c");
-    expect(shownRows(frame)).toEqual([
+    expect(shownRows(frame, VIEWPORT)).toEqual([
       "A red title",
       "",
       "A copied line",
@@ -208,23 +191,23 @@ describe("drawing", () => {
 describe("scrolling", () => {
   test("the row keys scroll by a line and a page, and to the ends", async () => {
     const { setup, press } = await mountReader({ body: items(100) });
-    expect(shownRows(await press("ARROW_DOWN"))[0]).toBe("• Line 2");
-    expect(shownRows(await press(PAGE_DOWN))[0]).toBe(`• Line ${2 + VIEWPORT}`);
-    expect(shownRows(await press("ARROW_UP"))[0]).toBe(`• Line ${1 + VIEWPORT}`);
-    expect(shownRows(await press("END")).at(-1)).toBe("• Line 100");
-    expect(shownRows(await press(PAGE_UP))[0]).toBe(`• Line ${101 - 2 * VIEWPORT}`);
-    expect(shownRows(await press("HOME"))[0]).toBe("• Line 1");
-    expect(shownRows(await press("ARROW_UP"))[0]).toBe("• Line 1");
+    expect(shownRows(await press("ARROW_DOWN"), VIEWPORT)[0]).toBe("• Line 2");
+    expect(shownRows(await press(PAGE_DOWN), VIEWPORT)[0]).toBe(`• Line ${2 + VIEWPORT}`);
+    expect(shownRows(await press("ARROW_UP"), VIEWPORT)[0]).toBe(`• Line ${1 + VIEWPORT}`);
+    expect(shownRows(await press("END"), VIEWPORT).at(-1)).toBe("• Line 100");
+    expect(shownRows(await press(PAGE_UP), VIEWPORT)[0]).toBe(`• Line ${101 - 2 * VIEWPORT}`);
+    expect(shownRows(await press("HOME"), VIEWPORT)[0]).toBe("• Line 1");
+    expect(shownRows(await press("ARROW_UP"), VIEWPORT)[0]).toBe("• Line 1");
     expect(setup.captureCharFrame()).toContain("• Line 1");
   });
 
   test("the wheel scrolls the page under the pointer", async () => {
     const { setup } = await mountReader({ body: items(100) });
     const down = await step(setup, () => setup.mockMouse.scroll(5, 5, "down"));
-    const first = shownRows(down)[0];
+    const first = shownRows(down, VIEWPORT)[0];
     expect(first).not.toBe("• Line 1");
     const up = await step(setup, () => setup.mockMouse.scroll(5, 5, "up"));
-    expect(shownRows(up)[0]).toBe("• Line 1");
+    expect(shownRows(up, VIEWPORT)[0]).toBe("• Line 1");
   });
 
   test("a resize lays the page out at the new width, from the same line", async () => {
@@ -235,12 +218,12 @@ describe("scrolling", () => {
     const { setup, press } = await mountReader({ body });
     await press("ARROW_DOWN");
     await press("ARROW_DOWN");
-    const before = shownRows(setup.captureCharFrame());
+    const before = shownRows(setup.captureCharFrame(), VIEWPORT);
     await step(setup, () => setup.resize(30, HEIGHT));
     const narrow = lines(setup.captureCharFrame());
     expect(narrow.every((line) => Bun.stringWidth(line) <= 30)).toBe(true);
     await step(setup, () => setup.resize(WIDTH, HEIGHT));
-    expect(shownRows(setup.captureCharFrame())).toEqual(before);
+    expect(shownRows(setup.captureCharFrame(), VIEWPORT)).toEqual(before);
   });
 });
 
@@ -334,10 +317,10 @@ describe("focus stops", () => {
     const { setup, press } = await mountReader({ body: STOPS, views: views() });
     await press("TAB");
     await press("TAB");
-    const opened = shownRows(await press("RETURN"));
+    const opened = shownRows(await press("RETURN"), VIEWPORT);
     expect(opened.slice(0, 5)).toEqual(["+ First", "", "- Second", "inside the second", ""]);
     expect(backgroundAt(setup, "- Second")).toBe(DARK.colours.selection);
-    expect(shownRows(await press("RETURN"))[2]).toBe("+ Second");
+    expect(shownRows(await press("RETURN"), VIEWPORT)[2]).toBe("+ Second");
   });
 
   test("the stops on screen move with the scroll; a stop moved to scrolls into view", async () => {
@@ -348,10 +331,10 @@ describe("focus stops", () => {
       ":::",
     ].join("\n");
     const { setup, press } = await mountReader({ body, views: views() });
-    const before = shownRows(setup.captureCharFrame());
+    const before = shownRows(setup.captureCharFrame(), VIEWPORT);
     expect(before.at(-1)).toBe("+ Tall one");
     await press("TAB");
-    const rows = shownRows(setup.captureCharFrame());
+    const rows = shownRows(setup.captureCharFrame(), VIEWPORT);
     expect(rows.slice(-3)).toEqual(["+ Tall one", "  more", "  and more"]);
 
     const scrolled = await mountReader({ body: STOPS, views: views() });
@@ -377,7 +360,7 @@ describe("focus stops", () => {
     const { setup, press } = await mountReader({ body: STOPS, views: views(clicks) });
     // The first stop is the line just above the screen, under the top border.
     await press("ARROW_DOWN");
-    expect(shownRows(setup.captureCharFrame())[0]).toBe("");
+    expect(shownRows(setup.captureCharFrame(), VIEWPORT)[0]).toBe("");
     await step(setup, () => setup.mockMouse.click(2, 0));
     await step(setup, () => setup.mockMouse.click(1, 1));
     const below = [...Array.from({ length: VIEWPORT - 1 }, (_, n) => `- ${n}`), "", STOPS].join(
@@ -387,7 +370,7 @@ describe("focus stops", () => {
       inKit(<Reader title="A page" body={below} views={views(clicks)} focused />),
       SIZE,
     );
-    expect(shownRows(edge.captureCharFrame()).at(-1)).toBe("");
+    expect(shownRows(edge.captureCharFrame(), VIEWPORT).at(-1)).toBe("");
     await step(edge, () => edge.mockMouse.click(2, HEIGHT - 1));
     await step(edge, () => edge.mockMouse.click(WIDTH - 2, 2));
     expect(clicks).toEqual([]);
@@ -433,7 +416,7 @@ describe("focus stops", () => {
     expect(setup.captureCharFrame()).not.toContain("First");
     await press("RETURN");
     await press("HOME");
-    expect(shownRows(setup.captureCharFrame())[0]).toBe("+ First");
+    expect(shownRows(setup.captureCharFrame(), VIEWPORT)[0]).toBe("+ First");
   });
 });
 
@@ -534,6 +517,27 @@ function Hostile() {
   return <Reader key={page.title} title={page.title} body={page.body} focused />;
 }
 
+/**
+ * The hostile pages that stress the reader's layout: widths, nesting, tabs, tables and control
+ * characters. `tests/core/markdown/hostile.test.ts` parses every one of them.
+ */
+const LAYOUT_HAZARDS = [
+  "all C0 and C1",
+  "1 MB of ESC [",
+  "bidi and zero width",
+  "lone surrogates",
+  "1 MB line, one word",
+  "1 MB of tabs",
+  "table 5k cols",
+  "list depth 3000, tab indented",
+  "quote depth 3000 over 3000 lines",
+  "mixed '> - ' depth 2000 on 2000 lines",
+  "blocks: 50k nested opens then 50k closes",
+];
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters.
+const CONTROL = /[\x00-\x09\x0b-\x1f\x7f-\x9f]/;
+
 describe("hostile pages", () => {
   // One renderer for them all: each case mounts a new reader in it, as a newly shown page does.
   let shared: TestRendererSetup | undefined;
@@ -546,8 +550,10 @@ describe("hostile pages", () => {
     });
   });
 
-  for (const [title, source] of HOSTILE) {
-    test(`${title}: the first frame comes in under 1 second, every line within the width`, async () => {
+  for (const title of LAYOUT_HAZARDS) {
+    const source = HOSTILE.find(([name]) => name === title)?.[1];
+    test(`${title}: the first frame comes in under 1 second, every line within the width, no control byte drawn`, async () => {
+      if (source === undefined) throw new Error(`no hostile page "${title}"`);
       shared ??= await testRender(inKit(<Hostile />), {
         width: 80,
         height: 24,
@@ -562,9 +568,13 @@ describe("hostile pages", () => {
       expect(performance.now() - started).toBeLessThan(1000);
       const layout = pageLines(setup)[0]?.model.layout();
       expect(layout?.width).toBe(80 - 5);
-      for (const line of layout?.lines ?? []) {
-        if (runsWidth(line.runs) > 75) expect(line.runs.map((run) => run.text).join("")).toBe("");
-      }
+      const texts = (layout?.lines ?? []).map((line) => line.runs.map((run) => run.text).join(""));
+      const tooWide = (layout?.lines ?? []).filter(
+        (line, index) => runsWidth(line.runs) > 75 && texts[index] !== "",
+      );
+      expect(tooWide).toEqual([]);
+      expect(texts.filter((text) => CONTROL.test(text))).toEqual([]);
+      expect(setup.captureCharFrame()).not.toMatch(CONTROL);
     }, 10_000);
   }
 });

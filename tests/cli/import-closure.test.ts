@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTicketFixture, type TicketFixture } from "../fixtures/tickets.ts";
+import { ok, run } from "./project-calls.ts";
 
 const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
@@ -14,8 +15,20 @@ const lists = mkdtempSync(join(tmpdir(), "hacopa-closure-lists-"));
 let fixture: TicketFixture;
 let runs = 0;
 
+// The setup runs in this process; only the calls under test are spawned and recorded.
 beforeAll(async () => {
   fixture = await buildTicketFixture({ home, tickets: 20 });
+  const place = { home, cwd: REPO };
+  for (const argv of [
+    ["milestone", "create", "Launch"],
+    ["plan", "create", "Ship", "--include-milestone", "Launch", "--include", "1,2"],
+    ["folder", "create", "guides"],
+    ["page", "create", "Install", "--folder", "guides", "--body", "# Install"],
+    ["page", "create", "Commented", "--body", "# Guide\n\nCheck the config.\n"],
+    ["comment", "create", "Commented", "--quote", "Check the config.", "--body", "Why?"],
+  ]) {
+    ok(await run([...argv, "--project", fixture.name, "--json"], place));
+  }
 });
 afterAll(() => {
   rmSync(home, { recursive: true, force: true });
@@ -58,76 +71,38 @@ describe("the CLI does not load the markdown parser", () => {
     expect(highlightingModules(modules)).toEqual([]);
   });
 
-  test("hacopa ticket list", async () => {
-    const modules = await loadedModules([MAIN, "ticket", "list", "--project", fixture.name]);
-    expect(modules).toContain(join(REPO, "src/cli/commands.ts"));
-    expect(parserModules(modules)).toEqual([]);
-    expect(highlightingModules(modules)).toEqual([]);
-  });
-
-  // In order, each against the state the one before it left.
-  test.each<string[]>([
-    ["folder", "create", "guides/setup"],
-    ["page", "create", "Install", "--folder", "guides", "--body", "-"],
-    ["page", "list", "--folder", "guides"],
-    ["page", "show", "Install"],
-    ["page", "update", "Install", "--body", "# Install"],
-    ["page", "rename", "Install", "Setup"],
-    ["page", "move", "Setup", "--folder", "guides/setup"],
-    ["folder", "list"],
-    ["folder", "rename", "guides/setup", "linux"],
-    ["folder", "move", "guides/linux", "--folder", ""],
-    ["page", "delete", "Setup"],
-    ["folder", "delete", "guides"],
-  ])("hacopa %s %s", async (...line: string[]) => {
+  // One call per handler module, and every command of the two modules where one handler loads the
+  // parser with import(). In order, each against the state the one before it left; this page
+  // update runs on a page with no threads.
+  test.each<[string, string[]]>([
+    ["src/cli/tickets.ts", ["ticket", "show", "1"]],
+    ["src/cli/statuses.ts", ["status", "list"]],
+    ["src/cli/tags.ts", ["tag", "list"]],
+    ["src/cli/milestones.ts", ["milestone", "show", "Launch"]],
+    ["src/cli/plans.ts", ["plan", "show", "Ship"]],
+    ["src/cli/folders.ts", ["folder", "list"]],
+    ["src/cli/pages.ts", ["page", "list"]],
+    ["src/cli/pages.ts", ["page", "show", "Install"]],
+    ["src/cli/pages.ts", ["page", "create", "Spare", "--body", "# Spare"]],
+    ["src/cli/pages.ts", ["page", "update", "Install", "--body", "# Install twice"]],
+    ["src/cli/pages.ts", ["page", "rename", "Spare", "Extra"]],
+    ["src/cli/pages.ts", ["page", "move", "Extra", "--folder", "guides"]],
+    ["src/cli/pages.ts", ["page", "delete", "Extra"]],
+    ["src/cli/comments.ts", ["comment", "list"]],
+    ["src/cli/comments.ts", ["comment", "show", "1"]],
+    ["src/cli/comments.ts", ["comment", "reply", "1", "--body", "Done."]],
+    ["src/cli/comments.ts", ["comment", "resolve", "1"]],
+    ["src/cli/comments.ts", ["comment", "reopen", "1"]],
+    ["src/cli/comments.ts", ["comment", "delete", "1"]],
+    ["src/cli/comments.ts", ["ticket", "comment", "add", "1", "--body", "Looks good."]],
+    ["src/cli/comments.ts", ["ticket", "comment", "list", "1"]],
+    ["src/cli/comments.ts", ["ticket", "comment", "delete", "1"]],
+    ["src/cli/settings.ts", ["settings", "list"]],
+    ["src/cli/open.ts", ["ticket", "open", "1"]],
+    ["src/cli/syntax.ts", ["syntax"]],
+  ])("%s: hacopa %p", async (handler, line) => {
     const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
-    const handler = line[0] === "page" ? "src/cli/pages.ts" : "src/cli/folders.ts";
     expect(modules).toContain(join(REPO, handler));
-    expect(parserModules(modules)).toEqual([]);
-    expect(highlightingModules(modules)).toEqual([]);
-  });
-
-  // In order, each against the state the one before it left.
-  test.each<string[]>([
-    ["milestone", "create", "Alpha", "--date", "2027-01-01"],
-    ["milestone", "create", "Beta"],
-    ["milestone", "list"],
-    ["milestone", "show", "Alpha"],
-    ["milestone", "rename", "Alpha", "Launch"],
-    ["milestone", "date", "Launch", ""],
-    ["milestone", "move", "Beta", "--before", "Launch"],
-    ["ticket", "create", "--title", "Ship", "--milestone", "Launch"],
-    ["ticket", "update", "1", "--milestone", "Beta"],
-    ["ticket", "list", "--milestone", "Beta"],
-    ["ticket", "show", "1"],
-    ["milestone", "delete", "Beta"],
-  ])("hacopa %s %s", async (...line: string[]) => {
-    const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
-    const handler = line[0] === "milestone" ? "src/cli/milestones.ts" : "src/cli/tickets.ts";
-    expect(modules).toContain(join(REPO, handler));
-    expect(parserModules(modules)).toEqual([]);
-    expect(highlightingModules(modules)).toEqual([]);
-  });
-
-  // In order, each against the state the one before it left.
-  test.each<string[]>([
-    ["plan", "create", "Ship", "--include-milestone", "Launch", "--include", "1,2"],
-    ["plan", "list"],
-    ["plan", "show", "Ship"],
-    ["plan", "update", "Ship", "--lanes", "assignee", "--include", "1", "--exclude", "2"],
-    ["plan", "trace", "Ship", "1"],
-    ["plan", "rename", "Ship", "Release"],
-    ["plan", "delete", "Release"],
-  ])("hacopa %s %s", async (...line: string[]) => {
-    const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
-    expect(modules).toContain(join(REPO, "src/cli/plans.ts"));
-    expect(parserModules(modules)).toEqual([]);
-    expect(highlightingModules(modules)).toEqual([]);
-  });
-
-  test("hacopa syntax", async () => {
-    const modules = await loadedModules([MAIN, "syntax"]);
-    expect(modules).toContain(join(REPO, "src/cli/syntax.ts"));
     expect(parserModules(modules)).toEqual([]);
     expect(highlightingModules(modules)).toEqual([]);
   });
@@ -139,71 +114,25 @@ describe("the CLI does not load the markdown parser", () => {
     expect(highlightingModules(modules)).toEqual([]);
   });
 
-  test("comment commands: only comment create (and page update with threads) loads the parser", async () => {
-    await loadedModules([
-      MAIN,
-      "page",
-      "create",
-      "Commented",
-      "--body",
-      "# Guide\n\nCheck the config.\n",
-      "--project",
-      fixture.name,
-    ]);
-
+  test("comment create, and page update on a page with threads, load the parser", async () => {
     const created = await loadedModules([
-      MAIN,
-      "comment",
-      "create",
-      "Commented",
-      "--quote",
-      "Check the config.",
-      "--body",
-      "Clarify this.",
-      "--project",
-      fixture.name,
+      ...[MAIN, "comment", "create", "Commented", "--quote", "Check the config."],
+      ...["--body", "Clarify this.", "--project", fixture.name],
     ]);
     expect(created).toContain(join(REPO, "src/cli/comments.ts"));
-    expect(parserModules(created)).toContain(join(PARSER, "segments.ts"));
     expect(parserModules(created)).toContain(join(PARSER, "anchors.ts"));
     expect(highlightingModules(created)).toEqual([]);
 
-    const updatedWithThread = await loadedModules([
-      MAIN,
-      "page",
-      "update",
-      "Commented",
-      "--body",
-      "# Guide\n\nPlease check the config.\n",
-      "--project",
-      fixture.name,
+    const updated = await loadedModules([
+      ...[MAIN, "page", "update", "Commented", "--body", "# Guide\n\nPlease check the config.\n"],
+      ...["--project", fixture.name],
     ]);
-    expect(updatedWithThread).toContain(join(REPO, "src/cli/pages.ts"));
-    expect(parserModules(updatedWithThread)).toContain(join(PARSER, "segments.ts"));
-    expect(parserModules(updatedWithThread)).toContain(join(PARSER, "anchors.ts"));
-    expect(highlightingModules(updatedWithThread)).toEqual([]);
-
-    for (const line of [
-      ["comment", "list"],
-      ["comment", "list", "--page", "Commented"],
-      ["comment", "show", "1"],
-      ["comment", "reply", "1", "--body", "Done."],
-      ["comment", "resolve", "1"],
-      ["comment", "reopen", "1"],
-      ["comment", "delete", "1"],
-      ["ticket", "comment", "add", "1", "--body", "Looks good."],
-      ["ticket", "comment", "list", "1"],
-      ["ticket", "comment", "delete", "1"],
-    ]) {
-      const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
-      expect(modules).toContain(join(REPO, "src/cli/comments.ts"));
-      expect(parserModules(modules)).toEqual([]);
-      expect(highlightingModules(modules)).toEqual([]);
-    }
+    expect(updated).toContain(join(REPO, "src/cli/pages.ts"));
+    expect(parserModules(updated)).toContain(join(PARSER, "anchors.ts"));
+    expect(highlightingModules(updated)).toEqual([]);
   });
 });
 
-// Each command above loads neither OpenTUI nor the syntax tokenizers.
 describe("the TUI's syntax tokenizers", () => {
   test("the recorder sees syntax-highlight.ts in a process that loads the reader model", async () => {
     const modules = await loadedModules([join(REPO, "src/tui/widgets/markdown/reader-model.ts")]);

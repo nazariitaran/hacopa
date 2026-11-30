@@ -1,14 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import {
-  type ErrorRow,
-  expectErrorRow,
-  newerSchemaProject,
-  newProject,
-  noProject,
-  ok,
-  type Place,
-  run,
-} from "./project-calls.ts";
+import { type ErrorRow, expectErrorRow, newProject, ok, type Place, run } from "./project-calls.ts";
 
 async function filled(): Promise<Place> {
   const place = await newProject();
@@ -55,9 +46,7 @@ describe("the open commands without a terminal", () => {
   });
 });
 
-type Row = ErrorRow<"none" | "newer-schema">;
-
-const ERROR_ROWS: readonly Row[] = [
+const ERROR_ROWS: readonly ErrorRow[] = [
   { name: "ticket: no such ticket", argv: () => ["ticket", "open", "9"], code: "not-found" },
   {
     name: "ticket: a malformed id",
@@ -65,7 +54,6 @@ const ERROR_ROWS: readonly Row[] = [
     code: "usage",
     argument: "id",
   },
-  { name: "ticket: no id", argv: () => ["ticket", "open"], code: "usage" },
   { name: "page: no such page", argv: () => ["page", "open", "Nope"], code: "not-found" },
   { name: "plan: no such plan", argv: () => ["plan", "open", "Nope"], code: "not-found" },
   {
@@ -73,29 +61,15 @@ const ERROR_ROWS: readonly Row[] = [
     argv: () => ["milestone", "open", "Nope"],
     code: "not-found",
   },
-  {
-    name: "no project",
-    argv: () => ["ticket", "open", "1"],
-    code: "no-project",
-    place: "none",
-  },
-  {
-    name: "database stamped by a newer hacopa",
-    argv: () => ["page", "open", "Install Guide"],
-    code: "schema-version",
-    place: "newer-schema",
-  },
 ];
 
 describe("every error path", () => {
   let project: Place;
-  let places: Record<NonNullable<Row["place"]>, Place>;
   beforeAll(async () => {
     project = await filled();
-    places = { none: noProject(project), "newer-schema": await newerSchemaProject() };
   });
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
-    await expectErrorRow(row, row.place === undefined ? project : places[row.place]);
+    await expectErrorRow(row, project);
   });
 });

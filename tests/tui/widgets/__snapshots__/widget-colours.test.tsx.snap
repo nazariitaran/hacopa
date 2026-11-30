@@ -1,0 +1,184 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`each widget part draws in its own token, focused and not 1`] = `
+"button
+  [ Go ]
+    text on surface: "[ Go ]"
+    on surface: 6 blank
+button, focused
+  [ Go ]
+    text on selection bold: "[ Go ]"
+    on selection: 6 blank
+checkbox
+  ▣ Tick
+    accent on background: "▣"
+    text on background: "Tick"
+checkbox, focused
+  ▣ Tick
+    text on selection: "▣ Tick"
+    on selection: 6 blank
+tabs
+   One  Two
+    text on surface: " One"
+    mutedText on background: " Two"
+  body
+    text on background: "body"
+tabs, focused
+   One  Two
+    text on selection: " One"
+    mutedText on background: " Two"
+  body
+    text on background: "body"
+select
+  Alpha       ▾
+    text on surface: "Alpha"
+    accent on surface: " ▾"
+select, focused
+  Alpha       ▾
+    text on selection: "Alpha       ▾"
+  › Alpha
+    focus on selection: "›"
+    text on selection: "Alpha"
+    on surface: 1 blank
+    Beta
+    on surface: 2 blank
+    text on surface: "Beta"
+    on surface: 1 blank
+picker
+  ada        ▸
+    text on surface: "ada"
+    accent on surface: " ▸"
+picker, focused
+  ada        ▸
+    text on selection: "ada        ▸"
+list
+  ┌─List─────┐
+    border on background: "┌─"
+    accent on background: "List"
+    border on background: "─────┐"
+  │  one     │
+    border on background: "│"
+    text on background: "one"
+    border on background: "│"
+  │› two     │
+    border on background: "│"
+    mutedText on surface: "›"
+    text on surface: "two"
+    border on background: "│"
+  └──────────┘
+    border on background: "└──────────┘"
+list, focused
+  ┌─List─────┐
+    focus on background: "┌─List─────┐"
+  │  one     │
+    focus on background: "│"
+    text on background: "one"
+    focus on background: "│"
+  │› two     │
+    focus on background: "│"
+    focus on selection: "›"
+    text on selection: "two"
+    focus on background: "│"
+  └──────────┘
+    focus on background: "└──────────┘"
+tree
+    ▾ open
+    mutedText on background: "  ▾"
+    text on background: "open"
+  ›     leaf
+    mutedText on surface: "›"
+    on surface: 4 blank
+    text on surface: "leaf"
+    ▸ shut
+    mutedText on background: "  ▸"
+    text on background: "shut"
+tree, focused
+    ▾ open
+    mutedText on background: "▾"
+    text on background: "open"
+  ›     leaf
+    focus on selection: "›"
+    on selection: 4 blank
+    text on selection: "leaf"
+    ▸ shut
+    mutedText on background: "▸"
+    text on background: "shut"
+table
+     Id ↑ State
+    accent on background bold: " Id"
+    accent on background: " ↑"
+    mutedText on background bold: "State"
+  ›     1 done
+    mutedText on surface: "›"
+    text on surface: "    1"
+    on surface: 1 blank
+    text on surface: "done"
+        2 late
+    text on background: "    2"
+    error on background: "late"
+table, focused
+     Id ↑ State
+    accent on background bold: " Id"
+    accent on background: " ↑"
+    mutedText on background bold: "State"
+  ›     1 done
+    focus on selection: "›"
+    text on selection: "    1"
+    on selection: 1 blank
+    text on selection: "done"
+        2 late
+    text on background: "    2"
+    error on background: "late"
+form
+  Title
+    mutedText on background: "Title"
+  │Ship
+    fieldBorder on surface: "│"
+    text on surface: "Ship"
+    on surface: 15 blank
+  Needed
+    error on background: "Needed"
+  □ Urgent
+    accent on background: "□"
+    text on background: "Urgent"
+form, focused
+  Title
+    focus on background: "Title"
+  ┃Ship
+    focus on selection: "┃"
+    text on selection: "Ship"
+    on selection: 15 blank
+  Needed
+    error on background: "Needed"
+  □ Urgent
+    accent on background: "□"
+    text on background: "Urgent"
+dialog
+  ┌─Sure?────────────┐
+    border on surface: "┌─"
+    accent on surface: "Sure?"
+    border on surface: "────────────┐"
+  │   [ Yes ] [ No ] │
+    border on surface: "│"
+    on surface: 3 blank
+    text on surface: "[ Yes ]"
+    on surface: 1 blank
+    text on surface: "[ No ]"
+    on surface: 1 blank
+    border on surface: "│"
+  └──────────────────┘
+    border on surface: "└──────────────────┘"
+dialog, focused
+  ┌─Sure?────────────┐
+    focus on surface: "┌─Sure?────────────┐"
+  │   [ Yes ] [ No ] │
+    focus on surface: "│"
+    on surface: 3 blank
+    text on selection bold: "[ Yes ]"
+    on surface: 1 blank
+    text on surface: "[ No ]"
+    on surface: 1 blank
+    focus on surface: "│"
+  └──────────────────┘
+    focus on surface: "└──────────────────┘""
+`;

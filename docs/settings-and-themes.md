@@ -60,9 +60,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   markdown's headings and links. A theme from a published palette takes them from its syntax colours
   where it has them (Primer's `prettylights-syntax-*`), else from the palette's usual editor roles.
   The built-in tokenizers in `src/core/syntax-highlight.ts` emit `syntax*` tokens directly.
-- The widget gallery's frame in every theme is snapshotted (`gallery-themes.test.tsx`); a change to
-  the gallery or a theme changes it, and `bun test --update-snapshots` writes the new one, which a
-  person reviews.
+- `tests/tui/widgets/widget-colours.test.tsx` draws each widget, focused and not, in a theme whose
+  every token is a colour of its own, and snapshots which token each part draws in; a change to a
+  widget's colours changes it, and `bun test --update-snapshots` writes the new one, which a person
+  reviews. A theme's own colours change no snapshot.
 - `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF.

@@ -249,7 +249,6 @@ describe("a command that needs a project", () => {
     expect(result.exitCode).toBe(1);
     const error = errorOf(result);
     expect(error.code).toBe("not-found");
-    expect(error.message).toContain("alpha, beta");
     expect(error.details).toEqual({ name: "gamma", projects: ["alpha", "beta"] });
   });
 

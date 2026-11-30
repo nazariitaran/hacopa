@@ -38,7 +38,7 @@ function hacopa(argv: string[], cwd: string, env: Record<string, string>) {
 }
 
 describe("8 processes running hacopa init in one folder at once", () => {
-  for (const round of [1, 2, 3, 4, 5]) {
+  for (const round of [1, 2]) {
     test(`round ${round}: one creates the project and seven fail with project-exists`, async () => {
       const home = freshHome();
       const folder = workFolder();

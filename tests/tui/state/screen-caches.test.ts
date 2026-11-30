@@ -1,22 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { matchQuote } from "../../../src/core/markdown/anchors.ts";
-import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { addTicketComment, createPageThread } from "../../../src/service/comments.ts";
-import { createPage, getPage } from "../../../src/service/pages.ts";
+import { createFolder } from "../../../src/service/folders.ts";
+import { createPage, deletePage, getPage } from "../../../src/service/pages.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
-import { closeHandles, loadedApp } from "./helpers.ts";
+import { anchorFor, closeHandles, loadedApp } from "./helpers.ts";
 
 afterEach(closeHandles);
 
 async function until(check: () => boolean): Promise<void> {
   for (let tries = 0; tries < 400 && !check(); tries++) await Bun.sleep(5);
   expect(check()).toBe(true);
-}
-
-function anchorFor(body: string, quote: string) {
-  const match = matchQuote(segmentsOf(parsePage(body)), quote);
-  if (match.kind !== "matched") throw new Error(`quote not found: ${quote}`);
-  return match.occurrence.anchor;
 }
 
 /**
@@ -155,5 +148,69 @@ describe("ticks across a refresh", () => {
       'page "Tasks" changed elsewhere and was read again; nothing was ticked',
     );
     expect((await getPage(handle, tasks)).body).toBe("- [x] First\n- [ ] Second");
+  });
+});
+
+/** Top at the top level, Setup in Guides, Inner in Guides/Deep, and an empty Archive folder. */
+async function guides() {
+  const loaded = await loadedApp(0, async (handle) => {
+    for (const path of ["Guides/Deep", "Archive"]) await createFolder(handle, path);
+    await createPage(handle, { name: "Top", body: "The top page" });
+    await createPage(handle, { name: "Setup", folder: "Guides", body: "How to set up" });
+    await createPage(handle, { name: "Inner", folder: "Guides/Deep", body: "Deep inside" });
+  });
+  const named = (name: string) => {
+    const found = loaded.app.getState().project?.pages.find((page) => page.name === name);
+    if (found === undefined) throw new Error(`no page is named ${name}`);
+    return found;
+  };
+  const bodyIds = () => [...(loaded.app.getState().project?.bodies.keys() ?? [])];
+  loaded.app.actions.showPage("docs");
+  return { ...loaded, named, bodyIds };
+}
+
+describe("the bodies of the Docs page", () => {
+  test("a rename or a move of the shown page leaves its body with the page's new etag", async () => {
+    const { app, handle, named } = await guides();
+    const inner = named("Inner");
+    expect(app.getState().docsPage.selected).toEqual({ kind: "page", id: inner.id });
+    const bodyEtag = () => app.getState().project?.bodies.get(inner.id)?.etag;
+    await until(() => bodyEtag() !== undefined);
+    expect(bodyEtag()).toBe((await getPage(handle, inner.id)).etag);
+    await app.actions.renamePage(inner.id, "Core");
+    expect(bodyEtag()).not.toBe(inner.etag);
+    expect(bodyEtag()).toBe((await getPage(handle, inner.id)).etag);
+    await app.actions.movePage(inner.id, null);
+    expect(bodyEtag()).toBe((await getPage(handle, inner.id)).etag);
+    expect(app.getState().project?.bodies.get(inner.id)?.body).toBe("Deep inside");
+  });
+
+  test("a write keeps only the bodies of the pages on show that still exist", async () => {
+    const { app, named, bodyIds } = await guides();
+    const inner = named("Inner");
+    app.actions.pushDoc(inner.id);
+    await until(() => bodyIds().length === 1);
+    app.actions.popScreen();
+    expect(bodyIds()).toEqual([inner.id]);
+    await app.actions.createPage("Fresh", null);
+    const fresh = named("Fresh");
+    expect(bodyIds()).toEqual([fresh.id]);
+    await app.actions.deletePage(fresh.id);
+    expect(app.getState().docsPage.selected).toEqual({ kind: "page", id: named("Top").id });
+    await until(() => bodyIds().length > 0);
+    expect(bodyIds()).toEqual([named("Top").id]);
+  });
+
+  test("a page left before its body is read is neither read nor kept", async () => {
+    const { app, handle, named, bodyIds, logText } = await guides();
+    const gone = named("Setup");
+    const guidesFolder = app.getState().project?.folders.find((each) => each.path === "Guides");
+    await deletePage(handle, gone.id);
+    app.actions.selectDoc({ kind: "page", id: gone.id });
+    app.actions.selectDoc({ kind: "folder", id: guidesFolder?.id ?? -1 });
+    expect(await app.actions.refresh()).toBe(true);
+    expect(app.getState().notice).toBeNull();
+    expect(bodyIds()).toEqual([]);
+    expect(logText()).not.toContain("tui.error");
   });
 });

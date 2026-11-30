@@ -92,28 +92,4 @@ describe("the plan service", () => {
       expect((await deleteTicket(project, 1)).changedPlanIds).toEqual([1]);
     });
   });
-
-  test("the records are plain JSON in the order the CLI prints", async () => {
-    await withProject(async (project) => {
-      const created = await createPlan(project, { name: "P" });
-      expect(JSON.parse(JSON.stringify(created))).toEqual(created);
-      expect(Object.keys(created)).toEqual([
-        "id",
-        "name",
-        "description",
-        "lanes",
-        "include",
-        "exclude",
-        "tickets",
-        "complete",
-        "etag",
-      ]);
-      expect(Object.keys(created.include)).toEqual(["tickets", "milestones"]);
-      const renamed = await renamePlan(project, "P", "Q");
-      expect(Object.keys(renamed)).toEqual(["plan", "previousName"]);
-      const deletion = await deletePlan(project, "Q");
-      expect(Object.keys(deletion)).toEqual(["deleted"]);
-      expect(JSON.parse(JSON.stringify(deletion))).toEqual(deletion);
-    });
-  });
 });

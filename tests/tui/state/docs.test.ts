@@ -87,9 +87,9 @@ describe("the Docs page's selection", () => {
     expect(docsPageAfter(SAMPLE, data([], []), state({ kind: "page", id: 3 })).selected).toBeNull();
   });
 
-  test("an unchanged page keeps its state object", () => {
+  test("a refresh that changes nothing leaves the page's state as it was", () => {
     const page = state({ kind: "page", id: 2 });
-    expect(docsPageAfter(SAMPLE, SAMPLE, page)).toBe(page);
+    expect(docsPageAfter(SAMPLE, SAMPLE, page)).toEqual(page);
   });
 
   test("revealing opens every closed folder above a row; a new row goes in the selected folder", () => {

@@ -9,7 +9,7 @@ import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import { RESTART_NOTICE } from "../../../src/tui/state/app-state.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, type LoadedApp, topKind } from "../state/helpers.ts";
 import {
   cellColours,
   columnOf,
@@ -23,10 +23,6 @@ import { cliJson, mountTickets, ticketsProject, until } from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
-
-function topKind(loaded: LoadedApp): string | undefined {
-  return loaded.app.getState().screens.at(-1)?.kind;
-}
 
 function topTicket(loaded: LoadedApp): number | undefined {
   return loaded.app.getState().screens.at(-1)?.ticketId;
@@ -64,6 +60,16 @@ async function openDetail(loaded: LoadedApp, id: number, height = 36) {
   return { ...mounted, frame, pressTab, typeText };
 }
 
+/** How many comments of ticket `id` the state holds. */
+function commentCount(loaded: LoadedApp, id: number): number {
+  return loaded.app.getState().project?.ticketComments.get(id)?.length ?? 0;
+}
+
+/** `hacopa ticket comment list <id> --json`. */
+async function cliComments(loaded: LoadedApp, id: number): Promise<TicketComment[]> {
+  return (await cliJson(loaded, ["ticket", "comment", "list", String(id)])) as TicketComment[];
+}
+
 /** Runs a ticket comment CLI command in-process against `loaded`'s data folder. */
 async function cliComment(loaded: LoadedApp, args: readonly string[], stdin?: string) {
   return runCli(["ticket", "comment", ...args, "--project", loaded.fixture.name, "--json"], {
@@ -73,351 +79,440 @@ async function cliComment(loaded: LoadedApp, args: readonly string[], stdin?: st
   });
 }
 
-describe("ticket comments in Ticket Detail", () => {
-  test("a ticket with no comments has no Comments section", async () => {
+describe("the Comments section", () => {
+  test("a ticket with no comments has none", async () => {
     const loaded = await ticketsProject([{ title: "Fresh ticket" }]);
     const { frame } = await openDetail(loaded, 1);
     expect(frame).not.toContain("Comments");
   });
 
-  test("renders chronological markdown comments with author, Anonymous fallback, local time, and escape sanitization", async () => {
+  /** Ticket 1 with three comments: Ada's in markdown, one with no author and escapes, then Bob's. */
+  async function threeComments() {
     const loaded = await ticketsProject([{ title: "Review PR", description: "Body" }]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    const first = await addTicketComment(
-      handle,
-      1,
-      ["# Notes", "", "**Bold** and `code`", "", "- item one", "- item two"].join("\n"),
-      "Ada",
-    );
+    const markdown = ["# Notes", "", "**Bold** and `code`", "", "- item one", "- item two"];
+    const first = await addTicketComment(loaded.handle, 1, markdown.join("\n"), "Ada");
     const second = await addTicketComment(
-      handle,
+      loaded.handle,
       1,
       "\x1b[31mred\x1b[0m and \x1b]52;c;aGk=\x07safe",
       null,
     );
-    const third = await addTicketComment(handle, 1, "Clean body", "Bob");
+    const third = await addTicketComment(loaded.handle, 1, "Clean body", "Bob");
+    const detail = await openDetail(loaded, 1, 44);
+    return { ...detail, loaded, comments: [first, second, third] };
+  }
 
-    const { frame, setup } = await openDetail(loaded, 1, 44);
-    expect(lineWith(frame, "Comments (3)")).toBeDefined();
-    expect(frame).toContain("Ada");
-    expect(frame).toContain(localDateTime(first.created));
+  test("lists the comments oldest first, each with its author and local time", async () => {
+    const { frame, setup, loaded, comments } = await threeComments();
+    lineWith(frame, "Comments (3)");
+    for (const comment of comments) expect(frame).toContain(localDateTime(comment.created));
+    expect(rowOf(frame, "Ada")).toBeLessThan(rowOf(frame, "Anonymous"));
+    expect(rowOf(frame, "Anonymous")).toBeLessThan(rowOf(frame, "Bob"));
+    expect(strayColours(setup.captureSpans(), loaded.app.getState().theme)).toEqual([]);
+  });
+
+  test("a comment with no author shows as Anonymous", async () => {
+    const { frame } = await threeComments();
+    expect(lineWith(frame, "Anonymous")).not.toContain("null");
+  });
+
+  test("renders a comment's markdown", async () => {
+    const { frame } = await threeComments();
     expect(frame).toContain("Notes");
     expect(frame).toContain("Bold and code");
     expect(frame).not.toContain("**Bold**");
     expect(frame).toContain("item one");
     expect(frame).toContain("item two");
+  });
 
-    expect(frame).toContain("Anonymous");
-    expect(frame).toContain(localDateTime(second.created));
+  test("strips terminal escapes from a comment", async () => {
+    const { frame } = await threeComments();
     expect(frame).toContain("red and safe");
     expect(frame).not.toContain("[31m");
     expect(frame).not.toContain("52;c");
     expect(frame).not.toContain("\x1b");
-
-    expect(frame).toContain("Bob");
-    expect(frame).toContain(localDateTime(third.created));
-    expect(rowOf(frame, "Ada")).toBeLessThan(rowOf(frame, "Anonymous"));
-    expect(rowOf(frame, "Anonymous")).toBeLessThan(rowOf(frame, "Bob"));
-
-    const theme = loaded.app.getState().theme;
-    expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
   });
 
-  test("tab and shift+tab cycle cleanly across Description, Depends on, and Comments, and arrows / j / k move focus", async () => {
+  test("shows a block it does not know as its text", async () => {
+    const loaded = await ticketsProject([{ title: "Graph" }]);
+    await addTicketComment(loaded.handle, 1, "::graph", "Ada");
+    const { frame } = await openDetail(loaded, 1);
+    expect(frame).toContain("::graph");
+  });
+});
+
+describe("focus in the detail", () => {
+  /** Ticket 2, depending on 1, with two comments: Ada's, then Ben's. */
+  async function twoComments() {
     const loaded = await ticketsProject([
       { title: "Base" },
       { title: "Main", description: "Description text", dependsOn: [1] },
     ]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    await addTicketComment(handle, 2, "First comment", "Ada");
-    await addTicketComment(handle, 2, "Second comment", "Ben");
-
-    const { setup, pressTab, arrow, press } = await openDetail(loaded, 2, 40);
+    await addTicketComment(loaded.handle, 2, "First comment", "Ada");
+    await addTicketComment(loaded.handle, 2, "Second comment", "Ben");
+    const detail = await openDetail(loaded, 2, 40);
     const selection = loaded.app.getState().theme.colours.selection;
+    const selected = (text: string) => cellOf(detail.setup, text)?.bg === selection;
+    return { ...detail, selected };
+  }
 
-    // Description -> Depends on
+  test("tab goes from the description to Depends on, to the newest comment, and back", async () => {
+    const { pressTab, selected } = await twoComments();
     await pressTab();
-    expect(cellOf(setup, "#1 Base")?.bg).toBe(selection);
-    expect(cellOf(setup, "Ada")?.bg).not.toBe(selection);
-
-    // Depends on -> Comments, which opens on the newest
+    expect(selected("#1 Base")).toBe(true);
+    expect(selected("Ada")).toBe(false);
     await pressTab();
-    expect(cellOf(setup, "#1 Base")?.bg).not.toBe(selection);
-    expect(cellOf(setup, "Ben")?.bg).toBe(selection);
-
-    // Navigate comments with down/up and j/k
-    await arrow("up");
-    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
-    expect(cellOf(setup, "Ben")?.bg).not.toBe(selection);
-    await arrow("down");
-    expect(cellOf(setup, "Ben")?.bg).toBe(selection);
-    await press("k");
-    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
-    await press("j");
-    expect(cellOf(setup, "Ben")?.bg).toBe(selection);
-    await press("k");
-
-    // Comments -> Description
+    expect(selected("#1 Base")).toBe(false);
+    expect(selected("Ben")).toBe(true);
     await pressTab();
-    expect(cellOf(setup, "Ada")?.bg).not.toBe(selection);
-
-    // shift+tab: Description -> Comments -> Depends on -> Description
-    await pressTab(true);
-    expect(cellOf(setup, "Ada")?.bg).toBe(selection);
-    await pressTab(true);
-    expect(cellOf(setup, "#1 Base")?.bg).toBe(selection);
-    await pressTab(true);
-    expect(cellOf(setup, "#1 Base")?.bg).not.toBe(selection);
+    expect(selected("Ben")).toBe(false);
+    expect(selected("#1 Base")).toBe(false);
   });
 
-  test("c opens inline composer, letters type into body, empty body is refused, ctrl+s posts with user name, esc cancels without popping", async () => {
+  test("shift+tab goes the other way: Comments, then Depends on, then the description", async () => {
+    const { pressTab, selected } = await twoComments();
+    await pressTab(true);
+    expect(selected("Ben")).toBe(true);
+    await pressTab(true);
+    expect(selected("#1 Base")).toBe(true);
+    expect(selected("Ben")).toBe(false);
+    await pressTab(true);
+    expect(selected("#1 Base")).toBe(false);
+  });
+
+  test("up and down, and k and j, move between the comments", async () => {
+    const { pressTab, arrow, press, selected } = await twoComments();
+    await pressTab();
+    await pressTab();
+    await arrow("up");
+    expect(selected("Ada")).toBe(true);
+    expect(selected("Ben")).toBe(false);
+    await arrow("down");
+    expect(selected("Ben")).toBe(true);
+    await press("k");
+    expect(selected("Ada")).toBe(true);
+    await press("j");
+    expect(selected("Ben")).toBe(true);
+  });
+});
+
+describe("the composer", () => {
+  test("c opens it, and esc closes it without leaving the detail", async () => {
     const loaded = await ticketsProject([{ title: "Feature" }]);
-    setUserSetting(loaded.fixture.env, "name", "Linus");
-    expect(await loaded.app.actions.refresh()).toBe(true);
-
-    const { setup, press, pressEscape, typeText } = await openDetail(loaded, 1, 40);
-
-    // Open composer with c
-    let frame = await press("c");
-    expect(frame).toContain("New comment");
-
-    // Empty submit is refused with a notice
-    frame = await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
-    expect(loaded.app.getState().notice).toContain("cannot be empty");
-    expect(loaded.app.getState().noticeKind).toBe("error");
-    expect(frame).toContain("New comment");
-
-    // Cancel with escape does NOT pop Ticket Detail
-    frame = await pressEscape();
+    const { press, pressEscape } = await openDetail(loaded, 1, 40);
+    expect(await press("c")).toContain("New comment");
+    const frame = await pressEscape();
     expect(topTicket(loaded)).toBe(1);
     expect(frame).not.toContain("New comment");
     expect(frame).not.toContain("Comments (");
+  });
 
-    // Re-open, type letters including command keys (c, q, e, s, j, k), and submit with ctrl+s
+  test("an empty comment is refused with a notice, and the composer stays open", async () => {
+    const loaded = await ticketsProject([{ title: "Feature" }]);
+    const { press } = await openDetail(loaded, 1, 40);
+    await press("c");
+    const frame = await press("s", { ctrl: true });
+    expect(loaded.app.getState().notice).toContain("cannot be empty");
+    expect(loaded.app.getState().noticeKind).toBe("error");
+    expect(frame).toContain("New comment");
+    expect(await cliComments(loaded, 1)).toEqual([]);
+  });
+
+  test("ctrl+s posts what was typed, command keys included, under the user's name, and focuses it", async () => {
+    const loaded = await ticketsProject([{ title: "Feature" }]);
+    setUserSetting(loaded.fixture.env, "name", "Linus");
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    const { setup, press, typeText } = await openDetail(loaded, 1, 40);
     await press("c");
     await typeText("check qesjk ok");
     await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
-    frame = await until(
-      setup,
-      () => (loaded.app.getState().project?.ticketComments.get(1)?.length ?? 0) === 1,
-    );
+    const frame = await until(setup, () => commentCount(loaded, 1) === 1);
     expect(frame).not.toContain("New comment");
-    expect(lineWith(frame, "Comments (1)")).toBeDefined();
+    lineWith(frame, "Comments (1)");
     expect(frame).toContain("Linus");
     expect(frame).toContain("check qesjk ok");
-
-    // Focus moved to the newly created comment
-    const selection = loaded.app.getState().theme.colours.selection;
-    expect(cellOf(setup, "Linus")?.bg).toBe(selection);
-
-    // CLI agrees
-    const fromCli = (await cliJson(loaded, ["ticket", "comment", "list", "1"])) as TicketComment[];
-    expect(fromCli).toHaveLength(1);
-    expect(fromCli[0]?.author).toBe("Linus");
-    expect(fromCli[0]?.body).toBe("check qesjk ok");
+    expect(cellOf(setup, "Linus")?.bg).toBe(loaded.app.getState().theme.colours.selection);
+    expect(await cliComments(loaded, 1)).toMatchObject([
+      { author: "Linus", body: "check qesjk ok" },
+    ]);
   });
 
-  test("delete and backspace on a focused comment ask confirmation; cancel keeps it and confirm deletes it", async () => {
+  test("ctrl+s pressed twice at once posts one comment", async () => {
+    const loaded = await ticketsProject([{ title: "No dupes" }]);
+    const { setup, press, typeText } = await openDetail(loaded, 1, 36);
+    await press("c");
+    await typeText("Once only");
+    await step(setup, () => {
+      setup.mockInput.pressKey("s", { ctrl: true });
+      setup.mockInput.pressKey("s", { ctrl: true });
+    });
+    const frame = await until(setup, () => commentCount(loaded, 1) === 1);
+    expect(frame).toContain("Once only");
+    expect(commentCount(loaded, 1)).toBe(1);
+    expect(await cliComments(loaded, 1)).toHaveLength(1);
+  });
+});
+
+describe("deleting a comment", () => {
+  /** Ticket 1 with two comments, Ada's then Ben's, its detail open. */
+  async function twoNotes() {
     const loaded = await ticketsProject([{ title: "Bug" }]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    await addTicketComment(handle, 1, "First note", "Ada");
-    await addTicketComment(handle, 1, "Second note", "Ben");
+    await addTicketComment(loaded.handle, 1, "First note", "Ada");
+    await addTicketComment(loaded.handle, 1, "Second note", "Ben");
+    const detail = await openDetail(loaded, 1, 40);
+    /** Confirms the open delete dialog, then frames until `left` comments remain. */
+    const confirm = async (left: number) => {
+      expect(topKind(loaded)).toBe("dialog");
+      await focusConfirm(detail.setup);
+      await detail.enter();
+      return until(detail.setup, () => commentCount(loaded, 1) === left);
+    };
+    return { ...detail, loaded, confirm };
+  }
 
-    const { setup, pressTab, press, pressEscape, enter, arrow } = await openDetail(loaded, 1, 40);
-
-    // While Description is focused, delete asks to delete the ticket, not a comment
-    let frame = await press("DELETE");
-    expect(frame).toContain("Delete #1 ");
+  test("delete on the description asks to delete the ticket, not a comment", async () => {
+    const { press, pressEscape, loaded } = await twoNotes();
+    expect(await press("DELETE")).toContain("Delete #1 ");
     await pressEscape();
     expect(topTicket(loaded)).toBe(1);
+    expect(commentCount(loaded, 1)).toBe(2);
+  });
 
-    // Move focus to Comments
+  test("backspace on a comment asks first, and esc keeps it", async () => {
+    const { pressTab, press, pressEscape, loaded } = await twoNotes();
     await pressTab();
-
-    // Cancel comment deletion via escape
-    frame = await press("BACKSPACE");
+    const frame = await press("BACKSPACE");
     expect(topKind(loaded)).toBe("dialog");
     expect(frame).toContain("Delete comment");
     expect(frame).toContain("Delete this comment?");
     await pressEscape();
     expect(topTicket(loaded)).toBe(1);
-    expect(loaded.app.getState().project?.ticketComments.get(1)).toHaveLength(2);
-
-    // Confirm deletion of first comment
-    await arrow("up");
-    await press("DELETE");
-    expect(topKind(loaded)).toBe("dialog");
-    await focusConfirm(setup);
-    await enter();
-    frame = await until(
-      setup,
-      () => (loaded.app.getState().project?.ticketComments.get(1)?.length ?? 0) === 1,
-    );
-    expect(lineWith(frame, "Comments (1)")).toBeDefined();
-    expect(frame).not.toContain("First note");
-    expect(frame).toContain("Second note");
-
-    // Delete last remaining comment -> returns to empty state
-    await press("DELETE");
-    await focusConfirm(setup);
-    await enter();
-    frame = await until(
-      setup,
-      () => (loaded.app.getState().project?.ticketComments.get(1)?.length ?? 0) === 0,
-    );
-    expect(frame).not.toContain("Comments (");
-
-    // CLI agrees
-    const fromCli = (await cliJson(loaded, ["ticket", "comment", "list", "1"])) as TicketComment[];
-    expect(fromCli).toEqual([]);
+    expect(commentCount(loaded, 1)).toBe(2);
   });
 
-  test("ctrl+r refresh picks up comments added and deleted outside via CLI", async () => {
+  test("confirming deletes the comment under the cursor, and the CLI agrees", async () => {
+    const { pressTab, press, arrow, confirm, loaded } = await twoNotes();
+    await pressTab();
+    await arrow("up");
+    await press("DELETE");
+    const frame = await confirm(1);
+    lineWith(frame, "Comments (1)");
+    expect(frame).not.toContain("First note");
+    expect(frame).toContain("Second note");
+    expect((await cliComments(loaded, 1)).map((each) => each.body)).toEqual(["Second note"]);
+  });
+
+  test("deleting the last comment takes the Comments section away", async () => {
+    const { pressTab, press, confirm, loaded } = await twoNotes();
+    await pressTab();
+    await press("DELETE");
+    await confirm(1);
+    await press("DELETE");
+    const frame = await confirm(0);
+    expect(frame).not.toContain("Comments (");
+    expect(await cliComments(loaded, 1)).toEqual([]);
+  });
+
+  test("deleting the newest comment leaves the cursor on the one before it, even after a newer one arrives", async () => {
+    const loaded = await ticketsProject([{ title: "Bug" }]);
+    for (const body of ["First note", "Second note", "Third note"]) {
+      await addTicketComment(loaded.handle, 1, body, "Ada");
+    }
+    const { setup, pressTab, press, enter, refresh } = await openDetail(loaded, 1, 40);
+    const deleteFocused = async (left: number) => {
+      await press("DELETE");
+      expect(topKind(loaded)).toBe("dialog");
+      await focusConfirm(setup);
+      await enter();
+      return until(setup, () => commentCount(loaded, 1) === left);
+    };
+
+    await pressTab();
+    await deleteFocused(2);
+    const added = await cliComment(
+      loaded,
+      ["add", "1", "--body", "-", "--author", "Ben"],
+      "Fourth note",
+    );
+    expect(added.exitCode).toBe(0);
+    lineWith(await refresh(), "Comments (3)");
+
+    const frame = await deleteFocused(2);
+    expect(frame).toContain("First note");
+    expect(frame).not.toContain("Second note");
+    expect(frame).toContain("Fourth note");
+  });
+});
+
+describe("comments written elsewhere", () => {
+  test("ctrl+r shows a comment added through the CLI, and not before", async () => {
     const loaded = await ticketsProject([{ title: "Sync test" }]);
     const { frame: initial, refresh } = await openDetail(loaded, 1, 40);
     expect(initial).not.toContain("Comments (");
-
-    // Add comment outside via CLI
     const added = await cliComment(
       loaded,
       ["add", "1", "--body", "-", "--author", "CLIUser"],
       "From outside",
     );
     expect(added.exitCode).toBe(0);
-    const created = JSON.parse(added.stdout) as TicketComment;
-
-    // Not shown before refresh
     expect(loaded.app.getState().project?.ticketComments.get(1)).toEqual([]);
-
-    // Refresh picks it up
-    const afterAdd = await refresh();
-    expect(lineWith(afterAdd, "Comments (1)")).toBeDefined();
-    expect(afterAdd).toContain("CLIUser");
-    expect(afterAdd).toContain("From outside");
-
-    // Delete outside via CLI and refresh
-    const removed = await cliComment(loaded, ["delete", String(created.id)]);
-    expect(removed.exitCode).toBe(0);
-    const afterDelete = await refresh();
-    expect(afterDelete).not.toContain("Comments (");
-    expect(afterDelete).not.toContain("From outside");
+    const frame = await refresh();
+    lineWith(frame, "Comments (1)");
+    expect(frame).toContain("CLIUser");
+    expect(frame).toContain("From outside");
   });
 
-  test("respects read-only mode when database schema version is newer", async () => {
-    const loaded = await ticketsProject([{ title: "Read only" }]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    const existing = await addTicketComment(handle, 1, "Keep me", "Ada");
-    await openDetail(loaded, 1, 40);
+  test("ctrl+r drops a comment deleted through the CLI", async () => {
+    const loaded = await ticketsProject([{ title: "Sync test" }]);
+    const existing = await addTicketComment(loaded.handle, 1, "From outside", "CLIUser");
+    const { frame: initial, refresh } = await openDetail(loaded, 1, 40);
+    expect(initial).toContain("From outside");
+    const removed = await cliComment(loaded, ["delete", String(existing.id)]);
+    expect(removed.exitCode).toBe(0);
+    const frame = await refresh();
+    expect(frame).not.toContain("Comments (");
+    expect(frame).not.toContain("From outside");
+  });
+});
 
-    // Bump database user_version to simulate a newer hacopa
+describe("a database from a newer hacopa", () => {
+  /** Ticket 1 with one comment, its detail open, then the database stamped one version newer. */
+  async function newerDatabase() {
+    const loaded = await ticketsProject([{ title: "Read only" }]);
+    await addTicketComment(loaded.handle, 1, "Keep me", "Ada");
+    const detail = await openDetail(loaded, 1, 40);
     const db = new Database(projectDatabasePath(loaded.fixture.id, loaded.fixture.env));
     try {
       db.run(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     } finally {
       db.close();
     }
+    return { ...detail, loaded };
+  }
 
-    expect(await loaded.app.actions.addTicketComment(1, "Blocked")).toBeUndefined();
+  test("refuses a comment posted by key, and says to restart", async () => {
+    const { setup, press, typeText, loaded } = await newerDatabase();
+    await press("c");
+    await typeText("Blocked");
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    await until(setup, () => loaded.app.getState().notice === RESTART_NOTICE);
     expect(loaded.app.getState().readOnly).toBe(true);
-    expect(loaded.app.getState().notice).toBe(RESTART_NOTICE);
-    expect(await loaded.app.actions.deleteTicketComment(1, existing.id)).toBeUndefined();
-    expect(loaded.app.getState().project?.ticketComments.get(1)).toHaveLength(1);
+    expect(commentCount(loaded, 1)).toBe(1);
   });
 
-  test("scrolls by terminal row for overflowing comment lists and tall multi-line comments, and renders unknown one-line blocks", async () => {
+  test("refuses a comment deleted by key, and keeps it", async () => {
+    const { setup, pressTab, press, enter, loaded } = await newerDatabase();
+    await pressTab();
+    await press("DELETE");
+    expect(topKind(loaded)).toBe("dialog");
+    await focusConfirm(setup);
+    await enter();
+    const frame = await until(setup, () => loaded.app.getState().notice === RESTART_NOTICE);
+    expect(loaded.app.getState().readOnly).toBe(true);
+    expect(commentCount(loaded, 1)).toBe(1);
+    expect(frame).toContain("Keep me");
+  });
+});
+
+describe("scrolling", () => {
+  test("a comment taller than the section scrolls by row, by key and by the wheel", async () => {
     const loaded = await ticketsProject([{ title: "Long discussion", description: "Short" }]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
     for (let i = 1; i <= 8; i++) {
-      await addTicketComment(handle, 1, `Note number ${i}`, `User${i}`);
+      await addTicketComment(loaded.handle, 1, `Note number ${i}`, `User${i}`);
     }
-    const tallBody = [
-      "::graph",
-      ...Array.from({ length: 14 }, (_, i) => `- tall line ${String(i + 1).padStart(2, "0")}`),
-    ].join("\n");
-    await addTicketComment(handle, 1, tallBody, "TallAuthor");
+    const tallBody = Array.from(
+      { length: 14 },
+      (_, i) => `- tall line ${String(i + 1).padStart(2, "0")}`,
+    ).join("\n");
+    await addTicketComment(loaded.handle, 1, tallBody, "TallAuthor");
 
     const { frame, setup, pressTab, arrow, press } = await openDetail(loaded, 1, 28);
-    expect(lineWith(frame, "Comments (9)")).toBeDefined();
+    lineWith(frame, "Comments (9)");
     // It opens on the newest, whose header stays at the top since it is taller than the section.
     expect(frame).toContain("TallAuthor");
     expect(frame).not.toContain("User1");
 
-    // Focus Comments, go to the first and back to the last (tall) comment
     await pressTab();
     expect(await press("HOME")).toContain("User1");
     let scrolled = await press("END");
     expect(scrolled).toContain("TallAuthor");
-    expect(scrolled).toContain("::graph");
     expect(scrolled).toContain("tall line 01");
     expect(scrolled).not.toContain("tall line 14");
 
-    // Scroll down within the tall comment via arrow down and mouse wheel to reveal its bottom lines
     const commentRow = rowOf(scrolled, "TallAuthor");
-    for (let i = 0; i < 6; i++) {
-      scrolled = await arrow("down");
-    }
+    for (let i = 0; i < 6; i++) scrolled = await arrow("down");
     for (let i = 0; i < 10; i++) {
       scrolled = await step(setup, () => setup.mockMouse.scroll(10, commentRow, "down"));
     }
     expect(scrolled).toContain("tall line 14");
 
-    // Jump back to the top comment
     const back = await press("HOME");
     expect(back).toContain("User1");
     expect(back).not.toContain("tall line 14");
   });
+});
 
-  test("at 80x24 with the composer open, the description stays visible and scrollable", async () => {
+describe("the composer at 80 columns", () => {
+  /** Ticket 1 with a 30-line description, its detail at 80x24 with the composer open. */
+  async function compactComposer() {
     const body = Array.from(
       { length: 30 },
       (_, i) => `- desc line ${String(i + 1).padStart(2, "0")}`,
     ).join("\n");
     const loaded = await ticketsProject([{ title: "Compact", description: body }]);
     const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height: 24 });
-    const { setup, press, arrow } = mounted;
     await mounted.enter();
-    await until(setup, () => loaded.app.getState().project?.ticketComments.has(1) === true);
+    await until(mounted.setup, () => loaded.app.getState().project?.ticketComments.has(1) === true);
+    const opened = await mounted.press("c");
+    return { ...mounted, loaded, opened, descRow: rowOf(opened, "desc line 01") };
+  }
 
-    const opened = await press("c");
+  test("at 80x24 the description shows beside the open composer", async () => {
+    const { opened } = await compactComposer();
     expect(opened).toContain("New comment");
     expect(opened).toContain("┌─Description");
     expect(opened).toContain("desc line 01");
     expect(opened).toContain("desc line 02");
+  });
 
-    // Mouse wheel scrolls the description while the composer stays open.
-    const descRow = rowOf(opened, "desc line 01");
+  test("the wheel scrolls the description while the composer stays open", async () => {
+    const { setup, opened, descRow } = await compactComposer();
     let scrolled = opened;
     for (let i = 0; i < 3; i++) {
       scrolled = await step(setup, () => setup.mockMouse.scroll(10, descRow, "down"));
     }
     expect(scrolled).toContain("New comment");
     expect(scrolled).not.toContain("desc line 01");
+  });
 
-    // Clicking the description focuses it for keyboard scrolling without discarding the draft.
+  test("a click on the description focuses it for the keys and keeps the draft", async () => {
+    const { setup, arrow, descRow } = await compactComposer();
     await step(setup, () => setup.mockMouse.click(10, descRow));
     const afterKey = await arrow("down");
     expect(afterKey).toContain("New comment");
     expect(afterKey).toContain("desc line 05");
+  });
 
-    // Tab cycles back to the composer, and tab from inside the composer leaves it to Description.
+  test("tab goes from the description to the composer and from the composer back", async () => {
+    const { setup, arrow, descRow } = await compactComposer();
+    await step(setup, () => setup.mockMouse.click(10, descRow));
+    await arrow("down");
     await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.typeText("draft"));
     expect(setup.captureCharFrame()).toContain("draft");
     await step(setup, () => setup.mockInput.pressTab());
     expect(await arrow("down")).toContain("desc line 06");
-
-    // Escape while on Description with the composer open cancels the composer without popping detail.
-    const afterEsc = await mounted.pressEscape();
-    expect(topTicket(loaded)).toBe(1);
-    expect(afterEsc).not.toContain("New comment");
   });
 
-  test("at 80x24 and 80x27 with dependencies and existing comments, opening the composer keeps both description and composer visible", async () => {
+  test("esc on the description closes the composer and stays on the detail", async () => {
+    const { setup, pressEscape, loaded, descRow } = await compactComposer();
+    await step(setup, () => setup.mockMouse.click(10, descRow));
+    const frame = await pressEscape();
+    expect(topTicket(loaded)).toBe(1);
+    expect(frame).not.toContain("New comment");
+  });
+
+  test("with dependencies and a comment, at 80x24 and 80x27, the description and the composer both show", async () => {
     const body = Array.from({ length: 10 }, (_, i) => `- line ${i + 1}`).join("\n");
     const loaded = await ticketsProject([
       { title: "Dep 1" },
@@ -425,10 +520,7 @@ describe("ticket comments in Ticket Detail", () => {
       { title: "Dep 3" },
       { title: "Main", description: body, dependsOn: [1, 2, 3] },
     ]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    await addTicketComment(handle, 4, "Existing note", "Ada");
-
+    await addTicketComment(loaded.handle, 4, "Existing note", "Ada");
     for (const height of [24, 27]) {
       const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height });
       await step(mounted.setup, () => loaded.app.actions.selectTicket(4));
@@ -446,14 +538,12 @@ describe("ticket comments in Ticket Detail", () => {
     }
   });
 
-  test("on a short screen the composer, a comment and the description all show", async () => {
+  test("at 80x16 the composer, a comment and the description all show", async () => {
     const loaded = await ticketsProject([
       { title: "Dep" },
       { title: "Main", description: "Body line", dependsOn: [1] },
     ]);
-    const handle = loaded.app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing project handle");
-    await addTicketComment(handle, 2, "Existing note", "Ada");
+    await addTicketComment(loaded.handle, 2, "Existing note", "Ada");
     const mounted = await mountTickets(mount, loaded, { view: "table", width: 80, height: 16 });
     await step(mounted.setup, () => loaded.app.actions.selectTicket(2));
     await mounted.enter();
@@ -462,24 +552,5 @@ describe("ticket comments in Ticket Detail", () => {
     expect(opened).toContain("Body line");
     expect(opened).toContain("Ada");
     expect(opened).toContain("Write a comment…");
-  });
-
-  test("rapid double ctrl+s posts only one comment", async () => {
-    const loaded = await ticketsProject([{ title: "No dupes" }]);
-    const { setup, press, typeText } = await openDetail(loaded, 1, 36);
-    await press("c");
-    await typeText("Once only");
-    await step(setup, () => {
-      setup.mockInput.pressKey("s", { ctrl: true });
-      setup.mockInput.pressKey("s", { ctrl: true });
-    });
-    const frame = await until(
-      setup,
-      () => (loaded.app.getState().project?.ticketComments.get(1)?.length ?? 0) === 1,
-    );
-    expect(frame).toContain("Once only");
-    expect(loaded.app.getState().project?.ticketComments.get(1)).toHaveLength(1);
-    const fromCli = (await cliJson(loaded, ["ticket", "comment", "list", "1"])) as TicketComment[];
-    expect(fromCli).toHaveLength(1);
   });
 });

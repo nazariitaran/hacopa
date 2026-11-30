@@ -16,18 +16,19 @@ import {
 const mount = mountPerTest();
 afterEach(closeHandles);
 
+/** The page's own hints, which the global ones follow. */
 const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   board: {
-    80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  ? Help  q Quit",
-    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
+    80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter",
+    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  del Delete  [] View  1 Board  2 Table",
   },
   backlog: {
-    80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  ? Help  q Quit",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  / Filter  del Delete  [] View  1 Board  ? Help  q Quit",
+    80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  / Filter  del Delete  [] View  1 Board",
   },
   table: {
-    80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  ? Help  q Quit",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  2 Table  ? Help  q Quit",
+    80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  2 Table",
   },
 };
 
@@ -40,9 +41,13 @@ async function footerAt(view: TicketView, width: number): Promise<string> {
 describe("the Tickets page's footer", () => {
   for (const view of ["board", "backlog", "table"] as const) {
     for (const width of [80, 120] as const) {
-      test(`on the ${view} at ${width} columns: the moves as one hint, the actions, then the view and global keys`, async () => {
+      test(`on the ${view} at ${width} columns: the moves as one hint, the actions, then the view keys`, async () => {
         const footer = await footerAt(view, width);
-        expect(footer).toBe(FOOTERS[view][width]);
+        expect(footer).toStartWith(`${FOOTERS[view][width]}  `);
+        const dropped = FOOTERS[view][120]
+          .split("  ")
+          .filter((hint) => !FOOTERS[view][width].includes(hint));
+        for (const hint of dropped) expect(footer).not.toContain(hint);
         for (const hidden of ["pgup", "pgdn", "home", "end", "Page", "First", "Last"]) {
           expect(footer).not.toContain(hidden);
         }
@@ -79,9 +84,9 @@ describe("the Tickets page's footer", () => {
   test("shows a command only while it can act: no edit, status or delete on an empty board", async () => {
     const loaded = await ticketsProject([]);
     const { setup } = await mountTickets(mount, loaded, { width: 80 });
-    expect(footerOf(setup.captureCharFrame())).toBe(
-      "↑↓←→ Move  n New  / Filter  [] View  1 Board  2 Table  ? Help  q Quit",
-    );
+    const footer = footerOf(setup.captureCharFrame());
+    expect(footer).toStartWith("↑↓←→ Move  n New  / Filter  [] View  1 Board  2 Table  ");
+    for (const hint of ["Open", "Edit", "Status", "Delete"]) expect(footer).not.toContain(hint);
   });
 
   test("shows the table's reverse once it is sorted, and its clear once it is filtered", async () => {
@@ -150,7 +155,7 @@ describe("the Tickets page's footer", () => {
     for (const letter of "zzz") await press(letter);
     const empty = footerOf(await pressEscape());
     expect(empty).toStartWith(
-      "n New  / Filter  o Sort  esc Clear filter  [] View  1 Board  2 Table  3 Backlog  ? Help",
+      "n New  / Filter  o Sort  esc Clear filter  [] View  1 Board  2 Table  3 Backlog",
     );
     expect(footerOf(await pressEscape())).toStartWith(
       "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete",

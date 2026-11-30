@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   dataFolder,
   isProjectId,
@@ -11,18 +10,9 @@ import {
   registryPath,
   settingsPath,
 } from "../../src/store/paths.ts";
+import { catchHacopaError } from "../hacopa-error.ts";
 
 const id = Bun.randomUUIDv7();
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
 
 function isUnder(path: string, folder: string): boolean {
   const rel = relative(folder, path);
@@ -43,7 +33,7 @@ describe("the data folder", () => {
   });
 
   test("a relative HACOPA_HOME is refused", () => {
-    const error = errorOf(() => dataFolder({ HACOPA_HOME: "data" }));
+    const error = catchHacopaError(() => dataFolder({ HACOPA_HOME: "data" }));
     expect(error.code).toBe("validation");
     expect(error.details).toEqual({ rule: "hacopa-home-absolute" });
   });
@@ -98,7 +88,7 @@ describe("builders", () => {
   for (const [name, bad] of refused) {
     test(`refuse ${name}`, () => {
       for (const build of [projectFolder, projectDatabasePath]) {
-        const error = errorOf(() => build(bad, env));
+        const error = catchHacopaError(() => build(bad, env));
         expect(error.code).toBe("validation");
         expect(error.details).toEqual({ rule: "project-id" });
       }

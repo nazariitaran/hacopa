@@ -10,7 +10,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   addFolder,
   addProject,
@@ -23,6 +22,7 @@ import {
   renameProject,
   withProject,
 } from "../../src/store/registry.ts";
+import { catchHacopaError } from "../hacopa-error.ts";
 
 function setup() {
   const base = process.env.HACOPA_HOME ?? "";
@@ -34,16 +34,6 @@ function setup() {
     return path;
   };
   return { env, options: { env }, file: join(env.HACOPA_HOME, "registry.json"), folder };
-}
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
 }
 
 const id = () => Bun.randomUUIDv7();
@@ -70,11 +60,13 @@ describe("reading", () => {
     const { options, file, folder, env } = setup();
     mkdirSync(env.HACOPA_HOME, { recursive: true });
     writeFileSync(file, '{"version": 1, "projects": [');
-    const error = errorOf(() => readRegistry(options));
+    const error = catchHacopaError(() => readRegistry(options));
     expect(error.code).toBe("validation");
     expect(error.message).toContain(file);
     expect(error.details).toEqual({ rule: "registry-file", file });
-    const add = errorOf(() => addProject({ id: id(), name: "x", folders: [folder("a")] }, options));
+    const add = catchHacopaError(() =>
+      addProject({ id: id(), name: "x", folders: [folder("a")] }, options),
+    );
     expect(add.code).toBe("validation");
     expect(readFileSync(file, "utf8")).toBe('{"version": 1, "projects": [');
   });
@@ -109,11 +101,13 @@ describe("reading", () => {
       mkdirSync(env.HACOPA_HOME, { recursive: true });
       const text = typeof value === "string" ? value : JSON.stringify(value);
       writeFileSync(file, text);
-      const error = errorOf(() => readRegistry(options));
+      const error = catchHacopaError(() => readRegistry(options));
       expect(error.code).toBe("validation");
       expect(error.message).toContain(file);
       expect(error.details).toEqual({ rule: "registry-file", file });
-      errorOf(() => addProject({ id: id(), name: "new", folders: [folder("n")] }, options));
+      catchHacopaError(() =>
+        addProject({ id: id(), name: "new", folders: [folder("n")] }, options),
+      );
       expect(readFileSync(file, "utf8")).toBe(text);
     });
   }
@@ -122,7 +116,7 @@ describe("reading", () => {
     const { options, file, env } = setup();
     mkdirSync(env.HACOPA_HOME, { recursive: true });
     writeFileSync(file, '{"version": 2, "projects": []}');
-    const error = errorOf(() => readRegistry(options));
+    const error = catchHacopaError(() => readRegistry(options));
     expect(error.code).toBe("schema-version");
     expect(error.message).toContain(file);
     expect(error.message).toContain("version 2");
@@ -155,7 +149,9 @@ describe("adding a project", () => {
     addProject({ id: id(), name: "demo", folders: [folder("a")] }, options);
     const before = readFileSync(file, "utf8");
     for (const name of ["demo", "Demo", "DEMO"]) {
-      const error = errorOf(() => addProject({ id: id(), name, folders: [folder("b")] }, options));
+      const error = catchHacopaError(() =>
+        addProject({ id: id(), name, folders: [folder("b")] }, options),
+      );
       expect(error.code).toBe("name-taken");
       expect(error.details.name).toBe("demo");
     }
@@ -165,24 +161,27 @@ describe("adding a project", () => {
   test("a folder that opens another project fails with project-exists", () => {
     const { options, folder } = setup();
     const first = addProject({ id: id(), name: "a", folders: [folder("a")] }, options);
-    const error = errorOf(() =>
+    const error = catchHacopaError(() =>
       addProject({ id: id(), name: "b", folders: [folder("a")] }, options),
     );
     expect(error.code).toBe("project-exists");
     expect(error.details).toEqual({ id: first.id, name: "a" });
   });
 
-  test("refuses a bad id, a name the core rule refuses and a folder that does not exist", () => {
+  test("refuses a bad id, a name the core rule refuses, a missing folder and a regular file", () => {
     const { options, folder } = setup();
+    const regularFile = join(folder("a"), "not-a-folder");
+    writeFileSync(regularFile, "data");
     const cases: [Parameters<typeof addProject>[0], string][] = [
       [{ id: crypto.randomUUID(), name: "a", folders: [folder("a")] }, "project-id"],
       [{ id: id(), name: "", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "  ", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "a\tb", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "a", folders: [join(folder("a"), "missing")] }, "project-folder"],
+      [{ id: id(), name: "a", folders: [regularFile] }, "project-folder"],
     ];
     for (const [project, rule] of cases) {
-      const error = errorOf(() => addProject(project, options));
+      const error = catchHacopaError(() => addProject(project, options));
       expect(error.code).toBe("validation");
       expect(error.details).toEqual({ rule });
     }
@@ -193,7 +192,7 @@ describe("adding a project", () => {
     const { options, folder } = setup();
     const projectId = id();
     addProject({ id: projectId, name: "a", folders: [folder("a")] }, options);
-    const error = errorOf(() =>
+    const error = catchHacopaError(() =>
       addProject({ id: projectId, name: "b", folders: [folder("b")] }, options),
     );
     expect(error.code).toBe("unexpected");
@@ -214,12 +213,14 @@ describe("adding a folder", () => {
     const { options, folder } = setup();
     addProject({ id: id(), name: "a", folders: [folder("a")] }, options);
     const other = addProject({ id: id(), name: "b", folders: [] }, options);
-    expect(errorOf(() => addFolder(other.id, folder("a"), options)).code).toBe("project-exists");
+    expect(catchHacopaError(() => addFolder(other.id, folder("a"), options)).code).toBe(
+      "project-exists",
+    );
   });
 
   test("an unknown project fails with not-found", () => {
     const { options, folder } = setup();
-    expect(errorOf(() => addFolder(id(), folder("a"), options)).code).toBe("not-found");
+    expect(catchHacopaError(() => addFolder(id(), folder("a"), options)).code).toBe("not-found");
   });
 });
 
@@ -243,12 +244,12 @@ describe("renaming a project", () => {
     const { options } = setup();
     addProject({ id: id(), name: "a", folders: [] }, options);
     const b = addProject({ id: id(), name: "b", folders: [] }, options);
-    expect(errorOf(() => renameProject(b.id, "A", options)).code).toBe("name-taken");
+    expect(catchHacopaError(() => renameProject(b.id, "A", options)).code).toBe("name-taken");
   });
 
   test("an unknown project fails with not-found", () => {
     const { options } = setup();
-    expect(errorOf(() => renameProject(id(), "a", options)).code).toBe("not-found");
+    expect(catchHacopaError(() => renameProject(id(), "a", options)).code).toBe("not-found");
   });
 });
 
@@ -338,14 +339,14 @@ describe("the lock", () => {
   test("taking it twice in one process is refused", () => {
     const { options } = setup();
     using _lock = lockRegistry(options);
-    expect(errorOf(() => lockRegistry(options)).code).toBe("unexpected");
+    expect(catchHacopaError(() => lockRegistry(options)).code).toBe("unexpected");
   });
 
   test("a handle refuses to write an invalid registry", () => {
     const { options, file } = setup();
     using lock = lockRegistry(options);
     const project = { id: id(), name: "a", folders: [] };
-    const error = errorOf(() =>
+    const error = catchHacopaError(() =>
       lock.write({ projects: [project, { ...project, id: id(), name: "A" }] }),
     );
     expect(error.code).toBe("unexpected");
@@ -356,6 +357,6 @@ describe("the lock", () => {
     const { options } = setup();
     const lock = lockRegistry(options);
     lock.release();
-    expect(errorOf(() => lock.write({ projects: [] })).code).toBe("unexpected");
+    expect(catchHacopaError(() => lock.write({ projects: [] })).code).toBe("unexpected");
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { CliRenderer, TextAttributes } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
@@ -12,14 +12,19 @@ const SPIN = /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/;
 // How many animation ticks are subscribed, so a test can see that a mark stops ticking.
 let ticking = 0;
 const subscribe = CliRenderer.prototype.onAnimationTick;
-CliRenderer.prototype.onAnimationTick = function (...args) {
-  ticking++;
-  const stop = subscribe.apply(this, args);
-  return () => {
-    ticking--;
-    stop();
+beforeAll(() => {
+  CliRenderer.prototype.onAnimationTick = function (...args) {
+    ticking++;
+    const stop = subscribe.apply(this, args);
+    return () => {
+      ticking--;
+      stop();
+    };
   };
-};
+});
+afterAll(() => {
+  CliRenderer.prototype.onAnimationTick = subscribe;
+});
 afterEach(() => {
   ticking = 0;
 });

@@ -1,8 +1,8 @@
-import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PageThreadReanchor } from "../../src/core/comment.ts";
 import { isProjectId } from "../../src/core/ids.ts";
 import { createAnchor } from "../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../src/core/markdown/segments.ts";
@@ -23,7 +23,6 @@ import {
 import { handleFor, type ProjectHandle } from "../../src/service/handle.ts";
 import { createPage, getPage, writePageBody } from "../../src/service/pages.ts";
 import { createTicket } from "../../src/service/tickets.ts";
-import { projectDatabasePath } from "../../src/store/paths.ts";
 import { createProjectDatabase } from "../../src/store/sqlite/sqlite-store.ts";
 import type { Store } from "../../src/store/store.ts";
 import { newProject, rejectionOf } from "../store/contract/helpers.ts";
@@ -42,6 +41,46 @@ function anchorFor(body: string, segmentIndex: number, quote: string) {
   const anchor = createAnchor(segments, segmentIndex, start, start + quote.length);
   if (anchor === undefined) throw new Error("anchor creation failed");
   return anchor;
+}
+
+/**
+ * Runs `use` on a new project whose store records, for each re-anchor it applies, the ids of the
+ * threads handed back changed: only those get their anchor rows rewritten.
+ */
+async function withRewrittenThreads(
+  use: (project: ProjectHandle, rewritten: number[]) => Promise<void>,
+): Promise<void> {
+  const record = newProject();
+  if (!isProjectId(record.id)) throw new Error("a new project id is malformed");
+  const store = await createProjectDatabase(record);
+  const rewritten: number[] = [];
+  const recording =
+    (reanchor: PageThreadReanchor): PageThreadReanchor =>
+    (threads) => {
+      const result = reanchor(threads);
+      if (result.changed) {
+        result.threads.forEach((next, i) => {
+          if (next !== threads[i]) rewritten.push(next.id);
+        });
+      }
+      return result;
+    };
+  const wrapped = new Proxy(store, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop);
+      if (prop !== "writePageBody") {
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (...[page, body, now, ifEtag, reanchor]: Parameters<Store["writePageBody"]>) =>
+        target.writePageBody(page, body, now, ifEtag, reanchor && recording(reanchor));
+    },
+  });
+  const project = handleFor(record.id, record.name, wrapped);
+  try {
+    await use(project, rewritten);
+  } finally {
+    await project.close();
+  }
 }
 
 describe("the comment service", () => {
@@ -86,7 +125,7 @@ describe("the comment service", () => {
   });
 
   test("writePageBody re-anchors shifted anchors, detaches deleted text, re-attaches restored text, and skips unchanged threads", async () => {
-    await withProject(async (project) => {
+    await withRewrittenThreads(async (project, rewritten) => {
       const initial = "First paragraph stays here.\n\nSecond paragraph has target word.\n";
       const page = await createPage(project, { name: "Guide", body: initial });
 
@@ -103,86 +142,65 @@ describe("the comment service", () => {
         "Moving thread",
       );
 
-      // Install a SQLite trigger to count writes to page_thread_anchor per thread_id.
-      const db = new Database(projectDatabasePath(project.id));
-      db.run("CREATE TABLE _test_anchor_writes (thread_id INTEGER NOT NULL)");
-      db.run(
-        `CREATE TRIGGER _test_anchor_insert AFTER INSERT ON page_thread_anchor
-         BEGIN INSERT INTO _test_anchor_writes (thread_id) VALUES (NEW.thread_id); END`,
+      // 1. Edit only the second paragraph so tMove shifts and tStay is unchanged.
+      const shifted =
+        "First paragraph stays here.\n\nInserted prefix before Second paragraph has target word.\n";
+      const afterShift = await writePageBody(project, page.id, shifted, page.etag);
+      const stayAfterShift = await getPageThread(project, tStay.id);
+      const moveAfterShift = await getPageThread(project, tMove.id);
+
+      expect(stayAfterShift).toEqual(tStay);
+      expect(moveAfterShift.updated).toBe(tMove.updated);
+      expect(moveAfterShift.anchors[0]).toMatchObject({
+        quote: "target",
+        detached: false,
+        start: "Inserted prefix before Second paragraph has ".length,
+        end: "Inserted prefix before Second paragraph has target".length,
+      });
+      // Only tMove's anchors are rewritten; tStay is untouched.
+      expect(rewritten).toEqual([tMove.id]);
+
+      // 2. Writing the exact same body rewrites nothing.
+      rewritten.length = 0;
+      const same = await writePageBody(project, page.id, shifted, afterShift.etag);
+      expect(rewritten).toEqual([]);
+
+      // 3. Stale ifEtag fails with conflict and leaves both body and anchors untouched.
+      const conflict = await rejectionOf(
+        writePageBody(project, page.id, "Completely replaced.", afterShift.etag),
       );
-      const writtenThreadIds = () =>
-        db
-          .query<{ thread_id: number }, []>(
-            "SELECT thread_id FROM _test_anchor_writes ORDER BY rowid",
-          )
-          .all()
-          .map((row) => row.thread_id);
+      expect(conflict.code).toBe("conflict");
+      expect((await getPage(project, page.id)).body).toBe(shifted);
+      expect(rewritten).toEqual([]);
 
-      try {
-        // 1. Edit only the second paragraph so tMove shifts and tStay is unchanged.
-        const shifted =
-          "First paragraph stays here.\n\nInserted prefix before Second paragraph has target word.\n";
-        const afterShift = await writePageBody(project, page.id, shifted, page.etag);
-        const stayAfterShift = await getPageThread(project, tStay.id);
-        const moveAfterShift = await getPageThread(project, tMove.id);
+      // 4. Deleting the quoted text marks the anchor detached; tStay remains untouched.
+      const removed = "First paragraph stays here.\n\nSecond paragraph has no match.\n";
+      const afterRemove = await writePageBody(project, page.id, removed, same.etag);
+      const moveDetached = await getPageThread(project, tMove.id);
+      expect(moveDetached.anchors[0]?.detached).toBe(true);
+      expect(moveDetached.anchors[0]?.quote).toBe("target");
+      expect(moveDetached.updated).toBe(tMove.updated);
+      expect(rewritten).toEqual([tMove.id]);
 
-        expect(stayAfterShift).toEqual(tStay);
-        expect(moveAfterShift.updated).toBe(tMove.updated);
-        expect(moveAfterShift.anchors[0]).toMatchObject({
-          quote: "target",
-          detached: false,
-          start: "Inserted prefix before Second paragraph has ".length,
-          end: "Inserted prefix before Second paragraph has target".length,
-        });
-        // Only tMove's anchor row was rewritten; tStay was untouched.
-        expect(writtenThreadIds()).toEqual([tMove.id]);
+      // 5. Restoring the text re-attaches the anchor.
+      rewritten.length = 0;
+      const restored = "First paragraph stays here.\n\nBack again with target word.\n";
+      const afterRestore = await writePageBody(project, page.id, restored, afterRemove.etag);
+      const moveReattached = await getPageThread(project, tMove.id);
+      expect(moveReattached.anchors[0]).toMatchObject({
+        quote: "target",
+        detached: false,
+        start: "Back again with ".length,
+        end: "Back again with target".length,
+      });
+      expect(rewritten).toEqual([tMove.id]);
 
-        // 2. Writing the exact same body rewrites nothing.
-        db.run("DELETE FROM _test_anchor_writes");
-        const same = await writePageBody(project, page.id, shifted, afterShift.etag);
-        expect(writtenThreadIds()).toEqual([]);
-
-        // 3. Stale ifEtag fails with conflict and leaves both body and anchors untouched.
-        const conflict = await rejectionOf(
-          writePageBody(project, page.id, "Completely replaced.", afterShift.etag),
-        );
-        expect(conflict.code).toBe("conflict");
-        expect((await getPage(project, page.id)).body).toBe(shifted);
-        expect(writtenThreadIds()).toEqual([]);
-
-        // 4. Deleting the quoted text marks the anchor detached; tStay remains untouched.
-        const removed = "First paragraph stays here.\n\nSecond paragraph has no match.\n";
-        const afterRemove = await writePageBody(project, page.id, removed, same.etag);
-        const moveDetached = await getPageThread(project, tMove.id);
-        expect(moveDetached.anchors[0]?.detached).toBe(true);
-        expect(moveDetached.anchors[0]?.quote).toBe("target");
-        expect(moveDetached.updated).toBe(tMove.updated);
-        expect(writtenThreadIds()).toEqual([tMove.id]);
-
-        // 5. Restoring the text re-attaches the anchor.
-        db.run("DELETE FROM _test_anchor_writes");
-        const restored = "First paragraph stays here.\n\nBack again with target word.\n";
-        const afterRestore = await writePageBody(project, page.id, restored, afterRemove.etag);
-        const moveReattached = await getPageThread(project, tMove.id);
-        expect(moveReattached.anchors[0]).toMatchObject({
-          quote: "target",
-          detached: false,
-          start: "Back again with ".length,
-          end: "Back again with target".length,
-        });
-        expect(writtenThreadIds()).toEqual([tMove.id]);
-
-        // 6. Clearing the body (null or "") detaches all anchors.
-        db.run("DELETE FROM _test_anchor_writes");
-        await writePageBody(project, page.id, null, afterRestore.etag);
-        expect((await getPageThread(project, tStay.id)).anchors[0]?.detached).toBe(true);
-        expect((await getPageThread(project, tMove.id)).anchors[0]?.detached).toBe(true);
-        expect(writtenThreadIds()).toEqual([tStay.id, tMove.id]);
-      } finally {
-        db.run("DROP TRIGGER IF EXISTS _test_anchor_insert");
-        db.run("DROP TABLE IF EXISTS _test_anchor_writes");
-        db.close();
-      }
+      // 6. Clearing the body (null or "") detaches all anchors.
+      rewritten.length = 0;
+      await writePageBody(project, page.id, null, afterRestore.etag);
+      expect((await getPageThread(project, tStay.id)).anchors[0]?.detached).toBe(true);
+      expect((await getPageThread(project, tMove.id)).anchors[0]?.detached).toBe(true);
+      expect(rewritten).toEqual([tStay.id, tMove.id]);
     });
   });
 

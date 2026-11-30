@@ -402,6 +402,29 @@ export function commentContract(factory: StoreFactory): void {
           expect((await rejectionOf(store.deleteTicketComment(comment.id))).code).toBe("not-found");
         });
       });
+
+      test("lastTicketCommentIds returns the highest comment id per ticket and omits tickets without comments", async () => {
+        await withNewStore(factory, async (store) => {
+          const t1 = await store.createTicket({ title: "One" }, NOW);
+          const t2 = await store.createTicket({ title: "Two" }, NOW);
+          await store.createTicket({ title: "Three" }, NOW);
+          expect(await store.lastTicketCommentIds()).toEqual({});
+
+          const c1 = await store.addTicketComment(t1.id, "First on 1", "Ada", NOW);
+          const c2 = await store.addTicketComment(t2.id, "First on 2", null, NOW);
+          const c3 = await store.addTicketComment(t1.id, "Second on 1", "Bob", LATER);
+          expect(await store.lastTicketCommentIds()).toEqual({ [t1.id]: c3.id, [t2.id]: c2.id });
+
+          await store.deleteTicketComment(c3.id);
+          expect(await store.lastTicketCommentIds()).toEqual({ [t1.id]: c1.id, [t2.id]: c2.id });
+
+          await store.deleteTicketComment(c1.id);
+          expect(await store.lastTicketCommentIds()).toEqual({ [t2.id]: c2.id });
+
+          await store.deleteTicket(t2.id, LATER);
+          expect(await store.lastTicketCommentIds()).toEqual({});
+        });
+      });
     });
 
     test("threads and ticket comments last when the project is opened again", async () => {

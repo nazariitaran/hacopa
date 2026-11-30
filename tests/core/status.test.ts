@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   checkStatusCategory,
   checkStatusName,
@@ -11,16 +10,7 @@ import {
   type StatusRecord,
   sameStatusName,
 } from "../../src/core/status.ts";
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { expectHacopaError } from "../hacopa-error.ts";
 
 test("a status category is one of the four", () => {
   expect(STATUS_CATEGORIES).toEqual(["backlog", "unstarted", "started", "complete"]);
@@ -47,19 +37,22 @@ describe("a status's category", () => {
   });
 
   test("anything else is a validation error that lists only the categories a new status may have", () => {
-    const error = errorOf(() => checkStatusCategory("someday"));
-    expect(error.code).toBe("validation");
-    expect(error.message).toBe("a new status's category is one of: unstarted, started, complete");
-    expect(error.details).toEqual({
-      rule: "status-category",
-      category: "someday",
-      categories: ["unstarted", "started", "complete"],
+    expectHacopaError(() => checkStatusCategory("someday"), {
+      code: "validation",
+      details: {
+        rule: "status-category",
+        category: "someday",
+        categories: ["unstarted", "started", "complete"],
+      },
     });
     expect(NEW_STATUS_CATEGORIES).toEqual(["unstarted", "started", "complete"]);
   });
 
   test("backlog is refused, since Backlog is the only status in it", () => {
-    expect(errorOf(() => checkStatusCategory("backlog")).details.rule).toBe("backlog-category");
+    expectHacopaError(() => checkStatusCategory("backlog"), {
+      code: "validation",
+      rule: "backlog-category",
+    });
   });
 });
 
@@ -68,8 +61,10 @@ test("a status name is not blank and holds no control character", () => {
     expect(() => checkStatusName(name)).not.toThrow();
   }
   for (const name of ["", "  ", "\t", "a\nb", "a\tb", "\u001b[31mred", "a\u007f", "a\u009b"]) {
-    const error = errorOf(() => checkStatusName(name));
-    expect([error.code, error.details]).toEqual(["validation", { rule: "status-name" }]);
+    expectHacopaError(() => checkStatusName(name), {
+      code: "validation",
+      details: { rule: "status-name" },
+    });
   }
 });
 
@@ -94,7 +89,7 @@ describe("the order after a move", () => {
   });
 
   test("a status or an anchor that is not in the list is refused", () => {
-    expect(errorOf(() => reorderedIds(statuses, 9, "before", 1)).code).toBe("unexpected");
-    expect(errorOf(() => reorderedIds(statuses, 1, "after", 9)).code).toBe("unexpected");
+    expectHacopaError(() => reorderedIds(statuses, 9, "before", 1), { code: "unexpected" });
+    expectHacopaError(() => reorderedIds(statuses, 1, "after", 9), { code: "unexpected" });
   });
 });

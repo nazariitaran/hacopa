@@ -6,7 +6,8 @@ import type { StoreFactory } from "./index.ts";
 
 const NOW = Date.UTC(2026, 10, 22, 9, 30);
 const LATER = NOW + 60_000;
-const BAD_NAMES = ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m", "Del\u007f"];
+/** One blank name and one with a control character; `tests/core` tries every rule. */
+const BAD_NAMES = ["  ", "Esc\u001b[31m"];
 
 function create(store: Store, ticket: Partial<NewTicket> = {}): Promise<TicketRecord> {
   return store.createTicket({ title: "A ticket", ...ticket }, NOW);

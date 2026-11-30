@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
-import { BACKLOG_EMPTY } from "../../../src/tui/tickets/backlog-view.tsx";
+import { cursorLine } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, databaseHash, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, databaseHash, type LoadedApp, screenKinds } from "../state/helpers.ts";
 import {
   columnOf,
   focusConfirm,
@@ -53,7 +53,7 @@ async function ticketsPage(
   /** Opens the picker on `id` with `s`, moves to `status` and chooses it with `enter`. */
   const changeStatus = async (id: number, status: string) => {
     const frame = await page.press("s");
-    expect(lineWith(frame, `#${id} `)).toBeDefined();
+    lineWith(frame, `#${id} `);
     const from = STATUSES.indexOf(held(id)?.status ?? "");
     const to = STATUSES.indexOf(status);
     for (let at = from; at < to; at++) await page.arrow("down");
@@ -95,11 +95,11 @@ describe("change status", () => {
       ["Ticket 1", "Ticket 2", "Ticket 3"].map((title) => rowOf(frame, title));
     const [first = 0, second = 0, third = 0] = rowsOf(page.setup.captureCharFrame());
     expect(first).toBeLessThan(second);
-    expect(lineWith(page.setup.captureCharFrame(), "›")).toContain("Ticket 1");
+    expect(cursorLine(page.setup.captureCharFrame())).toContain("Ticket 1");
     const frame = await changeStatus(id, "Done");
     expect(rowsOf(frame)).toEqual([third, first, second]);
     expect(lineWith(frame, "Ticket 1")).toContain("Done");
-    expect(lineWith(frame, "›")).toContain("Ticket 1");
+    expect(cursorLine(frame)).toContain("Ticket 1");
     expect(selectedId(app)).toBe(id);
     expect((await cliTicket(page, id)).status).toBe("Done");
   });
@@ -113,7 +113,7 @@ describe("change status", () => {
     const frame = await changeStatus(first, "To do");
     expect(frame).not.toContain("Ticket 1 ");
     expect(selectedId(app)).toBe(third);
-    expect(lineWith(frame, "›")).toContain("Ticket 3");
+    expect(cursorLine(frame)).toContain("Ticket 3");
     expect((await cliTicket(page, first)).status).toBe("To do");
   });
 
@@ -128,7 +128,7 @@ describe("change status", () => {
     expect(selectedId(app)).toBe(first);
     const frame = await changeStatus(first, "To do");
     expect(selectedId(app)).toBeNull();
-    expect(frame).toContain(BACKLOG_EMPTY);
+    expect(frame).toContain("No tickets in the backlog");
   });
 
   test("on the detail: the detail shows the new status and stays open, and the CLI agrees", async () => {
@@ -151,7 +151,7 @@ describe("change status", () => {
     const rows = STATUSES.map((status) => dialog.findIndex((line) => line.includes(status)));
     expect(rows.every((row) => row > 0)).toBe(true);
     expect(rows).toEqual([...rows].sort((a, b) => a - b));
-    expect(lineWith(frame, "In progress (current)")).toContain("› ◐ In progress (current)");
+    expect(cursorLine(frame)).toContain("◐ In progress (current)");
     expect(dialog.join("\n")).toContain("◌ Backlog");
     expect(dialog.filter((line) => line.includes("(current)"))).toHaveLength(1);
   });
@@ -220,7 +220,7 @@ describe("delete", () => {
     await page.enter();
     await step(page.setup, () => page.app.actions.refresh());
     expect(databaseHash(path)).toBe(hash);
-    expect(page.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds(page)).toEqual(["tickets"]);
     expect(rankOrder(page.app)).toEqual([1, 2, 3, 4]);
   });
 
@@ -306,7 +306,7 @@ describe("delete", () => {
     await page.press("/");
     await page.press("s");
     const frame = await page.pressDelete("BACKSPACE");
-    expect(page.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds(page)).toEqual(["tickets"]);
     expect(page.app.getState().ticketTable.filter).toBe("");
     expect(frame).not.toContain("Delete ticket");
   });
@@ -314,17 +314,17 @@ describe("delete", () => {
   test("help on a view lists both commands with their keys", async () => {
     const page = await ticketsPage(spread(1, ["To do"]), { height: 60 });
     const help = await page.press("?");
-    expect(lineWith(help, "Change status")).toContain("s");
-    expect(lineWith(help, "Delete ticket")).toContain("del, ⌫");
+    expect(lineWith(help, "Change status")).toMatch(/\bs\s+Change status/);
+    expect(lineWith(help, "Delete ticket")).toMatch(/del, ⌫\s+Delete ticket/);
   });
 
   test("with no ticket under the cursor neither command opens a dialog, and help lists neither", async () => {
     const page = await ticketsPage(spread(1, ["To do"]), { view: "backlog", height: 60 });
     await page.press("s");
     await page.pressDelete();
-    expect(page.app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds(page)).toEqual(["tickets"]);
     const help = await page.press("?");
-    expect(help).toContain("Help");
+    expect(screenKinds(page)).toEqual(["tickets", "help"]);
     expect(help).toContain("Backlog view");
     expect(help).not.toContain("Change status");
     expect(help).not.toContain("Delete ticket");

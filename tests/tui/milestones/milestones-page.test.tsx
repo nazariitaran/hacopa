@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "react";
 import type { MilestoneRecord } from "../../../src/core/milestone.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
@@ -10,9 +11,10 @@ import {
 import { openProject } from "../../../src/service/projects.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
 import { footerOf } from "../commands/harness.tsx";
+import { cursorLine, tabToField, unmark, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp, logLines } from "../state/helpers.ts";
-import { cliJson, mountTickets, runElsewhere, ticketsProject, until } from "../tickets/helpers.tsx";
+import { closeHandles, type LoadedApp, logLines, screenKinds } from "../state/helpers.ts";
+import { cliJson, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
 import {
   cellColours,
   columnOf,
@@ -56,8 +58,9 @@ async function mountMilestones(loaded: LoadedApp, size = { width: 100, height: 3
   const erase = async (count: number) => {
     for (let n = 0; n < count; n++) await mounted.press("BACKSPACE");
   };
-  const tab = () => step(setup, () => setup.mockInput.pressTab());
-  const screens = () => loaded.app.getState().screens.map((screen) => screen.kind);
+  /** Moves focus to the form's field labelled `label`. */
+  const field = (label: string) => tabToField(setup, label);
+  const screens = () => screenKinds(loaded);
   const wait = (check: () => boolean) => until(setup, check);
   return {
     ...mounted,
@@ -66,7 +69,7 @@ async function mountMilestones(loaded: LoadedApp, size = { width: 100, height: 3
     type,
     shift,
     erase,
-    tab,
+    field,
     screens,
     wait,
   };
@@ -111,16 +114,11 @@ function dialogText(frame: string, after: string, before: string): string {
     .join(" ");
 }
 
-/** The line of the cursor's row: the one that starts with the cursor mark inside its border. */
-function cursorLine(frame: string): string {
-  return lines(frame).find((line) => /^ │› /.test(line)) ?? "";
-}
-
 describe("the Milestones page", () => {
   test("is the header's third tab, and shows No milestones in a project with none", async () => {
     const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
     const { frame, press, screens } = await mountMilestones(loaded);
-    expect(lines(frame)[0]).toMatch(/^ demo +│ +Tickets +Docs +Milestones +Plans +Inbox$/);
+    expect(lineWith(frame, "Tickets")).toMatch(/Docs +Milestones +Plans/);
     expect(screens()).toEqual(["milestones"]);
     expect(frame).toContain("No milestones");
     const footer = footerOf(frame);
@@ -177,7 +175,8 @@ describe("the Date column", () => {
     await cliJson(loaded, ["milestone", "date", "Alpha", ""]);
     await page.press("r", { ctrl: true });
     const frame = await page.wait(() => milestones(loaded).every((each) => each.date === null));
-    expect(lineWith(frame, "Alpha")).toMatch(/^ │› Alpha +[█░]{20} +1\/3 │$/);
+    expect(cursorLine(frame)).toContain("Alpha");
+    expect(unmark(lineWith(frame, "Alpha"))).toMatch(/^ │ +Alpha +[█░]{20} +1\/3 │$/);
     expect(frame).not.toContain("2026-12-01");
   });
 });
@@ -190,7 +189,7 @@ describe("the form", () => {
     expect(page.screens()).toEqual(["milestones", "dialog"]);
     expect(frame).toContain("New milestone");
     await page.type("Delta");
-    await page.tab();
+    await page.field("Date");
     await page.type("2027-01-15");
     await page.press("s", { ctrl: true });
     frame = await page.wait(() => page.screens().length === 1);
@@ -216,7 +215,7 @@ describe("the form", () => {
     const page = await mountMilestones(loaded);
     await page.press("n");
     await page.type("Delta");
-    await page.tab();
+    await page.field("Date");
     await page.type("2026-02-30");
     await page.press("s", { ctrl: true });
     const message = "a milestone date is a real day";
@@ -261,7 +260,7 @@ describe("the form", () => {
 
       await page.erase(typed.length);
       await page.type("Delta");
-      await page.tab();
+      await page.field("Date");
       await page.type("2026-02-30");
       await page.press("s", { ctrl: true });
       const date = "a milestone date is a real day written as YYYY-MM-DD";
@@ -280,7 +279,7 @@ describe("the form", () => {
     expect(lines(frame)[rowOf(frame, "Date ") + 1]).toContain("2026-12-01");
     await page.erase("Alpha".length);
     await page.type("Launch");
-    await page.tab();
+    await page.field("Date");
     await page.erase("2026-12-01".length);
     await page.type("2027-03-01");
     await page.press("s", { ctrl: true });
@@ -298,7 +297,7 @@ describe("the form", () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
     await page.press("e");
-    await page.tab();
+    await page.field("Date");
     await page.erase("2026-12-01".length);
     await page.press("s", { ctrl: true });
     await page.wait(() => page.screens().length === 1);
@@ -311,7 +310,7 @@ describe("the form", () => {
     await page.press("e");
     await page.erase("Alpha".length);
     await page.type("Launch");
-    await page.tab();
+    await page.field("Date");
     await page.erase(2);
     await page.type("99");
     await page.press("s", { ctrl: true });
@@ -342,7 +341,7 @@ describe("the form", () => {
     const page = await mountMilestones(loaded);
     await page.press("e");
     await deleteMilestone(loaded.handle, "Alpha");
-    await page.tab();
+    await page.field("Date");
     await page.erase(2);
     await page.type("24");
     await page.press("s", { ctrl: true });
@@ -382,7 +381,7 @@ async function conflicted(outside: Outside) {
   const loaded = await project();
   const page = await mountMilestones(loaded);
   await page.press("e");
-  await page.tab();
+  await page.field("Date");
   await page.erase(2);
   await page.type("24");
   await runElsewhere(loaded, outside.argv);
@@ -420,7 +419,7 @@ describe.each(OUTSIDE)("the form after $what elsewhere", (outside) => {
     expect(text).toContain(outside.stored.date);
     expect(text).not.toContain("2026-12-24");
     expect(await cliJson(loaded, ["milestone", "show", outside.stored.name])).toEqual(stored);
-    await page.tab();
+    await page.field("Date");
     await page.erase(2);
     await page.type("15");
     await page.press("s", { ctrl: true });
@@ -478,10 +477,11 @@ describe("moving", () => {
     await expectCliAgrees(loaded);
 
     // At the end it stays where it is.
-    const held = milestones(loaded);
     await page.shift("down");
-    await step(page.setup, () => Bun.sleep(5));
-    expect(milestones(loaded)).toBe(held);
+    // A refresh queues behind any write the key started, so one would have landed by now.
+    await step(page.setup, () => loaded.app.actions.refresh());
+    expect(names(loaded)).toEqual(["Beta", "Gamma", "Alpha"]);
+    await expectCliAgrees(loaded);
 
     await page.shift("up");
     frame = await page.wait(() => names(loaded)[1] === "Alpha");
@@ -574,7 +574,7 @@ describe("the milestone screen", () => {
     const page = await mountMilestones(loaded, { width: 80, height: 30 });
     await page.arrow("down");
     const frame = await page.enter();
-    expect(lineWith(frame, " Three ")).toMatch(/Three +. In progress +│/);
+    expect(lineWith(frame, " Three ")).toMatch(/Three +. In progress {2}│$/);
   });
 
   test("an empty milestone's screen lays out as one with tickets, and offers no move", async () => {
@@ -641,7 +641,7 @@ describe("the milestone screen", () => {
     const page = await mountMilestones(loaded);
     await page.enter();
     await page.enter();
-    await loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done");
+    await act(() => loaded.app.actions.changeTicketStatus(loaded.ids[0] ?? -1, "Done"));
     const frame = await page.pressEscape();
     expect(lineWith(frame, " One ")).toMatch(/One +● Done/);
     expect(frame).toMatch(/[█░]{20} 2\/3/);

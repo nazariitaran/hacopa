@@ -9,65 +9,51 @@ import {
 import { HacopaError } from "../../src/core/errors.ts";
 import { hasCycle, isCycleOf, withDependencies } from "../fixtures/dependencies.ts";
 import { generator } from "../fixtures/tickets.ts";
+import { expectHacopaError } from "../hacopa-error.ts";
 
 function graphOf(edges: Record<number, number[]>, tickets = 5): DependencyGraph {
   return new Map(Array.from({ length: tickets }, (_, n) => [n + 1, edges[n + 1] ?? []]));
 }
 
-function refusal(check: () => void): [string, string, unknown] | undefined {
-  try {
-    check();
-  } catch (error) {
-    if (error instanceof HacopaError) return [error.code, error.message, error.details];
-    throw error;
-  }
-  return undefined;
-}
-
 describe("checking a ticket's new dependencies", () => {
   test("accepts tickets that exist and close no cycle", () => {
     const graph = graphOf({ 2: [1], 3: [1, 2] });
-    expect(refusal(() => checkDependencies(graph, [2, 3], 4))).toBeUndefined();
-    expect(refusal(() => checkDependencies(graph, [], 1))).toBeUndefined();
-    expect(refusal(() => checkDependencies(graph, [1, 5]))).toBeUndefined();
+    expect(() => checkDependencies(graph, [2, 3], 4)).not.toThrow();
+    expect(() => checkDependencies(graph, [], 1)).not.toThrow();
+    expect(() => checkDependencies(graph, [1, 5])).not.toThrow();
   });
 
   test("refuses an unknown id, naming every unknown id", () => {
     const graph = graphOf({});
-    expect(refusal(() => checkDependencies(graph, [2, 7], 1))).toEqual([
-      "validation",
-      "cannot depend on ticket 7: it does not exist",
-      { rule: "unknown-dependency", ids: [7] },
-    ]);
-    expect(refusal(() => checkDependencies(graph, [9, 2, 0, 7]))).toEqual([
-      "validation",
-      "cannot depend on tickets 0, 7, 9: they do not exist",
-      { rule: "unknown-dependency", ids: [0, 7, 9] },
-    ]);
+    expectHacopaError(() => checkDependencies(graph, [2, 7], 1), {
+      code: "validation",
+      details: { rule: "unknown-dependency", ids: [7] },
+    });
+    expectHacopaError(() => checkDependencies(graph, [9, 2, 0, 7]), {
+      code: "validation",
+      details: { rule: "unknown-dependency", ids: [0, 7, 9] },
+    });
   });
 
   test("refuses a ticket that depends on itself", () => {
-    expect(refusal(() => checkDependencies(graphOf({}), [2, 3], 3))).toEqual([
-      "validation",
-      "ticket 3 cannot depend on itself",
-      { rule: "self-dependency", id: 3 },
-    ]);
+    expectHacopaError(() => checkDependencies(graphOf({}), [2, 3], 3), {
+      code: "validation",
+      details: { rule: "self-dependency", id: 3 },
+    });
   });
 
   test("refuses a two-ticket cycle, with its path", () => {
-    expect(refusal(() => checkDependencies(graphOf({ 1: [2] }), [1], 2))).toEqual([
-      "validation",
-      "ticket 2 cannot depend on ticket 1: it would make the cycle 2 -> 1 -> 2",
-      { rule: "cycle", id: 2, path: [2, 1, 2] },
-    ]);
+    expectHacopaError(() => checkDependencies(graphOf({ 1: [2] }), [1], 2), {
+      code: "validation",
+      details: { rule: "cycle", id: 2, path: [2, 1, 2] },
+    });
   });
 
   test("refuses a three-ticket cycle, with its path", () => {
-    expect(refusal(() => checkDependencies(graphOf({ 1: [2], 2: [3] }), [4, 1], 3))).toEqual([
-      "validation",
-      "ticket 3 cannot depend on ticket 1: it would make the cycle 3 -> 1 -> 2 -> 3",
-      { rule: "cycle", id: 3, path: [3, 1, 2, 3] },
-    ]);
+    expectHacopaError(() => checkDependencies(graphOf({ 1: [2], 2: [3] }), [4, 1], 3), {
+      code: "validation",
+      details: { rule: "cycle", id: 3, path: [3, 1, 2, 3] },
+    });
   });
 
   test("gives the shortest cycle", () => {

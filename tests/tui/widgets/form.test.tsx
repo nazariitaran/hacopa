@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { act, useState } from "react";
+import { DARK } from "../../../src/core/themes/dark.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
@@ -16,7 +17,17 @@ import {
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { columnOf, focusedButton, hintsOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import {
+  CURSOR,
+  cellColours,
+  columnOf,
+  focusedButton,
+  hintsOf,
+  inKit,
+  lines,
+  lineWith,
+  rowOf,
+} from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -177,7 +188,7 @@ describe("a form", () => {
     let frame = setup.captureCharFrame();
     // A click on a select opens its list, which takes focus.
     await step(setup, () => setup.mockMouse.click(3, rowOf(frame, "To do")));
-    expect(focusedLine(setup)).toBe("› To do");
+    expect(focusedLine(setup)).toBe(`${CURSOR} To do`);
     frame = await step(setup);
     await step(setup, () => setup.mockMouse.click(12, rowOf(frame, "Some notes")));
     expect(focusedLine(setup)).toBe("Some notes");
@@ -198,6 +209,16 @@ describe("a form", () => {
     expect(frame).toContain("Doing");
     expect(frame).not.toContain("Pick a status");
     expect(rowOf(frame, "Urgent")).toBe(rowOf(frame, "Doing") + 1);
+  });
+
+  test("a message is drawn in the error colour", async () => {
+    const { setup } = await mountForm();
+    const frame = await step(setup, () => setMessages({ status: "Pick a status" }));
+    const line = lineWith(frame, "Pick a status");
+    const start = columnOf(line, "Pick a status");
+    const cells = cellColours(setup.captureSpans(), rowOf(frame, "Pick a status"));
+    const glyphs = cells.slice(start, start + "Pick a status".length).filter((c) => c.char !== " ");
+    expect(new Set(glyphs.map((cell) => cell.fg))).toEqual(new Set([DARK.colours.error]));
   });
 
   test("a new message for a field that changed shows at once", async () => {
@@ -473,9 +494,9 @@ describe("a form taller than its room", () => {
     await act(async () => setup.mockInput.pressEnter());
     await act(async () => setup.renderOnce());
     let frame = await step(setup);
-    const cursor = () => lines(frame).findIndex((line) => line.includes("› "));
+    const cursor = () => lines(frame).findIndex((line) => line.includes(`${CURSOR} `));
     // The list scrolls in the rows left, its scrollbar beside the options.
-    const option = () => lineWith(frame, "› ").replace(/[█▀▄]/g, "").trim();
+    const option = () => lineWith(frame, `${CURSOR} `).replace(/[█▀▄]/g, "").trim();
     const seen = [option()];
     expect(cursor()).toBeLessThan(ROOM);
     for (let i = 0; i < 2; i++) {
@@ -483,7 +504,7 @@ describe("a form taller than its room", () => {
       seen.push(option());
       expect(cursor()).toBeLessThan(ROOM);
     }
-    expect(seen).toEqual(["› To do", "› Doing", "› Done"]);
+    expect(seen).toEqual([`${CURSOR} To do`, `${CURSOR} Doing`, `${CURSOR} Done`]);
     expect(lines(frame).slice(ROOM).join("")).toBe("");
   });
 
@@ -609,7 +630,7 @@ describe("a picker field", () => {
     await step(setup, () => setup.mockInput.pressKey(" "));
     expect(opened).toEqual(["", "ana"]);
     const frame = setup.captureCharFrame();
-    expect(lineWith(frame, "picked ana")).toBeDefined();
+    lineWith(frame, "picked ana");
     await step(setup, () => setup.mockMouse.click(1, rowOf(frame, "picked ana")));
     expect(opened).toEqual(["", "ana", "ana"]);
     await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));

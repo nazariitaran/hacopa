@@ -1,36 +1,21 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { PageThread } from "../../../src/core/comment.ts";
-import { matchQuote } from "../../../src/core/markdown/anchors.ts";
-import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import {
   createPageThread,
   replyToPageThread,
   resolvePageThread,
 } from "../../../src/service/comments.ts";
-import type { ProjectHandle } from "../../../src/service/handle.ts";
 import { writePageBody } from "../../../src/service/pages.ts";
 import { shortLocalDate } from "../../../src/tui/state/ticket-table.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { docsProject, mountDocs, pageNamed } from "../docs/helpers.tsx";
+import { cursorLine, cursorRow, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { until } from "../tickets/helpers.tsx";
+import { anchorFor, closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
 import { lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
-
-function anchorFor(body: string, quote: string) {
-  const match = matchQuote(segmentsOf(parsePage(body)), quote);
-  if (match.kind !== "matched") throw new Error(`quote not matched: ${quote} (${match.kind})`);
-  return match.occurrence.anchor;
-}
-
-function handleOf(loaded: LoadedApp): ProjectHandle {
-  const handle = loaded.app.getState().project?.handle;
-  if (handle === undefined) throw new Error("missing handle");
-  return handle;
-}
 
 async function cliComment(loaded: LoadedApp, args: readonly string[], stdin?: string) {
   const result = await runCli(["comment", ...args, "--project", loaded.fixture.name, "--json"], {
@@ -49,12 +34,12 @@ async function mountInbox(loaded: LoadedApp, size: { width: number; height: numb
   return { ...mounted, frame: await step(mounted.setup) };
 }
 
-function cursorLine(frame: string): string {
-  return frame.split("\n").find((line) => line.includes("›")) ?? "";
-}
-
 describe("the Inbox page", () => {
-  test("lists the threads of every page, latest first, with page, latest comment, quote where room, author, replies, status under All only, and date", async () => {
+  /**
+   * Alpha with a thread by Ada that Ben replied to over two lines; Beta, in a folder, with an open
+   * thread of no author on text since removed, and a thread by Cal that is resolved.
+   */
+  async function threeThreads() {
     const alphaBody = "Alpha first line.";
     const betaBody = "Beta gone soon.\n\nBeta stays.";
     const loaded = await docsProject({
@@ -64,7 +49,7 @@ describe("the Inbox page", () => {
         { name: "Beta", folder: "Guides", body: betaBody },
       ],
     });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const alpha = pageNamed(loaded.app, "Alpha").id;
     const beta = pageNamed(loaded.app, "Beta").id;
     const first = await createPageThread(
@@ -91,59 +76,83 @@ describe("the Inbox page", () => {
     await resolvePageThread(handle, resolved.id);
     const replied = await replyToPageThread(handle, first.id, "A reply\nMore detail", "Ben");
     await writePageBody(handle, beta, "Beta stays.");
+    const mounted = await mountInbox(loaded, { width: 120, height: 24 });
+    return { ...mounted, loaded, replied };
+  }
 
-    const { setup, frame, press } = await mountInbox(loaded, { width: 120, height: 24 });
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+  test("opens on the open threads of every page, with no Status column", async () => {
+    const { frame, loaded } = await threeThreads();
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(frame).toContain("Inbox");
-    // Open filter hides the redundant Status column.
+    expect(loaded.app.getState().inboxPage.filter).toBe("open");
     expect(lineWith(frame, "Page")).not.toContain("Status");
-    // The resolved thread is filtered out; rows show the latest comment's first line and author.
-    const alphaRow = lineWith(frame, "A reply");
-    expect(alphaRow).toContain("Alpha");
-    expect(alphaRow).toContain('"Alpha first"');
-    expect(alphaRow).toContain("Ben");
-    expect(alphaRow).toMatch(/ Ben +1 /);
-    expect(alphaRow).toContain(shortLocalDate(replied.updated));
-    expect(alphaRow).not.toContain("More detail");
-    const detachedRow = lineWith(frame, "Two");
-    expect(detachedRow).toContain("Beta");
-    expect(detachedRow).toContain('Text removed "gone soon"');
-    expect(detachedRow).toContain("Anonymous");
-    expect(detachedRow).toMatch(/ Anonymous +0 /);
+    lineWith(frame, "A reply");
+    lineWith(frame, "Two");
     expect(frame).not.toContain('"stays"');
+  });
 
-    let shown = await press("2");
+  test("a row shows its page, the latest comment's first line, the quote, its author, the replies and the date", async () => {
+    const { frame, replied } = await threeThreads();
+    const row = lineWith(frame, "A reply");
+    expect(row).toContain("Alpha");
+    expect(row).toContain('"Alpha first"');
+    expect(row).toMatch(/ Ben +1 /);
+    expect(row).toContain(shortLocalDate(replied.updated));
+    expect(row).not.toContain("More detail");
+  });
+
+  test("a thread on removed text says so beside its quote, and one with no author shows Anonymous", async () => {
+    const { frame } = await threeThreads();
+    const row = lineWith(frame, "Two");
+    expect(row).toContain("Beta");
+    expect(row).toContain('Text removed "gone soon"');
+    expect(row).toMatch(/ Anonymous +0 /);
+  });
+
+  test("2 shows the resolved threads only, with no Status column", async () => {
+    const { press, loaded } = await threeThreads();
+    const shown = await press("2");
     expect(loaded.app.getState().inboxPage.filter).toBe("resolved");
     expect(lineWith(shown, "Page")).not.toContain("Status");
     expect(lineWith(shown, "Three")).toContain('"stays"');
     expect(shown).not.toContain("A reply");
+  });
 
-    shown = await press("]");
+  test("All shows every thread with a Status column saying Open or Resolved", async () => {
+    const { press, loaded } = await threeThreads();
+    const shown = await press("3");
     expect(loaded.app.getState().inboxPage.filter).toBe("all");
-    // Status column appears only under the All filter.
     expect(lineWith(shown, "Page")).toContain("Status");
     expect(lineWith(shown, "Three")).toContain("Resolved");
     expect(lineWith(shown, "A reply")).toContain("Open");
     expect(shown).toContain('"stays"');
     expect(shown).toContain('"Alpha first"');
     expect(shown).toContain('"gone soon"');
+  });
 
-    shown = await press("]");
-    expect(loaded.app.getState().inboxPage.filter).toBe("open");
-    expect(lineWith(shown, "Page")).not.toContain("Status");
-    expect(shown).not.toContain('"stays"');
-    shown = await press("[");
-    expect(loaded.app.getState().inboxPage.filter).toBe("all");
+  test("] and [ step through Open, Resolved and All, wrapping, and 1 goes back to Open", async () => {
+    const { press, setup, loaded } = await threeThreads();
+    const filter = () => loaded.app.getState().inboxPage.filter;
+    await press("]");
+    expect(filter()).toBe("resolved");
+    await press("]");
+    expect(filter()).toBe("all");
+    const open = await press("]");
+    expect(filter()).toBe("open");
+    expect(lineWith(open, "Page")).not.toContain("Status");
+    expect(open).not.toContain('"stays"');
+    await press("[");
+    expect(filter()).toBe("all");
     await press("1");
-    expect(loaded.app.getState().inboxPage.filter).toBe("open");
+    expect(filter()).toBe("open");
     expect(setup.captureCharFrame()).toContain("A reply");
   });
 
   test("at 80 columns two detached threads on the same long page show distinct comments, and at 160 the page name is not cut", async () => {
-    const pageName = "Notes for implementation";
+    const pageName = "Notes for the implementation team";
     const body = "The first anchor.\n\nThe second anchor.";
     const loaded = await docsProject({ pages: [{ name: pageName, body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, pageName).id;
     await createPageThread(
       handle,
@@ -183,7 +192,7 @@ describe("the Inbox page", () => {
     expect(await press("3")).toContain("No threads");
     // Nothing under the cursor: enter opens nothing.
     await press("return");
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
   });
 
   test("enter opens the page with the thread active inside a closed expander, and escape comes back to the same row", async () => {
@@ -192,7 +201,7 @@ describe("the Inbox page", () => {
     lines.push("", "::: details Hidden section", "Inside closed details.", ":::");
     const body = lines.join("\n");
     const loaded = await docsProject({ pages: [{ name: "Big", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Big").id;
     const hidden = await createPageThread(
       handle,
@@ -227,7 +236,7 @@ describe("the Inbox page", () => {
 
     frame = await enter();
     frame = await until(setup, () => setup.captureCharFrame().includes("Hidden note"));
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox", "doc"]);
+    expect(screenKinds(loaded)).toEqual(["inbox", "doc"]);
     expect(frame).toContain("Inside closed details.");
     expect(frame).toContain("Thread 31/31");
     expect(loaded.app.getState().inboxPage.selected).toBe(hidden.id);
@@ -235,7 +244,7 @@ describe("the Inbox page", () => {
     // The first escape closes the thread, the next leaves the page.
     await pressEscape();
     frame = await pressEscape();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(frame).toBe(before);
   });
 
@@ -266,7 +275,7 @@ describe("the Inbox page", () => {
   test("a thread resolved on the page opened from the Inbox leaves the open list", async () => {
     const body = "Resolve me here. Keep me too.";
     const loaded = await docsProject({ pages: [{ name: "Flow", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Flow").id;
     await createPageThread(handle, pageId, [anchorFor(body, "Keep me")], "Stays open", "Ada");
     await createPageThread(handle, pageId, [anchorFor(body, "Resolve me")], "Will close", "Ada");
@@ -289,7 +298,7 @@ describe("the Inbox page", () => {
     );
     await pressEscape();
     const shown = await pressEscape();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(shown).not.toContain('"Resolve me"');
     expect(cursorLine(shown)).toContain('"Keep me"');
   });
@@ -297,7 +306,7 @@ describe("the Inbox page", () => {
   test("rows come latest first", async () => {
     const body = "Older one. Newer one.";
     const loaded = await docsProject({ pages: [{ name: "Order", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Order").id;
     const older = await createPageThread(handle, pageId, [anchorFor(body, "Older")], "A", "Ada");
     await Bun.sleep(5);
@@ -313,7 +322,7 @@ describe("the Inbox page", () => {
   test("the cursor keeps its row through another page when its thread is filtered out", async () => {
     const body = "One two three four.";
     const loaded = await docsProject({ pages: [{ name: "Rows", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Rows").id;
     for (const word of ["One", "two", "three", "four"]) {
       await createPageThread(handle, pageId, [anchorFor(body, word)], word, "Ada");
@@ -329,12 +338,12 @@ describe("the Inbox page", () => {
       setup,
       () => loaded.app.getState().project?.inboxThreads?.some((each) => each.resolved) === true,
     );
-    const row = rowOf(frame, "›");
+    const row = cursorRow(frame);
     await step(setup, () => loaded.app.actions.showPage("tickets"));
     await step(setup, () => loaded.app.actions.showPage("inbox"));
     frame = await until(setup, () => loaded.app.getState().project?.inboxThreads !== undefined);
     frame = await step(setup);
-    expect(rowOf(frame, "›")).toBe(row);
+    expect(cursorRow(frame)).toBe(row);
   });
 
   test("a page deleted while the Inbox is on the stack takes its threads off it", async () => {
@@ -344,7 +353,7 @@ describe("the Inbox page", () => {
         { name: "Drop", body: "Dropped text." },
       ],
     });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const keep = pageNamed(loaded.app, "Keep").id;
     const drop = pageNamed(loaded.app, "Drop").id;
     await createPageThread(handle, keep, [anchorFor("Kept text.", "Kept")], "K", "Ada");
@@ -363,7 +372,7 @@ describe("the Inbox page", () => {
   test("a thread deleted outside leaves the Inbox when the page opened from it finds it gone", async () => {
     const body = "Vanishing thread text.";
     const loaded = await docsProject({ pages: [{ name: "Gone", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Gone").id;
     const thread = await createPageThread(
       handle,
@@ -382,14 +391,14 @@ describe("the Inbox page", () => {
     await press("x");
     await until(setup, () => loaded.app.getState().project?.inboxThreads?.length === 0);
     const frame = await pressEscape();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(frame).toContain("No open threads");
   });
 
   test("a thread made on a page opened from the Inbox is listed on the way back", async () => {
     const body = "Existing note. Fresh note.";
     const loaded = await docsProject({ pages: [{ name: "Make", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Make").id;
     await createPageThread(handle, pageId, [anchorFor(body, "Existing")], "E", "Ada");
     const { setup, enter, pressEscape } = await mountInbox(loaded, { width: 120, height: 20 });
@@ -401,14 +410,14 @@ describe("the Inbox page", () => {
     await until(setup, () => loaded.app.getState().project?.inboxThreads?.length === 2);
     await pressEscape();
     const frame = await pressEscape();
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(frame).toContain('"Fresh"');
   });
 
   test("showing the Inbox over a page opened from it closes the page and reads the list again", async () => {
     const body = "Reread text.";
     const loaded = await docsProject({ pages: [{ name: "Again", body }] });
-    const handle = handleOf(loaded);
+    const { handle } = loaded;
     const pageId = pageNamed(loaded.app, "Again").id;
     await createPageThread(handle, pageId, [anchorFor(body, "Reread")], "R", "Ada");
     const { setup, enter } = await mountInbox(loaded, { width: 120, height: 20 });
@@ -420,7 +429,7 @@ describe("the Inbox page", () => {
       setup,
       () => loaded.app.getState().project?.inboxThreads?.length === 2,
     );
-    expect(loaded.app.getState().screens.map((screen) => screen.kind)).toEqual(["inbox"]);
+    expect(screenKinds(loaded)).toEqual(["inbox"]);
     expect(frame).toContain('"text"');
   });
 });

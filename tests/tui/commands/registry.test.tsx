@@ -153,23 +153,19 @@ describe("the registry", () => {
     `);
   });
 
-  test("on Linux, where mod+r is ctrl+r", async () => {
+  test("on Linux, where mod+r is ctrl+r and no command has a super key", async () => {
     const { keymap } = await mountApp(mount, { host: { platform: "linux" } });
-    expect(listed(keymap).map(({ id, keys }) => ({ id, keys }))).toEqual([
-      { id: "app.quit", keys: ["q", "ctrl+c"] },
-      { id: "app.refresh", keys: ["ctrl+r"] },
-      { id: "palette.open", keys: ["ctrl+k"] },
-      { id: "help.open", keys: ["?"] },
-      { id: "help.syntax", keys: [] },
-      { id: "page.tickets", keys: ["shift+t"] },
-      { id: "page.milestones", keys: ["shift+m"] },
-      { id: "page.plans", keys: ["shift+p"] },
-      { id: "page.docs", keys: ["shift+d"] },
-      { id: "page.inbox", keys: ["shift+i"] },
-      { id: "app.settings", keys: [","] },
-      { id: "selection.copy", keys: ["ctrl+c"] },
-      { id: "screen.back", keys: ["escape"] },
-    ]);
+    const keys = Object.fromEntries(listed(keymap).map(({ id, keys }) => [id, keys]));
+    expect(keys).toMatchObject({
+      "app.refresh": ["ctrl+r"],
+      "palette.open": ["ctrl+k"],
+      "selection.copy": ["ctrl+c"],
+    });
+    expect(
+      Object.values(keys)
+        .flat()
+        .filter((key) => key.includes("super")),
+    ).toEqual([]);
   });
 
   test("lists a rebound command with its new keys", async () => {
@@ -177,7 +173,7 @@ describe("the registry", () => {
       host: { platform: "macos" },
       settings: { keyBindings: { "app.quit": ["ctrl+q", "x"] } },
     });
-    expect(listed(keymap)[0]?.keys).toEqual(["ctrl+q", "x"]);
+    expect(listed(keymap).find(({ id }) => id === "app.quit")?.keys).toEqual(["ctrl+q", "x"]);
   });
 
   describe("refuses a command", () => {

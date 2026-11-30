@@ -118,8 +118,7 @@ describe("selectors", () => {
   test("a view's tickets: the board all but the backlog, the backlog its own, the table every one", () => {
     expect(ids(viewTickets("board", TICKETS))).toEqual([5, 9, 1, 3, 4]);
     expect(ids(viewTickets("backlog", TICKETS))).toEqual([2, 7]);
-    expect(viewTickets("table", TICKETS)).toBe(TICKETS);
-    expect(viewTickets("board", TICKETS)).toBe(viewTickets("board", TICKETS));
+    expect(ids(viewTickets("table", TICKETS))).toEqual(ids(TICKETS));
   });
 
   test("next and previous view wrap at the ends", () => {
@@ -185,13 +184,17 @@ describe("the selection after a change", () => {
   });
 });
 
-describe("on the 4,000-ticket fixture", () => {
+/** Tickets in a fixture spread evenly over the four default statuses, ranked in a shuffled order. */
+const FIXTURE_TICKETS = 24;
+const PER_STATUS = FIXTURE_TICKETS / 4;
+
+describe("on a fixture ranked in a shuffled order", () => {
   let loaded: LoadedApp;
   let tickets: readonly TicketRecord[];
   let statuses: readonly StatusRecord[];
 
   beforeAll(async () => {
-    loaded = await loadedApp(4000);
+    loaded = await loadedApp(FIXTURE_TICKETS);
     tickets = loaded.app.getState().project?.tickets ?? [];
     statuses = loaded.app.getState().project?.statuses ?? [];
   });
@@ -206,38 +209,44 @@ describe("on the 4,000-ticket fixture", () => {
     );
   }
 
-  test("the state holds the tickets in the fixture's rank order", () => {
+  test("the state holds the tickets in the fixture's rank order, which is not id order", () => {
     expect(ids(tickets)).toEqual([...loaded.fixture.rankOrder]);
+    expect(ids(tickets)).not.toEqual(ids(tickets).toSorted((a, b) => a - b));
   });
 
   test("by status: each group holds its status's tickets in rank order, and together every ticket", () => {
     const groups = ticketsByStatus(tickets, statuses);
     expect(groups.map((group) => group.status.name)).toEqual(statuses.map((each) => each.name));
     for (const group of groups) {
-      expect(group.tickets).toHaveLength(1000);
+      expect(group.tickets).toHaveLength(PER_STATUS);
       expect(group.tickets.every((each) => each.status === group.status.name)).toBe(true);
       expect(inRankOrder(group.tickets)).toBe(true);
       expect(ticketsOfStatus(tickets, group.status.name)).toEqual(group.tickets);
     }
-    expect(groups.reduce((sum, group) => sum + group.tickets.length, 0)).toBe(4000);
+    expect(groups.reduce((sum, group) => sum + group.tickets.length, 0)).toBe(FIXTURE_TICKETS);
   });
 
   test("by category and the counts agree with the groups", () => {
     const byStatus = countsByStatus(tickets, statuses);
-    for (const status of statuses) expect(byStatus.get(status.id)).toBe(1000);
+    for (const status of statuses) expect(byStatus.get(status.id)).toBe(PER_STATUS);
     const byCategory = countsByCategory(tickets);
     for (const category of STATUS_CATEGORIES) {
       const list = ticketsOfCategory(tickets, category);
       expect(byCategory[category]).toBe(list.length);
       expect(inRankOrder(list)).toBe(true);
     }
-    expect(byCategory).toEqual({ backlog: 1000, unstarted: 1000, started: 1000, complete: 1000 });
+    expect(byCategory).toEqual({
+      backlog: PER_STATUS,
+      unstarted: PER_STATUS,
+      started: PER_STATUS,
+      complete: PER_STATUS,
+    });
   });
 
   test("the views' lists keep rank order; the board and the backlog split the tickets", () => {
     const board = viewTickets("board", tickets);
     const backlog = viewTickets("backlog", tickets);
-    expect(board.length + backlog.length).toBe(4000);
+    expect(board.length + backlog.length).toBe(FIXTURE_TICKETS);
     expect(board.some((each) => each.category === "backlog")).toBe(false);
     expect(inRankOrder(board) && inRankOrder(backlog)).toBe(true);
   });
@@ -245,7 +254,7 @@ describe("on the 4,000-ticket fixture", () => {
   test("the board's cursor for a selected backlog ticket is the next board ticket in rank order", () => {
     const ranks = rankPositions(tickets);
     const board = viewTickets("board", tickets);
-    for (const chosen of viewTickets("backlog", tickets).slice(0, 50)) {
+    for (const chosen of viewTickets("backlog", tickets)) {
       const place = ranks.get(chosen.id) ?? -1;
       const expected = tickets.slice(place).find((each) => each.category !== "backlog")?.id;
       expect(cursorTicket(board, tickets, chosen.id)).toBe(expected ?? board.at(-1)?.id);

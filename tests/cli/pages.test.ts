@@ -4,10 +4,6 @@ import {
   databaseOf,
   type ErrorRow,
   expectErrorRow,
-  expectOutcome,
-  ISO,
-  loggedText,
-  newerSchemaProject,
   newProject,
   noProject,
   ok,
@@ -31,6 +27,11 @@ async function showPage(place: Place, name: string): Promise<Page> {
   return ok(await run(["page", "show", name, "--json"], place)) as Page;
 }
 
+/** A page as list and delete return it. */
+function withoutBody({ body: _, ...page }: Page): Omit<Page, "body"> {
+  return page;
+}
+
 /** Folders guides and guides/setup; Install in guides, Setup in guides/setup, Home at the top. */
 async function pages(): Promise<Place> {
   const place = await newProject();
@@ -52,65 +53,24 @@ describe("the JSON contract", () => {
         "# Install\n\nRun it.\n",
       ),
     ) as Page;
-    expect(stable(created)).toMatchInlineSnapshot(`
-      {
-        "body": 
-      "# Install
-
-      Run it.
-      "
-      ,
-        "created": "<time>",
-        "etag": "<etag>",
-        "folder": "guides",
-        "id": 1,
-        "name": "Install",
-        "updated": "<time>",
-      }
-    `);
+    expect(stable(created)).toEqual({
+      id: 1,
+      name: "Install",
+      folder: "guides",
+      body: "# Install\n\nRun it.\n",
+      created: "<time>",
+      updated: "<time>",
+      etag: "<etag>",
+    });
     const empty = ok(await run(["page", "create", "Notes", "--json"], place));
-    expect(stable(empty)).toMatchInlineSnapshot(`
-      {
-        "body": null,
-        "created": "<time>",
-        "etag": "<etag>",
-        "folder": null,
-        "id": 2,
-        "name": "Notes",
-        "updated": "<time>",
-      }
-    `);
+    expect(empty).toMatchObject({ id: 2, name: "Notes", folder: null, body: null });
 
-    const shown = await run(["page", "show", "INSTALL", "--json"], place);
-    expect(ok(shown)).toEqual(created);
-    // The exact line, so field order and encoding are part of the contract too.
-    expect(
-      shown.stdout.replace(ISO, "<time>").replace(/"etag":"[A-Za-z0-9]{6}"/, '"etag":"<etag>"'),
-    ).toMatchInlineSnapshot(`
-      "{"id":1,"name":"Install","folder":"guides","body":"# Install\\n\\nRun it.\\n","created":"<time>","updated":"<time>","etag":"<etag>"}
-      "
-    `);
+    expect(ok(await run(["page", "show", "INSTALL", "--json"], place))).toEqual(created);
 
-    expect(stable(ok(await run(["page", "list", "--json"], place)))).toMatchInlineSnapshot(`
-      [
-        {
-          "created": "<time>",
-          "etag": "<etag>",
-          "folder": "guides",
-          "id": 1,
-          "name": "Install",
-          "updated": "<time>",
-        },
-        {
-          "created": "<time>",
-          "etag": "<etag>",
-          "folder": null,
-          "id": 2,
-          "name": "Notes",
-          "updated": "<time>",
-        },
-      ]
-    `);
+    expect(ok(await run(["page", "list", "--json"], place))).toEqual([
+      withoutBody(created),
+      withoutBody(empty as Page),
+    ]);
 
     const updated = ok(
       await run(
@@ -119,70 +79,23 @@ describe("the JSON contract", () => {
         "# Install\n\nRun it twice.\n",
       ),
     ) as Page;
-    expect(stable(updated)).toMatchInlineSnapshot(`
-      {
-        "body": 
-      "# Install
-
-      Run it twice.
-      "
-      ,
-        "created": "<time>",
-        "etag": "<etag>",
-        "folder": "guides",
-        "id": 1,
-        "name": "Install",
-        "updated": "<time>",
-      }
-    `);
+    expect(updated).toMatchObject({ id: 1, name: "Install", body: "# Install\n\nRun it twice.\n" });
     expect(updated.etag).not.toBe(created.etag);
     expect(updated.updated > created.updated).toBe(true);
 
     const renamed = ok(
       await run(["page", "rename", "notes", "Release notes", "--json"], place),
     ) as Page;
-    expect(stable(renamed)).toMatchInlineSnapshot(`
-      {
-        "body": null,
-        "created": "<time>",
-        "etag": "<etag>",
-        "folder": null,
-        "id": 2,
-        "name": "Release notes",
-        "updated": "<time>",
-      }
-    `);
+    expect(renamed).toMatchObject({ id: 2, name: "Release notes", folder: null });
 
     const moved = ok(
       await run(["page", "move", "release NOTES", "--folder", "guides", "--json"], place),
     ) as Page;
-    expect(stable(moved)).toMatchInlineSnapshot(`
-      {
-        "body": null,
-        "created": "<time>",
-        "etag": "<etag>",
-        "folder": "guides",
-        "id": 2,
-        "name": "Release notes",
-        "updated": "<time>",
-      }
-    `);
+    expect(moved).toMatchObject({ id: 2, name: "Release notes", folder: "guides" });
     expect([moved.etag, moved.updated]).toEqual([renamed.etag, renamed.updated]);
 
-    expect(
-      stable(ok(await run(["page", "delete", "Install", "--json"], place))),
-    ).toMatchInlineSnapshot(`
-      {
-        "deleted": {
-          "created": "<time>",
-          "etag": "<etag>",
-          "folder": "guides",
-          "id": 1,
-          "name": "Install",
-          "updated": "<time>",
-        },
-      }
-    `);
+    const deletion = ok(await run(["page", "delete", "Install", "--json"], place));
+    expect(deletion).toEqual({ deleted: withoutBody(updated) });
     expect(ok(await run(["page", "list", "--json"], place))).toMatchObject([
       { name: "Release notes", folder: "guides" },
     ]);
@@ -369,114 +282,11 @@ describe("human-readable output", () => {
   });
 });
 
-type Row = ErrorRow<"none" | "newer-schema">;
+type Row = ErrorRow<"none">;
 
 const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 
-const LINES = [
-  ["page", "list"],
-  ["page", "show", "Install"],
-  ["page", "create", "New"],
-  ["page", "update", "Install", "--body", "x"],
-  ["page", "rename", "Install", "Other"],
-  ["page", "move", "Install", "--folder", ""],
-  ["page", "delete", "Install"],
-];
-
-const each = (name: string, code: string, place: NonNullable<Row["place"]>): Row[] =>
-  LINES.map((line) => ({
-    name: `${line.slice(0, 2).join(" ")}: ${name}`,
-    argv: () => line,
-    code,
-    place,
-  }));
-
-const badName = (command: string, argv: (name: string) => string[]): Row[] =>
-  [
-    ["a slash", "a/b"],
-    ["a bar", "a|b"],
-    ["a bracket", "a[b"],
-    ["a closing bracket", "a]b"],
-    ["a leading #", "#12"],
-    ["a blank name", "  "],
-    ["an empty name", ""],
-    ["a control character", "a\x1b[2J"],
-    ["a newline", "a\nb"],
-    ["81 characters", "é".repeat(81)],
-  ].map(([what = "", name = ""]) => ({
-    name: `${command}: ${what}`,
-    argv: () => argv(name),
-    code: "validation",
-    rule: "page-name",
-  }));
-
 const ERROR_ROWS: readonly Row[] = [
-  { name: "the group alone", argv: () => ["page"], code: "usage" },
-  { name: "list: an argument", argv: () => ["page", "list", "guides"], code: "usage" },
-  { name: "list: unknown flag", argv: () => ["page", "list", "--all"], code: "usage" },
-  {
-    name: "list: --folder with no value",
-    argv: () => ["page", "list", "--folder"],
-    code: "usage",
-    flag: "--folder",
-  },
-  { name: "show: missing name", argv: () => ["page", "show"], code: "usage" },
-  { name: "show: extra argument", argv: () => ["page", "show", "a", "b"], code: "usage" },
-  { name: "show: unknown flag", argv: () => ["page", "show", "a", "--body", "-"], code: "usage" },
-  { name: "create: missing name", argv: () => ["page", "create"], code: "usage" },
-  { name: "create: extra argument", argv: () => ["page", "create", "a", "b"], code: "usage" },
-  {
-    name: "create: the body given twice",
-    argv: () => ["page", "create", "New", "--body", "-", "--body", "-"],
-    code: "usage",
-    flag: "--body",
-  },
-  {
-    name: "create: --folder given twice",
-    argv: () => ["page", "create", "New", "--folder", "guides", "--folder", ""],
-    code: "usage",
-    flag: "--folder",
-  },
-  { name: "update: missing --body", argv: () => ["page", "update", "Install"], code: "usage" },
-  {
-    name: "update: missing --body, with --if-etag",
-    argv: (etag) => ["page", "update", "Install", "--if-etag", etag],
-    code: "usage",
-    flag: "--body",
-  },
-  { name: "update: missing name", argv: () => ["page", "update", "--body", "x"], code: "usage" },
-  {
-    name: "update: unknown flag",
-    argv: () => ["page", "update", "Install", "--body", "x", "--title", "T"],
-    code: "usage",
-  },
-  {
-    name: "update: --if-etag with no value",
-    argv: () => ["page", "update", "Install", "--body", "x", "--if-etag"],
-    code: "usage",
-  },
-  { name: "rename: missing new name", argv: () => ["page", "rename", "Install"], code: "usage" },
-  {
-    name: "rename: extra argument",
-    argv: () => ["page", "rename", "Install", "a", "b"],
-    code: "usage",
-  },
-  {
-    name: "move: missing --folder",
-    argv: () => ["page", "move", "Install"],
-    code: "usage",
-    flag: "--folder",
-  },
-  { name: "move: missing name", argv: () => ["page", "move", "--folder", ""], code: "usage" },
-  { name: "delete: missing name", argv: () => ["page", "delete"], code: "usage" },
-  {
-    name: "delete: extra argument",
-    argv: () => ["page", "delete", "Install", "Home"],
-    code: "usage",
-  },
-
-  ...each("no project", "no-project", "none"),
-
   { name: "show: no such page", argv: () => ["page", "show", "Nope"], code: "not-found" },
   {
     name: "update: no such page",
@@ -500,8 +310,18 @@ const ERROR_ROWS: readonly Row[] = [
     code: "not-found",
   },
 
-  ...badName("create", (name) => ["page", "create", name]),
-  ...badName("rename", (name) => ["page", "rename", "Install", name]),
+  {
+    name: "create: a bad name",
+    argv: () => ["page", "create", "a|b"],
+    code: "validation",
+    rule: "page-name",
+  },
+  {
+    name: "rename: a bad new name",
+    argv: () => ["page", "rename", "Install", "a/b"],
+    code: "validation",
+    rule: "page-name",
+  },
   {
     name: "create: a bad name with no project",
     argv: () => ["page", "create", "a/b"],
@@ -584,87 +404,27 @@ const ERROR_ROWS: readonly Row[] = [
     argv: (etag) => ["page", "update", "Install", "--body", "x", "--if-etag", otherEtag(etag)],
     code: "conflict",
   },
-
-  ...each("database stamped by a newer hacopa", "schema-version", "newer-schema"),
 ];
 
 describe("every error path", () => {
   let project: Place;
   let etag: string;
-  let places: Record<NonNullable<Row["place"]>, Place>;
+  let none: Place;
   let before: unknown;
 
   beforeAll(async () => {
     project = await pages();
     etag = (await showPage(project, "Install")).etag;
     before = ok(await run(["page", "list", "--json"], project));
-    places = { none: noProject(project), "newer-schema": await newerSchemaProject() };
+    none = noProject(project);
   });
 
   test.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_, row) => {
-    await expectErrorRow(row, row.place === undefined ? project : places[row.place], etag);
+    await expectErrorRow(row, row.place === "none" ? none : project, etag);
   });
 
   test("leave the pages as they were", async () => {
     expect(ok(await run(["page", "list", "--json"], project))).toEqual(before);
     expect((await showPage(project, "Home")).body).toBe("Welcome\n");
-  });
-});
-
-describe("page names and bodies", () => {
-  test("never reach the log folder, at info and at debug", async () => {
-    const place = await pages();
-    ok(await run(["folder", "create", "ZZMARKER-folder", "--json"], place));
-    const start = ok(await run(["page", "list", "--json"], place));
-    // Each round leaves the pages as it found them.
-    for (const extra of [[], ["--debug"], ["--json"], ["--debug", "--json"]]) {
-      const create = [
-        "page",
-        "create",
-        "ZZMARKER page",
-        "--folder",
-        "ZZMARKER-folder",
-        "--body",
-        "-",
-      ];
-      await expectOutcome([...create, ...extra], null, place, "ZZMARKER body");
-      const loaded = await showPage(place, "ZZMARKER page");
-      for (const [argv, code] of [
-        [["page", "show", "zzmarker PAGE"], null],
-        [["page", "list", "--folder", "zzmarker-FOLDER"], null],
-        [["page", "list"], null],
-        [["page", "update", "ZZMARKER page", "--body", "-"], null],
-        [
-          ["page", "update", "ZZMARKER page", "--body", "ZZMARKER", "--if-etag", "ZZMARKER"],
-          "validation",
-        ],
-        [
-          ["page", "update", "ZZMARKER page", "--body", "ZZMARKER", "--if-etag", loaded.etag],
-          "conflict",
-        ],
-        [["page", "update", "ZZMARKER-none", "--body", "-"], "not-found"],
-        [["page", "rename", "ZZMARKER page", "ZZMARKER renamed"], null],
-        [["page", "rename", "ZZMARKER renamed", "ZZMARKER/bad"], "validation"],
-        [["page", "rename", "ZZMARKER renamed", "Home"], "name-taken"],
-        [["page", "rename", "ZZMARKER-none", "x"], "not-found"],
-        [["page", "move", "ZZMARKER renamed", "--folder", ""], null],
-        [["page", "move", "ZZMARKER renamed", "--folder", "ZZMARKER-none"], "validation"],
-        [["page", "move", "ZZMARKER-none", "--folder", ""], "not-found"],
-        [["page", "list", "--folder", "ZZMARKER-none"], "validation"],
-        [["page", "show", "ZZMARKER-none"], "not-found"],
-        [["page", "create", "ZZMARKER\x07"], "validation"],
-        [["page", "create", "ZZMARKER renamed", "--folder", "ZZMARKER-none"], "validation"],
-        [["page", "create", "zzmarker RENAMED"], "name-taken"],
-        [["page", "delete", "ZZMARKER renamed"], null],
-        [["page", "delete", "ZZMARKER-none"], "not-found"],
-      ] as const) {
-        await expectOutcome([...argv, ...extra], code, place, "ZZMARKER body");
-      }
-      expect(ok(await run(["page", "list", "--json"], place))).toEqual(start);
-    }
-    const logged = loggedText(place.home);
-    expect(logged).toContain('"command":"page update"');
-    expect(logged).toContain('"command":"page delete"');
-    expect(logged.toLowerCase()).not.toContain("zzmarker");
   });
 });

@@ -1,216 +1,248 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ICONS } from "../../src/core/icons.ts";
-import { matchQuote } from "../../src/core/markdown/anchors.ts";
-import { parsePage, segmentsOf } from "../../src/core/markdown/segments.ts";
-import { createPageThread, replyToPageThread } from "../../src/service/comments.ts";
-import { createPage } from "../../src/service/pages.ts";
-import { createTicket } from "../../src/service/tickets.ts";
+import {
+  addTicketComment,
+  createPageThread,
+  replyToPageThread,
+} from "../../src/service/comments.ts";
+import type { ProjectHandle } from "../../src/service/handle.ts";
+import { createPage, writePageBody } from "../../src/service/pages.ts";
+import { createTicket, updateTicket } from "../../src/service/tickets.ts";
 import { setUserSetting } from "../../src/service/user-settings.ts";
+import type { PlainScreenKind } from "../../src/tui/state/app-state.ts";
 import { mountApp } from "./commands/harness.tsx";
+import { until } from "./frame.ts";
 import { mountPerTest, step } from "./render.ts";
-import { closeHandles, loadedApp } from "./state/helpers.ts";
-import { cliJson, runElsewhere, until } from "./tickets/helpers.tsx";
+import { anchorFor, closeHandles, loadedApp } from "./state/helpers.ts";
+import { runElsewhere } from "./tickets/helpers.tsx";
 import { cellColours, columnOf, lines, lineWith, rowOf, strayColours } from "./widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-function anchorFor(body: string, quote: string) {
-  const match = matchQuote(segmentsOf(parsePage(body)), quote);
-  if (match.kind !== "matched") throw new Error(`quote not found: ${quote}`);
-  return match.occurrence.anchor;
+const MARK = ICONS.unicode.changed;
+
+/** Tickets 1 to 3 to do, 4 and 5 in the backlog. */
+async function fiveTickets(handle: ProjectHandle): Promise<void> {
+  await createTicket(handle, { title: "Untouched active", status: "To do" });
+  await createTicket(handle, { title: "Will update", status: "To do" });
+  await createTicket(handle, { title: "Will get comment", status: "To do" });
+  await createTicket(handle, { title: "Untouched backlog", status: "Backlog" });
+  await createTicket(handle, { title: "Updated backlog", status: "Backlog" });
 }
 
-describe("refresh change marks", () => {
-  test("CLI writes then ctrl+r mark exactly what changed across Board, Table, Backlog, Ticket detail, Docs tree, Thread pane and Inbox, and a second ctrl+r clears every mark", async () => {
-    const loaded = await loadedApp(0, async (handle) => {
-      await createTicket(handle, { title: "Untouched active", status: "To do" });
-      await createTicket(handle, { title: "Will update", status: "To do" });
-      await createTicket(handle, { title: "Will get comment", status: "To do" });
-      await createTicket(handle, { title: "Untouched backlog", status: "Backlog" });
-      await createTicket(handle, { title: "Updated backlog", status: "Backlog" });
-      await createPage(handle, { name: "Untouched doc", folder: "", body: "Stay the same." });
-      const doc = await createPage(handle, {
-        name: "Edited doc",
-        folder: "",
-        body: "Alpha beta gamma.",
-      });
-      await createPageThread(
-        handle,
-        doc.id,
-        [anchorFor("Alpha beta gamma.", "Alpha")],
-        "Opening note",
-        "Ada",
-      );
-      await createPageThread(
-        handle,
-        doc.id,
-        [anchorFor("Alpha beta gamma.", "gamma")],
-        "Quiet thread",
-        "Ada",
-      );
-    });
+const BODY = "Alpha beta gamma.";
 
-    const { app } = loaded;
-    app.actions.showPage("tickets");
-    const { setup } = await mountApp(mount, { app, renderer: { width: 120, height: 32 } });
-    await step(setup);
-    const refresh = () => step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
-    const mark = ICONS.unicode.changed;
-    const warning = app.getState().theme.colours.warning;
+/** Pages Untouched doc and Edited doc, the second with thread 1 on Alpha and thread 2 on gamma. */
+async function twoPages(handle: ProjectHandle): Promise<void> {
+  await createPage(handle, { name: "Untouched doc", folder: "", body: "Stay the same." });
+  const doc = await createPage(handle, { name: "Edited doc", folder: "", body: BODY });
+  await createPageThread(handle, doc.id, [anchorFor(BODY, "Alpha")], "Opening note", "Ada");
+  await createPageThread(handle, doc.id, [anchorFor(BODY, "gamma")], "Quiet thread", "Ada");
+}
 
-    // External CLI writes: update ticket #2, comment on ticket #3, create ticket #6, update backlog #5,
-    // update page "Edited doc", create page "New doc", reply to thread #1, create thread on "Untouched doc".
-    await runElsewhere(loaded, ["ticket", "update", "2", "--title", "Updated active"]);
-    await runElsewhere(loaded, [
-      "ticket",
-      "comment",
-      "add",
-      "3",
-      "--body",
-      "Agent note",
-      "--author",
-      "Bot",
-    ]);
-    await runElsewhere(loaded, ["ticket", "create", "--title", "Brand new", "--status", "To do"]);
-    await runElsewhere(loaded, ["ticket", "update", "5", "--title", "Updated backlog title"]);
-    await runElsewhere(loaded, [
-      "page",
-      "update",
-      "Edited doc",
-      "--body",
-      "Alpha beta gamma delta.",
-    ]);
-    await runElsewhere(loaded, ["page", "create", "New doc", "--body", "Fresh page"]);
-    await runElsewhere(loaded, [
-      "comment",
-      "reply",
-      "1",
-      "--body",
-      "Agent reply",
-      "--author",
-      "Bot",
-    ]);
-    await cliJson(loaded, [
-      "comment",
-      "create",
-      "Untouched doc",
-      "--quote",
-      "Stay",
-      "--body",
-      "New thread body",
-      "--author",
-      "Bot",
-    ]);
+/**
+ * The app over `page` of a project `prepare` filled. The tests write through the project's handle,
+ * which the app state does not see, as another hacopa's writes; `refresh` presses ctrl+r.
+ */
+async function mountProject(
+  prepare: (handle: ProjectHandle) => Promise<void>,
+  page: PlainScreenKind = "tickets",
+) {
+  const loaded = await loadedApp(0, prepare);
+  loaded.app.actions.showPage(page);
+  const { setup } = await mountApp(mount, {
+    app: loaded.app,
+    renderer: { width: 120, height: 32 },
+  });
+  await step(setup);
+  const refresh = () => step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+  return { ...loaded, setup, refresh };
+}
 
-    // Manual refresh via ctrl+r (no notice line added).
-    let frame = await refresh();
+describe("after ctrl+r, a change made elsewhere is marked", () => {
+  test("on the board: a card the CLI updated, commented on or created, in the warning colour, and no other", async () => {
+    const project = await mountProject(fiveTickets);
+    const { app, setup } = project;
+    await runElsewhere(project, ["ticket", "update", "2", "--title", "Updated active"]);
+    await runElsewhere(project, ["ticket", "comment", "add", "3", "--body", "Agent note"]);
+    await runElsewhere(project, ["ticket", "create", "--title", "Brand new", "--status", "To do"]);
+    const frame = await project.refresh();
     expect(app.getState().notice).toBeNull();
     expect(strayColours(setup.captureSpans(), app.getState().theme)).toEqual([]);
-
-    // 1. Board cards: #2, #3, #6 marked; #1 unmarked.
-    expect(lineWith(frame, "#2 Updated active")).toContain(mark);
-    expect(lineWith(frame, "#3 Will get comment")).toContain(mark);
-    expect(lineWith(frame, "#6 Brand new")).toContain(mark);
-    expect(lineWith(frame, "#1 Untouched active")).not.toContain(mark);
-    const boardRow = rowOf(frame, "#2 Updated active");
-    const boardCol = columnOf(lines(frame)[boardRow] ?? "", mark);
-    expect(cellColours(setup.captureSpans(), boardRow)[boardCol]?.fg).toBe(warning);
-
-    // 2. Table view: #2, #3, #5, #6 marked; #1, #4 unmarked.
-    await step(setup, () => app.actions.showTicketsView("table"));
-    frame = setup.captureCharFrame();
-    expect(lineWith(frame, "Updated active")).toContain(mark);
-    expect(lineWith(frame, "Will get comment")).toContain(mark);
-    expect(lineWith(frame, "Updated backlog title")).toContain(mark);
-    expect(lineWith(frame, "Brand new")).toContain(mark);
-    expect(lineWith(frame, "Untouched active")).not.toContain(mark);
-    expect(lineWith(frame, "Untouched backlog")).not.toContain(mark);
-
-    // 3. Backlog view: #5 marked; #4 unmarked.
-    await step(setup, () => app.actions.showTicketsView("backlog"));
-    frame = setup.captureCharFrame();
-    expect(lineWith(frame, "Updated backlog title")).toContain(mark);
-    expect(lineWith(frame, "Untouched backlog")).not.toContain(mark);
-
-    // 4. Ticket detail: opening ticket #3 after refresh resolves and marks the new comment!
-    await step(setup, () => app.actions.pushTicket(3));
-    frame = await until(setup, () => setup.captureCharFrame().includes("Agent note"));
-    expect(lineWith(frame, "Bot")).toContain(mark);
-
-    // Also while detail is already open, another CLI comment + ctrl+r marks only the newest comment.
-    await runElsewhere(loaded, [
-      "ticket",
-      "comment",
-      "add",
-      "3",
-      "--body",
-      "Second agent note",
-      "--author",
-      "Bot2",
-    ]);
-    frame = await refresh();
-    await until(setup, () => setup.captureCharFrame().includes("Second agent note"));
-    frame = setup.captureCharFrame();
-    expect(lineWith(frame, "Bot2")).toContain(mark);
-    expect(lineWith(frame, "Bot ")).not.toContain(mark);
-
-    // Re-trigger CLI edits on docs/threads before checking Docs & Inbox (since the refresh above
-    // replaced the previous marks).
-    await runElsewhere(loaded, [
-      "page",
-      "update",
-      "Edited doc",
-      "--body",
-      "Alpha beta gamma epsilon.",
-    ]);
-    await runElsewhere(loaded, [
-      "comment",
-      "reply",
-      "1",
-      "--body",
-      "Newest thread reply",
-      "--author",
-      "Reviewer",
-    ]);
-    await step(setup, () => app.actions.showPage("docs"));
-    await until(setup, () => setup.captureCharFrame().includes("Edited doc"));
-    frame = await refresh();
-
-    // 5. Docs tree: "Edited doc" marked; "Untouched doc" and "New doc" unmarked.
-    expect(lineWith(frame, "≡ Edited doc")).toContain(mark);
-    expect(lineWith(frame, "≡ Untouched doc")).not.toContain(mark);
-    expect(lineWith(frame, "≡ New doc")).not.toContain(mark);
-
-    // 6. Thread pane: select "Edited doc", open thread #1 -> only "Reviewer" reply marked; "Ada" and "Bot" unmarked.
-    const editedPage = app.getState().project?.pages.find((p) => p.name === "Edited doc");
-    if (editedPage === undefined) throw new Error("missing Edited doc");
-    await step(setup, () => app.actions.selectDoc({ kind: "page", id: editedPage.id }));
-    await until(setup, () => setup.captureCharFrame().includes("Alpha beta gamma epsilon."));
-    await step(setup, () => setup.mockInput.pressTab());
-    frame = await step(setup, () => setup.mockInput.pressKey("]"));
-    expect(frame).toContain("Newest thread reply");
-    expect(lineWith(frame, "Reviewer")).toContain(mark);
-    expect(lineWith(frame, "Ada")).not.toContain(mark);
-    expect(lineWith(frame, "Bot")).not.toContain(mark);
-
-    // 7. Inbox: thread #1 (with new reply) marked; quiet thread #2 unmarked.
-    await step(setup, () => app.actions.showPage("inbox"));
-    frame = await until(setup, () => setup.captureCharFrame().includes("Newest thread reply"));
-    expect(lineWith(frame, "Newest thread reply")).toContain(mark);
-    expect(lineWith(frame, "Quiet thread")).not.toContain(mark);
-
-    // 8. Second refresh with no changes clears EVERY mark.
-    frame = await refresh();
-    expect(lineWith(frame, "Newest thread reply")).not.toContain(mark);
-    expect(app.getState().refreshChanges.tickets.size).toBe(0);
-    expect(app.getState().refreshChanges.pages.size).toBe(0);
-    expect(app.getState().refreshChanges.threads.size).toBe(0);
-    expect(app.getState().refreshChanges.threadComments.size).toBe(0);
-    expect(app.getState().refreshChanges.ticketComments.size).toBe(0);
+    expect(lineWith(frame, "#2 Updated active")).toContain(MARK);
+    expect(lineWith(frame, "#3 Will get comment")).toContain(MARK);
+    expect(lineWith(frame, "#6 Brand new")).toContain(MARK);
+    expect(lineWith(frame, "#1 Untouched active")).not.toContain(MARK);
+    const row = rowOf(frame, "#2 Updated active");
+    const column = columnOf(lines(frame)[row] ?? "", MARK);
+    expect(cellColours(setup.captureSpans(), row)[column]?.fg).toBe(
+      app.getState().theme.colours.warning,
+    );
   });
 
-  test("TUI writes followed by a manual refresh mark nothing", async () => {
+  test("on the table and the backlog: every ticket changed, a backlog one too, and no other", async () => {
+    const project = await mountProject(fiveTickets);
+    const { app, handle, setup } = project;
+    await updateTicket(handle, 2, { title: "Updated active" });
+    await addTicketComment(handle, 3, "Agent note", "Bot");
+    await createTicket(handle, { title: "Brand new", status: "To do" });
+    await updateTicket(handle, 5, { title: "Updated backlog title" });
+    await project.refresh();
+
+    let frame = await step(setup, () => app.actions.showTicketsView("table"));
+    for (const changed of [
+      "Updated active",
+      "Will get comment",
+      "Updated backlog title",
+      "Brand new",
+    ]) {
+      expect(lineWith(frame, changed)).toContain(MARK);
+    }
+    expect(lineWith(frame, "Untouched active")).not.toContain(MARK);
+    expect(lineWith(frame, "Untouched backlog")).not.toContain(MARK);
+
+    frame = await step(setup, () => app.actions.showTicketsView("backlog"));
+    expect(lineWith(frame, "Updated backlog title")).toContain(MARK);
+    expect(lineWith(frame, "Untouched backlog")).not.toContain(MARK);
+  });
+
+  test("in a ticket's detail opened after it: the new comment, not an older one", async () => {
+    const project = await mountProject(fiveTickets);
+    const { app, handle, setup } = project;
+    await addTicketComment(handle, 3, "Older note", "Ada");
+    await project.refresh();
+    await addTicketComment(handle, 3, "Agent note", "Bot");
+    await project.refresh();
+    await step(setup, () => app.actions.pushTicket(3));
+    const frame = await until(setup, () => setup.captureCharFrame().includes("Agent note"));
+    expect(lineWith(frame, "Bot")).toContain(MARK);
+    expect(lineWith(frame, "Ada")).not.toContain(MARK);
+  });
+
+  test("in an open ticket detail: only the comment that came with this refresh", async () => {
+    const project = await mountProject(fiveTickets);
+    const { app, handle, setup } = project;
+    await addTicketComment(handle, 3, "Agent note", "Bot");
+    await project.refresh();
+    await step(setup, () => app.actions.pushTicket(3));
+    await until(setup, () => setup.captureCharFrame().includes("Agent note"));
+    await addTicketComment(handle, 3, "Second agent note", "Bot2");
+    await project.refresh();
+    const frame = await until(setup, () => setup.captureCharFrame().includes("Second agent note"));
+    expect(lineWith(frame, "Bot2")).toContain(MARK);
+    expect(lineWith(frame, "Bot ")).not.toContain(MARK);
+  });
+
+  test("in the Docs tree: a page whose body changed, not one changed before the last refresh", async () => {
+    const project = await mountProject(twoPages, "docs");
+    const { handle, setup } = project;
+    await until(setup, () => setup.captureCharFrame().includes("Edited doc"));
+    await createPage(handle, { name: "New doc", folder: "", body: "Fresh page" });
+    await project.refresh();
+    await writePageBody(handle, "Edited doc", "Alpha beta gamma delta.");
+    const frame = await project.refresh();
+    expect(lineWith(frame, "≡ Edited doc")).toContain(MARK);
+    expect(lineWith(frame, "≡ Untouched doc")).not.toContain(MARK);
+    expect(lineWith(frame, "≡ New doc")).not.toContain(MARK);
+  });
+
+  test("in the thread pane: only the reply that came with this refresh", async () => {
+    const project = await mountProject(twoPages, "docs");
+    const { app, handle, setup } = project;
+    await until(setup, () => setup.captureCharFrame().includes("Edited doc"));
+    await replyToPageThread(handle, 1, "Agent reply", "Bot");
+    await project.refresh();
+    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer");
+    await project.refresh();
+    const edited = app.getState().project?.pages.find((page) => page.name === "Edited doc");
+    if (edited === undefined) throw new Error("missing Edited doc");
+    await step(setup, () => app.actions.selectDoc({ kind: "page", id: edited.id }));
+    await until(setup, () => setup.captureCharFrame().includes(BODY));
+    await step(setup, () => setup.mockInput.pressTab());
+    const frame = await step(setup, () => setup.mockInput.pressKey("]"));
+    expect(frame).toContain("Newest thread reply");
+    expect(lineWith(frame, "Reviewer")).toContain(MARK);
+    expect(lineWith(frame, "Ada")).not.toContain(MARK);
+    expect(lineWith(frame, "Bot")).not.toContain(MARK);
+  });
+
+  test("in the Inbox: a thread with a new reply, not a quiet one, though Docs and the Inbox were never shown", async () => {
+    const project = await mountProject(twoPages);
+    const { app, handle, setup } = project;
+    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer");
+    await project.refresh();
+    await step(setup, () => app.actions.showPage("inbox"));
+    const frame = await until(setup, () =>
+      setup.captureCharFrame().includes("Newest thread reply"),
+    );
+    expect(lineWith(frame, "Newest thread reply")).toContain(MARK);
+    expect(lineWith(frame, "Quiet thread")).not.toContain(MARK);
+  });
+
+  test("with the Nerd Font mark when icons is set to nerd-font", async () => {
+    const loaded = await loadedApp(0, async (handle) => {
+      await createTicket(handle, { title: "Nerd ticket", status: "To do" });
+    });
+    setUserSetting(loaded.fixture.env, "icons", "nerd-font");
+    expect(await loaded.app.actions.refresh()).toBe(true);
+    loaded.app.actions.showPage("tickets");
+    const { setup } = await mountApp(mount, {
+      app: loaded.app,
+      followLook: true,
+      renderer: { width: 100, height: 24 },
+    });
+    await step(setup);
+    await updateTicket(loaded.handle, 1, { title: "Nerd updated" });
+    const frame = await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    expect(lineWith(frame, "#1 Nerd updated")).toContain(ICONS["nerd-font"].changed);
+    expect(lineWith(frame, "#1 Nerd updated")).not.toContain(MARK);
+  });
+});
+
+describe("no mark", () => {
+  test("after a second ctrl+r with nothing new, for any kind of change", async () => {
+    const project = await mountProject(async (handle) => {
+      await fiveTickets(handle);
+      await twoPages(handle);
+    });
+    const { app, handle, setup } = project;
+    await updateTicket(handle, 2, { title: "Updated active" });
+    await addTicketComment(handle, 3, "Agent note", "Bot");
+    await writePageBody(handle, "Edited doc", "Alpha beta gamma delta.");
+    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer");
+    await createPageThread(
+      handle,
+      "Untouched doc",
+      [anchorFor("Stay the same.", "Stay")],
+      "New thread",
+      "Bot",
+    );
+    const marked = await project.refresh();
+    expect(lineWith(marked, "#2 Updated active")).toContain(MARK);
+    const changes = () => app.getState().refreshChanges;
+    expect(changes().pages.size).toBeGreaterThan(0);
+    expect(changes().threads.size).toBeGreaterThan(0);
+    expect(changes().threadComments.size).toBeGreaterThan(0);
+    await step(setup, () => app.actions.pushTicket(3));
+    const detail = await until(setup, () => setup.captureCharFrame().includes("Agent note"));
+    expect(lineWith(detail, "Bot")).toContain(MARK);
+    expect(changes().ticketComments.size).toBeGreaterThan(0);
+
+    expect(await project.refresh()).not.toContain(MARK);
+    expect(changes().tickets.size).toBe(0);
+    expect(changes().pages.size).toBe(0);
+    expect(changes().threads.size).toBe(0);
+    expect(changes().threadComments.size).toBe(0);
+    expect(changes().ticketComments.size).toBe(0);
+    await step(setup, () => app.actions.showPage("inbox"));
+    const inbox = await until(setup, () =>
+      setup.captureCharFrame().includes("Newest thread reply"),
+    );
+    expect(inbox).not.toContain(MARK);
+  });
+
+  test("for the app's own writes, after ctrl+r", async () => {
     const loaded = await loadedApp(0, async (handle) => {
       await createTicket(handle, { title: "Base ticket", status: "To do" });
       const doc = await createPage(handle, { name: "Spec", folder: "", body: "Anchor sentence." });
@@ -223,94 +255,60 @@ describe("refresh change marks", () => {
       );
     });
     const { app } = loaded;
+    app.actions.showPage("tickets");
     const { setup } = await mountApp(mount, { app, renderer: { width: 120, height: 28 } });
     await step(setup);
 
-    // Perform TUI writes across tickets, ticket comments, pages, and page threads.
     await step(setup, async () => {
-      await app.actions.createTicket({ title: "TUI created", status: "To do" });
-      await app.actions.updateTicket(1, { title: "TUI updated" });
-      await app.actions.addTicketComment(1, "TUI ticket comment");
+      const created = await app.actions.createTicket({ title: "TUI created", status: "To do" });
+      if (created === undefined) throw new Error("ticket was not created");
+      const updated = await app.actions.updateTicket(1, { title: "TUI updated" });
+      if (updated === undefined) throw new Error("ticket was not updated");
+      const comment = await app.actions.addTicketComment(1, "TUI ticket comment");
+      if (comment === undefined) throw new Error("ticket comment was not added");
       const pageRes = await app.actions.createPage("TUI page", null);
-      if ("created" in pageRes) {
-        await app.actions.savePageBody(pageRes.created.id, "TUI body", pageRes.created.etag);
-      }
+      if (!("created" in pageRes)) throw new Error("page was not created");
+      const saved = await app.actions.savePageBody(
+        pageRes.created.id,
+        "TUI body",
+        pageRes.created.etag,
+      );
+      if (saved === undefined || !("saved" in saved)) throw new Error("page body was not saved");
       const spec = app.getState().project?.pages.find((p) => p.name === "Spec");
-      if (spec !== undefined) {
-        const createdThread = await app.actions.createPageThread(
-          spec.id,
-          [anchorFor("Anchor sentence.", "sentence")],
-          "TUI thread",
-        );
-        if (createdThread !== undefined) {
-          await app.actions.replyToPageThread(createdThread.id, "TUI reply");
-        }
-      }
+      if (spec === undefined) throw new Error("missing Spec page");
+      const createdThread = await app.actions.createPageThread(
+        spec.id,
+        [anchorFor("Anchor sentence.", "sentence")],
+        "TUI thread",
+      );
+      if (createdThread === undefined) throw new Error("thread was not created");
+      const replied = await app.actions.replyToPageThread(createdThread.id, "TUI reply");
+      if (replied === undefined) throw new Error("reply was not added");
     });
 
-    await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
+    const frame = await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
     const changes = app.getState().refreshChanges;
     expect(changes.tickets.size).toBe(0);
     expect(changes.pages.size).toBe(0);
     expect(changes.threads.size).toBe(0);
     expect(changes.threadComments.size).toBe(0);
     expect(changes.ticketComments.size).toBe(0);
-    expect(setup.captureCharFrame()).not.toContain(ICONS.unicode.changed);
+    lineWith(frame, "#1 TUI updated");
+    lineWith(frame, "#2 TUI created");
+    expect(frame).not.toContain(MARK);
   });
 
-  test("draws the Nerd Font changed mark when icons is set to nerd-font", async () => {
-    const loaded = await loadedApp(0, async (handle) => {
-      await createTicket(handle, { title: "Nerd ticket", status: "To do" });
-    });
-    setUserSetting(loaded.fixture.env, "icons", "nerd-font");
-    expect(await loaded.app.actions.refresh()).toBe(true);
-
-    loaded.app.actions.showPage("tickets");
-    const { setup } = await mountApp(mount, {
-      app: loaded.app,
-      followLook: true,
-      renderer: { width: 100, height: 24 },
-    });
-    await step(setup);
-
-    await runElsewhere(loaded, ["ticket", "update", "1", "--title", "Nerd updated"]);
-    const frame = await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
-    expect(lineWith(frame, "#1 Nerd updated")).toContain(ICONS["nerd-font"].changed);
-    expect(lineWith(frame, "#1 Nerd updated")).not.toContain(ICONS.unicode.changed);
-  });
-
-  test("replyToPageThread externally via service while on Docs marks thread in Inbox without visiting Inbox first", async () => {
+  test("for threads a docs write read again while the Inbox was on show", async () => {
     const loaded = await loadedApp(0, async (handle) => {
       const doc = await createPage(handle, { name: "Guide", folder: "", body: "Hello world." });
       await createPageThread(handle, doc.id, [anchorFor("Hello world.", "Hello")], "First", "Ada");
     });
-    const { app } = loaded;
-    const { setup } = await mountApp(mount, { app, renderer: { width: 120, height: 28 } });
-    await step(setup);
-    // Start on Tickets, never visited Docs or Inbox.
-    const handle = app.getState().project?.handle;
-    if (handle === undefined) throw new Error("missing handle");
-    await replyToPageThread(handle, 1, "External reply", "Bob");
-
-    await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
-    expect(app.getState().refreshChanges.threads.has(1)).toBe(true);
-    await step(setup, () => app.actions.showPage("inbox"));
-    const frame = await until(setup, () => setup.captureCharFrame().includes("External reply"));
-    expect(lineWith(frame, "External reply")).toContain(ICONS.unicode.changed);
-  });
-
-  test("threads a docs write read again while the Inbox is on show are known, so not marked", async () => {
-    const loaded = await loadedApp(0, async (handle) => {
-      const doc = await createPage(handle, { name: "Guide", folder: "", body: "Hello world." });
-      await createPageThread(handle, doc.id, [anchorFor("Hello world.", "Hello")], "First", "Ada");
-    });
-    const { app } = loaded;
+    const { app, handle } = loaded;
     const { setup } = await mountApp(mount, { app, renderer: { width: 120, height: 28 } });
     await step(setup, () => app.actions.showPage("inbox"));
     await until(setup, () => setup.captureCharFrame().includes("First"));
-    const handle = app.getState().project?.handle;
     const guide = app.getState().project?.pages.find((each) => each.name === "Guide");
-    if (handle === undefined || guide === undefined) throw new Error("missing project");
+    if (guide === undefined) throw new Error("missing Guide");
     await replyToPageThread(handle, 1, "Seen through the write", "Bob");
     await step(setup, () => app.actions.savePageBody(guide.id, "Hello world, again.", guide.etag));
     await until(setup, () => setup.captureCharFrame().includes("Seen through the write"));

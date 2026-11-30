@@ -13,7 +13,7 @@ import { BACKLOG_LAYER, BACKLOG_VIEWS, type BacklogControl } from "./backlog-com
 import { useShownTicket } from "./shown.ts";
 import type { TicketViewProps } from "./view.ts";
 
-export const BACKLOG_EMPTY = "No tickets in the backlog";
+const BACKLOG_EMPTY = "No tickets in the backlog";
 
 function backlogOf(tickets: readonly TicketRecord[]): readonly TicketRecord[] {
   return viewTickets("backlog", tickets);

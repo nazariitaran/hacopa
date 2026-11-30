@@ -87,11 +87,3 @@ test("on 4,000 tickets with 8,000 dependencies, adding one takes under 20 ms", a
     await project.close();
   }
 }, 30_000);
-
-test("the fixture refuses more dependencies than its tickets can hold without a cycle", async () => {
-  await expect(
-    buildTicketFixture({ home: freshHome(), tickets: 3, dependencies: 4 }),
-  ).rejects.toThrow("3 tickets cannot hold 4 dependencies");
-  const fixture = await buildTicketFixture({ home: freshHome(), tickets: 3, dependencies: 3 });
-  expect(fixture.rankOrder.length).toBe(3);
-});

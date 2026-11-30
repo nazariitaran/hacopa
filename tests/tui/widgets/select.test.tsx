@@ -5,7 +5,7 @@ import { act, useRef, useState } from "react";
 import { SELECT_ROWS, Select, type SelectOption } from "../../../src/tui/widgets/select.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
+import { CURSOR, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -94,7 +94,7 @@ describe("a select", () => {
     expect(shown(frame)).toEqual([
       "Light             ▾",
       "  Dark",
-      "› Light",
+      `${CURSOR} Light`,
       "  Monokai",
       "value light",
     ]);
@@ -113,7 +113,7 @@ describe("a select", () => {
     let frame = await step(setup, () => setup.mockInput.pressArrow("right"));
     expect(seen.values).toEqual(["monokai"]);
     expect(shown(frame)[0]).toBe("Monokai           ▾");
-    expect(frame).not.toContain("› ");
+    expect(frame).not.toContain(`${CURSOR} `);
 
     for (let press = 0; press < 3; press++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("left"));
@@ -210,7 +210,7 @@ describe("a select", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     await step(setup, () => setup.mockInput.pressArrow("down"));
     const frame = await step(setup, () => setOptions(OPTIONS.slice(0, 2)));
-    expect(lines(frame).slice(1, 3)).toEqual(["  Dark", "› Light"]);
+    expect(lines(frame).slice(1, 3)).toEqual(["  Dark", `${CURSOR} Light`]);
     await step(setup, () => setup.mockInput.pressEnter());
     expect(seen.values).toEqual([]);
     expect(setup.captureCharFrame()).toContain("below one");
@@ -233,7 +233,7 @@ describe("a select", () => {
     for (let i = 0; i < SELECT_ROWS + 1; i++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
-    expect(lineWith(frame, `Option ${SELECT_ROWS + 2}`)).toStartWith("›");
+    expect(lineWith(frame, `Option ${SELECT_ROWS + 2}`)).toStartWith(`${CURSOR}`);
     expect(frame).not.toContain("Option 1 ");
     await step(setup, () => setup.mockInput.pressEnter());
     expect(seen.values).toEqual([`option ${SELECT_ROWS + 2}`]);
@@ -340,11 +340,13 @@ function unbarred(frame: string): string[] {
 /** The rows of the frame that show options, and the one the cursor is on. */
 function listOf(frame: string): { rows: number[]; cursor: string | undefined } {
   const all = unbarred(frame);
-  const rows = all.flatMap((line, row) => (/^(› | {2})Option/.test(line) ? [row] : []));
+  const rows = all.flatMap((line, row) =>
+    new RegExp(`^(${CURSOR} | {2})Option`).test(line) ? [row] : [],
+  );
   return {
     rows,
     cursor: all
-      .find((line) => line.startsWith("›"))
+      .find((line) => line.startsWith(CURSOR))
       ?.slice(2)
       .trim(),
   };
@@ -360,7 +362,7 @@ describe("a select opened low on a short screen", () => {
       "  Option 8",
       "  Option 9",
       "  Option 10",
-      "› Option 11",
+      `${CURSOR} Option 11`,
       "Option 11         ▾",
       "field after",
     ]);
@@ -388,7 +390,7 @@ describe("a select opened low on a short screen", () => {
       "field 2",
       "Option 11         ▾",
       "  Option 10",
-      "› Option 11",
+      `${CURSOR} Option 11`,
       "footer",
     ]);
     const shown = await step(setup, () => setup.mockInput.pressArrow("up"));

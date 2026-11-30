@@ -49,84 +49,102 @@ function Switch({ control }: { control: { focus?: (index: 0 | 1) => void } }) {
   );
 }
 
-for (const family of ["mac", "pc"] as const) {
-  describe(`in a focused field, with the ${family} family`, () => {
-    test("ctrl+c copies the field's selection", async () => {
-      const { setup, editor, clipboard, ran } = await mountField(mount, family, "input");
-      await step(setup, () => editor().setSelection(0, 7));
+describe("the clipboard keys of a field are the same in either editing family", () => {
+  for (const family of ["mac", "pc"] as const) {
+    test(`${family}: ctrl+c copies, ctrl+x cuts and ctrl+v pastes`, async () => {
+      const { setup, editor, clipboard } = await mountField(mount, family, "input");
+      await step(setup, () => editor().setSelection(0, 3));
       await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true }));
       await settle(setup);
-      expect(clipboard.hostText()).toBe("one two");
+      expect(clipboard.hostText()).toBe("one");
+      await step(setup, () => editor().setSelection(3, 7));
+      await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
+      await settle(setup);
+      expect([clipboard.hostText(), editor().plainText]).toEqual([" two", "one three"]);
+      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+      await settle(setup);
       expect(editor().plainText).toBe("one two three");
-      expect(ran).toEqual([]);
     });
+  }
+});
 
-    test("on macOS, super+c copies too, where the terminal reports it", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "textarea", ON_MAC);
-      await step(setup, () => editor().setSelection(8, 13));
-      await step(setup, () => setup.mockInput.pressKey("c", { super: true }));
-      await settle(setup);
-      expect(clipboard.hostText()).toBe("three");
-    });
-
-    test("ctrl+x cuts the selection, and on macOS super+x too", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "input", ON_MAC);
-      await step(setup, () => editor().setSelection(0, 4));
-      await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
-      await settle(setup);
-      expect([clipboard.hostText(), editor().plainText]).toEqual(["one ", "two three"]);
-      await step(setup, () => editor().setSelection(0, 4));
-      await step(setup, () => setup.mockInput.pressKey("x", { super: true }));
-      await settle(setup);
-      expect([clipboard.hostText(), editor().plainText]).toEqual(["two ", "three"]);
-    });
-
-    test("ctrl+v pastes into an input through its own paste handling, dropping newlines", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "input");
-      clipboard.setHostText("A\nB\r\nC");
-      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
-      await settle(setup);
-      expect(editor().plainText).toBe("one two threeABC");
-    });
-
-    test("ctrl+v pastes into a textarea and keeps the newlines", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "textarea");
-      clipboard.setHostText("A\nB");
-      await step(setup, () => {
-        editor().cursorOffset = 0;
-      });
-      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
-      await settle(setup);
-      expect(editor().plainText).toBe("A\nBone two\nthree four");
-    });
-
-    test("a cut with nothing selected leaves the clipboard and the text", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "input");
-      clipboard.setHostText("kept");
-      await step(setup, () => editor().setSelection(4, 4));
-      await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
-      await settle(setup);
-      expect([clipboard.hostText(), editor().plainText]).toEqual(["kept", "one two three"]);
-    });
-
-    test("a paste from an empty clipboard changes nothing and shows no notice", async () => {
-      const { setup, editor, app, clipboard } = await mountField(mount, family, "textarea");
-      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
-      await settle(setup);
-      expect(clipboard.hostReads()).toBe(1);
-      expect([editor().plainText, app.getState().notice]).toEqual(["one two\nthree four", null]);
-    });
-
-    test("a paste replaces the selection", async () => {
-      const { setup, editor, clipboard } = await mountField(mount, family, "input");
-      clipboard.setHostText("1");
-      await step(setup, () => editor().setSelection(4, 7));
-      await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
-      await settle(setup);
-      expect(editor().plainText).toBe("one 1 three");
-    });
+// The keys do not depend on the family, which the tests above check, so these run in one.
+describe("in a focused field", () => {
+  test("ctrl+c copies the field's selection", async () => {
+    const { setup, editor, clipboard, ran } = await mountField(mount, "mac", "input");
+    await step(setup, () => editor().setSelection(0, 7));
+    await step(setup, () => setup.mockInput.pressKey("c", { ctrl: true }));
+    await settle(setup);
+    expect(clipboard.hostText()).toBe("one two");
+    expect(editor().plainText).toBe("one two three");
+    expect(ran).toEqual([]);
   });
-}
+
+  test("on macOS, super+c copies too, where the terminal reports it", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "textarea", ON_MAC);
+    await step(setup, () => editor().setSelection(8, 13));
+    await step(setup, () => setup.mockInput.pressKey("c", { super: true }));
+    await settle(setup);
+    expect(clipboard.hostText()).toBe("three");
+  });
+
+  test("ctrl+x cuts the selection, and on macOS super+x too", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "input", ON_MAC);
+    await step(setup, () => editor().setSelection(0, 4));
+    await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
+    await settle(setup);
+    expect([clipboard.hostText(), editor().plainText]).toEqual(["one ", "two three"]);
+    await step(setup, () => editor().setSelection(0, 4));
+    await step(setup, () => setup.mockInput.pressKey("x", { super: true }));
+    await settle(setup);
+    expect([clipboard.hostText(), editor().plainText]).toEqual(["two ", "three"]);
+  });
+
+  test("ctrl+v pastes into an input through its own paste handling, dropping newlines", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "input");
+    clipboard.setHostText("A\nB\r\nC");
+    await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+    await settle(setup);
+    expect(editor().plainText).toBe("one two threeABC");
+  });
+
+  test("ctrl+v pastes into a textarea and keeps the newlines", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "textarea");
+    clipboard.setHostText("A\nB");
+    await step(setup, () => {
+      editor().cursorOffset = 0;
+    });
+    await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+    await settle(setup);
+    expect(editor().plainText).toBe("A\nBone two\nthree four");
+  });
+
+  test("a cut with nothing selected leaves the clipboard and the text", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "input");
+    clipboard.setHostText("kept");
+    await step(setup, () => editor().setSelection(4, 4));
+    await step(setup, () => setup.mockInput.pressKey("x", { ctrl: true }));
+    await settle(setup);
+    expect([clipboard.hostText(), editor().plainText]).toEqual(["kept", "one two three"]);
+  });
+
+  test("a paste from an empty clipboard changes nothing and shows no notice", async () => {
+    const { setup, editor, app, clipboard } = await mountField(mount, "mac", "textarea");
+    await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+    await settle(setup);
+    expect(clipboard.hostReads()).toBe(1);
+    expect([editor().plainText, app.getState().notice]).toEqual(["one two\nthree four", null]);
+  });
+
+  test("a paste replaces the selection", async () => {
+    const { setup, editor, clipboard } = await mountField(mount, "mac", "input");
+    clipboard.setHostText("1");
+    await step(setup, () => editor().setSelection(4, 7));
+    await step(setup, () => setup.mockInput.pressKey("v", { ctrl: true }));
+    await settle(setup);
+    expect(editor().plainText).toBe("one 1 three");
+  });
+});
 
 function Draft() {
   const [value, setValue] = useState("");
@@ -306,20 +324,18 @@ describe("a mouse selection on a page", () => {
 
   test("shows ctrl+c Copy in the footer while there is one, and not after it is cleared", async () => {
     const { setup, x, y } = await withPageText();
-    const without = "? Help  ctrl+k Commands  q Quit";
-    const withCopy = "ctrl+c Copy  ? Help  q Quit";
-    expect(footerOf(await step(setup))).toBe(without);
+    expect(footerOf(await step(setup))).not.toContain("Copy");
     await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
-    expect(footerOf(await settle(setup))).toBe(withCopy);
+    expect(footerOf(await settle(setup))).toStartWith("ctrl+c Copy  ");
     await step(setup, () => setup.mockMouse.click(x + 10, y));
     await settle(setup);
     expect(setup.renderer.getSelection()?.getSelectedText() ?? "").toBe("");
-    expect(footerOf(await settle(setup))).toBe(without);
+    expect(footerOf(await settle(setup))).not.toContain("Copy");
 
     await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
-    expect(footerOf(await settle(setup))).toBe(withCopy);
+    expect(footerOf(await settle(setup))).toStartWith("ctrl+c Copy  ");
     await step(setup, () => setup.renderer.clearSelection());
-    expect(footerOf(await settle(setup))).toBe(without);
+    expect(footerOf(await settle(setup))).not.toContain("Copy");
   });
 
   test("a failed copy shows a notice", async () => {

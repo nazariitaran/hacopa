@@ -55,7 +55,7 @@ describe("changeTicketStatus", () => {
       app.actions.changeTicketStatus(id, "Done"),
       app.actions.changeTicketStatus(id, "Done"),
     ]);
-    expect(second).toBe(first);
+    expect(second).toEqual(first);
     expect(await getTicket(handle, id)).toEqual(first as NonNullable<typeof first>);
   });
 

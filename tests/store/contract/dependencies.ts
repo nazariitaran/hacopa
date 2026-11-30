@@ -39,9 +39,8 @@ export function dependencyContract(factory: StoreFactory): void {
       await withNewStore(factory, async (store) => {
         await createTickets(store, 2);
         const error = await rejectionOf(store.createTicket({ title: "t", dependsOn: [2, 9] }, NOW));
-        expect([error.code, error.message, error.details]).toEqual([
+        expect([error.code, error.details]).toEqual([
           "validation",
-          "cannot depend on ticket 9: it does not exist",
           { rule: "unknown-dependency", ids: [9] },
         ]);
         expect((await store.listTickets()).map((t) => t.id)).toEqual([1, 2]);
@@ -79,36 +78,14 @@ export function dependencyContract(factory: StoreFactory): void {
       });
     });
 
-    const refusals: [
-      string,
-      Record<number, number[]>,
-      number,
-      TicketChange,
-      string,
-      ErrorDetails,
-    ][] = [
-      [
-        "an unknown id",
-        {},
-        1,
-        { addDeps: [7] },
-        "cannot depend on ticket 7: it does not exist",
-        { rule: "unknown-dependency", ids: [7] },
-      ],
-      [
-        "a self-reference",
-        {},
-        2,
-        { dependsOn: [1, 2] },
-        "ticket 2 cannot depend on itself",
-        { rule: "self-dependency", id: 2 },
-      ],
+    const refusals: [string, Record<number, number[]>, number, TicketChange, ErrorDetails][] = [
+      ["an unknown id", {}, 1, { addDeps: [7] }, { rule: "unknown-dependency", ids: [7] }],
+      ["a self-reference", {}, 2, { dependsOn: [1, 2] }, { rule: "self-dependency", id: 2 }],
       [
         "a two-ticket cycle",
         { 1: [2] },
         2,
         { addDeps: [1] },
-        "ticket 2 cannot depend on ticket 1: it would make the cycle 2 -> 1 -> 2",
         { rule: "cycle", id: 2, path: [2, 1, 2] },
       ],
       [
@@ -116,11 +93,10 @@ export function dependencyContract(factory: StoreFactory): void {
         { 1: [2], 2: [3] },
         3,
         { addDeps: [1] },
-        "ticket 3 cannot depend on ticket 1: it would make the cycle 3 -> 1 -> 2 -> 3",
         { rule: "cycle", id: 3, path: [3, 1, 2, 3] },
       ],
     ];
-    for (const [name, stored, ticket, change, message, details] of refusals) {
+    for (const [name, stored, ticket, change, details] of refusals) {
       test(`${name} is refused with validation, naming the ids, and changes nothing`, async () => {
         await withNewStore(factory, async (store) => {
           await createTickets(store, 3);
@@ -131,11 +107,7 @@ export function dependencyContract(factory: StoreFactory): void {
           const error = await rejectionOf(
             store.updateTicket(ticket, { title: "x", ...change }, NOW + 1),
           );
-          expect([error.code, error.message, error.details]).toEqual([
-            "validation",
-            message,
-            details,
-          ]);
+          expect([error.code, error.details]).toEqual(["validation", details]);
           expect(await store.listTickets()).toEqual(before);
         });
       });
@@ -202,6 +174,116 @@ export function dependencyContract(factory: StoreFactory): void {
           { id: 2, ifEtag: loaded.etag, etag: current.etag },
         ]);
         expect(await store.getTicket(2)).toEqual(current);
+      });
+    });
+
+    test("creating a ticket with blocks makes those tickets depend on it and refreshes their etags", async () => {
+      await withNewStore(factory, async (store) => {
+        const [first, second, third] = await createTickets(store, 3);
+        const later = NOW + 60_000;
+        const created = await store.createTicket({ title: "t4", blocks: [3, 1, 3] }, later);
+        expect(created.id).toBe(4);
+        expect(created.dependsOn).toEqual([]);
+
+        const after1 = await store.getTicket(1);
+        const after2 = await store.getTicket(2);
+        const after3 = await store.getTicket(3);
+        expect(after1.dependsOn).toEqual([4]);
+        expect(after1.etag).not.toBe(first?.etag);
+        expect(after1.updated).toBe(new Date(later).toISOString());
+        expect(after2).toEqual(second as TicketRecord);
+        expect(after3.dependsOn).toEqual([4]);
+        expect(after3.etag).not.toBe(third?.etag);
+        expect(after3.updated).toBe(new Date(later).toISOString());
+
+        const unknown = await rejectionOf(
+          store.createTicket({ title: "bad", blocks: [1, 99] }, later + 1),
+        );
+        expect([unknown.code, unknown.details]).toEqual([
+          "validation",
+          { rule: "unknown-blocked", ids: [99] },
+        ]);
+        expect((await store.listTickets()).map((t) => t.id)).toEqual([1, 2, 3, 4]);
+      });
+    });
+
+    test("addBlocks and removeBlocks update blocked tickets' dependencies and etags", async () => {
+      await withNewStore(factory, async (store) => {
+        const [first, second, third] = await createTickets(store, 3);
+        if (!first || !second || !third) throw new Error("expected 3 tickets");
+        const t1 = NOW + 60_000;
+        const afterAdd = await store.updateTicket(1, { addBlocks: [2, 3] }, t1, first.etag);
+        // Changing only what depends on ticket 1 leaves ticket 1's own etag unchanged.
+        expect(afterAdd).toEqual(first);
+
+        const secondBlocked = await store.getTicket(2);
+        const thirdBlocked = await store.getTicket(3);
+        expect(secondBlocked.dependsOn).toEqual([1]);
+        expect(secondBlocked.etag).not.toBe(second.etag);
+        expect(secondBlocked.updated).toBe(new Date(t1).toISOString());
+        expect(thirdBlocked.dependsOn).toEqual([1]);
+        expect(thirdBlocked.etag).not.toBe(third.etag);
+        expect(thirdBlocked.updated).toBe(new Date(t1).toISOString());
+
+        // Adding an already-blocked ticket or removing an unblocked one is a no-op for etags.
+        const t2 = t1 + 60_000;
+        await store.updateTicket(1, { addBlocks: [2], removeBlocks: [1] }, t2);
+        expect(await store.getTicket(2)).toEqual(secondBlocked);
+        expect(await store.getTicket(3)).toEqual(thirdBlocked);
+
+        // Removing a block updates only the unblocked ticket's etag and updated time.
+        const t3 = t2 + 60_000;
+        await store.updateTicket(1, { removeBlocks: [2] }, t3);
+        const secondUnblocked = await store.getTicket(2);
+        expect(secondUnblocked.dependsOn).toEqual([]);
+        expect(secondUnblocked.etag).not.toBe(secondBlocked.etag);
+        expect(secondUnblocked.updated).toBe(new Date(t3).toISOString());
+        expect(await store.getTicket(3)).toEqual(thirdBlocked);
+
+        // A stale ifEtag on ticket 1 is refused before blocks are changed.
+        const edited1 = await store.updateTicket(1, { title: "t1 edited" }, t3 + 1);
+        const conflict = await rejectionOf(
+          store.updateTicket(1, { removeBlocks: [3] }, t3 + 2, first.etag),
+        );
+        expect([conflict.code, conflict.details]).toEqual([
+          "conflict",
+          { id: 1, ifEtag: first.etag, etag: edited1.etag },
+        ]);
+        expect((await store.getTicket(3)).dependsOn).toEqual([1]);
+      });
+    });
+
+    test("addBlocks refuses self-block, unknown ids and cycles without changing anything", async () => {
+      await withNewStore(factory, async (store) => {
+        await createTickets(store, 3);
+        await store.updateTicket(1, { dependsOn: [2] }, NOW);
+        const before = await store.listTickets();
+
+        const selfBlock = await rejectionOf(
+          store.updateTicket(1, { title: "nope", addBlocks: [1] }, NOW + 1),
+        );
+        expect([selfBlock.code, selfBlock.details]).toEqual([
+          "validation",
+          { rule: "self-block", id: 1 },
+        ]);
+
+        const unknown = await rejectionOf(
+          store.updateTicket(1, { title: "nope", addBlocks: [9] }, NOW + 1),
+        );
+        expect([unknown.code, unknown.details]).toEqual([
+          "validation",
+          { rule: "unknown-blocked", ids: [9] },
+        ]);
+
+        const cycle = await rejectionOf(
+          store.updateTicket(1, { title: "nope", addBlocks: [2] }, NOW + 1),
+        );
+        expect([cycle.code, cycle.details]).toEqual([
+          "validation",
+          { rule: "blocks-cycle", id: 1, blocked: 2, path: [2, 1, 2] },
+        ]);
+
+        expect(await store.listTickets()).toEqual(before);
       });
     });
 

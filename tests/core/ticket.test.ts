@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   changedTags,
   checkCategoryFilter,
@@ -14,6 +13,7 @@ import {
   storedDescription,
   tagSet,
 } from "../../src/core/ticket.ts";
+import { expectHacopaError } from "../hacopa-error.ts";
 
 test("an etag is 6 letters or digits", () => {
   for (const etag of ["aB3dE9", "000000", "ZZZZZZ"]) expect(isEtag(etag)).toBe(true);
@@ -22,72 +22,77 @@ test("an etag is 6 letters or digits", () => {
   }
 });
 
-/** Hands out the given byte batches in turn. */
-function bytesFrom(...batches: number[][]): RandomBytes {
-  let next = 0;
+/** Hands out bytes from a deterministic byte stream regardless of chunk size requested. */
+function byteStream(values: readonly number[]): RandomBytes {
+  let cursor = 0;
   return (length) => {
-    const batch = batches[next++];
-    if (batch === undefined || batch.length !== length) throw new Error("ran out of test bytes");
-    return Uint8Array.from(batch);
+    const out = new Uint8Array(length);
+    for (let i = 0; i < length; i++) {
+      const value = values[cursor++];
+      if (value === undefined) throw new Error("ran out of test bytes");
+      out[i] = value;
+    }
+    return out;
   };
 }
 
 describe("a new etag", () => {
-  test("is 6 letters or digits", () => {
-    for (let n = 0; n < 1000; n++) expect(isEtag(newEtag())).toBe(true);
+  test("can be any letter or digit", () => {
+    const random = byteStream(Array.from({ length: 66 }, (_, i) => i));
+    const chars = new Set<string>();
+    for (let n = 0; n < 11; n++) {
+      const etag = newEtag(undefined, random);
+      expect(isEtag(etag)).toBe(true);
+      for (const char of etag) chars.add(char);
+    }
+    expect(chars.size).toBe(62);
   });
 
-  test("maps each byte to one character of the alphabet", () => {
-    expect(newEtag(undefined, bytesFrom([0, 25, 26, 51, 52, 61]))).toBe("AZaz09");
-    expect(newEtag(undefined, bytesFrom([62, 123, 185, 186, 247, 0]))).toBe("A99A9A");
+  test("skips a byte that would make some characters likelier than others", () => {
+    const plain = newEtag(undefined, byteStream([0, 1, 2, 3, 4, 5]));
+    const skipped = newEtag(undefined, byteStream([255, 0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 0]));
+    expect(skipped).toBe(plain);
   });
 
-  test("skips the bytes that would favour some characters", () => {
-    const random = bytesFrom([248, 255, 0, 1, 2, 3], [4, 5, 250, 251, 252, 253]);
-    expect(newEtag(undefined, random)).toBe("ABCDEF");
-  });
-
-  test("is never the previous etag", () => {
-    const random = bytesFrom([0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0]);
-    expect(newEtag("ABCDEF", random)).toBe("FEDCBA");
+  test("is never the previous etag, even if the first draw collides", () => {
+    const seed = Array.from({ length: 24 }, (_, i) => i);
+    const first = newEtag(undefined, byteStream(seed));
+    expect(isEtag(first)).toBe(true);
+    // Repeat the same byte sequence so the first candidate matches `first`, then supply different bytes.
+    const next = newEtag(
+      first,
+      byteStream([...seed.slice(0, 6), ...seed.map((b) => (b + 17) % 62)]),
+    );
+    expect(isEtag(next)).toBe(true);
+    expect(next).not.toBe(first);
   });
 });
-
-function refusal(check: () => unknown): [string, unknown] | undefined {
-  try {
-    check();
-  } catch (error) {
-    if (error instanceof HacopaError) return [error.code, error.details];
-    throw error;
-  }
-  return undefined;
-}
 
 const BAD_NAMES = ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m", "Del\u007f"];
 
 describe("a new ticket", () => {
   test("needs a title that is not blank and holds no control character", () => {
-    expect(refusal(() => checkNewTicket({ title: "Fix it" }))).toBeUndefined();
+    expect(() => checkNewTicket({ title: "Fix it" })).not.toThrow();
     for (const title of BAD_NAMES) {
-      expect([title, refusal(() => checkNewTicket({ title }))]).toEqual([
-        title,
-        ["validation", { rule: "ticket-title" }],
-      ]);
+      expectHacopaError(() => checkNewTicket({ title }), {
+        code: "validation",
+        details: { rule: "ticket-title" },
+      });
     }
   });
 
   test("refuses a bad tag or assignee, and takes an empty assignee as none", () => {
     for (const tag of BAD_NAMES) {
-      expect(refusal(() => checkNewTicket({ title: "t", tags: ["ok", tag] }))).toEqual([
-        "validation",
-        { rule: "tag-name" },
-      ]);
+      expectHacopaError(() => checkNewTicket({ title: "t", tags: ["ok", tag] }), {
+        code: "validation",
+        details: { rule: "tag-name" },
+      });
     }
     for (const assignee of BAD_NAMES.filter((name) => name !== "")) {
-      expect(refusal(() => checkNewTicket({ title: "t", assignee }))).toEqual([
-        "validation",
-        { rule: "assignee" },
-      ]);
+      expectHacopaError(() => checkNewTicket({ title: "t", assignee }), {
+        code: "validation",
+        details: { rule: "assignee" },
+      });
     }
     expect(storedAssignee("")).toBeNull();
     expect(storedAssignee(null)).toBeNull();
@@ -118,32 +123,40 @@ describe("tags", () => {
 
 describe("a change", () => {
   test("that names no field is refused", () => {
-    expect(refusal(() => checkTicketChange({}))).toEqual(["validation", { rule: "empty-update" }]);
+    expectHacopaError(() => checkTicketChange({}), {
+      code: "validation",
+      details: { rule: "empty-update" },
+    });
   });
 
   test("checks the title, the assignee and the tags it names", () => {
-    expect(refusal(() => checkTicketChange({ assignee: "" }))).toBeUndefined();
-    expect(refusal(() => checkTicketChange({ description: "" }))).toBeUndefined();
-    expect(refusal(() => checkTicketChange({ title: " " }))?.[1]).toEqual({ rule: "ticket-title" });
-    expect(refusal(() => checkTicketChange({ assignee: "a\nb" }))?.[1]).toEqual({
-      rule: "assignee",
+    expect(() => checkTicketChange({ assignee: "" })).not.toThrow();
+    expect(() => checkTicketChange({ description: "" })).not.toThrow();
+    expectHacopaError(() => checkTicketChange({ title: " " }), {
+      code: "validation",
+      details: { rule: "ticket-title" },
     });
-    expect(refusal(() => checkTicketChange({ removeTags: [""] }))?.[1]).toEqual({
-      rule: "tag-name",
+    expectHacopaError(() => checkTicketChange({ assignee: "a\nb" }), {
+      code: "validation",
+      details: { rule: "assignee" },
+    });
+    expectHacopaError(() => checkTicketChange({ removeTags: [""] }), {
+      code: "validation",
+      details: { rule: "tag-name" },
     });
   });
 });
 
 test("a category filter is one of the four categories", () => {
   expect(checkCategoryFilter("backlog")).toBe("backlog");
-  expect(refusal(() => checkCategoryFilter("Started"))).toEqual([
-    "validation",
-    {
+  expectHacopaError(() => checkCategoryFilter("Started"), {
+    code: "validation",
+    details: {
       rule: "unknown-category",
       category: "Started",
       categories: ["backlog", "unstarted", "started", "complete"],
     },
-  ]);
+  });
 });
 
 test("ticket ids are positive whole numbers", () => {

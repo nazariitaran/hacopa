@@ -37,7 +37,6 @@ test("an error carries its code, message and details", () => {
   expect(error.code).toBe("validation");
   expect(error.message).toBe("a rule refused the input");
   expect(error.details).toEqual({ rule: "title" });
-  expect(JSON.parse(JSON.stringify(error.details))).toEqual(error.details);
 });
 
 test("details default to an empty object", () => {

@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import { type CapturedFrame, type Renderable, rgbToHex, ScrollBarRenderable } from "@opentui/core";
 import type { ReactNode } from "react";
+import { ICONS } from "../../../src/core/icons.ts";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
 import { footerHints } from "../../../src/tui/commands/footer.tsx";
 import type { AppKeymap } from "../../../src/tui/commands/keymap.ts";
@@ -16,6 +17,16 @@ export function inKit(node: ReactNode, look: Look = DARK_LOOK): ReactNode {
 /** The frame's lines with the space at their ends trimmed. */
 export function lines(frame: string): string[] {
   return frame.split("\n").map((line) => line.trimEnd());
+}
+
+/** The row cursor's mark in the unicode icons, so a new glyph changes only the tests about it. */
+export const CURSOR = ICONS.unicode.cursor;
+
+/** The one line of the frame that holds the row cursor's mark, or fails. */
+export function cursorLine(frame: string): string {
+  const found = lines(frame).filter((line) => line.includes(CURSOR));
+  if (found.length !== 1) throw new Error(`${found.length} lines hold the cursor:\n${frame}`);
+  return found[0] ?? "";
 }
 
 /** The line that holds `text`, or fails. */
@@ -121,4 +132,28 @@ export function thumbOf(setup: Mounted): { drawn: number; share: number } {
     .slice(bar.y, bar.y + bar.height)
     .filter((line) => /[█▀▄]/.test(charAt(line, bar.x))).length;
   return { drawn, share: (bar.height * bar.viewportSize) / bar.scrollSize };
+}
+
+/** The cell `(x, y)` where `text` first starts on the first row that holds `row`. */
+export function cellOf(setup: Mounted, text: string, row = text): { x: number; y: number } {
+  const frame = setup.captureCharFrame();
+  const y = rowOf(frame, row);
+  if (y < 0) throw new Error(`no row holds ${JSON.stringify(row)}:\n${frame}`);
+  return { x: columnOf(lines(frame)[y] ?? "", text), y };
+}
+
+/** The colours of the cells of `text` where it first stands on the first row that holds `row`. */
+export function coloursOf(
+  setup: Mounted,
+  text: string,
+  row = text,
+): { char: string; fg: string; bg: string }[] {
+  const frame = setup.captureCharFrame();
+  const y = rowOf(frame, row);
+  const line = lines(frame)[y] ?? "";
+  const at = line.indexOf(text);
+  if (at < 0) throw new Error(`${JSON.stringify(line)} does not hold ${JSON.stringify(text)}`);
+  // `cellColours` has one entry per code point of the frame's text.
+  const start = [...line.slice(0, at)].length;
+  return cellColours(setup.captureSpans(), y).slice(start, start + [...text].length);
 }

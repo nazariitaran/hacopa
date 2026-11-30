@@ -124,150 +124,27 @@ function page(Component: () => React.ReactNode, layer: `page:${string}`): Screen
 
 const DIALOG: ScreenDefinition = { title: "Dialog", layer: "overlay:dialog", Component: Dialog };
 
-/** The stack's two kinds drawn with test screens: `tickets` is the first, `docs` the second. */
-const {
-  start,
-  dialog,
-  settings,
-  palette,
-  help,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-  inbox,
-  milestones,
-  milestone,
-  plans,
-  plan,
-  "plan-form": planForm,
-  description,
-} = APP_SCREENS;
+/** The app's screens with test ones as the first two tabs, `tickets` and `docs`, and no others. */
+function withPages(first: ScreenDefinition, second: ScreenDefinition): ScreenSet {
+  const { inbox, milestones, plans } = APP_SCREENS;
+  return {
+    ...APP_SCREENS,
+    tickets: first,
+    docs: second,
+    inbox: { ...inbox, tab: false },
+    milestones: { ...milestones, tab: false },
+    plans: { ...plans, tab: false },
+  };
+}
 
-export const LIST_THEN_PAGE: ScreenSet = {
-  tickets: page(ListScreen, "page:list"),
-  docs: { ...page(OtherPage, "page:other"), title: "B" },
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
-export const LIST_THEN_DIALOG: ScreenSet = {
-  tickets: page(ListScreen, "page:list"),
-  docs: DIALOG,
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
-export const DRAFT_THEN_PAGE: ScreenSet = {
-  tickets: page(DraftScreen, "page:draft"),
-  docs: { ...page(OtherPage, "page:other"), title: "B" },
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
-export const FILL_THEN_DIALOG: ScreenSet = {
-  tickets: page(FillPage, "page:fill"),
-  docs: DIALOG,
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
-export const TALL_THEN_DIALOG: ScreenSet = {
-  tickets: page(TallPage, "page:tall"),
-  docs: DIALOG,
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
-export const LIST_THEN_OWN_ESCAPE: ScreenSet = {
-  tickets: page(ListScreen, "page:list"),
-  docs: { ...page(OtherPage, "page:own-escape"), title: "B" },
-  inbox: { ...inbox, tab: false },
-  milestones: { ...milestones, tab: false },
-  milestone,
-  plans: { ...plans, tab: false },
-  plan,
-  "plan-form": planForm,
-  description,
-  start,
-  dialog,
-  palette,
-  help,
-  settings,
-  ticket,
-  "ticket-form": ticketForm,
-  doc,
-  "doc-editor": docEditor,
-  syntax,
-};
+const OTHER = { ...page(OtherPage, "page:other"), title: "B" };
+
+export const LIST_THEN_PAGE = withPages(page(ListScreen, "page:list"), OTHER);
+export const LIST_THEN_DIALOG = withPages(page(ListScreen, "page:list"), DIALOG);
+export const DRAFT_THEN_PAGE = withPages(page(DraftScreen, "page:draft"), OTHER);
+export const FILL_THEN_DIALOG = withPages(page(FillPage, "page:fill"), DIALOG);
+export const TALL_THEN_DIALOG = withPages(page(TallPage, "page:tall"), DIALOG);
+export const LIST_THEN_OWN_ESCAPE = withPages(page(ListScreen, "page:list"), {
+  ...page(OtherPage, "page:own-escape"),
+  title: "B",
+});

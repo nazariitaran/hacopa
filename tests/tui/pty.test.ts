@@ -270,6 +270,37 @@ describe("the theme", () => {
   );
 });
 
+describe("key bindings", () => {
+  test(
+    "a key-binding clash in settings.json shows its notice, logs a warning and keeps the default quit key",
+    async () => {
+      const clash = (home: string) => {
+        writeFileSync(
+          join(home, "settings.json"),
+          JSON.stringify({ keyBindings: { "app.quit": ["ctrl+r"] } }),
+        );
+      };
+      const run = await runTui({
+        kitty: false,
+        before: clash,
+        actions: [
+          {
+            after: [...ready(false), "keyBindings:"],
+            delay: 50,
+            run: (session) => session.write("q"),
+          },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      expect(stripSequences(run.output)).toContain("keyBindings: ctrl+r for app.quit");
+      expect(events(run, "tui.key-binding-clash")).toMatchObject([
+        { level: "warn", command: "app.quit", other: "app.refresh" },
+      ]);
+    },
+    TIMEOUT,
+  );
+});
+
 describe("signals", () => {
   const cases = [
     { signal: "SIGINT", exitCode: 130 },

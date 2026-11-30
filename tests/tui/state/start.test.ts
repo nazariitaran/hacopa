@@ -7,7 +7,7 @@ import { createProject, defaultNameFor, type Project } from "../../../src/servic
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome, registryOf, workFolder } from "../../workspace.ts";
-import { logLines } from "./helpers.ts";
+import { logLines, screenKinds } from "./helpers.ts";
 
 const apps: AppStore[] = [];
 
@@ -62,7 +62,7 @@ describe("the start page's state", () => {
       projects: ["beta", "alpha"],
       dataFolder: home,
     });
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(screenKinds({ app })).toEqual(["start"]);
   });
 
   test("a refused name comes back for the field, is logged with its code, and creates nothing", async () => {
@@ -95,7 +95,7 @@ describe("the start page's state", () => {
     app.actions.showStart();
     expect(await app.actions.createProject("fresh")).toBeUndefined();
     expect(app.getState().project?.name).toBe("fresh");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("a link to a project that is gone shows the error as the notice and opens nothing", async () => {

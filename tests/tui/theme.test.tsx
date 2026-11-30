@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type CapturedFrame, type CliRenderer, rgbToHex } from "@opentui/core";
+import { useRenderer } from "@opentui/react";
 import { type ReactNode, useMemo } from "react";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { CATPPUCCIN_LATTE } from "../../src/core/themes/catppuccin-latte.ts";
@@ -15,13 +16,13 @@ import { createLogger } from "../../src/log/logger.ts";
 import { setProjectSetting } from "../../src/service/settings.ts";
 import { setUserSetting } from "../../src/service/user-settings.ts";
 import { settingsPath } from "../../src/store/paths.ts";
+import { AppProviders, type AppWiring, createAppWiring } from "../../src/tui/app-wiring.tsx";
 import { RootFrame } from "../../src/tui/root-frame.tsx";
-import { AppSlotProvider, createAppSlot } from "../../src/tui/shell/app-slot.tsx";
+import { type AppSlot, createAppSlot } from "../../src/tui/shell/app-slot.tsx";
 import { type AppStore, createAppStore } from "../../src/tui/state/app-state.ts";
 import {
   createLookStore,
   type Look,
-  LookProvider,
   type LookStore,
   rendererColours,
   startLook,
@@ -29,34 +30,30 @@ import {
 import { List } from "../../src/tui/widgets/list.tsx";
 import { run as runCli } from "../cli/harness.ts";
 import { freshHome } from "../workspace.ts";
-import { WithCommands } from "./commands/harness.tsx";
-import { DARK_LOOK, type Mounted, mountPerTest, step } from "./render.ts";
+import { CURSOR } from "./frame.ts";
+import { DARK_LOOK, type Mounted, memoryClipboard, mountPerTest, step } from "./render.ts";
 import { closeHandles, loadedApp } from "./state/helpers.ts";
-import { lineWith } from "./widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "./widgets/helpers.tsx";
 
 const mount = mountPerTest();
 
 interface FrameProps {
-  store: LookStore;
-  /** The app state the frame draws; none until it opens. */
-  app?: AppStore | undefined;
+  build: (renderer: CliRenderer) => AppWiring;
+  slot: AppSlot;
   children?: ReactNode;
 }
 
 /** The root frame over the top rows only, so the renderer's own background shows below it. */
-function Frame({ store, app, children }: FrameProps) {
-  const slot = useMemo(() => createAppSlot(app), [app]);
+function Frame({ build, slot, children }: FrameProps) {
+  const renderer = useRenderer();
+  const wiring = useMemo(() => build(renderer), [build, renderer]);
   return (
-    <LookProvider store={store}>
-      <WithCommands>
-        <AppSlotProvider slot={slot}>
-          <box height={4} flexShrink={0}>
-            <RootFrame />
-          </box>
-          {children}
-        </AppSlotProvider>
-      </WithCommands>
-    </LookProvider>
+    <AppProviders wiring={wiring} slot={slot} family="mac">
+      <box height={4} flexShrink={0}>
+        <RootFrame />
+      </box>
+      {children}
+    </AppProviders>
   );
 }
 
@@ -65,20 +62,39 @@ async function mountFrame(
   look: Look,
   options: { app?: AppStore; children?: ReactNode; width?: number } = {},
 ): Promise<{ setup: Mounted; store: LookStore }> {
-  let renderer: CliRenderer | undefined;
-  const store = createLookStore(look, {
-    setBackgroundColor: (colour) => renderer?.setBackgroundColor(colour),
-  });
+  const home = freshHome();
+  const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
+  const slot = createAppSlot(options.app);
+  let wiring: AppWiring | undefined;
+  const build = (renderer: CliRenderer) => {
+    wiring = createAppWiring({
+      renderer,
+      env: { HACOPA_HOME: home },
+      log,
+      slot,
+      look,
+      clipboard: memoryClipboard().appClipboard,
+      quit: () => {},
+    });
+    return wiring;
+  };
   const setup = await mount(
-    <Frame store={store} app={options.app}>
+    <Frame build={build} slot={slot}>
       {options.children}
     </Frame>,
-    { width: options.width ?? 40, height: 10, ...rendererColours(look) },
+    {
+      width: options.width ?? 40,
+      height: 10,
+      ...rendererColours(look),
+    },
   );
-  renderer = setup.renderer;
+  if (wiring === undefined) throw new Error("the frame did not render");
   const { app } = options;
-  if (app !== undefined) await step(setup, () => store.follow(app));
-  return { setup, store };
+  if (app !== undefined) {
+    const active = wiring;
+    await step(setup, () => active.attach(app));
+  }
+  return { setup, store: wiring.looks };
 }
 
 /** A focused list with a title and a cursor, so the frame shows the focus and selection colours. */
@@ -120,6 +136,13 @@ function cellAt(frame: CapturedFrame, row: number, column: number): Cell {
   )[column];
   if (cell === undefined) throw new Error(`no cell at ${row}, ${column}`);
   return cell;
+}
+
+/** The cell that starts the first `text` drawn, at or below row `from`. */
+function cellOf(setup: Mounted, text: string, from = 0): Cell {
+  const all = lines(setup.captureCharFrame());
+  const row = all.findIndex((line, at) => at >= from && line.includes(text));
+  return cellAt(setup.captureSpans(), row, columnOf(all[row] ?? "", text));
 }
 
 /** Every cell's background, and the colour of every cell that holds text, outside the theme. */
@@ -181,18 +204,20 @@ describe("the first frame", () => {
         tokenColours(theme, ["text", "mutedText", "border", "accent", "focus"]),
       );
       const { colours } = theme;
+      const header = lines(setup.captureCharFrame())[0] ?? "";
+      const list = rowOf(setup.captureCharFrame(), "┌─Tickets");
       const roles = {
-        "the empty area": { bg: cellAt(frame, 9, 0).bg },
-        "the project's name": cellAt(frame, 0, 1),
-        "the lit tab": cellAt(frame, 0, 10),
+        "the empty area": { bg: cellAt(frame, frame.lines.length - 1, 0).bg },
+        "the project's name": cellOf(setup, "demo"),
+        "the lit tab": cellOf(setup, "Tickets"),
         "the header's rule": cellAt(frame, 1, 0),
-        "the lit tab's mark": cellAt(frame, 1, 9),
-        "the selected view's mark": cellAt(frame, 1, 56),
-        "a footer key": cellAt(frame, 3, 1),
-        "the focused list's border": cellAt(frame, 4, 0),
-        "the cursor mark": cellAt(frame, 5, 1),
-        "the cursor row's text": cellAt(frame, 5, 3),
-        "another row's text": cellAt(frame, 6, 3),
+        "the lit tab's mark": cellAt(frame, 1, columnOf(header, "Tickets") - 1),
+        "the selected view's mark": cellAt(frame, 1, columnOf(header, "Board")),
+        "a footer key": cellOf(setup, "↑"),
+        "the focused list's border": cellOf(setup, "┌─Tickets"),
+        "the cursor mark": cellOf(setup, CURSOR, list),
+        "the cursor row's text": cellOf(setup, "one", list),
+        "another row's text": cellOf(setup, "two", list),
       };
       expect(roles).toEqual({
         "the empty area": { bg: colours.background },
@@ -203,7 +228,7 @@ describe("the first frame", () => {
         "the selected view's mark": { char: "─", fg: colours.focus, bg: colours.background },
         "a footer key": { char: "↑", fg: colours.accent, bg: colours.background },
         "the focused list's border": { char: "┌", fg: colours.focus, bg: colours.background },
-        "the cursor mark": { char: "›", fg: colours.focus, bg: colours.selection },
+        "the cursor mark": { char: CURSOR, fg: colours.focus, bg: colours.selection },
         "the cursor row's text": { char: "o", fg: colours.text, bg: colours.selection },
         "another row's text": { char: "t", fg: colours.text, bg: colours.background },
       });

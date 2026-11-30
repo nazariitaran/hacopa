@@ -2,19 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { Fragment, useRef, useState } from "react";
-import {
-  createGalleryFocus,
-  Gallery,
-  type GalleryWidget,
-  HOSTILE_TITLE,
-  WIDGETS,
-} from "../../../scripts/widget-gallery.tsx";
-import { ICONS } from "../../../src/core/icons.ts";
-import { THEMES } from "../../../src/core/themes/registry.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
-import { rendererColours } from "../../../src/tui/theme.tsx";
 import { List } from "../../../src/tui/widgets/list.tsx";
 import { type RowKey, ScrollBar } from "../../../src/tui/widgets/rows.tsx";
 import { Line, Span, Text } from "../../../src/tui/widgets/text.tsx";
@@ -22,7 +12,7 @@ import { Tree } from "../../../src/tui/widgets/tree.tsx";
 import { freshHome } from "../../workspace.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { inKit, lines, lineWith, strayColours } from "./helpers.tsx";
+import { cellOf, inKit, lines, lineWith } from "./helpers.tsx";
 
 const mount = mountPerTest();
 
@@ -30,39 +20,23 @@ const OSC_52 = "\x1b]52;c;aGFja2Vk\x07";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
 
-async function mountGallery(themeIndex: number, focused: GalleryWidget) {
-  const theme = THEMES[themeIndex];
-  if (theme === undefined) throw new Error("no such theme");
-  const look = { theme, icons: ICONS.unicode };
-  const focus = createGalleryFocus(focused);
-  const setup = await mount(inKit(<Gallery focus={focus} />, look), {
-    width: 100,
-    height: 40,
-    ...rendererColours(look),
-  });
-  await step(setup);
-  return { setup, theme, focus };
-}
-
-describe("every widget in every theme", () => {
-  for (const [index, theme] of THEMES.entries()) {
-    for (const widget of WIDGETS) {
-      test(`in the ${theme.name} theme with the ${widget} focused, every cell is a theme colour`, async () => {
-        const { setup } = await mountGallery(index, widget);
-        // An open select draws its list over the widgets below it.
-        if (widget === "select") await step(setup, () => setup.mockInput.pressEnter());
-        await step(setup, () => setup.mockInput.pressArrow("down"));
-        expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
-      });
-    }
-  }
-});
-
 describe("escape sequences in stored content", () => {
-  test("a title with an OSC 52 sequence and a colour sequence draws as plain characters", async () => {
-    const { setup } = await mountGallery(0, "list");
+  test("a list title and item with an OSC 52 sequence and a colour sequence draw as plain characters", async () => {
+    const setup = await mount(
+      inKit(
+        <box width={40} height={4}>
+          <List
+            title={`${OSC_52}Clipboard${RED}Red${RESET} list`}
+            items={[`${OSC_52}Clipboard write${RED} in red${RESET}, stripped`]}
+            itemKey={(item) => item}
+            label={(item) => item}
+            cursor={undefined}
+            onCursorChange={() => {}}
+          />
+        </box>,
+      ),
+    );
     const frame = setup.captureCharFrame();
-    expect(HOSTILE_TITLE).toContain(OSC_52);
     expect(lineWith(frame, "ClipboardRed list")).toContain("┌─ClipboardRed list─");
     expect(lineWith(frame, "Clipboard write")).toContain("Clipboard write in red, stripped");
     expect(frame).not.toContain("\x1b");
@@ -222,7 +196,8 @@ describe("keys", () => {
     await step(setup);
     await step(setup, () => setup.mockInput.pressArrow("down"));
     expect(seen).toEqual(["0b"]);
-    await step(setup, () => setup.mockMouse.click(25, 0));
+    const other = cellOf(setup, "1a");
+    await step(setup, () => setup.mockMouse.click(other.x, other.y));
     await step(setup, () => setup.mockInput.pressArrow("down"));
     expect(seen).toEqual(["0b", "1a", "1b"]);
   });

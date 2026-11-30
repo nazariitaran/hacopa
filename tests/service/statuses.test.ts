@@ -8,7 +8,6 @@ import {
   renameStatus,
   setStartingStatus,
 } from "../../src/service/statuses.ts";
-import { rejectionOf } from "../store/contract/helpers.ts";
 import { withProject } from "./project.ts";
 
 async function names(project: ProjectHandle): Promise<string[]> {
@@ -38,31 +37,6 @@ describe("the status service", () => {
       expect((await removeStatus(project, "TO DO", "doing")).movedTo.name).toBe("Doing");
       expect((await removeStatus(project, "review")).movedTo.name).toBe("Backlog");
       expect(await names(project)).toEqual(["Backlog", "Doing", "Done"]);
-    });
-  });
-
-  test("passes the store's errors on", async () => {
-    await withProject(async (project) => {
-      expect((await rejectionOf(addStatus(project, "review", "someday"))).code).toBe("validation");
-      expect((await rejectionOf(renameStatus(project, "Review", "Next"))).code).toBe("not-found");
-    });
-  });
-
-  test("the results are plain JSON with camelCase fields", async () => {
-    await withProject(async (project) => {
-      const statuses = await listStatuses(project);
-      expect(JSON.parse(JSON.stringify(statuses))).toEqual(statuses);
-      expect(Object.keys(statuses[0] ?? {})).toEqual([
-        "id",
-        "name",
-        "category",
-        "position",
-        "isStarting",
-        "isFixed",
-      ]);
-      const removal = await removeStatus(project, "In progress", "Done");
-      expect(JSON.parse(JSON.stringify(removal))).toEqual(removal);
-      expect(Object.keys(removal)).toEqual(["removed", "movedTo", "movedTicketIds"]);
     });
   });
 });

@@ -1,6 +1,5 @@
 import { writeSync } from "node:fs";
 import { type CliRenderer, createCliRenderer } from "@opentui/core";
-import { KeymapProvider } from "@opentui/keymap/react";
 import { createRoot } from "@opentui/react";
 import { exitCodeOf, HacopaError } from "../core/errors.ts";
 import type { OpenTarget } from "../core/open-target.ts";
@@ -8,27 +7,16 @@ import { sanitize } from "../core/sanitize.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
 import { type Project, resolveProject } from "../service/projects.ts";
-import { APP_COMMANDS } from "./commands/app-commands.ts";
-import { createKeymap } from "./commands/keymap.ts";
-import { CommandsProvider } from "./commands/layers.tsx";
-import {
-  keyBindingNotice,
-  logKeyBindingProblems,
-  showKeyBindingNotice,
-  userKeyBindings,
-} from "./commands/problems.ts";
-import { createCommandRegistry } from "./commands/registry.ts";
-import { captureConsole, logKeymapDiagnostics } from "./console.ts";
+import { AppProviders, createAppWiring } from "./app-wiring.tsx";
+import { captureConsole } from "./console.ts";
 import { type AppClipboard, systemClipboard } from "./editing/clipboard.ts";
-import { EditingKeysProvider } from "./editing/field.tsx";
 import { userEditingFamily } from "./editing/keys.ts";
-import { SelectionClipboard } from "./editing/selection.tsx";
 import { ErrorBoundary } from "./error-boundary.tsx";
 import { RootFrame } from "./root-frame.tsx";
-import { AppSlotProvider, createAppSlot } from "./shell/app-slot.tsx";
+import { createAppSlot } from "./shell/app-slot.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
-import { createLookStore, LookProvider, rendererColours, startLook } from "./theme.tsx";
+import { rendererColours, startLook } from "./theme.tsx";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -275,51 +263,40 @@ export async function runTui(
 
   try {
     const active = renderer;
-    const looks = createLookStore(look, {
+    clipboard = systemClipboard(active);
+    const wiring = createAppWiring({
+      renderer: active,
+      env,
+      log,
+      slot,
+      look,
+      clipboard,
+      quit: () => end(QUIT),
       setBackgroundColor(colour) {
         active.setBackgroundColor(colour);
         // Written between frames, so it never lands inside one of the renderer's sequences.
         void active.idle().then(() => write(1, terminalBackground(colour)));
       },
     });
-    const keymap = createKeymap(active);
-    logKeymapDiagnostics(keymap, log);
-    const keyBindings = userKeyBindings(env);
-    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings, keymap });
-    logKeyBindingProblems(log, registry.problems);
-    clipboard = systemClipboard(active);
-    const commandContext = {
-      renderer: active,
-      app: () => slot.get(),
-      quit: () => end(QUIT),
-      clipboard,
-    };
     const family = userEditingFamily(env);
     active.once("frame", () => {
       log.prune();
       openAppState(place, project, log).then(async (opened) => {
         if (ending !== undefined) return closeProject(opened);
-        slot.fill(opened);
-        looks.follow(opened);
-        showKeyBindingNotice(opened, keyBindingNotice(registry.problems));
+        wiring.attach(opened);
       }, crash);
     });
     const crashMode = testCrashMode(env);
     createRoot(active).render(
       <ErrorBoundary onError={crash}>
-        <KeymapProvider keymap={keymap}>
-          <LookProvider store={looks}>
-            <AppSlotProvider slot={slot}>
-              <CommandsProvider registry={registry} context={commandContext}>
-                <EditingKeysProvider family={family}>
-                  <SelectionClipboard />
-                  <RootFrame />
-                </EditingKeysProvider>
-                {crashMode === undefined ? null : <TestCrash mode={crashMode} />}
-              </CommandsProvider>
-            </AppSlotProvider>
-          </LookProvider>
-        </KeymapProvider>
+        <AppProviders
+          wiring={wiring}
+          slot={slot}
+          family={family}
+          after={crashMode === undefined ? null : <TestCrash mode={crashMode} />}
+        >
+          <RootFrame />
+        </AppProviders>
       </ErrorBoundary>,
     );
   } catch (error) {

@@ -5,7 +5,7 @@ import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, loadedApp } from "../state/helpers.ts";
+import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
 import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
 import { lines } from "../widgets/helpers.tsx";
 import { DRAFT_THEN_PAGE, FILL_THEN_DIALOG } from "./screens.tsx";
@@ -101,7 +101,7 @@ describe("the header", () => {
 
     const docsAt = shown.split("\n")[0]?.indexOf("Docs") ?? -1;
     const frame = await step(setup, () => setup.mockMouse.click(docsAt, 0));
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     expect(frame.split("\n")[2]).toContain("Pages");
     expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.text);
     expect(colourOf(setup.captureSpans(), "Tickets")?.fg).toBe(DARK.colours.mutedText);
@@ -128,7 +128,8 @@ describe("the header", () => {
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
     expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.mutedText);
     const help = await press("?");
-    expect(help).toContain("Help");
+    expect(help).toContain("┌─Help─");
+    expect(help).toContain("General");
     expect(lines(help)[0]).toBe(lines(detail)[0] ?? "");
     expect(markColumn(help)).toBe(ticketsAt - 1);
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
@@ -145,7 +146,6 @@ describe("the header", () => {
       height: 24,
       view: "table",
     });
-    const kinds = () => app.getState().screens.map((screen) => screen.kind);
     for (const [key, page] of [
       ["M", "milestones"],
       ["D", "docs"],
@@ -154,11 +154,11 @@ describe("the header", () => {
       ["T", "tickets"],
     ] as const) {
       await press(key, { shift: true });
-      expect(kinds()).toEqual([page]);
+      expect(screenKinds({ app })).toEqual([page]);
     }
     await press("/");
     const frame = await press("M", { shift: true });
-    expect(kinds()).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(app.getState().ticketTable.filter).toBe("M");
     expect(frame).toContain("Filter ┃M");
   });
@@ -166,25 +166,24 @@ describe("the header", () => {
   test("the page commands open each page, from a page or from under help, but not over a dialog", async () => {
     const { app } = await loadedApp(0);
     const { setup, keymap } = await mountApp(mount, { app });
-    const kinds = () => app.getState().screens.map((screen) => screen.kind);
     await step(setup, () => keymap.dispatchCommand("page.docs"));
-    expect(kinds()).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     await step(setup, () => keymap.dispatchCommand("page.tickets"));
-    expect(kinds()).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     await step(setup, () => app.actions.pushScreen("help"));
     await step(setup, () => keymap.dispatchCommand("page.docs"));
-    expect(kinds()).toEqual(["docs"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
     // A dialog is answered by its own keys: a page key leaves it waiting.
     await step(setup, () => app.actions.pushScreen("dialog"));
     await step(setup, () => keymap.dispatchCommand("page.tickets"));
-    expect(kinds()).toEqual(["docs", "dialog"]);
+    expect(screenKinds({ app })).toEqual(["docs", "dialog"]);
   });
 
   test("with no project open there are no tabs, and the page commands leave the start page", async () => {
     const { setup, app, keymap } = await mountApp(mount, { renderer: { width: 60, height: 20 } });
     await step(setup, () => app.actions.showStart());
     const frame = await step(setup, () => keymap.dispatchCommand("page.docs"));
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["start"]);
+    expect(screenKinds({ app })).toEqual(["start"]);
     expect(frame.split("\n")[0]).toMatch(/^ +$/);
     expect(frame.split("\n")[1]).toMatch(/^─+$/);
     expect(frame).not.toContain("Tickets");

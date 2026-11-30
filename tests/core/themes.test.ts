@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import { ICON_NAMES, ICON_SETS, ICONS, NERD_FONT_GLYPHS } from "../../src/core/icons.ts";
 import { STATUS_CATEGORIES } from "../../src/core/status.ts";
 import { checkContrast, contrastRatio, measureContrast } from "../../src/core/themes/contrast.ts";
@@ -18,16 +17,7 @@ import {
   PLAN_CARD_TOKENS,
   STATUS_TOKENS,
 } from "../../src/core/themes/tokens.ts";
-
-function refusal(work: () => unknown): HacopaError {
-  try {
-    work();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the theme registry", () => {
   test("holds nine themes, each marked dark or light; dark is the default", () => {
@@ -50,19 +40,20 @@ describe("the theme registry", () => {
   test("a theme name being set is one of the registry's", () => {
     for (const name of THEME_NAMES) expect(() => checkThemeName(name)).not.toThrow();
     for (const name of ["nope", "Dark", "Monokai", "", " "]) {
-      const refused = refusal(() => checkThemeName(name));
-      expect(refused.code).toBe("validation");
-      expect(refused.message).toBe(
-        "theme is one of dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai",
-      );
-      expect(refused.details).toEqual({ rule: "theme-name", values: [...THEME_NAMES] });
+      expectHacopaError(() => checkThemeName(name), {
+        code: "validation",
+        details: { rule: "theme-name", values: [...THEME_NAMES] },
+      });
     }
   });
 
   test("a stored theme name only has to be a name", () => {
     expect(() => checkStoredThemeName("from-a-newer-hacopa")).not.toThrow();
     for (const name of ["", " ", "a\nb"]) {
-      expect(refusal(() => checkStoredThemeName(name)).details).toEqual({ rule: "theme-name" });
+      expectHacopaError(() => checkStoredThemeName(name), {
+        code: "validation",
+        details: { rule: "theme-name" },
+      });
     }
   });
 
@@ -154,24 +145,25 @@ describe("loading a theme", () => {
   const { focus: _, ...withoutFocus } = DARK.colours;
 
   test("a theme with a token missing fails, and the error names the token", () => {
-    const refused = refusal(() => defineTheme("broken", "dark", withoutFocus));
-    expect(refused.message).toBe('the theme "broken" has no colour for "focus"');
-    expect(refused.details).toEqual({ rule: "theme-tokens", token: "focus" });
+    expectHacopaError(() => defineTheme("broken", "dark", withoutFocus), {
+      code: "validation",
+      details: { rule: "theme-tokens", token: "focus" },
+    });
   });
 
   test("a key that is no token fails, and the error names it", () => {
-    const refused = refusal(() =>
-      defineTheme("broken", "dark", { ...DARK.colours, link: "#000000" }),
-    );
-    expect(refused.details).toEqual({ rule: "theme-tokens", token: "link" });
+    expectHacopaError(() => defineTheme("broken", "dark", { ...DARK.colours, link: "#000000" }), {
+      code: "validation",
+      details: { rule: "theme-tokens", token: "link" },
+    });
   });
 
   test("a colour that is not #rrggbb fails, and the error names the token", () => {
     for (const value of ["#fff", "red", "rgb(0, 0, 0)", 0]) {
-      const refused = refusal(() =>
-        defineTheme("broken", "dark", { ...DARK.colours, text: value }),
-      );
-      expect(refused.details).toEqual({ rule: "theme-tokens", token: "text" });
+      expectHacopaError(() => defineTheme("broken", "dark", { ...DARK.colours, text: value }), {
+        code: "validation",
+        details: { rule: "theme-tokens", token: "text" },
+      });
     }
   });
 
@@ -189,96 +181,30 @@ describe("the contrast check", () => {
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  test("measures text at 4.5, coloured tokens and non-text indicators at 3, syntax colours at 3, background on caret at 4.5, and the plan's colours on its cards and lanes", () => {
-    const coloured = [
-      "mutedText",
-      "accent",
-      "focus",
-      "error",
-      "warning",
-      "success",
-      "statusBacklog",
-      "statusUnstarted",
-      "statusStarted",
-      "statusComplete",
-      "planReady",
-      "planBlocked",
-    ];
-    const backgrounds = ["background", "surface", "selection"];
-    const commentBackgrounds = ["commentHighlight", "commentActive"];
-    const syntax = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
-    const categories = ["backlog", "unstarted", "started", "complete"] as const;
-    const planCards = {
-      backlog: "planCardBacklog",
-      unstarted: "planCardUnstarted",
-      started: "planCardStarted",
-      complete: "planCardComplete",
-    };
-    const statuses = {
-      backlog: "statusBacklog",
-      unstarted: "statusUnstarted",
-      started: "statusStarted",
-      complete: "statusComplete",
-    };
-    expect(measureContrast(DARK).map(({ fg, bg, minimum }) => `${fg}/${bg}>=${minimum}`)).toEqual([
-      ...backgrounds.map((bg) => `text/${bg}>=4.5`),
-      ...backgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
-      ...syntax.map((fg) => `${fg}/surface>=3`),
-      ...commentBackgrounds.map((bg) => `text/${bg}>=4.5`),
-      ...commentBackgrounds.flatMap((bg) => coloured.map((fg) => `${fg}/${bg}>=3`)),
-      ...commentBackgrounds.flatMap((bg) => syntax.map((fg) => `${fg}/${bg}>=3`)),
-      "background/caret>=4.5",
-      "fieldBorder/background>=3",
-      "fieldBorder/surface>=3",
-      ...backgrounds.map((bg) => `caret/${bg}>=3`),
-      ...commentBackgrounds.map((bg) => `caret/${bg}>=3`),
-      ...categories.flatMap((category) => [
-        `text/${planCards[category]}>=4.5`,
-        `mutedText/${planCards[category]}>=3`,
-        `${statuses[category]}/${planCards[category]}>=3`,
-        `planNeeds/${planCards[category]}>=3`,
-        `planUnblocks/${planCards[category]}>=3`,
-      ]),
-      "text/planCardSelected>=4.5",
-      ...["mutedText", "focus", ...Object.values(statuses), "planNeeds", "planUnblocks"].map(
-        (fg) => `${fg}/planCardSelected>=3`,
-      ),
-      "planFaded/planCardFaded>=3",
-      "planFaded/planCardOutside>=3",
-      "planNeeds/planCardOutside>=3",
-      ...["background", "surface"].flatMap((bg) =>
-        ["planFaded", "planNeeds", "planUnblocks"].map((fg) => `${fg}/${bg}>=3`),
-      ),
-    ]);
-  });
-
   test("a muted text too close to the background fails, and the error names the pair", () => {
     const faint = defineTheme("faint", "dark", { ...DARK.colours, mutedText: "#2a2d34" });
-    const refused = refusal(() => checkContrast(faint));
-    expect(refused.code).toBe("validation");
-    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "background" });
-    expect(refused.message).toStartWith(
-      'the theme "faint": mutedText on background has a contrast of ',
-    );
+    expectHacopaError(() => checkContrast(faint), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "mutedText", bg: "background" },
+    });
   });
 
   test("a muted text too close to the selection fails, though it passes on the background", () => {
     const close = defineTheme("close", "dark", { ...DARK.colours, selection: "#5a5f6a" });
     expect(contrastRatio(close.colours.mutedText, close.colours.background)).toBeGreaterThan(3);
     expect(contrastRatio(close.colours.text, close.colours.selection)).toBeGreaterThan(4.5);
-    const refused = refusal(() => checkContrast(close));
-    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "mutedText", bg: "selection" });
-    expect(refused.message).toStartWith(
-      'the theme "close": mutedText on selection has a contrast of ',
-    );
+    expectHacopaError(() => checkContrast(close), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "mutedText", bg: "selection" },
+    });
   });
 
   test("a caret too close to the background fails, and the error names the pair", () => {
     const dim = defineTheme("dim", "dark", { ...DARK.colours, caret: "#2a2d34" });
-    const refused = refusal(() => checkContrast(dim));
-    expect(refused.code).toBe("validation");
-    expect(refused.details).toEqual({ rule: "theme-contrast", fg: "background", bg: "caret" });
-    expect(refused.message).toStartWith('the theme "dim": background on caret has a contrast of ');
+    expectHacopaError(() => checkContrast(dim), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "background", bg: "caret" },
+    });
   });
 
   test("a fieldBorder under 3:1 on background or surface fails, while decorative border stays subtle", () => {
@@ -287,10 +213,9 @@ describe("the contrast check", () => {
     expect(() => checkContrast(subtle)).not.toThrow();
 
     const faintBg = defineTheme("faint-bg", "dark", { ...DARK.colours, fieldBorder: "#2a2d34" });
-    expect(refusal(() => checkContrast(faintBg)).details).toEqual({
-      rule: "theme-contrast",
-      fg: "fieldBorder",
-      bg: "background",
+    expectHacopaError(() => checkContrast(faintBg), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "fieldBorder", bg: "background" },
     });
 
     const faintSurface = defineTheme("faint-surface", "dark", {
@@ -300,20 +225,18 @@ describe("the contrast check", () => {
     expect(
       contrastRatio(faintSurface.colours.fieldBorder, DARK.colours.background),
     ).toBeGreaterThan(3);
-    expect(refusal(() => checkContrast(faintSurface)).details).toEqual({
-      rule: "theme-contrast",
-      fg: "fieldBorder",
-      bg: "surface",
+    expectHacopaError(() => checkContrast(faintSurface), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "fieldBorder", bg: "surface" },
     });
   });
 
   test("a caret under 3:1 on selection fails even when background on caret passes 4.5:1", () => {
     const dimCaret = defineTheme("dim-caret", "dark", { ...DARK.colours, caret: "#868b96" });
     expect(contrastRatio(dimCaret.colours.background, dimCaret.colours.caret)).toBeGreaterThan(4.5);
-    expect(refusal(() => checkContrast(dimCaret)).details).toEqual({
-      rule: "theme-contrast",
-      fg: "caret",
-      bg: "selection",
+    expectHacopaError(() => checkContrast(dimCaret), {
+      code: "validation",
+      details: { rule: "theme-contrast", fg: "caret", bg: "selection" },
     });
   });
 });

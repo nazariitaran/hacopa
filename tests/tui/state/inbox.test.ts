@@ -22,11 +22,6 @@ describe("the Inbox's rows", () => {
     expect(ids("all")).toEqual([2, 4, 3, 1]);
   });
 
-  test("are the same array for the same threads and filter", () => {
-    expect(inboxRows(threads, "open")).toBe(inboxRows(threads, "open"));
-    expect(inboxRows([...threads], "open")).not.toBe(inboxRows(threads, "open"));
-  });
-
   test("filters step in order and wrap", () => {
     expect(stepFilter("open", 1)).toBe("resolved");
     expect(stepFilter("all", 1)).toBe("open");

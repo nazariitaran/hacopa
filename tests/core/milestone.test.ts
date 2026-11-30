@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { HacopaError } from "../../src/core/errors.ts";
 import {
   addressedMilestone,
   checkMilestoneName,
@@ -13,16 +12,7 @@ import {
 } from "../../src/core/milestone.ts";
 import type { StatusCategory } from "../../src/core/status.ts";
 import { matchingTickets, type TicketRecord } from "../../src/core/ticket.ts";
-
-function errorOf(run: () => unknown): HacopaError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof HacopaError) return error;
-    throw error;
-  }
-  throw new Error("expected a HacopaError");
-}
+import { expectHacopaError } from "../hacopa-error.ts";
 
 const MILESTONES = [
   { id: 1, name: "Alpha" },
@@ -34,16 +24,20 @@ describe("a milestone name", () => {
   test("follows the name rules, with the rule milestone-name", () => {
     expect(() => checkMilestoneName("Milestone 6: milestones")).not.toThrow();
     for (const bad of ["", "  ", "Two\nlines", "Tab\there", "Esc\u001b[31m"]) {
-      const error = errorOf(() => checkMilestoneName(bad));
-      expect([error.code, error.details]).toEqual(["validation", { rule: "milestone-name" }]);
+      expectHacopaError(() => checkMilestoneName(bad), {
+        code: "validation",
+        details: { rule: "milestone-name" },
+      });
     }
   });
 
   test("is free unless another milestone has it ignoring case, letters outside ASCII included", () => {
     expect(() => checkMilestoneNameFree("Gamma", MILESTONES)).not.toThrow();
     expect(() => checkMilestoneNameFree("über", MILESTONES, 4)).not.toThrow();
-    const error = errorOf(() => checkMilestoneNameFree("ÜBER", MILESTONES, 1));
-    expect([error.code, error.details]).toEqual(["name-taken", { name: "Über" }]);
+    expectHacopaError(() => checkMilestoneNameFree("ÜBER", MILESTONES, 1), {
+      code: "name-taken",
+      details: { name: "Über" },
+    });
   });
 });
 
@@ -74,8 +68,10 @@ describe("a milestone date", () => {
   test("is stored as written, empty or null is none, and a bad one is refused with milestone-date", () => {
     expect(storedMilestoneDate("2026-03-01")).toBe("2026-03-01");
     for (const none of ["", null, undefined]) expect(storedMilestoneDate(none)).toBeNull();
-    const error = errorOf(() => storedMilestoneDate("2026-02-30"));
-    expect([error.code, error.details]).toEqual(["validation", { rule: "milestone-date" }]);
+    expectHacopaError(() => storedMilestoneDate("2026-02-30"), {
+      code: "validation",
+      details: { rule: "milestone-date" },
+    });
   });
 });
 
@@ -104,17 +100,17 @@ describe("finding a milestone", () => {
   });
 
   test("an addressed one that does not exist is not-found, with the milestones", () => {
-    const error = errorOf(() => addressedMilestone(MILESTONES, "Gamma"));
-    expect(error.code).toBe("not-found");
-    expect(error.details).toEqual({ name: "Gamma", milestones: ["Alpha", "Über", "Beta"] });
-    expect(error.message).toBe('no milestone is named "Gamma"; the milestones: Alpha, Über, Beta');
+    expectHacopaError(() => addressedMilestone(MILESTONES, "Gamma"), {
+      code: "not-found",
+      details: { name: "Gamma", milestones: ["Alpha", "Über", "Beta"] },
+    });
   });
 
   test("one named as a value that does not exist is unknown-milestone, with the milestones", () => {
-    const error = errorOf(() => namedMilestone([], "Gamma"));
-    expect(error.code).toBe("validation");
-    expect(error.details).toEqual({ rule: "unknown-milestone", name: "Gamma", milestones: [] });
-    expect(error.message).toBe('no milestone is named "Gamma"; there are no milestones');
+    expectHacopaError(() => namedMilestone([], "Gamma"), {
+      code: "validation",
+      details: { rule: "unknown-milestone", name: "Gamma", milestones: [] },
+    });
   });
 });
 
@@ -128,8 +124,10 @@ describe("moving a milestone", () => {
   test("relative to itself is refused", () => {
     const alpha = { id: 1, name: "Alpha" };
     expect(() => checkOtherMilestone(alpha, { id: 2 })).not.toThrow();
-    const error = errorOf(() => checkOtherMilestone(alpha, alpha));
-    expect([error.code, error.details]).toEqual(["validation", { rule: "same-milestone" }]);
+    expectHacopaError(() => checkOtherMilestone(alpha, alpha), {
+      code: "validation",
+      details: { rule: "same-milestone" },
+    });
   });
 });
 

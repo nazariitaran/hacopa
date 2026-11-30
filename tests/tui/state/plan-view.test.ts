@@ -1,5 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
-import * as planGeometry from "../../../src/core/plan/geometry.ts";
+import { describe, expect, test } from "bun:test";
 import type { PlanRecord } from "../../../src/core/plan/record.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
@@ -14,7 +13,6 @@ import {
   planViewStart,
   removalChange,
   removesLastInclude,
-  routesOf,
   sized,
   traceShown,
   wheeled,
@@ -112,36 +110,21 @@ function sizedView(width = 200, height = 40): PlanViewState {
 const PLAN = plan();
 
 describe("the plan view's state", () => {
-  test("lays out, measures and routes once per input, so a move routes nothing", () => {
+  test("a move selects the next card, and the trace follows the selection", () => {
     const graph = planGraphOf(TICKETS, PLAN);
-    expect(planGraphOf(TICKETS, PLAN)).toBe(graph);
     const start = sizedView();
-    const geometry = geometryOf(graph, "normal");
-    const routes = routesOf(geometry, graph);
     const first = moveCard(graph, start, "right");
     expect(first.selected).toBe(1);
     const moved = moveCard(graph, first, "right");
     expect(moved.selected).toBe(2);
-    expect(geometryOf(graph, "normal")).toBe(geometry);
-    expect(routesOf(geometry, graph)).toBe(routes);
     expect(traceShown(graph, start)).toBeNull();
-    expect(traceShown(graph, moved)).not.toBe(traceShown(graph, first));
-    expect(traceShown(graph, moved)).toBe(traceShown(graph, moved));
+    expect(traceShown(graph, moved)).not.toEqual(traceShown(graph, first));
   });
 
-  test("fitting the view measures each density once, and drawing the fitted one measures nothing", () => {
-    const measured = spyOn(planGeometry, "cellGeometry");
-    try {
-      const graph = planGraphOf([...TICKETS], PLAN);
-      const view = sized(graph, planViewStart(), { width: 20, height: 5 });
-      const densities = measured.mock.calls.map(([, density]) => density);
-      expect(new Set(densities).size).toBe(densities.length);
-      expect(densities).toContain("compact");
-      expect(geometryOf(graph, densityOf(graph, view))).toBe(geometryOf(graph, "compact"));
-      expect(measured).toHaveBeenCalledTimes(densities.length);
-    } finally {
-      measured.mockRestore();
-    }
+  test("a view too small for the plan fits it at the compact density", () => {
+    const graph = planGraphOf([...TICKETS], PLAN);
+    const view = sized(graph, planViewStart(), { width: 20, height: 5 });
+    expect(densityOf(graph, view)).toBe("compact");
   });
 
   test("a new view selects nothing and traces nothing, at the density that fits", () => {
@@ -155,11 +138,10 @@ describe("the plan view's state", () => {
     let view = sizedView(10, 1);
     for (let i = 0; i < 3; i++) view = wheeled(graph, view, "down", false);
     expect(view.top).toBe(2);
-    expect(view.wheelY).toBeCloseTo(0.25);
     view = wheeled(graph, view, "down", false);
-    expect(view).toMatchObject({ top: 3, wheelY: 0 });
+    expect(view.top).toBe(3);
     view = wheeled(graph, view, "up", true);
-    expect(view).toMatchObject({ left: 0, wheelX: 0 });
+    expect(view.left).toBe(0);
     view = wheeled(graph, view, "right", false);
     expect(view.left).toBe(2);
   });

@@ -20,7 +20,9 @@ import { List } from "../../../src/tui/widgets/list.tsx";
 import type { RowKey } from "../../../src/tui/widgets/rows.tsx";
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
+import { cursorLine } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { screenKinds } from "../state/helpers.ts";
 import { columnOf, focusConfirm, focusedButton, lineWith, rowOf } from "../widgets/helpers.tsx";
 import { Dialog as SmallOverlay } from "./screens.tsx";
 
@@ -135,7 +137,7 @@ describe("a dialog over a page", () => {
     expect(await answer).toBe(true);
     const frame = await step(setup);
     expect(frame).not.toContain("Delete ticket 3?");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
     expect(setup.renderer.currentFocusedRenderable).toBe(list);
     await step(setup, () => setup.mockInput.pressArrow("down"));
     expect(cursors).toEqual(["ticket 2"]);
@@ -186,11 +188,7 @@ describe("a dialog over a page", () => {
       }),
     );
     await step(setup);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "tickets",
-      "dialog",
-      "dialog",
-    ]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog", "dialog"]);
     await step(setup, () => app.actions.showPage("tickets"));
     expect(await confirmed).toBe(false);
     expect(await chosen).toBeUndefined();
@@ -206,7 +204,7 @@ describe("a dialog over a page", () => {
       }),
     );
     const frame = await step(setup);
-    expect(lineWith(frame, "Backlog")).toContain("› Backlog");
+    expect(cursorLine(frame, rowOf(frame, "Move its tickets to"))).toContain("Backlog");
     await step(setup, () => setup.mockInput.pressArrow("down"));
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toBe("To do");
@@ -266,11 +264,7 @@ describe("a dialog over a page", () => {
     await step(setup, () => setup.mockMouse.click(columnOf(line, "OK"), rowOf(frame, "OK ]")));
     await step(setup);
     expect(settled).toBe(false);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "tickets",
-      "dialog",
-      "docs",
-    ]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog", "docs"]);
   });
 
   test("once no dialog is open, the host no longer listens to the app state", async () => {
@@ -319,7 +313,7 @@ describe("a dialog that draws itself", () => {
     expect(places.at(-1)?.focused).toBe(true);
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toBe("picked");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("a cancel answers undefined", async () => {
@@ -327,7 +321,7 @@ describe("a dialog that draws itself", () => {
     const { answer, places } = await openDrawn(setup, app);
     await step(setup, () => places.at(-1)?.answer(undefined));
     expect(await answer).toBeUndefined();
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("dropped by showPage(), it answers undefined", async () => {
@@ -344,11 +338,7 @@ describe("a dialog that draws itself", () => {
     await step(setup, () => places.at(-1)?.answer("late"));
     await step(setup);
     expect(settled()).toBe(false);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual([
-      "tickets",
-      "dialog",
-      "docs",
-    ]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog", "docs"]);
   });
 });
 
@@ -377,7 +367,7 @@ describe("a form dialog", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     let frame = await step(setup);
     expect(rowOf(frame, "that name is taken")).toBe(rowOf(frame, "Name") + 2);
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog"]);
 
     await step(setup, () => setup.mockInput.pressKey("2"));
     await step(setup, () => setup.mockInput.pressTab());
@@ -415,7 +405,7 @@ describe("a form dialog", () => {
     await step(setup, () => setup.mockInput.typeText("x"));
     await step(setup, () => setup.mockInput.pressEnter());
     let frame = await step(setup);
-    expect(lineWith(frame, "fresh")).toBeDefined();
+    lineWith(frame, "fresh");
     expect(frame).not.toContain("uix");
     expect(lineWith(frame, "Urgent")).toContain("▣");
 
@@ -431,7 +421,7 @@ describe("a form dialog", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     frame = await step(setup);
     expect(frame).not.toContain("that name is taken");
-    expect(lineWith(frame, "fresh")).toBeDefined();
+    lineWith(frame, "fresh");
 
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toEqual({ name: "fresh", urgent: true });
@@ -514,11 +504,11 @@ describe("a form dialog", () => {
     for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressTab());
     expect(focusedButton(setup)).toBe("[ Cancel ]");
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog"]);
 
     await step(setup, () => settle(undefined));
     expect(await answer).toEqual({ name: "ui" });
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
   });
 
   test("a submit that fails shows its error as the notice, and the dialog stays usable", async () => {
@@ -540,7 +530,7 @@ describe("a form dialog", () => {
     await step(setup, () => setup.mockInput.pressEnter());
     await step(setup);
     expect(app.getState().notice).toBe("the tags changed meanwhile");
-    expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["tickets", "dialog"]);
+    expect(screenKinds({ app })).toEqual(["tickets", "dialog"]);
 
     await step(setup, () => setup.mockInput.pressEnter());
     expect(await answer).toEqual({ name: "ui" });

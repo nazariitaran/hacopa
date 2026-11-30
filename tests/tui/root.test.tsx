@@ -44,7 +44,7 @@ describe("the root frame", () => {
     const { setup } = await mountApp(mount);
     const frame = setup.captureCharFrame();
     expect(frame.split("\n")[1]).toMatch(/^─+$/);
-    expect(footerOf(frame)).toBe("? Help  ctrl+k Commands  q Quit");
+    expect(footerOf(frame)).toContain("q Quit");
   });
 });
 

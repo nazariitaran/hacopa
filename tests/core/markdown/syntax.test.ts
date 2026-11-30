@@ -50,18 +50,30 @@ describe("syntax.md", () => {
   });
 
   test("documents every block, attribute, value and checker rule", () => {
+    const sections = SYNTAX_REFERENCE.split(/^### /m).slice(1);
     for (const spec of BLOCK_SPECS) {
-      const prefix = spec.kind === "container" ? `::: ${spec.name}` : `::${spec.name}`;
-      expect(SYNTAX_REFERENCE).toContain(prefix);
+      const directive = spec.kind === "container" ? `::: ${spec.name}` : `::${spec.name}`;
+      const section = sections.find((text) => text.split("\n", 1)[0]?.includes(`\`${directive}\``));
+      expect(section, `section for ${directive}`).toBeDefined();
+      if (section === undefined) continue;
       for (const attr of spec.attributes) {
-        expect(SYNTAX_REFERENCE).toContain(`\`${attr.name}\``);
+        const bulletMatch = section.match(
+          new RegExp(`^- \`${attr.name}\`:[^\\n]*(?:\\n  [^\\n]*)*`, "m"),
+        );
+        expect(bulletMatch, `attribute ${attr.name} in ${directive}`).not.toBeNull();
+        const bullet = bulletMatch?.[0] ?? "";
+        const codeTokens = new Set(
+          [...bullet.matchAll(/`([^`]+)`/g)].flatMap((match) => (match[1] ?? "").split(/[|,]/)),
+        );
         for (const value of attr.values ?? []) {
-          expect(SYNTAX_REFERENCE).toContain(value);
+          expect(codeTokens.has(value), `value "${value}" for ${directive} ${attr.name}`).toBe(
+            true,
+          );
         }
       }
     }
     for (const rule of PAGE_CHECK_RULES) {
-      expect(SYNTAX_REFERENCE).toContain(`\`${rule}\``);
+      expect(SYNTAX_REFERENCE).toContain(`| \`${rule}\` |`);
     }
     for (const fence of Object.keys(FENCE_NAMES)) {
       expect(SYNTAX_REFERENCE).toContain(`\`${fence}\``);

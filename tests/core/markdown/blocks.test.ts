@@ -390,6 +390,13 @@ describe("wiki links", () => {
   test("an autolink inside a link's text nests in it, as in commonmark.js and micromark", () => {
     expect(tokens("[<https://a.com>](https://b.com)")).toBe("{a=https://a.com|https://a.com}");
   });
+
+  test("delimiter flanking decodes a surrogate pair starting at U+D800", () => {
+    // U+10100 (Aegean word separator line) encodes as 0xD800 0xDD00 and is Unicode punctuation.
+    const sep = "\u{10100}";
+    expect(sep.charCodeAt(0)).toBe(0xd800);
+    expect(tokens(`${sep}_word_`)).toBe(`${sep}{i|word}`);
+  });
 });
 
 describe("escape sequences and control characters", () => {

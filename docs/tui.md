@@ -172,7 +172,8 @@ the keys; this file holds the mechanics behind them.
   (`useAnimationTick`) only while it spins, so manual-clock tests drive it. A spinner draws state
   it already holds; it reloads nothing, so it is no timer in the sense of the refresh rule.
 - Components draw with `useColours()` and `useIcons()` from `src/tui/theme.tsx`, never a colour of
-  their own; `tests/tui/theme.test.tsx` and the widget gallery's snapshots walk every theme.
+  their own; `tests/tui/theme.test.tsx` and `tests/tui/widgets/widget-colours.test.tsx` walk every
+  theme, and the latter's snapshot names the token each widget part draws in.
 
 ## Editing keys and clipboard
 

@@ -10,6 +10,7 @@ import {
   runsWidth,
   type ViewState,
 } from "../../../../src/tui/widgets/markdown/runs.ts";
+import { projectState, ticketRecord } from "./helpers.ts";
 
 const STATUSES: readonly StatusRecord[] = [
   { id: 1, name: "Backlog", category: "backlog", position: 0, isStarting: false, isFixed: true },
@@ -40,21 +41,7 @@ function ticket(
   category: TicketRecord["category"],
   extra: Partial<TicketRecord> = {},
 ): TicketRecord {
-  return {
-    id,
-    title,
-    description: null,
-    status,
-    category,
-    tags: [],
-    assignee: null,
-    milestone: null,
-    dependsOn: [],
-    created: "2026-11-20T10:00:00.000Z",
-    updated: "2026-11-21T12:00:00.000Z",
-    etag: "AAAAAA",
-    ...extra,
-  };
+  return ticketRecord(id, title, category, { status, ...extra });
 }
 
 const TICKETS: readonly TicketRecord[] = [
@@ -72,26 +59,7 @@ function dataFor(
   milestones: readonly MilestoneRecord[] = [],
 ): Partial<ReaderData> {
   return {
-    project: {
-      handle: {
-        id: "01900000-0000-7000-8000-000000000000" as never,
-        name: "demo",
-        close: async () => {},
-      },
-      name: "demo",
-      settings: [],
-      statuses,
-      tickets,
-      milestones,
-      plans: [],
-      folders: [],
-      pages: [],
-      bodies: new Map(),
-      openThreadCounts: {},
-      pageThreads: new Map(),
-      inboxThreads: undefined,
-      ticketComments: new Map(),
-    },
+    project: projectState({ statuses, tickets, milestones }),
     openTicket: (id) => {
       opened.push(id);
     },
@@ -334,17 +302,23 @@ describe("narrow widths", () => {
 });
 
 describe("::progress", () => {
-  test("counts tickets in the complete category and draws a bar with N of M done", () => {
+  test("counts tickets in the complete category and scales the bar fill with progress and width", () => {
+    // At width 60, the bar caps at 24 cells: 2/5 -> 10 filled + 14 empty.
     const { laid, lines } = textLines("::progress", 60);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("2 of 5 done");
-    expect(lines[0]).toContain("█");
-    expect(lines[0]).toContain("░");
+    expect(lines).toEqual([`${"█".repeat(10)}${"░".repeat(14)} 2 of 5 done`]);
     expect(laid.stops).toEqual([]);
+
+    // At width 25, " 2 of 5 done" leaves 13 cells: 2/5 -> 5 filled + 8 empty.
+    expect(textLines("::progress", 25).lines).toEqual([
+      `${"█".repeat(5)}${"░".repeat(8)} 2 of 5 done`,
+    ]);
   });
 
   test("respects filters and says No tickets when none matches", () => {
-    expect(textLines("::progress tag=docs", 60).lines[0]).toContain("1 of 3 done");
+    // 1 of 3 across 24 cells -> 8 filled + 16 empty.
+    expect(textLines("::progress tag=docs", 60).lines).toEqual([
+      `${"█".repeat(8)}${"░".repeat(16)} 1 of 3 done`,
+    ]);
     expect(textLines("::progress tag=none", 60).lines).toEqual(["No tickets"]);
   });
 });

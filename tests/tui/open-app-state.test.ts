@@ -20,7 +20,7 @@ import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
 import type { AppStore } from "../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../workspace.ts";
-import { logLines, stampDatabase } from "./state/helpers.ts";
+import { logLines, screenKinds, stampDatabase } from "./state/helpers.ts";
 
 async function place() {
   const home = freshHome();
@@ -36,10 +36,6 @@ async function place() {
 /** What `runTui()` does: the lookup before the renderer, the state after the first frame. */
 function opened(place: TuiPlace, log: Logger) {
   return openAppState(place, lookUpProject(place), log);
-}
-
-function kinds(app: AppStore): string[] {
-  return app.getState().screens.map((screen) => screen.kind);
 }
 
 /** A file leaves WAL mode only when no other connection has it open. */
@@ -76,13 +72,13 @@ describe("the app state at start-up", () => {
   test("opens on the Tickets page, or on Docs when the startup page is docs", async () => {
     const { cwd, env, log } = await place();
     const board = await opened({ cwd, env }, log);
-    expect(kinds(board)).toEqual(["tickets"]);
+    expect(screenKinds({ app: board })).toEqual(["tickets"]);
     const handle = board.getState().project?.handle;
     if (handle === undefined) throw new Error("the project did not load");
     await setProjectSetting(handle, { key: "startupPage", value: "docs" }, env);
     await handle.close();
     const docs = await opened({ cwd, env }, log);
-    expect(kinds(docs)).toEqual(["docs"]);
+    expect(screenKinds({ app: docs })).toEqual(["docs"]);
     await docs.getState().project?.handle.close();
   });
 
@@ -106,7 +102,7 @@ describe("the app state at start-up", () => {
     const cwd = workFolder("repo");
     const app = await opened({ cwd, env }, log);
     expect(app.getState()).toMatchObject({ project: null, notice: null, readOnly: false });
-    expect(kinds(app)).toEqual(["start"]);
+    expect(screenKinds({ app: app })).toEqual(["start"]);
     expect(app.getState().start).toEqual({
       defaultName: defaultNameFor(cwd),
       projects: [],
@@ -198,7 +194,7 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     ]);
     expect(app.getState().ticketsPage.selected).toBe(2);
     app.actions.popScreen();
-    expect(kinds(app)).toEqual(["tickets"]);
+    expect(screenKinds({ app: app })).toEqual(["tickets"]);
     await closeAfterReads(app);
   });
 
@@ -226,14 +222,14 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
 
   test("a target the project does not have leaves the startup page with the notice", async () => {
     const ticket = await openedOn({ kind: "ticket", id: 9 });
-    expect(kinds(ticket)).toEqual(["tickets"]);
+    expect(screenKinds({ app: ticket })).toEqual(["tickets"]);
     expect(ticket.getState()).toMatchObject({
       notice: "ticket 9 does not exist",
       noticeKind: "error",
     });
     await closeAfterReads(ticket);
     const plan = await openedOn({ kind: "plan", name: "Nope" });
-    expect(kinds(plan)).toEqual(["tickets"]);
+    expect(screenKinds({ app: plan })).toEqual(["tickets"]);
     expect(plan.getState().notice).toBe('no plan is named "Nope"');
     await closeAfterReads(plan);
   });

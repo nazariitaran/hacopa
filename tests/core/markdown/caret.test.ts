@@ -43,18 +43,6 @@ const segments = segmentsOf(
 const wrapped: LinesOf = (segment) =>
   segment === 1 ? { starts: [0, 11, 23], widths: [10, 11, 7] } : undefined;
 
-describe("page structure used below", () => {
-  test("segments", () => {
-    expect(segments.map((segment) => segment.text)).toEqual([
-      "Title",
-      "alpha beta gamma delta epsilon",
-      "short",
-      "日本語 x",
-      "a👍🏽b e\u0301!",
-    ]);
-  });
-});
-
 describe("by grapheme", () => {
   test("a wide character is one step", () => {
     expect(moveRight(segments, at(3, 0))).toEqual(at(3, 1));
@@ -112,7 +100,9 @@ describe("by word", () => {
   test("clamps at the ends of the page", () => {
     expect(previousWord(segments, at(0, 0))).toEqual(at(0, 0));
     const end = lastPoint(segments);
-    if (end) expect(nextWord(segments, end)).toEqual(end);
+    expect(end).toBeDefined();
+    if (end === undefined) throw new Error("expected a last point");
+    expect(nextWord(segments, end)).toEqual(end);
     expect(nextWord(segments, at(4, 1))).toEqual(at(4, (segments[4]?.text ?? "").indexOf("b")));
   });
 
@@ -170,7 +160,9 @@ describe("by visual line", () => {
   test("stays put above the first line and below the last", () => {
     expect(moveVertical(segments, at(0, 2), -1, wrapped).point).toEqual(at(0, 2));
     const end = lastPoint(segments);
-    if (end) expect(moveVertical(segments, end, 1, wrapped).point).toEqual(end);
+    expect(end).toBeDefined();
+    if (end === undefined) throw new Error("expected a last point");
+    expect(moveVertical(segments, end, 1, wrapped).point).toEqual(end);
   });
 
   test("a segment that is not laid out counts as one line", () => {

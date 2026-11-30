@@ -52,44 +52,37 @@ describe("the block specs' check", () => {
   });
 
   test("unknown-attribute: an attribute the block does not take", () => {
-    expect(check("Text.\n\n::: callout size=big Title\n:::")).toEqual([
-      { line: 3, rule: "unknown-attribute", message: '"callout" has no attribute "size"' },
+    const problems = check("Text.\n\n::: callout size=big Title\n:::");
+    expect(problems.map(({ line, rule }) => ({ line, rule }))).toEqual([
+      { line: 3, rule: "unknown-attribute" },
     ]);
+    expect(problems[0]?.message).toContain("callout");
+    expect(problems[0]?.message).toContain("size");
     expect(rules("::: tabs open=yes\n::: tab A\n:::\n:::")).toEqual([
       { line: 1, rule: "unknown-attribute" },
     ]);
   });
 
   test("bad-value: a value the attribute does not allow", () => {
-    expect(check("::: callout tone=loud\n:::")).toEqual([
-      {
-        line: 1,
-        rule: "bad-value",
-        message:
-          'tone="loud" is not allowed on "callout": it takes "note", "tip", "warning", "danger"',
-      },
+    const problems = check("::: callout tone=loud\n:::");
+    expect(problems.map(({ line, rule }) => ({ line, rule }))).toEqual([
+      { line: 1, rule: "bad-value" },
     ]);
+    expect(problems[0]?.message).toContain("tone");
+    expect(problems[0]?.message).toContain("loud");
     expect(rules('::: details Why open="maybe so"\n:::')).toEqual([{ line: 1, rule: "bad-value" }]);
   });
 
   test("misplaced-block: a block or markdown its parent does not hold, or outside the block it needs", () => {
-    expect(check("::: tabs\n::: details X\n:::\n:::")).toEqual([
-      {
-        line: 2,
-        rule: "misplaced-block",
-        message: '"tabs" holds only "tab", not "details"',
-      },
+    expect(rules("::: tabs\n::: details X\n:::\n:::")).toEqual([
+      { line: 2, rule: "misplaced-block" },
     ]);
-    expect(check("::: columns\nloose text\n::: column\n:::\n:::")).toEqual([
-      {
-        line: 2,
-        rule: "misplaced-block",
-        message: '"columns" holds only "column", not markdown',
-      },
+    expect(rules("::: columns\nloose text\n::: column\n:::\n:::")).toEqual([
+      { line: 2, rule: "misplaced-block" },
     ]);
-    expect(check("::: tab Alone\n:::\n\n::: callout\n::: column\n:::\n:::")).toEqual([
-      { line: 1, rule: "misplaced-block", message: '"tab" stands only in "tabs"' },
-      { line: 5, rule: "misplaced-block", message: '"column" stands only in "columns"' },
+    expect(rules("::: tab Alone\n:::\n\n::: callout\n::: column\n:::\n:::")).toEqual([
+      { line: 1, rule: "misplaced-block" },
+      { line: 5, rule: "misplaced-block" },
     ]);
     // A block its parent does not hold is one problem, though it also stands outside its own.
     expect(rules("::: tabs\n::: column\n:::\n:::")).toEqual([{ line: 2, rule: "misplaced-block" }]);

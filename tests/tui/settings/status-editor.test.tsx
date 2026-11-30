@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
+import { act } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
 import type { StatusRecord } from "../../../src/core/status.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
@@ -7,9 +8,10 @@ import { createTicket } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
+import { CURSOR, unmark, until as waitUntil } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { focusConfirm, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { focusConfirm, focusedButton, lines, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -39,13 +41,7 @@ async function openStatuses(loaded: LoadedApp, size = { width: 100, height: 50 }
     return step(setup, () => clock.advance(20));
   };
   /** Draws frames until the check holds: a write runs after the key that asks for it. */
-  const until = async (check: () => boolean) => {
-    for (let tries = 0; tries < 100; tries++) {
-      const frame = await step(setup, () => Bun.sleep(2));
-      if (check()) return frame;
-    }
-    throw new Error("the check never held");
-  };
+  const until = (check: () => boolean) => waitUntil(setup, check);
   const screens = () => app.getState().screens.map((screen) => screen.kind);
   await press(",");
   await step(setup, () => setup.mockInput.pressArrow("down"));
@@ -104,16 +100,24 @@ async function cursorTo(statuses: Statuses, loaded: LoadedApp, name: string) {
   return frame;
 }
 
-/** The row of the status list that names the status, after the cursor gutter. */
+/** The row of the status list that names the status, after the cursor gutter, its mark left out. */
 function statusRow(frame: string, name: string): string {
-  return lines(frame).find((line) => new RegExp(`│ +(› )?${name} `).test(line)) ?? "";
+  return (
+    lines(frame)
+      .map(unmark)
+      .find((line) => new RegExp(`│ +${name} `).test(line)) ?? ""
+  );
+}
+
+/** The line of the status list's cursor: right of the sidebar, which has a cursor of its own. */
+function listCursor(frame: string): string | undefined {
+  return lines(frame).find((line) => line.slice(line.indexOf("│") + 1).includes(CURSOR));
 }
 
 /** The option under an open select's cursor, in the dialog whose title is on row `from`. */
 function optionUnderCursor(frame: string, from: number): string | undefined {
   for (const line of lines(frame).slice(from)) {
-    const option = line.match(/› (\S+)/)?.[1];
-    if (option !== undefined) return option;
+    if (line.includes(CURSOR)) return line.slice(line.indexOf(CURSOR) + 1).match(/\S+/)?.[0];
   }
   return undefined;
 }
@@ -123,7 +127,7 @@ describe("the list", () => {
     const loaded = await loadedApp();
     const { frame } = await openStatuses(loaded);
     const order = ["Backlog", "To do", "In progress", "Done"].map((name) =>
-      rowOf(frame, statusRow(frame, name)),
+      lines(frame).map(unmark).indexOf(statusRow(frame, name)),
     );
     expect(order.every((row, index) => index === 0 || row === (order[index - 1] ?? 0) + 1)).toBe(
       true,
@@ -185,7 +189,7 @@ describe("each action, and `hacopa status list` agrees", () => {
       name: "Review",
       category: "started",
     });
-    expect(statusRow(frame, "Review")).toMatch(/│ +› Review /);
+    expect(listCursor(frame)).toMatch(/ Review /);
     await expectCliAgrees(loaded);
   });
 
@@ -242,9 +246,9 @@ describe("each action, and `hacopa status list` agrees", () => {
     const statuses = await openStatuses(loaded);
     await cursorTo(statuses, loaded, "In progress");
     await cli(loaded, ["status", "remove", "In progress"]);
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     const frame = await step(statuses.setup);
-    expect(statusRow(frame, "Done")).toMatch(/│ +› Done /);
+    expect(listCursor(frame)).toMatch(/ Done /);
 
     await statuses.press("s");
     await statuses.until(
@@ -260,7 +264,7 @@ describe("each action, and `hacopa status list` agrees", () => {
     const database = projectDatabasePath(loaded.fixture.id, loaded.fixture.env);
     const before = databaseHash(database);
     await statuses.arrow("up", true);
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
     expect(statusNames(loaded)[0]).toBe("Backlog");
   });
@@ -304,7 +308,7 @@ describe("each action, and `hacopa status list` agrees", () => {
     expect(statuses.screens()).toEqual(["tickets", "settings", "dialog"]);
     await statuses.pressEscape();
     expect(statuses.screens()).toEqual(["tickets", "settings"]);
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
     expect(statusNames(loaded)).toContain("Done");
   });
@@ -336,7 +340,7 @@ describe("removing a status that tickets are in", () => {
     const frame = await statuses.press("DELETE");
     expect(frame).toContain("Remove In progress");
     expect(frame).toContain("3 tickets in In progress will move to:");
-    expect(lineWith(frame, "› Backlog")).toContain("› Backlog");
+    expect(optionUnderCursor(frame, rowOf(frame, "Remove In progress"))).toBe("Backlog");
     await statuses.enter();
     await statuses.until(() => !statusNames(loaded).includes("In progress"));
 
@@ -403,7 +407,7 @@ describe("removing a status that tickets are in", () => {
     await statuses.pressEscape();
     expect(statuses.screens()).toEqual(["tickets", "settings"]);
     // Any write would have been queued before this read.
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
     expect(statusNames(loaded)).toContain("In progress");
     expect(loaded.app.getState().notice).toBeNull();
@@ -426,7 +430,7 @@ describe("refusals", () => {
     expect(rowOf(frame, message)).toBe(rowOf(frame, "Rename To do") + 3);
     expect(statuses.screens()).toEqual(["tickets", "settings", "dialog"]);
     expect(loaded.app.getState().notice).toBeNull();
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
     await expectCliAgrees(loaded);
   });
@@ -443,7 +447,7 @@ describe("refusals", () => {
       statuses.setup.captureCharFrame().includes('a status is already named "To do"'),
     );
     expect(statuses.screens()).toEqual(["tickets", "settings", "dialog"]);
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
   });
 
@@ -457,7 +461,7 @@ describe("refusals", () => {
     await statuses.press("DELETE");
     await statuses.press("BACKSPACE");
     expect(statuses.screens()).toEqual(["tickets", "settings"]);
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
   });
 
@@ -473,7 +477,7 @@ describe("refusals", () => {
       "To do is the status new tickets start in; set another one before removing it",
     );
     expect(loaded.app.getState().noticeKind).toBe("error");
-    await loaded.app.actions.refresh();
+    await act(() => loaded.app.actions.refresh());
     expect(databaseHash(database)).toBe(before);
   });
 });

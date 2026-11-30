@@ -4,8 +4,9 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { deleteMilestone } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
+import { atCursor, CURSOR, cursorLine, cursorRow, tabToField, unmark } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles, type LoadedApp } from "../state/helpers.ts";
+import { closeHandles, type LoadedApp, topKind } from "../state/helpers.ts";
 import { cellColours, columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   boardCursor,
@@ -72,14 +73,11 @@ describe("the form", () => {
     const { setup } = mounted;
     await step(setup, () => loaded.app.actions.selectTicket(id));
     await mounted.press("e");
-    expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
-    let frame = "";
-    for (let turn = 0; turn < 3; turn++) {
-      frame = await step(setup, () => setup.mockInput.pressTab());
-    }
+    expect(topKind(loaded)).toBe("ticket-form");
+    const frame = await tabToField(setup, "Milestone");
     const save = async () => {
       await mounted.press("s", { ctrl: true });
-      return until(setup, () => loaded.app.getState().screens.at(-1)?.kind !== "ticket-form");
+      return until(setup, () => topKind(loaded) !== "ticket-form");
     };
     return { ...mounted, frame, save };
   }
@@ -96,12 +94,14 @@ describe("the form", () => {
     const below = lines(open).slice(labelRow(open) + 1);
     // None first, then the milestones in order, the cursor on the ticket's.
     // The list covers the value's cells, and the rail's labels stay beside it.
-    const from = columnOf(lines(form.frame)[labelRow(form.frame)] ?? "", "Alpha") - 2;
-    expect(below.slice(0, 3).map((each) => each.slice(from).trim())).toEqual([
+    const value = columnOf(lines(form.frame)[labelRow(form.frame)] ?? "", "Alpha");
+    expect(below.slice(0, 3).map((each) => unmark(each.slice(value)).trim())).toEqual([
       "None",
       "Zeta",
-      "› Alpha",
+      "Alpha",
     ]);
+    expect(columnOf(cursorLine(open), CURSOR)).toBe(value);
+    expect(atCursor(open)).toBe("Alpha");
     await form.arrow("up");
     await form.enter();
     await form.save();
@@ -149,7 +149,7 @@ describe("the form", () => {
       form.setup.captureCharFrame().includes('no milestone is named "Zeta"'),
     );
     expect(rowOf(frame, 'no milestone is named "Zeta"')).toBe(labelRow(frame) + 1);
-    expect(loaded.app.getState().screens.at(-1)?.kind).toBe("ticket-form");
+    expect(topKind(loaded)).toBe("ticket-form");
     expect((await shown(loaded, id)).milestone).toBeNull();
   });
 
@@ -169,17 +169,16 @@ describe("the form", () => {
     const field = lines(frame).findIndex(
       (line) => line.includes("Milestone 10") && line.includes("▾"),
     );
-    const cursorRow = (shown: string) => lines(shown).findIndex((line) => line.includes("› "));
     // The list opens under the field, scrolled so its last row is the ticket's.
-    expect(lineWith(frame, "› ")).toContain("› Milestone 10 ");
+    expect(atCursor(frame)).toMatch(/^Milestone 10( |$)/);
     expect(cursorRow(frame)).toBe(field + 6);
     const names = ["None", ...ten];
     for (let up = 1; up <= 10; up++) {
       frame = await form.arrow("up");
       const row = cursorRow(frame);
-      expect({ up, line: lines(frame)[row] }).toEqual({
+      expect({ up, line: atCursor(frame) }).toEqual({
         up,
-        line: expect.stringMatching(new RegExp(`› ${names[10 - up]}( |$)`)),
+        line: expect.stringMatching(new RegExp(`^${names[10 - up]}( |$)`)),
       });
       expect(row).toBeGreaterThan(field);
       expect(row).toBeLessThanOrEqual(field + 6);
@@ -236,9 +235,7 @@ describe("the board card", () => {
     const loaded = await project();
     const { app } = loaded;
     const { setup } = await mountTickets(mount, loaded);
-    const { setUserSetting } = app.actions;
-    await setUserSetting("icons", "nerd-font");
-    const frame = await step(setup);
+    const frame = await step(setup, () => app.actions.setUserSetting("icons", "nerd-font"));
     expect(frame).toContain(" Alpha");
   });
 
@@ -284,8 +281,7 @@ describe("the board card", () => {
     const before = await step(setup, () => app.actions.selectTicket(id));
     expect(columnsOf(before, ["To do"])[0]?.at(-1)).toBe(id);
 
-    await app.actions.updateTicket(id, { milestone: "Alpha" });
-    const frame = await step(setup);
+    const frame = await step(setup, () => app.actions.updateTicket(id, { milestone: "Alpha" }));
     expect(boardCursor(setup)).toBe(id);
     expectWhole(frame, id, 4);
     expect(columnsOf(frame, ["To do"])[0]?.at(-1)).toBe(id);
@@ -340,11 +336,11 @@ describe("the board card", () => {
 });
 
 describe("the table", () => {
-  const ROW = /^[ ›]+(\d+) (Ticket \d+)/;
+  const ROW = /^\s+(\d+) (Ticket \d+)/;
 
   function rowIds(frame: string): number[] {
     return lines(frame).flatMap((line) => {
-      const id = ROW.exec(line)?.[1];
+      const id = ROW.exec(unmark(line))?.[1];
       return id === undefined ? [] : [Number(id)];
     });
   }

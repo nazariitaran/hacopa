@@ -1,4 +1,5 @@
 import { ManualClock } from "@opentui/core/testing";
+import { act } from "react";
 import type { DocSelection } from "../../../src/core/doc-tree.ts";
 import type { FolderRecord } from "../../../src/core/folder.ts";
 import type { PageSummary } from "../../../src/core/page.ts";
@@ -6,15 +7,32 @@ import { createFolder } from "../../../src/service/folders.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import type { ProjectHandle } from "../../../src/service/projects.ts";
 import { setProjectSetting } from "../../../src/service/settings.ts";
+import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { mountApp } from "../commands/harness.tsx";
+import { until } from "../frame.ts";
 import { step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
-import { cliJson, until } from "../tickets/helpers.tsx";
+import { cliJson } from "../tickets/helpers.tsx";
 import { columnOf, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 type Mount = Parameters<typeof mountApp>[0];
+
+/** The titles of the app-wide commands the footer shows after a screen's own. */
+const GLOBAL_TITLES: ReadonlySet<string> = new Set(
+  APP_COMMANDS.filter((spec) => spec.layer === "global" && typeof spec.footer === "object").map(
+    (spec) => spec.title,
+  ),
+);
+
+/** A footer's hints without the app-wide ones, which `tests/tui/commands/` pins. */
+export function pageHints(footer: string): string {
+  return footer
+    .split("  ")
+    .filter((hint) => !GLOBAL_TITLES.has(hint.slice(hint.indexOf(" ") + 1)))
+    .join("  ");
+}
 
 export interface DocsSpec {
   /** Folder paths, each created with the folders above it. */
@@ -91,7 +109,8 @@ export async function mountDocs(
 ) {
   const { app } = loaded;
   const clock = new ManualClock();
-  if (options.page !== "none") app.actions.showPage("docs");
+  // A frame mounted earlier in the test may still draw this app.
+  if (options.page !== "none") act(() => app.actions.showPage("docs"));
   const harness = await mountApp(mount, {
     app,
     followLook: true,
