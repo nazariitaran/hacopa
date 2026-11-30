@@ -396,7 +396,8 @@ export function Reader(props: ReaderProps) {
     slots.push(<kit-page-line key={slot} model={model} slot={slot} height={1} flexShrink={0} />);
   }
   const ruled = props.frame === "rule";
-  const compactProblems = boxHeight !== undefined && boxHeight < 8;
+  const fitRows = props.fitRows;
+  const frameRows = ruled ? 1 : 2;
   const shownProblems = (() => {
     const seen = new Map<string, number>();
     return problemList.slice(0, MAX_SHOWN_PROBLEMS).map((problem) => {
@@ -407,13 +408,15 @@ export function Reader(props: ReaderProps) {
     });
   })();
   const extraProblems = Math.max(0, problemCount - shownProblems.length);
+  const listedRows = 1 + shownProblems.length + (extraProblems > 0 ? 1 : 0);
+  // A fitted reader knows the height it takes before drawing it; the measured one would come a frame late.
+  const heightForList =
+    fitRows === undefined || pageRows === undefined
+      ? boxHeight
+      : Math.min(fitRows, Math.max(1, pageRows) + frameRows + listedRows);
+  const compactProblems = heightForList !== undefined && heightForList < 8;
   const problemRows =
-    problemCount === 0
-      ? 0
-      : problemCount === 1 || compactProblems
-        ? 1
-        : 1 + shownProblems.length + (extraProblems > 0 ? 1 : 0);
-  const fitRows = props.fitRows;
+    problemCount === 0 ? 0 : problemCount === 1 || compactProblems ? 1 : listedRows;
   const sized =
     fitRows === undefined
       ? { flexGrow: 1, flexBasis: 0 }
@@ -425,7 +428,7 @@ export function Reader(props: ReaderProps) {
             height: Math.max(
               1,
               // A blank page lays out no line, and the box would close on its border.
-              Math.min(fitRows, Math.max(1, pageRows) + (ruled ? 1 : 2) + problemRows),
+              Math.min(fitRows, Math.max(1, pageRows) + frameRows + problemRows),
             ),
             flexShrink: 0,
           };

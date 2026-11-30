@@ -141,19 +141,22 @@ export function MilestoneScreen() {
           onFocusRequest={KEEP_FOCUS}
           active={active}
         />
-        {!wide || milestone.description === null || sideRows === undefined ? null : (
+        {/* The column is kept from the first frame, so the tickets never draw wider and narrow. */}
+        {!wide || milestone.description === null ? null : (
           <box
             flexDirection="column"
             flexShrink={0}
             width={Math.min(DESCRIPTION_WIDTH, Math.floor(screenWidth * SIDE_SHARE))}
           >
-            <MilestoneDescription
-              app={app}
-              project={project}
-              description={milestone.description}
-              rows={sideRows}
-              active={active}
-            />
+            {sideRows === undefined ? null : (
+              <MilestoneDescription
+                app={app}
+                project={project}
+                description={milestone.description}
+                rows={sideRows}
+                active={active}
+              />
+            )}
           </box>
         )}
       </box>

@@ -96,6 +96,13 @@ function boxRows(frame: string, title: string): number {
   return bottom - top + 1;
 }
 
+/** The columns the box whose top border holds `title` takes, borders included. */
+function boxColumns(frame: string, title: string): number {
+  const top = lines(frame)[rowOf(frame, `─${title}`)] ?? "";
+  const left = top.indexOf(`─${title}`) - 1;
+  return top.indexOf("┐", left) - left + 1;
+}
+
 /** `boxRows` of `title` in each of the four frames from `run` on that draws the box. */
 async function boxRowsPerFrame(setup: Mounted, title: string, run: () => unknown) {
   const heights: number[] = [];
@@ -158,10 +165,16 @@ describe("the milestone screen", () => {
       const loaded = await project({ milestone: "Ship the **first** cut.\n\n- then rest" });
       const { setup } = await mountApp(loaded, { width, height: 30 });
       await step(setup, () => loaded.app.actions.showPage("milestones"));
-      const heights = await boxRowsPerFrame(setup, "Description", () =>
-        setup.mockInput.pressEnter(),
-      );
+      const tickets: number[] = [];
+      let frame = await step(setup, () => setup.mockInput.pressEnter());
+      const heights: number[] = [];
+      for (let n = 0; n < 4; n++) {
+        if (frame.includes("─Tickets")) tickets.push(boxColumns(frame, "Tickets"));
+        if (frame.includes("─Description")) heights.push(boxRows(frame, "Description"));
+        frame = await step(setup);
+      }
       expect([...new Set(heights)]).toEqual([5]);
+      expect(new Set(tickets).size).toBe(1);
     });
   }
 
@@ -197,6 +210,9 @@ describe("the milestone screen", () => {
     for (let n = 0; n < 60; n++) await arrow("down");
     expect(await step(setup)).toContain("Line 30 of the goal.");
     await pressEscape();
+    expect(screens()).toEqual(["milestones", "milestone"]);
+    await press("d");
+    await press("d");
     expect(screens()).toEqual(["milestones", "milestone"]);
   });
 });
@@ -238,6 +254,16 @@ describe("the plan screen's d", () => {
     await press("p");
     const heights = await boxRowsPerFrame(setup, "Alpha", () => setup.mockInput.pressKey("d"));
     expect([...new Set(heights)]).toEqual([3]);
+  });
+
+  test("a short description with problems keeps one height from the first frame it shows in", async () => {
+    const loaded = await project({ milestone: "See [[#98]] and [[#99]]." });
+    const { openMilestone, press, setup } = await mountApp(loaded);
+    await openMilestone("Alpha");
+    await press("p");
+    const heights = await boxRowsPerFrame(setup, "Alpha", () => setup.mockInput.pressKey("d"));
+    expect(setup.captureCharFrame()).toContain("2 problems");
+    expect([...new Set(heights)]).toEqual([4]);
   });
 
   test("d toggles the description: a second d closes it, as escape does", async () => {
