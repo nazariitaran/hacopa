@@ -43,7 +43,7 @@ export interface Harness {
 
 export interface HarnessOptions {
   host?: HostOverrides;
-  /** Written to `settings.json` in a data folder of the test's own. */
+  /** Written to `settings.json` in a data folder of the test's own, over `icons: "unicode"`. */
   settings?: Record<string, unknown>;
   commands?: readonly CommandSpec[];
   /** What the screen stack draws for each kind; the app's own screens by default. */
@@ -117,9 +117,10 @@ type Mount = (node: ReactNode, options?: TestRendererOptions) => Promise<Mounted
 /** The app's keymap, registry and root frame as `runTui` wires them, with spies for quit and refresh. */
 export async function mountApp(mount: Mount, options: HarnessOptions = {}): Promise<Harness> {
   const home = freshHome();
-  if (options.settings !== undefined) {
-    writeFileSync(join(home, "settings.json"), JSON.stringify(options.settings));
-  }
+  writeFileSync(
+    join(home, "settings.json"),
+    JSON.stringify({ icons: "unicode", ...options.settings }),
+  );
   const env = { ...process.env, HACOPA_HOME: home };
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const ran: string[] = [];

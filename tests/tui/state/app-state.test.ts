@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ICONS } from "../../../src/core/icons.ts";
 import { USER_SETTING_DEFAULTS } from "../../../src/core/settings.ts";
@@ -36,7 +36,7 @@ function emptyApp(home = freshHome()) {
 }
 
 describe("the app state", () => {
-  test("starts with no project, no screen, no notice, writable, the dark theme and Unicode icons", () => {
+  test("starts with no project, no screen, no notice, writable, the dark theme and Nerd Font icons", () => {
     const home = freshHome();
     expect(emptyApp(home).getState()).toMatchObject({
       project: null,
@@ -45,7 +45,7 @@ describe("the app state", () => {
       noticeKind: "info",
       readOnly: false,
       theme: DARK,
-      icons: ICONS.unicode,
+      icons: ICONS["nerd-font"],
       start: null,
       user: USER_SETTING_DEFAULTS,
       settingsFile: join(home, "settings.json"),
@@ -377,11 +377,13 @@ describe("settings writes", () => {
 
   test("a refused value gives back its message, logs its code, writes nothing and leaves the notice", async () => {
     const { app, fixture, logText } = await loadedApp();
+    const file = join(fixture.env.HACOPA_HOME, "settings.json");
+    rmSync(file);
     expect(await app.actions.setUserSetting("icons", "emoji")).toBe(
       "icons is one of unicode, nerd-font",
     );
     expect(app.getState().notice).toBeNull();
-    expect(existsSync(join(fixture.env.HACOPA_HOME, "settings.json"))).toBe(false);
+    expect(existsSync(file)).toBe(false);
     expect(logLines(logText())).toMatchObject([
       { level: "error", event: "tui.error", code: "validation" },
     ]);

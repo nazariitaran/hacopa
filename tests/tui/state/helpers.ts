@@ -5,6 +5,7 @@ import { matchQuote } from "../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
 import { openProject, type ProjectHandle } from "../../../src/service/projects.ts";
+import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import {
   buildTicketFixture,
@@ -32,6 +33,7 @@ export async function closeHandles(): Promise<void> {
 /**
  * A registered project with `tickets` tickets in a data folder of its own, loaded into a new state.
  * `prepare` runs before the state is created, with the project open; `options` go to the fixture.
+ * The icons are the Unicode set, whose glyphs a test can spell, unless `prepare` sets them.
  */
 export async function loadedApp(
   tickets = 3,
@@ -40,6 +42,7 @@ export async function loadedApp(
 ): Promise<LoadedApp> {
   const home = freshHome();
   const fixture = await buildTicketFixture({ ...options, home, tickets, name: "demo" });
+  setUserSetting(fixture.env, "icons", "unicode");
   const handle = await openProject(
     { id: fixture.id, name: fixture.name, folders: [] },
     fixture.env,

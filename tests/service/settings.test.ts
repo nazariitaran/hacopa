@@ -61,7 +61,7 @@ describe("the user settings", () => {
     const home = freshHome();
     const env = { HACOPA_HOME: home };
     expect(userSettingsFile(env)).toBe(join(home, "settings.json"));
-    expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "unicode" });
+    expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "nerd-font" });
     expect(userEditingKeys(env)).toBe("platform");
     expect(getUserSetting(env, "theme")).toEqual({
       scope: "user",

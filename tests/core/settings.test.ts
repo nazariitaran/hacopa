@@ -37,7 +37,7 @@ describe("user settings", () => {
     ]);
     expect(userSettingsOf({})).toEqual({
       theme: "dark",
-      icons: "unicode",
+      icons: "nerd-font",
       keyBindings: {},
       editingKeys: "platform",
       name: undefined,

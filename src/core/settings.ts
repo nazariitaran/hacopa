@@ -36,7 +36,7 @@ export type StoredUserSettings = { readonly [K in UserSettingKey]?: NonNullable<
 
 export const USER_SETTING_DEFAULTS: UserSettings = {
   theme: DEFAULT_THEME,
-  icons: "unicode",
+  icons: "nerd-font",
   keyBindings: {},
   editingKeys: "platform",
   name: undefined,

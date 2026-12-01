@@ -21,10 +21,10 @@ describe("the theme and icons in the app state", () => {
   test("come from the user settings", async () => {
     const { app } = await loadedApp(0, (_, env) => {
       setUserSetting(env, "theme", "light");
-      setUserSetting(env, "icons", "nerd-font");
+      setUserSetting(env, "icons", "unicode");
     });
     expect(app.getState().theme).toBe(LIGHT);
-    expect(app.getState().icons).toBe(ICONS["nerd-font"]);
+    expect(app.getState().icons).toBe(ICONS.unicode);
   });
 
   test("a project theme wins over the user's, and an unset one falls back to it", async () => {
@@ -92,7 +92,7 @@ describe("the theme and icons in the app state", () => {
       writeFileSync(settingsPath(env), BROKEN);
     });
     expect(app.getState().theme).toBe(DARK);
-    expect(app.getState().icons).toBe(ICONS.unicode);
+    expect(app.getState().icons).toBe(ICONS["nerd-font"]);
     expect(app.getState().notice).toContain("settings.json");
     await app.actions.refresh();
     await app.actions.refresh();

@@ -146,7 +146,7 @@ hacopa settings set startupPage docs
 
 Themes: `dark` (default), `light`, `catppuccin-latte`, `catppuccin-mocha`, `github-dark`, `github-light`, `monokai`, `high-contrast-dark` and `high-contrast-light`. Every theme passes WCAG contrast checks in the tests. A project can set its own theme over yours.
 
-Icons are plain Unicode by default, so no special font is needed. If your terminal uses a [Nerd Font](https://www.nerdfonts.com), `hacopa settings set icons nerd-font --scope user` switches to its icons, as in the screenshots above.
+Icons come from a [Nerd Font](https://www.nerdfonts.com) by default, as in the screenshots above. If your terminal has none, `hacopa settings set icons unicode --scope user` switches to plain Unicode icons, which need no special font.
 
 ## Security
 

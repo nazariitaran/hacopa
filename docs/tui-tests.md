@@ -30,7 +30,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A test that calls an app action while a frame is mounted calls it inside `step()` or `act()`.
 - `tests/tui/commands/harness.tsx`: `mountApp()` mounts the root frame with the keymap, the registry
   and the providers as `runTui()` wires them; `followLook` makes the look follow the app state as in
-  the app.
+  the app. It and `loadedApp()` in `tests/tui/state/helpers.ts` set `icons` to `unicode` in their
+  data folder, so a frame holds glyphs a test can spell; an app state made on a bare `freshHome()`
+  draws the default Nerd Font set.
 - `tests/tui/tickets/helpers.tsx` is for the Tickets views' tests: `ticketsProject()` creates a
   project holding exactly the tickets given, through the service in rank order; `mountTickets()`
   mounts the app over the Tickets page; `runElsewhere()` runs hacopa in a process of its own on the

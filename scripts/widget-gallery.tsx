@@ -1,5 +1,5 @@
 // Shows the widget kit in a named theme, for checking it by hand in each terminal.
-// Usage: bun scripts/widget-gallery.tsx [theme] [unicode|nerd-font]
+// Usage: bun scripts/widget-gallery.tsx [theme] [nerd-font|unicode]
 // Tab moves focus between the widgets, a click focuses one; p shows the markdown reader's pages in
 // turn and back; q or ctrl+c quits. Inside the form and the dialog, tab moves between their own parts and
 // escape leaves them. It reads no settings and writes no file; the form's text fields copy and
@@ -684,7 +684,7 @@ const RESTORE_TITLE = "\x1b[23;0t";
 const ENTER_ALTERNATE = "\x1b[?1049h";
 
 async function main(argv: readonly string[]): Promise<void> {
-  const [themeName = "dark", iconName = "unicode"] = argv;
+  const [themeName = "dark", iconName = "nerd-font"] = argv;
   const theme = findTheme(themeName);
   if (theme === undefined) {
     writeSync(

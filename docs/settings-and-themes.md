@@ -65,7 +65,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   every token is a colour of its own, and snapshots which token each part draws in; a change to a
   widget's colours changes it, and `bun test --update-snapshots` writes the new one, which a person
   reviews. A theme's own colours change no snapshot.
-- `src/core/icons.ts`: the icon sets, `unicode` (the default) and `nerd-font`, chosen by the user
+- `src/core/icons.ts`: the icon sets, `nerd-font` (the default) and `unicode`, chosen by the user
   setting `icons`; hacopa does not guess the set. Every icon is one UTF-16 unit and
   `Bun.stringWidth` 1: a Nerd Font icon is a private-use glyph below U+FFFF.
 - The `nerd-font` set is checked against Nerd Fonts 3.5.1: `icons.ts` builds it from one table of

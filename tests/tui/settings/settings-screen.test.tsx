@@ -10,6 +10,7 @@ import { THEME_NAMES } from "../../../src/core/themes/registry.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createProject } from "../../../src/service/projects.ts";
 import { listStatuses } from "../../../src/service/statuses.ts";
+import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { projectDatabasePath, registryPath } from "../../../src/store/paths.ts";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import {
@@ -218,7 +219,9 @@ function userSettingsFile(loaded: LoadedApp): Record<string, unknown> {
 function emptyApp(): AppStore {
   const home = freshHome();
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
-  return createAppStore({ log, env: { HACOPA_HOME: home } });
+  const env = { HACOPA_HOME: home };
+  setUserSetting(env, "icons", "unicode");
+  return createAppStore({ log, env });
 }
 
 describe("opening the settings", () => {
@@ -376,7 +379,7 @@ describe("a section's form", () => {
     await settings.until(() => loaded.app.getState().theme === LIGHT);
 
     expect(strayColours(settings.setup.captureSpans(), LIGHT)).toEqual([]);
-    expect(userSettingsFile(loaded)).toEqual({ theme: "light" });
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", theme: "light" });
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("light");
   });
 
@@ -539,7 +542,7 @@ describe("a section's form", () => {
     const at = optionAt(frame, "pc");
     await step(settings.setup, () => settings.setup.mockMouse.click(at.column, at.row));
     await settings.until(() => loaded.app.getState().user.editingKeys === "pc");
-    expect(userSettingsFile(loaded)).toEqual({ editingKeys: "pc" });
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", editingKeys: "pc" });
   });
 
   test("escape in an open select closes the list and leaves focus on the field", async () => {
@@ -564,7 +567,7 @@ describe("a section's form", () => {
     // Any save would have been queued before this read.
     await act(() => loaded.app.actions.refresh());
     expect(loaded.app.getState().user.name).toBeUndefined();
-    expect(userSettingsFile(loaded)).toEqual({});
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode" });
   });
 
   test("a click on another section saves a typed name, once", async () => {
@@ -585,7 +588,7 @@ describe("a section's form", () => {
     await settings.until(() => loaded.app.getState().user.name === "Ada");
     await act(() => loaded.app.actions.refresh());
     expect(saved).toEqual(["Ada"]);
-    expect(userSettingsFile(loaded)).toEqual({ name: "Ada" });
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", name: "Ada" });
     expect(settings.setup.captureCharFrame()).toContain("Editing keys");
   });
 
@@ -617,17 +620,17 @@ describe("a section's form", () => {
     const settings = await openSettings(loaded.app);
     await settings.open("profile");
     await settings.type("Ada");
-    expect(userSettingsFile(loaded)).toEqual({});
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode" });
 
     await settings.tab();
     await settings.until(() => loaded.app.getState().user.name === "Ada");
-    expect(userSettingsFile(loaded)).toEqual({ name: "Ada" });
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", name: "Ada" });
 
     await settings.tab();
     for (let typed = 0; typed < 3; typed++) await settings.press("BACKSPACE");
     await settings.enter();
     await settings.until(() => loaded.app.getState().user.name === undefined);
-    expect(userSettingsFile(loaded)).toEqual({});
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode" });
   });
 
   test("a refused value shows its message under the field, not as the notice, and writes nothing", async () => {
@@ -645,7 +648,7 @@ describe("a section's form", () => {
       .slice(start, start + message.length)
       .filter((cell) => cell.char !== " ");
     expect(new Set(glyphs.map((cell) => cell.fg))).toEqual(new Set([DARK.colours.error]));
-    expect(userSettingsFile(loaded)).toEqual({});
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode" });
     expect(loaded.app.getState().notice).toBeNull();
   });
 });

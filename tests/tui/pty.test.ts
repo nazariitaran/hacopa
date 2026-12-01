@@ -603,6 +603,7 @@ describe("the plan view", () => {
     "a resize draws the plan again at the new size, at the density that fits it",
     async () => {
       const home = newHome();
+      writeFileSync(join(home, "settings.json"), '{ "icons": "unicode" }\n');
       const env = { HACOPA_HOME: home };
       const cwd = workFolder("repo");
       const { project } = await createProject({ cwd, env, name: "demo" });

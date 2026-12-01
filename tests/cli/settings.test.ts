@@ -56,7 +56,7 @@ function setting(scope: string, key: string, value: unknown, isDefault: boolean)
 
 const USER_DEFAULTS = [
   setting("user", "theme", "dark", true),
-  setting("user", "icons", "unicode", true),
+  setting("user", "icons", "nerd-font", true),
   setting("user", "keyBindings", {}, true),
   setting("user", "editingKeys", "platform", true),
   setting("user", "name", null, true),
@@ -130,7 +130,7 @@ describe("settings get --json", () => {
     const place = await withProject();
     expect(await call(place, "settings", "get", "icons")).toEqual({
       exitCode: 0,
-      stdout: setting("user", "icons", "unicode", true),
+      stdout: setting("user", "icons", "nerd-font", true),
     });
   });
 
@@ -223,12 +223,12 @@ describe("settings set --json", () => {
   test("an empty value puts a user setting back to its default and removes its key", async () => {
     const place = await withProject();
     await run(["settings", "set", "name", "Ada", "--scope", "user"], place);
-    await run(["settings", "set", "icons", "nerd-font"], place);
+    await run(["settings", "set", "icons", "unicode"], place);
     expect((await call(place, "settings", "set", "name", "", "--scope", "user")).stdout).toEqual(
       setting("user", "name", null, true),
     );
     expect((await call(place, "settings", "set", "icons", "")).stdout).toEqual(
-      setting("user", "icons", "unicode", true),
+      setting("user", "icons", "nerd-font", true),
     );
     expect(readFileSync(join(place.home, "settings.json"), "utf8")).toBe("{}\n");
   });
@@ -354,7 +354,7 @@ describe("plain text", () => {
     const lines = (await run(["settings", "list"], place)).stdout.trimEnd().split("\n");
     expect(lines.map((line) => line.split(/ {2,}/))).toEqual([
       ["user", "theme", "dark (default)"],
-      ["user", "icons", "unicode (default)"],
+      ["user", "icons", "nerd-font (default)"],
       ["user", "keyBindings", '{"app.quit":["ctrl+q"]}'],
       ["user", "editingKeys", "platform (default)"],
       ["user", "name", "(not set)"],

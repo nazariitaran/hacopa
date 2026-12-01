@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { createLogger } from "../../../src/log/logger.ts";
 import { openProject } from "../../../src/service/projects.ts";
+import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
 import { blockedTickets, dependencyGraph } from "../../../src/tui/state/dependency-picker.ts";
 import { buildTicketFixture } from "../../../tests/fixtures/tickets.ts";
@@ -28,6 +29,7 @@ afterAll(async () => {
 async function fixtureWithDependencies(): Promise<LoadedApp> {
   const home = freshHome();
   const fixture = await buildTicketFixture({ home, name: "demo", dependencies: 2000 });
+  setUserSetting(fixture.env, "icons", "unicode");
   const handle = await openProject(
     { id: fixture.id, name: fixture.name, folders: [] },
     fixture.env,
