@@ -20,17 +20,29 @@ import {
 import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the theme registry", () => {
-  test("holds nine themes, each marked dark or light; dark is the default", () => {
+  test("holds twenty-one themes, each marked dark or light; dark is the default", () => {
     expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
       ["dark", "dark"],
       ["light", "light"],
+      ["catppuccin-frappe", "dark"],
       ["catppuccin-latte", "light"],
+      ["catppuccin-macchiato", "dark"],
       ["catppuccin-mocha", "dark"],
+      ["dracula", "dark"],
       ["github-dark", "dark"],
       ["github-light", "light"],
+      ["gruvbox-dark", "dark"],
+      ["gruvbox-light", "light"],
       ["high-contrast-dark", "dark"],
       ["high-contrast-light", "light"],
       ["monokai", "dark"],
+      ["nord", "dark"],
+      ["rose-pine", "dark"],
+      ["rose-pine-dawn", "light"],
+      ["solarized-dark", "dark"],
+      ["solarized-light", "light"],
+      ["tokyo-night", "dark"],
+      ["tokyo-night-day", "light"],
     ]);
     expect(findTheme("light")).toBe(LIGHT);
     expect(findTheme("nope")).toBeUndefined();

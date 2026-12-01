@@ -52,7 +52,7 @@ describe("the theme and icons in the app state", () => {
     });
     expect(app.getState().theme).toBe(DARK);
     expect(app.getState().notice).toBe(
-      'there is no theme "nope"; showing dark; the themes: dark, light, catppuccin-latte, catppuccin-mocha, github-dark, github-light, high-contrast-dark, high-contrast-light, monokai',
+      'there is no theme "nope"; showing dark; the themes: dark, light, catppuccin-frappe, catppuccin-latte, catppuccin-macchiato, catppuccin-mocha, dracula, github-dark, github-light, gruvbox-dark, gruvbox-light, high-contrast-dark, high-contrast-light, monokai, nord, rose-pine, rose-pine-dawn, solarized-dark, solarized-light, tokyo-night, tokyo-night-day',
     );
     expect(app.getState().noticeKind).toBe("error");
     app.actions.clearNotice();

@@ -359,14 +359,14 @@ describe("a section's form", () => {
     expect(footerOf(named)).toContain("esc Back");
   });
 
-  test("the global theme offers every theme in the registry, nine in all", async () => {
+  test("the global theme offers every theme in the registry, twenty-one in all", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
     await settings.open("appearance");
     await settings.enter();
     const offered = await optionsOfOpenSelect(settings);
     expect(offered).toEqual([...THEME_NAMES]);
-    expect(offered).toHaveLength(9);
+    expect(offered).toHaveLength(21);
   });
 
   test("right on the global theme repaints the frame at once, and settings.json holds it", async () => {

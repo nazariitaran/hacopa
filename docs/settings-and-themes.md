@@ -53,8 +53,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   foreground tokens and the `syntax*` tokens; it also measures `background` on `caret`. Non-text UI
   indicators that carry meaning on their own (`fieldBorder` on `background` and `surface`, `caret`
   on `background`, `surface`, `selection`, `commentHighlight` and `commentActive`, `iconFolder` and
-  `iconPage` on `background`, `surface` and `selection`, and `focus` via the coloured tokens) are checked at 3:1 (4.5:1 in high-contrast themes), while decorative
-  `border` stays subtle. On the plan's card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`),
+  `iconPage` on `background`, `surface` and `selection`, and `focus` via the coloured tokens) are checked at 3:1, while decorative
+  `border` stays subtle. Every theme passes the same check; the high-contrast themes also pass it
+  with each minimum raised, 4.5:1 to 7:1 and 3:1 to 4.5:1. On the plan's card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`),
   and the plan's edge colours on both lane bands.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and

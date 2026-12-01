@@ -68,8 +68,10 @@ dependency plans sit in one tool and link to each other.
 
 ## Evidence on Hand
 
-- Ten bundled themes in `src/core/themes/` (dark, light, catppuccin latte and mocha, github dark and
-  light, monokai, high-contrast dark and light).
+- Twenty-one bundled themes in `src/core/themes/` (dark, light, catppuccin frappé, latte, macchiato
+  and mocha, dracula, github dark and light, gruvbox dark and light, high-contrast dark and light,
+  monokai, nord, rosé pine and rosé pine dawn, solarized dark and light, tokyo night and tokyo night
+  day).
 - `scripts/widget-gallery.tsx` shows the widget kit in any theme; gallery snapshots per theme live in
   the tests.
 - Licence: MIT (`LICENSE`).
