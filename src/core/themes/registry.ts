@@ -21,14 +21,13 @@ import type { Theme } from "./tokens.ts";
 import { TOKYO_NIGHT } from "./tokyo-night.ts";
 import { TOKYO_NIGHT_DAY } from "./tokyo-night-day.ts";
 
-/** Every theme hacopa has, by name: dark and light first, then the others by name. */
+/** Every theme hacopa has, by name. */
 export const THEMES: readonly Theme[] = [
-  DARK,
-  LIGHT,
   CATPPUCCIN_FRAPPE,
   CATPPUCCIN_LATTE,
   CATPPUCCIN_MACCHIATO,
   CATPPUCCIN_MOCHA,
+  DARK,
   DRACULA,
   GITHUB_DARK,
   GITHUB_LIGHT,
@@ -36,6 +35,7 @@ export const THEMES: readonly Theme[] = [
   GRUVBOX_LIGHT,
   HIGH_CONTRAST_DARK,
   HIGH_CONTRAST_LIGHT,
+  LIGHT,
   MONOKAI,
   NORD,
   ROSE_PINE,

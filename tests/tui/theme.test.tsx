@@ -276,7 +276,9 @@ describe("which theme the frame is drawn in", () => {
     const app = createAppStore({ log, env });
     const { setup } = await mountFrame(startLook(env), { app, width: 80 });
     const notice = lineWith(setup.captureCharFrame(), 'there is no theme "nope"');
-    expect(notice).toContain('there is no theme "nope"; showing dark; the themes: dark, light,');
+    expect(notice).toContain(
+      'there is no theme "nope"; showing dark; the themes: catppuccin-frappe,',
+    );
     expect(notice.trimEnd()).toEndWith("…");
     expect(notice.trimEnd()).toHaveLength(79);
     const frame = setup.captureSpans();

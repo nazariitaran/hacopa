@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
+import { CATPPUCCIN_LATTE } from "../../../src/core/themes/catppuccin-latte.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
-import { LIGHT } from "../../../src/core/themes/light.ts";
+import { DRACULA } from "../../../src/core/themes/dracula.ts";
 import { THEME_NAMES } from "../../../src/core/themes/registry.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createProject } from "../../../src/service/projects.ts";
@@ -401,11 +402,11 @@ describe("a section's form", () => {
 
     await settings.open("appearance");
     await settings.arrow("right");
-    await settings.until(() => loaded.app.getState().theme === LIGHT);
+    await settings.until(() => loaded.app.getState().theme === DRACULA);
 
-    expect(strayColours(settings.setup.captureSpans(), LIGHT)).toEqual([]);
-    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", theme: "light" });
-    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("light");
+    expect(strayColours(settings.setup.captureSpans(), DRACULA)).toEqual([]);
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", theme: "dracula" });
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("dracula");
   });
 
   test("a change shows a spinner while saving, then Saved as soon as it lands", async () => {
@@ -426,7 +427,7 @@ describe("a section's form", () => {
     expect(paneOf(spinning, "Theme")).toMatch(/▾\s+\S$/);
     expect(paneOf(spinning, "Theme")).not.toContain("Saved");
     release();
-    await settings.until(() => loaded.app.getState().theme === LIGHT);
+    await settings.until(() => loaded.app.getState().theme === DRACULA);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
     await settleMarks(settings);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
@@ -840,10 +841,10 @@ describe("the project's sections", () => {
     await settings.field("Theme");
     await settings.arrow("right");
     await settings.arrow("right");
-    await settings.until(() => loaded.app.getState().theme === LIGHT);
+    await settings.until(() => loaded.app.getState().theme === CATPPUCCIN_LATTE);
     await settings.pressEscape();
     const frame = await settings.show("appearance");
-    expect(frame).toContain("This one has its own, light.");
+    expect(frame).toContain("This one has its own, catppuccin-latte.");
   });
 
   test("a startup page chosen here is what `hacopa settings get` prints", async () => {
@@ -925,8 +926,8 @@ describe("the project's sections", () => {
     await settings.arrow("down");
     await settings.arrow("down");
     await settings.enter();
-    await settings.until(() => loaded.app.getState().theme === LIGHT);
-    expect(strayColours(settings.setup.captureSpans(), LIGHT)).toEqual([]);
+    await settings.until(() => loaded.app.getState().theme === CATPPUCCIN_LATTE);
+    expect(strayColours(settings.setup.captureSpans(), CATPPUCCIN_LATTE)).toEqual([]);
 
     await settings.enter();
     await settings.press("HOME");

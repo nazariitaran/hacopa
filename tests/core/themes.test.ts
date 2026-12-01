@@ -20,14 +20,13 @@ import {
 import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the theme registry", () => {
-  test("holds twenty-one themes, each marked dark or light; dark is the default", () => {
+  test("holds twenty-one themes by name, each marked dark or light; dark is the default", () => {
     expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
-      ["dark", "dark"],
-      ["light", "light"],
       ["catppuccin-frappe", "dark"],
       ["catppuccin-latte", "light"],
       ["catppuccin-macchiato", "dark"],
       ["catppuccin-mocha", "dark"],
+      ["dark", "dark"],
       ["dracula", "dark"],
       ["github-dark", "dark"],
       ["github-light", "light"],
@@ -35,6 +34,7 @@ describe("the theme registry", () => {
       ["gruvbox-light", "light"],
       ["high-contrast-dark", "dark"],
       ["high-contrast-light", "light"],
+      ["light", "light"],
       ["monokai", "dark"],
       ["nord", "dark"],
       ["rose-pine", "dark"],

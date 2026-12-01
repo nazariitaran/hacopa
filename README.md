@@ -144,7 +144,7 @@ hacopa settings set theme catppuccin-mocha --scope user
 hacopa settings set startupPage docs
 ```
 
-Themes: `dark` (default), `light`, `catppuccin-frappe`, `catppuccin-latte`, `catppuccin-macchiato`, `catppuccin-mocha`, `dracula`, `github-dark`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `high-contrast-dark`, `high-contrast-light`, `monokai`, `nord`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`, `solarized-light`, `tokyo-night` and `tokyo-night-day`. Every theme passes WCAG contrast checks in the tests. A project can set its own theme over yours.
+Themes: `catppuccin-frappe`, `catppuccin-latte`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark` (default), `dracula`, `github-dark`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `high-contrast-dark`, `high-contrast-light`, `light`, `monokai`, `nord`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`, `solarized-light`, `tokyo-night` and `tokyo-night-day`. Every theme passes WCAG contrast checks in the tests. A project can set its own theme over yours.
 
 Icons come from a [Nerd Font](https://www.nerdfonts.com) by default, as in the screenshots above. If your terminal has none, `hacopa settings set icons unicode --scope user` switches to plain Unicode icons, which need no special font.
 
