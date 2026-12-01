@@ -21,6 +21,27 @@ export interface DocsPageControl {
   switchPart(step?: Step): void;
 }
 
+function canSide(context: CommandContext, to: "page" | "tree"): boolean {
+  const page = docsPageOf(context);
+  return page !== undefined && !page.narrow() && page.pageFocused() !== (to === "page");
+}
+
+/** `right` from the tree to the page, `left` back; only a key the focused part had no use for. */
+function side(id: string, title: string, key: string, to: "page" | "tree"): CommandSpec {
+  return {
+    id,
+    title,
+    layer: DOCS_LAYER,
+    keys: [key],
+    footer: "hide",
+    available: (context) => canSide(context, to),
+    run(context) {
+      if (!canSide(context, to)) return false;
+      docsPageOf(context)?.switchPart();
+    },
+  };
+}
+
 export const DOCS_PAGES: Controls<DocsPageControl> = createControls();
 
 function docsPageOf(context: CommandContext): DocsPageControl | undefined {
@@ -162,6 +183,8 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
       page.switchPart(key?.shift === true ? -1 : 1);
     },
   },
+  side("docs.right", "Page", "right", "page"),
+  side("docs.left", "Tree", "left", "tree"),
   {
     id: "docs.focus-tree",
     title: "Return to tree",

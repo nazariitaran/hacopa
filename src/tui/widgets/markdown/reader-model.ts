@@ -416,28 +416,31 @@ export class ReaderModel {
     return { index, line, runs, highlightVersion: this.highlightVersion };
   }
 
-  move(to: RowMove): void {
+  /** False when the page was already scrolled as far as the move goes. */
+  move(to: RowMove): boolean {
     const page = Math.max(1, this.height);
+    const was = this.top;
     switch (to) {
       case "up":
         this.scrollTo(this.top - 1);
-        return;
+        break;
       case "down":
         this.scrollTo(this.top + 1);
-        return;
+        break;
       case "page-up":
         this.scrollTo(this.top - page);
-        return;
+        break;
       case "page-down":
         this.scrollTo(this.top + page);
-        return;
+        break;
       case "first":
         this.scrollTo(0);
-        return;
+        break;
       case "last":
         this.scrollTo(Number.MAX_SAFE_INTEGER);
-        return;
+        break;
     }
+    return this.top !== was;
   }
 
   scrollTo(line: number): void {

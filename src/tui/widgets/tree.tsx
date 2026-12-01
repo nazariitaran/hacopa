@@ -148,15 +148,19 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
       onCursor={(index) => onCursorChange(keyAt(index))}
       onOpen={(index) => {
         const row = rows[index];
-        if (row === undefined || !row.hasChildren) return;
+        if (row === undefined || !row.hasChildren) return false;
         if (!row.isOpen) onOpenChange(row.node.key, true);
         else if (rows[index + 1] !== undefined) onCursorChange(keyAt(index + 1));
+        else return false;
+        return true;
       }}
       onClose={(index) => {
         const row = rows[index];
-        if (row === undefined) return;
+        if (row === undefined) return false;
         if (row.isOpen) onOpenChange(row.node.key, false);
         else if (row.parent >= 0) onCursorChange(keyAt(row.parent));
+        else return false;
+        return true;
       }}
       rowKey={keyAt}
       fullText={(index, width) => {

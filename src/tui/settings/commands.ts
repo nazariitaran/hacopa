@@ -4,12 +4,10 @@ import {
   FOOTER_MOVE,
   type LayerId,
 } from "../commands/registry.ts";
-import { FORMS, type Step } from "../widgets/commands.ts";
+import { SELECT_LISTS, type Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
 export const SETTINGS_LAYER = "page:settings" satisfies LayerId;
-/** Active while focus is in a section's form, below the focused field's own keys. */
-export const SETTINGS_FORM_LAYER = "field:settings-form" satisfies LayerId;
 /** Active while focus is in the key table, below the table's own row keys. */
 export const SETTINGS_KEYS_LAYER = "field:settings-keys" satisfies LayerId;
 /** Active while focus is in the key table's filter field, over the field's own keys. */
@@ -23,10 +21,9 @@ export interface SettingsControl {
   /** From the section back to the sidebar. */
   leave(): boolean;
   inSection(): boolean;
-  /** Moves focus between a form's fields by `step`, stopping at its ends. */
-  stepField(step: Step, move: (step: Step) => void): boolean;
-  /** Whether the form on show has more than one field to move between. */
-  hasFields(): boolean;
+  /** Moves focus to the part above or below, stopping at the ends; false when there is none. */
+  stepPart(step: Step): boolean;
+  canStepPart(step: Step): boolean;
   focusFilter(): boolean;
   leaveFilter(): boolean;
   clearFilter(): boolean;
@@ -60,13 +57,6 @@ function has(check: (page: SettingsControl) => boolean) {
     const page = SETTINGS_PAGES.nearest(context.renderer);
     return page !== undefined && check(page);
   };
-}
-
-function stepField(step: Step) {
-  return onPage((page, context) => {
-    const form = FORMS.nearest(context.renderer);
-    return form !== undefined && page.stepField(step, (by) => form.move(by));
-  });
 }
 
 export const SETTINGS_COMMANDS: readonly CommandSpec[] = [
@@ -107,28 +97,33 @@ export const SETTINGS_COMMANDS: readonly CommandSpec[] = [
     id: "settings.sections",
     title: "Back to the sections",
     layer: SETTINGS_LAYER,
-    keys: ["escape"],
+    // `left` comes here only when the focused part had no use for it.
+    keys: ["escape", "left"],
     footer: { title: "Back" },
-    available: has((page) => page.inSection()),
+    // An open select's list keeps both keys.
+    available: (context) =>
+      has((page) => page.inSection())(context) &&
+      SELECT_LISTS.nearest(context.renderer) === undefined,
     run: onPage((page) => page.leave()),
   },
   {
-    id: "settings.field-up",
-    title: "Previous field",
-    layer: SETTINGS_FORM_LAYER,
+    id: "settings.part-up",
+    title: "Previous part",
+    layer: SETTINGS_LAYER,
+    // `up` and `down` come here only when the focused part had no use for them.
     keys: ["up"],
     footer: FOOTER_MOVE,
-    available: has((page) => page.hasFields()),
-    run: stepField(-1),
+    available: has((page) => page.canStepPart(-1)),
+    run: onPage((page) => page.stepPart(-1)),
   },
   {
-    id: "settings.field-down",
-    title: "Next field",
-    layer: SETTINGS_FORM_LAYER,
+    id: "settings.part-down",
+    title: "Next part",
+    layer: SETTINGS_LAYER,
     keys: ["down"],
     footer: FOOTER_MOVE,
-    available: has((page) => page.hasFields()),
-    run: stepField(1),
+    available: has((page) => page.canStepPart(1)),
+    run: onPage((page) => page.stepPart(1)),
   },
   {
     id: "settings.filter",

@@ -131,7 +131,8 @@ describe("help", () => {
     const harness = await mountThemeSelect(mount);
     const rows = boxRows(await openHelp(harness.setup), "Help");
     expect(screenKinds(harness)).toEqual(["tickets", "settings", "help"]);
-    expect(rows.slice(0, 9)).toEqual([
+    // The Theme is the form's first field, so `up` has no field to go to.
+    expect(rows.slice(0, 10)).toEqual([
       "› Select",
       "enter, space  Open the list",
       "←  Previous option",
@@ -139,6 +140,7 @@ describe("help", () => {
       "Form",
       "tab  Next field",
       "⇧tab  Previous field",
+      "↓  Next field",
       "ctrl+s  Save",
       "esc  Cancel",
     ]);

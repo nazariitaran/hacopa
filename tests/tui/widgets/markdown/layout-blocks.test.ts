@@ -100,13 +100,16 @@ describe("tabs", () => {
     const [row, ...others] = layout.stops;
     expect(others).toEqual([]);
     expect(row).toMatchObject({ key: "0:tabs", line: 0, height: 2, from: 0, to: 19 });
-    expect(row?.actions.previous?.()).toBe(false);
+    // Past the first tab the row keeps the key and stays where it is.
+    expect(row?.actions.previous?.()).not.toBe(false);
+    expect(values["0:tab"]).toBeUndefined();
     row?.actions.next?.();
     expect(values["0:tab"]).toBe(1);
     // A click lands on a tab by the line and column in the stop; on the gap, on none.
     row?.actions.click?.({ line: 1, column: 15 });
     expect(values["0:tab"]).toBe(2);
-    expect(row?.actions.next?.()).toBe(false);
+    expect(row?.actions.next?.()).not.toBe(false);
+    expect(values["0:tab"]).toBe(2);
     expect(row?.actions.click?.({ line: 1, column: 11 })).toBe(false);
     row?.actions.click?.({ line: 0, column: 3 });
     expect(values["0:tab"]).toBe(0);

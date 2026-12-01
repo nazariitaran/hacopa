@@ -1,5 +1,5 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
-import type { Step } from "../widgets/commands.ts";
+import { arrowInField, type Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { TICKET_DETAILS, TICKET_LAYER } from "./detail-commands.ts";
 
@@ -17,7 +17,8 @@ export interface TicketCommentsControl {
 export interface CommentComposerControl {
   submit(): void;
   cancel(): void;
-  nextPart(step: Step): void;
+  /** With `wrap` false it stops at the ends and returns false there. */
+  nextPart(step: Step, wrap?: boolean): boolean;
 }
 
 export const TICKET_COMMENTS: Controls<TicketCommentsControl> = createControls();
@@ -124,6 +125,18 @@ export const TICKET_COMMENT_COMMANDS: readonly CommandSpec[] = [
       const composer = composerOf(context);
       if (composer === undefined) return false;
       composer.nextPart(key?.shift === true ? -1 : 1);
+    },
+  },
+  {
+    id: "ticket.comment-previous-part",
+    title: "Previous part",
+    layer: COMMENT_COMPOSER_LAYER,
+    keys: ["up"],
+    footer: "hide",
+    run(context, key) {
+      const composer = composerOf(context);
+      if (composer === undefined || arrowInField(context, key)) return false;
+      if (!composer.nextPart(-1, false)) return false;
     },
   },
   {

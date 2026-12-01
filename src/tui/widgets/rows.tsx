@@ -252,8 +252,12 @@ export interface RowsViewProps extends RowsProps {
   readonly count: number;
   readonly cursor: number;
   readonly onCursor: (index: number) => void;
-  readonly onOpen?: (index: number) => void;
-  readonly onClose?: (index: number) => void;
+  /** A move past the first or the last row keeps its key instead of passing it on. */
+  readonly keepsEdges?: boolean;
+  /** False when there was nothing to open, so the key goes on. */
+  readonly onOpen?: (index: number) => boolean;
+  /** False when there was nothing to close, so the key goes on. */
+  readonly onClose?: (index: number) => boolean;
   /** A click on a row, after it has moved the cursor there. */
   readonly onRowClick?: (index: number) => void;
   /** A row above the rows, such as a table's header. */
@@ -393,7 +397,7 @@ export function RowsView(props: RowsViewProps) {
       hasRows: () => at().count > 0,
       move(to) {
         const { count: rows, cursor: from, onCursor } = at();
-        if (rows === 0) return;
+        if (rows === 0) return false;
         // The cursor is the caller's: a move starts from the one it last drew.
         const page = Math.max(1, measured() ?? 1);
         const heights = lineCountForWidth(viewport.current?.width ?? renderedViewportWidth.current);
@@ -402,15 +406,17 @@ export function RowsView(props: RowsViewProps) {
           heights !== undefined && (to === "page-up" || to === "page-down")
             ? pageMove(start, to, rows, page, heights)
             : nextIndex(start, to, rows, page);
-        if (next !== from) onCursor(next);
+        if (next === from) return at().keepsEdges === true;
+        onCursor(next);
+        return true;
       },
       open() {
         const { cursor: index, onOpen } = at();
-        if (index >= 0) onOpen?.(index);
+        return index >= 0 && onOpen !== undefined && onOpen(index);
       },
       close() {
         const { cursor: index, onClose } = at();
-        if (index >= 0) onClose?.(index);
+        return index >= 0 && onClose !== undefined && onClose(index);
       },
     };
   }, [measured, lineCountForWidth]);

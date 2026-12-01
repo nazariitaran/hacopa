@@ -53,10 +53,12 @@ export function SectionList(props: SectionListProps) {
           all.findIndex((item) => item.key === now.cursor),
         );
         const next = all[nextIndex(from, to, all.length, all.length)];
-        if (next !== undefined && next.key !== now.cursor) now.onCursorChange(next.key);
+        if (next === undefined || next.key === now.cursor) return false;
+        now.onCursorChange(next.key);
+        return true;
       },
-      open() {},
-      close() {},
+      open: () => false,
+      close: () => false,
     }),
     [],
   );

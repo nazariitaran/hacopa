@@ -7,16 +7,20 @@ import {
   type LayerId,
 } from "../commands/registry.ts";
 import { type Controls, createControls } from "./controls.ts";
+import type { FormField } from "./form.tsx";
 
 export type RowMove = "up" | "down" | "page-up" | "page-down" | "first" | "last";
 
-/** What the row commands do to the focused list, tree or table. */
+/**
+ * What the row commands do to the focused list, tree or table. An action that returns false had
+ * nothing to do, as a move past the first or the last row, so its key goes on to the part around.
+ */
 export interface RowsControl {
   /** False while there is no row, so the moves are not offered; unset, they always are. */
   hasRows?(): boolean;
-  move(to: RowMove): void;
-  open(): void;
-  close(): void;
+  move(to: RowMove): boolean | undefined;
+  open(): boolean | undefined;
+  close(): boolean | undefined;
 }
 
 const controls = new WeakMap<Renderable, RowsControl>();
@@ -69,8 +73,20 @@ export const BUTTONS: Controls<{ press(): void; label(): string }> = createContr
 export const TABS: Controls<{ move(step: Step): boolean }> = createControls();
 export const SELECTS: Controls<{ open: Act; step(step: Step): boolean }> = createControls();
 export const SELECT_LISTS: Controls<{ choose(): void; close(): void }> = createControls();
+/** What has focus in a form: a field's kind, or a button. */
+export type FormStopKind = FormField["kind"] | "button";
+
 export const FORMS: Controls<{
-  move(step: Step): void;
+  /** Moves focus by `step`; with `wrap` false it stops at the ends and returns false there. */
+  move(step: Step, wrap?: boolean): boolean;
+  /** What has focus, if anything. */
+  focusedKind(): FormStopKind | undefined;
+  /** Whether there is a stop past the focused one by `step`. */
+  canMove(step: Step): boolean;
+  /** Moves focus to the next button by `step`, if there is one; false otherwise. */
+  moveButton(step: Step): boolean;
+  /** Whether focus is on a button with another past it by `step`. */
+  canMoveButton(step: Step): boolean;
   submit(): void;
   cancel(): void;
   /** False while the focused field saves as it changes, so there is nothing to save. */
@@ -78,8 +94,12 @@ export const FORMS: Controls<{
   /** Whether `escape` leaves a screen whose fields save as they change, rather than cancels. */
   leaves(): boolean;
 }> = createControls();
-export const DIALOGS: Controls<{ move(step: Step): void; accept: Act; cancel(): void }> =
-  createControls();
+export const DIALOGS: Controls<{
+  /** Moves focus by `step`; with `wrap` false it stops at the ends. */
+  move(step: Step, wrap?: boolean): void;
+  accept: Act;
+  cancel(): void;
+}> = createControls();
 export const PALETTES: Controls<{
   /** Whether `enter` confirms what was picked rather than chooses one item. */
   confirms(): boolean;
@@ -91,15 +111,14 @@ export const PALETTES: Controls<{
 export const PICKER_FIELDS: Controls<{ open(): void }> = createControls();
 export const TEXT_EDITORS: Controls<{ save(): void; close(): void }> = createControls();
 
-/** With no rows to act on, the key goes on to the command below. */
+/** With no rows to act on, or nothing for the action to do, the key goes on to the command below. */
 function onRows(
-  run: (control: RowsControl) => void,
+  run: (control: RowsControl) => boolean | undefined,
 ): (context: CommandContext) => boolean | undefined {
   return (context) => {
     const control = focusedRows(context.renderer);
     if (control === undefined || control.hasRows?.() === false) return false;
-    run(control);
-    return undefined;
+    return run(control) === false ? false : undefined;
   };
 }
 
@@ -137,18 +156,74 @@ function on<C>(
   };
 }
 
-/** An arrow key in a focused text field moves its cursor, not the dialog's focus. */
-function arrowInField(context: CommandContext, key: KeyEvent | undefined): boolean {
-  const arrow = key?.name === "left" || key?.name === "right";
-  return arrow && context.renderer.currentFocusedEditor !== null;
+/**
+ * Whether an arrow key moves the cursor of the focused text field rather than focus: `left` and
+ * `right` always do, `up` and `down` until the cursor is on the field's first or last row.
+ */
+export function arrowInField(context: CommandContext, key: KeyEvent | undefined): boolean {
+  const field = context.renderer.currentFocusedEditor;
+  if (field === null || key === undefined) return false;
+  const row = field.scrollY + field.visualCursor.visualRow;
+  switch (key.name) {
+    case "left":
+    case "right":
+      return true;
+    case "up":
+      return row > 0;
+    case "down":
+      // The renderable's own count is of the rows in view only.
+      return row < field.editorView.getTotalVirtualLineCount() - 1;
+    default:
+      return false;
+  }
+}
+
+/** `tab` wraps at the ends; an arrow stops there. */
+function isArrow(key: KeyEvent | undefined): boolean {
+  return key !== undefined && ["up", "down", "left", "right"].includes(key.name);
 }
 
 function moveInDialog(step: Step) {
   return on(DIALOGS, (dialog, context, key) => {
     if (arrowInField(context, key)) return false;
-    dialog.move(step);
+    dialog.move(step, !isArrow(key));
     return true;
   });
+}
+
+/**
+ * `up` and `down` walk the stops; a text area keeps them while it can. Past an end the key goes on
+ * to the part around the form, unless a text field has focus: the page's keys are off while one has.
+ */
+function stepInForm(step: Step) {
+  return on(FORMS, (form, context, key) => {
+    if (arrowInField(context, key)) return false;
+    return form.move(step, false) || context.renderer.currentFocusedEditor !== null;
+  });
+}
+
+/**
+ * `left` and `right` walk the buttons; a select that has no option past its end keeps them, so they
+ * do not leave the form. On any other field they are the field's, or go on to the part around.
+ */
+function sideInForm(step: Step) {
+  return on(FORMS, (form) => {
+    const kind = form.focusedKind();
+    if (kind === "select") return true;
+    if (kind !== "button") return false;
+    form.moveButton(step);
+    return true;
+  });
+}
+
+function canStepInForm(step: Step) {
+  return (context: CommandContext): boolean =>
+    FORMS.nearest(context.renderer)?.canMove(step) === true;
+}
+
+function canSideInForm(step: Step) {
+  return (context: CommandContext): boolean =>
+    FORMS.nearest(context.renderer)?.canMoveButton(step) === true;
 }
 
 function paletteMove(id: string, title: string, key: string, to: RowMove): CommandSpec {
@@ -310,6 +385,43 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     on(FORMS, (form) => form.move(-1)),
     { title: "Previous" },
   ),
+  {
+    id: "form.up",
+    title: "Previous field",
+    layer: FORM_LAYER,
+    keys: ["up"],
+    footer: FOOTER_MOVE,
+    available: canStepInForm(-1),
+    run: stepInForm(-1),
+  },
+  {
+    id: "form.down",
+    title: "Next field",
+    layer: FORM_LAYER,
+    keys: ["down"],
+    footer: FOOTER_MOVE,
+    available: canStepInForm(1),
+    run: stepInForm(1),
+  },
+  {
+    id: "form.left",
+    title: "Previous button",
+    layer: FORM_LAYER,
+    keys: ["left"],
+    // The move hint shows every key of its group, and these act only between buttons.
+    footer: "hide",
+    available: canSideInForm(-1),
+    run: sideInForm(-1),
+  },
+  {
+    id: "form.right",
+    title: "Next button",
+    layer: FORM_LAYER,
+    keys: ["right"],
+    footer: "hide",
+    available: canSideInForm(1),
+    run: sideInForm(1),
+  },
   command(
     "form.submit",
     "Save",
@@ -328,14 +440,14 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
       title: (context) => (FORMS.nearest(context.renderer)?.leaves() === true ? "Back" : "Cancel"),
     },
   ),
-  command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right"], moveInDialog(1), {
+  command("dialog.next", "Next button", DIALOG_LAYER, ["tab", "right", "down"], moveInDialog(1), {
     title: "Next",
   }),
   command(
     "dialog.previous",
     "Previous button",
     DIALOG_LAYER,
-    ["shift+tab", "left"],
+    ["shift+tab", "left", "up"],
     moveInDialog(-1),
     { title: "Previous" },
   ),

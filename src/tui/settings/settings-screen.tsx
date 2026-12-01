@@ -23,7 +23,6 @@ import { Line, Text } from "../widgets/text.tsx";
 import { TextField } from "../widgets/text-field.tsx";
 import {
   SETTINGS_FILTER_LAYER,
-  SETTINGS_FORM_LAYER,
   SETTINGS_KEYS_LAYER,
   SETTINGS_PAGES,
   type SettingsControl,
@@ -50,6 +49,13 @@ type Part = "nav" | "form" | "filter" | "keys" | "statuses";
 function partsOf(section: Section): readonly Part[] {
   if (section.key === "keys") return ["nav", "form", "filter", "keys"];
   return section.fields !== undefined ? ["nav", "form"] : ["nav", "statuses"];
+}
+
+/** The part above or below `from` in the section, which the sidebar beside it is not. */
+function stackedPart(parts: readonly Part[], from: Part, step: Step): Part | undefined {
+  if (from === "nav") return undefined;
+  const stacked = parts.filter((part) => part !== "nav");
+  return stacked[stacked.indexOf(from) + step];
 }
 
 /** Where focus lands when it comes into the section from the sidebar. */
@@ -117,7 +123,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const colours = useColours();
   const { isTop, active } = useScreen();
   const page = useRef<BoxRenderable | null>(null);
-  const formBox = useRef<BoxRenderable | null>(null);
   const { project, user } = state;
 
   const groups: readonly { title: string; sections: readonly Section[] }[] = [
@@ -132,8 +137,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const shownPart = parts.includes(part) ? part : "nav";
   // Where focus lands in the form when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
-  // An arrow key moves between the form's fields and stops at its ends, where `tab` passes on.
-  const arrowing = useRef(false);
 
   // What was typed or chosen and is not saved yet, by field key. A key typed just before `tab` is in
   // the ref before the form reports that focus left the field.
@@ -264,7 +267,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       },
       focus,
       move(step: Step) {
-        if (arrowing.current) return true;
         const { parts: walk, part: from } = latest.current;
         const at = Math.max(0, walk.indexOf(from));
         focus(walk[(at + step + walk.length) % walk.length] ?? "nav", step);
@@ -281,16 +283,14 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         return true;
       },
       inSection: () => latest.current.part !== "nav",
-      stepField(step: Step, move: (step: Step) => void) {
-        if (latest.current.part !== "form") return false;
-        arrowing.current = true;
-        try {
-          move(step);
-        } finally {
-          arrowing.current = false;
-        }
+      stepPart(step: Step) {
+        const to = stackedPart(latest.current.parts, latest.current.part, step);
+        if (to === undefined) return false;
+        focus(to, step);
         return true;
       },
+      canStepPart: (step: Step) =>
+        stackedPart(latest.current.parts, latest.current.part, step) !== undefined,
       focusFilter() {
         if (latest.current.part === "filter") return false;
         focus("filter");
@@ -309,7 +309,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
       },
       hasFilter: () => latest.current.filter !== "",
       hasKeyRows: () => latest.current.shownBindings.length > 0,
-      hasFields: () => latest.current.fields.length > 1,
       moveKeys(step: Step) {
         const { shownBindings: rows, keyCursor: cursor } = latest.current;
         // A cursor no row holds is drawn on the first.
@@ -325,7 +324,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
     };
   }, [app, latest]);
   useControl(SETTINGS_PAGES, page, control);
-  useCommandLayer(SETTINGS_FORM_LAYER, { target: formBox, within: true, active });
   // The footer offers `esc` Back to the sidebar, or Back off the page, by where focus is, and the
   // moves only where there is something to move over.
   useAvailabilityReport(
@@ -363,7 +361,6 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const form =
     section.fields === undefined ? null : (
       <box
-        ref={formBox}
         flexDirection="column"
         flexShrink={0}
         {...(formGrows ? { flexGrow: 1, flexBasis: 0 } : {})}

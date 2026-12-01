@@ -256,7 +256,7 @@ export function Reader(props: ReaderProps) {
   }, [renderer, model, canMouseComment, active]);
 
   const rows = useMemo<RowsControl>(
-    () => ({ move: (to) => model.move(to), open() {}, close() {} }),
+    () => ({ move: (to) => model.move(to), open: () => false, close: () => false }),
     [model],
   );
   const reader = useMemo<ReaderControl>(

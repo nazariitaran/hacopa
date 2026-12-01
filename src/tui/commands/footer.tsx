@@ -271,7 +271,10 @@ export function footerHints(
     const keep = footer?.essential === true ? KEEP.move : KEEP[place];
     const joined = key === undefined ? undefined : groups.get(key);
     if (joined !== undefined) {
-      joined.sequences.push(sequence);
+      // Two members can share a key, one of them passing it to the other.
+      const text = (each: Sequence) => each.map((stroke) => formatKey(stroke, platform)).join(" ");
+      const same = (each: Sequence) => text(each) === text(sequence);
+      if (!joined.sequences.some(same)) joined.sequences.push(sequence);
       joined.keep = Math.max(joined.keep, keep);
       continue;
     }

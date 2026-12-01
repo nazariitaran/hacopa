@@ -51,8 +51,8 @@ export const DIALOG_WIDTH = 50;
 
 /**
  * A box with a title, a body and buttons, centred over what is below. `tab`, `shift+tab` and the
- * arrows move between the content and the buttons, `enter` runs the focused button, `escape`
- * cancels, and a click on a button runs it.
+ * arrows move between the content and the buttons, `tab` wrapping at the ends and the arrows not;
+ * `enter` runs the focused button, `escape` cancels, and a click on a button runs it.
  */
 export function Dialog(props: DialogProps) {
   const { title, body, content, buttons, focused = true, active, width = DIALOG_WIDTH } = props;
@@ -72,9 +72,13 @@ export function Dialog(props: DialogProps) {
   const latest = useLatest({ props, stops, current });
   const control = useMemo(
     () => ({
-      move(step: Step) {
+      move(step: Step, wrap = true) {
         const count = latest.current.stops;
-        if (count > 0) setAt((from) => (Math.min(from, count - 1) + step + count) % count);
+        if (count === 0) return;
+        setAt((from) => {
+          const to = Math.min(from, count - 1) + step;
+          return wrap ? (to + count) % count : Math.max(0, Math.min(count - 1, to));
+        });
       },
       accept() {
         const { props: now, current: at } = latest.current;
@@ -268,7 +272,7 @@ export interface FormDialogProps {
 
 /**
  * A form in a dialog's box, its submit and cancel buttons after the fields. Its keys are the form's:
- * `tab` and `shift+tab` walk the fields and the buttons, `escape` cancels.
+ * `tab`, `shift+tab` and the arrows walk the fields and the buttons, `escape` cancels.
  */
 export function FormDialog(props: FormDialogProps) {
   const {

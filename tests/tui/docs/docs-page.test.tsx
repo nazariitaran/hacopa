@@ -516,6 +516,18 @@ describe("focus and enter", () => {
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
   });
 
+  test("right on a page row moves focus to the page, and left from the page back to the tree", async () => {
+    const loaded = await docsProject({ pages: [{ name: "Long" }, { name: "Next" }] });
+    const { app } = loaded;
+    const { arrow } = await mountDocs(mount, loaded);
+    await arrow("right");
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Long").id });
+    await arrow("left");
+    await arrow("down");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Next").id });
+  });
+
   test("enter on a page in the wide layout moves focus to the page beside the tree", async () => {
     const body = Array.from({ length: 40 }, (_, n) => `line ${n + 1}`).join("\n\n");
     const loaded = await docsProject({ pages: [{ name: "Long", body }, { name: "Next" }] });

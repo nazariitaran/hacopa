@@ -171,19 +171,22 @@ export function TicketComments(props: TicketCommentsProps) {
     [latest],
   );
 
+  /** False when the cursor is on the first or last comment and no rows remain past it. */
   const moveBy = useCallback(
     (step: 1 | -1) => {
       const { props: current, selectedIndex: from, top: shown, totalRows: total } = latest.current;
-      if (current.comments.length === 0) return;
+      if (current.comments.length === 0) return false;
       const next = Math.max(0, Math.min(current.comments.length - 1, Math.max(0, from) + step));
       const targetComment = current.comments[next];
       if (targetComment !== undefined && next !== from) {
         current.onCursorChange(targetComment.id);
-        return;
+        return true;
       }
       // Already at the first or last comment: scroll within a tall comment if rows remain.
       const scrolled = clampRowTop(shown + step, total, viewportHeightRef.current);
-      if (scrolled !== shown) scrollTo(scrolled);
+      if (scrolled === shown) return false;
+      scrollTo(scrolled);
+      return true;
     },
     [latest, scrollTo],
   );
@@ -197,22 +200,16 @@ export function TicketComments(props: TicketCommentsProps) {
           top: shown,
           totalRows: total,
         } = latest.current;
-        if (current.comments.length === 0) return;
+        if (current.comments.length === 0) return false;
         const page = Math.max(1, viewportHeightRef.current ?? 3);
-        if (to === "up") {
-          moveBy(-1);
-          return;
-        }
-        if (to === "down") {
-          moveBy(1);
-          return;
-        }
+        if (to === "up") return moveBy(-1);
+        if (to === "down") return moveBy(1);
         if (to === "page-up" || to === "page-down") {
           const delta = to === "page-up" ? -page : page;
           const scrolled = clampRowTop(shown + delta, total, viewportHeightRef.current);
           if (scrolled !== shown) {
             scrollTo(scrolled);
-            return;
+            return true;
           }
         }
         const next = nextIndex(Math.max(0, from), to, current.comments.length, page);
@@ -224,9 +221,10 @@ export function TicketComments(props: TicketCommentsProps) {
         } else if (to === "last") {
           scrollTo(total);
         }
+        return undefined;
       },
-      open() {},
-      close() {},
+      open: () => false,
+      close: () => false,
     }),
     [latest, moveBy, scrollTo],
   );
@@ -395,7 +393,7 @@ export interface CommentComposerProps {
   readonly onDraftChange: (value: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
-  readonly onNextPart: (step: Step) => void;
+  readonly onNextPart: (step: Step, wrap?: boolean) => boolean;
   readonly focused: boolean;
   readonly onFocusRequest: () => void;
   readonly active: ReactiveMatcher;
@@ -411,7 +409,7 @@ export function CommentComposer(props: CommentComposerProps) {
     () => ({
       submit: () => latest.current.onSubmit(),
       cancel: () => latest.current.onCancel(),
-      nextPart: (step) => latest.current.onNextPart(step),
+      nextPart: (step, wrap) => latest.current.onNextPart(step, wrap),
     }),
     [latest],
   );

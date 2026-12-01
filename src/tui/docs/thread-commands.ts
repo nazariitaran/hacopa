@@ -1,5 +1,5 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
-import type { Step } from "../widgets/commands.ts";
+import { arrowInField, type Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
 /** Active while focus is inside `PageView` (reader or thread panel) and no composer is open. */
@@ -19,6 +19,12 @@ export interface PageThreadsControl {
   closeActiveThread(): boolean;
   canSwitchPart(step: Step): boolean;
   switchPart(step: Step): boolean;
+  /**
+   * From the page to the panel (1) or back (-1), by the arrows along `axis`: `right` and `left` while
+   * the panel is beside the page, `down` and `up` while it is under it.
+   */
+  canSide(step: Step, axis: "row" | "column"): boolean;
+  side(step: Step, axis: "row" | "column"): boolean;
 }
 
 export interface ThreadPanelControl {
@@ -37,6 +43,30 @@ export const THREAD_COMPOSERS: Controls<ThreadComposerControl> = createControls(
 
 function pageThreadsOf(context: CommandContext): PageThreadsControl | undefined {
   return PAGE_THREADS.nearest(context.renderer);
+}
+
+/** An arrow comes here only when the reader or the panel had no use for it, as at its edge. */
+function sideCommand(
+  id: string,
+  title: string,
+  key: string,
+  step: Step,
+  axis: "row" | "column",
+): CommandSpec {
+  return {
+    id,
+    title,
+    layer: PAGE_THREADS_LAYER,
+    keys: [key],
+    footer: "hide",
+    available: (context) => pageThreadsOf(context)?.canSide(step, axis) === true,
+    run(context, key) {
+      const threads = pageThreadsOf(context);
+      if (threads === undefined || arrowInField(context, key) || !threads.side(step, axis)) {
+        return false;
+      }
+    },
+  };
 }
 
 function threadPanelOf(context: CommandContext): ThreadPanelControl | undefined {
@@ -138,6 +168,10 @@ export const PAGE_THREAD_COMMANDS: readonly CommandSpec[] = [
       if (threads === undefined || !threads.switchPart(step)) return false;
     },
   },
+  sideCommand("page-thread.right", "Thread panel", "right", 1, "row"),
+  sideCommand("page-thread.left", "Page", "left", -1, "row"),
+  sideCommand("page-thread.down", "Thread panel", "down", 1, "column"),
+  sideCommand("page-thread.up", "Page", "up", -1, "column"),
   {
     id: "page-thread.scroll-up",
     title: "Scroll thread up",

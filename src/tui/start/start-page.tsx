@@ -5,6 +5,7 @@ import { useScreen } from "../shell/screen-place.tsx";
 import type { StartChoices } from "../state/app-state.ts";
 import { useColours } from "../theme.tsx";
 import { Button } from "../widgets/button.tsx";
+import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { Form, type FormField, type FormValues } from "../widgets/form.tsx";
 import { List } from "../widgets/list.tsx";
@@ -62,6 +63,17 @@ export function StartPage() {
         const { part: now, parts: all } = latest.current;
         const at = now === null ? -1 : all.indexOf(now);
         setPart(all[(at + 1) % all.length] ?? "create");
+      },
+      canStep(step: Step) {
+        const { part: now, parts: all } = latest.current;
+        return now !== null && all[all.indexOf(now) + step] !== undefined;
+      },
+      step(step: Step) {
+        const { part: now, parts: all } = latest.current;
+        const next = now === null ? undefined : all[all.indexOf(now) + step];
+        if (next === undefined) return false;
+        setPart(next);
+        return true;
       },
       link() {
         const { part: now, cursor: chosen, link: run } = latest.current;

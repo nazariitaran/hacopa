@@ -155,6 +155,10 @@ function stopsOf(props: FormProps): Stop[] {
   return stops;
 }
 
+function stopKey(stop: Stop): string {
+  return "button" in stop ? `button:${stop.button}` : `field:${stop.field.key}`;
+}
+
 const NO_MESSAGES: Readonly<Record<string, string>> = {};
 
 /** The row of a field's focused text area cursor, from the top of the field's box. */
@@ -184,9 +188,11 @@ export const MORE_BELOW = "↓ More below";
 
 /**
  * Fields in order with one focused, which `tab` and `shift+tab` move, wrapping at the ends; `tab`
- * also leaves a text area. The renderer moves no focus on a click, so a click on a field focuses it
- * through the form's state. A form given less height than its fields take scrolls them as little as
- * it takes to show the focused one.
+ * also leaves a text area. `up` and `down` move too and stop at the ends, a text area keeping them
+ * until its cursor is on its first or last row; `left` and `right` move between the buttons. The
+ * renderer moves no focus on a click, so a click on a field focuses it through the form's state. A
+ * form given less height than its fields take scrolls them as little as it takes to show the
+ * focused one.
  */
 export function Form(props: FormProps) {
   const { fields, values, messages = NO_MESSAGES, focused = true, active } = props;
@@ -218,19 +224,57 @@ export function Form(props: FormProps) {
     }
   }
 
+  // Fields given in another order, as by a layout that changes with the screen, keep focus where it is.
+  const order = stops.map(stopKey);
+  const [lastOrder, setLastOrder] = useState(order);
+  if (order.join("\n") !== lastOrder.join("\n")) {
+    setLastOrder(order);
+    const moved = order.indexOf(lastOrder[atNow.current] ?? "");
+    if (moved >= 0 && moved !== atNow.current) setAt(moved);
+  }
+
   const latest = useLatest({ props, stops, opened });
   // Set by a submit until the messages it brings back arrive.
   const submitted = useRef(false);
   const control = useMemo(
     () => ({
-      move(step: Step) {
+      move(step: Step, wrap = true) {
         const { stops: all, props: now } = latest.current;
         const count = all.length;
-        if (count === 0) return;
+        if (count === 0) return false;
         const from = Math.min(atNow.current, count - 1);
         const to = from + step;
-        if (now.onPassFocus !== undefined && (to < 0 || to >= count)) now.onPassFocus(step);
+        const past = to < 0 || to >= count;
+        if (past && !wrap) return false;
+        if (past && now.onPassFocus !== undefined) now.onPassFocus(step);
         else setAt((to + count) % count);
+        return true;
+      },
+      focusedKind() {
+        const { stops: all } = latest.current;
+        const stop = all[Math.min(atNow.current, all.length - 1)];
+        if (stop === undefined) return undefined;
+        return "button" in stop ? "button" : stop.field.kind;
+      },
+      canMove(step: Step) {
+        const { stops: all } = latest.current;
+        const to = Math.min(atNow.current, all.length - 1) + step;
+        return to >= 0 && to < all.length;
+      },
+      moveButton(step: Step) {
+        const { stops: all } = latest.current;
+        const to = Math.min(atNow.current, all.length - 1) + step;
+        const stop = all[to];
+        if (stop === undefined || !("button" in stop)) return false;
+        setAt(to);
+        return true;
+      },
+      canMoveButton(step: Step) {
+        const { stops: all } = latest.current;
+        const from = Math.min(atNow.current, all.length - 1);
+        const here = all[from];
+        const next = all[from + step];
+        return here !== undefined && "button" in here && next !== undefined && "button" in next;
       },
       submit() {
         const { props: now, opened: first } = latest.current;

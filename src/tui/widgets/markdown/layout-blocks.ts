@@ -136,9 +136,9 @@ const TABS: BlockView = {
       tab.title.length > 0 ? tab.title : `Tab ${index + 1}`,
     );
     const row = tabRow(labels, open, context);
+    // Past the first or the last tab the row still keeps the key, so it does not move focus away.
     const switchTo = (index: number) => {
-      if (index < 0 || index > last) return false;
-      context.state.set(key, index);
+      if (index >= 0 && index <= last) context.state.set(key, index);
     };
     const stop = stopOver(`${node.id}:tabs`, row.lines, {
       previous: () => switchTo(current() - 1),

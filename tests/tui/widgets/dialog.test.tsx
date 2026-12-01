@@ -211,6 +211,21 @@ describe("a choice dialog", () => {
     expect(answers).toEqual(["To do", undefined]);
   });
 
+  test("down past the last option moves to the buttons, and up from them back to the list", async () => {
+    const { setup, answers } = await mountChoice();
+    for (let at = 0; at < 4; at++) await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ Move ]");
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    await step(setup, () => setup.mockInput.pressEnter());
+    expect(answers).toEqual(["Doing"]);
+  });
+
   test("escape answers with nothing", async () => {
     const { answers, pressEscape } = await mountChoice();
     await pressEscape();
@@ -307,6 +322,10 @@ describe("a dialog's keys", () => {
     expect(typed).toBe("abc");
     await step(setup, () => setup.mockInput.pressTab());
     expect(focusedButton(setup)).toBe("[ OK ]");
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ OK ]");
   });
 });
 
@@ -386,6 +405,19 @@ describe("a form dialog", () => {
     await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.typeText("red"));
     await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(submitted).toEqual([{ name: "ui", colour: "red" }]);
+  });
+
+  test("down and up walk the fields and the buttons; left and right move between the buttons", async () => {
+    const { setup, submitted } = await mountForm();
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.typeText("red"));
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ OK ]");
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    await step(setup, () => setup.mockInput.pressEnter());
     expect(submitted).toEqual([{ name: "ui", colour: "red" }]);
   });
 

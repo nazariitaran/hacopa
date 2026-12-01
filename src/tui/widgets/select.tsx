@@ -121,6 +121,8 @@ function OpenList(props: {
         count={options.length}
         cursor={cursor}
         onCursor={setCursor}
+        // An arrow past either end must not move the form's focus out from under the open list.
+        keepsEdges
         onRowClick={(index) => {
           const option = options[index];
           if (option !== undefined) latest.current.onChoose(option.value);

@@ -174,11 +174,12 @@ export function ThreadPanel(props: ThreadPanelProps) {
         const page = Math.max(1, viewportHeightRef.current ?? 4);
         switch (to) {
           case "up":
-            scrollTo(shown - 1);
+          case "down": {
+            const next = shown + (to === "up" ? -1 : 1);
+            if (clampRowTop(next, total, viewportHeightRef.current) === shown) return false;
+            scrollTo(next);
             break;
-          case "down":
-            scrollTo(shown + 1);
-            break;
+          }
           case "page-up":
             scrollTo(shown - page);
             break;
@@ -192,9 +193,10 @@ export function ThreadPanel(props: ThreadPanelProps) {
             scrollTo(total - page);
             break;
         }
+        return undefined;
       },
-      open() {},
-      close() {},
+      open: () => false,
+      close: () => false,
     }),
     [latest, scrollTo],
   );

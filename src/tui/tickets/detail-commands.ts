@@ -15,9 +15,9 @@ export interface TicketDetailControl {
   /**
    * Moves focus across the focusable sections (description, dependencies, comments); focus that
    * `tab` (1) or `shift+tab` (-1) brings to the description lands on its first or last stop on
-   * screen.
+   * screen. With `wrap` false, as for the arrows, it stops at the ends and returns false there.
    */
-  nextPart(step: Step): void;
+  nextPart(step: Step, wrap?: boolean): boolean;
   /** The dependency under the list's cursor while the list has focus, when the state holds it. */
   dependencyToOpen(): number | undefined;
   /** Opens a ticket's detail on top. */
@@ -42,6 +42,21 @@ function detailOf(context: CommandContext): TicketDetailControl | undefined {
   return TICKET_DETAILS.nearest(context.renderer);
 }
 
+function partArrow(id: string, title: string, key: string, step: Step): CommandSpec {
+  return {
+    id,
+    title,
+    layer: TICKET_LAYER,
+    keys: [key],
+    footer: "hide",
+    available: (context) => detailOf(context)?.hasNextPart() === true,
+    run(context) {
+      const detail = detailOf(context);
+      if (detail === undefined || !detail.nextPart(step, false)) return false;
+    },
+  };
+}
+
 export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
   {
     id: "ticket.next-part",
@@ -57,6 +72,9 @@ export const TICKET_DETAIL_COMMANDS: readonly CommandSpec[] = [
       detail.nextPart(key?.shift === true ? -1 : 1);
     },
   },
+  // The arrows come here only when the focused part had no use for them, as at its first or last row.
+  partArrow("ticket.part-up", "Previous part", "up", -1),
+  partArrow("ticket.part-down", "Next part", "down", 1),
   {
     id: "ticket.open-dependency",
     title: "Open dependency",

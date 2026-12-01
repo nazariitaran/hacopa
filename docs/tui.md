@@ -51,6 +51,15 @@ the keys; this file holds the mechanics behind them.
   widget takes a key first and can pass it on. A page or overlay that is not on top passes `active`.
 - A field, overlay or page layer that binds `escape` takes it before `screen.back`, which outranks
   only `global`.
+- Focus moves by `tab` and `shift+tab`, which wrap, and by the arrows, which stop at the ends. An
+  arrow moves focus only when the focused widget has no use for it: a `RowsControl` action returns
+  `false` when it did nothing (a move past the first or last row, `right` on a tree leaf), so the
+  key goes on to the walk of the part around it, in a lower layer. A command that binds an arrow
+  in a field layer, `within` ones included, returns `false` while `arrowInField()`
+  (`src/tui/widgets/commands.ts`) says the focused text field still moves its cursor with it, or
+  it takes the key from the field. Which arrows walk a screen's parts follows its layout: `up` and
+  `down` for parts stacked in a column, `left` and `right` for panes side by side. An arrow
+  command is `available` only where it would move, so help lists the lower one that gets the key.
 - `mod+<letter>` is also bound to `ctrl+<letter>` (`registerModBindings`), since without the Kitty
   keyboard protocol `cmd+r` arrives as a plain `r`.
 - `ctrl+c` copies while there is a selection (`selection.copy`, which returns `false` when empty)
@@ -132,7 +141,11 @@ the keys; this file holds the mechanics behind them.
   widget's own key comes first (`escape` in an open select closes the list). `changed` compares the
   values with those the form was mounted with; a form opened again on other values, as after a
   reload, gets a new `key`. A form that is one part of a page uses `onFieldLeave`, `onPassFocus` and
-  `entry` to hand focus on at its ends.
+  `entry` to hand focus on at its ends. `onPassFocus` is for `tab` only: an arrow past an end goes
+  on to the page's own keys, or stops there while a text field has focus, since the page's keys are
+  off then. A select at its first or last option keeps `left` and `right`, so they never leave
+  the form. A layout that changes with the screen gives the fields in the order it shows them, and
+  focus stays on the same field when that order changes.
 - A `Form` scrolls only when its parent lets its box shrink; one held in a box with `flexShrink: 0`
   takes the height of its fields. Scrolled, its top row is a field's first, unless the focused field
   is taller than the room; while fields lie below what it shows, a `↓ More below` row under its

@@ -3,6 +3,7 @@ import { ManualClock } from "@opentui/core/testing";
 import { act, useState } from "react";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { createLogger } from "../../../src/log/logger.ts";
+import { availableCommands } from "../../../src/tui/commands/available.ts";
 import { captureConsole } from "../../../src/tui/console.ts";
 import { ErrorBoundary } from "../../../src/tui/error-boundary.tsx";
 import type { Step } from "../../../src/tui/widgets/commands.ts";
@@ -17,6 +18,7 @@ import {
 import { freshHome } from "../../workspace.ts";
 import { mountApp } from "../commands/harness.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { runContext } from "../shell/command-lists.tsx";
 import {
   CURSOR,
   cellColours,
@@ -174,6 +176,63 @@ describe("a form", () => {
     ]);
   });
 
+  test("down and up walk the fields too and stop at the ends; a text area keeps them until its cursor is on its last or first row", async () => {
+    const { setup, seen } = await mountForm(false, { opened: { ...OPENED, notes: "one\ntwo" } });
+    const press = async (arrow: "up" | "down") => {
+      await step(setup, () => setup.mockInput.pressArrow(arrow));
+      return focusedLine(setup);
+    };
+    expect(await press("down")).toBe("one");
+    expect(await press("down")).toBe("one");
+    await step(setup, () => setup.mockInput.typeText("!"));
+    expect(await press("down")).toBe("To do                       ▾");
+    expect(await press("down")).toBe("□ Urgent");
+    expect(await press("down")).toBe("□ Urgent");
+    expect(await press("up")).toBe("To do                       ▾");
+    expect(await press("up")).toBe("one");
+    expect(await press("up")).toBe("one");
+    expect(await press("up")).toBe("Fix bug");
+    expect(await press("up")).toBe("Fix bug");
+    await step(setup, () => setup.mockInput.pressKey("s", { ctrl: true }));
+    expect(seen.submits[0]?.values.notes).toBe("one\n!two");
+  });
+
+  test("a text area that scrolls keeps down until its cursor is on its last line, out of view at first", async () => {
+    const { setup } = await mountForm(false, { opened: { ...OPENED, notes: "1\n2\n3\n4" } });
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    for (let line = 1; line < 4; line++) {
+      await step(setup, () => setup.mockInput.pressArrow("down"));
+      expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    }
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedLine(setup)).toBe("To do                       ▾");
+  });
+
+  test("left and right stay with a text field and step a select; on the buttons they move between them", async () => {
+    const { setup, seen } = await mountForm(true);
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    await step(setup, () => setup.mockInput.typeText("x"));
+    expect(focusedLine(setup)).toBe("Fix buxg");
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedLine(setup)).toStartWith("Doing");
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ Save ]");
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    expect(focusedButton(setup)).toBe("[ Save ]");
+    await step(setup, () => setup.mockInput.pressArrow("left"));
+    expect(focusedButton(setup)).toBe("[ Save ]");
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(focusedLine(setup)).toBe("□ Urgent");
+    expect(seen.submits).toEqual([]);
+  });
+
   test("tab leaves a text area and types no tab into it", async () => {
     const { setup, seen } = await mountForm();
     await step(setup, () => setup.mockInput.pressTab());
@@ -316,6 +375,18 @@ describe("a form", () => {
     expect(seen.cancels).toEqual([]);
     await pressEscape();
     expect(seen.cancels).toEqual([false]);
+  });
+
+  test("up and down past the ends of an open select's list stay in the list", async () => {
+    const { setup } = await mountForm();
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressTab());
+    await step(setup, () => setup.mockInput.pressEnter());
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(focusedLine(setup)).toBe(`${CURSOR} To do`);
+    for (let at = 0; at < 3; at++) await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedLine(setup)).toBe("To do");
+    expect(setup.captureCharFrame()).toContain(`${CURSOR} Done`);
   });
 
   test("tab in an open select moves on and closes it", async () => {
@@ -657,6 +728,35 @@ describe("the footer over a form", () => {
     expect(hints).toContain("esc Close");
     expect(hints.indexOf("esc Close")).toBeLessThan(hints.indexOf("tab Next"));
     expect(hints).not.toContain("esc Cancel");
+  });
+});
+
+describe("the arrow moves a form offers", () => {
+  test("are only those with a stop that way, and the footer never shows left or right", async () => {
+    const seen: Seen = { submits: [], cancels: [], focusRequests: 0 };
+    const harness = await mountApp(mount, {
+      renderer: { width: 140, height: 24 },
+      children: (
+        <box height={14}>
+          <FormUnderTest seen={seen} options={{ buttons: true }} />
+        </box>
+      ),
+    });
+    const { setup, keymap } = harness;
+    await step(setup);
+    const offered = () =>
+      availableCommands(runContext(harness))
+        .map(({ spec }) => spec.id)
+        .filter((id) => /^form\.(up|down|left|right)$/.test(id))
+        .sort();
+    expect(offered()).toEqual(["form.down"]);
+    for (let i = 0; i < 4; i++) await step(setup, () => setup.mockInput.pressArrow("down"));
+    expect(focusedButton(setup)).toBe("[ Save ]");
+    expect(offered()).toEqual(["form.down", "form.right", "form.up"]);
+    await step(setup, () => setup.mockInput.pressArrow("right"));
+    expect(focusedButton(setup)).toBe("[ Cancel ]");
+    expect(offered()).toEqual(["form.left", "form.up"]);
+    expect(hintsOf(keymap).some((hint) => /[←→]/.test(hint))).toBe(false);
   });
 });
 

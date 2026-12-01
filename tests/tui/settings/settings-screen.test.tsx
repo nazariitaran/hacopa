@@ -333,6 +333,31 @@ describe("a section's form", () => {
     expect(labelFocused(settings.setup, "New tickets start in")).toBe(true);
   });
 
+  test("left goes back to the sidebar from a part with no use for it, never from a select", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app);
+    await settings.open("appearance");
+    for (let at = 0; at < 20; at++) await settings.arrow("left");
+    expect(inSidebar(settings)).toBe(false);
+    await settings.pressEscape();
+    await settings.open("statuses");
+    expect(inSidebar(settings)).toBe(false);
+    await settings.arrow("left");
+    expect(inSidebar(settings)).toBe(true);
+  });
+
+  test("an open select's list keeps left, so the footer offers no Back", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app, { renderer: { width: 140, height: 40 } });
+    await settings.open("appearance");
+    const frame = await settings.enter();
+    expect(activeIds(settings)).toContain("select.choose");
+    expect(footerOf(frame)).not.toContain("Back");
+    await settings.arrow("left");
+    expect(activeIds(settings)).toContain("select.choose");
+    expect(inSidebar(settings)).toBe(false);
+  });
+
   test("a section of one field offers no move", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
@@ -693,7 +718,7 @@ describe("the key bindings", () => {
     for (const [filter, row, keys] of [
       ["button.press", "Press button", "enter, space"],
       ["dialog.cancel", "Cancel", "esc"],
-      ["dialog.previous", "Previous button", "⇧tab, ←"],
+      ["dialog.previous", "Previous button", "⇧tab, ←, ↑"],
     ] as const) {
       for (let typed = 0; typed < 16; typed++) await settings.press("BACKSPACE");
       frame = await settings.type(filter);
@@ -753,6 +778,22 @@ describe("the key bindings", () => {
     expect(activeIds(settings)).toContain("select.open");
     await settings.tab(true);
     expect(inSidebar(settings)).toBe(true);
+  });
+
+  test("up from the table's first row goes to the filter, and down from the editing keys too", async () => {
+    const { app } = await loadedApp();
+    const settings = await openSettings(app);
+    await settings.open("keys");
+    await settings.arrow("up");
+    expect(activeIds(settings)).toContain("field.paste");
+    await settings.tab(true);
+    expect(activeIds(settings)).toContain("select.open");
+    expect(footerOf(settings.setup.captureCharFrame())).toContain("↑↓ Move");
+    await settings.arrow("up");
+    expect(activeIds(settings)).toContain("select.open");
+    await settings.arrow("down");
+    expect(activeIds(settings)).toContain("field.paste");
+    expect(activeIds(settings)).not.toContain("select.open");
   });
 
   test("with nothing matched, the footer offers no move; cleared, down moves from the first row", async () => {

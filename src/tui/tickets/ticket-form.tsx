@@ -46,13 +46,26 @@ const CONFLICT_BUTTONS = [
 
 type LinkField = Pick<Extract<FormField, { kind: "picker" }>, "describe" | "onOpen">;
 
+/** The narrow form's fields as the screen shows them, so `tab` and the arrows go row by row. */
+const NARROW_ORDER: readonly string[] = [
+  "title",
+  "status",
+  "assignee",
+  "milestone",
+  "tags",
+  "dependsOn",
+  "blocks",
+  "description",
+];
+
 function formFields(
   statuses: readonly StatusRecord[],
   milestones: readonly MilestoneRecord[],
   dependsOn: LinkField,
   blocks: LinkField,
+  wide: boolean,
 ): readonly FormField[] {
-  return [
+  const fields: FormField[] = [
     { kind: "text", key: "title", label: "Title" },
     { kind: "textarea", key: "description", label: "Description" },
     {
@@ -75,6 +88,8 @@ function formFields(
     { kind: "picker", key: "dependsOn", label: "Depends on", ...dependsOn },
     { kind: "picker", key: "blocks", label: "Blocks", ...blocks },
   ];
+  if (wide) return fields;
+  return fields.sort((a, b) => NARROW_ORDER.indexOf(a.key) - NARROW_ORDER.indexOf(b.key));
 }
 
 /** What the form's two lists hold that the ticket they were loaded from does not. */
@@ -345,8 +360,8 @@ function TicketForm(props: {
         }, app.actions.showError);
       },
     });
-    return formFields(statuses, milestones, linkField("dependsOn"), linkField("blocks"));
-  }, [statuses, milestones, app, editing, screenId, listsPicked, latestValues, latestLoaded]);
+    return formFields(statuses, milestones, linkField("dependsOn"), linkField("blocks"), wide);
+  }, [statuses, milestones, app, editing, screenId, listsPicked, wide, latestValues, latestLoaded]);
   const [openedValues, setOpenedValues] = useState(values);
   // A reload opens the form again on other values, so it is drawn afresh.
   const [generation, setGeneration] = useState(0);

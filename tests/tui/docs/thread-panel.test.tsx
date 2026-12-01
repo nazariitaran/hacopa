@@ -483,6 +483,42 @@ describe("focus", () => {
     expect(panelFocused()).toBe(true);
   });
 
+  test("right moves from the reader to the panel, left back to the reader and on to the tree", async () => {
+    const { loaded } = await pageWithThread("Walk", BODY, "Focus walk");
+    const docs = await openFirstThread(loaded);
+    const colours = loaded.app.getState().theme.colours;
+    const panelFocused = () => cellOf(docs.setup, "Thread 1/1")?.fg === colours.focus;
+    const arrow = (to: "left" | "right") =>
+      step(docs.setup, () => docs.setup.mockInput.pressArrow(to));
+    await arrow("right");
+    expect(panelFocused()).toBe(true);
+    await arrow("right");
+    expect(panelFocused()).toBe(true);
+    expect(await arrow("left")).toContain("v Select");
+    expect(panelFocused()).toBe(false);
+    const frame = await arrow("left");
+    expect(frame).not.toContain("v Select");
+    expect(panelFocused()).toBe(false);
+    expect(await arrow("right")).toContain("v Select");
+  });
+
+  test("with the panel under the page, down from the page's end goes to it and up back", async () => {
+    const { loaded, pageId, thread } = await pageWithThread("Walk", BODY, "Focus walk");
+    const docs = await mountDocs(mount, loaded, { width: 70, height: 30 });
+    const colours = loaded.app.getState().theme.colours;
+    const panelFocused = () => cellOf(docs.setup, "Thread 1/1")?.fg === colours.focus;
+    const arrow = (to: "up" | "down" | "right") =>
+      step(docs.setup, () => docs.setup.mockInput.pressArrow(to));
+    await step(docs.setup, () => loaded.app.actions.pushDoc(pageId, { threadId: thread.id }));
+    await until(docs.setup, () => docs.setup.captureCharFrame().includes("Thread 1/1"));
+    await arrow("right");
+    expect(panelFocused()).toBe(false);
+    await arrow("down");
+    expect(panelFocused()).toBe(true);
+    await arrow("up");
+    expect(panelFocused()).toBe(false);
+  });
+
   test("tab and shift+tab move between the reader and the panel on a doc screen", async () => {
     const { loaded, pageId, thread } = await pageWithThread("Walk", BODY, "Focus walk");
     const docs = await mountDocs(mount, loaded, { width: 120, height: 28 });

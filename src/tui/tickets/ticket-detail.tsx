@@ -214,18 +214,22 @@ function Detail(props: {
           latest.current.comments.length,
           latest.current.composing,
         ).length > 1,
-      nextPart(step) {
+      nextPart(step, wrap = true) {
         const available = focusableParts(
           latest.current.dependencies.length,
           latest.current.blocked.length,
           latest.current.comments.length,
           latest.current.composing,
         );
-        if (available.length <= 1) return;
+        if (available.length <= 1) return false;
         const at = Math.max(0, available.indexOf(partNow.current));
-        const next = available[(at + step + available.length) % available.length] ?? "description";
-        setEntry(next === "description" ? step : undefined);
+        const to = at + step;
+        if (!wrap && (to < 0 || to >= available.length)) return false;
+        const next = available[(to + available.length) % available.length] ?? "description";
+        // An arrow that comes to the description scrolls it, rather than landing on a stop.
+        setEntry(next === "description" && wrap ? step : undefined);
         setPart(next);
+        return true;
       },
       dependencyToOpen() {
         const {
@@ -396,7 +400,7 @@ function Detail(props: {
                 void handleSubmitComment();
               }}
               onCancel={handleCancelComment}
-              onNextPart={(step) => control.nextPart(step)}
+              onNextPart={(step, wrap) => control.nextPart(step, wrap)}
               focused={composerFocused}
               onFocusRequest={() => {
                 if (latest.current.composing) setPart("composer");

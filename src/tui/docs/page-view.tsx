@@ -300,6 +300,8 @@ export function PageView(
     }
   }, [app, activeNow]);
 
+  const sideBySide = (givenWidth ?? terminalWidth) >= THREAD_PANEL_SIDE_MIN_WIDTH;
+  const layoutNow = useLatest({ sideBySide });
   const control = useMemo<PageThreadsControl>(
     () => ({
       hasThreads: () => (app.getState().project?.pageThreads.get(page.id)?.length ?? 0) > 0,
@@ -359,6 +361,16 @@ export function PageView(
         }
         return false;
       },
+      canSide(step, axis) {
+        if (activeNow() === undefined) return false;
+        if ((axis === "row") !== layoutNow.current.sideBySide) return false;
+        return subFocusNow.current !== (step > 0 ? "panel" : "reader");
+      },
+      side(step, axis) {
+        if (!this.canSide(step, axis)) return false;
+        setSubFocus(step > 0 ? "panel" : "reader");
+        return true;
+      },
     }),
     [
       app,
@@ -372,6 +384,7 @@ export function PageView(
       handleDeleteActive,
       setActiveThreadId,
       setSubFocus,
+      layoutNow,
     ],
   );
   useControl(PAGE_THREADS, container, control);
@@ -381,7 +394,6 @@ export function PageView(
   );
 
   const availableWidth = givenWidth ?? terminalWidth;
-  const sideBySide = availableWidth >= THREAD_PANEL_SIDE_MIN_WIDTH;
   const sideWidth = Math.min(
     SIDE_PANEL_WIDEST,
     Math.max(SIDE_PANEL_NARROWEST, Math.floor(availableWidth * SIDE_PANEL_SHARE)),

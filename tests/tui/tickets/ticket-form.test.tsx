@@ -150,7 +150,7 @@ describe("from 100 columns", () => {
     expect(rowOf(frame, "[ Save ]")).toBe(24 - 3);
   });
 
-  test("a resize across 100 columns keeps what was typed", async () => {
+  test("a resize across 100 columns keeps what was typed, and focus on its field", async () => {
     const loaded = await ticketsProject([]);
     const form = await mountForm(loaded);
     await form.press("n");
@@ -160,10 +160,14 @@ describe("from 100 columns", () => {
     const narrow = await step(form.setup, () => form.setup.resize(80, 24));
     expect(narrow).toContain("Kept title");
     expect(narrow).toContain("Kept body");
+    // The narrow form orders its fields otherwise.
+    await form.type(" and more");
     await form.save();
     await form.closed();
     const [ticket] = await listed(loaded);
-    expect([ticket?.title, ticket?.description]).toEqual(["Kept title", "Kept body"]);
+    expect(ticket?.title).toBe("Kept title");
+    expect(ticket?.description).toContain("Kept body");
+    expect(ticket?.description).toContain(" and more");
   });
 });
 
@@ -630,15 +634,16 @@ function focusedPart(mounted: { setup: Mounted }, height: number): string {
 }
 
 describe("a form on a short screen", () => {
+  // Row by row, as the narrow form shows them.
   const WALK = [
     "Title: Check B",
-    "Description: Line one",
     "Status: Done",
-    "Milestone: Gamma",
     "Assignee: ana",
+    "Milestone: Gamma",
     "Tags: ui",
     "Depends on: #1 Blocker",
     "Blocks: None",
+    "Description: Line one",
     "[ Save ]",
     "[ Cancel ]",
   ];

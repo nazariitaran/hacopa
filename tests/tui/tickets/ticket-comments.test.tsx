@@ -180,6 +180,25 @@ describe("focus in the detail", () => {
     expect(selected("#1 Base")).toBe(false);
   });
 
+  test("down goes on from a part at its end to the next and up back, neither wrapping", async () => {
+    const { arrow, selected } = await twoComments();
+    await arrow("down");
+    expect(selected("#1 Base")).toBe(true);
+    await arrow("down");
+    expect(selected("Ben")).toBe(true);
+    await arrow("down");
+    expect(selected("Ben")).toBe(true);
+    await arrow("up");
+    expect(selected("Ada")).toBe(true);
+    await arrow("up");
+    expect(selected("#1 Base")).toBe(true);
+    await arrow("up");
+    expect(selected("#1 Base")).toBe(false);
+    await arrow("up");
+    expect(selected("#1 Base")).toBe(false);
+    expect(selected("Ada")).toBe(false);
+  });
+
   test("up and down, and k and j, move between the comments", async () => {
     const { pressTab, arrow, press, selected } = await twoComments();
     await pressTab();
@@ -500,6 +519,16 @@ describe("the composer at 80 columns", () => {
     expect(setup.captureCharFrame()).toContain("draft");
     await step(setup, () => setup.mockInput.pressTab());
     expect(await arrow("down")).toContain("desc line 06");
+  });
+
+  test("up on the composer's first line goes to the part above, keeping the draft", async () => {
+    const { setup, arrow } = await compactComposer();
+    await step(setup, () => setup.mockInput.typeText("draft"));
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    await arrow("up");
+    expect(setup.renderer.currentFocusedEditor).toBeNull();
+    expect(await arrow("down")).toContain("desc line 02");
+    expect(setup.captureCharFrame()).toContain("draft");
   });
 
   test("esc on the description closes the composer and stays on the detail", async () => {

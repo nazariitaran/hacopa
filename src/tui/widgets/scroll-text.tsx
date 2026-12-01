@@ -16,11 +16,14 @@ export interface ScrollTextProps extends FocusProps {
   readonly title?: string;
 }
 
-function scroll(box: ScrollBoxRenderable, to: RowMove): void {
+/** False when the text was already scrolled as far as the move goes. */
+function scroll(box: ScrollBoxRenderable, to: RowMove): boolean {
+  const was = box.scrollTop;
   if (to === "first") box.scrollTo(0);
   else if (to === "last") box.scrollTo(box.scrollHeight);
   else if (to === "up" || to === "down") box.scrollBy(to === "up" ? -1 : 1);
   else box.scrollBy(to === "page-up" ? -1 : 1, "viewport");
+  return box.scrollTop !== was;
 }
 
 /**
@@ -37,11 +40,9 @@ export function ScrollText(props: ScrollTextProps) {
 
   const control = useMemo<RowsControl>(
     () => ({
-      move(to) {
-        if (body.current !== null) scroll(body.current, to);
-      },
-      open() {},
-      close() {},
+      move: (to) => body.current !== null && scroll(body.current, to),
+      open: () => false,
+      close: () => false,
     }),
     [],
   );

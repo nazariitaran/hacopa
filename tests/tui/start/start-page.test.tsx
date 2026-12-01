@@ -21,7 +21,7 @@ import {
   repoWithWorktree,
   workFolder,
 } from "../../workspace.ts";
-import { mountApp } from "../commands/harness.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { screenKinds } from "../state/helpers.ts";
@@ -271,6 +271,32 @@ describe("the start page", () => {
     await step(setup, () => setup.mockInput.pressKey(" "));
     await untilOpen();
     expect(resolveProject({ cwd, env: { HACOPA_HOME: home } }).id).toBe(alpha.id);
+  });
+
+  test("the arrows walk the create form, the list and the Link button, past the list's ends", async () => {
+    const home = freshHome();
+    await registered(home, "alpha");
+    const { setup, pressEscape } = await start(workFolder("repo"), home);
+    const arrow = (to: "up" | "down") => step(setup, () => setup.mockInput.pressArrow(to));
+    // The name field keeps the arrows at its ends, as a text field does.
+    await arrow("up");
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+    await arrow("down");
+    expect(focusedButton(setup)).toBe("[ Create ]");
+    // A single button has no other to move to.
+    expect(footerOf(setup.captureCharFrame())).not.toMatch(/[←→]/);
+    await arrow("down");
+    expect(focusedButton(setup)).not.toBe("[ Create ]");
+    await arrow("down");
+    expect(focusedButton(setup)).toBe("[ Link ]");
+    await arrow("down");
+    expect(focusedButton(setup)).toBe("[ Link ]");
+    await arrow("up");
+    await arrow("up");
+    expect(focusedButton(setup)).toBe("[ Create ]");
+    await pressEscape();
+    await arrow("down");
+    expect(focusedButton(setup)).toBe("[ Link ]");
   });
 
   test("in a field, q types and ctrl+c does not quit; after escape, q quits and nothing was created", async () => {

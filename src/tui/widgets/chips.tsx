@@ -72,10 +72,12 @@ export function Chips(props: ChipsProps) {
           all.findIndex((chip) => chip.key === key),
         );
         const next = all[nextIndex(from, to, all.length, all.length)];
-        if (next !== undefined && next.key !== key) onCursorChange(next.key);
+        if (next === undefined || next.key === key) return false;
+        onCursorChange(next.key);
+        return true;
       },
-      open() {},
-      close() {},
+      open: () => false,
+      close: () => false,
     }),
     [latest],
   );
