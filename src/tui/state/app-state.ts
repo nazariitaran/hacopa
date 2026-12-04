@@ -121,7 +121,7 @@ import {
   revealing,
   shownRow,
 } from "./docs.ts";
-import { INBOX_PAGE_START, type InboxPageState } from "./inbox.ts";
+import { INBOX_PAGE_START, type InboxPageState, type InboxSort } from "./inbox.ts";
 import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
 import { brokenLinks } from "./page-links.ts";
 import {
@@ -363,6 +363,10 @@ export interface AppActions {
   showPage(kind: PlainScreenKind): void;
   /** Shows the Inbox's threads of the status given; the selection stays. */
   filterInbox(filter: InboxPageState["filter"]): void;
+  /** Keeps the Inbox's rows that hold every word of `query`; the selection stays. */
+  queryInbox(query: string): void;
+  /** `null` is the latest change first. */
+  sortInbox(sort: InboxSort | null): void;
   /** Selects the thread on the Inbox's row `index`. */
   selectInboxThread(id: number, index: number): void;
   showNotice(text: string, kind?: NoticeKind): void;
@@ -2094,6 +2098,12 @@ export function createAppStore(options: {
     },
     filterInbox(filter) {
       if (state.inboxPage.filter !== filter) set({ inboxPage: { ...state.inboxPage, filter } });
+    },
+    queryInbox(query) {
+      if (state.inboxPage.query !== query) set({ inboxPage: { ...state.inboxPage, query } });
+    },
+    sortInbox(sort) {
+      set({ inboxPage: { ...state.inboxPage, sort } });
     },
     selectInboxThread(id, index) {
       const page = state.inboxPage;

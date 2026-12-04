@@ -184,6 +184,98 @@ describe("the Inbox page", () => {
     expect(lineWith(wide.frame, "Rename this flag before release")).toContain(pageName);
   });
 
+  test("/ filters the rows by page, comment, quote and author, with a count; escape leaves the field, then clears it", async () => {
+    const { press, pressEscape, setup, loaded } = await threeThreads();
+    const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+    expect(lineWith(setup.captureCharFrame(), "Filter")).toContain("2 threads");
+    await press("/");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    const two = await type("two");
+    expect(loaded.app.getState().inboxPage.query).toBe("two");
+    expect(lineWith(two, "Filter")).toContain("1 of 2 threads");
+    lineWith(two, "Two");
+    expect(two).not.toContain("A reply");
+
+    await press("BACKSPACE");
+    await press("BACKSPACE");
+    await press("BACKSPACE");
+    // The author of a reply, and words of the quote.
+    expect(lineWith(await type("ben"), "Filter")).toContain("1 of 2 threads");
+    await press("BACKSPACE");
+    await press("BACKSPACE");
+    await press("BACKSPACE");
+    const quoted = await type("gone soon");
+    lineWith(quoted, "Two");
+    expect(quoted).not.toContain("A reply");
+    const none = await type("x");
+    expect(none).toContain("No thread matches the filter");
+
+    await pressEscape();
+    expect(loaded.app.getState().inboxPage.query).toBe("gone soonx");
+    // The table has focus again: a letter is a command, not text.
+    await press("o");
+    expect(loaded.app.getState().inboxPage.query).toBe("gone soonx");
+    expect(loaded.app.getState().inboxPage.sort?.column).toBe("page");
+    const cleared = await pressEscape();
+    expect(loaded.app.getState().inboxPage.query).toBe("");
+    lineWith(cleared, "A reply");
+    lineWith(cleared, "Two");
+  });
+
+  test("up and down in the filter field move the table's cursor", async () => {
+    const { press, setup, loaded } = await threeThreads();
+    const first = cursorRow(setup.captureCharFrame());
+    await press("/");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    expect(cursorRow(await press("ARROW_DOWN"))).toBe(first + 1);
+    expect(cursorRow(await press("ARROW_DOWN"))).toBe(first + 1);
+    expect(cursorRow(await press("ARROW_UP"))).toBe(first);
+    expect(loaded.app.getState().inboxPage.query).toBe("");
+  });
+
+  test("o steps the sort through the columns shown and back to the latest first; O and a header click turn it round", async () => {
+    const { press, click, loaded } = await threeThreads();
+    const sort = () => loaded.app.getState().inboxPage.sort;
+    const order = (frame: string) => [rowOf(frame, "A reply"), rowOf(frame, "Two")];
+    const byPage = await press("o");
+    expect(sort()).toEqual({ column: "page", direction: "ascending" });
+    expect(lineWith(byPage, "Comment")).toMatch(/Page +↑/);
+    const [alpha, beta] = order(byPage);
+    expect(alpha).toBeLessThan(beta ?? -1);
+    const reversed = await press("O");
+    expect(sort()).toEqual({ column: "page", direction: "descending" });
+    const [alphaAfter, betaAfter] = order(reversed);
+    expect(alphaAfter).toBeGreaterThan(betaAfter ?? -1);
+
+    for (const column of ["comment", "quote", "author", "replies", "updated"] as const) {
+      await press("o");
+      expect(sort()?.column).toBe(column);
+    }
+    const latest = await press("o");
+    expect(sort()).toBeNull();
+    expect(lineWith(latest, "Comment")).not.toMatch(/[↑↓]/);
+
+    const byReplies = await click("Replies", rowOf(latest, "Comment"));
+    expect(sort()).toEqual({ column: "replies", direction: "descending" });
+    const [most, fewest] = order(byReplies);
+    expect(most).toBeLessThan(fewest ?? -1);
+    await click("Replies", rowOf(byReplies, "Comment"));
+    expect(sort()).toEqual({ column: "replies", direction: "ascending" });
+  });
+
+  test("on All the sort steps through Status too, open threads first", async () => {
+    const { press, setup, loaded } = await threeThreads();
+    await press("3");
+    for (let turn = 0; turn < 6; turn++) await press("o");
+    expect(loaded.app.getState().inboxPage.sort).toEqual({
+      column: "status",
+      direction: "ascending",
+    });
+    const frame = setup.captureCharFrame();
+    expect(rowOf(frame, "Three")).toBeGreaterThan(rowOf(frame, "Two"));
+    expect(rowOf(frame, "Three")).toBeGreaterThan(rowOf(frame, "A reply"));
+  });
+
   test("an empty inbox says so for each filter", async () => {
     const loaded = await docsProject({ pages: [{ name: "Quiet", body: "Nothing here." }] });
     const { frame, press } = await mountInbox(loaded, { width: 100, height: 20 });

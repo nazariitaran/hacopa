@@ -52,7 +52,7 @@ describe("the app state", () => {
       ticketsPage: { view: "board", selected: null },
       ticketTable: { sort: null, filter: "" },
       docsPage: { selected: null, closed: new Set() },
-      inboxPage: { filter: "open", selected: null, index: 0 },
+      inboxPage: { filter: "open", query: "", sort: null, selected: null, index: 0 },
       milestonesPage: { selected: null, index: 0, ticket: null, ticketIndex: 0 },
       plansPage: { selected: null, index: 0 },
       refreshChanges: EMPTY_REFRESH_CHANGES,
@@ -262,10 +262,22 @@ describe("loading another project", () => {
     app.actions.filterInbox("all");
     app.actions.selectInboxThread(7, 3);
     await app.actions.refresh();
-    expect(app.getState().inboxPage).toEqual({ filter: "all", selected: 7, index: 3 });
+    expect(app.getState().inboxPage).toEqual({
+      filter: "all",
+      query: "",
+      sort: null,
+      selected: 7,
+      index: 3,
+    });
     const other = await loadedApp();
     expect(await app.actions.load(other.handle)).toBe(true);
-    expect(app.getState().inboxPage).toEqual({ filter: "open", selected: null, index: 0 });
+    expect(app.getState().inboxPage).toEqual({
+      filter: "open",
+      query: "",
+      sort: null,
+      selected: null,
+      index: 0,
+    });
   });
 
   test("whose database is newer shows its message and leaves the open project writable", async () => {

@@ -227,7 +227,7 @@ the keys; this file holds the mechanics behind them.
   `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`, a plan's screen a `planId` and
   what it shows, `planView`), the notice line, `readOnly`, the look, the
   Tickets page's view and selection, the table's and the backlog's sorts, the filter every Tickets view applies, the
-  Docs page's selection and closed folders, the Inbox's filter and selection, the Milestones page's selection with the
+  Docs page's selection and closed folders, the Inbox's filters, sort and selection, the Milestones page's selection with the
   milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
