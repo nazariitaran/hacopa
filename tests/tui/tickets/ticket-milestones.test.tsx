@@ -191,6 +191,41 @@ describe("the form", () => {
     await form.save();
     expect((await shown(loaded, id)).milestone).toBe("Milestone 2");
   });
+
+  test("at 80x24 with thirty milestones, the open list fills the rows below and scrolls", async () => {
+    const thirty = Array.from({ length: 30 }, (_, i) => `Milestone ${i + 1}`);
+    const loaded = await ticketsProject(
+      [{ title: "Ticket 1", status: "Done", milestone: "Milestone 30" }],
+      [],
+      thirty,
+    );
+    const id = loaded.ids[0] ?? -1;
+    const form = await milestoneField(loaded, id, { width: 80, height: 24 });
+    await act(async () => form.setup.mockInput.pressEnter());
+    await act(async () => form.setup.renderOnce());
+    let frame = await step(form.setup);
+    const field = lines(frame).findIndex(
+      (line) => line.includes("Milestone 30") && line.includes("▾"),
+    );
+    const last = cursorRow(frame);
+    expect(atCursor(frame)).toMatch(/^Milestone 30( |$)/);
+    expect(last).toBeGreaterThan(field + 6);
+    const names = ["None", ...thirty];
+    for (let up = 1; up <= 30; up++) {
+      frame = await form.arrow("up");
+      const row = cursorRow(frame);
+      expect({ up, line: atCursor(frame) }).toEqual({
+        up,
+        line: expect.stringMatching(new RegExp(`^${names[30 - up]}( |$)`)),
+      });
+      expect(row).toBeGreaterThan(field);
+      expect(row).toBeLessThanOrEqual(last);
+    }
+    await form.arrow("down");
+    await form.enter();
+    await form.save();
+    expect((await shown(loaded, id)).milestone).toBe("Milestone 1");
+  });
 });
 
 describe("the detail", () => {
