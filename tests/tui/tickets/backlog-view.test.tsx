@@ -407,6 +407,21 @@ describe("the backlog's sort", () => {
     expect(app.getState().ticketTable.sort).toBeNull();
   });
 
+  test("at 60 columns the text columns give up cells and Updated keeps its date", async () => {
+    const tickets: NewTicket[] = [
+      {
+        title: "A long title for a narrow screen",
+        status: "Backlog",
+        tags: ["tui", "perf"],
+        assignee: "ada",
+      },
+    ];
+    const { setup } = await backlogPage(tickets, { width: 60 });
+    const frame = setup.captureCharFrame();
+    expect(header(frame)).toMatch(/Updated\s*$/);
+    expect(unmark(lineWith(frame, "A long"))).toMatch(/\d{4}-\d{2}-\d{2}$/);
+  });
+
   test("a click on Updated puts the latest change first", async () => {
     const loaded = await backlogPage(MIXED);
     const { app, ids, click } = loaded;

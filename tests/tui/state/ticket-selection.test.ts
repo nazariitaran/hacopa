@@ -85,6 +85,19 @@ describe("viewOrder", () => {
     expect(ids(viewOrder("backlog", shown(TICKETS), tableSorted))).toEqual([5, 7, 4]);
   });
 
+  test("the backlog's filtered rows under its sort, the same after the unfiltered rows in between", () => {
+    const sort = { column: "id", direction: "descending" } as const;
+    const filtered = { ...TICKET_TABLE_START, backlogSort: sort, filter: "ticket" };
+    const narrowed = { ...filtered, filter: "4" };
+    expect(ids(viewOrder("backlog", shown(TICKETS), filtered))).toEqual([7, 5, 4]);
+    const first = viewOrder("backlog", shown(TICKETS), narrowed);
+    expect(ids(first)).toEqual([4]);
+    expect(ids(viewOrder("backlog", shown(TICKETS), { ...narrowed, filter: "" }))).toEqual([
+      7, 5, 4,
+    ]);
+    expect(viewOrder("backlog", shown(TICKETS), narrowed)).toBe(first);
+  });
+
   test("the table under its sort and filter", () => {
     const table = {
       sort: { column: "id", direction: "descending" },
@@ -140,6 +153,15 @@ describe("selectionAfterChange", () => {
       filter: "",
     } as const;
     expect(selectionAfterChange("table", table, before, without(TICKETS, 4), 4)).toBe(3);
+  });
+
+  test("on a sorted backlog, next is the next row under the backlog's sort", () => {
+    const table = {
+      ...TICKET_TABLE_START,
+      backlogSort: { column: "id", direction: "descending" },
+    } as const;
+    // Under the sort 4 is the last row, so 5 before it takes it; rank order would give 7.
+    expect(selectionAfterChange("backlog", table, before, without(TICKETS, 4), 4)).toBe(5);
   });
 
   test("a deleted ticket the view did not list hands on in rank order", () => {

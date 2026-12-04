@@ -292,31 +292,37 @@ export function tableRows(data: TableData, table: TicketTableState): readonly Ti
   return filtered.rows;
 }
 
-interface Backlog {
+interface SortedBacklog {
   readonly sort: TicketTableSort | null;
-  readonly filter: string;
   readonly rows: readonly TicketRecord[];
 }
 
-const backlogs = new WeakMap<readonly TicketRecord[], Backlog>();
+const sortedBacklogs = new WeakMap<readonly TicketRecord[], SortedBacklog>();
+const filteredBacklogs = new WeakMap<readonly TicketRecord[], Filtered>();
 
-/** The Backlog tickets the filter matches, in the backlog's sort order. */
+/** The Backlog tickets the filter matches, in the backlog's sort order; cached as `tableRows()` is. */
 export function backlogRows(
   tickets: readonly TicketRecord[],
   table: TicketTableState,
 ): readonly TicketRecord[] {
-  const kept = backlogs.get(tickets);
-  if (
-    kept !== undefined &&
-    sameSort(kept.sort, table.backlogSort) &&
-    kept.filter === table.filter
-  ) {
-    return kept.rows;
+  let sorted = sortedBacklogs.get(tickets);
+  if (sorted === undefined || !sameSort(sorted.sort, table.backlogSort)) {
+    const rows = sortTickets(viewTickets("backlog", tickets), [], table.backlogSort);
+    sorted = { sort: table.backlogSort, rows };
+    sortedBacklogs.set(tickets, sorted);
   }
-  const matching = filterTickets(viewTickets("backlog", tickets), tickets, table.filter);
-  const rows = sortTickets(matching, [], table.backlogSort);
-  backlogs.set(tickets, { sort: table.backlogSort, filter: table.filter, rows });
-  return rows;
+  if (queryTerms(table.filter).length === 0) return sorted.rows;
+  let filtered = filteredBacklogs.get(tickets);
+  if (
+    filtered === undefined ||
+    filtered.sorted !== sorted.rows ||
+    filtered.filter !== table.filter
+  ) {
+    const rows = filterTickets(sorted.rows, tickets, table.filter);
+    filtered = { sorted: sorted.rows, filter: table.filter, rows };
+    filteredBacklogs.set(tickets, filtered);
+  }
+  return filtered.rows;
 }
 
 /**

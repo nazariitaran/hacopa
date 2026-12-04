@@ -8,17 +8,18 @@ import { placeInList } from "../state/ticket-moves.ts";
 import { viewOrder } from "../state/ticket-selection.ts";
 import {
   BACKLOG_COLUMNS,
+  backlogRows,
   filterTickets,
   isBacklogColumn,
   nextSort,
   reverseSort,
   shortLocalDate,
   sortByColumn,
-  sortTickets,
   TICKET_TABLE_START,
 } from "../state/ticket-table.ts";
 import { cursorTicket, viewTickets } from "../state/tickets.ts";
 import { useControl } from "../widgets/controls.ts";
+import { lineWidth } from "../widgets/cut.ts";
 import { type Column, Table } from "../widgets/table.tsx";
 import { BACKLOG_LAYER, BACKLOG_VIEWS, type BacklogControl } from "./backlog-commands.ts";
 import { useShownTicket } from "./shown.ts";
@@ -46,6 +47,11 @@ function cursorNow(app: AppStore): { backlog: readonly TicketRecord[]; id: numbe
   return { backlog, id: cursorTicket(rows, tickets, ticketsPage.selected) };
 }
 
+/** A column's least width: its header with the sort mark beside it, which takes 2 cells. */
+function headerWidth(title: string): number {
+  return lineWidth(title) + 2;
+}
+
 function isSorted(app: AppStore): boolean {
   return app.getState().ticketTable.backlogSort !== null;
 }
@@ -56,13 +62,32 @@ function columnsFor(widestId: number): readonly Column<TicketRecord>[] {
       id: "id",
       title: "#",
       value: (ticket) => String(ticket.id),
-      // The header keeps room for the sort mark beside it.
-      width: Math.max(3, String(widestId).length),
+      width: Math.max(headerWidth("#"), String(widestId).length),
       align: "right",
     },
-    { id: "title", title: "Title", value: (ticket) => ticket.title, minWidth: 12 },
-    { id: "tags", title: "Tags", value: (ticket) => ticket.tags.join(", "), width: 18 },
-    { id: "assignee", title: "Assignee", value: (ticket) => ticket.assignee ?? "", width: 12 },
+    // Each column of stored text gives up cells down to its header and sort mark before Updated is
+    // clipped.
+    {
+      id: "title",
+      title: "Title",
+      value: (ticket) => ticket.title,
+      minWidth: 12,
+      shrinkTo: headerWidth("Title"),
+    },
+    {
+      id: "tags",
+      title: "Tags",
+      value: (ticket) => ticket.tags.join(", "),
+      width: 18,
+      shrinkTo: headerWidth("Tags"),
+    },
+    {
+      id: "assignee",
+      title: "Assignee",
+      value: (ticket) => ticket.assignee ?? "",
+      width: 12,
+      shrinkTo: headerWidth("Assignee"),
+    },
     {
       id: "updated",
       title: "Updated",
@@ -81,11 +106,16 @@ function columnsFor(widestId: number): readonly Column<TicketRecord>[] {
 export function BacklogView(props: TicketViewProps) {
   const { tickets, selected, onSelect, active } = props;
   const app = useAppStore();
-  const sort = useAppState()?.ticketTable.backlogSort ?? TICKET_TABLE_START.backlogSort;
+  const state = useAppState();
+  const table = state?.ticketTable ?? TICKET_TABLE_START;
+  const sort = table.backlogSort;
   const box = useRef<BoxRenderable | null>(null);
   const tableBox = useRef<BoxRenderable | null>(null);
-  const list = useMemo(() => sortTickets(backlogOf(tickets), [], sort), [tickets, sort]);
-  const cursor = cursorTicket(list, tickets, selected);
+  // Every ticket in rank order, so the cursor is the one the keys act on when the filter hides the
+  // selection.
+  const all = state?.project?.tickets ?? tickets;
+  const list = backlogRows(all, table);
+  const cursor = cursorTicket(list, all, selected);
   useShownTicket(() => (app === undefined ? cursor : cursorNow(app).id) ?? null);
 
   const sortControl = useMemo(
