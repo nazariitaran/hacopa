@@ -24,7 +24,7 @@ import {
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-const ROW = /^[ ✦]+(\d+) (Ticket \d+)/;
+const ROW = /^[ •]+(\d+) (Ticket \d+)/;
 
 /** The ids of the table's rows, top to bottom. */
 function rowIds(frame: string): number[] {

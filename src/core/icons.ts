@@ -68,7 +68,7 @@ const NERD_FONT: { readonly [K in IconName]: readonly [glyph: string, char: stri
   milestone: ["nf-cod-milestone", ""],
   blocked: ["nf-cod-circle_slash", ""],
   ready: ["nf-cod-play", ""],
-  changed: ["nf-cod-star_full", ""],
+  changed: ["nf-cod-circle_small_filled", ""],
 };
 
 function nerdFont(part: 0 | 1): Icons {
@@ -107,7 +107,7 @@ export const ICONS: { readonly [K in IconSet]: Icons } = {
     milestone: "⚑",
     blocked: "⊘",
     ready: "▷",
-    changed: "✦",
+    changed: "•",
   },
   "nerd-font": nerdFont(1),
 };
