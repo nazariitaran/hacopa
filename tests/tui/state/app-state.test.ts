@@ -257,15 +257,17 @@ describe("loading another project", () => {
     expect(ticketRows(other.fixture.databasePath)).toBe(4);
   });
 
-  test("starts the Inbox's filter and selection afresh, and a refresh keeps them", async () => {
+  test("starts the Inbox's filters, sort and selection afresh, and a refresh keeps them", async () => {
     const { app } = await loadedApp();
     app.actions.filterInbox("all");
+    app.actions.queryInbox("ada");
+    app.actions.sortInbox({ column: "author", direction: "ascending" });
     app.actions.selectInboxThread(7, 3);
     await app.actions.refresh();
     expect(app.getState().inboxPage).toEqual({
       filter: "all",
-      query: "",
-      sort: null,
+      query: "ada",
+      sort: { column: "author", direction: "ascending" },
       selected: 7,
       index: 3,
     });

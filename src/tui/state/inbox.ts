@@ -132,6 +132,11 @@ export type InboxPages = readonly { readonly id: number; readonly name: string }
 
 type SortKey = string | number | null;
 
+/** The quoted text without the quote marks `threadQuote()` draws around it. */
+function quoteOf(thread: PageThread): string {
+  return threadQuote(thread.anchors).slice(1, -1);
+}
+
 function latestOf(thread: PageThread) {
   return thread.comments.at(-1);
 }
@@ -143,7 +148,7 @@ function sortKey(thread: PageThread, column: InboxColumn, names: ReadonlyMap<num
     case "comment":
       return foldName((latestOf(thread)?.body ?? "").trim());
     case "quote":
-      return foldName(threadQuote(thread.anchors));
+      return foldName(quoteOf(thread));
     case "author": {
       const author = latestOf(thread)?.author ?? null;
       return author === null ? null : foldName(author);
@@ -197,7 +202,7 @@ function matchThreads(
     const text = foldName(
       [
         names.get(thread.pageId) ?? "",
-        threadQuote(thread.anchors),
+        quoteOf(thread),
         ...thread.comments.flatMap((comment) => [comment.author ?? "", comment.body]),
       ].join("\n"),
     );

@@ -263,6 +263,47 @@ describe("the Inbox page", () => {
     expect(sort()).toEqual({ column: "replies", direction: "ascending" });
   });
 
+  test("a filter that hides the selected thread puts the cursor on the first row; enter goes back to the table", async () => {
+    const { press, setup, loaded } = await threeThreads();
+    const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+    await press("3");
+    // By comment, Z to A: Two, Three, A reply.
+    await press("o");
+    await press("o");
+    await press("O");
+    const last = await press("END");
+    expect(cursorLine(last)).toContain("A reply");
+    await press("/");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    const matching = await type("beta");
+    expect(cursorRow(matching)).toBe(rowOf(matching, "Comment") + 1);
+    expect(cursorLine(matching)).toContain("Two");
+    expect(matching).toContain("Three");
+    await press("RETURN");
+    await until(setup, () => setup.renderer.currentFocusedEditor === null);
+    await press("o");
+    expect(loaded.app.getState().inboxPage.sort?.column).toBe("quote");
+    expect(loaded.app.getState().inboxPage.query).toBe("beta");
+  });
+
+  test("at 80 columns the sort skips the Quote it does not show", async () => {
+    const { loaded } = await threeThreads();
+    const narrow = await mountInbox(loaded, { width: 80, height: 24 });
+    expect(lineWith(narrow.frame, "Comment")).not.toContain("Quote");
+    for (const column of ["page", "comment", "author"] as const) {
+      await narrow.press("o");
+      expect(loaded.app.getState().inboxPage.sort?.column).toBe(column);
+    }
+  });
+
+  test("a sort by Status keeps its column on the Open tab", async () => {
+    const { press, loaded } = await threeThreads();
+    await press("3");
+    for (let turn = 0; turn < 6; turn++) await press("o");
+    expect(loaded.app.getState().inboxPage.sort?.column).toBe("status");
+    expect(lineWith(await press("1"), "Comment")).toMatch(/Status +↑/);
+  });
+
   test("on All the sort steps through Status too, open threads first", async () => {
     const { press, setup, loaded } = await threeThreads();
     await press("3");

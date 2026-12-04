@@ -363,7 +363,10 @@ export interface AppActions {
   showPage(kind: PlainScreenKind): void;
   /** Shows the Inbox's threads of the status given; the selection stays. */
   filterInbox(filter: InboxPageState["filter"]): void;
-  /** Keeps the Inbox's rows that hold every word of `query`; the selection stays. */
+  /**
+   * Keeps the Inbox's rows that hold every word of `query`. The selection stays; while the filter
+   * hides it, the cursor is on the first row.
+   */
   queryInbox(query: string): void;
   /** `null` is the latest change first. */
   sortInbox(sort: InboxSort | null): void;
@@ -2100,7 +2103,9 @@ export function createAppStore(options: {
       if (state.inboxPage.filter !== filter) set({ inboxPage: { ...state.inboxPage, filter } });
     },
     queryInbox(query) {
-      if (state.inboxPage.query !== query) set({ inboxPage: { ...state.inboxPage, query } });
+      if (state.inboxPage.query !== query) {
+        set({ inboxPage: { ...state.inboxPage, query, index: 0 } });
+      }
     },
     sortInbox(sort) {
       set({ inboxPage: { ...state.inboxPage, sort } });

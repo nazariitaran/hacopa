@@ -69,7 +69,7 @@ function shownColumns(app: AppStore, paneWidth: number): readonly InboxColumn[] 
   return [
     "page",
     "comment",
-    ...(paneWidth >= QUOTE_MIN_WIDTH ? (["quote"] as const) : []),
+    ...(paneWidth >= QUOTE_MIN_WIDTH || sort?.column === "quote" ? (["quote"] as const) : []),
     "author",
     "replies",
     ...(filter === "all" || sort?.column === "status" ? (["status"] as const) : []),
@@ -198,7 +198,7 @@ export function InboxPage() {
   useCommandLayer(INBOX_TABLE_LAYER, { target: tableBox, within: true, active });
   useCommandLayer(INBOX_FILTER_LAYER, { target: filterBox, within: true, active });
 
-  const showQuote = paneWidth >= QUOTE_MIN_WIDTH;
+  const showQuote = paneWidth >= QUOTE_MIN_WIDTH || sort?.column === "quote";
   const showStatus = filter === "all" || sort?.column === "status";
   const pageCap = paneWidth >= 140 ? 36 : paneWidth >= 100 ? 28 : 16;
   const authorCap = paneWidth >= 100 ? 16 : 12;

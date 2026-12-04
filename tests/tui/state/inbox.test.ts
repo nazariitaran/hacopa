@@ -73,6 +73,27 @@ describe("the Inbox's shown rows", () => {
     expect(shown("", { column: "author", direction: "descending" })).toEqual([2, 1, 3]);
   });
 
+  test("sort by the quoted text without its quote marks, so a shorter quote comes first", () => {
+    const anchor = (quote: string) => ({
+      segmentKey: "p0",
+      start: 0,
+      end: quote.length,
+      quote,
+      prefix: "",
+      suffix: "",
+      detached: false,
+    });
+    const quoted: readonly PageThread[] = [
+      { ...thread(1, "2026-01-02T00:00:00.000Z"), anchors: [anchor("fix bug")] },
+      { ...thread(2, "2026-01-01T00:00:00.000Z"), anchors: [anchor("Fix")] },
+    ];
+    const sort = { column: "quote", direction: "ascending" } as const;
+    const ids = (query: string) =>
+      inboxShown(quoted, pages, { filter: "open", query, sort }).map((each) => each.id);
+    expect(ids("")).toEqual([2, 1]);
+    expect(ids('"')).toEqual([]);
+  });
+
   test("keep the threads holding every word in the page's name, a comment or an author", () => {
     expect(shown("ZETA", null)).toEqual([3, 1]);
     expect(shown("ben", null)).toEqual([2]);
@@ -100,6 +121,10 @@ describe("the Inbox's shown rows", () => {
       "descending",
     );
     expect(reverseInboxSort(null)).toBeNull();
+    expect(reverseInboxSort({ column: "updated", direction: "descending" })).toEqual({
+      column: "updated",
+      direction: "ascending",
+    });
     expect(inboxCount(1, 3)).toBe("1 of 3 threads");
     expect(inboxCount(1, 1)).toBe("1 thread");
   });
