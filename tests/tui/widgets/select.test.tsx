@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
 import { act, useRef, useState } from "react";
-import { SELECT_ROWS, Select, type SelectOption } from "../../../src/tui/widgets/select.tsx";
+import { Select, type SelectOption } from "../../../src/tui/widgets/select.tsx";
 import { Line } from "../../../src/tui/widgets/text.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { CURSOR, columnOf, inKit, lines, lineWith, rowOf } from "./helpers.tsx";
@@ -221,22 +221,24 @@ describe("a select", () => {
     expect(seen.values).toEqual(["dark"]);
   });
 
-  test("the open list scrolls past its rows", async () => {
-    const many = Array.from({ length: SELECT_ROWS + 3 }, (_, i) => ({
+  test("the open list takes every row below it and scrolls past them", async () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({
       value: `option ${i + 1}`,
       label: `Option ${i + 1}`,
     }));
     const { setup, seen } = await mountSelect(true, many);
     let frame = await step(setup, () => setup.mockInput.pressEnter());
-    expect(frame).toContain(`Option ${SELECT_ROWS}`);
-    expect(frame).not.toContain(`Option ${SELECT_ROWS + 1}`);
-    for (let i = 0; i < SELECT_ROWS + 1; i++) {
+    expect(unbarred(frame).slice(1, 12)).toEqual(
+      Array.from({ length: 11 }, (_, i) => `${i === 0 ? CURSOR : " "} Option ${i + 1}`),
+    );
+    expect(frame).not.toContain("Option 12");
+    for (let i = 0; i < 12; i++) {
       frame = await step(setup, () => setup.mockInput.pressArrow("down"));
     }
-    expect(lineWith(frame, `Option ${SELECT_ROWS + 2}`)).toStartWith(`${CURSOR}`);
+    expect(lineWith(frame, "Option 13")).toStartWith(`${CURSOR}`);
     expect(frame).not.toContain("Option 1 ");
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(seen.values).toEqual([`option ${SELECT_ROWS + 2}`]);
+    expect(seen.values).toEqual(["option 13"]);
   });
 });
 
@@ -356,7 +358,7 @@ describe("a select opened low on a short screen", () => {
   test("with more room above, the list opens above the select and shows the chosen row", async () => {
     const { frame } = await openLow(7, 10, 12);
     expect(unbarred(frame).slice(0, 9)).toEqual([
-      "field 1",
+      "  Option 5",
       "  Option 6",
       "  Option 7",
       "  Option 8",
@@ -374,12 +376,16 @@ describe("a select opened low on a short screen", () => {
     for (let k = 1; k <= 10; k++) {
       shown = await step(setup, () => setup.mockInput.pressArrow("up"));
       const list = listOf(shown);
-      expect({ k, ...list }).toEqual({ k, rows: [1, 2, 3, 4, 5, 6], cursor: `Option ${11 - k}` });
+      expect({ k, ...list }).toEqual({
+        k,
+        rows: [0, 1, 2, 3, 4, 5, 6],
+        cursor: `Option ${11 - k}`,
+      });
     }
     for (let k = 1; k <= 10; k++) {
       shown = await step(setup, () => setup.mockInput.pressArrow("down"));
       const list = listOf(shown);
-      expect({ k, ...list }).toEqual({ k, rows: [1, 2, 3, 4, 5, 6], cursor: `Option ${1 + k}` });
+      expect({ k, ...list }).toEqual({ k, rows: [0, 1, 2, 3, 4, 5, 6], cursor: `Option ${1 + k}` });
     }
   });
 
@@ -401,9 +407,9 @@ describe("a select opened low on a short screen", () => {
 
   test("a resize while it is open places it again, the cursor's row in view", async () => {
     const { setup, frame } = await openLow(7, "grow", 16);
-    expect(listOf(frame)).toEqual({ rows: [8, 9, 10, 11, 12, 13], cursor: "Option 11" });
+    expect(listOf(frame)).toEqual({ rows: [8, 9, 10, 11, 12, 13, 14], cursor: "Option 11" });
     const shown = await settle(setup, () => setup.resize(40, 11));
-    expect(listOf(shown)).toEqual({ rows: [1, 2, 3, 4, 5, 6], cursor: "Option 11" });
+    expect(listOf(shown)).toEqual({ rows: [0, 1, 2, 3, 4, 5, 6], cursor: "Option 11" });
     expect(lineWith(shown, "▾")).toBe("Option 11         ▾");
   });
 
@@ -432,12 +438,12 @@ describe("a select opened low on a short screen", () => {
     const opened = await settle(setup, () => setup.mockInput.pressEnter());
     const at = rowOf(opened, "▾");
     expect(at).toBe(9);
-    expect(listOf(opened)).toEqual({ rows: [3, 4, 5, 6, 7, 8], cursor: "Option 11" });
+    expect(listOf(opened)).toEqual({ rows: [0, 1, 2, 3, 4, 5, 6, 7, 8], cursor: "Option 11" });
 
     const scrolled = await settle(setup, () => setup.mockMouse.scroll(4, 4, "down"));
     const moved = rowOf(scrolled, "▾");
     expect(moved).toBeLessThan(at);
-    const above = [6, 5, 4, 3, 2, 1].map((rows) => moved - rows);
+    const above = Array.from({ length: moved }, (_, row) => row);
     expect(listOf(scrolled)).toEqual({ rows: above, cursor: "Option 11" });
     const up = await step(setup, () => setup.mockInput.pressArrow("up"));
     expect(listOf(up)).toEqual({ rows: above, cursor: "Option 10" });

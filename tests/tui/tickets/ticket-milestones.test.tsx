@@ -157,7 +157,7 @@ describe("the form", () => {
     expect((await shown(loaded, id)).milestone).toBeNull();
   });
 
-  test("at 80x24 with ten milestones, the open list keeps its cursor on screen", async () => {
+  test("at 80x24 with ten milestones, the open list shows every one under the field", async () => {
     const ten = Array.from({ length: 10 }, (_, i) => `Milestone ${i + 1}`);
     const loaded = await ticketsProject(
       [{ title: "Ticket 1", status: "Done", milestone: "Milestone 10" }],
@@ -173,9 +173,8 @@ describe("the form", () => {
     const field = lines(frame).findIndex(
       (line) => line.includes("Milestone 10") && line.includes("▾"),
     );
-    // The list opens under the field, scrolled so its last row is the ticket's.
     expect(atCursor(frame)).toMatch(/^Milestone 10( |$)/);
-    expect(cursorRow(frame)).toBe(field + 6);
+    expect(cursorRow(frame)).toBe(field + 11);
     const names = ["None", ...ten];
     for (let up = 1; up <= 10; up++) {
       frame = await form.arrow("up");
@@ -184,8 +183,7 @@ describe("the form", () => {
         up,
         line: expect.stringMatching(new RegExp(`^${names[10 - up]}( |$)`)),
       });
-      expect(row).toBeGreaterThan(field);
-      expect(row).toBeLessThanOrEqual(field + 6);
+      expect(row).toBe(field + 11 - up);
     }
     await form.arrow("down");
     await form.arrow("down");

@@ -24,9 +24,6 @@ export interface SelectProps extends FocusProps {
   readonly placeholder?: string;
 }
 
-/** The most rows the open list shows; it scrolls past them. */
-export const SELECT_ROWS = 6;
-
 /** The rows on screen above and below a line, inside every box that clips it. */
 interface Room {
   readonly above: number;
@@ -46,15 +43,14 @@ function roomAround(line: Renderable): Room {
 }
 
 /**
- * Where the open list goes, relative to the select's line: below it when its rows fit there or
- * there is no more room above, else above it; shortened to the room it has, and scrolled.
+ * Where the open list goes, relative to the select's line: below it when all its rows fit there or
+ * there is no more room above, else above it; as tall as the room lets it be, and scrolled.
  */
 function placeList(count: number, room: Room): { top: number; height: number } {
-  const wanted = Math.min(count, SELECT_ROWS);
-  if (room.below >= wanted || room.below >= room.above) {
-    return { top: 1, height: Math.max(1, Math.min(wanted, room.below)) };
+  if (room.below >= count || room.below >= room.above) {
+    return { top: 1, height: Math.max(1, Math.min(count, room.below)) };
   }
-  const height = Math.min(wanted, room.above);
+  const height = Math.min(count, room.above);
   return { top: -height, height };
 }
 
