@@ -82,7 +82,9 @@ describe("the palette", () => {
   test("lists every item in order under an empty filter, the cursor on the first", async () => {
     const { setup } = await mountPalette();
     const frame = setup.captureCharFrame();
-    lineWith(frame, "Filter");
+    const field = rowOf(frame, "Filter");
+    expect(lines(frame)[field + 1]?.replace(/[│ ]/g, "")).toBe("");
+    expect(lines(frame)[field + 2]).toContain(`${CURSOR} Spellchecker`);
     expect(rowsOf(frame)).toEqual([
       `${CURSOR} Spellchecker`,
       "Release check",
@@ -132,13 +134,13 @@ describe("the palette", () => {
 
   test("page down moves by the rows the list is laid out with when the palette is clipped", async () => {
     const items = Array.from({ length: 30 }, (_, index) => `item ${index + 1}`);
-    // Two border rows and the field leave four rows of the twelve for the list.
+    // Two border rows, the field and the row under it leave three rows of the twelve for the list.
     const { setup } = await mountPalette({ items, height: 7 });
     const shown = rowsOf(setup.captureCharFrame());
-    expect(shown).toHaveLength(4);
-    expect(shown.at(-1)).toStartWith("item 4");
+    expect(shown).toHaveLength(3);
+    expect(shown.at(-1)).toStartWith("item 3");
     const frame = await step(setup, () => setup.mockInput.pressKey("\x1b[6~"));
-    expect(lineWith(frame, CURSOR)).toContain("item 5");
+    expect(lineWith(frame, CURSOR)).toContain("item 4");
   });
 
   test("a cursor item that leaves the items leaves the cursor on a row that enter chooses", async () => {

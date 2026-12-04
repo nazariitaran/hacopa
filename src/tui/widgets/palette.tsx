@@ -179,7 +179,8 @@ export function Palette<T>(props: PaletteProps<T>) {
     >
       {props.onToggle === undefined ? null : <ToggleKeys target={target} active={active} />}
       {/* The list brings its own cell before the border, beside its scrollbar, as in help. */}
-      <box flexDirection="column" flexShrink={0} paddingRight={1}>
+      {/* A blank row under the field keeps the cursor's row from reading as part of the filter. */}
+      <box flexDirection="column" flexShrink={0} paddingRight={1} paddingBottom={1}>
         <TextField
           value={query}
           onChange={setQuery}
