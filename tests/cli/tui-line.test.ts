@@ -59,6 +59,10 @@ describe("the line the TUI runs in a terminal", () => {
       ["ticket", "open", "12", "--help"],
       ["ticket", "open", "12", "--debug"],
       ["page", "open", "Guide", "--version"],
+      ["help"],
+      ["help", "ticket", "open"],
+      ["version"],
+      ["--project", "demo", "version"],
       ["nope"],
     ]) {
       expect({ argv, line: line(...argv) }).toEqual({ argv, line: undefined });

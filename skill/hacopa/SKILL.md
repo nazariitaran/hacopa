@@ -419,6 +419,20 @@ hacopa page open "Nope" --project demo --json  # exits 1, code: not-found
 
 Then tell the user, for example: open it with `hacopa page open "guides/Notes" --project demo`.
 
+## Help and version
+
+`hacopa help <command>` gives a command's or a group's arguments and flags, as `--help` after it
+does; with `--json`, `{command, summary, usage, args, flags, globalFlags}` for a command and
+`{usage, commands, globalFlags}` for a group or `hacopa help` alone. `hacopa version` prints the
+version, as `--version` does. Neither needs a project.
+
+```sh
+hacopa help ticket update --json | jq -r '.flags[].name'
+hacopa help milestone --json | jq -r '.commands[].name'
+hacopa help nope --json                   # exits 2, code: usage
+hacopa version --json
+```
+
 ## Errors
 
 Exit codes: 0 success, 1 error, 2 usage. Branch on `code`, never on the message. On failure stdout
@@ -426,7 +440,7 @@ is empty and stderr holds one object, `{"error": {"code", "message", "details"}}
 
 | `code` | Exit | Meaning |
 | --- | --- | --- |
-| `usage` | 2 | unknown command or flag, missing or malformed argument; see `--help` |
+| `usage` | 2 | unknown command or flag, missing or malformed argument; see `hacopa help <command>` |
 | `no-project` | 1 | the working directory opens no project; `details.projects` lists them |
 | `not-found` | 1 | the project, ticket, status, tag, milestone, plan, setting, page, folder, thread or comment addressed does not exist |
 | `name-taken` | 1 | a project, status, tag, milestone, plan, page or folder name is already used |

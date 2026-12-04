@@ -10,6 +10,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
+import { BUILT_IN_COMMANDS } from "../../src/cli/registry.ts";
 import { ERROR_CODES, exitCodeOf } from "../../src/core/errors.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import {
@@ -44,7 +45,8 @@ describe("the skill file", () => {
 
   test("runs every shipped command in an example", () => {
     const calls = LINES.flatMap((line) => hacopaCalls(line.shell));
-    const missing = COMMANDS.map((command) => command.name).filter(
+    const names = [...BUILT_IN_COMMANDS, ...COMMANDS].map((command) => command.name);
+    const missing = names.filter(
       (name) =>
         !calls.some((call) => call === `hacopa ${name}` || call.startsWith(`hacopa ${name} `)),
     );

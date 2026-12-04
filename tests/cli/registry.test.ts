@@ -35,6 +35,8 @@ test.each([
     "is also the start",
   ],
   ["a malformed word", [command("Ticket show")], "must match"],
+  ["a built-in name", [command("help")], "starts with a built-in"],
+  ["a built-in group", [command("version show")], "starts with a built-in"],
   ["a double space", [command("sample  show")], "must match"],
   [
     "a global flag name",

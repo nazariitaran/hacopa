@@ -86,7 +86,7 @@ hacopa ticket list
 2  To do        Write help
 ```
 
-Run `hacopa` with no command to open the TUI. Run `hacopa --help` for every command, and `hacopa <command> --help` for its flags.
+Run `hacopa` with no command to open the TUI. Run `hacopa help` for every command, and `hacopa help <command>` for its flags; `hacopa version` prints the version.
 
 ## The TUI
 

@@ -155,7 +155,7 @@ describe("HACOPA_LOG_LEVEL", () => {
     expect(events(home)).toEqual(["cli.call", "cli.call"]);
   });
 
-  test("an unknown level fails a command with validation, but not --version or help", async () => {
+  test("an unknown level fails a command with validation, but not version or help", async () => {
     const home = freshHome();
     const env = { HACOPA_LOG_LEVEL: "verbose" };
     const failed = await run(["probe", "--json"], { home, commands, env });
@@ -167,6 +167,8 @@ describe("HACOPA_LOG_LEVEL", () => {
     });
     expect((await run(["--version"], { home, commands, env })).exitCode).toBe(0);
     expect((await run(["--help"], { home, commands, env })).exitCode).toBe(0);
+    expect((await run(["version"], { home, commands, env })).exitCode).toBe(0);
+    expect((await run(["help", "probe"], { home, commands, env })).exitCode).toBe(0);
   });
 });
 

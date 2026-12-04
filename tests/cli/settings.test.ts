@@ -400,10 +400,16 @@ describe("a settings file that does not read", () => {
     expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
 
-  test("does not stop --version or --help", async () => {
+  test("does not stop version or help", async () => {
     const place = await withProject();
     writeFileSync(join(place.home, "settings.json"), "not json");
-    for (const argv of [["--version"], ["--help"], ["settings", "set", "--help"]]) {
+    for (const argv of [
+      ["--version"],
+      ["version"],
+      ["--help"],
+      ["help", "settings", "set"],
+      ["settings", "set", "--help"],
+    ]) {
       expect((await run(argv, place)).exitCode).toBe(0);
     }
     const none = await run([], place);

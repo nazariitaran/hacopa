@@ -1,5 +1,11 @@
 import { type ErrorDetails, HacopaError } from "../core/errors.ts";
-import { type CommandSpec, type FlagSpec, GLOBAL_FLAGS, type Registry } from "./registry.ts";
+import {
+  builtInCommand,
+  type CommandSpec,
+  type FlagSpec,
+  GLOBAL_FLAGS,
+  type Registry,
+} from "./registry.ts";
 
 export type FlagValue = string | true | string[];
 
@@ -55,25 +61,27 @@ function store(
   values.set(spec.name, value);
 }
 
-function globalsOf(values: ReadonlyMap<string, FlagValue>): Globals {
+function globalsOf(values: ReadonlyMap<string, FlagValue>, builtIn: string | undefined): Globals {
   const project = values.get("project");
   return {
     project: typeof project === "string" ? project : undefined,
     json: values.has("json"),
     debug: values.has("debug"),
-    help: values.has("help"),
-    version: values.has("version"),
+    help: values.has("help") || builtIn === "help",
+    version: values.has("version") || builtIn === "version",
   };
 }
 
 /**
  * Reads the command path from the leading words, then arguments and flags. Global flags may stand
  * anywhere. A string flag takes the next token as its value whatever it starts with, and `--` ends
- * the flags.
+ * the flags. A leading `help` or `version` reads as the global flag of that name; the words after
+ * `help` are the path it shows help for. With `--help`, either is the path, as a command is.
  */
 export function parseLine(argv: readonly string[], registry: Registry): ParsedLine {
   let path: string[] = [];
   let command: CommandSpec | undefined;
+  let builtIn: string | undefined;
   const args: string[] = [];
   const flags = new Map<string, FlagValue>();
   const globals = new Map<string, FlagValue>();
@@ -112,8 +120,13 @@ export function parseLine(argv: readonly string[], registry: Registry): ParsedLi
       store(global === undefined ? flags : globals, spec, value, path);
       continue;
     }
-    if (command !== undefined) {
+    if (command !== undefined || builtIn === "version") {
       args.push(token);
+      continue;
+    }
+    if (path.length === 0 && builtInCommand(token) !== undefined) {
+      if (builtIn === undefined) builtIn = token;
+      else path = [token];
       continue;
     }
     const next = [...path, token];
@@ -125,7 +138,14 @@ export function parseLine(argv: readonly string[], registry: Registry): ParsedLi
     path = next;
   }
 
-  return { path, command, args, flags, globals: globalsOf(globals) };
+  if (builtIn !== undefined && path.length === 0 && globals.has("help")) {
+    return { path: [builtIn], command, args, flags, globals: globalsOf(globals, undefined) };
+  }
+  const [extra] = args;
+  if (builtIn === "version" && extra !== undefined) {
+    throw usageError(`unexpected argument "${extra}"`, [builtIn], { argument: extra });
+  }
+  return { path, command, args, flags, globals: globalsOf(globals, builtIn) };
 }
 
 /** The checks that `--help` and `--version` skip: a full command path, arguments and required flags. */

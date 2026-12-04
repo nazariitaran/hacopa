@@ -50,6 +50,65 @@ describe("command path", () => {
   });
 });
 
+describe("built-in commands", () => {
+  test("a leading help reads as --help, over the words after it", () => {
+    expect(parse("help")).toMatchObject({ path: [], globals: { help: true } });
+    const line = parse("help", "sample", "show", "--json");
+    expect(line).toMatchObject({ path: ["sample", "show"], globals: { help: true, json: true } });
+    expect(line.command?.name).toBe("sample show");
+    expect(parse("help", "sample")).toMatchObject({ path: ["sample"], command: undefined });
+    expect(parse("--json", "help").globals.help).toBe(true);
+  });
+
+  test("help over a built-in names it", () => {
+    expect(parse("help", "help")).toMatchObject({ path: ["help"], command: undefined });
+    expect(parse("help", "version")).toMatchObject({
+      path: ["version"],
+      globals: { help: true, version: false },
+    });
+  });
+
+  test("a leading version reads as --version and takes no argument", () => {
+    expect(parse("version", "--json")).toMatchObject({
+      path: [],
+      globals: { version: true, json: true },
+    });
+    const error = usageOf(() => parse("version", "sample"));
+    expect(error.message).toBe('unexpected argument "sample"; see "hacopa version --help"');
+    expect(error.details).toEqual({ argument: "sample" });
+  });
+
+  test("with --help, a built-in is the path it shows help for", () => {
+    for (const argv of [
+      ["version", "--help"],
+      ["--help", "version"],
+      ["version", "now", "--help"],
+    ]) {
+      expect({ argv, ...parse(...argv) }).toMatchObject({
+        argv,
+        path: ["version"],
+        globals: { help: true, version: false },
+      });
+    }
+    expect(parse("help", "--help")).toMatchObject({ path: ["help"], globals: { help: true } });
+    expect(parse("version", "--help", "--version").globals.version).toBe(true);
+  });
+
+  test("help over an unknown command names it", () => {
+    expect(usageOf(() => parse("help", "nope")).details).toEqual({ command: "nope" });
+    expect(usageOf(() => parse("help", "help", "sample")).details).toEqual({
+      command: "help sample",
+    });
+  });
+
+  test("help and version later on the line are words, not built-ins", () => {
+    expect(parse("echo", "help").args).toEqual(["help"]);
+    expect(usageOf(() => parse("sample", "version")).details).toEqual({
+      command: "sample version",
+    });
+  });
+});
+
 describe("flags", () => {
   test("--flag value and --flag=value", () => {
     expect(parse("sample", "create", "--title", "a b").flags.get("title")).toBe("a b");

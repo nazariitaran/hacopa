@@ -70,9 +70,11 @@ describe("version and help", () => {
 
   test("help with --json is one document", async () => {
     const root = JSON.parse((await run(["--help", "--json"])).stdout);
-    expect(root.commands.map((c: { name: string }) => c.name)).toEqual(
-      TEST_COMMANDS.map((c) => c.name),
-    );
+    expect(root.commands.map((c: { name: string }) => c.name)).toEqual([
+      "help",
+      "version",
+      ...TEST_COMMANDS.map((c) => c.name),
+    ]);
     const show = JSON.parse((await run(["sample", "show", "--help", "--json"])).stdout);
     expect(show).toMatchObject({ command: "sample show", args: [{ name: "id" }] });
     const create = JSON.parse((await run(["sample", "create", "--help", "--json"])).stdout);
@@ -87,6 +89,57 @@ describe("version and help", () => {
         { name: "top", kind: "boolean", required: false, body: false },
       ],
     });
+  });
+});
+
+describe("the help and version commands", () => {
+  test("version prints what --version prints, and runs as it", async () => {
+    for (const json of [[], ["--json"]]) {
+      const [word, flag] = await Promise.all([
+        run(["version", ...json]),
+        run(["--version", ...json]),
+      ]);
+      expect({ ...word, durationMs: 0 }).toEqual({ ...flag, durationMs: 0 });
+    }
+  });
+
+  test("help prints what --help prints for the words after it", async () => {
+    const cases: [string[], string[]][] = [
+      [[], []],
+      [["sample"], []],
+      [["sample", "create"], ["--json"]],
+      [["help"], []],
+      [["version"], ["--json"]],
+    ];
+    for (const [words, json] of cases) {
+      const [word, flag] = await Promise.all([
+        run(["help", ...words, ...json]),
+        run([...words, "--help", ...json]),
+      ]);
+      expect({ words, ...word, durationMs: 0 }).toEqual({ words, ...flag, durationMs: 0 });
+      expect(word.exitCode).toBe(0);
+    }
+  });
+
+  test("the listing names both first; each has its own help", async () => {
+    const root = await run(["help"]);
+    expect(root.stdout).toContain(
+      "\n  help           show help for hacopa, a group or a command, as --help does\n  version        print the version, as --version does\n",
+    );
+    expect(root.stdout).toContain('Run "hacopa help <command>" for');
+    const help = await run(["help", "help"]);
+    expect(help.stdout).toStartWith("Usage: hacopa help [<command>]\n");
+    const version = JSON.parse((await run(["help", "version", "--json"])).stdout);
+    expect(version).toMatchObject({ command: "version", usage: "hacopa version", args: [] });
+  });
+
+  test("help over an unknown command, and version with an argument, are usage errors", async () => {
+    const unknown = await run(["help", "nope", "--json"]);
+    expect(unknown.exitCode).toBe(2);
+    expect(errorOf(unknown.stderr)).toMatchObject({ code: "usage", details: { command: "nope" } });
+    const extra = await run(["version", "now", "--json"]);
+    expect(extra.exitCode).toBe(2);
+    expect(errorOf(extra.stderr)).toMatchObject({ code: "usage", details: { argument: "now" } });
   });
 });
 

@@ -1,7 +1,9 @@
 import {
   type ArgSpec,
+  BUILT_IN_COMMANDS,
+  builtInCommand,
+  type CommandHelpSpec,
   type CommandOutput,
-  type CommandSpec,
   type FlagSpec,
   GLOBAL_FLAGS,
   type Registry,
@@ -43,7 +45,7 @@ function argSummary(arg: ArgSpec): string {
   return notes.length === 0 ? arg.summary : `${arg.summary} (${notes.join(", ")})`;
 }
 
-function usageLine(command: CommandSpec): string {
+function usageLine(command: CommandHelpSpec): string {
   return [
     "hacopa",
     command.name,
@@ -74,7 +76,7 @@ function flagJson(flag: FlagSpec): object {
 
 const globalRows = GLOBAL_FLAGS.map((flag) => [flagForm(flag), flag.summary] as const);
 
-function commandHelp(command: CommandSpec): CommandOutput {
+function commandHelp(command: CommandHelpSpec): CommandOutput {
   const args = command.args ?? [];
   const flags = command.flags ?? [];
   const usage = usageLine(command);
@@ -110,7 +112,12 @@ function commandHelp(command: CommandSpec): CommandOutput {
   };
 }
 
-function listHelp(path: readonly string[], commands: readonly CommandSpec[], version: string) {
+function listHelp(
+  path: readonly string[],
+  registered: readonly CommandHelpSpec[],
+  version: string,
+): CommandOutput {
+  const commands = path.length === 0 ? [...BUILT_IN_COMMANDS, ...registered] : registered;
   const usage = ["hacopa", ...path, "<command>", "[flags]"].join(" ");
   const text = [
     ...(path.length === 0 ? [`hacopa ${version}, a terminal project tracker`, ""] : []),
@@ -121,7 +128,7 @@ function listHelp(path: readonly string[], commands: readonly CommandSpec[], ver
     ),
     ...section("Global flags", globalRows),
     "",
-    `Run "hacopa <command> --help" for a command's arguments and flags.`,
+    `Run "hacopa help <command>" for a command's arguments and flags.`,
   ];
   return {
     value: {
@@ -139,7 +146,7 @@ export function helpFor(
   path: readonly string[],
   version: string,
 ): CommandOutput {
-  const command = registry.find(path);
+  const command = registry.find(path) ?? (path.length === 1 ? builtInCommand(path[0]) : undefined);
   return command === undefined
     ? listHelp(path, registry.under(path), version)
     : commandHelp(command);

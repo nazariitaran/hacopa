@@ -86,6 +86,28 @@ export const GLOBAL_FLAGS = [
   { name: "version", kind: "boolean", summary: "print the version" },
 ] as const satisfies readonly FlagSpec[];
 
+/** What help shows of a command: a `CommandSpec` without its handler. */
+export type CommandHelpSpec = Pick<CommandSpec, "name" | "summary" | "args" | "flags">;
+
+/**
+ * Words the parser reads as the global flags: `help [<command>...]` as `--help` and `version` as
+ * `--version`, so they skip what the flags skip. No registered command may start with one.
+ */
+export const BUILT_IN_COMMANDS = [
+  {
+    name: "help",
+    summary: "show help for hacopa, a group or a command, as --help does",
+    args: [
+      { name: "command", summary: "a group or a command, as in ticket create", optional: true },
+    ],
+  },
+  { name: "version", summary: "print the version, as --version does" },
+] as const satisfies readonly CommandHelpSpec[];
+
+export function builtInCommand(word: string | undefined): CommandHelpSpec | undefined {
+  return BUILT_IN_COMMANDS.find((command) => command.name === word);
+}
+
 export interface Registry {
   readonly commands: readonly CommandSpec[];
   find(path: readonly string[]): CommandSpec | undefined;
@@ -111,6 +133,9 @@ function check(commands: readonly CommandSpec[]): void {
     const where = `command "${command.name}"`;
     if (!words(command.name).every((word) => WORD.test(word))) {
       throw new Error(`${where}: each word must match ${WORD}`);
+    }
+    if (builtInCommand(words(command.name)[0]) !== undefined) {
+      throw new Error(`${where} starts with a built-in command`);
     }
     if (names.has(command.name)) throw new Error(`${where} is registered twice`);
     names.add(command.name);

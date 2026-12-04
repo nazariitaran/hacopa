@@ -68,6 +68,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   of stdin when given `-`; one body per call. The global flags `--project`, `--json`, `--debug`,
   `--help` and `--version` stand anywhere on the line, and a command's flags cannot reuse their
   names.
+- `help [<command>...]` and `version` are not `COMMANDS` entries: `parseLine` reads a leading
+  `help` as `--help` over the words after it and a leading `version` as `--version`, so they print
+  the same and skip the same checks. They live in `BUILT_IN_COMMANDS` in `src/cli/registry.ts`,
+  which help lists first, and no registered command may start with either word.
 - A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
   prints `value` as one JSON document, with every control character escaped. Otherwise it prints
   `text` (or the value as indented JSON) through `core/sanitize`.
