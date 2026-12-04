@@ -294,7 +294,7 @@ export interface AppState {
   readonly settingsFile: string;
   /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
   readonly ticketsPage: TicketsPageState;
-  /** The table view's sort, and the filter every view applies; they last until hacopa quits. */
+  /** The table's and the backlog's sorts, and the filter every view applies; they last until hacopa quits. */
   readonly ticketTable: TicketTableState;
   /** The Docs page's selection and closed folders; loading another project starts them afresh. */
   readonly docsPage: DocsPageState;
@@ -374,9 +374,11 @@ export interface AppActions {
   /** Shows the error as the notice and logs it. */
   showError(error: unknown): void;
 
-  // The table view's sort and filter.
+  // The table's and the backlog's sorts, and the filter.
   /** `null` is rank order. */
   sortTicketTable(sort: TicketTableSort | null): void;
+  /** `null` is rank order. */
+  sortBacklog(sort: TicketTableSort | null): void;
   filterTicketTable(filter: string): void;
 
   // The settings screen's writes. Each resolves to the message of a refused or failed write, which
@@ -2117,6 +2119,9 @@ export function createAppStore(options: {
 
     sortTicketTable(sort) {
       set({ ticketTable: { ...state.ticketTable, sort } });
+    },
+    sortBacklog(sort) {
+      set({ ticketTable: { ...state.ticketTable, backlogSort: sort } });
     },
     filterTicketTable(filter) {
       if (state.ticketTable.filter === filter) return;

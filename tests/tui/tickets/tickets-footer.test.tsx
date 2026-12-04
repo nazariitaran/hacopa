@@ -24,7 +24,7 @@ const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   },
   backlog: {
     80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  / Filter  del Delete  [] View  1 Board",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder  / Filter  o Sort  del Delete  [] View",
   },
   table: {
     80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort",
@@ -119,7 +119,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject(spread(2, ["To do"]));
     const { setup } = await mountTickets(mount, loaded, { view: "backlog", width: 120 });
     const footer = footerOf(setup.captureCharFrame());
-    expect(footer).toStartWith("n New  / Filter  [] View");
+    expect(footer).toStartWith("n New  / Filter  o Sort  [] View");
     expect(footer).not.toContain("Reorder");
     expect(footer).not.toContain("Move");
   });

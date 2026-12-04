@@ -3,7 +3,7 @@ import type { MilestoneRecord } from "../../core/milestone.ts";
 import { foldName } from "../../core/names.ts";
 import type { StatusRecord } from "../../core/status.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
-import { cursorTicket, rankPositions } from "./tickets.ts";
+import { cursorTicket, rankPositions, viewTickets } from "./tickets.ts";
 
 // The Tickets page's table view: its columns, its sort and its filter, as pure functions over the
 // tickets in rank order.
@@ -24,6 +24,19 @@ export function isTableColumn(value: string): value is TableColumn {
   return (TABLE_COLUMNS as readonly string[]).includes(value);
 }
 
+/** The backlog view's columns, which it sorts by as the table does. */
+export const BACKLOG_COLUMNS: readonly TableColumn[] = [
+  "id",
+  "title",
+  "tags",
+  "assignee",
+  "updated",
+];
+
+export function isBacklogColumn(value: string): value is TableColumn {
+  return (BACKLOG_COLUMNS as readonly string[]).includes(value);
+}
+
 export type TableDirection = "ascending" | "descending";
 
 export interface TicketTableSort {
@@ -41,13 +54,14 @@ export interface TableData {
   readonly milestones: readonly Pick<MilestoneRecord, "name">[];
 }
 
-/** The table's sort and filter. With no sort the rows are in rank order. */
+/** The table's and the backlog's sorts, and the filter. With no sort the rows are in rank order. */
 export interface TicketTableState {
   readonly sort: TicketTableSort | null;
+  readonly backlogSort: TicketTableSort | null;
   readonly filter: string;
 }
 
-export const TICKET_TABLE_START: TicketTableState = { sort: null, filter: "" };
+export const TICKET_TABLE_START: TicketTableState = { sort: null, backlogSort: null, filter: "" };
 
 /** The direction a column sorts in first: the latest change first, every other column ascending. */
 export function firstDirection(column: TableColumn): TableDirection {
@@ -276,6 +290,33 @@ export function tableRows(data: TableData, table: TicketTableState): readonly Ti
     filteredRows.set(tickets, filtered);
   }
   return filtered.rows;
+}
+
+interface Backlog {
+  readonly sort: TicketTableSort | null;
+  readonly filter: string;
+  readonly rows: readonly TicketRecord[];
+}
+
+const backlogs = new WeakMap<readonly TicketRecord[], Backlog>();
+
+/** The Backlog tickets the filter matches, in the backlog's sort order. */
+export function backlogRows(
+  tickets: readonly TicketRecord[],
+  table: TicketTableState,
+): readonly TicketRecord[] {
+  const kept = backlogs.get(tickets);
+  if (
+    kept !== undefined &&
+    sameSort(kept.sort, table.backlogSort) &&
+    kept.filter === table.filter
+  ) {
+    return kept.rows;
+  }
+  const matching = filterTickets(viewTickets("backlog", tickets), tickets, table.filter);
+  const rows = sortTickets(matching, [], table.backlogSort);
+  backlogs.set(tickets, { sort: table.backlogSort, filter: table.filter, rows });
+  return rows;
 }
 
 /**

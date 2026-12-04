@@ -204,7 +204,7 @@ describe("the filter", () => {
 
 describe("the selection under the table", () => {
   const rows = (filter: string) => ({
-    rows: tableRows(DATA, { sort: null, filter }),
+    rows: tableRows(DATA, { sort: null, backlogSort: null, filter }),
     tickets: TICKETS,
   });
 
@@ -224,7 +224,7 @@ describe("the selection under the table", () => {
     expect(tableSelection(rows(""), rows("zzz"), 2)).toBe(2);
     const without = TICKETS.filter((ticket) => ticket.id !== 2);
     const after = {
-      rows: tableRows({ ...DATA, tickets: without }, { sort: null, filter: "" }),
+      rows: tableRows({ ...DATA, tickets: without }, { sort: null, backlogSort: null, filter: "" }),
       tickets: without,
     };
     expect(tableSelection(rows(""), after, 2)).toBe(2);
@@ -240,13 +240,13 @@ describe("the table in the app state", () => {
     app.actions.sortTicketTable(sort);
     app.actions.filterTicketTable("ticket");
     expect(await app.actions.refresh()).toBe(true);
-    expect(app.getState().ticketTable).toEqual({ sort, filter: "ticket" });
+    expect(app.getState().ticketTable).toEqual({ sort, backlogSort: null, filter: "ticket" });
     expect(await app.actions.load(handle)).toBe(true);
-    expect(app.getState().ticketTable).toEqual({ sort, filter: "ticket" });
+    expect(app.getState().ticketTable).toEqual({ sort, backlogSort: null, filter: "ticket" });
 
     const other = await loadedApp(2);
     expect(await app.actions.load(other.handle)).toBe(true);
-    expect(app.getState().ticketTable).toEqual({ sort: null, filter: "" });
+    expect(app.getState().ticketTable).toEqual({ sort: null, backlogSort: null, filter: "" });
   });
 
   test("a filter that shows no row, then none, keeps the selection", async () => {
@@ -264,20 +264,26 @@ describe("the rows", () => {
   test("are the sorted tickets the filter matches", () => {
     const rows = tableRows(DATA, {
       sort: { column: "id", direction: "ascending" },
+      backlogSort: null,
       filter: "a",
     });
     expect(ids(rows)).toEqual([2, 4, 9, 10, 30]);
     const fewer = tableRows(DATA, {
       sort: { column: "id", direction: "descending" },
+      backlogSort: null,
       filter: "ada",
     });
     expect(ids(fewer)).toEqual([30, 10]);
   });
 
   test("the unfiltered rows asked for in between leave the filtered ones as they were", () => {
-    const filtered = ids(tableRows(DATA, { sort: null, filter: "ada" }));
-    expect(ids(tableRows(DATA, { sort: null, filter: "" }))).toEqual(ids(TICKETS));
-    expect(ids(tableRows(DATA, { sort: null, filter: "ada" }))).toEqual(filtered);
+    const filtered = ids(tableRows(DATA, { sort: null, backlogSort: null, filter: "ada" }));
+    expect(ids(tableRows(DATA, { sort: null, backlogSort: null, filter: "" }))).toEqual(
+      ids(TICKETS),
+    );
+    expect(ids(tableRows(DATA, { sort: null, backlogSort: null, filter: "ada" }))).toEqual(
+      filtered,
+    );
   });
 });
 

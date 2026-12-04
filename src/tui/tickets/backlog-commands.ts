@@ -7,8 +7,8 @@ export const BACKLOG_LAYER = "field:backlog" satisfies LayerId;
 
 /** What the backlog view's commands do to the ticket under its cursor; false when they do nothing. */
 export interface BacklogControl {
-  /** Whether a ticket is under the cursor to move. */
-  hasTicket(): boolean;
+  /** Whether a ticket is under the cursor to move: one is, and the list is in rank order. */
+  canMove(): boolean;
   move(move: TicketMove): boolean;
 }
 
@@ -22,8 +22,8 @@ function moveBy(move: TicketMove) {
   };
 }
 
-function hasTicket(context: CommandContext): boolean {
-  return BACKLOG_VIEWS.nearest(context.renderer)?.hasTicket() === true;
+function canMove(context: CommandContext): boolean {
+  return BACKLOG_VIEWS.nearest(context.renderer)?.canMove() === true;
 }
 
 export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
@@ -33,7 +33,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     layer: BACKLOG_LAYER,
     keys: ["shift+up"],
     footer: { group: "reorder", title: "Reorder" },
-    available: hasTicket,
+    available: canMove,
     run: moveBy("up"),
   },
   {
@@ -42,7 +42,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     layer: BACKLOG_LAYER,
     keys: ["shift+down"],
     footer: { group: "reorder", title: "Reorder" },
-    available: hasTicket,
+    available: canMove,
     run: moveBy("down"),
   },
   {
@@ -51,7 +51,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     layer: BACKLOG_LAYER,
     keys: ["shift+home"],
     footer: "hide",
-    available: hasTicket,
+    available: canMove,
     run: moveBy("top"),
   },
   {
@@ -60,7 +60,7 @@ export const BACKLOG_COMMANDS: readonly CommandSpec[] = [
     layer: BACKLOG_LAYER,
     keys: ["shift+end"],
     footer: "hide",
-    available: hasTicket,
+    available: canMove,
     run: moveBy("bottom"),
   },
 ];

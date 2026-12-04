@@ -74,8 +74,23 @@ describe("viewOrder", () => {
     expect(ids(viewOrder("backlog", shown(TICKETS), TICKET_TABLE_START))).toEqual([5, 7, 4]);
   });
 
+  test("the backlog under its own sort, which the table's leaves alone", () => {
+    const sort = { column: "id", direction: "ascending" } as const;
+    const backlogSorted = { ...TICKET_TABLE_START, backlogSort: sort };
+    expect(ids(viewOrder("backlog", shown(TICKETS), backlogSorted))).toEqual([4, 5, 7]);
+    const tableSorted = {
+      ...TICKET_TABLE_START,
+      sort: { ...sort, direction: "descending" },
+    } as const;
+    expect(ids(viewOrder("backlog", shown(TICKETS), tableSorted))).toEqual([5, 7, 4]);
+  });
+
   test("the table under its sort and filter", () => {
-    const table = { sort: { column: "id", direction: "descending" }, filter: "" } as const;
+    const table = {
+      sort: { column: "id", direction: "descending" },
+      backlogSort: null,
+      filter: "",
+    } as const;
     expect(ids(viewOrder("table", shown(TICKETS), table))).toEqual([7, 5, 4, 3, 2, 1]);
   });
 });
@@ -119,7 +134,11 @@ describe("selectionAfterChange", () => {
   });
 
   test("on the table, next is the next row under its sort", () => {
-    const table = { sort: { column: "id", direction: "descending" }, filter: "" } as const;
+    const table = {
+      sort: { column: "id", direction: "descending" },
+      backlogSort: null,
+      filter: "",
+    } as const;
     expect(selectionAfterChange("table", table, before, without(TICKETS, 4), 4)).toBe(3);
   });
 

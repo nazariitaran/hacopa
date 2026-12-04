@@ -325,7 +325,7 @@ describe("the filter", () => {
     await press("/");
     const typed = await type("o1q/");
     expect(filterLine(typed)).toContain("Filter ┃o1q/");
-    expect(app.getState().ticketTable).toEqual({ sort: null, filter: "o1q/" });
+    expect(app.getState().ticketTable).toEqual({ sort: null, backlogSort: null, filter: "o1q/" });
     expect(viewOf(app)).toBe("table");
     expect(app.getState().screens).toHaveLength(1);
 
@@ -357,6 +357,7 @@ describe("the filter", () => {
     await press("o");
     expect(app.getState().ticketTable).toEqual({
       sort: { column: "id", direction: "ascending" },
+      backlogSort: null,
       filter: "tui",
     });
     await arrow("down");
@@ -408,6 +409,7 @@ describe("the sort and the filter", () => {
     await pressEscape();
     const before: TicketTableState = {
       sort: { column: "title", direction: "ascending" },
+      backlogSort: null,
       filter: "ada",
     };
     expect(app.getState().ticketTable).toEqual(before);

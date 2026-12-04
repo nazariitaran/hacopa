@@ -6,10 +6,11 @@ import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { placeInList, type TicketMove } from "../../../src/tui/state/ticket-moves.ts";
 import { viewTickets } from "../../../src/tui/state/tickets.ts";
 import { generator } from "../../fixtures/tickets.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { cursorLine, unmark } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, stampDatabase } from "../state/helpers.ts";
-import { lines, lineWith } from "../widgets/helpers.tsx";
+import { lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   cliJson,
   cliRankOrder,
@@ -82,7 +83,7 @@ async function backlogPage(tickets: readonly NewTicket[], options = {}) {
 }
 
 describe("the backlog view", () => {
-  test("lists the Backlog tickets in rank order, each with its id, title, tags and assignee", async () => {
+  test("lists the Backlog tickets in rank order, each with its id, title, tags, assignee and update date", async () => {
     const tickets: NewTicket[] = [
       { title: "Ticket 1", status: "Backlog", tags: ["tui", "perf"], assignee: "ada" },
       { title: "Ticket 2", status: "To do" },
@@ -93,9 +94,9 @@ describe("the backlog view", () => {
     expect(listedIds(frame, ids)).toEqual([ids[0] ?? -1, ids[2] ?? -1]);
     expect(cursorLine(frame)).toContain("Ticket 1");
     expect(unmark(lineWith(frame, "Ticket 1"))).toMatch(
-      new RegExp(`^\\s+${ids[0]} Ticket 1 +perf, tui +ada$`),
+      new RegExp(`^\\s+${ids[0]} Ticket 1 +perf, tui +ada +\\d{4}-\\d{2}-\\d{2}$`),
     );
-    expect(lineWith(frame, "Title")).toMatch(/# Title +Tags +Assignee/);
+    expect(lineWith(frame, "Title")).toMatch(/# Title +Tags +Assignee +Updated/);
   });
 
   test("an empty backlog says so", async () => {
@@ -372,5 +373,77 @@ describe("the backlog view", () => {
     expect(rankOrder(app)).toEqual(await cliRankOrder(loaded));
     expect(listedIds(frame, ids)).toEqual(await cliBacklog(loaded));
     expect(backlogOrder(app)).not.toContain(ids[0] ?? -1);
+  });
+});
+
+describe("the backlog's sort", () => {
+  const backlogIds = (ids: readonly number[]) => [0, 2, 3, 5, 6].map((index) => ids[index] ?? -1);
+  const header = (frame: string) => lineWith(frame, " Title ");
+
+  test("the sort key steps through the columns and back to rank order, and the table's sort stays", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, press } = loaded;
+    const inBacklog = backlogIds(ids);
+
+    const byId = await press("o");
+    expect(app.getState().ticketTable.backlogSort).toEqual({
+      column: "id",
+      direction: "ascending",
+    });
+    expect(listedIds(byId, ids)).toEqual([...inBacklog].sort((a, b) => a - b));
+    expect(header(byId)).toMatch(/# ↑ Title/);
+    const reversed = await press("o", { shift: true });
+    expect(listedIds(reversed, ids)).toEqual([...inBacklog].sort((a, b) => b - a));
+    expect(header(reversed)).toMatch(/# ↓ Title/);
+
+    for (const column of ["title", "tags", "assignee", "updated"] as const) {
+      await press("o");
+      expect(app.getState().ticketTable.backlogSort?.column).toBe(column);
+    }
+    const rank = await press("o");
+    expect(app.getState().ticketTable.backlogSort).toBeNull();
+    expect(listedIds(rank, ids)).toEqual(backlogOrder(app));
+    expect(header(rank)).not.toMatch(/[↑↓]/);
+    expect(app.getState().ticketTable.sort).toBeNull();
+  });
+
+  test("a click on Updated puts the latest change first", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, ids, click } = loaded;
+    // Edited one after another, so each is the latest change in turn.
+    for (const index of [5, 0, 3]) {
+      await Bun.sleep(2);
+      await app.actions.updateTicket(ids[index] ?? -1, { assignee: "linus" });
+    }
+    const frame = await click("Updated", rowOf(loaded.setup.captureCharFrame(), " Title "));
+    expect(app.getState().ticketTable.backlogSort).toEqual({
+      column: "updated",
+      direction: "descending",
+    });
+    expect(listedIds(frame, ids).slice(0, 3)).toEqual([3, 0, 5].map((index) => ids[index] ?? -1));
+    expect(header(frame)).toMatch(/Updated +↓/);
+  });
+
+  test("a sorted backlog offers no reorder and writes nothing on a move key; rank order offers it again", async () => {
+    const loaded = await backlogPage(MIXED);
+    const { app, press, setup, move } = loaded;
+    const path = loaded.fixture.databasePath;
+    const hash = databaseHash(path);
+    const before = rankOrder(app);
+    const sorted = await press("o");
+    expect(footerOf(sorted)).not.toContain("Reorder");
+    for (const to of ["up", "down", "top", "bottom"] as const) {
+      await press(KEYS[to].key, { shift: true });
+    }
+    await step(setup, () => app.actions.refresh());
+    expect(databaseHash(path)).toBe(hash);
+    expect(rankOrder(app)).toEqual(before);
+
+    for (let turn = 0; turn < 5; turn++) await press("o");
+    expect(app.getState().ticketTable.backlogSort).toBeNull();
+    expect(footerOf(setup.captureCharFrame())).toContain("Reorder");
+    await press("HOME");
+    await move("down");
+    expect(rankOrder(app)).not.toEqual(before);
   });
 });
