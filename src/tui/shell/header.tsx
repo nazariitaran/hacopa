@@ -152,6 +152,10 @@ export function Header({ screens }: { screens: ScreenSet }) {
       if (index > 0) x += tabGap;
       const on = tab.kind === lit;
       const start = x;
+      if (tab.mark !== "") {
+        pieces.push({ x, text: tab.mark, fg: colours.warning });
+        x += lineWidth(tab.mark);
+      }
       pieces.push({
         x,
         text: tab.title,
@@ -163,10 +167,6 @@ export function Header({ screens }: { screens: ScreenSet }) {
       if (tab.count !== "") {
         pieces.push({ x, text: tab.count, fg: colours.mutedText });
         x += lineWidth(tab.count);
-      }
-      if (tab.mark !== "") {
-        pieces.push({ x, text: tab.mark, fg: colours.warning });
-        x += lineWidth(tab.mark);
       }
       if (on) marks.push({ from: start - 1, to: x + 1, fg: colours.accent, heavy: true });
     }
