@@ -9,7 +9,6 @@ relative to its `src/`, test paths to its `tests/`.
 - **Port:** the code moves with mechanical edits, listed with the tests that come with it.
 - **Rewrite:** the behaviour is wanted and the code is not. The notes list behaviours worth a test.
 - **Drop:** in neither v0.1 nor section 6 of the approach doc.
-- **Keep for later:** serves an item in section 6 of the approach doc.
 
 ## Section 4 of the approach doc
 
@@ -42,9 +41,9 @@ Section 4 of the approach doc gives the verdict of every row below, the cell pai
 | Theme and icons | `theme.ts`, `icons.ts` | 207 | Rewrite | `core` (data), `tui` | M2-6 | Colours named by hue and mutated in place; M2-6 wants semantic tokens checked on load. |
 | Showcase | `showcase/` | 10,234 | Drop | none | not carried | OpenTUI demos; in neither v0.1 nor section 6. |
 | Swimlane chart | `lib/chart.ts`, `components/ChartView.tsx` | 452 | Drop | none | not carried | In neither v0.1 nor section 6. |
-| Hand-drawn chart fences | `lib/diagram.ts`, `lib/diagrams/`, `components/DiagramView.tsx` | 754 | Drop | none | not carried | Fixed demo drawings; section 6's diagrams come from the diagram router. |
+| Hand-drawn chart fences | `lib/diagram.ts`, `lib/diagrams/`, `components/DiagramView.tsx` | 754 | Drop | none | not carried | Fixed demo drawings; diagrams come from the diagram router. |
 | Image-safe renderer | `lib/terminal-output.ts`, `lib/png.ts` | 161 | Drop | none | not carried | Serves pictures, which are out of v0.1. |
-| Diagram router and layouts | `spike-diagrams/` | 2,658 | Keep for later | `core`, `tui` | after v0.1 | Serves "Diagrams in pages" in section 6. |
+| Diagram router and layouts | `spike-diagrams/` | 2,658 | Port | `core` (parsers, layout, routing, scene, drawing), `tui` (reader view, diagram screen) | milestone Diagrams | Mermaid flowchart, state, C4 and sequence diagrams in pages; the drawing is rewritten as a cell picture of theme tokens. |
 | Plan test fixture | `spikes/plan-cells/plan-big.ts`, beside `src/` | not counted | Port | `tests/` | step 7.4 | The large plan the cell painter's tests run on. |
 | Scripts and spikes | the rest of `scripts/` and `spikes/`, beside `src/` | not counted | Drop | none | not carried | Seed scripts and one-off probes for the prototype's file store. |
 
@@ -331,7 +330,7 @@ The import graph, from Bun's import scanner over every file in `src/`:
   showcase.
 - `lib/terminal-output.ts` is imported by `index.tsx` and the showcase; `lib/png.ts` by the showcase only.
 
-Every importer is a Rewrite or a Drop. No Port or Keep for later module imports a dropped one.
+Every importer is a Rewrite or a Drop. No Port module imports a dropped one.
 `spike-diagrams/` imports `spike-cells/canvas.ts` (Port) and `theme.ts` (Rewrite), and is imported only by
 `app.tsx`, `components/MarkdownView.tsx` and `rich/RichReader.tsx`, all Rewrite.
 
