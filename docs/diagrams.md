@@ -1,0 +1,34 @@
+# Diagrams
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`.
+
+The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` parses, lays out and routes; `checkDiagram()` only parses.
+
+## The fence index
+
+- `mermaidFences()` lists every fenced block whose language is `mermaid` in any case, in document order, `:::` blocks included, whether its kind is drawn or not. A diagram is named by its index in that list between the reader and the full-screen view, so the list is never filtered before it is numbered.
+- An unclosed fence runs to the end of what holds it, as the markdown parser has it, `:::` lines included.
+- A fence's `line` is the 1-based page line of its first content line. A problem's page line is `fence.line + problem.line - 1`.
+
+## Problems and notes
+
+- A problem is about the source: a line the parser does not read (`syntax`) or a source over a limit (`too-large`). Its line is 1-based within the fence's content, front matter and comments counted. Problems are what `page check` reports.
+- A note is about the drawing: a direction drawn top to bottom, an edge with no route, a label with no room, valid Mermaid that is read but not drawn (an edge to a subgraph, a state note, a participant box). A note is never a page problem; the reader shows it under the diagram.
+- Valid Mermaid that is not drawn is a note, not a problem, so `page check` stays quiet on a page Mermaid itself draws.
+- Labels, ids and notes are stored text and are not sanitized here: whatever draws them passes them through `sanitize()`. A problem's message quotes source text only when it is a plain identifier.
+
+## Limits
+
+- The limits are `DIAGRAM_LIMITS` in `src/core/diagram/source.ts`. Over one, the diagram has no scene and one `too-large` problem, on the line that passes it; the parser stops there.
+- The source's length is checked before anything is parsed, so the parsers never see more than it.
+- The laid-out area (`cells`) is known only after layout, so `checkDiagram()` cannot report it: a fence can check clean and still be too large to draw. It applies to every kind, sequence diagrams included, whose notes and dividers can reach millions of cells within the other limits. It is checked before any route or line's cells are made, and it bounds the router's memory, which is several dozen bytes a cell.
+- Groups reach the layout as a tree whatever the parser gives: `soundGroups()` in `src/core/diagram/layered.ts` keeps the first of a repeated id and moves a group whose parent is unknown or its own descendant to the root, since the layout recurses over groups.
+- Routing is bounded by search steps, not by the area: `ROUTE_STEPS` for one route and `SCENE_ROUTE_STEPS` for all routes of a diagram, in `src/core/diagram/graph-scene.ts`. A route that cannot be found otherwise searches the whole grid, and a fan-in into one box takes every way into it, so without the budgets a diagram well inside the count limits takes minutes. Steps are counted, not timed, so a scene is the same on every machine. An edge left unrouted is a note; more than three are one note.
+- A route with every way into its target taken fails at once, before any search.
+- Every regex in a parser runs in linear time on a long hostile line. Two whitespace runs on either side of an optional group (`\s*(x)?\s*`) can split one run of spaces in quadratic ways: put the second run inside the group (`\s*(?:x\s*)?`). `tests/core/diagram/limits.test.ts` runs each parser on lines of 300,000 characters; a synchronous loop cannot be stopped by a test's timeout, so a quadratic one hangs the run.
+
+## Scenes
+
+- The same source and detail give the same scene: nothing is random, ties keep the source's order, and there is no module-level cache. The reader caches scenes per parsed node.
+- Text is measured with `textWidth()` in `src/core/diagram/text.ts`: a grapheme takes at most two cells, as the drawing gives it.
+- Tones are what a box or line stands for, not colours; the drawing maps each to a theme token.

@@ -1,0 +1,32 @@
+sequenceDiagram
+  title Paying for an order
+  autonumber
+  actor C as Customer
+  participant W as Web shop
+  participant A as API
+  participant Q as Job queue
+  participant K as Order worker
+  participant P as Payment provider
+  C->>W: Click Pay
+  W->>+A: POST /orders/42/pay
+  A->>A: Check cart and stock
+  A->>Q: Enqueue charge job
+  A-->>-W: 202 Accepted
+  Note over W,A: The page polls; the customer is not kept waiting
+  loop every 2 s until settled
+    W->>A: GET /orders/42
+    A-->>W: status
+  end
+  Q->>+K: charge job
+  K->>P: Charge 24.90 EUR
+  alt card accepted
+    P-->>K: charged
+    K->>Q: Enqueue shipment job
+    K-->>W: push: order confirmed
+  else card declined
+    P-->>K: declined
+    K-->>W: push: payment failed
+    Note right of K: no retry after a decline
+  end
+  deactivate K
+  W-->>C: Show the result

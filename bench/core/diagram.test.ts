@@ -1,0 +1,74 @@
+import { describe, expect, test } from "bun:test";
+import { diagramOf } from "../../src/core/diagram/diagram.ts";
+import {
+  fanIn,
+  flowchartAtLimits,
+  sequenceAtLimits,
+} from "../../tests/fixtures/diagrams/generated.ts";
+import { SAMPLE_NAMES, SAMPLES } from "../../tests/fixtures/diagrams/samples.ts";
+import { expectWithinBudgets, timesOf } from "../budget.ts";
+
+const SLOW = { timeout: 60_000 };
+
+describe("parsing, laying out and routing", () => {
+  test("each sample, at full detail", () => {
+    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1 } as const;
+    expectWithinBudgets(
+      SAMPLE_NAMES.map((name) => ({
+        what: `the ${name} sample`,
+        times: timesOf(() => diagramOf(SAMPLES[name]), 31, 5),
+        budgetMs: budgets[name],
+      })),
+    );
+  });
+
+  test(
+    "a flowchart at the node, edge and subgraph limits",
+    () => {
+      const source = flowchartAtLimits();
+      expect(diagramOf(source).problems).toEqual([]);
+      expectWithinBudgets([
+        {
+          what: "a flowchart at the limits",
+          times: timesOf(() => diagramOf(source), 9, 1),
+          budgetMs: 400,
+        },
+      ]);
+    },
+    SLOW,
+  );
+
+  test("a sequence diagram at the event limit, and one at the participant limit", () => {
+    const events = sequenceAtLimits("events");
+    const participants = sequenceAtLimits("participants");
+    for (const source of [events, participants]) expect(diagramOf(source).problems).toEqual([]);
+    expectWithinBudgets([
+      {
+        what: "a sequence diagram at the event limit",
+        times: timesOf(() => diagramOf(events), 31, 3),
+        budgetMs: 6,
+      },
+      {
+        what: "a sequence diagram at the participant limit",
+        times: timesOf(() => diagramOf(participants), 31, 3),
+        budgetMs: 3,
+      },
+    ]);
+  });
+
+  test(
+    "a fan-in whose routing runs to the step budget",
+    () => {
+      const source = fanIn();
+      expect(diagramOf(source).notes).toEqual(["70 edges have no route"]);
+      expectWithinBudgets([
+        {
+          what: "a fan-in at the step budget",
+          times: timesOf(() => diagramOf(source), 9, 1),
+          budgetMs: 1000,
+        },
+      ]);
+    },
+    SLOW,
+  );
+});

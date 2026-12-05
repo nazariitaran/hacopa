@@ -1,0 +1,22 @@
+---
+title: Order lifecycle
+---
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Submitted : customer pays
+  Submitted --> Paid : payment ok
+  Submitted --> Draft : payment declined
+  state Fulfilment {
+    [*] --> Picking
+    Picking --> Packed : all items found
+    Picking --> Backordered : item missing
+    Backordered --> Picking : stock arrives
+    Packed --> Shipped : courier collects
+    Shipped --> [*]
+  }
+  Paid --> Fulfilment
+  Fulfilment --> Delivered : signed for
+  Paid --> Refunded : cancelled
+  Delivered --> Refunded : returned
+  Delivered --> [*]
+  Refunded --> [*]

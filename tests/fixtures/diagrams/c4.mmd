@@ -1,0 +1,26 @@
+C4Container
+  title Bookshop — containers
+  Person(customer, "Customer", "Buys books and tracks orders")
+  Person(staff, "Support agent", "Answers questions, issues refunds")
+  System_Boundary(shop, "Bookshop") {
+    Container(web, "Web shop", "TypeScript, React", "Catalogue, cart and checkout in the browser")
+    Container(admin, "Back office", "TypeScript, React", "Orders, refunds and stock for staff")
+    Container(api, "API", "Bun, HTTP", "Business logic behind both front ends")
+    Container(worker, "Order worker", "Bun", "Takes payments and fulfils orders")
+    ContainerDb(db, "Database", "Postgres", "Books, customers, orders")
+    ContainerQueue(queue, "Job queue", "Redis streams", "Work waiting for the worker")
+  }
+  System_Ext(payments, "Payment provider", "Charges cards")
+  System_Ext(email, "Email service", "Sends receipts and updates")
+  System_Ext(warehouse, "Warehouse system", "Picks, packs and ships")
+  Rel(customer, web, "Shops", "HTTPS")
+  Rel(staff, admin, "Manages orders", "HTTPS")
+  Rel(web, api, "Calls", "JSON/HTTPS")
+  Rel(admin, api, "Calls", "JSON/HTTPS")
+  Rel(api, db, "Reads and writes", "SQL")
+  Rel(api, queue, "Enqueues jobs")
+  Rel(worker, queue, "Takes jobs")
+  Rel(worker, db, "Updates orders", "SQL")
+  Rel(worker, payments, "Charges", "HTTPS")
+  Rel(worker, email, "Sends", "SMTP")
+  Rel(worker, warehouse, "Books shipments", "HTTPS")

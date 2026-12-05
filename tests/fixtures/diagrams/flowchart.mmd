@@ -1,0 +1,22 @@
+---
+title: Checkout
+---
+flowchart TD
+  start([Customer clicks Pay]) --> cart[Validate the cart]
+  cart --> stock{All items in stock?}
+  stock -- no --> notify[Tell the customer what is missing]
+  notify --> stop([Back to the cart])
+  stock -- yes --> pay[Charge the card]
+  subgraph payment [Payment provider]
+    pay --> paid{Charged?}
+    paid -->|no| retry{Retries left?}
+    retry -->|yes| wait[Wait 2 s] --> pay
+  end
+  retry -->|no| cancel[Cancel the order]
+  cancel --> mail[Email: payment failed]
+  mail --> stop
+  paid -->|yes| reserve[Reserve the stock]
+  reserve --> confirm[Email: order confirmed]
+  reserve --> pick[(Warehouse queue)]
+  confirm --> done([Order placed])
+  pick --> done
