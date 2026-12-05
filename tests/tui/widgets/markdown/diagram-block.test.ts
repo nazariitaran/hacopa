@@ -74,12 +74,14 @@ describe("a mermaid fence of a kind drawn", () => {
       state: "stateDiagram-v2\n  [*] --> A",
       c4: 'C4Context\n  Person(p, "P")',
       sequence: "sequenceDiagram\n  A->>B: hi",
+      er: "erDiagram\n  A ||--o{ B : has",
     };
     expect(SAMPLE_NAMES.map((name) => texts(laidOut(fence(untitled[name]), 80))[0])).toEqual([
       "Flowchart",
       "State diagram",
       "C4 diagram",
       "Sequence diagram",
+      "ER diagram",
     ]);
   });
 
@@ -100,6 +102,25 @@ describe("a mermaid fence of a kind drawn", () => {
     expect(shown).not.toContain("[HTTPS]");
     expect(compact.scene?.width).toBeLessThan(full.scene?.width ?? 0);
     expect(texts(laidOut(fence(SAMPLES.c4), 160)).join("\n")).toContain("[HTTPS]");
+  });
+
+  test("an ER diagram is drawn at full detail when it fits, compact when only that fits, else full and cut", () => {
+    const fullShown = texts(laidOut(fence(SAMPLES.er), 190)).join("\n");
+    expect(fullShown).toContain("uuid       customer_id  FK");
+    expect(fullShown).toContain("shipping address");
+    expect(fullShown).not.toContain(ICONS.unicode.moreRight);
+
+    const compactShown = texts(laidOut(fence(SAMPLES.er), 150)).join("\n");
+    expect(compactShown).toContain("customer_id  FK");
+    expect(compactShown).not.toContain("uuid");
+    expect(compactShown).not.toContain("shipping address");
+    expect(compactShown).not.toContain(ICONS.unicode.moreRight);
+
+    const cut = laidOut(fence(SAMPLES.er), 100);
+    const cutShown = texts(cut).join("\n");
+    expect(cutShown).toContain("uuid");
+    expect(cutShown).toContain(ICONS.unicode.moreRight);
+    expect(widest(cut)).toBe(100);
   });
 
   test("one too wide at both details is drawn at full detail with a right overflow cue and no cut line", () => {

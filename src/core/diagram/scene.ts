@@ -49,6 +49,22 @@ export interface SceneLine {
   readonly style?: "title" | "meta" | "body";
 }
 
+/** Rows of cells in columns, drawn left-aligned under a divider below a box's lines. */
+export interface SceneTable {
+  /** Each column's width in cells and style; a column no row fills has width 0 and no gap. */
+  readonly columns: readonly { readonly width: number; readonly style: "body" | "meta" }[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** Blank cells between two columns of a table. */
+export const TABLE_GAP = 2;
+
+/** A table's width in cells. */
+export function tableWidth(table: SceneTable): number {
+  const used = table.columns.filter((column) => column.width > 0);
+  return used.reduce((sum, column) => sum + column.width, 0) + TABLE_GAP * (used.length - 1);
+}
+
 export interface SceneBox {
   readonly id: string;
   readonly x: number;
@@ -63,6 +79,8 @@ export interface SceneBox {
   readonly sticky?: boolean;
   /** What a focused box says about itself. */
   readonly detail?: string;
+  /** An ER entity's attributes. */
+  readonly table?: SceneTable;
 }
 
 export type Cell = readonly [number, number];
@@ -87,6 +105,8 @@ export interface SceneEdge {
   readonly heavy?: boolean;
   readonly tone?: Tone;
   readonly label?: EdgeLabel;
+  /** Cardinality glyphs, one cell each, over the two cells of the route next to each box. */
+  readonly marks?: readonly EdgeLabel[];
   readonly selectable: boolean;
   /** What a focused edge says about itself. */
   readonly detail?: string;

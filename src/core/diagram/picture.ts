@@ -14,6 +14,7 @@ import {
 } from "../picture.ts";
 import { type ColourToken, DIAGRAM_TONE_TOKENS } from "../themes/tokens.ts";
 import {
+  type Cell,
   EdgeLight,
   type Highlight,
   highlightOf,
@@ -23,6 +24,7 @@ import {
   type SceneBox,
   type SceneEdge,
   sceneBounds,
+  TABLE_GAP,
   type Tone,
 } from "./scene.ts";
 
@@ -271,8 +273,8 @@ export function diagramCues(scene: Scene, bounds: Rect, window: DiagramWindow): 
 
 /**
  * The visible part of a diagram as cells. Frames are drawn under everything, then the edges, the
- * frame and edge labels, the boxes and the free texts. While something is focused, what is not
- * near it fades. Panned down, a divider is drawn on the first row under the sticky rows. Every label
+ * frame and edge labels, the cardinality marks over their edges' cells, the boxes and the free
+ * texts. While something is focused, what is not near it fades. Panned down, a divider is drawn on the first row under the sticky rows. Every label
  * is stripped of escape sequences and control characters here.
  */
 export function diagramPicture(options: DiagramPictureOptions): CellPicture {
@@ -364,6 +366,16 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     write(label.text, label.x, label.y, fg, "background", lit ? CELL_BOLD : 0);
   }
 
+  for (const edge of scene.edges) {
+    if (edge.marks === undefined) continue;
+    const light = highlight.edgeLight.get(edge.id) ?? EdgeLight.plain;
+    const lit = isLit(light);
+    const fg = lit ? edgeToken(light, edge.tone) : focused ? "diagramFaded" : "text";
+    for (const mark of edge.marks) {
+      write(mark.text, mark.x, mark.y, fg, "background", lit ? CELL_BOLD : 0);
+    }
+  }
+
   const byId = new Map<string, SceneBox>();
   for (const box of nodes) {
     byId.set(box.id, box);
@@ -372,7 +384,10 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
   for (const edge of scene.edges) {
     if (edge.from === null || !edge.selectable) continue;
     const box = byId.get(edge.from);
-    if (box !== undefined) port(box, edge);
+    if (box !== undefined) port(box, edge.cells[0]);
+    // A marked edge has no arrowhead: it joins the box at its end too.
+    const target = edge.to === null || edge.marks === undefined ? undefined : byId.get(edge.to);
+    if (target !== undefined) port(target, edge.cells[edge.cells.length - 1]);
   }
 
   for (const text of scene.texts) {
@@ -490,6 +505,7 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
 
     const first = box.shape === "cylinder" ? 2 : 1;
     const inner = w - 4;
+    if (box.table !== undefined) table(box, first + box.lines.length, isFocus, on, stroke, fill);
     box.lines.forEach((line, k) => {
       const ty = y + first + k;
       if (ty >= y + h - 1) return;
@@ -504,9 +520,44 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     });
   }
 
-  /** A junction on the border where an edge leaves the box, so the line visibly starts there. */
-  function port(box: SceneBox, edge: SceneEdge): void {
-    const start = edge.cells[0];
+  /** A divider across the box at row `at`, then the table's rows under it, in columns. */
+  function table(
+    box: SceneBox,
+    at: number,
+    isFocus: boolean,
+    on: boolean,
+    stroke: ColourToken,
+    fill: ColourToken,
+  ): void {
+    const { x, y, w, h } = box;
+    const columns = box.table?.columns ?? [];
+    const dividerY = y + at;
+    if (dividerY >= y + h - 1) return;
+    for (let col = 1; col < w - 1; col++) put(x + col, dividerY, isFocus ? "━" : "─", stroke, fill);
+    put(x, dividerY, isFocus ? "┣" : "├", stroke, fill);
+    put(x + w - 1, dividerY, isFocus ? "┫" : "┤", stroke, fill);
+    box.table?.rows.forEach((cells, k) => {
+      const ty = dividerY + 1 + k;
+      if (ty >= y + h - 1) return;
+      const row = rowOf(ty);
+      if (row < 0 || row >= draft.height) return;
+      let cx = x + 2;
+      columns.forEach((column, c) => {
+        if (column.width === 0) return;
+        const text = cells[c] ?? "";
+        const fg: ColourToken = !on
+          ? "diagramFaded"
+          : column.style === "meta"
+            ? "mutedText"
+            : "text";
+        draft.cells(textCells(plainLine(text), column.width), cx - left, row, fg, fill, 0);
+        cx += column.width + TABLE_GAP;
+      });
+    });
+  }
+
+  /** A junction on the border where an edge meets the box, so the line visibly starts there. */
+  function port(box: SceneBox, start: Cell | undefined): void {
     if (start === undefined || box.sticky === true) return;
     if (box.shape === "start" || box.shape === "end") return;
     const [x, y] = start;
@@ -523,6 +574,10 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     // A person's head and a cylinder's lid line are kept: the edge joins them.
     if (box.shape === "person" && by === box.y && bx === box.x + Math.floor(box.w / 2)) return;
     if (box.shape === "cylinder" && by === box.y + 1) glyph = "┼";
+    // A line meeting a side on a table's divider row joins the divider.
+    const divider = box.y + (box.shape === "cylinder" ? 2 : 1) + box.lines.length;
+    const onSide = bx !== x;
+    if (box.table !== undefined && onSide && by === divider && by < box.y + box.h - 1) glyph = "┼";
     const { isFocus, stroke, fill } = look(box);
     put(bx, by, isFocus ? (HEAVY_PORTS[glyph] ?? glyph) : glyph, stroke, fill);
   }

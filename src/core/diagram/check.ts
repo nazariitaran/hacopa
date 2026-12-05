@@ -1,4 +1,5 @@
 import { parseC4 } from "./c4.ts";
+import { parseEr } from "./er.ts";
 import { type ParsedGraph, parseFlowchart } from "./flowchart.ts";
 import { parseSequence } from "./sequence.ts";
 import {
@@ -46,6 +47,8 @@ export function parse(source: SourceLines, kind: DiagramKind, detail: Detail): P
       return { kind: "graph", graph: parseC4(source, detail) };
     case "sequence":
       return { kind: "sequence", sequence: parseSequence(source) };
+    case "er":
+      return { kind: "graph", graph: parseEr(source, detail) };
   }
 }
 

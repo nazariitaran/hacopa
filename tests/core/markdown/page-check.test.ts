@@ -241,6 +241,8 @@ describe("checkPage() on Mermaid fences", () => {
       mermaid("C4Context", '  Person(user, "User")', "  Banana"),
       "",
       mermaid("sequenceDiagram", "  Alice->>Bob: Hi", "  Alice says hi"),
+      "",
+      mermaid("erDiagram", "  CUSTOMER ||--o{ ORDER : places", "  CUSTOMER ||--o{ ORDER"),
     ].join("\n");
     expect(checkPage(parsePage(source), PROJECT, checkDiagram)).toEqual([
       {
@@ -258,6 +260,11 @@ describe("checkPage() on Mermaid fences", () => {
         line: 24,
         rule: "diagram-syntax",
         message: "this line is not sequence diagram syntax hacopa reads",
+      },
+      {
+        line: 30,
+        rule: "diagram-syntax",
+        message: "this line is not ER diagram syntax hacopa reads",
       },
     ]);
   });
@@ -291,7 +298,7 @@ describe("checkPage() on Mermaid fences", () => {
       mermaid(),
       mermaid("", "   "),
       "~~~MERMAID",
-      "erDiagram",
+      "classDiagram",
       "  A ?? B",
       "~~~",
     ].join("\n");

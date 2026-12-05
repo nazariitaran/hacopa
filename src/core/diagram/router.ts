@@ -13,6 +13,12 @@ export interface RouteOptions {
   /** Extra cost of leaving or arriving on each side; a side left out is not used. */
   readonly exit?: Partial<Record<Side, number>>;
   readonly entry?: Partial<Record<Side, number>>;
+  /**
+   * Cells at each end that run straight out of the box and that no other net crosses or touches, so
+   * marks drawn on them read; a route with a lead of 2 is at least four cells long, so the ends'
+   * cells never overlap. 1 by default.
+   */
+  readonly lead?: 1 | 2;
 }
 
 const DX = [0, 1, 0, -1] as const;
@@ -170,6 +176,37 @@ export class Router {
     return id;
   }
 
+  /** Whether a line moving across or down may step into a cell: no wall, other end or other net along it. */
+  private enterable(i: number, horizontal: boolean, id: number): boolean {
+    const kind = at(this.wall, i);
+    if (kind === BOX || kind === RESERVED) return false;
+    if (kind === (horizontal ? FRAME_H : FRAME_V)) return false;
+    const endAt = at(this.end, i);
+    if (endAt !== -1 && endAt !== id) return false;
+    const along = horizontal ? at(this.hNet, i) : at(this.vNet, i);
+    return along === -1 || along === id;
+  }
+
+  /** What stepping into a cell that is no goal adds to a step: sharing, crossing, hugging. */
+  private passCost(i: number, horizontal: boolean, id: number): number {
+    const { hNet, vNet, hug, width } = this;
+    const along = horizontal ? at(hNet, i) : at(vNet, i);
+    const across = horizontal ? at(vNet, i) : at(hNet, i);
+    let cost = 0;
+    if (along === id) cost -= COST_STEP - COST_SHARE;
+    if (across !== -1 && across !== id) cost += COST_CROSS;
+    if (hug[i] === 1) cost += COST_HUG;
+    // Two lines in neighbouring cells read as one double line.
+    const side = horizontal ? width : 1;
+    const lines = horizontal ? hNet : vNet;
+    for (const nb of [i - side, i + side]) {
+      if (nb < 0 || nb >= lines.length) continue;
+      const parallel = at(lines, nb);
+      if (parallel !== -1 && parallel !== id) cost += COST_ALONGSIDE;
+    }
+    return cost;
+  }
+
   /**
    * Routes from one box to another: every cell from the one next to the source to the one next to
    * the target, which holds the arrowhead; null when there is no way through, or none found within
@@ -184,8 +221,9 @@ export class Router {
   ): Cell[] | null {
     const exit = options.exit ?? DEFAULT_EXIT;
     const entry = options.entry ?? DEFAULT_ENTRY;
+    const lead = options.lead ?? 1;
     const id = this.netId(net);
-    const { width, wall, hNet, vNet, hug, end, g, prev, mark } = this;
+    const { width, wall, hNet, vNet, end, g, prev, mark } = this;
     const { goalDir, goalCost, goalSeen, heap } = this;
     this.stamp++;
     const stamp = this.stamp;
@@ -211,19 +249,44 @@ export class Router {
     const h = (x: number, y: number) =>
       Math.max(to.x - 1 - x, 0, x - toRight) + Math.max(to.y - 1 - y, 0, y - toBottom);
 
+    // With a lead of 2 the search starts from the third cell of each port's straight lead, which no
+    // other route can reach at the same depth: a state is then a cell and a direction alone, and
+    // a detour that reaches it later is never cut off by a lead that reached it first.
+    const leads = new Map<number, readonly [number, number]>();
+    const seed = (state: number, cost: number, x: number, y: number) => {
+      if (mark[state] === reached && cost >= at(g, state)) return false;
+      mark[state] = reached;
+      g[state] = cost;
+      prev[state] = -1;
+      heap.push(cost + h(x, y), state);
+      return true;
+    };
     for (const port of ports(from, exit, false)) {
       const i = this.index(port.x, port.y);
       if (i < 0 || wall[i] !== 0) continue;
       const mine = end[i] === id;
       if (!mine && (end[i] !== -1 || hNet[i] !== -1 || vNet[i] !== -1)) continue;
-      const state = i * 4 + port.dir;
       const cost = port.cost + (mine ? 0 : COST_STEP);
-      if (mark[state] !== reached || cost < at(g, state)) {
-        mark[state] = reached;
-        g[state] = cost;
-        prev[state] = -1;
-        heap.push(cost + h(port.x, port.y), state);
+      if (lead === 1) {
+        seed(i * 4 + port.dir, cost, port.x, port.y);
+        continue;
       }
+      const dir = port.dir;
+      const horizontal = dir === E || dir === W;
+      const x1 = port.x + (DX[dir] ?? 0);
+      const y1 = port.y + (DY[dir] ?? 0);
+      const x2 = x1 + (DX[dir] ?? 0);
+      const y2 = y1 + (DY[dir] ?? 0);
+      const i1 = this.index(x1, y1);
+      const i2 = this.index(x2, y2);
+      if (i1 < 0 || i2 < 0 || mine || isGoal(i) || isGoal(i1) || isGoal(i2)) continue;
+      if (wall[i1] !== 0 || end[i1] !== -1 || hNet[i1] !== -1 || vNet[i1] !== -1) continue;
+      if (!this.enterable(i2, horizontal, id)) continue;
+      const lead1 = cost + COST_STEP + this.passCost(i1, horizontal, id);
+      const frame = wall[i2] === FRAME_H || wall[i2] === FRAME_V ? COST_FRAME : 0;
+      const lead2 = lead1 + COST_STEP + frame + this.passCost(i2, horizontal, id);
+      const state = i2 * 4 + dir;
+      if (seed(state, lead2, x2, y2)) leads.set(state, [i * 4 + dir, i1 * 4 + dir]);
     }
 
     let found = -1;
@@ -241,7 +304,7 @@ export class Router {
         found = state;
         break;
       }
-      const atStart = prev[state] === -1;
+      const atStart = lead === 1 && prev[state] === -1;
       const hn = at(hNet, cell);
       const vn = at(vNet, cell);
       // No bend where another edge crosses or a frame is crossed, nor right at the start.
@@ -261,33 +324,16 @@ export class Router {
         const next = ni * 4 + nd;
         if (mark[next] === done) continue;
         const horizontal = nd === E || nd === W;
+        if (!this.enterable(ni, horizontal, id)) continue;
         const kind = at(wall, ni);
-        if (kind === BOX || kind === RESERVED) continue;
-        if (kind === FRAME_H && horizontal) continue;
-        if (kind === FRAME_V && !horizontal) continue;
-        const endAt = at(end, ni);
-        if (endAt !== -1 && endAt !== id) continue;
-        const along = horizontal ? at(hNet, ni) : at(vNet, ni);
-        if (along !== -1 && along !== id) continue;
         let cost = base + COST_STEP + (turn !== 0 ? COST_BEND : 0);
         if (kind === FRAME_H || kind === FRAME_V) cost += COST_FRAME;
         if (isGoal(ni)) {
           if (goalDir[ni] !== nd) continue;
+          // The cell before the end of a lead of 2 is straight and crossed by no other net.
+          if (lead === 2 && (turn !== 0 || busy)) continue;
           cost += at(goalCost, ni);
-        } else {
-          const across = horizontal ? at(vNet, ni) : at(hNet, ni);
-          if (along === id) cost -= COST_STEP - COST_SHARE;
-          if (across !== -1 && across !== id) cost += COST_CROSS;
-          if (hug[ni] === 1) cost += COST_HUG;
-          // Two lines in neighbouring cells read as one double line.
-          const side = horizontal ? width : 1;
-          const lines = horizontal ? hNet : vNet;
-          for (const nb of [ni - side, ni + side]) {
-            if (nb < 0 || nb >= lines.length) continue;
-            const parallel = at(lines, nb);
-            if (parallel !== -1 && parallel !== id) cost += COST_ALONGSIDE;
-          }
-        }
+        } else cost += this.passCost(ni, horizontal, id);
         if (mark[next] !== reached || cost < at(g, next)) {
           mark[next] = reached;
           g[next] = cost;
@@ -301,6 +347,7 @@ export class Router {
 
     const path: number[] = [];
     for (let s = found; s !== -1; s = at(prev, s)) path.push(s);
+    path.push(...[...(leads.get(path[path.length - 1] ?? -1) ?? [])].reverse());
     path.reverse();
     const cells: Cell[] = [];
     for (let k = 0; k < path.length; k++) {
@@ -315,8 +362,10 @@ export class Router {
       const next = path[k + 1];
       if (next !== undefined) use(next & 3);
     }
-    end[(path[0] ?? 0) >> 2] = id;
-    end[(path[path.length - 1] ?? 0) >> 2] = ARROWHEAD;
+    for (let k = 0; k < lead && k < path.length; k++) {
+      end[(path[k] ?? 0) >> 2] = k === 0 ? id : ARROWHEAD;
+      end[(path[path.length - 1 - k] ?? 0) >> 2] = ARROWHEAD;
+    }
     return cells;
   }
 }

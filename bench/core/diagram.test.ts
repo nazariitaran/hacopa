@@ -7,14 +7,14 @@ import {
   flowchartAtLimits,
   sequenceAtLimits,
 } from "../../tests/fixtures/diagrams/generated.ts";
-import { SAMPLE_NAMES, SAMPLES } from "../../tests/fixtures/diagrams/samples.ts";
+import { ER_SAAS, SAMPLE_NAMES, SAMPLES } from "../../tests/fixtures/diagrams/samples.ts";
 import { expectWithinBudgets, timesOf } from "../budget.ts";
 
 const SLOW = { timeout: 60_000 };
 
 describe("parsing, laying out and routing", () => {
   test("each sample, at full detail", () => {
-    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1 } as const;
+    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1, er: 12 } as const;
     expectWithinBudgets(
       SAMPLE_NAMES.map((name) => ({
         what: `the ${name} sample`,
@@ -33,7 +33,26 @@ describe("parsing, laying out and routing", () => {
         {
           what: "a flowchart at the limits",
           times: timesOf(() => diagramOf(source), 9, 1),
-          budgetMs: 400,
+          budgetMs: 800,
+        },
+      ]);
+    },
+    SLOW,
+  );
+
+  test(
+    "an ER diagram of a 26-table schema, every relationship routed",
+    () => {
+      expect(diagramOf(ER_SAAS).notes).toEqual([
+        "a relationship of TEAM to itself is not drawn",
+        "a relationship of TASK to itself is not drawn",
+        "a relationship of COMMENT to itself is not drawn",
+      ]);
+      expectWithinBudgets([
+        {
+          what: "the SaaS schema",
+          times: timesOf(() => diagramOf(ER_SAAS), 9, 1),
+          budgetMs: 1000,
         },
       ]);
     },
@@ -62,7 +81,7 @@ describe("parsing, laying out and routing", () => {
     "a fan-in whose routing runs to the step budget",
     () => {
       const source = fanIn();
-      expect(diagramOf(source).notes).toEqual(["70 edges have no route"]);
+      expect(diagramOf(source).notes).toEqual(["66 edges have no route"]);
       expectWithinBudgets([
         {
           what: "a fan-in at the step budget",

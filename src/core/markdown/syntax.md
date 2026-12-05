@@ -70,12 +70,13 @@ const ready = true;
 
 ## Diagrams
 
-In the TUI, a `mermaid` fence (any case) holding a flowchart, a state diagram, a C4 diagram or a
-sequence diagram is drawn as a diagram, top to bottom whatever direction it names. A fence of any
-other Mermaid kind shows as code. `page check` reports a line of a drawn kind that hacopa does not
-read (`diagram-syntax`) and a diagram over a limit (`diagram-too-large`); the TUI lists such lines
-under the diagram too. A fence with nothing to draw shows as code. Valid Mermaid that is read but not
-drawn, such as a state note, is shown as a note under the diagram, not a problem.
+In the TUI, a `mermaid` fence (any case) holding a flowchart, a state diagram, a C4 diagram, a
+sequence diagram or an entity relationship diagram is drawn as a diagram, top to bottom whatever
+direction it names. A fence of any other Mermaid kind shows as code. `page check` reports a line of
+a drawn kind that hacopa does not read (`diagram-syntax`) and a diagram over a limit
+(`diagram-too-large`); the TUI lists such lines under the diagram too. A fence with nothing to draw
+shows as code. Valid Mermaid that is read but not drawn, such as a state note, is shown as a note
+under the diagram, not a problem.
 
 What each kind reads:
 
@@ -100,12 +101,23 @@ What each kind reads:
   `loop`, `alt`/`else`, `opt`, `par`/`and`, `critical`/`option`, `break` and `rect` blocks closed
   with `end`, `autonumber` and `title`. `box` is read but not drawn; `destroy`, `link`, `links`,
   `properties` and `details` lines are skipped.
+- ER diagram (`erDiagram`): entities by name (letters of any script, digits, `-` and `_`) or quoted,
+  with an alias (`p[Person]`, `p["Person"]`) where an entity is declared alone or with a block;
+  attribute blocks (`CUSTOMER {` ... `}`, one `type name` a line, the type with `[]`, `()` or a
+  closing `?`, the name with a leading `*`, then `PK`, `FK` and `UK` keys separated by commas and a
+  quoted comment); relationships `A ||--o{ B : label` with the ends `|o`, `||`, `}o`, `}|` and their
+  mirrors on either side, `--` or `..`, and a one-word or quoted label (`""` for none), or in words
+  (`CAR 1 to zero or more DRIVER : allows`, with `only one`, `1`, `zero or one`, `one or zero`,
+  `zero or more`, `zero or many`, `many(0)`, `0+`, `one or more`, `one or many`, `many(1)` and `1+`,
+  joined by `to` or `optionally to`); and `direction`. A relationship of an entity to itself is read
+  but not drawn; `style`, `classDef` and `class` lines and `:::class` suffixes are skipped. A title
+  comes from front matter.
 
-Every kind reads `%%` comments, front matter with a `title`, and `accTitle` and `accDescr` lines.
-A diagram holds at most 40,000 characters, 120 nodes, states or elements, 200 edges, transitions
-or relationships, 40 subgraphs, composite states or boundaries, 40 participants, and 1,000
-sequence messages, notes and block lines. A diagram within those that is still too large once laid
-out is not drawn, and `page check` does not report it.
+Every kind reads `%%` comments, front matter with a `title`, and `accTitle` and `accDescr` lines. A
+diagram holds at most 40,000 characters, 120 nodes, states, elements or entities, 200 edges,
+transitions or relationships, 40 subgraphs, composite states or boundaries, 40 participants, and
+1,000 sequence messages, notes and block lines. A diagram within those that is still too large once
+laid out is not drawn, and `page check` does not report it.
 
 ~~~markdown
 ```mermaid
@@ -113,6 +125,24 @@ flowchart TD
   A[Write] --> B{Review}
   B -->|approved| C([Merge])
   B -->|changes| A
+```
+~~~
+
+An ER diagram draws each entity with its attributes under a divider and marks each relationship's
+cardinality where it meets a box: a bar for one, `○` for zero, and a crow's foot for many.
+
+~~~markdown
+```mermaid
+erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  CUSTOMER {
+    uuid id PK
+    string email UK "login name"
+  }
+  ORDER {
+    uuid id PK
+    uuid customer_id FK
+  }
 ```
 ~~~
 

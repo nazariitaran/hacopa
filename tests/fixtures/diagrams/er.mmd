@@ -1,0 +1,95 @@
+---
+title: Shop
+---
+erDiagram
+  CUSTOMER ||--o{ ADDRESS : has
+  CUSTOMER ||..o{ ORDER : places
+  ADDRESS ||..o{ ORDER : "ships to"
+  ORDER ||--|{ ORDER_LINE : contains
+  PRODUCT ||..o{ ORDER_LINE : "ordered as"
+  PRODUCT ||--o{ PRODUCT_CATEGORY : "filed in"
+  CATEGORY ||--o{ PRODUCT_CATEGORY : files
+  ORDER ||..|{ PAYMENT : "paid by"
+  ORDER ||..o{ SHIPMENT : "sent in"
+  SHIPMENT ||--|{ SHIPMENT_LINE : carries
+  ORDER_LINE ||..o| SHIPMENT_LINE : "shipped as"
+  CUSTOMER ||..o{ REVIEW : writes
+  PRODUCT ||..o{ REVIEW : "reviewed in"
+
+  CUSTOMER {
+    uuid id PK
+    string email UK "login name"
+    string name
+    string phone
+    timestamp created_at
+  }
+  ADDRESS {
+    uuid id PK
+    uuid customer_id FK
+    string line1
+    string line2
+    string city
+    string postcode
+    string country "ISO 3166 code"
+  }
+  ORDER {
+    uuid id PK
+    uuid customer_id FK
+    uuid address_id FK "shipping address"
+    string status "placed, paid, sent"
+    int total_cents
+    timestamp placed_at
+  }
+  ORDER_LINE {
+    uuid id PK
+    uuid order_id FK
+    uuid product_id FK
+    int quantity
+    int unit_price_cents "price when ordered"
+  }
+  PRODUCT {
+    uuid id PK
+    string sku UK
+    string name
+    text description
+    int price_cents
+    int stock
+  }
+  CATEGORY {
+    uuid id PK
+    uuid parent_id FK "NULL at the top"
+    string name
+    string slug UK
+  }
+  PRODUCT_CATEGORY {
+    uuid product_id PK, FK
+    uuid category_id PK, FK
+  }
+  PAYMENT {
+    uuid id PK
+    uuid order_id FK
+    string provider
+    string reference UK "the provider's id"
+    int amount_cents
+    timestamp paid_at
+  }
+  SHIPMENT {
+    uuid id PK
+    uuid order_id FK
+    string carrier
+    string tracking UK
+    timestamp sent_at
+  }
+  SHIPMENT_LINE {
+    uuid shipment_id PK, FK
+    uuid order_line_id PK, FK
+    int quantity
+  }
+  REVIEW {
+    uuid id PK
+    uuid customer_id FK
+    uuid product_id FK
+    int rating "1 to 5"
+    text body
+    timestamp created_at
+  }

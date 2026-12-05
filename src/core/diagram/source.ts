@@ -3,16 +3,20 @@
  * notes a parser reports, and the limits.
  */
 
-export type DiagramKind = "flowchart" | "state" | "c4" | "sequence";
+export type DiagramKind = "flowchart" | "state" | "c4" | "sequence" | "er";
 
 export const DIAGRAM_KIND_NAMES: { readonly [K in DiagramKind]: string } = {
   flowchart: "Flowchart",
   state: "State diagram",
   c4: "C4 diagram",
   sequence: "Sequence diagram",
+  er: "ER diagram",
 };
 
-/** `compact` leaves out C4 descriptions and technologies on relationships. */
+/**
+ * `compact` leaves out C4 descriptions and technologies on relationships, and the types and
+ * comments of ER attributes.
+ */
 export type Detail = "full" | "compact";
 
 /** `syntax`: a line the parser does not understand; `too-large`: the input passes a limit. */
@@ -32,14 +36,14 @@ export interface DiagramProblem {
 export const DIAGRAM_LIMITS = {
   /** Characters of source. */
   sourceLength: 40_000,
-  /** Flowchart nodes, states or C4 elements. */
+  /** Flowchart nodes, states, C4 elements or ER entities. */
   nodes: 120,
-  /** Flowchart edges, transitions or C4 relationships. */
+  /** Flowchart edges, transitions, C4 or ER relationships. */
   edges: 200,
   /** Subgraphs, composite states or C4 boundaries. */
   groups: 40,
   /** Cells of a laid-out diagram, before any route or line is made. */
-  cells: 250_000,
+  cells: 500_000,
   participants: 40,
   /** Sequence messages, notes and block lines. */
   events: 1_000,
@@ -101,6 +105,7 @@ function kindOf(line: string): DiagramKind | null {
   if (line === "stateDiagram" || line === "stateDiagram-v2") return "state";
   if (C4_HEADERS.has(line)) return "c4";
   if (line === "sequenceDiagram") return "sequence";
+  if (line === "erDiagram") return "er";
   return null;
 }
 

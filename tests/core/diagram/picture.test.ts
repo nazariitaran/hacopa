@@ -179,6 +179,176 @@ describe("a diagram drawn at full size", () => {
   });
 });
 
+describe("an ER diagram", () => {
+  const BAR = { top: "╪", bottom: "╪", left: "╫", right: "╫" } as const;
+  const CROWS_FOOT = { top: "∧", bottom: "∨", left: "<", right: ">" } as const;
+  type Side = keyof typeof BAR;
+  const sideOf = ([x, y]: readonly [number, number], box: SceneBox): Side =>
+    y < box.y ? "top" : y >= box.y + box.h ? "bottom" : x < box.x ? "left" : "right";
+  /** Nearest the box the maximum, then the minimum. */
+  const expected = (words: string, side: Side): [string, string] => {
+    const many = words.endsWith("more");
+    const optional = words.startsWith("zero");
+    return [many ? CROWS_FOOT[side] : BAR[side], optional ? "○" : BAR[side]];
+  };
+  const cell = (picture: CellPicture, at: readonly [number, number] | undefined) =>
+    at === undefined ? "" : pictureCell(picture, at[0], at[1]).char;
+
+  for (const detail of ["full", "compact"] as const) {
+    test(`at ${detail} detail, both ends of every relationship carry its marks, on every side a line meets a box`, () => {
+      const scene = sample("er", detail);
+      const picture = full(scene);
+      const sides = new Set<Side>();
+      expect(scene.edges).toHaveLength(13);
+      for (const edge of scene.edges) {
+        const [, from = "", to = ""] = /: (.+) to (.+)$/.exec(edge.detail ?? "") ?? [];
+        const { cells } = edge;
+        const n = cells.length;
+        for (const [near, far, id, words] of [
+          [cells[0], cells[1], edge.from, from],
+          [cells[n - 1], cells[n - 2], edge.to, to],
+        ] as const) {
+          if (near === undefined || far === undefined || id === null) throw new Error("no end");
+          const side = sideOf(near, boxOf(scene, id));
+          sides.add(side);
+          expect([cell(picture, near), cell(picture, far)]).toEqual(expected(words, side));
+        }
+        expect(n).toBeGreaterThanOrEqual(4);
+      }
+      expect([...sides].sort()).toEqual(["bottom", "left", "right", "top"]);
+    });
+  }
+
+  test("a marked line joins the box at both ends, by its side's junction or the divider's cross, and has no arrowhead", () => {
+    const scene = sample("er");
+    const JUNCTION = { top: "┴", bottom: "┬", left: "┤", right: "├" } as const;
+    const ends = scene.edges.flatMap((edge) => {
+      expect(edge.arrowEnd).toBe(false);
+      return [
+        { edge, end: edge.cells[0], id: edge.from },
+        { edge, end: edge.cells[edge.cells.length - 1], id: edge.to },
+      ];
+    });
+    const borderOf = (end: readonly [number, number], box: SceneBox) => {
+      const [x, y] = end;
+      const side = sideOf(end, box);
+      const at: readonly [number, number] =
+        side === "top"
+          ? [x, y + 1]
+          : side === "bottom"
+            ? [x, y - 1]
+            : side === "left"
+              ? [x + 1, y]
+              : [x - 1, y];
+      return { side, at, divider: side !== "top" && side !== "bottom" && at[1] === box.y + 2 };
+    };
+    const picture = full(scene);
+    let crosses = 0;
+    for (const { end, id } of ends) {
+      if (end === undefined || id === null) throw new Error("no end");
+      const { side, at, divider } = borderOf(end, boxOf(scene, id));
+      expect(cell(picture, at)).toBe(divider ? "┼" : JUNCTION[side]);
+      if (divider) crosses++;
+    }
+    expect(crosses).toBeGreaterThan(0);
+    expect(trimmed(picture)).not.toMatch(/[▲▶▼◀]/);
+
+    // Focused, the box's junctions are heavy, the divider's cross too.
+    const onDivider = ends.find(({ end, id }) => {
+      if (end === undefined || id === null) return false;
+      return borderOf(end, boxOf(scene, id)).divider;
+    });
+    if (onDivider?.end === undefined || onDivider.id === null) throw new Error("no cross");
+    const focused = full(scene, { box: onDivider.id });
+    expect(cell(focused, borderOf(onDivider.end, boxOf(scene, onDivider.id)).at)).toBe("╋");
+  });
+
+  test("a non-identifying relationship is dashed between its marks, an identifying one solid", () => {
+    const scene = sample("er");
+    const picture = full(scene);
+    const middle = (edge: SceneEdge) =>
+      edge.cells
+        .slice(2, -2)
+        .map((at) => cell(picture, at))
+        .join("");
+    const places = edgeBetween(scene, "CUSTOMER", "ORDER");
+    expect(places.dashed).toBe(true);
+    expect(middle(places)).toMatch(/^[┆┄╭╮╰╯┼]+$/);
+    const contains = edgeBetween(scene, "ORDER", "ORDER_LINE");
+    expect(contains.dashed).toBe(false);
+    expect(middle(contains)).toMatch(/^[│─╭╮╰╯┼]+$/);
+  });
+
+  test("an entity: its name, a divider across the box, and its attributes in aligned columns", () => {
+    const scene = sample("er");
+    const order = boxOf(scene, "ORDER");
+    const rows = trimmed(full(scene))
+      .split("\n")
+      .slice(order.y, order.y + order.h)
+      .map((row) => row.slice(order.x + 1, order.x + order.w - 1));
+    expect(rows).toEqual([
+      "─────────────────────────┴──────────────────────",
+      "                     ORDER                      ",
+      "────────────────────────────────────────────────",
+      " uuid       id           PK                     ",
+      " uuid       customer_id  FK                     ",
+      " uuid       address_id   FK  shipping address   ",
+      " string     status           placed, paid, sent ",
+      " int        total_cents                         ",
+      " timestamp  placed_at                           ",
+      "───────────────┬────────────┬───────────────────",
+    ]);
+    const picture = full(scene);
+    expect(cell(picture, [order.x, order.y + 2])).toBe("├");
+    expect(cell(picture, [order.x + order.w - 1, order.y + 2])).toBe("┤");
+    const at = (x: number, y: number) => pictureCell(picture, x, y);
+    expect([at(order.x + 2, order.y + 3).fg, at(order.x + 13, order.y + 3).fg]).toEqual([
+      "text",
+      "text",
+    ]);
+    expect([at(order.x + 26, order.y + 3).fg, at(order.x + 30, order.y + 5).fg]).toEqual([
+      "mutedText",
+      "mutedText",
+    ]);
+  });
+
+  test("compact detail keeps names and keys, and leaves out types and comments", () => {
+    const scene = sample("er", "compact");
+    const order = boxOf(scene, "ORDER");
+    const rows = trimmed(full(scene))
+      .split("\n")
+      .slice(order.y + 3, order.y + order.h - 1)
+      .map((row) => row.slice(order.x + 1, order.x + order.w - 1));
+    expect(rows).toEqual([
+      " id           PK ",
+      " customer_id  FK ",
+      " address_id   FK ",
+      " status          ",
+      " total_cents     ",
+      " placed_at       ",
+    ]);
+  });
+
+  test("focused, an entity is heavy, divider too, and says its name and attribute count; a relationship says it in words", () => {
+    const scene = sample("er");
+    const order = boxOf(scene, "ORDER");
+    expect(order.detail).toBe("ORDER: 6 attributes");
+    const picture = full(scene, { box: "ORDER" });
+    expect(cell(picture, [order.x, order.y + 2])).toBe("┣");
+    expect(cell(picture, [order.x + 1, order.y + 2])).toBe("━");
+    const places = edgeBetween(scene, "CUSTOMER", "ORDER");
+    expect(places.detail).toBe("CUSTOMER places ORDER: exactly one to zero or more");
+    const lit = full(scene, { edge: places.id });
+    for (const k of [0, 1, places.cells.length - 2, places.cells.length - 1]) {
+      const [x, y] = places.cells[k] ?? [0, 0];
+      expect([pictureCell(lit, x, y).fg, pictureCell(lit, x, y).attributes & CELL_BOLD]).toEqual([
+        "focus",
+        CELL_BOLD,
+      ]);
+    }
+  });
+});
+
 describe("a focus", () => {
   test("a focused box: heavy border, its edges lit and drawn alone, its neighbours bright, the rest faded", () => {
     const scene = sample("flowchart");

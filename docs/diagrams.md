@@ -25,11 +25,19 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 
 - The limits are `DIAGRAM_LIMITS` in `src/core/diagram/source.ts`. Over one, the diagram has no scene and one `too-large` problem, on the line that passes it; the parser stops there.
 - The source's length is checked before anything is parsed, so the parsers never see more than it.
-- The laid-out area (`cells`) is known only after layout, so `checkDiagram()` cannot report it: a fence can check clean and still be too large to draw. It applies to every kind, sequence diagrams included, whose notes and dividers can reach millions of cells within the other limits. It is checked before any route or line's cells are made, and it bounds the router's memory, which is several dozen bytes a cell.
+- The laid-out area (`cells`) is known only after layout, so `checkDiagram()` cannot report it: a fence can check clean and still be too large to draw. It applies to every kind, sequence diagrams included, whose notes and dividers can reach millions of cells within the other limits. It is checked before any route or line's cells are made, and it bounds the router's memory, which is 91 bytes a cell: some 45 MB at the limit.
 - Groups reach the layout as a tree whatever the parser gives: `soundGroups()` in `src/core/diagram/layered.ts` keeps the first of a repeated id and moves a group whose parent is unknown or its own descendant to the root, since the layout recurses over groups.
 - Routing is bounded by search steps, not by the area: `ROUTE_STEPS` for one route and `SCENE_ROUTE_STEPS` for all routes of a diagram, in `src/core/diagram/graph-scene.ts`. A route that cannot be found otherwise searches the whole grid, and a fan-in into one box takes every way into it, so without the budgets a diagram well inside the count limits takes minutes. Steps are counted, not timed, so a scene is the same on every machine. An edge left unrouted is a note; more than three are one note. A graph laid out a second time for its labels ("Edge labels") routes again with budgets of its own, so a scene costs at most two layouts and two routings.
 - A route with every way into its target taken fails at once, before any search.
 - Every regex in a parser runs in linear time on a long hostile line. Two whitespace runs on either side of an optional group (`\s*(x)?\s*`) can split one run of spaces in quadratic ways: put the second run inside the group (`\s*(?:x\s*)?`). `tests/core/diagram/limits.test.ts` runs each parser on lines of 300,000 characters; a synchronous loop cannot be stopped by a test's timeout, so a quadratic one hangs the run.
+- ER attributes have no limit of their own: the source's length bounds them to a few thousand rows, which cost linear time, and the area they take counts against `cells`.
+
+## ER diagrams
+
+- A relationship's cardinality is drawn as glyphs over the two cells of its route next to each box (`cardinalityGlyphs()` in `src/core/diagram/marks.ts`). Each marked edge is a net of its own and is routed with `lead` 2: those cells run straight out of the box, no other net crosses or touches them, and the route is at least four cells long. So the glyphs never land on a corner, a crossing or each other, and need no room beside the line, as a label does. A label that falls back to its own line keeps off those cells (`labelSpot()`'s `lead`).
+- A bar is double (`╪`, `╫`), so a mark never reads as two lines crossing.
+- A marked edge has no arrowhead, so it gets a junction on the border where it meets its target too; on a table's divider row the junction is `┼`.
+- Compact detail leaves out attribute types and comments; names and keys stay.
 
 ## Scenes
 

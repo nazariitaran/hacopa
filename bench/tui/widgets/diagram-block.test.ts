@@ -5,10 +5,10 @@ import { layoutPage } from "../../../src/tui/widgets/markdown/layout.ts";
 import { SAMPLE_NAMES, SAMPLES } from "../../../tests/fixtures/diagrams/samples.ts";
 import { expectWithinBudgets, timesOf } from "../../budget.ts";
 
-const COLD_MS = 40;
+const COLD_MS = 60;
 const OTHER_WIDTH_MS = 4;
 
-/** A page with the four samples, each fence tagged so that no other page's cache holds it. */
+/** A page with every sample, each fence tagged so that no other page's cache holds it. */
 function samplesPage(tag: number): string {
   return SAMPLE_NAMES.map(
     (name) => `## ${name}\n\n\`\`\`mermaid\n${SAMPLES[name]}\n%% ${tag}\n\`\`\``,
@@ -18,7 +18,7 @@ function samplesPage(tag: number): string {
 const layout = (page: ReturnType<typeof parsePage>, width: number) =>
   layoutPage(page, { width, icons: ICONS.unicode, data: { openDiagram: () => {} } });
 
-describe("laying out a page with the four sample diagrams", () => {
+describe("laying out a page with the sample diagrams", () => {
   test("at 120 columns, and again at another width", () => {
     let tag = 0;
     const cold = timesOf(() => layout(parsePage(samplesPage(tag++)), 120), 31, 3);
@@ -30,7 +30,7 @@ describe("laying out a page with the four sample diagrams", () => {
     const other = timesOf(() => layout(page, run++ % 2 === 0 ? 80 : 100), 31, 3);
 
     expectWithinBudgets([
-      { what: "the four samples at 120 columns", times: cold, budgetMs: COLD_MS },
+      { what: "the samples at 120 columns", times: cold, budgetMs: COLD_MS },
       { what: "the same page at another width", times: other, budgetMs: OTHER_WIDTH_MS },
     ]);
   });

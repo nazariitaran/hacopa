@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseC4 } from "../../../src/core/diagram/c4.ts";
 import { checkDiagram } from "../../../src/core/diagram/check.ts";
 import { diagramOf, problemLines } from "../../../src/core/diagram/diagram.ts";
+import { parseEr } from "../../../src/core/diagram/er.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import type { Cell, Rect, Scene } from "../../../src/core/diagram/scene.ts";
 import { DIAGRAM_KIND_NAMES, readSource } from "../../../src/core/diagram/source.ts";
@@ -81,6 +82,7 @@ describe("the samples", () => {
       "Order lifecycle",
       "Bookshop — containers",
       "Paying for an order",
+      "Shop",
     ]);
     expect(DIAGRAM_KIND_NAMES.c4).toBe("C4 diagram");
   });
@@ -110,7 +112,7 @@ describe("the samples", () => {
 });
 
 describe("the router's invariants on every graph sample", () => {
-  for (const name of ["flowchart", "state", "c4"] as const) {
+  for (const name of ["flowchart", "state", "c4", "er"] as const) {
     for (const detail of DETAILS) {
       test(`${name} (${detail}): every edge runs from its source's border to its target's, never through a box`, () => {
         const scene = sceneOf(name, detail);
@@ -161,25 +163,27 @@ describe("the router's invariants on every graph sample", () => {
 
       test(`${name} (${detail}): edges of different nets never run along the same cell, and cross at right angles`, () => {
         const scene = sceneOf(name, detail);
-        // The router's nets: an edge's source, or the edge itself when it has a label.
-        // A labelled edge is its own net, whether or not its label found room; the parsed graph
-        // says which edges have one, `edge:<i>` being its i-th edge.
+        // The router's nets: an edge's source, or the edge itself when it has a label or
+        // cardinality marks. Such an edge is its own net, whether or not its label found room; the
+        // parsed graph says which edges are, `edge:<i>` being its i-th edge.
         const source = readSource(SAMPLES[name]);
         const parsed =
           name === "flowchart"
             ? parseFlowchart(source)
             : name === "state"
               ? parseState(source)
-              : parseC4(source, detail);
-        const labelled = new Set(
+              : name === "er"
+                ? parseEr(source, detail)
+                : parseC4(source, detail);
+        const ownNets = new Set(
           (parsed.spec?.edges ?? []).flatMap((e, i) =>
-            e.label === undefined ? [] : [`edge:${i}`],
+            e.label === undefined && e.ends === undefined ? [] : [`edge:${i}`],
           ),
         );
-        expect(labelled.size).toBeGreaterThan(3);
+        expect(ownNets.size).toBeGreaterThan(3);
         const netOf = (id: string) => {
           const edge = scene.edges.find((e) => e.id === id);
-          return labelled.has(id) ? id : (edge?.from ?? id);
+          return ownNets.has(id) ? id : (edge?.from ?? id);
         };
         const along = new Map<string, string>();
         const axes = new Map<string, Map<string, Set<string>>>();
@@ -218,12 +222,7 @@ describe("the router's invariants on every graph sample", () => {
 
 describe("kinds not drawn", () => {
   test("give no scene, no problem and no note", () => {
-    for (const source of [
-      "classDiagram\n  A <|-- B",
-      "erDiagram\n  A ||--o{ B : has",
-      "",
-      "pie\n",
-    ]) {
+    for (const source of ["classDiagram\n  A <|-- B", "gantt\n  title Plan", "", "pie\n"]) {
       expect(diagramOf(source)).toEqual({
         kind: null,
         title: null,

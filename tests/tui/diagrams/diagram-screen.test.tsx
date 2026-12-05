@@ -130,6 +130,32 @@ describe("opening a diagram", () => {
     expect(focusOf(loaded.app)).toBeNull();
   });
 
+  test("an ER diagram opens with its entities and cardinality marks; a focused entity gives its attribute count", async () => {
+    const schema = [
+      "erDiagram",
+      "  CUSTOMER ||--o{ ORDER : places",
+      "  CUSTOMER {",
+      "    uuid id PK",
+      "    string email",
+      "  }",
+      "  ORDER {",
+      "    uuid id PK",
+      "  }",
+    ].join("\n");
+    const loaded = await docsProject({
+      pages: [{ name: "Schema", body: fence(schema) }],
+      startOnDocs: true,
+    });
+    const { arrow, frame } = await openDiagram(loaded, "Schema");
+    expect(lines(frame)[0]).toContain("ER diagram");
+    for (const text of ["CUSTOMER", "uuid    id     PK", "places", "╪", "○", "∧"]) {
+      expect(frame).toContain(text);
+    }
+    const focused = await arrow("right");
+    expect(focusOf(loaded.app)).toEqual({ box: "CUSTOMER" });
+    expect(about(focused, "ER diagram")).toBe("CUSTOMER: 2 attributes");
+  });
+
   test("a fence that is not drawn opens nothing, and the notice says so", async () => {
     const loaded = await diagramsProject();
     const { setup, id, screens } = await openDiagram(loaded);

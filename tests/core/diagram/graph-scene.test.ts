@@ -51,6 +51,28 @@ describe("label spots", () => {
     expect(labelSpot(router, cells, 1, true)).toEqual({ x: 10, y: 5, onLine: true });
   });
 
+  test("a label goes on its line only clear of the lead cells that hold a marked route's marks", () => {
+    const router = new Router(20, 10);
+    const from = { x: 2, y: 3, w: 5, h: 3 };
+    const to = { x: 12, y: 3, w: 5, h: 3 };
+    router.block(from);
+    router.block(to);
+    const cells = router.route(from, to, "a", { exit: { right: 0 }, entry: { left: 0 }, lead: 2 });
+    expect(cells).toEqual([
+      [7, 4],
+      [8, 4],
+      [9, 4],
+      [10, 4],
+      [11, 4],
+    ]);
+    if (cells === null) return;
+    router.reserve({ x: 0, y: 3, w: 20, h: 1 });
+    router.reserve({ x: 0, y: 5, w: 20, h: 1 });
+    expect(labelSpot(router, cells, 3, false)).toEqual({ x: 8, y: 4, onLine: true });
+    expect(labelSpot(router, cells, 3, false, 2)).toBeNull();
+    expect(labelSpot(router, cells, 1, false, 2)).toBeNull();
+  });
+
   test("a route of one cell takes a label above, below or beside it", () => {
     const router = new Router(30, 10);
     const from = { x: 2, y: 5, w: 3, h: 1 };

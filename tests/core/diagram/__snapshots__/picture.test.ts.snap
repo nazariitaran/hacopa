@@ -1753,3 +1753,473 @@ exports[`a diagram drawn at full size the sequence sample at compact detail, as 
 
 "
 `;
+
+exports[`a diagram drawn at full size the er sample at full detail, as text and as tokens 1`] = `
+"
+
+
+                                               ┌───────────────────────────────────────┐                         ┌─────────────────────────┐
+                                               │               CUSTOMER                │                         │         PRODUCT         │        ┌────────────────────────────────────────┐
+                                               ├───────────────────────────────────────┤                         ├─────────────────────────┤        │                CATEGORY                │
+                                               │ uuid       id          PK             │                         │ uuid    id           PK │        ├────────────────────────────────────────┤
+                                               │ string     email       UK  login name │                         │ string  sku          UK │        │ uuid    id         PK                  │
+                                               │ string     name                       │                         │ string  name            │        │ uuid    parent_id  FK  NULL at the top │
+                                               │ string     phone                      │                         │ text    description     │        │ string  name                           │
+                                               │ timestamp  created_at                 │                         │ int     price_cents     │        │ string  slug       UK                  │
+                                               └──┬──────────────┬───────────────────┬─┘                         │ int     stock           │        └────────────────┬───────────────────────┘
+                                                  ╪              ╪                   ╪                           └─┬─────────────┬────────┬┘                         ╪
+                                                  ╪              ╪                   ╪                             ╪             ╪        ╪                          ╪
+                                                  │              ┆                   ┆                             ╪             ╪        ╪                          │
+                                                  │ has          ┆                   ┆ writes                      ┆ reviewed in ┆        │                          │
+                                                  ○              ┆                   ○                             ○             ┆        │                          │ files
+                                                  ∧              ┆                   ∧                             ∧             ┆        │                          │
+               ┌──────────────────────────────────┴─────┐        ┆                ┌──┴─────────────────────────────┴───┐         ┆        │                          ○
+               │                ADDRESS                 │        ┆                │               REVIEW               │         ┆        │                          ∧
+               ├────────────────────────────────────────┤        ┆                ├────────────────────────────────────┤         ┆        │          ┌───────────────┴───────────┐
+               │ uuid    id           PK                │        ┆                │ uuid       id           PK         │         ┆        │          │     PRODUCT_CATEGORY      │
+               │ uuid    customer_id  FK                │        ┆                │ uuid       customer_id  FK         │         ┆        ╰────────○<┼───────────────────────────┤
+               │ string  line1                          │        ┆ places         │ uuid       product_id   FK         │         ┆     filed in      │ uuid  product_id   PK, FK │
+               │ string  line2                          │        ┆                │ int        rating           1 to 5 │         ┆                   │ uuid  category_id  PK, FK │
+               │ string  city                           │        ┆                │ text       body                    │         ┆                   └───────────────────────────┘
+               │ string  postcode                       │        ┆                │ timestamp  created_at              │         ┆
+               │ string  country          ISO 3166 code │        ┆                └────────────────────────────────────┘         ┆
+               └────────────────────┬───────────────────┘        ┆                                                               ┆
+                                    ╪                            ┆                                                               ┆
+                                    ╪                            ┆                                                               ┆
+                                    ┆                            ┆                                                               ┆ ordered as
+                                    ┆                            ○                                                               ┆
+                                    ┆                            ∧                                                               ┆
+                                    ┆  ┌─────────────────────────┴──────────────────────┐                                        ┆
+                           ships to ┆  │                     ORDER                      │                                        ┆
+                                    ┆  ├────────────────────────────────────────────────┤                                        ┆
+                                    ┆  │ uuid       id           PK                     │                                        ┆
+                                    ╰○<┤ uuid       customer_id  FK                     │                                        ┆
+                                       │ uuid       address_id   FK  shipping address   ├╫╫──╮                                   ┆
+                                       │ string     status           placed, paid, sent │    │                                   ┆
+                                       │ int        total_cents                         │    │                                   ┆
+                                       │ timestamp  placed_at                           │    │                                   ┆
+                                       └───────────────┬────────────┬───────────────────┘    │                                   ┆
+                                                       ╪            ╪                        │ contains                          ┆
+                                                       ╪            ╪                        │                                   ┆
+                                                       ┆            ┆ sent in                │                                   ┆
+                                                       ┆            ○                        │                                   ○
+                                                       ┆ paid by    ∧                        │                                   ∧
+   ┌────────────────────────────────────────────────┐  ┆     ┌──────┴──────────────────┐     │  ┌────────────────────────────────┴───────────────┐
+   │                    PAYMENT                     │  ┆     │        SHIPMENT         │     │  │                   ORDER_LINE                   │
+   ├────────────────────────────────────────────────┤  ┆     ├─────────────────────────┤     ╰╫<┼────────────────────────────────────────────────┤
+   │ uuid       id            PK                    │  ┆     │ uuid       id        PK │        │ uuid  id                PK                     │
+   │ uuid       order_id      FK                    ├>╫╯     │ uuid       order_id  FK │     ╭╫╫┤ uuid  order_id          FK                     │
+   │ string     provider                            │        │ string     carrier      │     ┆  │ uuid  product_id        FK                     │
+   │ string     reference     UK  the provider's id │        │ string     tracking  UK │     ┆  │ int   quantity                                 │
+   │ int        amount_cents                        │        │ timestamp  sent_at      │     ┆  │ int   unit_price_cents      price when ordered │
+   │ timestamp  paid_at                             │        └─────────────────────┬───┘     ┆  └────────────────────────────────────────────────┘
+   └────────────────────────────────────────────────┘                              ╪         ┆ shipped as
+                                                                                   ╪         ┆
+                                                                                   │         ┆
+                                                                                   │ carries ┆
+                                                                                   ╪         ○
+                                                                                   ∧         ╪
+                                                                                ┌──┴─────────┴────────────────┐
+                                                                                │        SHIPMENT_LINE        │
+                                                                                ├─────────────────────────────┤
+                                                                                │ uuid  shipment_id    PK, FK │
+                                                                                │ uuid  order_line_id  PK, FK │
+                                                                                │ int   quantity              │
+                                                                                └─────────────────────────────┘
+
+
+
+
+"
+`;
+
+exports[`a diagram drawn at full size the er sample at full detail, as text and as tokens 2`] = `
+"
+
+
+                                               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                         aaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                               a               TTTTTTTT                a                         a         TTTTTTT         a        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                         aaaaaaaaaaaaaaaaaaaaaaaaaaa        a                TTTTTTTT                a
+                                               a tttt       tt          mm             a                         a tttt    tt           mm a        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                               a tttttt     ttttt       mm  mmmmm mmmm a                         a tttttt  ttt          mm a        a tttt    tt         mm                  a
+                                               a tttttt     tttt                       a                         a tttttt  tttt            a        a tttt    ttttttttt  mm  mmmm mm mmm mmm a
+                                               a tttttt     ttttt                      a                         a tttt    ttttttttttt     a        a tttttt  tttt                           a
+                                               a ttttttttt  tttttttttt                 a                         a ttt     ttttttttttt     a        a tttttt  tttt       mm                  a
+                                               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                         a ttt     ttttt           a        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                                  t              t                   t                           aaaaaaaaaaaaaaaaaaaaaaaaaaa                         t
+                                                  t              t                   t                             t             t        t                          t
+                                                  m              m                   m                             t             t        t                          m
+                                                  m ttt          m                   m tttttt                      m tttttttt tt m        m                          m
+                                                  t              m                   t                             t             m        m                          m ttttt
+                                                  t              m                   t                             t             m        m                          m
+               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        m                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa         m        m                          t
+               a                TTTTTTT                 a        m                a               TTTTTT               a         m        m                          t
+               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        m                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa         m        m          aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+               a tttt    tt           mm                a        m                a tttt       tt           mm         a         m        m          a     TTTTTTTTTTTTTTTT      a
+               a tttt    ttttttttttt  mm                a        m                a tttt       ttttttttttt  mm         a         m        mmmmmmmmmttaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+               a tttttt  ttttt                          a        m tttttt         a tttt       tttttttttt   mm         a         m     ttttt tt      a tttt  tttttttttt   mmm mm a
+               a tttttt  ttttt                          a        m                a ttt        tttttt           m mm m a         m                   a tttt  ttttttttttt  mmm mm a
+               a tttttt  tttt                           a        m                a tttt       tttt                    a         m                   aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+               a tttttt  tttttttt                       a        m                a ttttttttt  tttttttttt              a         m
+               a tttttt  ttttttt          mmm mmmm mmmm a        m                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa         m
+               aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        m                                                               m
+                                    t                            m                                                               m
+                                    t                            m                                                               m
+                                    m                            m                                                               m ttttttt tt
+                                    m                            t                                                               m
+                                    m                            t                                                               m
+                                    m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                                        m
+                           ttttt tt m  a                     TTTTT                      a                                        m
+                                    m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                                        m
+                                    m  a tttt       tt           mm                     a                                        m
+                                    mtta tttt       ttttttttttt  mm                     a                                        m
+                                       a tttt       tttttttttt   mm  mmmmmmmm mmmmmmm   attmmm                                   m
+                                       a tttttt     tttttt           mmmmmmm mmmmm mmmm a    m                                   m
+                                       a ttt        ttttttttttt                         a    m                                   m
+                                       a ttttttttt  ttttttttt                           a    m                                   m
+                                       aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa    m                                   m
+                                                       t            t                        m tttttttt                          m
+                                                       t            t                        m                                   m
+                                                       m            m tttt tt                m                                   m
+                                                       m            t                        m                                   t
+                                                       m tttt tt    t                        m                                   t
+   aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  m     aaaaaaaaaaaaaaaaaaaaaaaaaaa     m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+   a                    TTTTTTT                     a  m     a        TTTTTTTT         a     m  a                   TTTTTTTTTT                   a
+   aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  m     aaaaaaaaaaaaaaaaaaaaaaaaaaa     mttaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+   a tttt       tt            mm                    a  m     a tttt       tt        mm a        a tttt  tt                mm                     a
+   a tttt       tttttttt      mm                    attm     a tttt       tttttttt  mm a     mtta tttt  tttttttt          mm                     a
+   a tttttt     tttttttt                            a        a tttttt     ttttttt      a     m  a tttt  tttttttttt        mm                     a
+   a tttttt     ttttttttt     mm  mmm mmmmmmmmmm mm a        a tttttt     tttttttt  mm a     m  a ttt   tttttttt                                 a
+   a ttt        tttttttttttt                        a        a ttttttttt  ttttttt      a     m  a ttt   tttttttttttttttt      mmmmm mmmm mmmmmmm a
+   a ttttttttt  ttttttt                             a        aaaaaaaaaaaaaaaaaaaaaaaaaaa     m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+   aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                              t         m ttttttt tt
+                                                                                   t         m
+                                                                                   m         m
+                                                                                   m ttttttt m
+                                                                                   t         t
+                                                                                   t         t
+                                                                                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                                                                a        TTTTTTTTTTTTT        a
+                                                                                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                                                                a tttt  ttttttttttt    mmm mm a
+                                                                                a tttt  ttttttttttttt  mmm mm a
+                                                                                a ttt   tttttttt              a
+                                                                                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+
+
+
+
+
+
+
+
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                               sssssssssssssssssssssssssssssssssssssssss                         sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssss
+                                                                                                                 sssssssssssssssssssssssssss
+
+
+
+
+
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss                             sssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss                         ssssssssssssssssssssssssssssssssssssss
+               ssssssssssssssssssssssssssssssssssssssssss
+
+
+
+
+
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+                                       ssssssssssssssssssssssssssssssssssssssssssssssssss
+
+
+
+
+
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss        sssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssssssssssssssssssss
+   ssssssssssssssssssssssssssssssssssssssssssssssssss
+
+
+
+
+
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+                                                                                sssssssssssssssssssssssssssssss
+
+
+
+
+"
+`;
+
+exports[`a diagram drawn at full size the er sample at compact detail, as text and as tokens 1`] = `
+"
+
+
+                          ┌────────────────┐                            ┌─────────────────┐
+                          │    CUSTOMER    │                            │     PRODUCT     │         ┌───────────────┐
+                          ├────────────────┤                            ├─────────────────┤         │   CATEGORY    │
+                          │ id          PK │                            │ id           PK │         ├───────────────┤
+                      ╭─╫╫┤ email       UK ├╫╫┄┄┄┄╮                     │ sku          UK │         │ id         PK │
+                      │   │ name           │      ┆                     │ name            │         │ parent_id  FK │
+                      │   │ phone          │      ┆ writes              │ description     │         │ name          │
+                      │   │ created_at     │      ┆                     │ price_cents     │         │ slug       UK │
+                  has │   └──────┬─────────┘      ┆                     │ stock           │         └───────┬───────┘
+                      │          ╪                ┆                     └┬─┬─────────────┬┘                 ╪
+                      │          ╪                ┆                      ╪ ╪             ╪                  ╪
+                      │          ┆                ┆                      ╪ ╪             ╪                  │
+                      │          ┆                ┆                      ┆ ┆             │                  │
+                      ○          ┆                ○                      ┆ ┆             │                  │ files
+                      ∧          ┆                ∧                      ┆ ┆             │                  │
+     ┌────────────────┴┐         ┆               ┌┴────────────────┐     ┆ ┆             │                  ○
+     │     ADDRESS     │         ┆               │     REVIEW      │   ╭┄┼┄╯             │                  ∧
+     ├─────────────────┤         ┆               ├─────────────────┤   ┆ ┆ reviewed in   │       ┌──────────┴──────────┐
+     │ id           PK │         ┆               │ id           PK │   ┆ ┆      filed in │       │  PRODUCT_CATEGORY   │
+     │ customer_id  FK │         ┆               │ customer_id  FK ├>○┄┼┄╯               ╰─────○<┼─────────────────────┤
+     │ line1           │         ┆ places        │ product_id   FK │   ┆                         │ product_id   PK, FK │
+     │ line2           │         ┆               │ rating          │   ┆                         │ category_id  PK, FK │
+     │ city            │         ┆               │ body            │   ┆                         └─────────────────────┘
+     │ postcode        │         ┆               │ created_at      │   ┆
+     │ country         │         ┆               └─────────────────┘   ┆
+     └──────────────┬──┘         ┆                                     ┆
+                    ╪            ┆                                     ┆ ordered as
+                    ╪            ┆                                     ┆
+                    ┆            ┆                                     ┆
+                    ┆            ○                                     ┆
+                    ┆            ∧                                     ┆
+                    ┆  ┌─────────┴───────┐                             ┆
+           ships to ┆  │      ORDER      │                             ┆
+                    ┆  ├─────────────────┤                             ┆
+                    ┆  │ id           PK │                             ┆
+                    ╰○<┤ customer_id  FK │        contains             ┆
+                       │ address_id   FK ├╫╫────────────╮              ┆
+                       │ status          │              │              ┆
+                       │ total_cents     │              │              ┆
+                       │ placed_at       │              │              ┆
+                       └─┬───────┬───────┘              │              ┆
+                         ╪       ╪                      │              ┆
+                         ╪       ╪                      │              ┆
+                         ┆       ┆ sent in              │              ┆
+                         ┆       ○                      ╪              ○
+                 paid by ┆       ∧                      ∧              ∧
+   ┌──────────────────┐  ┆     ┌─┴────────────┐        ┌┴──────────────┴──────┐
+   │     PAYMENT      │  ┆     │   SHIPMENT   │        │      ORDER_LINE      │
+   ├──────────────────┤  ┆     ├──────────────┤        ├──────────────────────┤
+   │ id            PK │  ┆     │ id        PK │        │ id                PK │
+   │ order_id      FK ├>╫╯     │ order_id  FK │        │ order_id          FK │
+   │ provider         │        │ carrier      │        │ product_id        FK │
+   │ reference     UK │        │ tracking  UK │        │ quantity             │
+   │ amount_cents     │        │ sent_at      │        │ unit_price_cents     │
+   │ paid_at          │        └───────────┬──┘        └───┬──────────────────┘
+   └──────────────────┘                    ╪               ╪
+                                           ╪               ╪
+                                           │               ┆
+                                           │ carries       ┆ shipped as
+                                           ╪               ○
+                                           ∧               ╪
+                                        ┌──┴───────────────┴────┐
+                                        │     SHIPMENT_LINE     │
+                                        ├───────────────────────┤
+                                        │ shipment_id    PK, FK │
+                                        │ order_line_id  PK, FK │
+                                        │ quantity              │
+                                        └───────────────────────┘
+
+
+
+
+"
+`;
+
+exports[`a diagram drawn at full size the er sample at compact detail, as text and as tokens 2`] = `
+"
+
+
+                          aaaaaaaaaaaaaaaaaa                            aaaaaaaaaaaaaaaaaaa
+                          a    TTTTTTTT    a                            a     TTTTTTT     a         aaaaaaaaaaaaaaaaa
+                          aaaaaaaaaaaaaaaaaa                            aaaaaaaaaaaaaaaaaaa         a   TTTTTTTT    a
+                          a tt          mm a                            a tt           mm a         aaaaaaaaaaaaaaaaa
+                      mmtta ttttt       mm attmmmmm                     a ttt          mm a         a tt         mm a
+                      m   a tttt           a      m                     a tttt            a         a ttttttttt  mm a
+                      m   a ttttt          a      m tttttt              a ttttttttttt     a         a tttt          a
+                      m   a tttttttttt     a      m                     a ttttttttttt     a         a tttt       mm a
+                  ttt m   aaaaaaaaaaaaaaaaaa      m                     a ttttt           a         aaaaaaaaaaaaaaaaa
+                      m          t                m                     aaaaaaaaaaaaaaaaaaa                 t
+                      m          t                m                      t t             t                  t
+                      m          m                m                      t t             t                  m
+                      m          m                m                      m m             m                  m
+                      t          m                t                      m m             m                  m ttttt
+                      t          m                t                      m m             m                  m
+     aaaaaaaaaaaaaaaaaaa         m               aaaaaaaaaaaaaaaaaaa     m m             m                  t
+     a     TTTTTTT     a         m               a     TTTTTT      a   mmmmm             m                  t
+     aaaaaaaaaaaaaaaaaaa         m               aaaaaaaaaaaaaaaaaaa   m m tttttttt tt   m       aaaaaaaaaaaaaaaaaaaaaaa
+     a tt           mm a         m               a tt           mm a   m m      ttttt tt m       a  TTTTTTTTTTTTTTTT   a
+     a ttttttttttt  mm a         m               a ttttttttttt  mm attmmmm               mmmmmmttaaaaaaaaaaaaaaaaaaaaaaa
+     a ttttt           a         m tttttt        a tttttttttt   mm a   m                         a tttttttttt   mmm mm a
+     a ttttt           a         m               a tttttt          a   m                         a ttttttttttt  mmm mm a
+     a tttt            a         m               a tttt            a   m                         aaaaaaaaaaaaaaaaaaaaaaa
+     a tttttttt        a         m               a tttttttttt      a   m
+     a ttttttt         a         m               aaaaaaaaaaaaaaaaaaa   m
+     aaaaaaaaaaaaaaaaaaa         m                                     m
+                    t            m                                     m ttttttt tt
+                    t            m                                     m
+                    m            m                                     m
+                    m            t                                     m
+                    m            t                                     m
+                    m  aaaaaaaaaaaaaaaaaaa                             m
+           ttttt tt m  a      TTTTT      a                             m
+                    m  aaaaaaaaaaaaaaaaaaa                             m
+                    m  a tt           mm a                             m
+                    mtta ttttttttttt  mm a        tttttttt             m
+                       a tttttttttt   mm attmmmmmmmmmmmmm              m
+                       a tttttt          a              m              m
+                       a ttttttttttt     a              m              m
+                       a ttttttttt       a              m              m
+                       aaaaaaaaaaaaaaaaaaa              m              m
+                         t       t                      m              m
+                         t       t                      m              m
+                         m       m tttt tt              m              m
+                         m       t                      t              t
+                 tttt tt m       t                      t              t
+   aaaaaaaaaaaaaaaaaaaa  m     aaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaa
+   a     TTTTTTT      a  m     a   TTTTTTTT   a        a      TTTTTTTTTT      a
+   aaaaaaaaaaaaaaaaaaaa  m     aaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaa
+   a tt            mm a  m     a tt        mm a        a tt                mm a
+   a tttttttt      mm attm     a tttttttt  mm a        a tttttttt          mm a
+   a tttttttt         a        a ttttttt      a        a tttttttttt        mm a
+   a ttttttttt     mm a        a tttttttt  mm a        a tttttttt             a
+   a tttttttttttt     a        a ttttttt      a        a tttttttttttttttt     a
+   a ttttttt          a        aaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaa
+   aaaaaaaaaaaaaaaaaaaa                    t               t
+                                           t               t
+                                           m               m
+                                           m ttttttt       m ttttttt tt
+                                           t               t
+                                           t               t
+                                        aaaaaaaaaaaaaaaaaaaaaaaaa
+                                        a     TTTTTTTTTTTTT     a
+                                        aaaaaaaaaaaaaaaaaaaaaaaaa
+                                        a ttttttttttt    mmm mm a
+                                        a ttttttttttttt  mmm mm a
+                                        a tttttttt              a
+                                        aaaaaaaaaaaaaaaaaaaaaaaaa
+
+
+
+
+
+
+
+
+
+                          ssssssssssssssssss                            sssssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                          ssssssssssssssssss                            sssssssssssssssssss         sssssssssssssssss
+                                                                        sssssssssssssssssss
+
+
+
+
+
+     sssssssssssssssssss                         sssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss                             sssssssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss
+     sssssssssssssssssss                         sssssssssssssssssss
+     sssssssssssssssssss
+
+
+
+
+
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+                       sssssssssssssssssss
+
+
+
+
+
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss        ssssssssssssssss        ssssssssssssssssssssssss
+   ssssssssssssssssssss
+
+
+
+
+
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+                                        sssssssssssssssssssssssss
+
+
+
+
+"
+`;

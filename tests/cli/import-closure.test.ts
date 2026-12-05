@@ -65,8 +65,10 @@ const FENCES = [join(DIAGRAM, "fences.ts")];
 const PARSERS = [
   "c4.ts",
   "check.ts",
+  "er.ts",
   "fences.ts",
   "flowchart.ts",
+  "marks.ts",
   "sequence.ts",
   "source.ts",
   "state.ts",

@@ -1,21 +1,24 @@
 import { layoutLayered, soundGroups } from "./layered.ts";
-import { type RouteOptions, Router } from "./router.ts";
-import type {
-  Cell,
-  EdgeLabel,
-  Rect,
-  Scene,
-  SceneBox,
-  SceneEdge,
-  SceneLine,
-  Shape,
-  Tone,
+import { type Cardinality, cardinalityGlyphs } from "./marks.ts";
+import { type RouteOptions, Router, type Side } from "./router.ts";
+import {
+  type Cell,
+  type EdgeLabel,
+  type Rect,
+  type Scene,
+  type SceneBox,
+  type SceneEdge,
+  type SceneLine,
+  type SceneTable,
+  type Shape,
+  type Tone,
+  tableWidth,
 } from "./scene.ts";
 import { textWidth } from "./text.ts";
 
 /**
  * Boxes and arrows to a scene, for every diagram drawn with the layered layout (flowchart, state,
- * C4): size the boxes, lay them out, route the edges round them, then find a free spot for each
+ * C4, ER): size the boxes, lay them out, route the edges round them, then find a free spot for each
  * edge's label.
  */
 
@@ -29,6 +32,8 @@ export interface GraphNode {
   /** A fixed size; otherwise from the lines. */
   readonly w?: number | undefined;
   readonly h?: number | undefined;
+  /** An ER entity's attributes, under its lines. */
+  readonly table?: SceneTable | undefined;
 }
 
 export interface GraphGroup {
@@ -45,6 +50,8 @@ export interface GraphEdge {
   readonly dashed?: boolean | undefined;
   readonly arrow?: boolean | undefined;
   readonly detail?: string | undefined;
+  /** An ER relationship's cardinality at each end, marked where the line meets each box. */
+  readonly ends?: { readonly from: Cardinality; readonly to: Cardinality } | undefined;
 }
 
 export interface GraphSpec {
@@ -78,10 +85,12 @@ const GROUP_PAD = { x: 3, top: 3, bottom: 2 } as const;
  * takes a long detour, and a diagram that needs more is too tangled to read; counting steps rather
  * than time keeps the scene the same on every machine.
  */
-export const ROUTE_STEPS = 60_000;
-export const SCENE_ROUTE_STEPS = 600_000;
+export const ROUTE_STEPS = 100_000;
+export const SCENE_ROUTE_STEPS = 1_000_000;
 /** More unplaced edges or labels, or problems shown with a diagram, than this are one line. */
 export const NOTES_EACH = 3;
+/** Cells at each end of an ER relationship's route that carry its cardinality glyphs. */
+const MARK_CELLS = 2;
 
 function usable(spec: GraphSpec): GraphEdge[] {
   const known = new Set(spec.nodes.map((node) => node.id));
@@ -93,9 +102,13 @@ function usable(spec: GraphSpec): GraphEdge[] {
 function sizeOf(node: GraphNode): { w: number; h: number } {
   let widest = 1;
   for (const line of node.lines) widest = Math.max(widest, textWidth(line.text));
+  const { table } = node;
+  if (table !== undefined) widest = Math.max(widest, tableWidth(table));
+  // A table sits under a divider.
+  const rows = table === undefined ? 0 : table.rows.length + 1;
   return {
     w: node.w ?? widest + 4,
-    h: node.h ?? node.lines.length + 2 + (node.shape === "cylinder" ? 1 : 0),
+    h: node.h ?? node.lines.length + rows + 2 + (node.shape === "cylinder" ? 1 : 0),
   };
 }
 
@@ -236,6 +249,7 @@ function drawGraph(
       lines: node.lines,
       selectable: true,
       detail: node.detail ?? neighbours(node.id),
+      ...(node.table === undefined ? {} : { table: node.table }),
     });
   }
 
@@ -253,23 +267,32 @@ function drawGraph(
   // it rather than through the room beside its line.
   const routes = new Map<number, Cell[]>();
   const labels = new Map<number, EdgeLabel>();
+  const marks = new Map<number, EdgeLabel[]>();
   const unrouted: string[] = [];
   const roomless: Array<{ i: number; note: string }> = [];
   let onLine = 0;
   for (const { edge, i, a, b } of order) {
     const backwards = b.y + b.h <= a.y;
-    // A labelled edge is its own net, so "yes" and "no" do not leave on one line.
-    const net = edge.label === undefined ? edge.from : `${edge.from}#${i}`;
+    const { ends } = edge;
+    // A labelled or marked edge is its own net, so "yes" and "no" do not leave on one line, and
+    // each end has cells of its own for its marks.
+    const net = edge.label === undefined && ends === undefined ? edge.from : `${edge.from}#${i}`;
     const budget = Math.min(ROUTE_STEPS, SCENE_ROUTE_STEPS - router.expanded);
-    const cells = budget > 0 ? router.route(a, b, net, backwards ? BACKWARDS : {}, budget) : null;
+    const options: RouteOptions = {
+      ...(backwards ? BACKWARDS : {}),
+      ...(ends === undefined ? {} : { lead: MARK_CELLS }),
+    };
+    const cells = budget > 0 ? router.route(a, b, net, options, budget) : null;
     if (cells === null) {
       unrouted.push(`no route for the edge from ${name(edge.from)} to ${name(edge.to)}`);
       continue;
     }
     routes.set(i, cells);
+    if (ends !== undefined) marks.set(i, endMarks(cells, a, b, ends));
     if (edge.label === undefined) continue;
     const length = textWidth(edge.label);
-    const spot = labelSpot(router, cells, length, spec.labelsNearSource);
+    const lead = ends === undefined ? 0 : MARK_CELLS;
+    const spot = labelSpot(router, cells, length, spec.labelsNearSource, lead);
     if (spot === null) {
       roomless.push({ i, note: `no room for the label "${edge.label}"` });
       continue;
@@ -292,6 +315,7 @@ function drawGraph(
     const cells = routes.get(i);
     if (cells === undefined) return;
     const label = labels.get(i);
+    const marked = marks.get(i);
     const detail =
       edge.detail ??
       (edge.label === undefined
@@ -308,6 +332,7 @@ function drawGraph(
       selectable: true,
       detail,
       ...(label === undefined ? {} : { label }),
+      ...(marked === undefined ? {} : { marks: marked }),
     });
   });
 
@@ -328,6 +353,34 @@ function drawGraph(
   };
 }
 
+/** The side of a box a route's end cell lies against. */
+function sideOf(cell: Cell, box: Rect): Side {
+  const [x, y] = cell;
+  if (y < box.y) return "top";
+  if (y >= box.y + box.h) return "bottom";
+  return x < box.x ? "left" : "right";
+}
+
+/**
+ * Cardinality glyphs on the two cells next to each box. The router keeps those cells straight and
+ * a marked route at least `2 * MARK_CELLS` long, so the four never overlap.
+ */
+function endMarks(
+  cells: readonly Cell[],
+  from: Rect,
+  to: Rect,
+  ends: { readonly from: Cardinality; readonly to: Cardinality },
+): EdgeLabel[] {
+  const at = (k: number, text: string): EdgeLabel => {
+    const [x, y] = cells[k] ?? [0, 0];
+    return { text, x, y };
+  };
+  const last = cells.length - 1;
+  const [nearFrom, farFrom] = cardinalityGlyphs(ends.from, sideOf(cells[0] ?? [0, 0], from));
+  const [nearTo, farTo] = cardinalityGlyphs(ends.to, sideOf(cells[last] ?? [0, 0], to));
+  return [at(0, nearFrom), at(1, farFrom), at(last - 1, farTo), at(last, nearTo)];
+}
+
 /** Where a label goes, and whether it interrupts its own line, having found no free spot. */
 export interface LabelSpot {
   readonly x: number;
@@ -339,13 +392,15 @@ export interface LabelSpot {
  * A free spot for an edge's label, with a blank each side: first centred above or below a
  * horizontal run or just beside a vertical one, at a cell from the route's middle (or from its
  * source, `nearSource`) outwards; then at every other free spot along the whole route, the first
- * and last cells included, on either side; only then on the line itself.
+ * and last cells included, on either side; only then on the line itself, but never over the `lead`
+ * cells at each end of a marked route.
  */
 export function labelSpot(
   router: Router,
   cells: readonly Cell[],
   length: number,
   nearSource: boolean,
+  lead = 0,
 ): LabelSpot | null {
   const free = (x: number, y: number) => {
     for (let k = -1; k <= length; k++) if (!router.free(x + k, y)) return false;
@@ -408,9 +463,11 @@ export function labelSpot(
       }
     }
   }
-  // Last resort: on the line itself, which the label then interrupts.
-  const onRoute = new Set(cells.map(([x, y]) => router.key(x, y)));
-  for (const k of inner) {
+  // Last resort: on the line itself, which the label then interrupts, short of the `lead` cells at
+  // each end that hold cardinality marks.
+  const kept = Math.max(1, lead);
+  const onRoute = new Set(cells.slice(lead, cells.length - lead).map(([x, y]) => router.key(x, y)));
+  for (const k of byPreference(kept, cells.length - kept)) {
     const [x, y] = cell(k);
     const lx = x - half;
     let ok = true;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseC4 } from "../../../src/core/diagram/c4.ts";
 import { checkDiagram } from "../../../src/core/diagram/check.ts";
 import { diagramOf } from "../../../src/core/diagram/diagram.ts";
+import { parseEr } from "../../../src/core/diagram/er.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import { parseSequence } from "../../../src/core/diagram/sequence.ts";
 import { DIAGRAM_LIMITS, readSource } from "../../../src/core/diagram/source.ts";
@@ -102,6 +103,27 @@ describe("over a limit, no scene and one too-large problem on the line that pass
     );
   });
 
+  test("ER entities and relationships", () => {
+    const entities = range(nodes + 1).map((i) => `  E${i}`);
+    tooLarge(
+      ["erDiagram", ...entities].join("\n"),
+      nodes + 2,
+      "more than 120 entities: the diagram is too large to draw",
+    );
+    const named = range(nodes + 1).map((i) => `  E0 ||--o{ E${i + 1} : has`);
+    tooLarge(
+      ["erDiagram", ...named].join("\n"),
+      nodes + 1,
+      "more than 120 entities: the diagram is too large to draw",
+    );
+    const relationships = range(edges + 1).map((i) => `  A ||--o{ B : r${i}`);
+    tooLarge(
+      ["erDiagram", ...relationships].join("\n"),
+      edges + 2,
+      "more than 200 relationships: the diagram is too large to draw",
+    );
+  });
+
   test("sequence participants and events", () => {
     const people = range(participants + 1).map((i) => `  participant p${i}`);
     tooLarge(
@@ -126,7 +148,7 @@ describe("over a limit, no scene and one too-large problem on the line that pass
   test("the laid-out area, found only by laying out", () => {
     const wide = range(nodes - 1).map((i) => `  root --> n${i}[A label wide enough to fill a box]`);
     const source = ["flowchart TD", ...wide].join("\n");
-    tooLarge(source, 1, "laid out, the diagram passes 250000 cells: it is too large to draw");
+    tooLarge(source, 1, "laid out, the diagram passes 500000 cells: it is too large to draw");
     expect(checkDiagram(source).problems).toEqual([]);
   });
 });
@@ -140,7 +162,7 @@ describe("a sequence diagram over the cell limit, within every other limit", () 
     );
     const source = ["sequenceDiagram", ...wide, ...notes].join("\n");
     expect(source.length).toBeLessThan(DIAGRAM_LIMITS.sourceLength);
-    tooLarge(source, 1, "laid out, the diagram passes 250000 cells: it is too large to draw");
+    tooLarge(source, 1, "laid out, the diagram passes 500000 cells: it is too large to draw");
   });
 
   test("dividers across every lifeline give no scene, and none of their millions of cells is made", () => {
@@ -153,7 +175,7 @@ describe("a sequence diagram over the cell limit, within every other limit", () 
       ...dividers,
       "  end",
     ].join("\n");
-    tooLarge(source, 1, "laid out, the diagram passes 250000 cells: it is too large to draw");
+    tooLarge(source, 1, "laid out, the diagram passes 500000 cells: it is too large to draw");
   });
 });
 
@@ -162,7 +184,7 @@ describe("routing stops at its step budget", () => {
     const diagram = diagramOf(fanIn());
     expect(diagram.problems).toEqual([]);
     expect(diagram.scene).not.toBeNull();
-    expect(diagram.notes).toEqual(["70 edges have no route"]);
+    expect(diagram.notes).toEqual(["66 edges have no route"]);
   });
 });
 
@@ -235,6 +257,37 @@ describe("hostile lines, far longer than a fence may be, parse in linear time", 
       `loop${spaces}`,
     ])) {
       expect(parseSequence(source).findings.problems.length).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("ER diagram", () => {
+    const top = lines("erDiagram", [
+      "A".repeat(N),
+      `A${spaces}||--o{${spaces}B${spaces}:${spaces}`,
+      `A ||--o{ B :${spaces}"${spaces}`,
+      `A${spaces}${"one or more ".repeat(N / 12)}`,
+      `A ${"1 to ".repeat(N / 5)}`,
+      `A${"[".repeat(N)}`,
+      `A["${'"'.repeat(N)}`,
+      `A[${"]".repeat(N)}`,
+      `A:::${"a,".repeat(N / 2)}`,
+      `"${spaces}`,
+      `A${spaces}{${spaces}`,
+      `direction${spaces}!`,
+      `title${spaces}x`,
+      `${"A-".repeat(N / 2)}`,
+    ]);
+    const attributes = lines("erDiagram\n  A {", [
+      `int${spaces}x${spaces}`,
+      `int x ${"PK, ".repeat(N / 4)}`,
+      `int x ${"PK ".repeat(N / 3)}`,
+      `int x "${spaces}`,
+      `${"t[]".repeat(N / 3)} ${"n()".repeat(N / 3)}`,
+      `int *${"*".repeat(N)}`,
+      `int${"?".repeat(N)}`,
+    ]);
+    for (const source of [...top, ...attributes]) {
+      expect(parseEr(source, "full").findings.problems.length).toBeGreaterThanOrEqual(0);
     }
   });
 

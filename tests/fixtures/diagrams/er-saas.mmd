@@ -1,0 +1,339 @@
+---
+title: Multi-tenant SaaS
+---
+erDiagram
+  PLAN ||..o{ TENANT : "default for"
+  PLAN ||..o{ SUBSCRIPTION : priced
+  TENANT ||--o{ MEMBERSHIP : has
+  USER ||--o{ MEMBERSHIP : joins
+  ROLE ||..o{ MEMBERSHIP : grants
+  TENANT ||--o{ ROLE : defines
+  ROLE ||--o{ ROLE_PERMISSION : holds
+  PERMISSION ||--o{ ROLE_PERMISSION : "granted by"
+  TENANT ||--o{ TEAM : has
+  TEAM |o..o{ TEAM : parent
+  TEAM ||--o{ TEAM_MEMBER : has
+  USER ||--o{ TEAM_MEMBER : "member of"
+  TENANT ||--o{ PROJECT : owns
+  TEAM |o..o{ PROJECT : runs
+  USER ||..o{ PROJECT : leads
+  PROJECT ||--o{ TASK : contains
+  TASK |o..o{ TASK : subtask
+  USER |o..o{ TASK : "assigned to"
+  USER ||..o{ TASK : reports
+  TASK ||--o{ TASK_LABEL : labelled
+  LABEL ||--o{ TASK_LABEL : labels
+  TENANT ||--o{ LABEL : defines
+  TASK ||--o{ COMMENT : has
+  USER ||..o{ COMMENT : writes
+  COMMENT |o..o{ COMMENT : "reply to"
+  TASK ||--o{ ATTACHMENT : has
+  USER ||..o{ ATTACHMENT : uploads
+  TENANT ||--o{ SUBSCRIPTION : pays
+  SUBSCRIPTION ||--o{ INVOICE : bills
+  INVOICE ||--|{ INVOICE_LINE : itemises
+  TENANT ||--o{ PAYMENT_METHOD : stores
+  TENANT ||--o{ API_KEY : issues
+  USER ||..o{ API_KEY : creates
+  TENANT ||--o{ AUDIT_EVENT : logs
+  USER |o..o{ AUDIT_EVENT : acts
+  TENANT ||--o{ WEBHOOK : configures
+  WEBHOOK ||--o{ WEBHOOK_DELIVERY : sends
+  TENANT ||--o{ INVITATION : sends
+  ROLE ||..o{ INVITATION : offers
+  USER 1 to zero or more NOTIFICATION : receives
+  TASK zero or one optionally to 0+ NOTIFICATION : about
+  USER ||--o{ SESSION : "signs in"
+
+  TENANT {
+    uuid id PK
+    uuid plan_id FK "plan on sign-up"
+    string name
+    string slug UK "subdomain"
+    string status "trial, active, suspended"
+    string region
+    string billing_email
+    timestamp trial_ends_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  PLAN {
+    uuid id PK
+    string code UK
+    string name
+    int price_cents
+    string currency
+    string interval "month or year"
+    int seat_limit
+    int storage_limit_gb
+    boolean active
+    timestamp created_at
+  }
+  USER {
+    uuid id PK
+    string email UK
+    string name
+    string password_hash
+    string avatar_url
+    string locale
+    string timezone
+    boolean disabled
+    timestamp last_login_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  MEMBERSHIP {
+    uuid tenant_id PK, FK
+    uuid user_id PK, FK
+    uuid role_id FK
+    uuid invited_by FK "a user"
+    string status "invited, active, left"
+    timestamp joined_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  ROLE {
+    uuid id PK
+    uuid tenant_id FK
+    string name
+    string description
+    boolean built_in "owner, admin, member"
+    int position
+    timestamp created_at
+    timestamp updated_at
+  }
+  PERMISSION {
+    uuid id PK
+    string code UK "projects.write"
+    string name
+    string description
+    string scope "tenant or project"
+    string category
+    boolean deprecated
+    timestamp created_at
+  }
+  ROLE_PERMISSION {
+    uuid role_id PK, FK
+    uuid permission_id PK, FK
+    uuid granted_by FK
+    timestamp granted_at
+  }
+  TEAM {
+    uuid id PK
+    uuid tenant_id FK
+    uuid parent_team_id FK "NULL at the top"
+    string name
+    string slug
+    string description
+    boolean archived
+    timestamp created_at
+    timestamp updated_at
+  }
+  TEAM_MEMBER {
+    uuid team_id PK, FK
+    uuid user_id PK, FK
+    string role "lead or member"
+    uuid added_by FK
+    timestamp added_at
+  }
+  PROJECT {
+    uuid id PK
+    uuid tenant_id FK
+    uuid team_id FK
+    uuid owner_id FK
+    string key UK "short code, as ACME"
+    string name
+    text description
+    string status
+    string visibility "private, team, tenant"
+    timestamp created_at
+    timestamp updated_at
+    timestamp archived_at
+  }
+  TASK {
+    uuid id PK
+    uuid project_id FK
+    uuid parent_task_id FK "NULL for a top task"
+    uuid assignee_id FK
+    uuid reporter_id FK
+    string title
+    text description
+    string status
+    int priority "1 highest"
+    date due_on
+    int estimate_points
+    timestamp created_at
+    timestamp updated_at
+    timestamp closed_at
+  }
+  TASK_LABEL {
+    uuid task_id PK, FK
+    uuid label_id PK, FK
+    uuid added_by FK
+    timestamp added_at
+  }
+  LABEL {
+    uuid id PK
+    uuid tenant_id FK
+    string name
+    string colour "a theme token"
+    string description
+    boolean archived
+    timestamp created_at
+    timestamp updated_at
+  }
+  COMMENT {
+    uuid id PK
+    uuid task_id FK
+    uuid author_id FK
+    uuid parent_comment_id FK "NULL for a thread's first"
+    text body
+    boolean edited
+    timestamp created_at
+    timestamp updated_at
+    timestamp deleted_at
+  }
+  ATTACHMENT {
+    uuid id PK
+    uuid task_id FK
+    uuid uploader_id FK
+    string file_name
+    string content_type
+    bigint size_bytes
+    string storage_key UK
+    string checksum "SHA-256"
+    timestamp created_at
+  }
+  SUBSCRIPTION {
+    uuid id PK
+    uuid tenant_id FK
+    uuid plan_id FK
+    string status
+    int seats
+    string provider
+    string provider_ref UK
+    timestamp started_at
+    timestamp renews_at
+    timestamp cancelled_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  INVOICE {
+    uuid id PK
+    uuid subscription_id FK
+    string number UK "INV-2026-0001"
+    string status "draft, open, paid, void"
+    string currency
+    int subtotal_cents
+    int tax_cents
+    int total_cents
+    timestamp issued_at
+    timestamp due_at
+    timestamp paid_at
+  }
+  INVOICE_LINE {
+    uuid id PK
+    uuid invoice_id FK
+    string kind "seat, usage, credit"
+    string description
+    int quantity
+    int unit_cents
+    int amount_cents
+    date period_start
+    date period_end
+  }
+  PAYMENT_METHOD {
+    uuid id PK
+    uuid tenant_id FK
+    string kind "card or bank"
+    string brand
+    string last4
+    int exp_month
+    int exp_year
+    boolean is_default
+    string provider_ref UK
+    timestamp created_at
+  }
+  API_KEY {
+    uuid id PK
+    uuid tenant_id FK
+    uuid created_by FK
+    string name
+    string prefix UK "shown to the user"
+    string hash
+    string[] scopes
+    timestamp last_used_at
+    timestamp expires_at
+    timestamp revoked_at
+    timestamp created_at
+  }
+  AUDIT_EVENT {
+    bigint id PK
+    uuid tenant_id FK
+    uuid actor_id FK "NULL for the system"
+    string action "task.update"
+    string target_type
+    uuid target_id
+    inet ip
+    string user_agent
+    jsonb payload
+    timestamp created_at
+  }
+  WEBHOOK {
+    uuid id PK
+    uuid tenant_id FK
+    string url
+    string secret
+    string[] events
+    boolean active
+    int failure_count
+    timestamp last_delivery_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  WEBHOOK_DELIVERY {
+    bigint id PK
+    uuid webhook_id FK
+    string event
+    int status_code
+    int attempt
+    text request_body
+    text response_body
+    int duration_ms
+    timestamp delivered_at
+    timestamp next_retry_at
+  }
+  INVITATION {
+    uuid id PK
+    uuid tenant_id FK
+    uuid role_id FK
+    uuid invited_by FK
+    string email
+    string token UK
+    timestamp expires_at
+    timestamp accepted_at
+    timestamp revoked_at
+    timestamp created_at
+  }
+  NOTIFICATION {
+    uuid id PK
+    uuid user_id FK
+    uuid tenant_id FK
+    uuid task_id FK "NULL when about no task"
+    string kind
+    string title
+    text body
+    string link
+    timestamp read_at
+    timestamp created_at
+  }
+  SESSION {
+    uuid id PK
+    uuid user_id FK
+    string token_hash UK
+    inet ip
+    string user_agent
+    timestamp created_at
+    timestamp expires_at
+    timestamp revoked_at
+  }
