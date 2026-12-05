@@ -18,11 +18,14 @@ import {
   type BlockViews,
   cells,
   cutRuns,
+  type FenceViews,
+  fenceViewOf,
   type Laid,
   type MarkdownStops,
   type PageLayout,
   type PageLine,
   padRuns,
+  prefixed,
   type ReaderData,
   type Run,
   type RunStyle,
@@ -35,7 +38,7 @@ import {
   type ViewState,
 } from "./runs.ts";
 import { headerBase, tableLines } from "./table.ts";
-import { BLOCK_VIEWS, MARKDOWN_STOPS } from "./views.ts";
+import { BLOCK_VIEWS, FENCE_VIEWS, MARKDOWN_STOPS } from "./views.ts";
 import { type TokenLooks, tokenStyle, wrapChars, wrapPieces, wrapTokens } from "./wrap.ts";
 
 /**
@@ -58,6 +61,8 @@ export interface LayoutOptions {
   readonly views?: BlockViews;
   /** `MARKDOWN_STOPS` unless given. */
   readonly markdownStops?: MarkdownStops;
+  /** `FENCE_VIEWS` unless given. */
+  readonly fenceViews?: FenceViews;
   readonly state?: ViewState;
   readonly data?: Partial<ReaderData>;
   /** False unless given. */
@@ -266,6 +271,15 @@ function itemMark(block: TextBlock, icons: Icons): Run[] {
   return runs;
 }
 
+/** What the layout draws the page's blocks with. */
+interface Hooks {
+  readonly views: BlockViews;
+  readonly markdown: MarkdownStops;
+  readonly fences: FenceViews;
+  readonly code: CodeColours | undefined;
+  readonly page: ParsedPage;
+}
+
 /** Where a markdown run's lines and stops go, and what its stops come from. */
 interface Out {
   readonly lines: PageLine[];
@@ -273,6 +287,55 @@ interface Out {
   readonly hooks: MarkdownStops;
   readonly context: ViewContext;
   readonly code: CodeColours | undefined;
+  readonly page: ParsedPage;
+  readonly fences: FenceViews;
+}
+
+/** A code block's lines at `room` cells, with a cell of padding each side while there is room. */
+function codeBlockLines(
+  block: CodeBlock,
+  key: string,
+  room: number,
+  code: CodeColours | undefined,
+): Run[][] {
+  const padding = room >= 3 ? 1 : 0;
+  const inner = room - 2 * padding;
+  const pad: Run[] = padding > 0 ? [{ text: " ", style: CODE }] : [];
+  const out: Run[][] = [];
+  if (block.fenced && block.lang.length > 0) {
+    const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true);
+    out.push([...pad, ...padRuns(label, room - padding, CODE)]);
+  }
+  const spans = blockColours(block, code);
+  const lines = spans === undefined ? block.lines : codeLines(block);
+  const next = { at: 0 };
+  let start = 0;
+  for (const [part, line] of lines.entries()) {
+    const segment = `${key}:${part}`;
+    const wrapped =
+      spans === undefined
+        ? wrapChars(line, CODE, inner, segment)
+        : wrapPieces(linePieces(line, start, spans, next), inner, segment);
+    start += line.length + 1;
+    for (const runs of wrapped) out.push([...pad, ...padRuns(runs, room - padding, CODE)]);
+  }
+  return out;
+}
+
+/** A fenced block as its fence view draws it, or none when it has no view or the view declines. */
+function fenceLaid(block: CodeBlock, key: string, room: number, into: Out): Laid | undefined {
+  const view = fenceViewOf(into.fences, block);
+  if (view === undefined) return undefined;
+  const fence = {
+    page: into.page,
+    block,
+    key,
+    code: (width: number): Laid => ({
+      lines: codeBlockLines(block, key, Math.max(1, width), into.code).map((runs) => ({ runs })),
+      stops: [],
+    }),
+  };
+  return view.layout(fence, { ...into.context, width: room });
 }
 
 /** One markdown block's lines, after the lead its list depth and quote level give. */
@@ -339,29 +402,15 @@ function blockLines(
       return;
     }
     case "code": {
-      // A cell of padding each side while there is room for text between them.
-      const padding = room >= 3 ? 1 : 0;
-      const inner = room - 2 * padding;
-      const pad: Run[] = padding > 0 ? [{ text: " ", style: CODE }] : [];
-      if (block.fenced && block.lang.length > 0) {
-        const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true);
-        out.push({ runs: [...before, ...pad, ...padRuns(label, room - padding, CODE)] });
+      const viewed = fenceLaid(block, key, room, into);
+      if (viewed !== undefined) {
+        const first = out.length;
+        const shown = prefixed(viewed, before);
+        out.push(...shown.lines);
+        for (const stop of shown.stops) into.stops.push({ ...stop, line: stop.line + first });
+        return;
       }
-      const spans = blockColours(block, into.code);
-      const lines = spans === undefined ? block.lines : codeLines(block);
-      const next = { at: 0 };
-      let start = 0;
-      for (const [part, line] of lines.entries()) {
-        const segment = `${key}:${part}`;
-        const wrapped =
-          spans === undefined
-            ? wrapChars(line, CODE, inner, segment)
-            : wrapPieces(linePieces(line, start, spans, next), inner, segment);
-        start += line.length + 1;
-        for (const runs of wrapped) {
-          out.push({ runs: [...before, ...pad, ...padRuns(runs, room - padding, CODE)] });
-        }
-      }
+      withLead(codeBlockLines(block, key, room, into.code), before, before, out);
       return;
     }
     case "html":
@@ -523,11 +572,18 @@ function apart(previous: PageBlock, block: PageBlock, frames: readonly Frame[]):
 function markdownLaid(
   node: MarkdownNode,
   context: ViewContext,
-  hooks: MarkdownStops,
-  code: CodeColours | undefined,
+  hooks: Hooks,
   problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
-  const into: Out = { lines: [], stops: [], hooks, context, code };
+  const into: Out = {
+    lines: [],
+    stops: [],
+    hooks: hooks.markdown,
+    context,
+    code: hooks.code,
+    page: hooks.page,
+    fences: hooks.fences,
+  };
   const misplaced = (problemsByLine.get(node.line) ?? []).filter(
     (problem) => problem.rule === "misplaced-block",
   );
@@ -596,13 +652,11 @@ function nodeProblems(
 function nodeLaid(
   node: PageNode,
   context: ViewContext,
-  views: BlockViews,
-  hooks: MarkdownStops,
-  code: CodeColours | undefined,
+  hooks: Hooks,
   problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
-  if (node.kind === "markdown") return markdownLaid(node, context, hooks, code, problemsByLine);
-  const view = views[node.name];
+  if (node.kind === "markdown") return markdownLaid(node, context, hooks, problemsByLine);
+  const view = hooks.views[node.name];
   let laid: Laid;
   if (view !== undefined) laid = view.layout(node, context);
   else if (node.kind === "container") laid = context.nodes(node.children, context.width);
@@ -623,15 +677,13 @@ function nodeLaid(
 function nodesLaid(
   nodes: readonly PageNode[],
   context: ViewContext,
-  views: BlockViews,
-  hooks: MarkdownStops,
-  code: CodeColours | undefined,
+  hooks: Hooks,
   problemsByLine: ReadonlyMap<number, readonly PageCheckProblem[]>,
 ): Laid {
   const lines: PageLine[] = [];
   const stops: Stop[] = [];
   for (const node of nodes) {
-    const laid = nodeLaid(node, context, views, hooks, code, problemsByLine);
+    const laid = nodeLaid(node, context, hooks, problemsByLine);
     if (laid.lines.length === 0) continue;
     if (lines.length > 0) lines.push({ runs: [] });
     const at = lines.length;
@@ -644,8 +696,13 @@ function nodesLaid(
 /** The page's lines at `width` cells, and its focus stops. */
 export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout {
   const width = Math.max(1, options.width);
-  const views = options.views ?? BLOCK_VIEWS;
-  const hooks = options.markdownStops ?? MARKDOWN_STOPS;
+  const hooks: Hooks = {
+    views: options.views ?? BLOCK_VIEWS,
+    markdown: options.markdownStops ?? MARKDOWN_STOPS,
+    fences: options.fenceViews ?? FENCE_VIEWS,
+    code: options.code,
+    page,
+  };
   const state = options.state ?? NO_STATE;
   const data = options.data ?? {};
   const sourceLine = (line: number) => sanitize(options.sourceLine?.(line) ?? "");
@@ -658,18 +715,11 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     data,
     readOnly: options.readOnly === true,
     nodes: (nodes, nodesWidth) =>
-      nodesLaid(
-        nodes,
-        contextAt(Math.max(1, nodesWidth)),
-        views,
-        hooks,
-        options.code,
-        problemsByLine,
-      ),
+      nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), hooks, problemsByLine),
     sourceLine,
   });
   return {
     width,
-    ...nodesLaid(page.nodes, contextAt(width), views, hooks, options.code, problemsByLine),
+    ...nodesLaid(page.nodes, contextAt(width), hooks, problemsByLine),
   };
 }

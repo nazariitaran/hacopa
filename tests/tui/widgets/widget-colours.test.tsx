@@ -293,6 +293,12 @@ const PAGE = [
   'const a = "s"; // note',
   "```",
   "",
+  "```mermaid",
+  "flowchart TD",
+  "  a([Start]) --> b{Ready?}",
+  "  b -- yes --> c[(Store)]",
+  "```",
+  "",
   "| A | B |",
   "|---|---|",
   "| 1 | 2 |",
@@ -343,9 +349,10 @@ describe("in every theme, every cell is a token of the theme", () => {
     test(`the reader in ${theme.name}`, async () => {
       const setup = await drawn(theme, <Reader title="Page" body={PAGE} data={DATA} focused />, {
         width: 60,
-        height: 42,
+        height: 60,
       });
       expect(setup.captureCharFrame()).toContain("◐ started");
+      expect(setup.captureCharFrame()).toContain("< Ready? >");
       expect(strayColours(setup.captureSpans(), theme)).toEqual([]);
     });
   }

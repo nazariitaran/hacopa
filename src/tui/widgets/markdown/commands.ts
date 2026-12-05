@@ -24,6 +24,8 @@ export interface ReaderControl {
   /** Runs the focused stop's action of that name; false when it has none or it did nothing. */
   act(action: string): boolean;
   canAct(action: string): boolean;
+  /** Whether the focused stop's actions of those names are one action, as a task's `act` and `toggle`. */
+  sameAction(one: string, other: string): boolean;
   /** Enters keyboard select mode on the first visible text; false when unavailable. */
   canSelect(): boolean;
   enterSelect(): boolean;
@@ -38,7 +40,7 @@ export interface ReaderControl {
 
 export const READERS: Controls<ReaderControl> = createControls();
 
-function readerOf(context: CommandContext): ReaderControl | undefined {
+export function readerOf(context: CommandContext): ReaderControl | undefined {
   return READERS.nearest(context.renderer);
 }
 
@@ -116,7 +118,8 @@ export const READER_COMMANDS: readonly CommandSpec[] = [
     order: 1,
   }),
   stopCommand("reader.act", "Open or toggle", ["return"], "act", {
-    title: (context) => (readerOf(context)?.canAct("toggle") === true ? "Toggle" : "Open"),
+    title: (context) =>
+      readerOf(context)?.sameAction("act", "toggle") === true ? "Toggle" : "Open",
     order: 2,
   }),
   {

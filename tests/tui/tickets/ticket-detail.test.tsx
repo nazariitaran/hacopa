@@ -198,6 +198,23 @@ describe("the description", () => {
     expect(strayColours(spans, theme)).toEqual([]);
   });
 
+  test("a mermaid fence draws its diagram; space on its caption shows the source, and enter opens nothing", async () => {
+    const description = "The flow.\n\n```mermaid\nflowchart TD\n  a[Alpha] --> b[Beta]\n```";
+    const loaded = await ticketsProject([{ title: "Diagram", description }]);
+    const { frame, setup, press, enter, pressTab } = await openDetail(loaded, 1);
+    expect(lineWith(frame, "│ Alpha │")).not.toContain("a[Alpha]");
+    lineWith(frame, "Flowchart");
+
+    const focused = await pressTab();
+    expect(footerOf(focused)).toContain("space Toggle");
+    expect(footerOf(focused)).not.toContain("enter");
+    expect(await press(" ")).toContain("a[Alpha] --> b[Beta]");
+    expect(await enter()).toContain("a[Alpha] --> b[Beta]");
+    expect(topTicket(loaded)).toBe(1);
+    expect(await press(" ")).toContain("│ Alpha │");
+    expect(strayColours(setup.captureSpans(), loaded.app.getState().theme)).toEqual([]);
+  });
+
   test("the row keys scroll the description only while it has focus", async () => {
     const loaded = await ticketsProject([
       { title: "First" },

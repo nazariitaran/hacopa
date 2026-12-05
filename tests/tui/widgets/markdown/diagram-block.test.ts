@@ -1,0 +1,314 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as diagrams from "../../../../src/core/diagram/diagram.ts";
+import * as pictures from "../../../../src/core/diagram/picture.ts";
+import { DIAGRAM_LIMITS } from "../../../../src/core/diagram/source.ts";
+import { ICONS } from "../../../../src/core/icons.ts";
+import { parsePage } from "../../../../src/core/markdown/segments.ts";
+import type { ColourToken } from "../../../../src/core/themes/tokens.ts";
+import { revealAncestors } from "../../../../src/tui/widgets/markdown/highlights.ts";
+import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
+import {
+  graphemesOf,
+  type PageLayout,
+  type ReaderData,
+  type ViewState,
+} from "../../../../src/tui/widgets/markdown/runs.ts";
+import { SAMPLE_NAMES, SAMPLES } from "../../../fixtures/diagrams/samples.ts";
+import { laidOut, lineText, stylesOf, texts } from "./helpers.ts";
+
+const fence = (source: string, lang = "mermaid") => `\`\`\`${lang}\n${source}\n\`\`\``;
+
+const FG_LETTERS: { readonly [K in ColourToken]?: string } = {
+  text: "t",
+  mutedText: "m",
+  accent: "a",
+  success: "g",
+  warning: "y",
+};
+
+/**
+ * The layout's tokens as two grids of letters: the colour of each cell that draws something, upper
+ * case when bold, and each cell's background where it has one.
+ */
+function tokens(layout: PageLayout): string {
+  const fg: string[] = [];
+  const bg: string[] = [];
+  for (const line of layout.lines) {
+    let front = "";
+    let back = "";
+    for (const run of line.runs) {
+      for (const grapheme of graphemesOf(run.text)) {
+        const letter = FG_LETTERS[run.style.fg] ?? "?";
+        const shown = grapheme.text.trim() === "" ? " " : letter;
+        const cell = run.style.bold === true ? shown.toUpperCase() : shown;
+        front += cell.repeat(Math.max(1, grapheme.cells));
+        back += (run.style.bg?.[0] ?? " ").repeat(Math.max(1, grapheme.cells));
+      }
+    }
+    fg.push(front.trimEnd());
+    bg.push(back.trimEnd());
+  }
+  return `${fg.join("\n")}\n\n${bg.join("\n")}`;
+}
+
+const widest = (layout: PageLayout) =>
+  Math.max(...layout.lines.map((line) => Bun.stringWidth(lineText(line))));
+
+describe("a mermaid fence of a kind drawn", () => {
+  for (const name of SAMPLE_NAMES) {
+    for (const width of [80, 120]) {
+      test(`the ${name} sample at ${width} columns, as text and as tokens`, () => {
+        const layout = laidOut(`Before.\n\n${fence(SAMPLES[name])}\n\nAfter.`, width);
+        expect(widest(layout)).toBeLessThanOrEqual(width);
+        expect(texts(layout).join("\n")).toMatchSnapshot();
+        expect(tokens(layout)).toMatchSnapshot();
+      });
+    }
+  }
+
+  test("is captioned with its title, else with its kind, in the plan name's style", () => {
+    expect(texts(laidOut(fence(SAMPLES.flowchart), 120))[0]).toBe("Checkout");
+    expect(stylesOf(laidOut(fence(SAMPLES.flowchart), 120), "Checkout")).toEqual(["accent bold"]);
+    const untitled = {
+      flowchart: "flowchart TD\n  a --> b",
+      state: "stateDiagram-v2\n  [*] --> A",
+      c4: 'C4Context\n  Person(p, "P")',
+      sequence: "sequenceDiagram\n  A->>B: hi",
+    };
+    expect(SAMPLE_NAMES.map((name) => texts(laidOut(fence(untitled[name]), 80))[0])).toEqual([
+      "Flowchart",
+      "State diagram",
+      "C4 diagram",
+      "Sequence diagram",
+    ]);
+  });
+
+  test("its caption is cut with … to the width, and the picture to the width too", () => {
+    const layout = laidOut(fence(SAMPLES.state), 10);
+    expect(texts(layout)[0]).toBe("Order lif…");
+    expect(widest(layout)).toBeLessThanOrEqual(10);
+  });
+
+  test("a C4 diagram too wide at full detail falls back to compact when that fits", () => {
+    const full = diagrams.diagramOf(SAMPLES.c4, "full");
+    const compact = diagrams.diagramOf(SAMPLES.c4, "compact");
+    const layout = laidOut(fence(SAMPLES.c4), 145);
+    const shown = texts(layout).join("\n");
+    expect(shown).not.toContain("cut at right");
+    // The relationships' technologies are compact's to leave out.
+    expect(shown).toContain("Shops");
+    expect(shown).not.toContain("[HTTPS]");
+    expect(texts(layout).slice(-compact.notes.length)).toEqual([...compact.notes]);
+    expect(full.notes).not.toEqual(compact.notes);
+    expect(texts(laidOut(fence(SAMPLES.c4), 160)).join("\n")).toContain("[HTTPS]");
+  });
+
+  test("one too wide at both details is drawn at full detail, cut at the right with a line saying so", () => {
+    const layout = laidOut(fence(SAMPLES.c4), 120);
+    const said = texts(layout).find((line) => line.startsWith("cut at right"));
+    expect(said).toBe("cut at right: 152 columns wide");
+    expect(stylesOf(layout, "cut at right")).toEqual(["mutedText"]);
+    expect(texts(layout).join("\n")).toContain("Shops [HTTPS]");
+    expect(widest(layout)).toBe(120);
+  });
+
+  test("a flowchart LR is drawn top to bottom, with its note muted under it", () => {
+    const layout = laidOut(fence("flowchart LR\n  a[Start] --> b[End]"), 80);
+    const shown = texts(layout);
+    expect(shown.findIndex((line) => line.includes("Start"))).toBeLessThan(
+      shown.findIndex((line) => line.includes("End")),
+    );
+    expect(shown.at(-1)).toBe("drawn top to bottom");
+    expect(stylesOf(layout, "drawn top to bottom")).toEqual(["mutedText"]);
+  });
+
+  test("a note longer than the width wraps", () => {
+    const layout = laidOut(fence("flowchart LR\n  a --> b"), 12);
+    expect(texts(layout).slice(-2)).toEqual(["drawn top to", "bottom"]);
+  });
+
+  test("labels and titles reach the page without escape sequences", () => {
+    const source =
+      "---\ntitle: Evil \x1b]52;c;aGk=\x07title\n---\nflowchart TD\n  a[\x1b[31mred] --> b";
+    const shown = texts(laidOut(fence(source), 80)).join("\n");
+    expect(shown).not.toContain("\x1b");
+    expect(shown).not.toContain("\x07");
+    expect(shown).toContain("red");
+  });
+});
+
+describe("a mermaid fence drawn as code", () => {
+  test("a kind not drawn, a class diagram, draws as an ordinary code block with its segments", () => {
+    const source = "classDiagram\n  Animal <|-- Duck";
+    const page = `Intro.\n\n${fence(source)}`;
+    expect(laidOut(page, 80)).toEqual(laidOut(page, 80, { fenceViews: {} }));
+    expect(texts(laidOut(page, 80)).slice(2)).toEqual([
+      " mermaid",
+      " classDiagram",
+      "   Animal <|-- Duck",
+    ]);
+    expect(laidOut(page, 80).stops).toEqual([]);
+  });
+
+  test("a fence over a limit draws as code", () => {
+    const over = ["flowchart TD", ...Array.from({ length: 121 }, (_, i) => `  n${i}`)].join("\n");
+    expect(diagrams.diagramOf(over).scene).toBeNull();
+    expect(laidOut(fence(over), 80)).toEqual(laidOut(fence(over), 80, { fenceViews: {} }));
+    const long = `flowchart TD\n${"  a --> b\n".repeat(DIAGRAM_LIMITS.sourceLength / 10)}`;
+    expect(laidOut(fence(long), 80).stops).toEqual([]);
+  });
+
+  test("a language that names an object's member, constructor or __proto__, draws as code", () => {
+    for (const lang of ["constructor", "__proto__", "toString"]) {
+      const layout = laidOut(fence("graph TD\n  a --> b", lang), 80);
+      expect(texts(layout)).toEqual([` ${lang}`, " graph TD", "   a --> b"]);
+      expect(revealAncestors(parsePage(fence("x", lang)).nodes, "0:0:0")).toEqual([]);
+    }
+  });
+
+  test("the language matches in any case; another language is not a diagram", () => {
+    expect(texts(laidOut(fence(SAMPLES.state, "Mermaid"), 80))[0]).toBe("Order lifecycle");
+    expect(texts(laidOut(fence(SAMPLES.state, "text"), 80))[0]).toBe(" text");
+  });
+});
+
+/** A view state that keeps what it is given, as a mounted reader's does. */
+function keptState(): ViewState & { values: Map<string, unknown> } {
+  const values = new Map<string, unknown>();
+  return {
+    values,
+    get: <T>(key: string, initial: T) => (values.has(key) ? (values.get(key) as T) : initial),
+    set: (key, value) => {
+      values.set(key, value);
+    },
+  };
+}
+
+describe("the caption's stop", () => {
+  const page = `Intro.\n\n${fence(SAMPLES.state)}`;
+
+  test("toggle shows the source as an ordinary code block under the caption, and back", () => {
+    const state = keptState();
+    const diagram = laidOut(page, 80, { state });
+    expect(diagram.stops.map((stop) => [stop.key, stop.line, stop.from, stop.to])).toEqual([
+      ["0:1:diagram", 2, 0, "Order lifecycle".length],
+    ]);
+    const stop = diagram.stops[0];
+    expect(Object.keys(stop?.actions ?? {})).toEqual(["toggle"]);
+    stop?.actions.toggle?.();
+
+    const source = laidOut(page, 80, { state });
+    const code = laidOut(page, 80, { fenceViews: {} });
+    expect(source.lines).toEqual([
+      ...code.lines.slice(0, 2),
+      ...diagram.lines.slice(2, 3),
+      ...code.lines.slice(2),
+    ]);
+    expect(source.lines.slice(3).flatMap((line) => line.runs.map((run) => run.segment))).toContain(
+      "0:1:0",
+    );
+    expect(source.stops.map((each) => each.key)).toEqual(["0:1:diagram"]);
+    source.stops[0]?.actions.toggle?.();
+    expect(laidOut(page, 80, { state }).lines).toEqual(diagram.lines);
+  });
+
+  test("toggles in a read-only reader too", () => {
+    const layout = laidOut(page, 80, { readOnly: true });
+    expect(layout.stops[0]?.actions.toggle).toBeDefined();
+  });
+
+  test("given openDiagram, act and click open the diagram by its index among the fences", () => {
+    const opened: number[] = [];
+    const data: Partial<ReaderData> = { openDiagram: (index) => opened.push(index) };
+    const body = [
+      fence("classDiagram\n  A <|-- B"),
+      fence(SAMPLES.state),
+      fence(SAMPLES.flowchart),
+    ];
+    const layout = laidOut(body.join("\n\n"), 120, { data });
+    expect(layout.stops.map((stop) => stop.key)).toEqual(["0:1:diagram", "0:2:diagram"]);
+    layout.stops[0]?.actions.act?.();
+    layout.stops[1]?.actions.click?.({ line: 0, column: 0 });
+    expect(opened).toEqual([1, 2]);
+  });
+
+  test("in a list or a quote, the stop moves with the diagram's lead", () => {
+    const layout = laidOut(`> ${fence(SAMPLES.state).split("\n").join("\n> ")}`, 80);
+    expect(texts(layout)[0]).toBe("│ Order lifecycle");
+    expect(layout.stops.map((stop) => [stop.line, stop.from, stop.to])).toEqual([
+      [0, 2, 2 + "Order lifecycle".length],
+    ]);
+  });
+});
+
+describe("the diagrams' cache", () => {
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+  });
+
+  function counted() {
+    const parse = spyOn(diagrams, "diagramOf");
+    const draw = spyOn(pictures, "diagramPicture");
+    spies.push(parse, draw);
+    return { parse, draw };
+  }
+
+  /** Sources no other test lays out, so nothing is cached for them yet. */
+  const fresh = (tag: string) =>
+    [SAMPLES.state, SAMPLES.flowchart].map((source) => fence(`${source}\n%% ${tag}`)).join("\n\n");
+
+  const layoutOf = (page: ReturnType<typeof parsePage>, width: number) =>
+    layoutPage(page, { width, icons: ICONS.unicode });
+
+  test("laying out the same page again at the same width parses and draws nothing", () => {
+    const { parse, draw } = counted();
+    const page = parsePage(fresh("again"));
+    const first = layoutOf(page, 120);
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(texts(layoutOf(page, 120))).toEqual(texts(first));
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  test("another width reuses the scenes, and draws again only a picture cut otherwise", () => {
+    const { parse, draw } = counted();
+    const page = parsePage(fresh("width"));
+    layoutOf(page, 120);
+    // Both diagrams still fit whole.
+    layoutOf(page, 95);
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(2);
+    // Too narrow for the flowchart: its compact scene is laid out, once, and its full one cut.
+    layoutOf(page, 85);
+    expect(parse).toHaveBeenCalledTimes(3);
+    expect(draw).toHaveBeenCalledTimes(3);
+    layoutOf(page, 80);
+    layoutOf(page, 120);
+    expect(parse).toHaveBeenCalledTimes(3);
+  });
+
+  test("a diagram showing its source lays out no scene it does not draw", () => {
+    const { parse, draw } = counted();
+    const state = keptState();
+    state.values.set("0:0:source", true);
+    const page = parsePage(fence(`${SAMPLES.c4}\n%% source`));
+    // Too wide for its full detail, so drawn it would lay out its compact scene too.
+    expect(texts(layoutPage(page, { width: 120, icons: ICONS.unicode, state }))[1]).toBe(
+      " mermaid",
+    );
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(parse.mock.calls[0]?.[1]).toBe("full");
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  test("a page parsed again with the fences as they were parses nothing", () => {
+    const { parse } = counted();
+    const body = fresh("reparsed");
+    layoutOf(parsePage(body), 120);
+    expect(parse).toHaveBeenCalledTimes(2);
+    layoutOf(parsePage(`A paragraph written above.\n\n${body}`), 120);
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
+});

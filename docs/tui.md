@@ -472,6 +472,12 @@ the keys; this file holds the mechanics behind them.
   returns lines and stops, its stop lines counted from its own first line; `context.nodes()` lays
   out its children, and `prefixed()` and `stacked()` put lines before or below others and move
   their stops. A block with no view draws its children, or its line as written.
+- A fenced code block's language, in lower case, names its entry in `FENCE_VIEWS` (`views.ts`),
+  which the layout asks before it draws the block as code. A fence view's `layout(fence, context)`
+  returns lines and stops as a block view's does, or nothing, and the block draws as code;
+  `fence.code(width)` is the block drawn as code, with its segments, for a view that shows the text
+  too. Its `reveal(key)` gives the view state that draws the block's text, which revealing a thread
+  anchored in it sets.
 - The markdown the layout draws itself takes stops through `MARKDOWN_STOPS` (`views.ts`), one hook a
   kind: `task` gives a task item's stop its actions, or none for no stop; the stop covers the box
   and the item's text. A task that adds a kind adds its hook there.
@@ -494,6 +500,12 @@ the keys; this file holds the mechanics behind them.
 - The plan block lays its plan out with `planGraphOf()` and the geometry and routes of
   `src/tui/state/plan-view.ts` over `context.data.project`, so it shares the plan view's caches and
   lays out nothing when the page is laid out again for a write that leaves the plan as it was.
+- The diagram view (`diagram-block.ts`) keeps a fence's scenes on its parsed block and by its source
+  for the last few sources, and the lines on each scene for the last width drawn, so a page laid
+  out again, or parsed again after a write, lays out and routes nothing for a fence left as it was.
+  Its caption's `toggle` shows the source as code through `context.state`; its `act` and `click`
+  call `ReaderData.openDiagram` with the fence's index in `mermaidFences()`, and a reader given no
+  `openDiagram` gives the caption neither.
 - What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
   keyed by block id; `set()` lays the page out again.
 - A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.
@@ -531,8 +543,9 @@ the keys; this file holds the mechanics behind them.
   until the page is laid out with its body, since a key can move focus to a page not yet read; a
   walk, a click or losing focus drops it. The Docs page gives the step of the `tab` or `shift+tab`
   that moved focus to the page. `enter` runs `act`, a click inside the page's rows
-  `click` with where it landed. A focused stop scrolled off screen keeps focus but takes no key
-  until it is back on screen. A block that needs another key adds a command made with
+  `click` with where it landed. The footer names `enter` Toggle on a stop whose `act` is its
+  `toggle`, and Open otherwise; it shows `space` only on a stop whose `toggle` is not its `act`.
+  A focused stop scrolled off screen keeps focus but takes no key until it is back on screen. A block that needs another key adds a command made with
   `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
 - The reader's commands' `available` checks read its model, so the model calls
   `notifyAvailability()` when what they would answer changes: a stop comes on or off screen,
@@ -541,7 +554,8 @@ the keys; this file holds the mechanics behind them.
   `ReaderModel.lineAt()` through `splitTokens()`, keeping `PageLayout` untouched so moving the
   caret or changing `activeThreadId` lays nothing out; `segmentsOf()` is computed lazily. Revealing
   a thread walks the parsed page's container ancestors to open any closed `details` or switch any
-  inactive `tabs` before scrolling the anchor into view. Keyboard select mode activates
+  inactive `tabs`, and sets the fence view's `reveal()` state when the anchor is in a fenced block,
+  before scrolling the anchor into view. Keyboard select mode activates
   `field:reader-select` (and disables `field:rows` while active) so arrows and `escape` stay inside
   the reader; `v` and `c` are available only when `onComment` is provided.
 - Code colours: a fence whose language `codeFiletype()` (`src/core/syntax.ts`) maps to a

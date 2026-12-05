@@ -12,7 +12,15 @@ import {
 } from "../../../core/markdown/anchors.ts";
 import { type LinesOf, lineOfPoint, type VisualLines } from "../../../core/markdown/caret.ts";
 import type { PageNode, Segment } from "../../../core/markdown/segments.ts";
-import { cells, type PageLayout, type Run, type RunStyle } from "./runs.ts";
+import {
+  cells,
+  type FenceViews,
+  fenceViewOf,
+  type PageLayout,
+  type Run,
+  type RunStyle,
+} from "./runs.ts";
+import { FENCE_VIEWS } from "./views.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -211,11 +219,13 @@ export function applyLineHighlights(
 
 /**
  * State updates needed to reveal a segment inside any closed `details` expanders or inactive `tab`
- * blocks along its ancestor chain in `nodes` (handling arbitrary nesting).
+ * blocks along its ancestor chain in `nodes` (handling arbitrary nesting), and inside a fenced block
+ * whose fence view draws something other than its text.
  */
 export function revealAncestors(
   nodes: readonly PageNode[],
   segmentKey: string,
+  fences: FenceViews = FENCE_VIEWS,
 ): { readonly key: string; readonly value: unknown }[] {
   const colon = segmentKey.indexOf(":");
   const targetNodeId = colon < 0 ? segmentKey : segmentKey.slice(0, colon);
@@ -223,6 +233,11 @@ export function revealAncestors(
   if (path === undefined) return [];
 
   const updates: { readonly key: string; readonly value: unknown }[] = [];
+  const target = path.at(-1);
+  const blockIndex = Number(segmentKey.split(":")[1]);
+  const block = target?.kind === "markdown" ? target.blocks[blockIndex] : undefined;
+  const view = block?.kind === "code" ? fenceViewOf(fences, block) : undefined;
+  if (view !== undefined) updates.push(...view.reveal(`${targetNodeId}:${blockIndex}`));
   for (let i = 0; i < path.length - 1; i++) {
     const node = path[i];
     const next = path[i + 1];

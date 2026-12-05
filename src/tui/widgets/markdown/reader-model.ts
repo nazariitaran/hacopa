@@ -504,6 +504,12 @@ export class ReaderModel {
     return this.action(name) !== undefined;
   }
 
+  /** Whether the focused stop's actions of those names are one action. */
+  sameAction(one: string, other: string): boolean {
+    const action = this.action(one);
+    return action !== undefined && action === this.action(other);
+  }
+
   /** Runs the focused stop's action of that name; false when it has none or it did nothing. */
   act(name: string): boolean {
     const action = this.action(name);
@@ -803,7 +809,8 @@ export class ReaderModel {
       this.selectState === null && stop !== undefined && this.onScreen(stop)
         ? Object.keys(stop.actions)
         : [];
-    return `${this.canWalk(1)} ${this.canWalk(-1)} ${actions.join(" ")}|${this.inSelectMode()}|${this.canSelect()}`;
+    const same = this.sameAction("act", "toggle");
+    return `${this.canWalk(1)} ${this.canWalk(-1)} ${actions.join(" ")} ${same}|${this.inSelectMode()}|${this.canSelect()}`;
   }
 
   private clamped(line: number): number {

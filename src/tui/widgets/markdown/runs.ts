@@ -2,10 +2,12 @@
 // OpenTUI or React, so the layout is tested without a renderer.
 import type { Icons } from "../../../core/icons.ts";
 import type {
+  CodeBlock,
   ContainerNode,
   Inline,
   OneLineNode,
   PageNode,
+  ParsedPage,
   TextBlock,
 } from "../../../core/markdown/segments.ts";
 import type { ColourToken } from "../../../core/themes/tokens.ts";
@@ -137,6 +139,37 @@ export interface BlockView {
 }
 
 export type BlockViews = { readonly [name: string]: BlockView | undefined };
+
+/** A fenced code block, as a fence view is given it. */
+export interface Fence {
+  readonly page: ParsedPage;
+  readonly block: CodeBlock;
+  /** The block's key: its segments' keys start with it, and so do the keys of its view state. */
+  readonly key: string;
+  /** The block drawn as an ordinary code block at a width, with its segments. */
+  code(width: number): Laid;
+}
+
+/** How a fenced code block of one language draws, before it is drawn as code. */
+export interface FenceView {
+  /** The block's lines and stops at the context's width; none, and it draws as code. */
+  layout(fence: Fence, context: ViewContext): Laid | undefined;
+  /** The view state that draws the block's text, so a thread anchored in it can be revealed. */
+  reveal(key: string): readonly { readonly key: string; readonly value: unknown }[];
+}
+
+/** By the fence's language in lower case. */
+export type FenceViews = { readonly [lang: string]: FenceView | undefined };
+
+/**
+ * The fenced block's view, if it has one. The language is page text, so only the map's own keys
+ * count: `constructor` or `__proto__` would find the object's members.
+ */
+export function fenceViewOf(fences: FenceViews, block: CodeBlock): FenceView | undefined {
+  if (!block.fenced) return undefined;
+  const lang = block.lang.toLowerCase();
+  return Object.hasOwn(fences, lang) ? fences[lang] : undefined;
+}
 
 /** A task item of the page's markdown: `- [ ]` or `- [x]`. */
 export interface TaskItem {

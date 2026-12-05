@@ -1,0 +1,1782 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`a mermaid fence of a kind drawn the flowchart sample at 80 columns, as text and as tokens 1`] = `
+"Before.
+
+Checkout
+                                ╭─────────────────────╮
+                                ( Customer clicks Pay )
+                                ╰──────────┬──────────╯
+                                           │
+                                           │
+                                           ▼
+                                 ┌───────────────────┐
+                                 │ Validate the cart │
+                                 └─────────┬─────────┘
+                                           │
+                                           │
+                                           ▼
+                              ╱─────────────────────╲ yes
+                              < All items in stock? >────────╮
+                              ╲─┬───────────────────╱        │
+                                │                            │
+                                │ no                         │
+                                │                            │
+                                │                            │
+                                │       ┌┄ Payment provider ┄│┄┄┄┄┄┄┄┄┄┐
+                                │       ┆                    │         ┆
+                                │       ┆                    ▼         ┆
+                                │       ┆         ┌─────────────────┐  ┆
+                                │       ┆         │ Charge the card │  ┆
+                                │       ┆         └──┬──────────────┘  ┆
+                                │       ┆            │       ▲         ┆
+                                │       ┆            │       │         ┆
+                                │       ┆            │       │         ┆
+                                │       ┆            ▼       │         ┆
+                                │       ┆      ╱──────────╲  │ yes     ┆
+                                ▼       ┆      < Charged? >──┼───╮     ┆
+        ┌────────────────────────┐      ┆      ╲────┬─────╱  │   │     ┆
+        │ Tell the customer what │      ┆           │        │   │     ┆
+    ╭───┤       is missing       │      ┆           │ no     │   │     ┆
+    │   └────────────────────────┘      ┆           ▼        │   │     ┆
+    │                                   ┆  ╱───────────────╲ │   │     ┆
+    │                                   ┆  < Retries left? > │   │     ┆
+    │                                   ┆  ╲┬────────────┬─╱ │   │     ┆
+    │                                   ┆   │            │   │   │     ┆
+    │                                   ┆   │ no     yes │   │   │     ┆
+    │                                   ┆   │            │   │   │     ┆
+    │                                   ┆   │            ▼   │   │     ┆
+    │                                   ┆   │       ┌────────┴─┐ │     ┆
+    │                                   ┆   │       │ Wait 2 s │ │     ┆
+    │                                   ┆   │       └──────────┘ │     ┆
+    │                                   ┆   │                    │     ┆
+    │                                   └┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┘
+    │                                       │                    │
+    │                                       │                    │
+    │                                       │                    │
+    │                                       ▼                    ▼
+    │                     ┌──────────────────┐      ┌───────────────────┐
+    │                     │ Cancel the order │      │ Reserve the stock ├─╮
+    │                     └─┬────────────────┘      └───┬───────────────┘ │
+    │                       │                           │                 │
+    │                       │                           │                 │
+    │                       │                           │                 │
+    │                       ▼                           ▼                 ▼
+    │ ┌───────────────────────┐        ┌────────────────────────┐      ╭────────
+    │ │ Email: payment failed │        │ Email: order confirmed │      ├────────
+    │ └──────────┬────────────┘        └───────────────────────┬┘      │ Warehou
+    │            │                                             │       ╰┬───────
+    │            │                                             │        │
+    │            │                                             │        │
+    │            │                                             │        │
+    ▼            ▼                                             ▼        ▼
+ ╭──────────────────╮                                       ╭──────────────╮
+ ( Back to the cart )                                       ( Order placed )
+ ╰──────────────────╯                                       ╰──────────────╯
+cut at right: 91 columns wide
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the flowchart sample at 80 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAAAA
+                                ggggggggggggggggggggggg
+                                g TTTTTTTT TTTTTT TTT g
+                                ggggggggggggggggggggggg
+                                           m
+                                           m
+                                           m
+                                 aaaaaaaaaaaaaaaaaaaaa
+                                 a TTTTTTTT TTT TTTT a
+                                 aaaaaaaaaaaaaaaaaaaaa
+                                           m
+                                           m
+                                           m
+                              yyyyyyyyyyyyyyyyyyyyyyy ttt
+                              y TTT TTTTT TT TTTTTT ymmmmmmmmm
+                              yyyyyyyyyyyyyyyyyyyyyyy        m
+                                m                            m
+                                m tt                         m
+                                m                            m
+                                m                            m
+                                m       mm MMMMMMM MMMMMMMM mmmmmmmmmmmm
+                                m       m                    m         m
+                                m       m                    m         m
+                                m       m         aaaaaaaaaaaaaaaaaaa  m
+                                m       m         a TTTTTT TTT TTTT a  m
+                                m       m         aaaaaaaaaaaaaaaaaaa  m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m      yyyyyyyyyyyy  m ttt     m
+                                m       m      y TTTTTTTT ymmmmmmm     m
+        aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy  m   m     m
+        a TTTT TTT TTTTTTTT TTTT a      m           m        m   m     m
+    mmmma       TT TTTTTTT       a      m           m tt     m   m     m
+    m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m        m   m     m
+    m                                   m  yyyyyyyyyyyyyyyyy m   m     m
+    m                                   m  y TTTTTTT TTTTT y m   m     m
+    m                                   m  yyyyyyyyyyyyyyyyy m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m tt     ttt m   m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m       aaaaaaaaaaaa m     m
+    m                                   m   m       a TTTT T T a m     m
+    m                                   m   m       aaaaaaaaaaaa m     m
+    m                                   m   m                    m     m
+    m                                   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+    m                                       m                    m
+    m                                       m                    m
+    m                                       m                    m
+    m                                       m                    m
+    m                     aaaaaaaaaaaaaaaaaaaa      aaaaaaaaaaaaaaaaaaaaa
+    m                     a TTTTTT TTT TTTTT a      a TTTTTTT TTT TTTTT amm
+    m                     aaaaaaaaaaaaaaaaaaaa      aaaaaaaaaaaaaaaaaaaaa m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m aaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaa      aaaaaaaaa
+    m a TTTTTT TTTTTTT TTTTTT a        a TTTTTT TTTTT TTTTTTTTT a      aaaaaaaaa
+    m aaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaa      a TTTTTTT
+    m            m                                             m       aaaaaaaaa
+    m            m                                             m        m
+    m            m                                             m        m
+    m            m                                             m        m
+    m            m                                             m        m
+ gggggggggggggggggggg                                       gggggggggggggggg
+ g TTTT TT TTT TTTT g                                       g TTTTT TTTTTT g
+ gggggggggggggggggggg                                       gggggggggggggggg
+mmm mm mmmmmm mm mmmmmmm mmmm
+
+tttttt
+
+
+
+
+                                sssssssssssssssssssssss
+                                sssssssssssssssssssssss
+                                sssssssssssssssssssssss
+
+
+
+                                 sssssssssssssssssssss
+                                 sssssssssssssssssssss
+                                 sssssssssssssssssssss
+
+
+
+                              sssssssssssssssssssssss
+                              sssssssssssssssssssssss
+                              sssssssssssssssssssssss
+
+
+
+
+
+
+
+                                                  sssssssssssssssssss
+                                                  sssssssssssssssssss
+                                                  sssssssssssssssssss
+
+
+
+
+                                               ssssssssssss
+                                               ssssssssssss
+        ssssssssssssssssssssssssss             ssssssssssss
+        ssssssssssssssssssssssssss
+        ssssssssssssssssssssssssss
+        ssssssssssssssssssssssssss
+                                           sssssssssssssssss
+                                           sssssssssssssssss
+                                           sssssssssssssssss
+
+
+
+
+                                                    ssssssssssss
+                                                    ssssssssssss
+                                                    ssssssssssss
+
+
+
+
+
+
+                          ssssssssssssssssssss      sssssssssssssssssssss
+                          ssssssssssssssssssss      sssssssssssssssssssss
+                          ssssssssssssssssssss      sssssssssssssssssssss
+
+
+
+
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssss
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssss
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssss
+                                                                       sssssssss
+
+
+
+
+ ssssssssssssssssssss                                       ssssssssssssssss
+ ssssssssssssssssssss                                       ssssssssssssssss
+ ssssssssssssssssssss                                       ssssssssssssssss
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the flowchart sample at 120 columns, as text and as tokens 1`] = `
+"Before.
+
+Checkout
+                                ╭─────────────────────╮
+                                ( Customer clicks Pay )
+                                ╰──────────┬──────────╯
+                                           │
+                                           │
+                                           ▼
+                                 ┌───────────────────┐
+                                 │ Validate the cart │
+                                 └─────────┬─────────┘
+                                           │
+                                           │
+                                           ▼
+                              ╱─────────────────────╲ yes
+                              < All items in stock? >────────╮
+                              ╲─┬───────────────────╱        │
+                                │                            │
+                                │ no                         │
+                                │                            │
+                                │                            │
+                                │       ┌┄ Payment provider ┄│┄┄┄┄┄┄┄┄┄┐
+                                │       ┆                    │         ┆
+                                │       ┆                    ▼         ┆
+                                │       ┆         ┌─────────────────┐  ┆
+                                │       ┆         │ Charge the card │  ┆
+                                │       ┆         └──┬──────────────┘  ┆
+                                │       ┆            │       ▲         ┆
+                                │       ┆            │       │         ┆
+                                │       ┆            │       │         ┆
+                                │       ┆            ▼       │         ┆
+                                │       ┆      ╱──────────╲  │ yes     ┆
+                                ▼       ┆      < Charged? >──┼───╮     ┆
+        ┌────────────────────────┐      ┆      ╲────┬─────╱  │   │     ┆
+        │ Tell the customer what │      ┆           │        │   │     ┆
+    ╭───┤       is missing       │      ┆           │ no     │   │     ┆
+    │   └────────────────────────┘      ┆           ▼        │   │     ┆
+    │                                   ┆  ╱───────────────╲ │   │     ┆
+    │                                   ┆  < Retries left? > │   │     ┆
+    │                                   ┆  ╲┬────────────┬─╱ │   │     ┆
+    │                                   ┆   │            │   │   │     ┆
+    │                                   ┆   │ no     yes │   │   │     ┆
+    │                                   ┆   │            │   │   │     ┆
+    │                                   ┆   │            ▼   │   │     ┆
+    │                                   ┆   │       ┌────────┴─┐ │     ┆
+    │                                   ┆   │       │ Wait 2 s │ │     ┆
+    │                                   ┆   │       └──────────┘ │     ┆
+    │                                   ┆   │                    │     ┆
+    │                                   └┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┘
+    │                                       │                    │
+    │                                       │                    │
+    │                                       │                    │
+    │                                       ▼                    ▼
+    │                     ┌──────────────────┐      ┌───────────────────┐
+    │                     │ Cancel the order │      │ Reserve the stock ├─╮
+    │                     └─┬────────────────┘      └───┬───────────────┘ │
+    │                       │                           │                 │
+    │                       │                           │                 │
+    │                       │                           │                 │
+    │                       ▼                           ▼                 ▼
+    │ ┌───────────────────────┐        ┌────────────────────────┐      ╭─────────────────╮
+    │ │ Email: payment failed │        │ Email: order confirmed │      ├─────────────────┤
+    │ └──────────┬────────────┘        └───────────────────────┬┘      │ Warehouse queue │
+    │            │                                             │       ╰┬────────────────╯
+    │            │                                             │        │
+    │            │                                             │        │
+    │            │                                             │        │
+    ▼            ▼                                             ▼        ▼
+ ╭──────────────────╮                                       ╭──────────────╮
+ ( Back to the cart )                                       ( Order placed )
+ ╰──────────────────╯                                       ╰──────────────╯
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the flowchart sample at 120 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAAAA
+                                ggggggggggggggggggggggg
+                                g TTTTTTTT TTTTTT TTT g
+                                ggggggggggggggggggggggg
+                                           m
+                                           m
+                                           m
+                                 aaaaaaaaaaaaaaaaaaaaa
+                                 a TTTTTTTT TTT TTTT a
+                                 aaaaaaaaaaaaaaaaaaaaa
+                                           m
+                                           m
+                                           m
+                              yyyyyyyyyyyyyyyyyyyyyyy ttt
+                              y TTT TTTTT TT TTTTTT ymmmmmmmmm
+                              yyyyyyyyyyyyyyyyyyyyyyy        m
+                                m                            m
+                                m tt                         m
+                                m                            m
+                                m                            m
+                                m       mm MMMMMMM MMMMMMMM mmmmmmmmmmmm
+                                m       m                    m         m
+                                m       m                    m         m
+                                m       m         aaaaaaaaaaaaaaaaaaa  m
+                                m       m         a TTTTTT TTT TTTT a  m
+                                m       m         aaaaaaaaaaaaaaaaaaa  m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m            m       m         m
+                                m       m      yyyyyyyyyyyy  m ttt     m
+                                m       m      y TTTTTTTT ymmmmmmm     m
+        aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy  m   m     m
+        a TTTT TTT TTTTTTTT TTTT a      m           m        m   m     m
+    mmmma       TT TTTTTTT       a      m           m tt     m   m     m
+    m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m        m   m     m
+    m                                   m  yyyyyyyyyyyyyyyyy m   m     m
+    m                                   m  y TTTTTTT TTTTT y m   m     m
+    m                                   m  yyyyyyyyyyyyyyyyy m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m tt     ttt m   m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m            m   m   m     m
+    m                                   m   m       aaaaaaaaaaaa m     m
+    m                                   m   m       a TTTT T T a m     m
+    m                                   m   m       aaaaaaaaaaaa m     m
+    m                                   m   m                    m     m
+    m                                   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+    m                                       m                    m
+    m                                       m                    m
+    m                                       m                    m
+    m                                       m                    m
+    m                     aaaaaaaaaaaaaaaaaaaa      aaaaaaaaaaaaaaaaaaaaa
+    m                     a TTTTTT TTT TTTTT a      a TTTTTTT TTT TTTTT amm
+    m                     aaaaaaaaaaaaaaaaaaaa      aaaaaaaaaaaaaaaaaaaaa m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m                       m                           m                 m
+    m aaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaa      aaaaaaaaaaaaaaaaaaa
+    m a TTTTTT TTTTTTT TTTTTT a        a TTTTTT TTTTT TTTTTTTTT a      aaaaaaaaaaaaaaaaaaa
+    m aaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaa      a TTTTTTTTT TTTTT a
+    m            m                                             m       aaaaaaaaaaaaaaaaaaa
+    m            m                                             m        m
+    m            m                                             m        m
+    m            m                                             m        m
+    m            m                                             m        m
+ gggggggggggggggggggg                                       gggggggggggggggg
+ g TTTT TT TTT TTTT g                                       g TTTTT TTTTTT g
+ gggggggggggggggggggg                                       gggggggggggggggg
+
+tttttt
+
+
+
+
+                                sssssssssssssssssssssss
+                                sssssssssssssssssssssss
+                                sssssssssssssssssssssss
+
+
+
+                                 sssssssssssssssssssss
+                                 sssssssssssssssssssss
+                                 sssssssssssssssssssss
+
+
+
+                              sssssssssssssssssssssss
+                              sssssssssssssssssssssss
+                              sssssssssssssssssssssss
+
+
+
+
+
+
+
+                                                  sssssssssssssssssss
+                                                  sssssssssssssssssss
+                                                  sssssssssssssssssss
+
+
+
+
+                                               ssssssssssss
+                                               ssssssssssss
+        ssssssssssssssssssssssssss             ssssssssssss
+        ssssssssssssssssssssssssss
+        ssssssssssssssssssssssssss
+        ssssssssssssssssssssssssss
+                                           sssssssssssssssss
+                                           sssssssssssssssss
+                                           sssssssssssssssss
+
+
+
+
+                                                    ssssssssssss
+                                                    ssssssssssss
+                                                    ssssssssssss
+
+
+
+
+
+
+                          ssssssssssssssssssss      sssssssssssssssssssss
+                          ssssssssssssssssssss      sssssssssssssssssssss
+                          ssssssssssssssssssss      sssssssssssssssssssss
+
+
+
+
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssssssssssssss
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssssssssssssss
+      sssssssssssssssssssssssss        ssssssssssssssssssssssssss      sssssssssssssssssss
+                                                                       sssssssssssssssssss
+
+
+
+
+ ssssssssssssssssssss                                       ssssssssssssssss
+ ssssssssssssssssssss                                       ssssssssssssssss
+ ssssssssssssssssssss                                       ssssssssssssssss
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the state sample at 80 columns, as text and as tokens 1`] = `
+"Before.
+
+Order lifecycle
+                                   ●
+                                   │
+                                   │
+                                   ▼
+                               ╭───────╮
+                               │ Draft │
+                               ╰───┬───╯
+                                 ▲ │
+                payment declined │ │ customer pays
+                                 │ ▼
+                             ╭───┴───────╮
+                             │ Submitted │
+                             ╰─────┬─────╯
+                                   │
+                                   │ payment ok
+                                   ▼
+                                ╭──────╮
+                     ╭──────────┤ Paid ├─╮
+                     │          ╰──────╯ │
+                     │                   │
+                     │                   │
+                     │                   │
+                     │                   │
+ ┌┄ Fulfilment ┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐  │
+ ┆                   │                ┆  │
+ ┆                   ▼                ┆  │
+ ┆                   ●                ┆  │
+ ┆                   │                ┆  │
+ ┆                   │                ┆  │
+ ┆                   ▼                ┆  │
+ ┆              ╭─────────╮           ┆  │
+ ┆           ╭──┤ Picking │           ┆  │
+ ┆           │  ╰─────┬───╯           ┆  │
+ ┆    all items found │ ▲             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           ▼        ▼ │             ┆  │
+ ┆   ╭────────╮      ╭──┴──────────╮  ┆  │
+ ┆   │ Packed │      │ Backordered │  ┆  │
+ ┆   ╰───┬────╯      ╰─────────────╯  ┆  │
+ ┆       │                            ┆  │
+ ┆       │ courier collects           ┆  │ cancelled
+ ┆       ▼                            ┆  │
+ ┆  ╭─────────╮                       ┆  │
+ ┆  │ Shipped │                       ┆  │
+ ┆  ╰────┬────╯                       ┆  │
+ ┆       │                            ┆  │
+ ┆       │                            ┆  │
+ ┆       ▼                            ┆  │
+ ┆       ◉                            ┆  │
+ ┆       │                            ┆  │
+ └┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘  │
+         │                               │
+         │                               │
+         │ signed for                    │
+         │   ╭───────────╮               │
+         ╰──▶│ Delivered ├─╮             │
+             ╰──────┬────╯ │             │
+                    │      │ returned    │
+                    │      │             │
+                    │      │             │
+                    │      ▼             │
+                    │    ╭──────────╮    │
+                    │  ╭─┤ Refunded │◀───╯
+                    │  │ ╰──────────╯
+                    │  │
+                    │  │
+                    │  │
+                    │  ▼
+                    ╰▶ ◉
+no room for the label "item missing"
+no room for the label "stock arrives"
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the state sample at 80 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAA AAAAAAAAA
+                                   T
+                                   m
+                                   m
+                                   m
+                               aaaaaaaaa
+                               a TTTTT a
+                               aaaaaaaaa
+                                 m m
+                ttttttt tttttttt m m tttttttt tttt
+                                 m m
+                             aaaaaaaaaaaaa
+                             a TTTTTTTTT a
+                             aaaaaaaaaaaaa
+                                   m
+                                   m ttttttt tt
+                                   m
+                                aaaaaaaa
+                     mmmmmmmmmmma TTTT amm
+                     m          aaaaaaaa m
+                     m                   m
+                     m                   m
+                     m                   m
+                     m                   m
+ mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmm  m
+ m                   m                m  m
+ m                   m                m  m
+ m                   T                m  m
+ m                   m                m  m
+ m                   m                m  m
+ m                   m                m  m
+ m              aaaaaaaaaaa           m  m
+ m           mmma TTTTTTT a           m  m
+ m           m  aaaaaaaaaaa           m  m
+ m    ttt ttttt ttttt m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
+ m   a TTTTTT a      a TTTTTTTTTTT a  m  m
+ m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
+ m       m                            m  m
+ m       m ttttttt tttttttt           m  m ttttttttt
+ m       m                            m  m
+ m  aaaaaaaaaaa                       m  m
+ m  a TTTTTTT a                       m  m
+ m  aaaaaaaaaaa                       m  m
+ m       m                            m  m
+ m       m                            m  m
+ m       m                            m  m
+ m       T                            m  m
+ m       m                            m  m
+ mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm  m
+         m                               m
+         m                               m
+         m tttttt ttt                    m
+         m   aaaaaaaaaaaaa               m
+         mmmma TTTTTTTTT amm             m
+             aaaaaaaaaaaaa m             m
+                    m      m tttttttt    m
+                    m      m             m
+                    m      m             m
+                    m      m             m
+                    m    aaaaaaaaaaaa    m
+                    m  mma TTTTTTTT ammmmm
+                    m  m aaaaaaaaaaaa
+                    m  m
+                    m  m
+                    m  m
+                    m  m
+                    mm T
+mm mmmm mmm mmm mmmmm mmmmm mmmmmmmm
+mm mmmm mmm mmm mmmmm mmmmmm mmmmmmmm
+
+tttttt
+
+
+
+
+
+
+
+
+                               sssssssss
+                               sssssssss
+                               sssssssss
+
+
+
+                             sssssssssssss
+                             sssssssssssss
+                             sssssssssssss
+
+
+
+                                ssssssss
+                                ssssssss
+                                ssssssss
+
+
+
+
+
+
+
+
+
+
+
+                sssssssssss
+                sssssssssss
+                sssssssssss
+
+
+
+
+
+     ssssssssss      sssssssssssssss
+     ssssssssss      sssssssssssssss
+     ssssssssss      sssssssssssssss
+
+
+
+    sssssssssss
+    sssssssssss
+    sssssssssss
+
+
+
+
+
+
+
+
+
+             sssssssssssss
+             sssssssssssss
+             sssssssssssss
+
+
+
+
+                         ssssssssssss
+                         ssssssssssss
+                         ssssssssssss
+
+
+
+
+
+
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the state sample at 120 columns, as text and as tokens 1`] = `
+"Before.
+
+Order lifecycle
+                                   ●
+                                   │
+                                   │
+                                   ▼
+                               ╭───────╮
+                               │ Draft │
+                               ╰───┬───╯
+                                 ▲ │
+                payment declined │ │ customer pays
+                                 │ ▼
+                             ╭───┴───────╮
+                             │ Submitted │
+                             ╰─────┬─────╯
+                                   │
+                                   │ payment ok
+                                   ▼
+                                ╭──────╮
+                     ╭──────────┤ Paid ├─╮
+                     │          ╰──────╯ │
+                     │                   │
+                     │                   │
+                     │                   │
+                     │                   │
+ ┌┄ Fulfilment ┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐  │
+ ┆                   │                ┆  │
+ ┆                   ▼                ┆  │
+ ┆                   ●                ┆  │
+ ┆                   │                ┆  │
+ ┆                   │                ┆  │
+ ┆                   ▼                ┆  │
+ ┆              ╭─────────╮           ┆  │
+ ┆           ╭──┤ Picking │           ┆  │
+ ┆           │  ╰─────┬───╯           ┆  │
+ ┆    all items found │ ▲             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           │        │ │             ┆  │
+ ┆           ▼        ▼ │             ┆  │
+ ┆   ╭────────╮      ╭──┴──────────╮  ┆  │
+ ┆   │ Packed │      │ Backordered │  ┆  │
+ ┆   ╰───┬────╯      ╰─────────────╯  ┆  │
+ ┆       │                            ┆  │
+ ┆       │ courier collects           ┆  │ cancelled
+ ┆       ▼                            ┆  │
+ ┆  ╭─────────╮                       ┆  │
+ ┆  │ Shipped │                       ┆  │
+ ┆  ╰────┬────╯                       ┆  │
+ ┆       │                            ┆  │
+ ┆       │                            ┆  │
+ ┆       ▼                            ┆  │
+ ┆       ◉                            ┆  │
+ ┆       │                            ┆  │
+ └┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘  │
+         │                               │
+         │                               │
+         │ signed for                    │
+         │   ╭───────────╮               │
+         ╰──▶│ Delivered ├─╮             │
+             ╰──────┬────╯ │             │
+                    │      │ returned    │
+                    │      │             │
+                    │      │             │
+                    │      ▼             │
+                    │    ╭──────────╮    │
+                    │  ╭─┤ Refunded │◀───╯
+                    │  │ ╰──────────╯
+                    │  │
+                    │  │
+                    │  │
+                    │  ▼
+                    ╰▶ ◉
+no room for the label "item missing"
+no room for the label "stock arrives"
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the state sample at 120 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAA AAAAAAAAA
+                                   T
+                                   m
+                                   m
+                                   m
+                               aaaaaaaaa
+                               a TTTTT a
+                               aaaaaaaaa
+                                 m m
+                ttttttt tttttttt m m tttttttt tttt
+                                 m m
+                             aaaaaaaaaaaaa
+                             a TTTTTTTTT a
+                             aaaaaaaaaaaaa
+                                   m
+                                   m ttttttt tt
+                                   m
+                                aaaaaaaa
+                     mmmmmmmmmmma TTTT amm
+                     m          aaaaaaaa m
+                     m                   m
+                     m                   m
+                     m                   m
+                     m                   m
+ mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmm  m
+ m                   m                m  m
+ m                   m                m  m
+ m                   T                m  m
+ m                   m                m  m
+ m                   m                m  m
+ m                   m                m  m
+ m              aaaaaaaaaaa           m  m
+ m           mmma TTTTTTT a           m  m
+ m           m  aaaaaaaaaaa           m  m
+ m    ttt ttttt ttttt m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m           m        m m             m  m
+ m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
+ m   a TTTTTT a      a TTTTTTTTTTT a  m  m
+ m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
+ m       m                            m  m
+ m       m ttttttt tttttttt           m  m ttttttttt
+ m       m                            m  m
+ m  aaaaaaaaaaa                       m  m
+ m  a TTTTTTT a                       m  m
+ m  aaaaaaaaaaa                       m  m
+ m       m                            m  m
+ m       m                            m  m
+ m       m                            m  m
+ m       T                            m  m
+ m       m                            m  m
+ mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm  m
+         m                               m
+         m                               m
+         m tttttt ttt                    m
+         m   aaaaaaaaaaaaa               m
+         mmmma TTTTTTTTT amm             m
+             aaaaaaaaaaaaa m             m
+                    m      m tttttttt    m
+                    m      m             m
+                    m      m             m
+                    m      m             m
+                    m    aaaaaaaaaaaa    m
+                    m  mma TTTTTTTT ammmmm
+                    m  m aaaaaaaaaaaa
+                    m  m
+                    m  m
+                    m  m
+                    m  m
+                    mm T
+mm mmmm mmm mmm mmmmm mmmmm mmmmmmmm
+mm mmmm mmm mmm mmmmm mmmmmm mmmmmmmm
+
+tttttt
+
+
+
+
+
+
+
+
+                               sssssssss
+                               sssssssss
+                               sssssssss
+
+
+
+                             sssssssssssss
+                             sssssssssssss
+                             sssssssssssss
+
+
+
+                                ssssssss
+                                ssssssss
+                                ssssssss
+
+
+
+
+
+
+
+
+
+
+
+                sssssssssss
+                sssssssssss
+                sssssssssss
+
+
+
+
+
+     ssssssssss      sssssssssssssss
+     ssssssssss      sssssssssssssss
+     ssssssssss      sssssssssssssss
+
+
+
+    sssssssssss
+    sssssssssss
+    sssssssssss
+
+
+
+
+
+
+
+
+
+             sssssssssssss
+             sssssssssssss
+             sssssssssssss
+
+
+
+
+                         ssssssssssss
+                         ssssssssssss
+                         ssssssssssss
+
+
+
+
+
+
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the c4 sample at 80 columns, as text and as tokens 1`] = `
+"Before.
+
+Bookshop — containers
+         ╭───────────●───────────╮               ╭─────────────●─────────────╮
+         │       Customer        │               │       Support agent       │
+         │       [Person]        │               │         [Person]          │
+         │ Buys books and tracks │               │ Answers questions, issues │
+         │        orders         │               │          refunds          │
+         ╰─────────────┬─────────╯               ╰─────────────┬─────────────╯
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆ Shops [HTTPS]                         ┆ Manages orders
+ ┌┄ Bookshop [System] ┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ ┆                     ┆                                       ┆
+ ┆                     ▼                                       ▼
+ ┆  ╭────────────────────────────────╮        ╭────────────────────────────────╮
+ ┆  │            Web shop            │        │          Back office           │
+ ┆  │ [Container: TypeScript, React] │        │ [Container: TypeScript, React] │
+ ┆  │      Catalogue, cart and       │        │   Orders, refunds and stock    │
+ ┆  │    checkout in the browser     │        │           for staff            │
+ ┆  ╰───────────────────────────────┬╯        ╰┬───────────────────────────────╯
+ ┆                                  ┆          ┆
+ ┆                                  ┆          ┆
+ ┆               Calls [JSON/HTTPS] ┆          ┆ Calls [JSON/HTTPS]
+ ┆                                  ┆          ┆
+ ┆                                  ▼          ▼
+ ┆                         ╭────────────────────────────╮
+ ┆                         │            API             │
+ ┆                         │   [Container: Bun, HTTP]   │
+ ┆                         │ Business logic behind both ├┄┄┄┄┄╮
+ ┆                         │         front ends         │     ┆
+ ┆                         ╰─────────────┬──────────────╯     ┆
+ ┆                                       ┆         Reads and writes [SQL]
+ ┆                                       ┆                    ┆
+ ┆                                       ┆ Enqueues jobs      ┆
+ ┆                                       ┆         ╭┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ ┆                                       ▼         ▼          ▼          Takes j
+ ┆                         ┌────────────────────────┐        ╭──────────────────
+ ┆                         │       Job queue        │        ├──────────────────
+ ┆                         │ [Queue: Redis streams] │        │         Database
+ ┆                         │  Work waiting for the  │        │   [Database: Post
+ ┆                         │         worker         │        │ Books, customers,
+ ┆                         └────────────────────────┘        ╰──────────────────
+ ┆                                                                        Charge
+ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+
+
+
+                                                                             ╭┄┄
+                                                                             ▼
+                                                          ╭───────────────────╮
+                                                          │ Payment provider  │
+                                                          │ [External system] │
+                                                          │   Charges cards   │
+                                                          ╰───────────────────╯
+cut at right: 152 columns wide
+no room for the label "Updates orders [SQL]"
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the c4 sample at 80 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAAAA A AAAAAAAAAA
+         aaaaaaaaaaaaaaaaaaaaaaaaa               aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+         a       TTTTTTTT        a               a       TTTTTTT TTTTT       a
+         a       mmmmmmmm        a               a         mmmmmmmm          a
+         a tttt ttttt ttt tttttt a               a ttttttt tttttttttt tttttt a
+         a        tttttt         a               a          ttttttt          a
+         aaaaaaaaaaaaaaaaaaaaaaaaa               aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                       m                                       m
+                       m                                       m
+                       m                                       m
+                       m                                       m
+                       m ttttt ttttttt                         m ttttttt tttttt
+ mm MMMMMMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ m                     m                                       m
+ m                     m                                       m
+ m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ m  a            TTT TTTT            a        a          TTTT TTTTTT           a
+ m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a        a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a
+ m  a      tttttttttt tttt ttt       a        a   ttttttt ttttttt ttt ttttt    a
+ m  a    tttttttt tt ttt ttttttt     a        a           ttt ttttt            a
+ m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ m                                  m          m
+ m                                  m          m
+ m               ttttt tttttttttttt m          m ttttt tttttttttttt
+ m                                  m          m
+ m                                  m          m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ m                         a            TTT             a
+ m                         a   mmmmmmmmmmm mmmm mmmmm   a
+ m                         a tttttttt ttttt tttttt tttt ammmmmm
+ m                         a         ttttt tttt         a     m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa     m
+ m                                       m         ttttt ttt tttttt ttttt
+ m                                       m                    m
+ m                                       m tttttttt tttt      m
+ m                                       m         mmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ m                                       m         m          m          ttttt t
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaa
+ m                         a       TTT TTTTT        a        aaaaaaaaaaaaaaaaaaa
+ m                         a mmmmmmm mmmmm mmmmmmmm a        a         TTTTTTTT
+ m                         a  tttt ttttttt ttt ttt  a        a   mmmmmmmmmm mmmm
+ m                         a         tttttt         a        a tttttt tttttttttt
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaa
+ m                                                                        tttttt
+ mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+
+
+                                                                             mmm
+                                                                             m
+                                                          mmmmmmmmmmmmmmmmmmmmm
+                                                          m TTTTTTT TTTTTTTT  m
+                                                          m mmmmmmmmm mmmmmmm m
+                                                          m   ttttttt ttttt   m
+                                                          mmmmmmmmmmmmmmmmmmmmm
+mmm mm mmmmmm mmm mmmmmmm mmmm
+mm mmmm mmm mmm mmmmm mmmmmmmm mmmmmm mmmmmm
+
+tttttt
+
+
+
+
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+
+
+
+
+
+
+
+
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss
+
+
+
+
+
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+
+
+
+
+
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+                           ssssssssssssssssssssssssss        sssssssssssssssssss
+
+
+
+
+
+
+
+                                                          sssssssssssssssssssss
+                                                          sssssssssssssssssssss
+                                                          sssssssssssssssssssss
+                                                          sssssssssssssssssssss
+                                                          sssssssssssssssssssss
+
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the c4 sample at 120 columns, as text and as tokens 1`] = `
+"Before.
+
+Bookshop — containers
+         ╭───────────●───────────╮               ╭─────────────●─────────────╮
+         │       Customer        │               │       Support agent       │
+         │       [Person]        │               │         [Person]          │
+         │ Buys books and tracks │               │ Answers questions, issues │
+         │        orders         │               │          refunds          │
+         ╰─────────────┬─────────╯               ╰─────────────┬─────────────╯
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆                                       ┆
+                       ┆ Shops [HTTPS]                         ┆ Manages orders [HTTPS]
+ ┌┄ Bookshop [System] ┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ ┆                     ┆                                       ┆
+ ┆                     ▼                                       ▼
+ ┆  ╭────────────────────────────────╮        ╭────────────────────────────────╮        ╭────────────────────────────╮
+ ┆  │            Web shop            │        │          Back office           │ ╭┄┄┄┄┄┄┤        Order worker        │
+ ┆  │ [Container: TypeScript, React] │        │ [Container: TypeScript, React] │ ┆      │      [Container: Bun]      │
+ ┆  │      Catalogue, cart and       │        │   Orders, refunds and stock    │ ┆    ╭┄┤ Takes payments and fulfils ├┄┄
+ ┆  │    checkout in the browser     │        │           for staff            │ ┆    ┆ │           orders           │
+ ┆  ╰───────────────────────────────┬╯        ╰┬───────────────────────────────╯ ┆    ┆ ╰─┬───────────┬──────────────╯
+ ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆
+ ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆
+ ┆               Calls [JSON/HTTPS] ┆          ┆ Calls [JSON/HTTPS]              ┆    ┆   ┆           ┆
+ ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆
+ ┆                                  ▼          ▼                                 ┆    ┆   ┆           ┆
+ ┆                         ╭────────────────────────────╮                        ┆    ┆   ┆           ┆
+ ┆                         │            API             │                        ┆    ┆   ┆           ┆
+ ┆                         │   [Container: Bun, HTTP]   │                        ┆    ┆   ┆           ┆
+ ┆                         │ Business logic behind both ├┄┄┄┄┄╮                  ┆    ┆   ┆           ┆
+ ┆                         │         front ends         │     ┆                  ┆    ┆   ┆           ┆
+ ┆                         ╰─────────────┬──────────────╯     ┆                  ┆    ┆   ┆           ┆
+ ┆                                       ┆         Reads and writes [SQL]        ┆    ┆   ┆           ┆
+ ┆                                       ┆                    ┆                  ┆    ┆   ┆           ┆
+ ┆                                       ┆ Enqueues jobs      ┆                  ┆    ┆   ┆           ┆
+ ┆                                       ┆         ╭┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    ┆   ┆           ┆ Sends [SMTP]
+ ┆                                       ▼         ▼          ▼          Takes jobs   ▼   ┆           ┆
+ ┆                         ┌────────────────────────┐        ╭──────────────────────────╮ ┆           ┆
+ ┆                         │       Job queue        │        ├──────────────────────────┤ ┆           ┆
+ ┆                         │ [Queue: Redis streams] │        │         Database         │ ┆           ┆
+ ┆                         │  Work waiting for the  │        │   [Database: Postgres]   │ ┆           ┆
+ ┆                         │         worker         │        │ Books, customers, orders │ ┆           ┆
+ ┆                         └────────────────────────┘        ╰──────────────────────────╯ ┆           ┆
+ ┆                                                                        Charges [HTTPS] ┆           ┆
+ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                                                                                          ┆           ┆
+                                                                                          ┆           ┆
+                                                                                          ┆           ┆
+                                                                             ╭┄┄┄┄┄┄┄┄┄┄┄┄╯           ┆
+                                                                             ▼                        ▼
+                                                          ╭───────────────────╮        ╭────────────────────────────╮
+                                                          │ Payment provider  │        │       Email service        │
+                                                          │ [External system] │        │     [External system]      │
+                                                          │   Charges cards   │        │ Sends receipts and updates │
+                                                          ╰───────────────────╯        ╰────────────────────────────╯
+cut at right: 152 columns wide
+no room for the label "Updates orders [SQL]"
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the c4 sample at 120 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAAAA A AAAAAAAAAA
+         aaaaaaaaaaaaaaaaaaaaaaaaa               aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+         a       TTTTTTTT        a               a       TTTTTTT TTTTT       a
+         a       mmmmmmmm        a               a         mmmmmmmm          a
+         a tttt ttttt ttt tttttt a               a ttttttt tttttttttt tttttt a
+         a        tttttt         a               a          ttttttt          a
+         aaaaaaaaaaaaaaaaaaaaaaaaa               aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                       m                                       m
+                       m                                       m
+                       m                                       m
+                       m                                       m
+                       m ttttt ttttttt                         m ttttttt tttttt ttttttt
+ mm MMMMMMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ m                     m                                       m
+ m                     m                                       m
+ m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ m  a            TTT TTTT            a        a          TTTT TTTTTT           a mmmmmmma        TTTTT TTTTTT        a
+ m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a        a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a m      a      mmmmmmmmmmm mmmm      a
+ m  a      tttttttttt tttt ttt       a        a   ttttttt ttttttt ttt ttttt    a m    mma ttttt tttttttt ttt ttttttt amm
+ m  a    tttttttt tt ttt ttttttt     a        a           ttt ttttt            a m    m a           tttttt           a
+ m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m    m aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ m                                  m          m                                 m    m   m           m
+ m                                  m          m                                 m    m   m           m
+ m               ttttt tttttttttttt m          m ttttt tttttttttttt              m    m   m           m
+ m                                  m          m                                 m    m   m           m
+ m                                  m          m                                 m    m   m           m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                        m    m   m           m
+ m                         a            TTT             a                        m    m   m           m
+ m                         a   mmmmmmmmmmm mmmm mmmmm   a                        m    m   m           m
+ m                         a tttttttt ttttt tttttt tttt ammmmmm                  m    m   m           m
+ m                         a         ttttt tttt         a     m                  m    m   m           m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa     m                  m    m   m           m
+ m                                       m         ttttt ttt tttttt ttttt        m    m   m           m
+ m                                       m                    m                  m    m   m           m
+ m                                       m tttttttt tttt      m                  m    m   m           m
+ m                                       m         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm    m   m           m ttttt tttttt
+ m                                       m         m          m          ttttt tttt   m   m           m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m
+ m                         a       TTT TTTTT        a        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m
+ m                         a mmmmmmm mmmmm mmmmmmmm a        a         TTTTTTTT         a m           m
+ m                         a  tttt ttttttt ttt ttt  a        a   mmmmmmmmmm mmmmmmmmm   a m           m
+ m                         a         tttttt         a        a tttttt tttttttttt tttttt a m           m
+ m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m
+ m                                                                        ttttttt ttttttt m           m
+ mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                                                                                          m           m
+                                                                                          m           m
+                                                                                          m           m
+                                                                             mmmmmmmmmmmmmm           m
+                                                                             m                        m
+                                                          mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                                                          m TTTTTTT TTTTTTTT  m        m       TTTTT TTTTTTT        m
+                                                          m mmmmmmmmm mmmmmmm m        m     mmmmmmmmm mmmmmmm      m
+                                                          m   ttttttt ttttt   m        m ttttt tttttttt ttt ttttttt m
+                                                          mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+mmm mm mmmmmm mmm mmmmmmm mmmm
+mm mmmm mmm mmm mmmmm mmmmmmmm mmmmmm mmmmmm
+
+tttttt
+
+
+
+
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+         sssssssssssssssssssssssss               sssssssssssssssssssssssssssss
+
+
+
+
+
+
+
+
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+    ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssssssss        ssssssssssssssssssssssssssssss
+
+
+
+
+
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssssssss
+
+
+
+
+
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                           ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+
+
+
+
+
+
+
+                                                          sssssssssssssssssssss        ssssssssssssssssssssssssssssss
+                                                          sssssssssssssssssssss        ssssssssssssssssssssssssssssss
+                                                          sssssssssssssssssssss        ssssssssssssssssssssssssssssss
+                                                          sssssssssssssssssssss        ssssssssssssssssssssssssssssss
+                                                          sssssssssssssssssssss        ssssssssssssssssssssssssssssss
+
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the sequence sample at 80 columns, as text and as tokens 1`] = `
+"Before.
+
+Paying for an order
+ ╭─────●────╮             ┌──────────┐                   ┌────────┐
+ │ Customer │             │ Web shop │                   │  API   │
+ ╰──────────╯             └──────────┘                   └────────┘
+       ┆                        ┆                             ┆
+       ┆     1. Click Pay       ┆                             ┆
+       ├───────────────────────▶┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆   2. POST /orders/42/pay    ┆
+       ┆                        ├────────────────────────────▶┃
+       ┆                        ┆                             ┃
+       ┆                        ┆                             ┣───╮ 3. Check car
+       ┆                        ┆                             ┃◀──╯
+       ┆                        ┆                             ┃
+       ┆                        ┆                             ┃    4. Enqueue ch
+       ┆                        ┆                             ┣─────────────────
+       ┆                        ┆                             ┃
+       ┆                        ┆      5. 202 Accepted        ┃
+       ┆                        ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┛
+       ┆                        ┆                             ┆
+       ┆                     ┌──────────────────────────────────┐
+       ┆                     │   The page polls; the customer   │
+       ┆                     │       is not kept waiting        │
+       ┆                     └──────────────────────────────────┘
+       ┆                        ┆                             ┆
+       ┆                  ┌┄ loop · every 2 s until settled ┄┄┆┄┄┄┄┄┄┄┄┄┐
+       ┆                  ┆     ┆                             ┆         ┆
+       ┆                  ┆     ┆     6. GET /orders/42       ┆         ┆
+       ┆                  ┆     ├────────────────────────────▶┆         ┆
+       ┆                  ┆     ┆                             ┆         ┆
+       ┆                  ┆     ┆         7. status           ┆         ┆
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤         ┆
+       ┆                  ┆     ┆                             ┆         ┆
+       ┆                  └┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┘
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                        ┆                             ┆
+       ┆                  ┌┄ alt · card accepted ┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆  12. push: order
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆┄ card declined ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆   14. push: paym
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  ┆     ┆                             ┆
+       ┆                  └┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                        ┆                             ┆
+       ┆  15. Show the result   ┆                             ┆
+       ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤                             ┆
+       ┆                        ┆                             ┆
+cut at right: 173 columns wide
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the sequence sample at 80 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAA AAA AA AAAAA
+ aaaaaaaaaaaa             aaaaaaaaaaaa                   aaaaaaaaaa
+ a TTTTTTTT a             a TTT TTTT a                   a  TTT   a
+ aaaaaaaaaaaa             aaaaaaaaaaaa                   aaaaaaaaaa
+       m                        m                             m
+       m     tt ttttt ttt       m                             m
+       mmmmmmmmmmmmmmmmmmmmmmmmmm                             m
+       m                        m                             m
+       m                        m   tt tttt tttttttttttttt    m
+       m                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmma
+       m                        m                             a
+       m                        m                             ammmm tt ttttt ttt
+       m                        m                             ammmm
+       m                        m                             a
+       m                        m                             a    tt ttttttt tt
+       m                        m                             ammmmmmmmmmmmmmmmm
+       m                        m                             a
+       m                        m      tt ttt tttttttt        a
+       m                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmma
+       m                        m                             m
+       m                     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                     m   ttt tttt tttttt ttt tttttttt   m
+       m                     m       tt ttt tttt ttttttt        m
+       m                     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             m
+       m                  mm MMMM M MMMMM M M MMMMM MMMMMMM mmmmmmmmmmmmm
+       m                  m     m                             m         m
+       m                  m     m     tt ttt tttttttttt       m         m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm         m
+       m                  m     m                             m         m
+       m                  m     m         tt tttttt           m         m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm         m
+       m                  m     m                             m         m
+       m                  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             m
+       m                        m                             m
+       m                        m                             m
+       m                        m                             m
+       m                        m                             m
+       m                        m                             m
+       m                        m                             m
+       m                  mm MMM M MMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m  ttt ttttt ttttt
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m
+       m                  mm MMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m   ttt ttttt tttt
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  m     m                             m
+       m                  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             m
+       m  ttt tttt ttt tttttt   m                             m
+       mmmmmmmmmmmmmmmmmmmmmmmmmm                             m
+       m                        m                             m
+mmm mm mmmmmm mmm mmmmmmm mmmm
+
+tttttt
+
+
+
+
+ ssssssssssss             ssssssssssss                   ssssssssss
+ ssssssssssss             ssssssssssss                   ssssssssss
+ ssssssssssss             ssssssssssss                   ssssssssss
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+"
+`;
+
+exports[`a mermaid fence of a kind drawn the sequence sample at 120 columns, as text and as tokens 1`] = `
+"Before.
+
+Paying for an order
+ ╭─────●────╮             ┌──────────┐                   ┌────────┐                     ┌───────────┐               ┌───
+ │ Customer │             │ Web shop │                   │  API   │                     │ Job queue │               │ Or
+ ╰──────────╯             └──────────┘                   └────────┘                     └───────────┘               └───
+       ┆                        ┆                             ┆                               ┆
+       ┆     1. Click Pay       ┆                             ┆                               ┆
+       ├───────────────────────▶┆                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                        ┆   2. POST /orders/42/pay    ┆                               ┆
+       ┆                        ├────────────────────────────▶┃                               ┆
+       ┆                        ┆                             ┃                               ┆
+       ┆                        ┆                             ┣───╮ 3. Check cart and stock   ┆
+       ┆                        ┆                             ┃◀──╯                           ┆
+       ┆                        ┆                             ┃                               ┆
+       ┆                        ┆                             ┃    4. Enqueue charge job      ┆
+       ┆                        ┆                             ┣──────────────────────────────▶┆
+       ┆                        ┆                             ┃                               ┆
+       ┆                        ┆      5. 202 Accepted        ┃                               ┆
+       ┆                        ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┛                               ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                     ┌──────────────────────────────────┐                             ┆
+       ┆                     │   The page polls; the customer   │                             ┆
+       ┆                     │       is not kept waiting        │                             ┆
+       ┆                     └──────────────────────────────────┘                             ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                  ┌┄ loop · every 2 s until settled ┄┄┆┄┄┄┄┄┄┄┄┄┐                     ┆
+       ┆                  ┆     ┆                             ┆         ┆                     ┆
+       ┆                  ┆     ┆     6. GET /orders/42       ┆         ┆                     ┆
+       ┆                  ┆     ├────────────────────────────▶┆         ┆                     ┆
+       ┆                  ┆     ┆                             ┆         ┆                     ┆
+       ┆                  ┆     ┆         7. status           ┆         ┆                     ┆
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤         ┆                     ┆
+       ┆                  ┆     ┆                             ┆         ┆                     ┆
+       ┆                  └┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┘                     ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆       8. charge job
+       ┆                        ┆                             ┆                               ├─────────────────────────
+       ┆                        ┆                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆
+       ┆                  ┌┄ alt · card accepted ┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆  11. Enqueue shipment jo
+       ┆                  ┆     ┆                             ┆                               ┆◀────────────────────────
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆  12. push: order confirmed    ┆
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆┄ card declined ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆   14. push: payment failed    ┆
+       ┆                  ┆     ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  ┆     ┆                             ┆                               ┆
+       ┆                  └┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+       ┆                        ┆                             ┆                               ┆
+       ┆  15. Show the result   ┆                             ┆                               ┆
+       ┆◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤                             ┆                               ┆
+       ┆                        ┆                             ┆                               ┆
+cut at right: 173 columns wide
+
+After."
+`;
+
+exports[`a mermaid fence of a kind drawn the sequence sample at 120 columns, as text and as tokens 2`] = `
+"ttttttt
+
+AAAAAA AAA AA AAAAA
+ aaaaaaaaaaaa             aaaaaaaaaaaa                   aaaaaaaaaa                     aaaaaaaaaaaaa               aaaa
+ a TTTTTTTT a             a TTT TTTT a                   a  TTT   a                     a TTT TTTTT a               a TT
+ aaaaaaaaaaaa             aaaaaaaaaaaa                   aaaaaaaaaa                     aaaaaaaaaaaaa               aaaa
+       m                        m                             m                               m
+       m     tt ttttt ttt       m                             m                               m
+       mmmmmmmmmmmmmmmmmmmmmmmmmm                             m                               m
+       m                        m                             m                               m
+       m                        m   tt tttt tttttttttttttt    m                               m
+       m                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmma                               m
+       m                        m                             a                               m
+       m                        m                             ammmm tt ttttt tttt ttt ttttt   m
+       m                        m                             ammmm                           m
+       m                        m                             a                               m
+       m                        m                             a    tt ttttttt tttttt ttt      m
+       m                        m                             ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             a                               m
+       m                        m      tt ttt tttttttt        a                               m
+       m                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmma                               m
+       m                        m                             m                               m
+       m                     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                             m
+       m                     m   ttt tttt tttttt ttt tttttttt   m                             m
+       m                     m       tt ttt tttt ttttttt        m                             m
+       m                     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                             m
+       m                        m                             m                               m
+       m                  mm MMMM M MMMMM M M MMMMM MMMMMMM mmmmmmmmmmmmm                     m
+       m                  m     m                             m         m                     m
+       m                  m     m     tt ttt tttttttttt       m         m                     m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm         m                     m
+       m                  m     m                             m         m                     m
+       m                  m     m         tt tttttt           m         m                     m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm         m                     m
+       m                  m     m                             m         m                     m
+       m                  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                     m
+       m                        m                             m                               m
+       m                        m                             m                               m       tt tttttt ttt
+       m                        m                             m                               mmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             m                               m
+       m                        m                             m                               m
+       m                        m                             m                               m
+       m                        m                             m                               m
+       m                  mm MMM M MMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m  ttt ttttttt tttttttt tt
+       m                  m     m                             m                               mmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m                               m
+       m                  m     m                             m  ttt ttttt ttttt ttttttttt    m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m                               m
+       m                  mm MMMM MMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m   ttt ttttt ttttttt tttttt    m
+       m                  m     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  m     m                             m                               m
+       m                  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+       m                        m                             m                               m
+       m  ttt tttt ttt tttttt   m                             m                               m
+       mmmmmmmmmmmmmmmmmmmmmmmmmm                             m                               m
+       m                        m                             m                               m
+mmm mm mmmmmm mmm mmmmmmm mmmm
+
+tttttt
+
+
+
+
+ ssssssssssss             ssssssssssss                   ssssssssss                     sssssssssssss               ssss
+ ssssssssssss             ssssssssssss                   ssssssssss                     sssssssssssss               ssss
+ ssssssssssss             ssssssssssss                   ssssssssss                     sssssssssssss               ssss
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+                             ssssssssssssssssssssssssssssssssssss
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+"
+`;
