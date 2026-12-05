@@ -46,6 +46,8 @@ export const NORD = defineTheme("nord", "dark", {
   syntaxPunctuation: "#eceff4", // nord6
   syntaxHeading: "#88c0d0", // nord8
   syntaxLink: "#88c0d0", // nord8
+  syntaxInserted: "#a3be8c", // nord14
+  syntaxDeleted: "#cf8990", // nord11 (#bf616a) lightened to meet the contrast check
   iconFolder: "#ebcb8b", // nord13
   iconPage: "#88c0d0", // nord8
 });

@@ -62,7 +62,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `surface`, where a diagram's lines and boxes are.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
-  markdown's headings and links. A theme from a published palette takes them from its syntax colours
+  markdown's headings and links, and a diff's inserted and deleted lines (the palette's green and
+  red, as `success` and `error` take them). A theme from a published palette takes them from its syntax colours
   where it has them (Primer's `prettylights-syntax-*`), else from the palette's usual editor roles.
   The built-in tokenizers in `src/core/syntax-highlight.ts` emit `syntax*` tokens directly.
 - `tests/tui/widgets/widget-colours.test.tsx` draws each widget, focused and not, in a theme whose

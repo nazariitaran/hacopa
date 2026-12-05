@@ -46,6 +46,8 @@ export const GRUVBOX_LIGHT = defineTheme("gruvbox-light", "light", {
   syntaxPunctuation: "#665c54", // fg3
   syntaxHeading: "#74700d", // faded green (#79740e) darkened to meet the contrast check
   syntaxLink: "#8f3f71", // faded purple
+  syntaxInserted: "#74700d", // faded green (#79740e) darkened to meet the contrast check
+  syntaxDeleted: "#9d0006", // faded red
   iconFolder: "#956110", // faded yellow (#b57614) darkened to meet the non-text contrast check
   iconPage: "#076678", // faded blue
 });

@@ -46,6 +46,8 @@ export const CATPPUCCIN_MACCHIATO = defineTheme("catppuccin-macchiato", "dark", 
   syntaxPunctuation: "#a5adcb", // subtext 0
   syntaxHeading: "#ed8796", // red
   syntaxLink: "#f4dbd6", // rosewater
+  syntaxInserted: "#a6da95", // green
+  syntaxDeleted: "#ed8796", // red
   iconFolder: "#eed49f", // yellow
   iconPage: "#7dc4e4", // sapphire
 });

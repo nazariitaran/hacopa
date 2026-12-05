@@ -295,7 +295,7 @@ the body. Writes and renames change `etag` (moves do not); renaming leaves links
 pointing nowhere (`page check` finds them). Lists are in tree order; `folder delete` removes
 everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
 links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
-JSON, CSS, HTML, XML, C#, Java, Lua and PHP highlight in the TUI, others show plain (CLI prints
+JSON, CSS, HTML, XML, C#, Java, Lua, PHP and unified diffs highlight in the TUI, others show plain (CLI prints
 bodies as written). Mermaid flowchart, state, C4 and sequence fences are drawn in the TUI and checked by `page check`. `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
 
 ```sh

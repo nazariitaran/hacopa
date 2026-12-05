@@ -46,6 +46,8 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   syntaxPunctuation: "#1f2328", // fgColor-default
   syntaxHeading: "#0550ae", // prettylights-syntax-markup-heading
   syntaxLink: "#0a3069", // prettylights-syntax-string
+  syntaxInserted: "#1a7f37", // fgColor-success
+  syntaxDeleted: "#d1242f", // fgColor-danger
   iconFolder: "#9a6700", // fgColor-attention
   iconPage: "#0550ae", // prettylights-syntax-constant
 });

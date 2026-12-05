@@ -46,6 +46,8 @@ export const TOKYO_NIGHT = defineTheme("tokyo-night", "dark", {
   syntaxPunctuation: "#a9b1d6", // fg_dark
   syntaxHeading: "#7aa2f7", // blue
   syntaxLink: "#1abc9c", // teal
+  syntaxInserted: "#9ece6a", // green
+  syntaxDeleted: "#f7768e", // red
   iconFolder: "#e0af68", // yellow
   iconPage: "#7dcfff", // cyan
 });

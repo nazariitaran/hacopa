@@ -100,6 +100,12 @@ describe("code block syntax highlighting", () => {
       'const std = @import("std");',
       "```",
       "",
+      "```patch",
+      "@@ -1 +1 @@",
+      "-old_line",
+      "+new_line",
+      "```",
+      "",
       "```rust",
       'let plain_rust = "unchanged";',
       "```",
@@ -120,6 +126,9 @@ describe("code block syntax highlighting", () => {
     expect(colourOf(setup, "7")).toBe(colour("syntaxNumber"));
     expect(colourOf(setup, "@import")).toBe(colour("syntaxFunction"));
     expect(colourOf(setup, '"std"')).toBe(colour("syntaxString"));
+    expect(colourOf(setup, "@@ -1 +1 @@")).toBe(colour("syntaxKeyword"));
+    expect(colourOf(setup, "-old_line")).toBe(colour("syntaxDeleted"));
+    expect(colourOf(setup, "+new_line")).toBe(colour("syntaxInserted"));
     // Resize and scroll preserve the colours.
     await step(setup, () => setup.resize(110, 46));
     await step(setup, () => setup.resize(120, 50));

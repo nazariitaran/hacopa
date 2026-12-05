@@ -46,6 +46,8 @@ export const SOLARIZED_LIGHT = defineTheme("solarized-light", "light", {
   syntaxPunctuation: "#657b83", // base00
   syntaxHeading: "#cb4b16", // orange
   syntaxLink: "#6c71c4", // violet
+  syntaxInserted: "#718200", // green (#859900) darkened to meet the contrast check
+  syntaxDeleted: "#dc322f", // red
   iconFolder: "#a37b00", // yellow (#b58900) darkened to meet the non-text contrast check
   iconPage: "#269189", // cyan (#2aa198) darkened to meet the non-text contrast check
 });

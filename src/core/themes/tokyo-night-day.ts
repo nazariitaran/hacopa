@@ -46,6 +46,8 @@ export const TOKYO_NIGHT_DAY = defineTheme("tokyo-night-day", "light", {
   syntaxPunctuation: "#5a6cad", // fg_dark (#6172b0) darkened to meet the contrast check
   syntaxHeading: "#176adc", // blue (#2e7de9) darkened to meet the contrast check
   syntaxLink: "#0f7c67", // teal (#118c74) darkened to meet the contrast check
+  syntaxInserted: "#577338", // green (#587539) darkened to meet the contrast check
+  syntaxDeleted: "#d30a44", // red (#f52a65) darkened to meet the contrast check
   iconFolder: "#83653a", // yellow (#8c6c3e) darkened to meet the non-text contrast check
   iconPage: "#007197", // cyan
 });

@@ -46,6 +46,8 @@ export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   java: "java",
   lua: "lua",
   php: "php",
+  diff: "diff",
+  patch: "diff",
 };
 
 /** The filetype a fence's language name asks for, or none: a fence hacopa draws plain. */

@@ -46,6 +46,8 @@ export const ROSE_PINE_DAWN = defineTheme("rose-pine-dawn", "light", {
   syntaxPunctuation: "#797593", // subtle
   syntaxHeading: "#4d858e", // foam (#56949f) darkened to meet the contrast check
   syntaxLink: "#8a72a4", // iris (#907aa9) darkened to meet the contrast check
+  syntaxInserted: "#4c838d", // foam (#56949f) darkened to meet the contrast check
+  syntaxDeleted: "#b4637a", // love
   iconFolder: "#b06d12", // gold (#ea9d34) darkened to meet the non-text contrast check
   iconPage: "#286983", // pine
 });

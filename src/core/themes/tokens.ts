@@ -48,6 +48,8 @@ export const COLOUR_TOKENS = [
   "syntaxPunctuation",
   "syntaxHeading",
   "syntaxLink",
+  "syntaxInserted",
+  "syntaxDeleted",
   "iconFolder",
   "iconPage",
 ] as const;

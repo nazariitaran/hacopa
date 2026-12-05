@@ -93,6 +93,8 @@ const codeTheme = (t: Theme) => {
       rule(["punctuation", "meta.brace"], c.syntaxPunctuation),
       rule(["markup.heading", "entity.name.section"], c.syntaxHeading, "bold"),
       rule(["markup.underline.link", "string.other.link"], c.syntaxLink),
+      rule(["markup.inserted"], c.syntaxInserted),
+      rule(["markup.deleted"], c.syntaxDeleted),
       rule(["markup.bold"], undefined, "bold"),
       rule(["markup.italic"], undefined, "italic"),
       rule(["punctuation.definition.tag.hacopa"], c.syntaxKeyword),

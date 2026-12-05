@@ -46,6 +46,8 @@ export const GRUVBOX_DARK = defineTheme("gruvbox-dark", "dark", {
   syntaxPunctuation: "#a89984", // fg4
   syntaxHeading: "#b8bb26", // bright green
   syntaxLink: "#d3869b", // bright purple
+  syntaxInserted: "#b8bb26", // bright green
+  syntaxDeleted: "#fc6655", // bright red (#fb4934) lightened to meet the contrast check
   iconFolder: "#fabd2f", // bright yellow
   iconPage: "#83a598", // bright blue
 });

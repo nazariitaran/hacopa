@@ -46,6 +46,8 @@ export const ROSE_PINE = defineTheme("rose-pine", "dark", {
   syntaxPunctuation: "#9692ae", // subtle (#908caa) lightened to meet the contrast check
   syntaxHeading: "#9ccfd8", // foam
   syntaxLink: "#c4a7e7", // iris
+  syntaxInserted: "#9ccfd8", // foam
+  syntaxDeleted: "#eb6f92", // love
   iconFolder: "#f6c177", // gold
   iconPage: "#9ccfd8", // foam
 });
