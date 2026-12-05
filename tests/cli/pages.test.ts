@@ -75,7 +75,7 @@ describe("the JSON contract", () => {
 
     const updated = ok(
       await run(
-        ["page", "update", "1", "--body", "-", "--if-etag", created.etag, "--json"],
+        ["page", "update", "1", "--body", "-", "--if-match", created.etag, "--json"],
         place,
         "# Install\n\nRun it twice.\n",
       ),
@@ -158,13 +158,13 @@ describe("the JSON contract", () => {
     expect((await showPage(place, "Big")).body).toBe(changed);
   });
 
-  test("update --if-etag with a stale etag fails with conflict and leaves the file as it was", async () => {
+  test("update --if-match with a stale etag fails with conflict and leaves the file as it was", async () => {
     const place = await pages();
     const loaded = await showPage(place, "Home");
     ok(await run(["page", "update", "3", "--body", "Changed", "--json"], place));
     const before = databaseHash(place.home);
     const stale = await run(
-      ["page", "update", "3", "--body", "-", "--if-etag", loaded.etag, "--json"],
+      ["page", "update", "3", "--body", "-", "--if-match", loaded.etag, "--json"],
       place,
       "Lost",
     );
@@ -399,8 +399,8 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "unknown-folder",
   },
   {
-    name: "update: --if-etag of the wrong form",
-    argv: () => ["page", "update", "1", "--body", "x", "--if-etag", "abc"],
+    name: "update: --if-match of the wrong form",
+    argv: () => ["page", "update", "1", "--body", "x", "--if-match", "abc"],
     code: "validation",
     rule: "etag",
   },
@@ -418,7 +418,7 @@ const ERROR_ROWS: readonly Row[] = [
 
   {
     name: "update: another etag",
-    argv: (etag) => ["page", "update", "1", "--body", "x", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["page", "update", "1", "--body", "x", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
 ];

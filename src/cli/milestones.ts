@@ -93,7 +93,7 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "milestone rename", "milestone"),
     call.arg("new name"),
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   const text =
     rename.previousName === rename.milestone.name
@@ -107,7 +107,7 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "milestone date", "milestone"),
     call.arg("date"),
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   const text =
     milestone.date === null
@@ -121,7 +121,7 @@ export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "milestone describe", "milestone"),
     call.arg("description"),
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   const text =
     milestone.description === null

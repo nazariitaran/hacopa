@@ -105,7 +105,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   project opens: `--lanes` outside `LANE_CHOICES`; an id list that `--depends-on` would refuse; a
   milestone flag given `""` beside a name (`""` alone clears the list). A flag left out is left out
   of the `PlanChange`, so the store keeps that list; `[]` replaces it with none.
-- `plan update` with no change flag is `usage`; `--if-etag` alone is not a change.
+- `plan update` with no change flag is `usage`; `--if-match` alone is not a change.
 - `plan trace` lays the plan out and traces it. An id the layout does not draw is `not-in-plan`,
   unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
   read first, so a missing plan is reported before a missing ticket.

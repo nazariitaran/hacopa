@@ -1,0 +1,6 @@
+node_modules
+dist
+.astro
+# written by the build from the checkout, by scripts/gen-cli-ref.ts and scripts/gen-theme.ts
+src/content/docs/cli
+src/theme

@@ -196,7 +196,7 @@ export function checkTicketUpdate(line: CallLine): void {
 export async function ticketUpdate(call: Call): Promise<CommandOutput> {
   const id = ticketId(call, "ticket update");
   const change = updateChange(call);
-  return shown(await updateTicket(call.resolvedProject(), id, change, call.string("if-etag")));
+  return shown(await updateTicket(call.resolvedProject(), id, change, call.string("if-match")));
 }
 
 export async function ticketDelete(call: Call): Promise<CommandOutput> {

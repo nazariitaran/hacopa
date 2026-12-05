@@ -65,7 +65,7 @@ export async function pageUpdate(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "page update", "page"),
     call.string("body") ?? null,
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   return { value: page, text: `wrote the body of page ${page.name}` };
 }

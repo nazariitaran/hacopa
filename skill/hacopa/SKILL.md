@@ -69,9 +69,9 @@ start it, do the work, finish it. Quote status names with spaces. Pass the loade
 ```sh
 hacopa ticket list --category unstarted --json
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
-next=$(hacopa ticket update 1 --status "In progress" --if-etag "$etag" --json | jq -r .etag)
-hacopa ticket update 1 --title "Parse every flag" --if-etag "$etag" --json  # exits 1, code: conflict
-hacopa ticket update 1 --status Done --if-etag "$next" --json
+next=$(hacopa ticket update 1 --status "In progress" --if-match "$etag" --json | jq -r .etag)
+hacopa ticket update 1 --title "Parse every flag" --if-match "$etag" --json  # exits 1, code: conflict
+hacopa ticket update 1 --status Done --if-match "$next" --json
 ```
 
 Every edit gives the ticket a new etag; a move does not. `conflict` means the ticket changed since
@@ -135,7 +135,7 @@ hacopa milestone list --json
 ```
 
 A rename, a description or a date change gives the milestone a new etag; a move does not.
-`milestone rename`, `milestone describe` and `milestone date` take `--if-etag` as `ticket update` does: `conflict` means the milestone changed
+`milestone rename`, `milestone describe` and `milestone date` take `--if-match` as `ticket update` does: `conflict` means the milestone changed
 since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds,
 changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds, changedPlanIds}`. Both change
 the `milestone` of every ticket in the milestone: each gets a new etag and `updated`,
@@ -147,11 +147,11 @@ clears the milestone from its tickets, and both change the plans that name it, l
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
 loaded=$(hacopa milestone show Beta --json | jq -r .etag)
-hacopa milestone date 1 2027-05-31 --if-etag "$loaded" --json
-hacopa milestone rename 1 "Beta 1" --if-etag "$loaded" --json  # exits 1, code: conflict
+hacopa milestone date 1 2027-05-31 --if-match "$loaded" --json
+hacopa milestone rename 1 "Beta 1" --if-match "$loaded" --json  # exits 1, code: conflict
 loaded=$(hacopa milestone show 1 --json | jq -r .etag)
-hacopa milestone rename 1 "Beta 1" --if-etag "$loaded" --json | jq .changedTicketIds
-hacopa ticket update 1 --title "Parse all flags" --if-etag "$etag" --json  # exits 1, code: conflict
+hacopa milestone rename 1 "Beta 1" --if-match "$loaded" --json | jq .changedTicketIds
+hacopa ticket update 1 --title "Parse all flags" --if-match "$etag" --json  # exits 1, code: conflict
 hacopa milestone delete 2 --json
 hacopa ticket show 3 --json | jq .milestone
 ```
@@ -227,7 +227,7 @@ outside cards: 6 needs `[5, 1, 4, 3]`, 4 needs `[]` and unblocks `[5, 6]`. A tic
 not draw is `not-in-plan`; an id no ticket has is `not-found`.
 
 A plan's etag works as a ticket's: every write that changes what its record shows gives it a new
-one. `plan update` and `plan rename` take `--if-etag`; on `conflict`, show the plan again, check
+one. `plan update` and `plan rename` take `--if-match`; on `conflict`, show the plan again, check
 your change still makes sense, retry with the new etag. Writes address a plan by id, so a rename
 elsewhere does not lose it; a show by the old name is `not-found`. `ticket delete` takes the
 ticket out of every plan's lists, `milestone delete` the milestone, and `milestone rename` renames
@@ -239,9 +239,9 @@ only 3. In jq, `include` is a keyword: write `.include`, never `{include}`.
 ```sh
 loaded=$(hacopa plan show Rollout --json | jq -r .etag)
 hacopa ticket delete 7 --json | jq -c .changedPlanIds
-hacopa plan update 1 --lanes none --if-etag "$loaded" --json  # exits 1, code: conflict
+hacopa plan update 1 --lanes none --if-match "$loaded" --json  # exits 1, code: conflict
 loaded=$(hacopa plan show 1 --json | jq -r .etag)
-hacopa plan update 1 --lanes none --if-etag "$loaded" --json | jq -c .exclude
+hacopa plan update 1 --lanes none --if-match "$loaded" --json | jq -c .exclude
 hacopa milestone rename 3 "Launch 1" --json | jq -c .changedPlanIds
 hacopa milestone delete 3 --json | jq -c .changedPlanIds
 hacopa plan show Rollout --json | jq -c '[.tickets, .include]'
@@ -310,7 +310,7 @@ hacopa page show Install --json  # exits 1, code: not-found
 hacopa page create Next --folder guides/setup --json
 hacopa page check --json
 etag=$(hacopa page show guides/install --json | jq -r .etag)
-printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update 1 --body - --if-etag "$etag" --json
+printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update 1 --body - --if-match "$etag" --json
 hacopa page rename 1 Setup --json
 hacopa page move 1 --folder guides/setup --json
 hacopa syntax --json
@@ -378,7 +378,7 @@ several blocks has one anchor per block and is detached when all of them are.
 
 ```sh
 etag=$(hacopa page show Guide --json | jq -r .etag)
-printf '# Guide\n\nFirst, check the **config** file.\n\n- Restart\n' | hacopa page update 3 --body - --if-etag "$etag" --json
+printf '# Guide\n\nFirst, check the **config** file.\n\n- Restart\n' | hacopa page update 3 --body - --if-match "$etag" --json
 hacopa comment list --page Guide --json | jq '[.[] | select(all(.anchors[]; .detached)) | .id]'
 hacopa comment delete 2 --json
 hacopa comment show 2 --json  # exits 1, code: not-found

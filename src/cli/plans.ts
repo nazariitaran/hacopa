@@ -217,7 +217,7 @@ export async function planUpdate(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "plan update", "plan"),
     planChange(call, "plan update"),
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   return { value: plan, text: planRecordText(plan) };
 }
@@ -227,7 +227,7 @@ export async function planRename(call: Call): Promise<CommandOutput> {
     call.resolvedProject(),
     idArg(call, "plan rename", "plan"),
     call.arg("new name"),
-    call.string("if-etag"),
+    call.string("if-match"),
   );
   const text =
     rename.previousName === rename.plan.name

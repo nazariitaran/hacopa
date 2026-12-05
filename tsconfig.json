@@ -19,6 +19,6 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true
   },
-  "include": ["src", "tests", "bench", "scripts"],
+  "include": ["src", "tests", "bench", "scripts", "site/scripts"],
   "exclude": ["node_modules", "spikes"]
 }

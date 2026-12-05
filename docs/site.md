@@ -1,0 +1,47 @@
+# The docs site
+
+Sections refer to each other by name; they may be in a sibling file of `docs/`.
+
+## Running it
+
+The site is Astro Starlight in `site/`, with its own `package.json` and `bun.lock`. The root install does not include it, and the root's `node_modules` is not needed to build it.
+
+```sh
+cd site
+bun install --frozen-lockfile
+bun --bun run build      # site/dist: generate, astro build, check links
+bun --bun run dev        # generate once, then serve with reload
+bunx --bun astro preview # serve site/dist as built
+```
+
+Every URL is under the base path: open `http://localhost:4321/hacopa/`, not the server's root, which is Astro's own 404. `--bun` runs Astro under Bun; no `node` is needed.
+
+## What the build generates
+
+- `bun run generate` writes two things from the checkout above `site/`, both gitignored; never edit them by hand.
+- `scripts/gen-theme.ts` writes `src/theme/`: Starlight's colour variables and two code themes from hacopa's `dark` and `light` themes in `src/core/themes/`. A theme change shows on the site at the next build.
+- `scripts/gen-cli-ref.ts` writes `src/content/docs/cli/` from `hacopa help --json`, `hacopa syntax`, `ERROR_CODES` and `exitCodeOf` in `src/core/errors.ts`, and the error table of `skill/hacopa/SKILL.md`, which is the only place the codes' meanings live. It fails the build when the skill's table and `src/core/errors.ts` disagree on a code or an exit code. It runs hacopa with `HACOPA_HOME` set to a temporary folder.
+- Command help reaches the site only through `help --json`: a summary in `src/cli/commands.ts` is what the reference shows.
+
+## Writing pages
+
+- Hand-written pages are `src/content/docs/<section>/*.md`; the sidebar in `astro.config.mjs` lists the sections, and `sidebar.order` in a page's front matter orders it. Write one line per paragraph.
+- Links between pages are relative (`../plans/`, `../../cli/errors/`). Astro adds the base path to what it generates, not to links in markdown, so a link starting with `/` misses `/hacopa/`. `scripts/check-links.ts` runs last in the build and fails it on a link to a page, file or anchor the site does not have.
+- Screenshots are the README's, read in place from `assets/readme/` by relative path; Astro converts and copies them.
+- Fence a hacopa page as `hacopa` to colour its `:::` and `::` blocks and `[[...]]` links with `src/grammar/hacopa.tmLanguage.json`. The generated page-syntax page turns its `markdown` fences into `hacopa` ones.
+- Smart punctuation is off on the Sätteri processor in `astro.config.mjs`; on, it turns the `--` of a flag in prose into a dash. `markdown.smartypants` is deprecated in Astro 7.
+- `src/content/docs/404.md` is the site's 404 page, rendered by the docs route; Starlight's own 404 route is off (`disable404Route`), or both would build `/404`.
+- The build warns that the `i18n` collection does not exist or is empty. Starlight queries it on every build and its attempt to hide the warning misses Astro 7's logger; it changes nothing in the output.
+- After a change to the Expressive Code settings, `dev` can keep stale code-block CSS in `node_modules/.astro`; delete that folder.
+
+## Checks
+
+- `bun run check` covers the site's scripts with lint and the type check, and `check-pins` runs over `site/` too. It does not build the site; build it after a change to `site/`, to help text, to `hacopa syntax`, to error codes or to themes.
+- The site's dependencies follow the root's rules (exact versions, empty `trustedDependencies`, `packageManager` `bun@1.4.4`, no `ws`).
+
+## Deploying
+
+- `.github/workflows/site.yml` builds the site and deploys it to GitHub Pages at `https://nazariitaran.github.io/hacopa/`. It is commented out.
+- To turn it on: set the repository's Pages source to GitHub Actions, uncomment the file, and run it from the Actions tab; it has no push trigger. Its actions are pinned to commit SHAs, and only the deploy job gets `pages: write` and `id-token: write`.
+- A custom domain needs `site` and `base` changed in `astro.config.mjs`, the same base in the `build` script's `check-links.ts` argument in `site/package.json` and in the link of `src/content/docs/404.md`, and a `CNAME` file in `site/public/`.
+- There is one site, built from main, with no versions.

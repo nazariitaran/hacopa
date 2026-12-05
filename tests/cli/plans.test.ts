@@ -180,7 +180,7 @@ describe("the JSON contract", () => {
       await run(
         [
           ...["plan", "update", "1", "--exclude", "2", "--include", ""],
-          ...["--exclude-milestone", "Beta", "--if-etag", loaded.etag, "--json"],
+          ...["--exclude-milestone", "Beta", "--if-match", loaded.etag, "--json"],
         ],
         place,
       ),
@@ -234,7 +234,7 @@ describe("the JSON contract", () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
     const rename = ok(
-      await run(["plan", "rename", "1", "Ship", "--if-etag", loaded.etag, "--json"], place),
+      await run(["plan", "rename", "1", "Ship", "--if-match", loaded.etag, "--json"], place),
     ) as { plan: Plan };
     expect(rename).toMatchObject({
       previousName: "Launch",
@@ -267,7 +267,7 @@ describe("the JSON contract", () => {
     });
   });
 
-  test("a stale --if-etag on update and rename is a conflict that writes nothing", async () => {
+  test("a stale --if-match on update and rename is a conflict that writes nothing", async () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
     const current = ok(
@@ -275,9 +275,9 @@ describe("the JSON contract", () => {
     ) as Plan;
     const before = await plans(place);
     for (const argv of [
-      ["plan", "update", "1", "--lanes", "none", "--if-etag", loaded.etag],
-      ["plan", "update", "1", "--lanes", "assignee", "--if-etag", loaded.etag],
-      ["plan", "rename", "1", "Ship", "--if-etag", loaded.etag],
+      ["plan", "update", "1", "--lanes", "none", "--if-match", loaded.etag],
+      ["plan", "update", "1", "--lanes", "assignee", "--if-match", loaded.etag],
+      ["plan", "rename", "1", "Ship", "--if-match", loaded.etag],
     ]) {
       const refused = await run([...argv, "--json"], place);
       expect({ exitCode: refused.exitCode, stdout: refused.stdout }).toEqual({
@@ -590,8 +590,8 @@ const ERROR_ROWS: readonly Row[] = [
   },
   { name: "update: no change", argv: () => ["plan", "update", "1"], code: "usage" },
   {
-    name: "update: --if-etag alone is no change",
-    argv: (etag) => ["plan", "update", "1", "--if-etag", etag],
+    name: "update: --if-match alone is no change",
+    argv: (etag) => ["plan", "update", "1", "--if-match", etag],
     code: "usage",
   },
   {
@@ -707,40 +707,40 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "update: a malformed etag",
-    argv: () => ["plan", "update", "1", "--lanes", "none", "--if-etag", "abc"],
+    argv: () => ["plan", "update", "1", "--lanes", "none", "--if-match", "abc"],
     code: "validation",
     rule: "etag",
   },
   {
     name: "rename: a malformed etag",
-    argv: () => ["plan", "rename", "1", "Ship", "--if-etag", "abcdefg"],
+    argv: () => ["plan", "rename", "1", "Ship", "--if-match", "abcdefg"],
     code: "validation",
     rule: "etag",
   },
 
   {
     name: "update: another etag",
-    argv: (etag) => ["plan", "update", "1", "--lanes", "assignee", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "update", "1", "--lanes", "assignee", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "update: another etag, to the plan as it is",
-    argv: (etag) => ["plan", "update", "1", "--lanes", "none", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "update", "1", "--lanes", "none", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "update: another etag, with an overlap",
-    argv: (etag) => ["plan", "update", "1", "--exclude", "5", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "update", "1", "--exclude", "5", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag",
-    argv: (etag) => ["plan", "rename", "1", "Ship", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "rename", "1", "Ship", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag, to a name in use",
-    argv: (etag) => ["plan", "rename", "1", "Everything", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["plan", "rename", "1", "Everything", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
 ];

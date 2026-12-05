@@ -402,7 +402,7 @@ describe("argument values", () => {
       [["ticket", "create", "--title", "T", "--milestone", "ZZMARKER-none"], "validation"],
       [["ticket", "create", "--title", "T", "--depends-on", "ZZMARKER"], "usage"],
       [["ticket", "update", "1", "--title", "ZZMARKER\x07"], "validation"],
-      [["ticket", "update", "1", "--if-etag", "ZZMARKER", "--title", "T"], "validation"],
+      [["ticket", "update", "1", "--if-match", "ZZMARKER", "--title", "T"], "validation"],
       [["ticket", "move", "1", "--before", "ZZMARKER"], "usage"],
 
       // Tags
@@ -462,9 +462,9 @@ describe("argument values", () => {
       [["page", "show", "ZZMARKER-none"], "not-found"],
       [["page", "list", "--folder", "ZZMARKER-sub"], null],
       [["page", "update", "1", "--body", "-"], null, "Find ZZMARKER quote updated.\n"],
-      [["page", "update", "1", "--body", "ZZMARKER", "--if-etag", "ZZMARKER"], "validation"],
+      [["page", "update", "1", "--body", "ZZMARKER", "--if-match", "ZZMARKER"], "validation"],
       [
-        ["page", "update", "1", "--body", "-", "--if-etag", "AAAAAA"],
+        ["page", "update", "1", "--body", "-", "--if-match", "AAAAAA"],
         "conflict",
         "ZZMARKER lost body",
       ],

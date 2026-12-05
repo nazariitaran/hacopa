@@ -1,0 +1,53 @@
+{
+  "name": "hacopa",
+  "displayName": "hacopa page",
+  "scopeName": "text.html.markdown.hacopa",
+  "aliases": ["hacopa-md"],
+  "embeddedLangsLazy": ["markdown"],
+  "patterns": [{ "include": "text.html.markdown" }],
+  "injections": {
+    "L:text.html.markdown.hacopa -markup.fenced_code -markup.inline.raw": {
+      "patterns": [
+        { "include": "#block" },
+        { "include": "#line-block" },
+        { "include": "#wiki-link" }
+      ]
+    }
+  },
+  "repository": {
+    "block": {
+      "match": "^ {0,3}(:::)(?:[ \\t]+([a-z][a-z-]*))?(.*)$",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.hacopa" },
+        "2": { "name": "entity.name.tag.hacopa" },
+        "3": { "patterns": [{ "include": "#attribute" }] }
+      }
+    },
+    "line-block": {
+      "match": "^ {0,3}(::)([a-z][a-z-]*)(.*)$",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.hacopa" },
+        "2": { "name": "entity.name.tag.hacopa" },
+        "3": { "patterns": [{ "include": "#attribute" }] }
+      }
+    },
+    "attribute": {
+      "match": "([a-z][a-z-]*)(=)(\"[^\"]*\"|\\S+)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.hacopa" },
+        "2": { "name": "punctuation.separator.key-value.hacopa" },
+        "3": { "name": "string.unquoted.hacopa" }
+      }
+    },
+    "wiki-link": {
+      "match": "(\\[\\[)([^\\]|]+)(?:(\\|)([^\\]]*))?(\\]\\])",
+      "captures": {
+        "1": { "name": "punctuation.definition.link.hacopa" },
+        "2": { "name": "markup.underline.link.hacopa" },
+        "3": { "name": "punctuation.separator.hacopa" },
+        "4": { "name": "string.other.link.title.hacopa" },
+        "5": { "name": "punctuation.definition.link.hacopa" }
+      }
+    }
+  }
+}

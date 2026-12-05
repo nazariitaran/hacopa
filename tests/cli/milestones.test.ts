@@ -163,14 +163,14 @@ describe("the JSON contract", () => {
     expect(empty).toMatchObject({ name: "Echo", description: null });
   });
 
-  test("describe takes --if-etag; a stale one is a conflict that writes nothing", async () => {
+  test("describe takes --if-match; a stale one is a conflict that writes nothing", async () => {
     const place = await planned();
     const loaded = await shown(place, "Alpha");
     const described = ok(
-      await run(["milestone", "describe", "1", "Kept", "--if-etag", loaded.etag, "--json"], place),
+      await run(["milestone", "describe", "1", "Kept", "--if-match", loaded.etag, "--json"], place),
     ) as Milestone;
     const refused = await run(
-      ["milestone", "describe", "1", "Lost", "--if-etag", loaded.etag, "--json"],
+      ["milestone", "describe", "1", "Lost", "--if-match", loaded.etag, "--json"],
       place,
     );
     expect(refused.exitCode).toBe(1);
@@ -181,16 +181,16 @@ describe("the JSON contract", () => {
     expect(await shown(place, "Alpha")).toMatchObject({ description: "Kept" });
   });
 
-  test("rename and date take --if-etag; each gives a new etag, and a stale one is a conflict that writes nothing", async () => {
+  test("rename and date take --if-match; each gives a new etag, and a stale one is a conflict that writes nothing", async () => {
     const place = await planned();
     const loaded = await shown(place, "Alpha");
     const renamed = ok(
-      await run(["milestone", "rename", "1", "Launch", "--if-etag", loaded.etag, "--json"], place),
+      await run(["milestone", "rename", "1", "Launch", "--if-match", loaded.etag, "--json"], place),
     ) as { milestone: Milestone };
     expect(renamed.milestone.etag).not.toBe(loaded.etag);
     const dated = ok(
       await run(
-        ["milestone", "date", "1", "2027-01-01", "--if-etag", renamed.milestone.etag, "--json"],
+        ["milestone", "date", "1", "2027-01-01", "--if-match", renamed.milestone.etag, "--json"],
         place,
       ),
     ) as Milestone;
@@ -199,9 +199,9 @@ describe("the JSON contract", () => {
     const milestones = ok(await run(["milestone", "list", "--json"], place));
     const before = await tickets(place);
     for (const argv of [
-      ["milestone", "rename", "1", "Later", "--if-etag", loaded.etag],
-      ["milestone", "date", "1", "", "--if-etag", loaded.etag],
-      ["milestone", "rename", "1", "Launch", "--if-etag", loaded.etag],
+      ["milestone", "rename", "1", "Later", "--if-match", loaded.etag],
+      ["milestone", "date", "1", "", "--if-match", loaded.etag],
+      ["milestone", "rename", "1", "Launch", "--if-match", loaded.etag],
     ]) {
       const refused = await run([...argv, "--json"], place);
       expect({ exitCode: refused.exitCode, stdout: refused.stdout }).toEqual({
@@ -525,19 +525,19 @@ const ERROR_ROWS: readonly Row[] = [
   },
   {
     name: "rename: malformed etag",
-    argv: () => ["milestone", "rename", "1", "Launch", "--if-etag", "abc"],
+    argv: () => ["milestone", "rename", "1", "Launch", "--if-match", "abc"],
     code: "validation",
     rule: "etag",
   },
   {
     name: "date: malformed etag",
-    argv: () => ["milestone", "date", "1", "", "--if-etag", "abcdefg"],
+    argv: () => ["milestone", "date", "1", "", "--if-match", "abcdefg"],
     code: "validation",
     rule: "etag",
   },
   {
-    name: "describe: malformed --if-etag",
-    argv: () => ["milestone", "describe", "1", "Why", "--if-etag", "x"],
+    name: "describe: malformed --if-match",
+    argv: () => ["milestone", "describe", "1", "Why", "--if-match", "x"],
     code: "validation",
     rule: "etag",
   },
@@ -569,27 +569,27 @@ const ERROR_ROWS: readonly Row[] = [
   // Conflict
   {
     name: "rename: another etag",
-    argv: (etag) => ["milestone", "rename", "1", "Launch", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["milestone", "rename", "1", "Launch", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag, to the name it has",
-    argv: (etag) => ["milestone", "rename", "1", "Alpha", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["milestone", "rename", "1", "Alpha", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "rename: another etag, to a name in use",
-    argv: (etag) => ["milestone", "rename", "1", "Gamma", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["milestone", "rename", "1", "Gamma", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "date: another etag",
-    argv: (etag) => ["milestone", "date", "1", "2027-01-01", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["milestone", "date", "1", "2027-01-01", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {
     name: "date: another etag, to the date it has",
-    argv: (etag) => ["milestone", "date", "1", "2026-12-01", "--if-etag", otherEtag(etag)],
+    argv: (etag) => ["milestone", "date", "1", "2026-12-01", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
 ];

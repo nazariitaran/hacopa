@@ -9,7 +9,7 @@
   },
   "packageManager": "bun@1.4.4",
   "scripts": {
-    "check-pins": "bun scripts/check-pins.ts",
+    "check-pins": "bun scripts/check-pins.ts && bun scripts/check-pins.ts site",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "test": "bun test --parallel=6",

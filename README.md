@@ -112,11 +112,11 @@ The CLI is a contract for agents:
 - `--json` on every command prints one JSON document on stdout.
 - Exit codes are stable: 0 success, 1 error, 2 usage. An error prints `{"error": {"code", "message", "details"}}` on stderr, and `code` is one of a fixed set.
 - Bodies come from stdin: `--description -`, `--body -`.
-- Every ticket, page, milestone and plan has an etag. Pass it back with `--if-etag`, and a write fails with `conflict` instead of overwriting a change the agent has not seen.
+- Every ticket, page, milestone and plan has an etag. Pass it back with `--if-match`, and a write fails with `conflict` instead of overwriting a change the agent has not seen.
 
 ```sh
 etag=$(hacopa ticket show 1 --json | jq -r .etag)
-hacopa ticket update 1 --status Done --if-etag "$etag" --json
+hacopa ticket update 1 --status Done --if-match "$etag" --json
 ```
 
 hacopa ships a skill that teaches an agent the whole CLI: [`skill/hacopa/SKILL.md`](skill/hacopa/SKILL.md). Every example in it runs as a test, so it stays in step with the CLI. For Claude Code, link it into your skills folder:

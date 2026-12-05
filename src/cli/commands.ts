@@ -12,21 +12,21 @@ const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 const MILESTONE_ARG: ArgSpec = { name: "name", summary: "the milestone's name" };
 const MILESTONE_ID: ArgSpec = { name: "id", summary: "the milestone's id" };
 const MILESTONE_REF: ArgSpec = { name: "ref", summary: 'the milestone\'s id, or its "name"' };
-const MILESTONE_IF_ETAG: FlagSpec = {
-  name: "if-etag",
+const MILESTONE_IF_MATCH: FlagSpec = {
+  name: "if-match",
   kind: "string",
   value: "etag",
-  summary: "fail with conflict unless the milestone still has this etag",
+  summary: "write only if the milestone still has this etag; otherwise fail with conflict",
 };
 
 const PLAN_ARG: ArgSpec = { name: "name", summary: "the plan's name" };
 const PLAN_ID: ArgSpec = { name: "id", summary: "the plan's id" };
 const PLAN_REF: ArgSpec = { name: "ref", summary: 'the plan\'s id, or its "name"' };
-const PLAN_IF_ETAG: FlagSpec = {
-  name: "if-etag",
+const PLAN_IF_MATCH: FlagSpec = {
+  name: "if-match",
   kind: "string",
   value: "etag",
-  summary: "fail with conflict unless the plan still has this etag",
+  summary: "write only if the plan still has this etag; otherwise fail with conflict",
 };
 const PLAN_FLAGS: readonly FlagSpec[] = [
   {
@@ -222,10 +222,10 @@ export const COMMANDS: readonly CommandSpec[] = [
         summary: "a ticket id to stop depending on",
       },
       {
-        name: "if-etag",
+        name: "if-match",
         kind: "string",
         value: "etag",
-        summary: "fail with conflict unless the ticket still has this etag",
+        summary: "write only if the ticket still has this etag; otherwise fail with conflict",
       },
     ],
     check: async (line) => (await import("./tickets.ts")).checkTicketUpdate(line),
@@ -409,7 +409,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "rename a milestone; its tickets keep it",
     needsProject: true,
     args: [MILESTONE_ID, { name: "new name", summary: "its new name" }],
-    flags: [MILESTONE_IF_ETAG],
+    flags: [MILESTONE_IF_MATCH],
     check: async (line) =>
       (await import("./milestones.ts")).checkMilestoneId(line, "milestone rename"),
     run: async (call) => (await import("./milestones.ts")).milestoneRename(call),
@@ -419,7 +419,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "set a milestone's date, or clear it",
     needsProject: true,
     args: [MILESTONE_ID, { name: "date", summary: 'the new date as YYYY-MM-DD; "" clears it' }],
-    flags: [MILESTONE_IF_ETAG],
+    flags: [MILESTONE_IF_MATCH],
     check: async (line) =>
       (await import("./milestones.ts")).checkMilestoneId(line, "milestone date"),
     run: async (call) => (await import("./milestones.ts")).milestoneDate(call),
@@ -432,7 +432,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       MILESTONE_ID,
       { name: "description", summary: 'the new description; "" clears it', body: true },
     ],
-    flags: [MILESTONE_IF_ETAG],
+    flags: [MILESTONE_IF_MATCH],
     check: async (line) =>
       (await import("./milestones.ts")).checkMilestoneId(line, "milestone describe"),
     run: async (call) => (await import("./milestones.ts")).milestoneDescribe(call),
@@ -514,7 +514,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         body: true,
       },
       ...PLAN_FLAGS,
-      PLAN_IF_ETAG,
+      PLAN_IF_MATCH,
     ],
     check: async (line) => (await import("./plans.ts")).checkPlanUpdate(line),
     run: async (call) => (await import("./plans.ts")).planUpdate(call),
@@ -524,7 +524,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "rename a plan",
     needsProject: true,
     args: [PLAN_ID, { name: "new name", summary: "its new name" }],
-    flags: [PLAN_IF_ETAG],
+    flags: [PLAN_IF_MATCH],
     check: async (line) => (await import("./plans.ts")).checkPlanId(line, "plan rename"),
     run: async (call) => (await import("./plans.ts")).planRename(call),
   },
@@ -599,10 +599,10 @@ export const COMMANDS: readonly CommandSpec[] = [
         required: true,
       },
       {
-        name: "if-etag",
+        name: "if-match",
         kind: "string",
         value: "etag",
-        summary: "fail with conflict unless the page still has this etag",
+        summary: "write only if the page still has this etag; otherwise fail with conflict",
       },
     ],
     check: async (line) => (await import("./pages.ts")).checkPageId(line, "page update"),

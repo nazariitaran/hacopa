@@ -23,12 +23,13 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | --- | --- |
 | `bun install --frozen-lockfile` | install exactly what `bun.lock` lists |
 | `bun run check` | the pin check, lint, the type check, the tests, the speed budgets, then the CLI startup bench; must pass before every merge |
-| `bun run check-pins` | `scripts/check-pins.ts`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
+| `bun run check-pins` | `scripts/check-pins.ts`, for the root and for `site/`: exact versions, no trusted dependencies, Bun 1.4.4, no `ws` or `react-devtools-core` |
 | `bun run lint` | `biome check .`; `bunx biome check --write .` applies the fixes |
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | `bun test` over `tests/` on 6 workers |
 | `bun run bench` | `scripts/bench.ts [part of a path]`: the speed budgets in `bench/`, each file alone in its own `bun test`, one after another; a file that fails runs once more and fails only if it fails again |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, in `docs/cli.md` |
+| `cd site && bun install --frozen-lockfile && bun --bun run build` | builds the docs site into `site/dist`: generates its colours and the CLI reference from this checkout, runs Astro, then fails on a link to a page, file or anchor the site lacks; `bun --bun run dev` serves it with reload; outside `bun run check` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
 | `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
@@ -99,6 +100,11 @@ before handing the work over.
   line exits 0 unless a trailing `# exits <n>, code: <code>[, rule: <rule>]` states otherwise. It
   also checks that every shipped command runs in an example and every error code is a row of its
   table with its exit code, so a new command or code changes the skill.
+- `site/` is the docs site (Astro Starlight), with its own `package.json` and `bun.lock` and the
+  same pin rules; the root install does not include it. Its colours (`src/theme/`) and CLI reference
+  (`src/content/docs/cli/`) are generated at build time and gitignored. Lint and the type check
+  cover its scripts; the tests do not, and `bun run check` does not build it.
+  `.github/workflows/site.yml` deploys it to GitHub Pages and is commented out.
 - `spikes/` holds experiments with their own `package.json`. They are outside `bun run check`, the
   type check, lint and the tests.
 
@@ -149,4 +155,5 @@ Read the file before you change the area. Its sections refer to each other by na
 | Writing TUI tests: renderers, keys, the pty, the harnesses | `docs/tui-tests.md` |
 | The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | Mermaid diagrams: the fence index, problems and notes, the limits and why | `docs/diagrams.md` |
+| The docs site: running it, what the build generates, writing pages, deploying | `docs/site.md` |
 | The design and the work plan | `docs/v0.1-approach.md`, `docs/v0.1-plan.md` |
