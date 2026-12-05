@@ -29,25 +29,25 @@ exports[`a diagram drawn at full size the flowchart sample at full detail, as te
                                     │       ┆         ┌─────────────────┐  ┆
                                     │       ┆         │ Charge the card │  ┆
                                     │       ┆         └──┬──────────────┘  ┆
-                                    │       ┆            │       ▲         ┆
-                                    │       ┆            │       │         ┆
-                                    │       ┆            │       │         ┆
-                                    │       ┆            ▼       │         ┆
-                                    │       ┆      ╱──────────╲  │ yes     ┆
-                                    ▼       ┆      < Charged? >──┼───╮     ┆
-            ┌────────────────────────┐      ┆      ╲────┬─────╱  │   │     ┆
-            │ Tell the customer what │      ┆           │        │   │     ┆
-        ╭───┤       is missing       │      ┆           │ no     │   │     ┆
-        │   └────────────────────────┘      ┆           ▼        │   │     ┆
-        │                                   ┆  ╱───────────────╲ │   │     ┆
-        │                                   ┆  < Retries left? > │   │     ┆
-        │                                   ┆  ╲┬────────────┬─╱ │   │     ┆
-        │                                   ┆   │            │   │   │     ┆
-        │                                   ┆   │ no     yes │   │   │     ┆
-        │                                   ┆   │            │   │   │     ┆
-        │                                   ┆   │            ▼   │   │     ┆
-        │                                   ┆   │       ┌────────┴─┐ │     ┆
-        │                                   ┆   │       │ Wait 2 s │ │     ┆
+                                    │       ┆            │             ▲   ┆
+                                    │       ┆            │             │   ┆
+                                    │       ┆            │             │   ┆
+                                    │       ┆            ▼             │   ┆
+                                    │       ┆      ╱──────────╲ yes    │   ┆
+                                    ▼       ┆      < Charged? >──────╮ │   ┆
+            ┌────────────────────────┐      ┆      ╲────┬─────╱      │ │   ┆
+            │ Tell the customer what │      ┆           │            │ │   ┆
+        ╭───┤       is missing       │      ┆           │ no         │ │   ┆
+        │   └────────────────────────┘      ┆           ▼            │ │   ┆
+        │                                   ┆  ╱───────────────╲     │ │   ┆
+        │                                   ┆  < Retries left? >     │ │   ┆
+        │                                   ┆  ╲┬────────────┬─╱     │ │   ┆
+        │                                   ┆   │            │       │ │   ┆
+        │                                   ┆   │ no         │ yes   │ │   ┆
+        │                                   ┆   │            │       │ │   ┆
+        │                                   ┆   │            ▼       │ │   ┆
+        │                                   ┆   │       ┌──────────┐ │ │   ┆
+        │                                   ┆   │       │ Wait 2 s ├─┼─╯   ┆
         │                                   ┆   │       └──────────┘ │     ┆
         │                                   ┆   │                    │     ┆
         │                                   └┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┘
@@ -109,25 +109,25 @@ exports[`a diagram drawn at full size the flowchart sample at full detail, as te
                                     m       m         aaaaaaaaaaaaaaaaaaa  m
                                     m       m         a TTTTTT TTT TTTT a  m
                                     m       m         aaaaaaaaaaaaaaaaaaa  m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m      yyyyyyyyyyyy  m ttt     m
-                                    m       m      y TTTTTTTT ymmmmmmm     m
-            aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy  m   m     m
-            a TTTT TTT TTTTTTTT TTTT a      m           m        m   m     m
-        mmmma       TT TTTTTTT       a      m           m tt     m   m     m
-        m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m        m   m     m
-        m                                   m  yyyyyyyyyyyyyyyyy m   m     m
-        m                                   m  y TTTTTTT TTTTT y m   m     m
-        m                                   m  yyyyyyyyyyyyyyyyy m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m tt     ttt m   m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m       aaaaaaaaaaaa m     m
-        m                                   m   m       a TTTT T T a m     m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m      yyyyyyyyyyyy ttt    m   m
+                                    m       m      y TTTTTTTT ymmmmmmm m   m
+            aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy      m m   m
+            a TTTT TTT TTTTTTTT TTTT a      m           m            m m   m
+        mmmma       TT TTTTTTT       a      m           m tt         m m   m
+        m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m            m m   m
+        m                                   m  yyyyyyyyyyyyyyyyy     m m   m
+        m                                   m  y TTTTTTT TTTTT y     m m   m
+        m                                   m  yyyyyyyyyyyyyyyyy     m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m tt         m ttt   m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m       aaaaaaaaaaaa m m   m
+        m                                   m   m       a TTTT T T ammmm   m
         m                                   m   m       aaaaaaaaaaaa m     m
         m                                   m   m                    m     m
         m                                   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
@@ -267,25 +267,25 @@ exports[`a diagram drawn at full size the flowchart sample at compact detail, as
                                     │       ┆         ┌─────────────────┐  ┆
                                     │       ┆         │ Charge the card │  ┆
                                     │       ┆         └──┬──────────────┘  ┆
-                                    │       ┆            │       ▲         ┆
-                                    │       ┆            │       │         ┆
-                                    │       ┆            │       │         ┆
-                                    │       ┆            ▼       │         ┆
-                                    │       ┆      ╱──────────╲  │ yes     ┆
-                                    ▼       ┆      < Charged? >──┼───╮     ┆
-            ┌────────────────────────┐      ┆      ╲────┬─────╱  │   │     ┆
-            │ Tell the customer what │      ┆           │        │   │     ┆
-        ╭───┤       is missing       │      ┆           │ no     │   │     ┆
-        │   └────────────────────────┘      ┆           ▼        │   │     ┆
-        │                                   ┆  ╱───────────────╲ │   │     ┆
-        │                                   ┆  < Retries left? > │   │     ┆
-        │                                   ┆  ╲┬────────────┬─╱ │   │     ┆
-        │                                   ┆   │            │   │   │     ┆
-        │                                   ┆   │ no     yes │   │   │     ┆
-        │                                   ┆   │            │   │   │     ┆
-        │                                   ┆   │            ▼   │   │     ┆
-        │                                   ┆   │       ┌────────┴─┐ │     ┆
-        │                                   ┆   │       │ Wait 2 s │ │     ┆
+                                    │       ┆            │             ▲   ┆
+                                    │       ┆            │             │   ┆
+                                    │       ┆            │             │   ┆
+                                    │       ┆            ▼             │   ┆
+                                    │       ┆      ╱──────────╲ yes    │   ┆
+                                    ▼       ┆      < Charged? >──────╮ │   ┆
+            ┌────────────────────────┐      ┆      ╲────┬─────╱      │ │   ┆
+            │ Tell the customer what │      ┆           │            │ │   ┆
+        ╭───┤       is missing       │      ┆           │ no         │ │   ┆
+        │   └────────────────────────┘      ┆           ▼            │ │   ┆
+        │                                   ┆  ╱───────────────╲     │ │   ┆
+        │                                   ┆  < Retries left? >     │ │   ┆
+        │                                   ┆  ╲┬────────────┬─╱     │ │   ┆
+        │                                   ┆   │            │       │ │   ┆
+        │                                   ┆   │ no         │ yes   │ │   ┆
+        │                                   ┆   │            │       │ │   ┆
+        │                                   ┆   │            ▼       │ │   ┆
+        │                                   ┆   │       ┌──────────┐ │ │   ┆
+        │                                   ┆   │       │ Wait 2 s ├─┼─╯   ┆
         │                                   ┆   │       └──────────┘ │     ┆
         │                                   ┆   │                    │     ┆
         │                                   └┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┘
@@ -347,25 +347,25 @@ exports[`a diagram drawn at full size the flowchart sample at compact detail, as
                                     m       m         aaaaaaaaaaaaaaaaaaa  m
                                     m       m         a TTTTTT TTT TTTT a  m
                                     m       m         aaaaaaaaaaaaaaaaaaa  m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m            m       m         m
-                                    m       m      yyyyyyyyyyyy  m ttt     m
-                                    m       m      y TTTTTTTT ymmmmmmm     m
-            aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy  m   m     m
-            a TTTT TTT TTTTTTTT TTTT a      m           m        m   m     m
-        mmmma       TT TTTTTTT       a      m           m tt     m   m     m
-        m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m        m   m     m
-        m                                   m  yyyyyyyyyyyyyyyyy m   m     m
-        m                                   m  y TTTTTTT TTTTT y m   m     m
-        m                                   m  yyyyyyyyyyyyyyyyy m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m tt     ttt m   m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m            m   m   m     m
-        m                                   m   m       aaaaaaaaaaaa m     m
-        m                                   m   m       a TTTT T T a m     m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m            m             m   m
+                                    m       m      yyyyyyyyyyyy ttt    m   m
+                                    m       m      y TTTTTTTT ymmmmmmm m   m
+            aaaaaaaaaaaaaaaaaaaaaaaaaa      m      yyyyyyyyyyyy      m m   m
+            a TTTT TTT TTTTTTTT TTTT a      m           m            m m   m
+        mmmma       TT TTTTTTT       a      m           m tt         m m   m
+        m   aaaaaaaaaaaaaaaaaaaaaaaaaa      m           m            m m   m
+        m                                   m  yyyyyyyyyyyyyyyyy     m m   m
+        m                                   m  y TTTTTTT TTTTT y     m m   m
+        m                                   m  yyyyyyyyyyyyyyyyy     m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m tt         m ttt   m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m            m       m m   m
+        m                                   m   m       aaaaaaaaaaaa m m   m
+        m                                   m   m       a TTTT T T ammmm   m
         m                                   m   m       aaaaaaaaaaaa m     m
         m                                   m   m                    m     m
         m                                   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
@@ -480,77 +480,78 @@ exports[`a diagram drawn at full size the state sample at full detail, as text a
 "
 
 
-                                     ●
-                                     │
-                                     │
-                                     ▼
-                                 ╭───────╮
-                                 │ Draft │
-                                 ╰───┬───╯
-                                   ▲ │
-                  payment declined │ │ customer pays
-                                   │ ▼
-                               ╭───┴───────╮
-                               │ Submitted │
-                               ╰─────┬─────╯
-                                     │
-                                     │ payment ok
-                                     ▼
-                                  ╭──────╮
-                       ╭──────────┤ Paid ├─╮
-                       │          ╰──────╯ │
-                       │                   │
-                       │                   │
-                       │                   │
-                       │                   │
-   ┌┄ Fulfilment ┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐  │
-   ┆                   │                ┆  │
-   ┆                   ▼                ┆  │
-   ┆                   ●                ┆  │
-   ┆                   │                ┆  │
-   ┆                   │                ┆  │
-   ┆                   ▼                ┆  │
-   ┆              ╭─────────╮           ┆  │
-   ┆           ╭──┤ Picking │           ┆  │
-   ┆           │  ╰─────┬───╯           ┆  │
-   ┆    all items found │ ▲             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           ▼        ▼ │             ┆  │
-   ┆   ╭────────╮      ╭──┴──────────╮  ┆  │
-   ┆   │ Packed │      │ Backordered │  ┆  │
-   ┆   ╰───┬────╯      ╰─────────────╯  ┆  │
-   ┆       │                            ┆  │
-   ┆       │ courier collects           ┆  │ cancelled
-   ┆       ▼                            ┆  │
-   ┆  ╭─────────╮                       ┆  │
-   ┆  │ Shipped │                       ┆  │
-   ┆  ╰────┬────╯                       ┆  │
-   ┆       │                            ┆  │
-   ┆       │                            ┆  │
-   ┆       ▼                            ┆  │
-   ┆       ◉                            ┆  │
-   ┆       │                            ┆  │
-   └┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘  │
-           │                               │
-           │                               │
-           │ signed for                    │
-           │   ╭───────────╮               │
-           ╰──▶│ Delivered ├─╮             │
-               ╰──────┬────╯ │             │
-                      │      │ returned    │
-                      │      │             │
-                      │      │             │
-                      │      ▼             │
-                      │    ╭──────────╮    │
-                      │  ╭─┤ Refunded │◀───╯
-                      │  │ ╰──────────╯
-                      │  │
-                      │  │
-                      │  │
-                      │  ▼
-                      ╰▶ ◉
+                       ●
+                       │
+                       │
+                       ▼
+                   ╭───────╮
+                   │ Draft │
+                   ╰───┬───╯
+                     ▲ │
+    payment declined │ │
+                     │ │ customer pays
+                     │ ▼
+                 ╭───┴───────╮
+                 │ Submitted │
+                 ╰─────┬─────╯
+                       │
+                       │ payment ok
+                       ▼
+                    ╭──────╮
+                  ╭─┤ Paid ├─────────────────╮
+                  │ ╰──────╯                 │
+                  │                          │
+                  │                          │
+                  │                          │
+                  │                          │
+                  │  ┌┄ Fulfilment ┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+                  │  ┆                       │                                   ┆
+                  │  ┆                       ▼                                   ┆
+                  │  ┆                       ●                                   ┆
+                  │  ┆                       │                                   ┆
+                  │  ┆                       │                                   ┆
+                  │  ┆                       ▼                                   ┆
+                  │  ┆  all items found ╭─────────╮  stock arrives               ┆
+                  │  ┆          ╭───────┤ Picking │◀──────────╮                  ┆
+                  │  ┆          │       ╰──────┬──╯           │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          ▼              │ item missing │                  ┆
+                  │  ┆  ╭────────╮             │ ╭────────────┴╮                 ┆
+        cancelled │  ┆  │ Packed │             ╰▶│ Backordered │                 ┆
+                  │  ┆  ╰────┬───╯               ╰─────────────╯                 ┆
+                  │  ┆       │                                                   ┆
+                  │  ┆       │ courier collects                                  ┆
+                  │  ┆       ▼                                                   ┆
+                  │  ┆    ╭─────────╮                                            ┆
+                  │  ┆    │ Shipped │                                            ┆
+                  │  ┆    ╰────┬────╯                                            ┆
+                  │  ┆         │                                                 ┆
+                  │  ┆         │                                                 ┆
+                  │  ┆         ▼                                                 ┆
+                  │  ┆         ◉                                                 ┆
+                  │  ┆         │                                                 ┆
+                  │  └┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+                  │            │ signed for
+                  │            │
+                  │            ▼
+                  │     ╭───────────╮
+                  │   ╭─┤ Delivered │
+                  │   │ ╰────────┬──╯
+                  │   │ returned │
+                  │   │          │
+                  │   │          │
+                  ▼   ▼          │
+             ╭──────────╮        │
+             │ Refunded │        │
+             ╰────────┬─╯        │
+                      │          │
+                      │          │
+                      │          │
+                      │          │
+                      ╰▶ ◉ ◀─────╯
 
 
 
@@ -562,77 +563,78 @@ exports[`a diagram drawn at full size the state sample at full detail, as text a
 "
 
 
-                                     T
-                                     m
-                                     m
-                                     m
-                                 aaaaaaaaa
-                                 a TTTTT a
-                                 aaaaaaaaa
-                                   m m
-                  ttttttt tttttttt m m tttttttt tttt
-                                   m m
-                               aaaaaaaaaaaaa
-                               a TTTTTTTTT a
-                               aaaaaaaaaaaaa
-                                     m
-                                     m ttttttt tt
-                                     m
-                                  aaaaaaaa
-                       mmmmmmmmmmma TTTT amm
-                       m          aaaaaaaa m
-                       m                   m
-                       m                   m
-                       m                   m
-                       m                   m
-   mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmm  m
-   m                   m                m  m
-   m                   m                m  m
-   m                   T                m  m
-   m                   m                m  m
-   m                   m                m  m
-   m                   m                m  m
-   m              aaaaaaaaaaa           m  m
-   m           mmma TTTTTTT a           m  m
-   m           m  aaaaaaaaaaa           m  m
-   m    ttt ttttt ttttt m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
-   m   a TTTTTT a      a TTTTTTTTTTT a  m  m
-   m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
-   m       m                            m  m
-   m       m ttttttt tttttttt           m  m ttttttttt
-   m       m                            m  m
-   m  aaaaaaaaaaa                       m  m
-   m  a TTTTTTT a                       m  m
-   m  aaaaaaaaaaa                       m  m
-   m       m                            m  m
-   m       m                            m  m
-   m       m                            m  m
-   m       T                            m  m
-   m       m                            m  m
-   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm  m
-           m                               m
-           m                               m
-           m tttttt ttt                    m
-           m   aaaaaaaaaaaaa               m
-           mmmma TTTTTTTTT amm             m
-               aaaaaaaaaaaaa m             m
-                      m      m tttttttt    m
-                      m      m             m
-                      m      m             m
-                      m      m             m
-                      m    aaaaaaaaaaaa    m
-                      m  mma TTTTTTTT ammmmm
-                      m  m aaaaaaaaaaaa
-                      m  m
-                      m  m
-                      m  m
-                      m  m
-                      mm T
+                       T
+                       m
+                       m
+                       m
+                   aaaaaaaaa
+                   a TTTTT a
+                   aaaaaaaaa
+                     m m
+    ttttttt tttttttt m m
+                     m m tttttttt tttt
+                     m m
+                 aaaaaaaaaaaaa
+                 a TTTTTTTTT a
+                 aaaaaaaaaaaaa
+                       m
+                       m ttttttt tt
+                       m
+                    aaaaaaaa
+                  mma TTTT ammmmmmmmmmmmmmmmmm
+                  m aaaaaaaa                 m
+                  m                          m
+                  m                          m
+                  m                          m
+                  m                          m
+                  m  mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m                       T                                   m
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m  ttt ttttt ttttt aaaaaaaaaaa  ttttt ttttttt               m
+                  m  m          mmmmmmmma TTTTTTT ammmmmmmmmmmm                  m
+                  m  m          m       aaaaaaaaaaa           m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m tttt ttttttt m                  m
+                  m  m  aaaaaaaaaa             m aaaaaaaaaaaaaaa                 m
+        ttttttttt m  m  a TTTTTT a             mma TTTTTTTTTTT a                 m
+                  m  m  aaaaaaaaaa               aaaaaaaaaaaaaaa                 m
+                  m  m       m                                                   m
+                  m  m       m ttttttt tttttttt                                  m
+                  m  m       m                                                   m
+                  m  m    aaaaaaaaaaa                                            m
+                  m  m    a TTTTTTT a                                            m
+                  m  m    aaaaaaaaaaa                                            m
+                  m  m         m                                                 m
+                  m  m         m                                                 m
+                  m  m         m                                                 m
+                  m  m         T                                                 m
+                  m  m         m                                                 m
+                  m  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                  m            m tttttt ttt
+                  m            m
+                  m            m
+                  m     aaaaaaaaaaaaa
+                  m   mma TTTTTTTTT a
+                  m   m aaaaaaaaaaaaa
+                  m   m tttttttt m
+                  m   m          m
+                  m   m          m
+                  m   m          m
+             aaaaaaaaaaaa        m
+             a TTTTTTTT a        m
+             aaaaaaaaaaaa        m
+                      m          m
+                      m          m
+                      m          m
+                      m          m
+                      mm T mmmmmmm
 
 
 
@@ -646,49 +648,22 @@ exports[`a diagram drawn at full size the state sample at full detail, as text a
 
 
 
-                                 sssssssss
-                                 sssssssss
-                                 sssssssss
-
-
-
-                               sssssssssssss
-                               sssssssssssss
-                               sssssssssssss
-
-
-
-                                  ssssssss
-                                  ssssssss
-                                  ssssssss
+                   sssssssss
+                   sssssssss
+                   sssssssss
 
 
 
 
+                 sssssssssssss
+                 sssssssssssss
+                 sssssssssssss
 
 
 
-
-
-
-
-                  sssssssssss
-                  sssssssssss
-                  sssssssssss
-
-
-
-
-
-       ssssssssss      sssssssssssssss
-       ssssssssss      sssssssssssssss
-       ssssssssss      sssssssssssssss
-
-
-
-      sssssssssss
-      sssssssssss
-      sssssssssss
+                    ssssssss
+                    ssssssss
+                    ssssssss
 
 
 
@@ -698,16 +673,44 @@ exports[`a diagram drawn at full size the state sample at full detail, as text a
 
 
 
-               sssssssssssss
-               sssssssssssss
-               sssssssssssss
+
+
+                                        sssssssssss
+                                        sssssssssss
+                                        sssssssssss
 
 
 
 
-                           ssssssssssss
-                           ssssssssssss
-                           ssssssssssss
+
+                        ssssssssss               sssssssssssssss
+                        ssssssssss               sssssssssssssss
+                        ssssssssss               sssssssssssssss
+
+
+
+                          sssssssssss
+                          sssssssssss
+                          sssssssssss
+
+
+
+
+
+
+
+
+
+                        sssssssssssss
+                        sssssssssssss
+                        sssssssssssss
+
+
+
+
+             ssssssssssss
+             ssssssssssss
+             ssssssssssss
 
 
 
@@ -724,77 +727,78 @@ exports[`a diagram drawn at full size the state sample at compact detail, as tex
 "
 
 
-                                     ●
-                                     │
-                                     │
-                                     ▼
-                                 ╭───────╮
-                                 │ Draft │
-                                 ╰───┬───╯
-                                   ▲ │
-                  payment declined │ │ customer pays
-                                   │ ▼
-                               ╭───┴───────╮
-                               │ Submitted │
-                               ╰─────┬─────╯
-                                     │
-                                     │ payment ok
-                                     ▼
-                                  ╭──────╮
-                       ╭──────────┤ Paid ├─╮
-                       │          ╰──────╯ │
-                       │                   │
-                       │                   │
-                       │                   │
-                       │                   │
-   ┌┄ Fulfilment ┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐  │
-   ┆                   │                ┆  │
-   ┆                   ▼                ┆  │
-   ┆                   ●                ┆  │
-   ┆                   │                ┆  │
-   ┆                   │                ┆  │
-   ┆                   ▼                ┆  │
-   ┆              ╭─────────╮           ┆  │
-   ┆           ╭──┤ Picking │           ┆  │
-   ┆           │  ╰─────┬───╯           ┆  │
-   ┆    all items found │ ▲             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           │        │ │             ┆  │
-   ┆           ▼        ▼ │             ┆  │
-   ┆   ╭────────╮      ╭──┴──────────╮  ┆  │
-   ┆   │ Packed │      │ Backordered │  ┆  │
-   ┆   ╰───┬────╯      ╰─────────────╯  ┆  │
-   ┆       │                            ┆  │
-   ┆       │ courier collects           ┆  │ cancelled
-   ┆       ▼                            ┆  │
-   ┆  ╭─────────╮                       ┆  │
-   ┆  │ Shipped │                       ┆  │
-   ┆  ╰────┬────╯                       ┆  │
-   ┆       │                            ┆  │
-   ┆       │                            ┆  │
-   ┆       ▼                            ┆  │
-   ┆       ◉                            ┆  │
-   ┆       │                            ┆  │
-   └┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘  │
-           │                               │
-           │                               │
-           │ signed for                    │
-           │   ╭───────────╮               │
-           ╰──▶│ Delivered ├─╮             │
-               ╰──────┬────╯ │             │
-                      │      │ returned    │
-                      │      │             │
-                      │      │             │
-                      │      ▼             │
-                      │    ╭──────────╮    │
-                      │  ╭─┤ Refunded │◀───╯
-                      │  │ ╰──────────╯
-                      │  │
-                      │  │
-                      │  │
-                      │  ▼
-                      ╰▶ ◉
+                       ●
+                       │
+                       │
+                       ▼
+                   ╭───────╮
+                   │ Draft │
+                   ╰───┬───╯
+                     ▲ │
+    payment declined │ │
+                     │ │ customer pays
+                     │ ▼
+                 ╭───┴───────╮
+                 │ Submitted │
+                 ╰─────┬─────╯
+                       │
+                       │ payment ok
+                       ▼
+                    ╭──────╮
+                  ╭─┤ Paid ├─────────────────╮
+                  │ ╰──────╯                 │
+                  │                          │
+                  │                          │
+                  │                          │
+                  │                          │
+                  │  ┌┄ Fulfilment ┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+                  │  ┆                       │                                   ┆
+                  │  ┆                       ▼                                   ┆
+                  │  ┆                       ●                                   ┆
+                  │  ┆                       │                                   ┆
+                  │  ┆                       │                                   ┆
+                  │  ┆                       ▼                                   ┆
+                  │  ┆  all items found ╭─────────╮  stock arrives               ┆
+                  │  ┆          ╭───────┤ Picking │◀──────────╮                  ┆
+                  │  ┆          │       ╰──────┬──╯           │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          │              │              │                  ┆
+                  │  ┆          ▼              │ item missing │                  ┆
+                  │  ┆  ╭────────╮             │ ╭────────────┴╮                 ┆
+        cancelled │  ┆  │ Packed │             ╰▶│ Backordered │                 ┆
+                  │  ┆  ╰────┬───╯               ╰─────────────╯                 ┆
+                  │  ┆       │                                                   ┆
+                  │  ┆       │ courier collects                                  ┆
+                  │  ┆       ▼                                                   ┆
+                  │  ┆    ╭─────────╮                                            ┆
+                  │  ┆    │ Shipped │                                            ┆
+                  │  ┆    ╰────┬────╯                                            ┆
+                  │  ┆         │                                                 ┆
+                  │  ┆         │                                                 ┆
+                  │  ┆         ▼                                                 ┆
+                  │  ┆         ◉                                                 ┆
+                  │  ┆         │                                                 ┆
+                  │  └┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+                  │            │ signed for
+                  │            │
+                  │            ▼
+                  │     ╭───────────╮
+                  │   ╭─┤ Delivered │
+                  │   │ ╰────────┬──╯
+                  │   │ returned │
+                  │   │          │
+                  │   │          │
+                  ▼   ▼          │
+             ╭──────────╮        │
+             │ Refunded │        │
+             ╰────────┬─╯        │
+                      │          │
+                      │          │
+                      │          │
+                      │          │
+                      ╰▶ ◉ ◀─────╯
 
 
 
@@ -806,77 +810,78 @@ exports[`a diagram drawn at full size the state sample at compact detail, as tex
 "
 
 
-                                     T
-                                     m
-                                     m
-                                     m
-                                 aaaaaaaaa
-                                 a TTTTT a
-                                 aaaaaaaaa
-                                   m m
-                  ttttttt tttttttt m m tttttttt tttt
-                                   m m
-                               aaaaaaaaaaaaa
-                               a TTTTTTTTT a
-                               aaaaaaaaaaaaa
-                                     m
-                                     m ttttttt tt
-                                     m
-                                  aaaaaaaa
-                       mmmmmmmmmmma TTTT amm
-                       m          aaaaaaaa m
-                       m                   m
-                       m                   m
-                       m                   m
-                       m                   m
-   mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmm  m
-   m                   m                m  m
-   m                   m                m  m
-   m                   T                m  m
-   m                   m                m  m
-   m                   m                m  m
-   m                   m                m  m
-   m              aaaaaaaaaaa           m  m
-   m           mmma TTTTTTT a           m  m
-   m           m  aaaaaaaaaaa           m  m
-   m    ttt ttttt ttttt m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m           m        m m             m  m
-   m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
-   m   a TTTTTT a      a TTTTTTTTTTT a  m  m
-   m   aaaaaaaaaa      aaaaaaaaaaaaaaa  m  m
-   m       m                            m  m
-   m       m ttttttt tttttttt           m  m ttttttttt
-   m       m                            m  m
-   m  aaaaaaaaaaa                       m  m
-   m  a TTTTTTT a                       m  m
-   m  aaaaaaaaaaa                       m  m
-   m       m                            m  m
-   m       m                            m  m
-   m       m                            m  m
-   m       T                            m  m
-   m       m                            m  m
-   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm  m
-           m                               m
-           m                               m
-           m tttttt ttt                    m
-           m   aaaaaaaaaaaaa               m
-           mmmma TTTTTTTTT amm             m
-               aaaaaaaaaaaaa m             m
-                      m      m tttttttt    m
-                      m      m             m
-                      m      m             m
-                      m      m             m
-                      m    aaaaaaaaaaaa    m
-                      m  mma TTTTTTTT ammmmm
-                      m  m aaaaaaaaaaaa
-                      m  m
-                      m  m
-                      m  m
-                      m  m
-                      mm T
+                       T
+                       m
+                       m
+                       m
+                   aaaaaaaaa
+                   a TTTTT a
+                   aaaaaaaaa
+                     m m
+    ttttttt tttttttt m m
+                     m m tttttttt tttt
+                     m m
+                 aaaaaaaaaaaaa
+                 a TTTTTTTTT a
+                 aaaaaaaaaaaaa
+                       m
+                       m ttttttt tt
+                       m
+                    aaaaaaaa
+                  mma TTTT ammmmmmmmmmmmmmmmmm
+                  m aaaaaaaa                 m
+                  m                          m
+                  m                          m
+                  m                          m
+                  m                          m
+                  m  mm MMMMMMMMMM mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m                       T                                   m
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m                       m                                   m
+                  m  m  ttt ttttt ttttt aaaaaaaaaaa  ttttt ttttttt               m
+                  m  m          mmmmmmmma TTTTTTT ammmmmmmmmmmm                  m
+                  m  m          m       aaaaaaaaaaa           m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m              m                  m
+                  m  m          m              m tttt ttttttt m                  m
+                  m  m  aaaaaaaaaa             m aaaaaaaaaaaaaaa                 m
+        ttttttttt m  m  a TTTTTT a             mma TTTTTTTTTTT a                 m
+                  m  m  aaaaaaaaaa               aaaaaaaaaaaaaaa                 m
+                  m  m       m                                                   m
+                  m  m       m ttttttt tttttttt                                  m
+                  m  m       m                                                   m
+                  m  m    aaaaaaaaaaa                                            m
+                  m  m    a TTTTTTT a                                            m
+                  m  m    aaaaaaaaaaa                                            m
+                  m  m         m                                                 m
+                  m  m         m                                                 m
+                  m  m         m                                                 m
+                  m  m         T                                                 m
+                  m  m         m                                                 m
+                  m  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+                  m            m tttttt ttt
+                  m            m
+                  m            m
+                  m     aaaaaaaaaaaaa
+                  m   mma TTTTTTTTT a
+                  m   m aaaaaaaaaaaaa
+                  m   m tttttttt m
+                  m   m          m
+                  m   m          m
+                  m   m          m
+             aaaaaaaaaaaa        m
+             a TTTTTTTT a        m
+             aaaaaaaaaaaa        m
+                      m          m
+                      m          m
+                      m          m
+                      m          m
+                      mm T mmmmmmm
 
 
 
@@ -890,49 +895,22 @@ exports[`a diagram drawn at full size the state sample at compact detail, as tex
 
 
 
-                                 sssssssss
-                                 sssssssss
-                                 sssssssss
-
-
-
-                               sssssssssssss
-                               sssssssssssss
-                               sssssssssssss
-
-
-
-                                  ssssssss
-                                  ssssssss
-                                  ssssssss
+                   sssssssss
+                   sssssssss
+                   sssssssss
 
 
 
 
+                 sssssssssssss
+                 sssssssssssss
+                 sssssssssssss
 
 
 
-
-
-
-
-                  sssssssssss
-                  sssssssssss
-                  sssssssssss
-
-
-
-
-
-       ssssssssss      sssssssssssssss
-       ssssssssss      sssssssssssssss
-       ssssssssss      sssssssssssssss
-
-
-
-      sssssssssss
-      sssssssssss
-      sssssssssss
+                    ssssssss
+                    ssssssss
+                    ssssssss
 
 
 
@@ -942,16 +920,44 @@ exports[`a diagram drawn at full size the state sample at compact detail, as tex
 
 
 
-               sssssssssssss
-               sssssssssssss
-               sssssssssssss
+
+
+                                        sssssssssss
+                                        sssssssssss
+                                        sssssssssss
 
 
 
 
-                           ssssssssssss
-                           ssssssssssss
-                           ssssssssssss
+
+                        ssssssssss               sssssssssssssss
+                        ssssssssss               sssssssssssssss
+                        ssssssssss               sssssssssssssss
+
+
+
+                          sssssssssss
+                          sssssssssss
+                          sssssssssss
+
+
+
+
+
+
+
+
+
+                        sssssssssssss
+                        sssssssssssss
+                        sssssssssssss
+
+
+
+
+             ssssssssssss
+             ssssssssssss
+             ssssssssssss
 
 
 
@@ -983,40 +989,40 @@ exports[`a diagram drawn at full size the c4 sample at full detail, as text and 
    ┆                     ┆                                       ┆                                                        ┆
    ┆                     ▼                                       ▼                                                        ┆
    ┆  ╭────────────────────────────────╮        ╭────────────────────────────────╮        ╭────────────────────────────╮  ┆
-   ┆  │            Web shop            │        │          Back office           │ ╭┄┄┄┄┄┄┤        Order worker        │  ┆
-   ┆  │ [Container: TypeScript, React] │        │ [Container: TypeScript, React] │ ┆      │      [Container: Bun]      │  ┆
-   ┆  │      Catalogue, cart and       │        │   Orders, refunds and stock    │ ┆    ╭┄┤ Takes payments and fulfils ├┄┄┄┄┄┄┄┄╮
-   ┆  │    checkout in the browser     │        │           for staff            │ ┆    ┆ │           orders           │  ┆     ┆
-   ┆  ╰───────────────────────────────┬╯        ╰┬───────────────────────────────╯ ┆    ┆ ╰─┬───────────┬──────────────╯  ┆     ┆
-   ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆               Calls [JSON/HTTPS] ┆          ┆ Calls [JSON/HTTPS]              ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                  ┆          ┆                                 ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                  ▼          ▼                                 ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                         ╭────────────────────────────╮                        ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                         │            API             │                        ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                         │   [Container: Bun, HTTP]   │                        ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                         │ Business logic behind both ├┄┄┄┄┄╮                  ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                         │         front ends         │     ┆                  ┆    ┆   ┆           ┆                 ┆     ┆ Books shipments [HTTPS]
-   ┆                         ╰─────────────┬──────────────╯     ┆                  ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                       ┆         Reads and writes [SQL]        ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                       ┆                    ┆                  ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                       ┆ Enqueues jobs      ┆                  ┆    ┆   ┆           ┆                 ┆     ┆
-   ┆                                       ┆         ╭┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    ┆   ┆           ┆ Sends [SMTP]    ┆     ┆
-   ┆                                       ▼         ▼          ▼          Takes jobs   ▼   ┆           ┆                 ┆     ┆
-   ┆                         ┌────────────────────────┐        ╭──────────────────────────╮ ┆           ┆                 ┆     ┆
-   ┆                         │       Job queue        │        ├──────────────────────────┤ ┆           ┆                 ┆     ┆
-   ┆                         │ [Queue: Redis streams] │        │         Database         │ ┆           ┆                 ┆     ┆
-   ┆                         │  Work waiting for the  │        │   [Database: Postgres]   │ ┆           ┆                 ┆     ┆
-   ┆                         │         worker         │        │ Books, customers, orders │ ┆           ┆                 ┆     ┆
-   ┆                         └────────────────────────┘        ╰──────────────────────────╯ ┆           ┆                 ┆     ┆
-   ┆                                                                        Charges [HTTPS] ┆           ┆                 ┆     ┆
-   └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘     ┆
-                                                                                            ┆           ┆                       ┆
-                                                                                            ┆           ┆                       ┆
-                                                                                            ┆           ┆                       ┆
-                                                                               ╭┄┄┄┄┄┄┄┄┄┄┄┄╯           ┆                       ┆
-                                                                               ▼                        ▼                       ▼
+   ┆  │            Web shop            │        │          Back office           │        │        Order worker        │  ┆
+   ┆  │ [Container: TypeScript, React] │        │ [Container: TypeScript, React] │        │      [Container: Bun]      │  ┆
+   ┆  │      Catalogue, cart and       │        │   Orders, refunds and stock    │ ╭┄┄┄┄┄┄┤ Takes payments and fulfils ├┄┄┄┄┄┄┄┄╮
+   ┆  │    checkout in the browser     │        │           for staff            │ ┆      │           orders           │  ┆     ┆
+   ┆  ╰────────────────────────────┬───╯        ╰─────────┬──────────────────────╯ ┆      ╰┬─┬──────────────────────┬──╯  ┆     ┆
+   ┆                               ┆                      ┆                        ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                               ┆                      ┆                        ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                               ┆ Calls [JSON/HTTPS]   ┆ Calls [JSON/HTTPS]     ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                               ┆                      ┆                        ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                               ▼                      ▼                        ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                             ╭────────────────────────────╮                    ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                             │            API             │                    ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                             │   [Container: Bun, HTTP]   │                    ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                             │ Business logic behind both ├┄┄╮                 ┆       ┆ ┆                      ┆     ┆     ┆
+   ┆                             │         front ends         │  ┆    Takes jobs   ┆       ┆ ┆                      ┆     ┆     ┆ Books shipments [HTTPS]
+   ┆                             ╰─────────┬──────────────────╯╭┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯       ┆ ┆ Updates orders [SQL] ┆     ┆     ┆
+   ┆                                       ┆                   ┆ ┆ Reads and writes [SQL]  ┆ ┆                      ┆     ┆     ┆
+   ┆                                       ┆               ╭┄┄┄╯ ┆                         ┆ ┆                      ┆     ┆     ┆
+   ┆                                       ┆ Enqueues jobs ┆     ┆   Charges [HTTPS]       ┆ ┆                      ┆     ┆     ┆
+   ┆                                       ┆               ┆  ╭┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯ ┆         Sends [SMTP] ┆     ┆     ┆
+   ┆                                       ▼               ┆  ┆  ▼                           ┆                      ┆     ┆     ┆
+   ┆                          ┌────────────────────────┐   ┆  ┆ ╭──────────────────────────╮ ┆                      ┆     ┆     ┆
+   ┆                          │       Job queue        │   ┆  ┆ ├──────────────────────────┤ ┆                      ┆     ┆     ┆
+   ┆                          │ [Queue: Redis streams] │◀┄┄╯  ┆ │         Database         │◀╯                      ┆     ┆     ┆
+   ┆                          │  Work waiting for the  │      ┆ │   [Database: Postgres]   │                        ┆     ┆     ┆
+   ┆                          │         worker         │      ┆ │ Books, customers, orders │                        ┆     ┆     ┆
+   ┆                          └────────────────────────┘      ┆ ╰──────────────────────────╯                        ┆     ┆     ┆
+   ┆                                                          ┆                                                     ┆     ┆     ┆
+   └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┘     ┆
+                                                              ┆                                                     ┆           ┆
+                                                              ┆                                                     ┆           ┆
+                                                              ┆                                                     ┆           ┆
+                                                              ┆                                                     ┆           ┆
+                                                              ▼                                                     ▼           ▼
                                                             ╭───────────────────╮        ╭────────────────────────────╮        ╭────────────────────────╮
                                                             │ Payment provider  │        │       Email service        │        │    Warehouse system    │
                                                             │ [External system] │        │     [External system]      │        │   [External system]    │
@@ -1048,40 +1054,40 @@ exports[`a diagram drawn at full size the c4 sample at full detail, as text and 
    m                     m                                       m                                                        m
    m                     m                                       m                                                        m
    m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  m
-   m  a            TTT TTTT            a        a          TTTT TTTTTT           a mmmmmmma        TTTTT TTTTTT        a  m
-   m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a        a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a m      a      mmmmmmmmmmm mmmm      a  m
-   m  a      tttttttttt tttt ttt       a        a   ttttttt ttttttt ttt ttttt    a m    mma ttttt tttttttt ttt ttttttt ammmmmmmmm
-   m  a    tttttttt tt ttt ttttttt     a        a           ttt ttttt            a m    m a           tttttt           a  m     m
-   m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m    m aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  m     m
-   m                                  m          m                                 m    m   m           m                 m     m
-   m                                  m          m                                 m    m   m           m                 m     m
-   m               ttttt tttttttttttt m          m ttttt tttttttttttt              m    m   m           m                 m     m
-   m                                  m          m                                 m    m   m           m                 m     m
-   m                                  m          m                                 m    m   m           m                 m     m
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                        m    m   m           m                 m     m
-   m                         a            TTT             a                        m    m   m           m                 m     m
-   m                         a   mmmmmmmmmmm mmmm mmmmm   a                        m    m   m           m                 m     m
-   m                         a tttttttt ttttt tttttt tttt ammmmmm                  m    m   m           m                 m     m
-   m                         a         ttttt tttt         a     m                  m    m   m           m                 m     m ttttt ttttttttt ttttttt
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa     m                  m    m   m           m                 m     m
-   m                                       m         ttttt ttt tttttt ttttt        m    m   m           m                 m     m
-   m                                       m                    m                  m    m   m           m                 m     m
-   m                                       m tttttttt tttt      m                  m    m   m           m                 m     m
-   m                                       m         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm    m   m           m ttttt tttttt    m     m
-   m                                       m         m          m          ttttt tttt   m   m           m                 m     m
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m                 m     m
-   m                         a       TTT TTTTT        a        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m                 m     m
-   m                         a mmmmmmm mmmmm mmmmmmmm a        a         TTTTTTTT         a m           m                 m     m
-   m                         a  tttt ttttttt ttt ttt  a        a   mmmmmmmmmm mmmmmmmmm   a m           m                 m     m
-   m                         a         tttttt         a        a tttttt tttttttttt tttttt a m           m                 m     m
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaa m           m                 m     m
-   m                                                                        ttttttt ttttttt m           m                 m     m
+   m  a            TTT TTTT            a        a          TTTT TTTTTT           a        a        TTTTT TTTTTT        a  m
+   m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a        a mmmmmmmmmmm mmmmmmmmmmm mmmmmm a        a      mmmmmmmmmmm mmmm      a  m
+   m  a      tttttttttt tttt ttt       a        a   ttttttt ttttttt ttt ttttt    a mmmmmmma ttttt tttttttt ttt ttttttt ammmmmmmmm
+   m  a    tttttttt tt ttt ttttttt     a        a           ttt ttttt            a m      a           tttttt           a  m     m
+   m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  m     m
+   m                               m                      m                        m       m m                      m     m     m
+   m                               m                      m                        m       m m                      m     m     m
+   m                               m ttttt tttttttttttt   m ttttt tttttttttttt     m       m m                      m     m     m
+   m                               m                      m                        m       m m                      m     m     m
+   m                               m                      m                        m       m m                      m     m     m
+   m                             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                    m       m m                      m     m     m
+   m                             a            TTT             a                    m       m m                      m     m     m
+   m                             a   mmmmmmmmmmm mmmm mmmmm   a                    m       m m                      m     m     m
+   m                             a tttttttt ttttt tttttt tttt ammm                 m       m m                      m     m     m
+   m                             a         ttttt tttt         a  m    ttttt tttt   m       m m                      m     m     m ttttt ttttttttt ttttttt
+   m                             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaammmmmmmmmmmmmmmmmmmmm       m m ttttttt tttttt ttttt m     m     m
+   m                                       m                   m m ttttt ttt tttttt ttttt  m m                      m     m     m
+   m                                       m               mmmmm m                         m m                      m     m     m
+   m                                       m tttttttt tttt m     m   ttttttt ttttttt       m m                      m     m     m
+   m                                       m               m  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm m         ttttt tttttt m     m     m
+   m                                       m               m  m  m                           m                      m     m     m
+   m                          aaaaaaaaaaaaaaaaaaaaaaaaaa   m  m aaaaaaaaaaaaaaaaaaaaaaaaaaaa m                      m     m     m
+   m                          a       TTT TTTTT        a   m  m aaaaaaaaaaaaaaaaaaaaaaaaaaaa m                      m     m     m
+   m                          a mmmmmmm mmmmm mmmmmmmm ammmm  m a         TTTTTTTT         amm                      m     m     m
+   m                          a  tttt ttttttt ttt ttt  a      m a   mmmmmmmmmm mmmmmmmmm   a                        m     m     m
+   m                          a         tttttt         a      m a tttttt tttttttttt tttttt a                        m     m     m
+   m                          aaaaaaaaaaaaaaaaaaaaaaaaaa      m aaaaaaaaaaaaaaaaaaaaaaaaaaaa                        m     m     m
+   m                                                          m                                                     m     m     m
    mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     m
-                                                                                            m           m                       m
-                                                                                            m           m                       m
-                                                                                            m           m                       m
-                                                                               mmmmmmmmmmmmmm           m                       m
-                                                                               m                        m                       m
+                                                              m                                                     m           m
+                                                              m                                                     m           m
+                                                              m                                                     m           m
+                                                              m                                                     m           m
+                                                              m                                                     m           m
                                                             mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmmmmmmm
                                                             m TTTTTTT TTTTTTTT  m        m       TTTTT TTTTTTT        m        m    TTTTTTTTT TTTTTT    m
                                                             m mmmmmmmmm mmmmmmm m        m     mmmmmmmmm mmmmmmm      m        m   mmmmmmmmm mmmmmmm    m
@@ -1121,23 +1127,23 @@ exports[`a diagram drawn at full size the c4 sample at full detail, as text and 
 
 
 
-                             ssssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssssssss
 
 
 
 
 
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
+                              ssssssssssssssssssssssssss        ssssssssssssssssssssssssssss
 
 
 
@@ -1174,37 +1180,37 @@ exports[`a diagram drawn at full size the c4 sample at compact detail, as text a
    ┆                     ┆                                       ┆                                              ┆
    ┆                     ▼                                       ▼                                              ┆
    ┆  ╭────────────────────────────────╮        ╭────────────────────────────────╮        ╭──────────────────╮  ┆
-   ┆  │            Web shop            │        │          Back office           │ ╭┄┄┄┄┄┄┤   Order worker   │  ┆
-   ┆  │ [Container: TypeScript, React] ├┄╮    ╭┄┤ [Container: TypeScript, React] │ ┆    ╭┄┤ [Container: Bun] ├┄┄┄┄┄┄┄┄┄┄╮
-   ┆  ╰────────────────────────────────╯ ┆    ┆ ╰────────────────────────────────╯ ┆    ┆ ╰┬────────┬────────╯  ┆       ┆
-   ┆                                     ┆    ┆                                    ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                               Calls ┆    ┆ Calls                              ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                     ┆    ┆                                    ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                     ┆    ┆                                    ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                     ▼    ▼                                    ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                           ╭────────────────────────╮                          ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                           │          API           │                          ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                           │ [Container: Bun, HTTP] ├┄┄┄┄┄┄┄╮                  ┆    ┆  ┆        ┆           ┆       ┆ Books shipments
-   ┆                           ╰───────────┬────────────╯       ┆ Reads and writes ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                       ┆                    ┆                  ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                       ┆                    ┆                  ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                       ┆ Enqueues jobs      ┆                  ┆    ┆  ┆        ┆           ┆       ┆
-   ┆                                       ┆         ╭┄┄┄┄┄┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    ┆  ┆        ┆           ┆       ┆
-   ┆                                       ▼         ▼          ▼        Takes jobs     ┆  ┆        ┆ Sends     ┆       ┆
-   ┆                         ┌────────────────────────┐        ╭──────────────────────╮ ┆  ┆        ┆           ┆       ┆
-   ┆                         │       Job queue        │        ├──────────────────────┤ ┆  ┆        ┆           ┆       ┆
-   ┆                         │ [Queue: Redis streams] │        │       Database       │◀┼┄┄╯        ┆           ┆       ┆
-   ┆                         └────────────────────────┘        │ [Database: Postgres] │ ┆ Charges   ┆           ┆       ┆
-   ┆                                                           ╰──────────────────────╯ ┆           ┆           ┆       ┆
-   ┆                                                                                    ┆           ┆           ┆       ┆
-   └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┘       ┆
-                                                                                        ┆           ┆                   ┆
-                                                                                        ┆           ┆                   ┆
-                                                                                        ┆           ┆                   ┆
-                                                                                        ┆           ┆                   ┆
-                                                                                        ┆           ▼                   ▼
-                                                             ╭───────────────────╮      ┆ ╭───────────────────╮        ╭───────────────────╮
-                                                             │ Payment provider  │◀┄┄┄┄┄╯ │   Email service   │        │ Warehouse system  │
+   ┆  │            Web shop            │        │          Back office           │        │   Order worker   │  ┆
+   ┆  │ [Container: TypeScript, React] ├┄╮    ╭┄┤ [Container: TypeScript, React] │ ╭┄┄┄┄┄┄┤ [Container: Bun] ├┄┄┄┄┄┄┄┄┄┄╮
+   ┆  ╰────────────────────────────────╯ ┆    ┆ ╰────────────────────────────────╯ ┆      ╰┬─┬──────┬────────╯  ┆       ┆
+   ┆                                     ┆    ┆                                    ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                               Calls ┆    ┆ Calls                              ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆    ┆                                    ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆    ┆                                    ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ▼    ▼                                    ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                             ╭────────────────────────╮                        ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                             │          API           │                        ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                             │ [Container: Bun, HTTP] ├┄┄┄┄╮                   ┆       ┆ ┆      ┆           ┆       ┆ Books shipments
+   ┆                             ╰───────┬────────────────╯    ┆ Reads and writes  ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆                     ┆      Takes jobs   ┆       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆               ╭┄┄┄┄┄┼┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯       ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆ Enqueues jobs ┆     ┆            Updates orders ┆ ┆      ┆           ┆       ┆
+   ┆                                     ┆               ┆     ┆                           ┆ ┆      ┆           ┆       ┆
+   ┆                                     ▼               ┆     ▼                           ┆ ┆      ┆ Sends     ┆       ┆
+   ┆                        ┌────────────────────────┐   ┆    ╭──────────────────────╮     ┆ ┆      ┆           ┆       ┆
+   ┆                        │       Job queue        │◀┄┄╯    ├──────────────────────┤     ┆ ┆      ┆           ┆       ┆
+   ┆                        │ [Queue: Redis streams] │        │       Database       │◀┄┄┄┄╯ ┆      ┆           ┆       ┆
+   ┆                        └────────────────────────┘        │ [Database: Postgres] │       ┆      ┆           ┆       ┆
+   ┆                                                          ╰──────────────────────╯       ┆      ┆           ┆       ┆
+   ┆                                                                                 Charges ┆      ┆           ┆       ┆
+   └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┘       ┆
+                                                                                             ┆      ┆                   ┆
+                                                                                             ┆      ┆                   ┆
+                                                                                             ┆      ┆                   ┆
+                                                                                ╭┄┄┄┄┄┄┄┄┄┄┄┄╯      ┆                   ┆
+                                                                                ▼                   ▼                   ▼
+                                                             ╭───────────────────╮        ╭───────────────────╮        ╭───────────────────╮
+                                                             │ Payment provider  │        │   Email service   │        │ Warehouse system  │
                                                              │ [External system] │        │ [External system] │        │ [External system] │
                                                              ╰───────────────────╯        ╰───────────────────╯        ╰───────────────────╯
 
@@ -1231,37 +1237,37 @@ exports[`a diagram drawn at full size the c4 sample at compact detail, as text a
    m                     m                                       m                                              m
    m                     m                                       m                                              m
    m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaa  m
-   m  a            TTT TTTT            a        a          TTTT TTTTTT           a mmmmmmma   TTTTT TTTTTT   a  m
-   m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm amm    mma mmmmmmmmmmm mmmmmmmmmmm mmmmmm a m    mma mmmmmmmmmmm mmmm ammmmmmmmmmm
-   m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m    m aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m    m aaaaaaaaaaaaaaaaaaaa  m       m
-   m                                     m    m                                    m    m  m        m           m       m
-   m                               ttttt m    m ttttt                              m    m  m        m           m       m
-   m                                     m    m                                    m    m  m        m           m       m
-   m                                     m    m                                    m    m  m        m           m       m
-   m                                     m    m                                    m    m  m        m           m       m
-   m                           aaaaaaaaaaaaaaaaaaaaaaaaaa                          m    m  m        m           m       m
-   m                           a          TTT           a                          m    m  m        m           m       m
-   m                           a mmmmmmmmmmm mmmm mmmmm ammmmmmmm                  m    m  m        m           m       m ttttt ttttttttt
-   m                           aaaaaaaaaaaaaaaaaaaaaaaaaa       m ttttt ttt tttttt m    m  m        m           m       m
-   m                                       m                    m                  m    m  m        m           m       m
-   m                                       m                    m                  m    m  m        m           m       m
-   m                                       m tttttttt tttt      m                  m    m  m        m           m       m
-   m                                       m         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm    m  m        m           m       m
-   m                                       m         m          m        ttttt tttt     m  m        m ttttt     m       m
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        aaaaaaaaaaaaaaaaaaaaaaaa m  m        m           m       m
-   m                         a       TTT TTTTT        a        aaaaaaaaaaaaaaaaaaaaaaaa m  m        m           m       m
-   m                         a mmmmmmm mmmmm mmmmmmmm a        a       TTTTTTTT       ammmmm        m           m       m
-   m                         aaaaaaaaaaaaaaaaaaaaaaaaaa        a mmmmmmmmmm mmmmmmmmm a m ttttttt   m           m       m
-   m                                                           aaaaaaaaaaaaaaaaaaaaaaaa m           m           m       m
-   m                                                                                    m           m           m       m
+   m  a            TTT TTTT            a        a          TTTT TTTTTT           a        a   TTTTT TTTTTT   a  m
+   m  a mmmmmmmmmmm mmmmmmmmmmm mmmmmm amm    mma mmmmmmmmmmm mmmmmmmmmmm mmmmmm a mmmmmmma mmmmmmmmmmm mmmm ammmmmmmmmmm
+   m  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m    m aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m      aaaaaaaaaaaaaaaaaaaa  m       m
+   m                                     m    m                                    m       m m      m           m       m
+   m                               ttttt m    m ttttt                              m       m m      m           m       m
+   m                                     m    m                                    m       m m      m           m       m
+   m                                     m    m                                    m       m m      m           m       m
+   m                                     m    m                                    m       m m      m           m       m
+   m                             aaaaaaaaaaaaaaaaaaaaaaaaaa                        m       m m      m           m       m
+   m                             a          TTT           a                        m       m m      m           m       m
+   m                             a mmmmmmmmmmm mmmm mmmmm ammmmm                   m       m m      m           m       m ttttt ttttttttt
+   m                             aaaaaaaaaaaaaaaaaaaaaaaaaa    m ttttt ttt tttttt  m       m m      m           m       m
+   m                                     m                     m      ttttt tttt   m       m m      m           m       m
+   m                                     m               mmmmmmmmmmmmmmmmmmmmmmmmmmm       m m      m           m       m
+   m                                     m tttttttt tttt m     m            ttttttt tttttt m m      m           m       m
+   m                                     m               m     m                           m m      m           m       m
+   m                                     m               m     m                           m m      m ttttt     m       m
+   m                        aaaaaaaaaaaaaaaaaaaaaaaaaa   m    aaaaaaaaaaaaaaaaaaaaaaaa     m m      m           m       m
+   m                        a       TTT TTTTT        ammmm    aaaaaaaaaaaaaaaaaaaaaaaa     m m      m           m       m
+   m                        a mmmmmmm mmmmm mmmmmmmm a        a       TTTTTTTT       ammmmmm m      m           m       m
+   m                        aaaaaaaaaaaaaaaaaaaaaaaaaa        a mmmmmmmmmm mmmmmmmmm a       m      m           m       m
+   m                                                          aaaaaaaaaaaaaaaaaaaaaaaa       m      m           m       m
+   m                                                                                 ttttttt m      m           m       m
    mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm       m
-                                                                                        m           m                   m
-                                                                                        m           m                   m
-                                                                                        m           m                   m
-                                                                                        m           m                   m
-                                                                                        m           m                   m
-                                                             mmmmmmmmmmmmmmmmmmmmm      m mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmm
-                                                             m TTTTTTT TTTTTTTT  mmmmmmmm m   TTTTT TTTTTTT   m        m TTTTTTTTT TTTTTT  m
+                                                                                             m      m                   m
+                                                                                             m      m                   m
+                                                                                             m      m                   m
+                                                                                mmmmmmmmmmmmmm      m                   m
+                                                                                m                   m                   m
+                                                             mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmm
+                                                             m TTTTTTT TTTTTTTT  m        m   TTTTT TTTTTTT   m        m TTTTTTTTT TTTTTT  m
                                                              m mmmmmmmmm mmmmmmm m        m mmmmmmmmm mmmmmmm m        m mmmmmmmmm mmmmmmm m
                                                              mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmm        mmmmmmmmmmmmmmmmmmmmm
 
@@ -1294,20 +1300,20 @@ exports[`a diagram drawn at full size the c4 sample at compact detail, as text a
 
 
 
-                               ssssssssssssssssssssssssss
-                               ssssssssssssssssssssssssss
-                               ssssssssssssssssssssssssss
-                               ssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssss
+                                 ssssssssssssssssssssssssss
 
 
 
 
 
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssss
-                             ssssssssssssssssssssssssss        ssssssssssssssssssssssss
-                                                               ssssssssssssssssssssssss
+                            ssssssssssssssssssssssssss        ssssssssssssssssssssssss
+                            ssssssssssssssssssssssssss        ssssssssssssssssssssssss
+                            ssssssssssssssssssssssssss        ssssssssssssssssssssssss
+                            ssssssssssssssssssssssssss        ssssssssssssssssssssssss
+                                                              ssssssssssssssssssssssss
 
 
 

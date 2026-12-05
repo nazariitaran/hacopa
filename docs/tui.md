@@ -480,6 +480,8 @@ the keys; this file holds the mechanics behind them.
 - The pan is kept inside `sceneBounds()` at the size last drawn, which reaches `diagramView` from
   the painter; each paint also clamps the stored pan, as the plan view's does. `top` pans the rows
   under a sequence diagram's participants, so a focused participant comes into sight sideways only.
+  Panned down, the row under them is a divider: `focusUnder()` finds nothing on it, and a focus
+  brought into sight lands below it.
 - A sequence diagram (`navigation: "messages"`) walks its messages with `up` and `down` and its
   participants with `left` and `right`. From a focused edge, an arrow goes to its end that way.
 

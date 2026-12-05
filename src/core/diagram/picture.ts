@@ -180,6 +180,17 @@ const BORDERS: { readonly [K in SceneBox["shape"]]: Border } = {
   start: RECT,
   end: RECT,
 };
+/** A focused box keeps its shape's sides, heavy where there is a heavy glyph. */
+const FOCUSED: { readonly [K in SceneBox["shape"]]: Border } = {
+  ...BORDERS,
+  rect: HEAVY,
+  note: HEAVY,
+  round: HEAVY,
+  person: HEAVY,
+  cylinder: HEAVY,
+  stadium: { ...HEAVY, l: "(", r: ")" },
+  diamond: { ...BORDERS.diamond, h: "━" },
+};
 
 /** Shapes whose left and right sides are lines an edge can leave by. */
 const LINE_SIDES: ReadonlySet<SceneBox["shape"]> = new Set([
@@ -220,7 +231,8 @@ export interface DiagramPictureOptions {
 /**
  * The visible part of a diagram as cells. Frames are drawn under everything, then the edges, the
  * frame and edge labels, the boxes and the free texts. While something is focused, what is not
- * near it fades. Every label is stripped of escape sequences and control characters here.
+ * near it fades. Panned down, a divider is drawn on the first row under the sticky rows. Every label
+ * is stripped of escape sequences and control characters here.
  */
 export function diagramPicture(options: DiagramPictureOptions): CellPicture {
   const { scene, width, height } = options;
@@ -328,6 +340,12 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     write(text.text, text.x, text.y, fg, "background", bold);
   }
 
+  if (top > 0 && scene.stickyTop > 0 && scene.stickyTop < draft.height) {
+    for (let vx = 0; vx < draft.width; vx++) {
+      draft.put(vx, scene.stickyTop, "─", "border", "background");
+    }
+  }
+
   return draft.finish();
 
   function border(box: SceneBox, b: Border, fg: ColourToken, bg: ColourToken): void {
@@ -370,7 +388,7 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     for (let row = 0; row < h; row++) {
       for (let col = 0; col < w; col++) put(x + col, y + row, " ", "text", fill);
     }
-    border(box, isFocus ? HEAVY : BORDERS[box.shape], stroke, fill);
+    border(box, (isFocus ? FOCUSED : BORDERS)[box.shape], stroke, fill);
     if (box.shape === "cylinder" && h > 2) {
       for (let col = 1; col < w - 1; col++) put(x + col, y + 1, isFocus ? "━" : "─", stroke, fill);
       put(x, y + 1, isFocus ? "┣" : "├", stroke, fill);

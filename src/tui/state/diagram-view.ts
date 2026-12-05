@@ -211,9 +211,11 @@ function revealed(scene: Scene, view: DiagramViewState): DiagramViewState {
     }
     // A participant stays on the top rows wherever the view is panned.
     const sticky = focus !== null && "box" in focus && boxOf(scene, focus.box)?.sticky === true;
-    const first = top + scene.stickyTop;
+    // Panned down, the row under the sticky rows is a divider; a focus is centred below it.
+    const divider = scene.stickyTop > 0 ? 1 : 0;
+    const first = top + scene.stickyTop + (top > 0 ? divider : 0);
     if (!sticky && (rect.y < first || rect.y + rect.h > top + size.height)) {
-      top = Math.round(rect.y + rect.h / 2 - (size.height + scene.stickyTop) / 2);
+      top = Math.round(rect.y + rect.h / 2 - (size.height + scene.stickyTop + divider) / 2);
     }
   }
   return { ...view, ...clampedPan(scene, { left, top }, size) };
@@ -348,6 +350,7 @@ export function focusUnder(scene: Scene, view: DiagramViewState, x: number, y: n
     const box = boxAt(scene, sx, y, true);
     return box === null ? null : { box: box.id };
   }
+  if (y === scene.stickyTop && top > 0 && scene.stickyTop > 0) return null;
   const sy = y + top;
   const box = boxAt(scene, sx, sy);
   if (box !== null) return { box: box.id };

@@ -72,8 +72,9 @@ const ready = true;
 In the TUI, a `mermaid` fence (any case) holding a flowchart, a state diagram, a C4 diagram or a
 sequence diagram is drawn as a diagram, top to bottom whatever direction it names. A fence of any
 other Mermaid kind shows as code. `page check` reports a line of a drawn kind that hacopa does not
-read (`diagram-syntax`) and a diagram over a limit (`diagram-too-large`). Valid Mermaid that is read
-but not drawn, such as a state note, is shown as a note under the diagram, not a problem.
+read (`diagram-syntax`) and a diagram over a limit (`diagram-too-large`); the TUI lists such lines
+under the diagram too. A fence with nothing to draw shows as code. Valid Mermaid that is read but not
+drawn, such as a state note, is shown as a note under the diagram, not a problem.
 
 What each kind reads:
 

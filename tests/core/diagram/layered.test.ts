@@ -61,4 +61,19 @@ describe("layered layout", () => {
       ["x", "x"],
     ]);
   });
+
+  test("with label room, items under labelled edges are spread by their labels' room, no taller", () => {
+    const nodes = ["a", "b", "c"].map((id) => ({ id, w: 5, h: 3 }));
+    const edges = [
+      { from: "a", to: "b", label: 23 },
+      { from: "a", to: "c", label: 23 },
+    ];
+    const tight = layoutLayered(nodes, [], edges, { gapX: 2, gapY: 3 });
+    const roomy = layoutLayered(nodes, [], edges, { gapX: 2, gapY: 3, labelRoom: true });
+    const gap = (r: typeof tight) => (r.nodes.get("c")?.x ?? 0) - (r.nodes.get("b")?.x ?? 0);
+    expect(gap(tight)).toBe(7);
+    expect(gap(roomy)).toBeGreaterThanOrEqual(23 + 2);
+    expect(roomy.height).toBe(tight.height);
+    expect(roomy.width).toBeGreaterThanOrEqual(2 * 23 + 2);
+  });
 });

@@ -23,9 +23,14 @@ export function mermaidFences(page: ParsedPage): MermaidFence[] {
         node,
         block,
         source: block.lines.join("\n"),
-        line: block.line === undefined ? 0 : block.line + 2,
+        line: fenceLine(block),
       });
     }
   });
   return fences;
+}
+
+/** The 1-based page line of a fenced block's first content line; 0 for a page parsed without lines. */
+export function fenceLine(block: CodeBlock): number {
+  return block.line === undefined ? 0 : block.line + 2;
 }

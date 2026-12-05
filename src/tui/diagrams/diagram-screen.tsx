@@ -1,5 +1,6 @@
 import type { MouseEvent } from "@opentui/core";
 import { useMemo, useRef } from "react";
+import { problemLines } from "../../core/diagram/diagram.ts";
 import { diagramPicture } from "../../core/diagram/picture.ts";
 import type { Direction, Focus } from "../../core/diagram/scene.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -21,8 +22,8 @@ import { diagramScreenNow, shownDiagram } from "./diagram-commands.ts";
 const SCROLL_DIRECTIONS = new Set<string>(["up", "down", "left", "right"]);
 
 /**
- * One diagram of a page: its name, what the focus says about itself (or the diagram's notes), and
- * the canvas. A screen whose page or diagram is gone is closed by the state.
+ * One diagram of a page: its name, what the focus says about itself (or the lines of its source it
+ * does not read and its notes), and the canvas. A screen whose page or diagram is gone is closed by the state.
  */
 export function DiagramScreen() {
   const app = useAppStore();
@@ -82,8 +83,10 @@ export function DiagramScreen() {
     app.actions.setDiagramView(screen.id, next);
   };
 
-  const detail = focusDetail(shown.scene, shown.view);
-  const about = detail ?? shown.drawn.diagram.notes.join(" · ");
+  const { diagram, fence } = shown.drawn;
+  const about =
+    focusDetail(shown.scene, shown.view) ??
+    [...problemLines(diagram.problems, fence.line), ...diagram.notes].join(" · ");
 
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>

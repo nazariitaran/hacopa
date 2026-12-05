@@ -98,8 +98,7 @@ describe("a mermaid fence of a kind drawn", () => {
     // The relationships' technologies are compact's to leave out.
     expect(shown).toContain("Shops");
     expect(shown).not.toContain("[HTTPS]");
-    expect(texts(layout).slice(-compact.notes.length)).toEqual([...compact.notes]);
-    expect(full.notes).not.toEqual(compact.notes);
+    expect(compact.scene?.width).toBeLessThan(full.scene?.width ?? 0);
     expect(texts(laidOut(fence(SAMPLES.c4), 160)).join("\n")).toContain("[HTTPS]");
   });
 
@@ -120,6 +119,23 @@ describe("a mermaid fence of a kind drawn", () => {
     );
     expect(shown.at(-1)).toBe("drawn top to bottom");
     expect(stylesOf(layout, "drawn top to bottom")).toEqual(["mutedText"]);
+  });
+
+  test("lines of its source it does not read are muted under it, at their page lines, before its notes", () => {
+    const source = "flowchart LR\n  a[Start] --> b[End]\n  this is not flowchart\n  b --> c[Done]";
+    const layout = laidOut(`Before.\n\n${fence(source)}`, 80);
+    const message = "this line is not flowchart syntax hacopa reads";
+    expect(texts(layout).slice(-2)).toEqual([`line 6: ${message}`, "drawn top to bottom"]);
+    expect(stylesOf(layout, "line 6")).toEqual(["mutedText"]);
+    expect(texts(layout).join("\n")).toContain("Done");
+  });
+
+  test("more than three such lines are one line", () => {
+    const junk = Array.from({ length: 4 }, (_, i) => `  not flowchart ${i}`).join("\n");
+    const layout = laidOut(fence(`flowchart TD\n  a --> b\n${junk}`), 80);
+    expect(texts(layout).at(-1)).toBe(
+      "4 problems, first at line 4: this line is not flowchart syntax hacopa reads",
+    );
   });
 
   test("a note longer than the width wraps", () => {
@@ -148,6 +164,16 @@ describe("a mermaid fence drawn as code", () => {
       "   Animal <|-- Duck",
     ]);
     expect(laidOut(page, 80).stops).toEqual([]);
+  });
+
+  test("a fence of a kind drawn with nothing to draw draws as code, with no stop", () => {
+    for (const source of [
+      "flowchart TD\n  this is not mermaid at all\n  nor is this",
+      "sequenceDiagram\n  this is not mermaid at all",
+    ]) {
+      expect(laidOut(fence(source), 80)).toEqual(laidOut(fence(source), 80, { fenceViews: {} }));
+      expect(laidOut(fence(source), 80).stops).toEqual([]);
+    }
   });
 
   test("a fence over a limit draws as code", () => {

@@ -153,7 +153,8 @@ describe("a diagram drawn at full size", () => {
           height: 30,
         });
         for (let y = 0; y < window.height; y++) {
-          // The rows that stay at the top are the scene's own.
+          // The rows that stay at the top are the scene's own; the divider under them is not.
+          if (scene.stickyTop > 0 && y === scene.stickyTop) continue;
           const sy = y < scene.stickyTop ? y : y + top;
           for (let x = 0; x < window.width; x++) {
             const cell = pictureCell(window, x, y);
@@ -236,6 +237,19 @@ describe("a focus", () => {
     expect(pictureCell(picture, frame.x, frame.y)).toMatchObject({ fg: "diagramFaded" });
   });
 
+  test("a focused stadium and diamond keep their sides, with heavy tops and bottoms", () => {
+    const scene = sceneOf("flowchart TD\n  start([Start]) --> ok{Ready?}");
+    const rows = (id: string) => {
+      const box = boxOf(scene, id);
+      return pictureText(full(scene, { box: id }))
+        .split("\n")
+        .slice(box.y, box.y + box.h)
+        .map((row) => row.slice(box.x, box.x + box.w));
+    };
+    expect(rows("start")).toEqual(["┏━━━━━━━┓", "( Start )", "┗━━━┳━━━┛"]);
+    expect(rows("ok")).toEqual(["╱━━━━━━━━╲", "< Ready? >", "╲━━━━━━━━╱"]);
+  });
+
   test("a focused edge is lit and drawn alone, and its ends are bright", () => {
     const scene = sample("flowchart");
     const edge = edgeBetween(scene, "stock", "pay");
@@ -291,7 +305,33 @@ describe("a sequence diagram", () => {
     for (let y = 0; y < scene.stickyTop; y++) expect(rows[y]).toBe(wholeRows[y]);
     expect(rows[1]).toContain("Customer");
     expect(rows[1]).toContain("Payment provider");
-    for (let y = scene.stickyTop; y < picture.height; y++) expect(rows[y]).toBe(wholeRows[y + top]);
+    for (let y = scene.stickyTop + 1; y < picture.height; y++) {
+      expect(rows[y]).toBe(wholeRows[y + top]);
+    }
+  });
+
+  test("panned down, a divider runs under its participants; at the top, none does", () => {
+    const scene = sample("sequence");
+    const panned = diagramPicture({ scene, top: 30, width: 40, height: 10 });
+    for (let x = 0; x < 40; x++) {
+      expect(pictureCell(panned, x, scene.stickyTop)).toEqual({
+        char: "─",
+        fg: "border",
+        bg: "background",
+        attributes: 0,
+      });
+    }
+    const atTop = diagramPicture({ scene, width: 40, height: 10 });
+    expect(pictureText(atTop).split("\n")[scene.stickyTop]).not.toContain("─");
+    const flowchart = sample("flowchart");
+    const notSticky = diagramPicture({ scene: flowchart, top: 30, width: 40, height: 10 });
+    expect(pictureText(notSticky)).toBe(
+      pictureText(full(flowchart))
+        .split("\n")
+        .slice(30, 40)
+        .map((row) => row.slice(0, 40))
+        .join("\n"),
+    );
   });
 
   test("an activation bar is heavy in its participant's tone, and fades with it", () => {

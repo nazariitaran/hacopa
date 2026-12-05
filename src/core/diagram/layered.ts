@@ -8,9 +8,14 @@ import type { Rect } from "./scene.ts";
  * 2. cycles are broken by reversing the edges that point back up a depth-first search;
  * 3. layers by longest path; an edge that skips layers gets a placeholder in each layer it
  *    crosses, so the ordering leaves a free column for it;
- * 4. order inside a layer by barycentre sweeps, keeping the order with the fewest crossings;
- * 5. x by pulling each node towards its neighbours, then packing;
- * 6. the gap under a layer is as tall as the edges crossing it need.
+ * 4. with `labelRoom`, under a layer that a labelled edge leaves for the next one, a row with no
+ *    height of its own, where every edge crossing it gets a placeholder too;
+ * 5. order inside each row by barycentre sweeps, keeping the order with the fewest crossings;
+ * 6. x by pulling each node towards its neighbours, then packing;
+ * 7. the gap under a layer is as tall as the edges crossing it need.
+ *
+ * A labelled edge's placeholders are as wide as its label's room, its line at their left column:
+ * packing then keeps the room beside the line free of other lines and inside the frame.
  */
 
 export interface LayeredNode {
@@ -32,13 +37,15 @@ export interface LayeredGroup {
 export interface LayeredEdge {
   readonly from: string;
   readonly to: string;
-  /** The width of the edge's label, so the gap beside it can hold it. */
+  /** The room the edge's label takes beside its line, the line's column included. */
   readonly label?: number;
 }
 
 export interface LayeredOptions {
   readonly gapX: number;
   readonly gapY: number;
+  /** Rows of label room under the layers labelled edges leave for the next one. */
+  readonly labelRoom?: boolean;
 }
 
 export interface LayeredResult {
@@ -183,12 +190,19 @@ export function layoutLayered(
     children.sort((a, b) => declared(a.key) - declared(b.key));
 
     const local: LocalEdge[] = [];
-    const seen = new Set<string>();
+    // Edges between the same two items are one link, with the widest of their labels' room.
+    const seen = new Map<string, number>();
     for (const edge of edges) {
       const a = lift(edge.from, level);
       const b = lift(edge.to, level);
-      if (a === null || b === null || a === b || seen.has(`${a}>${b}`)) continue;
-      seen.add(`${a}>${b}`);
+      if (a === null || b === null || a === b) continue;
+      const held = seen.get(`${a}>${b}`);
+      const link = held === undefined ? undefined : local[held];
+      if (held !== undefined && link !== undefined) {
+        local[held] = { ...link, label: Math.max(link.label, edge.label ?? 0) };
+        continue;
+      }
+      seen.set(`${a}>${b}`, local.length);
       local.push({
         from: a,
         to: b,
@@ -310,29 +324,43 @@ function layoutFlat(
     }
   }
 
-  // Placeholders for edges that skip layers.
+  // Rows: each layer's, and a row of label room under a layer a labelled edge leaves for the next.
+  let layers = 0;
+  for (const l of layer) layers = Math.max(layers, l + 1);
+  const roomUnder = new Array<boolean>(layers).fill(false);
+  for (const { a, b, label } of forward) {
+    if (options.labelRoom === true && label > 0 && get(layer, b) === get(layer, a) + 1) {
+      roomUnder[get(layer, a)] = true;
+    }
+  }
+  const rowOfLayer: number[] = [];
+  let rowCount = 0;
+  for (let l = 0; l < layers; l++) {
+    rowOfLayer.push(rowCount);
+    rowCount += roomUnder[l] === true ? 2 : 1;
+  }
+
+  // Placeholders for edges that cross a row between their ends.
   const all: Item[] = [...items];
-  const allLayer = [...layer];
+  const allRow = layer.map((l) => get(rowOfLayer, l));
   // A link joins two items; `uAt` and `vAt` are where on each it attaches (undefined: the middle).
   const links: Array<{ u: number; v: number; uAt: number | undefined; vAt: number | undefined }> =
     [];
-  for (const { a, b, label, aAt, bAt } of forward) {
+  forward.forEach(({ a, b, label, aAt, bAt }, f) => {
     let prev = a;
     let prevAt = aAt;
-    for (let l = get(layer, a) + 1; l < get(layer, b); l++) {
-      all.push({ key: `d:${a}:${b}:${l}`, w: Math.max(1, label), h: 1, dummy: true });
-      allLayer.push(l);
+    for (let row = get(allRow, a) + 1; row < get(allRow, b); row++) {
+      all.push({ key: `d:${f}:${row}`, w: Math.max(1, label), h: 1, dummy: true });
+      allRow.push(row);
       links.push({ u: prev, v: all.length - 1, uAt: prevAt, vAt: undefined });
       prev = all.length - 1;
       prevAt = undefined;
     }
     links.push({ u: prev, v: b, uAt: prevAt, vAt: bAt });
-  }
-  let layerCount = 0;
-  for (const l of allLayer) layerCount = Math.max(layerCount, l + 1);
-  let order: number[][] = Array.from({ length: layerCount }, () => []);
+  });
+  let order: number[][] = Array.from({ length: rowCount }, () => []);
   all.forEach((_, i) => {
-    order[get(allLayer, i)]?.push(i);
+    order[get(allRow, i)]?.push(i);
   });
 
   const ups = all.map(() => [] as number[]);
@@ -346,8 +374,9 @@ function layoutFlat(
     if (vAt !== undefined) attach.set(`${v}>${u}`, vAt);
   }
   const widthOf = (v: number) => all[v]?.w ?? 1;
+  // A placeholder's line runs down its left column; the rest of it is its label's room.
   const attachX = (of: number, towards: number) =>
-    attach.get(`${of}>${towards}`) ?? widthOf(of) / 2;
+    attach.get(`${of}>${towards}`) ?? (all[of]?.dummy === true ? 0.5 : widthOf(of) / 2);
 
   const crossings = (o: readonly (readonly number[])[]): number => {
     let total = 0;
@@ -377,8 +406,8 @@ function layoutFlat(
   let bestCrossings = crossings(order);
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     const down = sweep % 2 === 0;
-    for (let step = 1; step < layerCount; step++) {
-      const l = down ? step : layerCount - 1 - step;
+    for (let step = 1; step < rowCount; step++) {
+      const l = down ? step : rowCount - 1 - step;
       const ref = order[down ? l - 1 : l + 1] ?? [];
       const pos = new Map(ref.map((v, i) => [v, i]));
       const row = order[l] ?? [];
@@ -425,8 +454,8 @@ function layoutFlat(
     all[a]?.dummy === true && all[b]?.dummy === true ? DUMMY_GAP : gapX;
   for (let pass = 0; pass < PASSES; pass++) {
     const down = pass % 2 === 0;
-    for (let step = 0; step < layerCount; step++) {
-      const row = order[down ? step : layerCount - 1 - step] ?? [];
+    for (let step = 0; step < rowCount; step++) {
+      const row = order[down ? step : rowCount - 1 - step] ?? [];
       const want = row.map((v) => {
         const near = [...((down ? ups[v] : downs[v]) ?? [])];
         if (pass > BOTH_SIDES_AFTER) near.push(...((down ? downs[v] : ups[v]) ?? []));
@@ -467,19 +496,29 @@ function layoutFlat(
   for (let v = 0; v < all.length; v++) x[v] = get(x, v) - minX;
 
   // y: a layer is as tall as its tallest item; the gap under it holds a row for each edge whose
-  // horizontal runs would overlap, and a row for labels.
-  const layerH = order.map((row) => {
+  // horizontal runs would overlap, and a row for labels. A row of label room takes no height: an
+  // edge through it is one span, from its end above to its end below.
+  const layerH = rowOfLayer.map((r) => {
     let h = 1;
-    for (const v of row) if (all[v]?.dummy === false) h = Math.max(h, all[v]?.h ?? 1);
+    for (const v of order[r] ?? []) if (all[v]?.dummy === false) h = Math.max(h, all[v]?.h ?? 1);
     return h;
   });
-  const gaps = order.map((row) => {
+  const gaps = rowOfLayer.map((r, l) => {
     const spans: Array<readonly [number, number]> = [];
-    for (const v of row) {
+    for (const v of order[r] ?? []) {
       for (const w of downs[v] ?? []) {
         const a = Math.round(centre(v, w));
         const b = Math.round(centre(w, v));
-        if (a !== b) spans.push([Math.min(a, b), Math.max(a, b)]);
+        let lo = Math.min(a, b);
+        let hi = Math.max(a, b);
+        if (roomUnder[l] === true) {
+          for (const z of downs[w] ?? []) {
+            const c = Math.round(centre(z, w));
+            lo = Math.min(lo, c);
+            hi = Math.max(hi, c);
+          }
+        }
+        if (lo !== hi) spans.push([lo, hi]);
       }
     }
     spans.sort((p, q) => p[0] - q[0]);
@@ -493,16 +532,16 @@ function layoutFlat(
   });
   const top: number[] = [];
   let y = 0;
-  for (let l = 0; l < layerCount; l++) {
+  for (let l = 0; l < layers; l++) {
     top.push(y);
-    y += get(layerH, l) + (l + 1 < layerCount ? get(gaps, l) : 0);
+    y += get(layerH, l) + (l + 1 < layers ? get(gaps, l) : 0);
   }
 
   const at = new Map<string, Rect>();
   for (let v = 0; v < items.length; v++) {
     const item = items[v];
     if (item === undefined) continue;
-    const l = get(allLayer, v);
+    const l = get(layer, v);
     at.set(item.key, {
       x: get(x, v),
       y: get(top, l) + Math.floor((get(layerH, l) - item.h) / 2),

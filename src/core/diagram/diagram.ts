@@ -1,5 +1,5 @@
 import { byLine, type DiagramCheck, parse, tooLong } from "./check.ts";
-import { graphScene } from "./graph-scene.ts";
+import { graphScene, NOTES_EACH } from "./graph-scene.ts";
 import type { Scene } from "./scene.ts";
 import { sequenceScene } from "./sequence-scene.ts";
 import { type Detail, DIAGRAM_LIMITS, type DiagramProblem, readSource } from "./source.ts";
@@ -7,7 +7,7 @@ import { type Detail, DIAGRAM_LIMITS, type DiagramProblem, readSource } from "./
 export interface Diagram extends DiagramCheck {
   /** The front matter's title, or a `title` line's. */
   readonly title: string | null;
-  /** Null for a kind that is not drawn, or a source over a limit. */
+  /** Null for a kind that is not drawn, a source over a limit, or one with no box but frames. */
   readonly scene: Scene | null;
   /** About the drawing, not the source: shown under the diagram. */
   readonly notes: readonly string[];
@@ -44,7 +44,7 @@ export function diagramOf(source: string, detail: Detail = "full"): Diagram {
     return {
       kind,
       title: title ?? lines.title,
-      scene,
+      scene: withBoxes(scene),
       problems: byLine([...findings.problems, ...over]),
       notes: findings.notes,
     };
@@ -67,8 +67,29 @@ export function diagramOf(source: string, detail: Detail = "full"): Diagram {
   return {
     kind,
     title,
-    scene: drawn.scene,
+    scene: withBoxes(drawn.scene),
     problems: byLine(findings.problems),
     notes: [...findings.notes, ...drawn.notes],
   };
+}
+
+/** A scene with no box but frames draws as its source, as a fence with no scene does. */
+function withBoxes(scene: Scene | null): Scene | null {
+  return scene === null || scene.boxes.every((box) => box.shape === "frame") ? null : scene;
+}
+
+/**
+ * The fence's problems as lines to show with its diagram, at their page lines given the page line
+ * of the fence's first content line, or at their lines in the fence given 0; more than a few are
+ * one line.
+ */
+export function problemLines(problems: readonly DiagramProblem[], fenceLine: number): string[] {
+  const at = (problem: DiagramProblem) =>
+    fenceLine > 0 ? `line ${fenceLine + problem.line - 1}` : `diagram line ${problem.line}`;
+  const first = problems[0];
+  if (first === undefined) return [];
+  if (problems.length > NOTES_EACH) {
+    return [`${problems.length} problems, first at ${at(first)}: ${first.message}`];
+  }
+  return problems.map((problem) => `${at(problem)}: ${problem.message}`);
 }

@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { parseC4 } from "../../../src/core/diagram/c4.ts";
 import { checkDiagram } from "../../../src/core/diagram/check.ts";
-import { diagramOf } from "../../../src/core/diagram/diagram.ts";
+import { diagramOf, problemLines } from "../../../src/core/diagram/diagram.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import type { Cell, Rect, Scene } from "../../../src/core/diagram/scene.ts";
 import { DIAGRAM_KIND_NAMES, readSource } from "../../../src/core/diagram/source.ts";
 import { parseState } from "../../../src/core/diagram/state.ts";
+import { textWidth } from "../../../src/core/diagram/text.ts";
 import { SAMPLE_NAMES, SAMPLES } from "../../fixtures/diagrams/samples.ts";
 
 const DETAILS = ["full", "compact"] as const;
@@ -30,22 +31,9 @@ function sceneOf(name: (typeof SAMPLE_NAMES)[number], detail: (typeof DETAILS)[n
 }
 
 describe("the samples", () => {
-  const notes: Record<string, readonly string[]> = {
-    "flowchart full": [],
-    "flowchart compact": [],
-    "state full": ['no room for the label "item missing"', 'no room for the label "stock arrives"'],
-    "state compact": [
-      'no room for the label "item missing"',
-      'no room for the label "stock arrives"',
-    ],
-    "c4 full": ['no room for the label "Updates orders [SQL]"'],
-    "c4 compact": ['no room for the label "Updates orders"'],
-    "sequence full": [],
-    "sequence compact": [],
-  };
   const sizes: Record<string, readonly [number, number]> = {
     "flowchart full": [105, 77],
-    "state full": [69, 79],
+    "state full": [93, 80],
     "c4 full": [164, 62],
     "c4 compact": [151, 54],
     "sequence full": [175, 68],
@@ -57,7 +45,7 @@ describe("the samples", () => {
         const diagram = diagramOf(SAMPLES[name], detail);
         expect(diagram.kind).toBe(name);
         expect(diagram.problems).toEqual([]);
-        expect(diagram.notes).toEqual(notes[`${name} ${detail}`] ?? []);
+        expect(diagram.notes).toEqual([]);
         const scene = diagram.scene;
         expect(scene).not.toBeNull();
         if (scene === null) return;
@@ -149,6 +137,28 @@ describe("the router's invariants on every graph sample", () => {
         }
       });
 
+      test(`${name} (${detail}): every label is placed clear of every line, box and other label`, () => {
+        const scene = sceneOf(name, detail);
+        const labelled = scene.edges.filter((edge) => edge.label !== undefined);
+        expect(labelled.length).toBeGreaterThan(3);
+        const taken = new Set<string>();
+        for (const edge of scene.edges) for (const [x, y] of edge.cells) taken.add(`${x},${y}`);
+        const nodes = scene.boxes.filter((box) => box.shape !== "frame");
+        const placed = new Set<string>();
+        for (const edge of labelled) {
+          const label = edge.label;
+          if (label === undefined) continue;
+          for (let x = label.x - 1; x <= label.x + textWidth(label.text); x++) {
+            expect(taken.has(`${x},${label.y}`)).toBe(false);
+            for (const box of nodes) expect(inside([x, label.y], box)).toBe(false);
+          }
+          for (let x = label.x; x < label.x + textWidth(label.text); x++) {
+            expect(placed.has(`${x},${label.y}`)).toBe(false);
+            placed.add(`${x},${label.y}`);
+          }
+        }
+      });
+
       test(`${name} (${detail}): edges of different nets never run along the same cell, and cross at right angles`, () => {
         const scene = sceneOf(name, detail);
         // The router's nets: an edge's source, or the edge itself when it has a label.
@@ -223,5 +233,52 @@ describe("kinds not drawn", () => {
       });
       expect(checkDiagram(source)).toEqual({ kind: null, problems: [] });
     }
+  });
+});
+
+describe("a drawn kind with nothing to draw", () => {
+  test("has no scene, and keeps its problems", () => {
+    for (const source of [
+      "flowchart TD\n  this is not a flowchart line\n  nor is this",
+      "sequenceDiagram\n  junk",
+      "stateDiagram-v2\n  ???",
+      "C4Context\n  nothing here",
+    ]) {
+      const diagram = diagramOf(source);
+      expect(diagram.kind).not.toBeNull();
+      expect(diagram.scene).toBeNull();
+      expect(diagram.problems.length).toBeGreaterThan(0);
+      expect(diagram.problems).toEqual(checkDiagram(source).problems);
+    }
+  });
+
+  test("a frame alone is nothing to draw; a node in it is", () => {
+    expect(diagramOf("flowchart TD\n  subgraph s [Stage]\n  end").scene).toBeNull();
+    expect(diagramOf("flowchart TD\n  subgraph s [Stage]\n    a\n  end").scene).not.toBeNull();
+  });
+});
+
+describe("problem lines", () => {
+  const problems = [2, 4, 5, 9].map((line) => ({
+    line,
+    rule: "syntax" as const,
+    message: `problem ${line}`,
+  }));
+
+  test("one a problem, at its page line", () => {
+    expect(problemLines(problems.slice(0, 3), 80)).toEqual([
+      "line 81: problem 2",
+      "line 83: problem 4",
+      "line 84: problem 5",
+    ]);
+  });
+
+  test("more than three are one line", () => {
+    expect(problemLines(problems, 80)).toEqual(["4 problems, first at line 81: problem 2"]);
+  });
+
+  test("without a page line, at their lines in the fence", () => {
+    expect(problemLines(problems.slice(0, 1), 0)).toEqual(["diagram line 2: problem 2"]);
+    expect(problemLines([], 80)).toEqual([]);
   });
 });

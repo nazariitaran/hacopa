@@ -80,8 +80,8 @@ const GROUP_PAD = { x: 3, top: 3, bottom: 2 } as const;
  */
 export const ROUTE_STEPS = 60_000;
 export const SCENE_ROUTE_STEPS = 600_000;
-/** More unplaced edges or labels than this are one note, not one each. */
-const NOTES_EACH = 3;
+/** More unplaced edges or labels, or problems shown with a diagram, than this are one line. */
+export const NOTES_EACH = 3;
 
 function usable(spec: GraphSpec): GraphEdge[] {
   const known = new Set(spec.nodes.map((node) => node.id));
@@ -99,7 +99,7 @@ function sizeOf(node: GraphNode): { w: number; h: number } {
   };
 }
 
-function layOut(spec: GraphSpec, edges: readonly GraphEdge[]) {
+function layOut(spec: GraphSpec, edges: readonly GraphEdge[], labelRoom: boolean) {
   return layoutLayered(
     spec.nodes.map((node) => ({ id: node.id, ...sizeOf(node), group: node.group })),
     spec.groups.map((group) => ({
@@ -111,21 +111,58 @@ function layOut(spec: GraphSpec, edges: readonly GraphEdge[]) {
     edges.map((edge) => ({
       from: edge.from,
       to: edge.to,
-      label: edge.label === undefined ? 0 : textWidth(edge.label) + 2,
+      // The line, a blank, the label and a blank, as `labelSpot` wants beside a line.
+      label: edge.label === undefined ? 0 : textWidth(edge.label) + 3,
     })),
-    { gapX: spec.gapX, gapY: spec.gapY },
+    { gapX: spec.gapX, gapY: spec.gapY, labelRoom },
   );
 }
 
 /**
  * Lays out and routes a graph, or gives null when the laid-out graph has more than `maxCells`
  * cells, before any routing. An edge that names no node, or joins a node to itself, is left out.
+ *
+ * A graph with a label that finds no room, or only on its own line, is laid out again with rows of
+ * label room and routed again, and the better drawing (`worseDrawing`) is kept, the first on a tie.
+ * Only such a graph pays for a second layout.
  */
 export function graphScene(given: GraphSpec, maxCells: number): GraphScene | null {
   const spec = { ...given, groups: soundGroups(given.groups) };
-  const notes: string[] = [];
   const edges = usable(spec);
-  const layout = layOut(spec, edges);
+  const first = drawGraph(spec, edges, maxCells, false);
+  if (first === null || (first.roomless === 0 && first.onLine === 0)) return first;
+  const second = drawGraph(spec, edges, maxCells, true);
+  if (second === null) return first;
+  return worseDrawing(first, second) ? second : first;
+}
+
+/** What a drawing left out: edges with no route, labels with no room, labels over their line. */
+export interface LeftOut {
+  readonly unrouted: number;
+  readonly roomless: number;
+  readonly onLine: number;
+}
+
+/**
+ * Whether drawing `a` is worse than `b`: more edges with no route, else more labels with no room,
+ * else more labels on their lines. An edge counts more than any number of labels.
+ */
+export function worseDrawing(a: LeftOut, b: LeftOut): boolean {
+  if (a.unrouted !== b.unrouted) return a.unrouted > b.unrouted;
+  if (a.roomless !== b.roomless) return a.roomless > b.roomless;
+  return a.onLine > b.onLine;
+}
+
+interface Drawing extends GraphScene, LeftOut {}
+
+function drawGraph(
+  spec: GraphSpec,
+  edges: readonly GraphEdge[],
+  maxCells: number,
+  labelRoom: boolean,
+): Drawing | null {
+  const notes: string[] = [];
+  const layout = layOut(spec, edges, labelRoom);
   const width = layout.width + 2 * MARGIN + EXTRA_W;
   const height = layout.height + 2 * MARGIN + EXTRA_H;
   if (width * height > maxCells) return null;
@@ -212,8 +249,13 @@ export function graphScene(given: GraphSpec, maxCells: number): GraphScene | nul
       return { edge, i, a, b, length };
     })
     .sort((p, q) => p.length - q.length || p.i - q.i);
+  // A label takes its spot as soon as its edge is routed, so the edges routed after it go round
+  // it rather than through the room beside its line.
   const routes = new Map<number, Cell[]>();
+  const labels = new Map<number, EdgeLabel>();
   const unrouted: string[] = [];
+  const roomless: Array<{ i: number; note: string }> = [];
+  let onLine = 0;
   for (const { edge, i, a, b } of order) {
     const backwards = b.y + b.h <= a.y;
     // A labelled edge is its own net, so "yes" and "no" do not leave on one line.
@@ -222,29 +264,27 @@ export function graphScene(given: GraphSpec, maxCells: number): GraphScene | nul
     const cells = budget > 0 ? router.route(a, b, net, backwards ? BACKWARDS : {}, budget) : null;
     if (cells === null) {
       unrouted.push(`no route for the edge from ${name(edge.from)} to ${name(edge.to)}`);
-    } else routes.set(i, cells);
-  }
-  notes.push(
-    ...(unrouted.length <= NOTES_EACH ? unrouted : [`${unrouted.length} edges have no route`]),
-  );
-
-  // Labels go where nothing is drawn yet: above or below a horizontal run, beside a vertical one.
-  const labels = new Map<number, EdgeLabel>();
-  const roomless: string[] = [];
-  edges.forEach((edge, i) => {
-    const cells = routes.get(i);
-    if (edge.label === undefined || cells === undefined) return;
+      continue;
+    }
+    routes.set(i, cells);
+    if (edge.label === undefined) continue;
     const length = textWidth(edge.label);
     const spot = labelSpot(router, cells, length, spec.labelsNearSource);
     if (spot === null) {
-      roomless.push(`no room for the label "${edge.label}"`);
-      return;
+      roomless.push({ i, note: `no room for the label "${edge.label}"` });
+      continue;
     }
-    labels.set(i, { text: edge.label, ...spot });
-    router.reserve({ x: spot.x, y: spot.y, w: length, h: 1 });
-  });
+    if (spot.onLine) onLine++;
+    labels.set(i, { text: edge.label, x: spot.x, y: spot.y });
+    // With a blank each side, so no later line runs on against the text.
+    router.reserve({ x: spot.x - 1, y: spot.y, w: length + 2, h: 1 });
+  }
+  roomless.sort((p, q) => p.i - q.i);
   notes.push(
-    ...(roomless.length <= NOTES_EACH ? roomless : [`${roomless.length} labels have no room`]),
+    ...(unrouted.length <= NOTES_EACH ? unrouted : [`${unrouted.length} edges have no route`]),
+    ...(roomless.length <= NOTES_EACH
+      ? roomless.map((r) => r.note)
+      : [`${roomless.length} labels have no room`]),
   );
 
   const sceneEdges: SceneEdge[] = [];
@@ -282,29 +322,63 @@ export function graphScene(given: GraphSpec, maxCells: number): GraphScene | nul
       navigation: "boxes",
     },
     notes,
+    unrouted: unrouted.length,
+    roomless: roomless.length,
+    onLine,
   };
 }
 
-function labelSpot(
+/** Where a label goes, and whether it interrupts its own line, having found no free spot. */
+export interface LabelSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly onLine: boolean;
+}
+
+/**
+ * A free spot for an edge's label, with a blank each side: first centred above or below a
+ * horizontal run or just beside a vertical one, at a cell from the route's middle (or from its
+ * source, `nearSource`) outwards; then at every other free spot along the whole route, the first
+ * and last cells included, on either side; only then on the line itself.
+ */
+export function labelSpot(
   router: Router,
   cells: readonly Cell[],
   length: number,
   nearSource: boolean,
-): { x: number; y: number } | null {
+): LabelSpot | null {
   const free = (x: number, y: number) => {
     for (let k = -1; k <= length; k++) if (!router.free(x + k, y)) return false;
     return true;
   };
-  const indexes: number[] = [];
-  for (let k = 1; k < cells.length - 1; k++) indexes.push(k);
-  if (!nearSource) {
-    const mid = Math.floor(cells.length / 2);
-    indexes.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
-  }
+  const byPreference = (from: number, to: number): number[] => {
+    const indexes: number[] = [];
+    for (let k = from; k < to; k++) indexes.push(k);
+    if (!nearSource) {
+      const mid = Math.floor(cells.length / 2);
+      indexes.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    }
+    return indexes;
+  };
+  const cell = (k: number): Cell => cells[k] ?? [0, 0];
+  /** Whether the route runs across, and down, at a cell: a corner does both, as does a lone cell. */
+  const runs = (k: number) => {
+    if (cells.length === 1) return { across: true, down: true };
+    const [x, y] = cell(k);
+    let across = false;
+    let down = false;
+    for (const n of [cells[k - 1], cells[k + 1]]) {
+      if (n === undefined) continue;
+      if (n[1] === y) across = true;
+      if (n[0] === x) down = true;
+    }
+    return { across, down };
+  };
   const half = Math.floor(length / 2);
-  for (const k of indexes) {
-    const [x, y] = cells[k] ?? [0, 0];
-    const [, py] = cells[k - 1] ?? [0, 0];
+  const inner = byPreference(1, cells.length - 1);
+  for (const k of inner) {
+    const [x, y] = cell(k);
+    const [, py] = cell(k - 1);
     const candidates: Array<readonly [number, number]> =
       py === y
         ? [
@@ -315,16 +389,33 @@ function labelSpot(
             [x + 2, y],
             [x - 1 - length, y],
           ];
-    for (const [lx, ly] of candidates) if (free(lx, ly)) return { x: lx, y: ly };
+    for (const [lx, ly] of candidates) {
+      if (free(lx, ly)) return { x: lx, y: ly, onLine: false };
+    }
+  }
+  for (const k of byPreference(0, cells.length)) {
+    const [x, y] = cell(k);
+    const { across, down } = runs(k);
+    if (down) {
+      for (const lx of [x + 2, x - 1 - length]) if (free(lx, y)) return { x: lx, y, onLine: false };
+    }
+    if (!across) continue;
+    // Over the cell, nearest centred first.
+    for (let shift = 0; shift < length; shift++) {
+      for (const lx of shift === 0 ? [x - half] : [x - half - shift, x - half + shift]) {
+        if (lx > x || lx + length <= x) continue;
+        for (const ly of [y - 1, y + 1]) if (free(lx, ly)) return { x: lx, y: ly, onLine: false };
+      }
+    }
   }
   // Last resort: on the line itself, which the label then interrupts.
   const onRoute = new Set(cells.map(([x, y]) => router.key(x, y)));
-  for (const k of indexes) {
-    const [x, y] = cells[k] ?? [0, 0];
+  for (const k of inner) {
+    const [x, y] = cell(k);
     const lx = x - half;
     let ok = true;
     for (let c = -1; c <= length && ok; c++) ok = router.freeOrOn(lx + c, y, onRoute);
-    if (ok) return { x: lx, y };
+    if (ok) return { x: lx, y, onLine: true };
   }
   return null;
 }

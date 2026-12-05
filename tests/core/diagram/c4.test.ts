@@ -75,20 +75,20 @@ describe("C4", () => {
     const pairs = (s: Scene) => s.edges.map((e) => `${e.from}>${e.to}:${e.label?.text ?? ""}`);
     expect(pairs(scene(SOURCE))).toEqual([
       "u>api:Uses [HTTPS]",
-      "api>db:",
+      "api>db:Reads and writes",
       "api>q:Enqueues",
       "api>mail:Sends [SMTP]",
       "c>db:Reads",
     ]);
     expect(pairs(scene(SOURCE, "compact"))).toEqual([
       "u>api:Uses",
-      "api>db:",
+      "api>db:Reads and writes",
       "api>q:Enqueues",
       "api>mail:Sends",
       "c>db:Reads",
     ]);
     expect(scene(SOURCE).edges.every((e) => e.dashed)).toBe(true);
-    expect(diagramOf(SOURCE).notes).toEqual(['no room for the label "Reads and writes"']);
+    expect(diagramOf(SOURCE).notes).toEqual([]);
     expect(scene(SOURCE).edges.map((e) => e.detail)).toEqual([
       "User → API: Uses [HTTPS]",
       "API → Store: Reads and writes",

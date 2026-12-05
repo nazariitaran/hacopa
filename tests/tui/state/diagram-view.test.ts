@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Scene } from "../../../src/core/diagram/scene.ts";
+import { focusRect, type Scene } from "../../../src/core/diagram/scene.ts";
 import {
   clampedPan,
   clearedFocus,
@@ -49,6 +49,15 @@ function view(scene: Scene, width: number, height: number): DiagramViewState {
   return sized(scene, diagramViewStart(), { width, height });
 }
 
+/** A labelled message well below a sequence diagram's participants. */
+function laterMessage(scene: Scene) {
+  const message = scene.edges.find(
+    (edge) => edge.selectable && edge.label !== undefined && edge.label.y > scene.stickyTop + 10,
+  );
+  if (message === undefined) throw new Error("no message far enough down");
+  return message;
+}
+
 const focusedBox = (state: DiagramViewState) =>
   state.focus !== null && "box" in state.focus ? state.focus.box : null;
 const focusedEdge = (scene: Scene, state: DiagramViewState) =>
@@ -75,6 +84,20 @@ describe("a page's diagrams", () => {
       "Sequence diagram",
     );
     expect(diagramName({ ...drawn.diagram, title: "\x1b[31mGreeting" })).toBe("Greeting");
+  });
+
+  test("a fence of a drawn kind with nothing to draw is not drawn, and next and previous skip it", () => {
+    const body = [
+      fence(FLOW),
+      fence("flowchart TD\n  this is not flowchart"),
+      fence("sequenceDiagram\n  junk"),
+      fence(CHAT),
+    ].join("\n\n");
+    expect(pageFences(body)).toHaveLength(4);
+    expect(drawnDiagram(body, 1)).toBeUndefined();
+    expect(drawnDiagram(body, 2)).toBeUndefined();
+    expect(steppedDiagram(body, 0, 1)).toBe(3);
+    expect(steppedDiagram(body, 3, -1)).toBe(0);
   });
 
   test("next and previous skip a fence that is not drawn, and stop at the ends", () => {
@@ -148,6 +171,29 @@ describe("the focus", () => {
     expect(on.top).toBeGreaterThan(small.top);
     expect(last.y).toBeGreaterThanOrEqual(on.top);
     expect(last.y + last.h).toBeLessThanOrEqual(on.top + 10);
+  });
+
+  test("on a sequence diagram panned down, a message under the divider comes into sight", () => {
+    const scene = sceneAt(fence(SAMPLES.sequence), 0);
+    const message = laterMessage(scene);
+    const rect = focusRect(scene, { edge: message.id });
+    if (rect === null) throw new Error("no rectangle");
+    // The message's top row is on the divider's row.
+    const hidden = panned(scene, view(scene, 200, 20), 0, rect.y - scene.stickyTop);
+    expect(hidden.top).toBe(rect.y - scene.stickyTop);
+    const on = focusedOn(scene, hidden, { edge: message.id });
+    expect(rect.y).toBeGreaterThan(on.top + scene.stickyTop);
+  });
+
+  test("on a sequence diagram, a message that just fits under the divider lands below it", () => {
+    const scene = sceneAt(fence(SAMPLES.sequence), 0);
+    const message = laterMessage(scene);
+    const rect = focusRect(scene, { edge: message.id });
+    if (rect === null) throw new Error("no rectangle");
+    const height = scene.stickyTop + 1 + rect.h;
+    const on = focusedOn(scene, view(scene, 200, height), { edge: message.id });
+    expect(on.top).toBeGreaterThan(0);
+    expect(rect.y).toBe(on.top + scene.stickyTop + 1);
   });
 
   test("a participant comes into sight sideways only: it stays on the top rows", () => {
@@ -224,5 +270,20 @@ describe("what lies under a cell", () => {
     const first = scene.boxes.find((box) => box.sticky === true);
     if (first === undefined) throw new Error("no participant");
     expect(focusUnder(scene, down, first.x + 1 - down.left, 1)).toEqual({ box: first.id });
+  });
+
+  test("on a sequence diagram panned down, the divider under the participants is nothing", () => {
+    const scene = sceneAt(fence(SAMPLES.sequence), 0);
+    const message = laterMessage(scene);
+    const label = message.label;
+    if (label === undefined) throw new Error("no label");
+    const start = view(scene, 200, 20);
+    const at = (top: number) => {
+      const state = panned(scene, start, 0, top);
+      expect(state.top).toBe(top);
+      return focusUnder(scene, state, label.x + 1 - state.left, label.y - top);
+    };
+    expect(at(label.y - scene.stickyTop - 1)).toEqual({ edge: message.id });
+    expect(at(label.y - scene.stickyTop)).toBeNull();
   });
 });

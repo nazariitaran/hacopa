@@ -43,11 +43,19 @@ const FLOWS = [
 
 const SIZE = { width: 80, height: 30 };
 
+/** A flowchart with a line it does not read, and one with nothing to draw. */
+const ROUGH = [
+  "# Rough",
+  fence(`${FLOW}\n  this is not flowchart`),
+  fence("flowchart TD\n  this is not mermaid at all"),
+].join("\n\n");
+
 async function diagramsProject(): Promise<LoadedApp> {
   return docsProject({
     pages: [
       { name: "Flows", body: FLOWS },
       { name: "Big", body: fence(SAMPLES.flowchart) },
+      { name: "Rough", body: ROUGH },
     ],
     startOnDocs: true,
   });
@@ -128,6 +136,20 @@ describe("opening a diagram", () => {
     const frame = await step(setup, () => loaded.app.actions.pushDiagram(id, 1));
     expect(screens()).toEqual(["docs", "diagram"]);
     expect(frame).toContain('the diagram is gone from page "Flows"');
+  });
+
+  test("a fence of a kind drawn with nothing to draw opens nothing, and the notice says so", async () => {
+    const loaded = await diagramsProject();
+    const { setup, id, screens } = await openDiagram(loaded, "Rough");
+    const frame = await step(setup, () => loaded.app.actions.pushDiagram(id, 1));
+    expect(screens()).toEqual(["docs", "diagram"]);
+    expect(frame).toContain('the diagram is gone from page "Rough"');
+  });
+
+  test("with nothing focused, the line under the name gives the lines it does not read", async () => {
+    const loaded = await diagramsProject();
+    const { frame } = await openDiagram(loaded, "Rough");
+    expect(about(frame)).toBe("line 8: this line is not flowchart syntax hacopa reads");
   });
 });
 
@@ -297,7 +319,8 @@ describe("the pan", () => {
       const now = shown(app);
       app.actions.setDiagramView(now.screen.id, focusedOn(now.scene, now.view, { box: done.id }));
     });
-    expect(frame).toContain("┃ Order placed ┃");
+    expect(frame).toContain("┏━━━━━━━━━━━━━━┓");
+    expect(frame).toContain("( Order placed )");
   });
 });
 

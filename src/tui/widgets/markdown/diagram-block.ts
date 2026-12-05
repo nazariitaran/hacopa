@@ -1,6 +1,6 @@
 // A mermaid fence drawn as its diagram at the reader's width. Pure: no OpenTUI or React.
-import { type Diagram, diagramOf } from "../../../core/diagram/diagram.ts";
-import { mermaidFences } from "../../../core/diagram/fences.ts";
+import { type Diagram, diagramOf, problemLines } from "../../../core/diagram/diagram.ts";
+import { fenceLine, mermaidFences } from "../../../core/diagram/fences.ts";
 import { diagramPicture } from "../../../core/diagram/picture.ts";
 import { type Rect, type Scene, sceneBounds } from "../../../core/diagram/scene.ts";
 import { type Detail, DIAGRAM_KIND_NAMES } from "../../../core/diagram/source.ts";
@@ -125,8 +125,8 @@ function captionOf(diagram: Diagram): string {
 const sourceKey = (key: string) => `${key}:source`;
 
 /**
- * A fence of a kind drawn: a caption, then the diagram cropped to what it draws, its notes muted
- * below. `space` on the caption shows the source as code and back; `enter` and a click open the
+ * A fence of a kind drawn: a caption, then the diagram cropped to what it draws, the lines of its
+ * source it does not read and its notes muted below. `space` on the caption shows the source as code and back; `enter` and a click open the
  * diagram full screen when the reader's data can. A fence with no scene draws as code.
  */
 export const DIAGRAM_VIEW: FenceView = {
@@ -163,7 +163,8 @@ export const DIAGRAM_VIEW: FenceView = {
     if (scene === null) return undefined;
     const lines = [caption, ...linesOf(drawn, scene, width)];
     if (cut) lines.push(line(`cut at right: ${drawn.bounds.w} columns wide`, MUTED, width));
-    for (const note of drawn.diagram.notes) {
+    const problems = problemLines(drawn.diagram.problems, fenceLine(fence.block));
+    for (const note of [...problems, ...drawn.diagram.notes]) {
       for (const runs of wrapTokens([{ text: plainLine(note) }], MUTED, width, undefined)) {
         lines.push({ runs });
       }
