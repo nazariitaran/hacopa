@@ -33,6 +33,7 @@ export const NORD = defineTheme("nord", "dark", {
   planBlocked: "#cf8990", // nord11 (#bf616a) lightened to meet the contrast check
   planNeeds: "#d4917c", // nord12 (#d08770) lightened to meet the contrast check
   planUnblocks: "#ba97b4", // nord15 (#b48ead) lightened to meet the contrast check
+  diagramFaded: "#818da5", // nord3 (#4c566a) lightened to meet the contrast check
   syntaxKeyword: "#81a1c1", // nord9
   syntaxString: "#a3be8c", // nord14
   syntaxEscape: "#ebcb8b", // nord13

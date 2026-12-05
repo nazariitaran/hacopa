@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { diagramOf } from "../../src/core/diagram/diagram.ts";
+import { diagramPicture } from "../../src/core/diagram/picture.ts";
+import { highlightOf, type Scene } from "../../src/core/diagram/scene.ts";
 import {
   fanIn,
   flowchartAtLimits,
@@ -71,4 +73,51 @@ describe("parsing, laying out and routing", () => {
     },
     SLOW,
   );
+});
+
+function sceneOf(source: string): Scene {
+  const scene = diagramOf(source).scene;
+  if (scene === null) throw new Error("no scene");
+  return scene;
+}
+
+/** A 200 by 50 window in the middle of the scene, as the full-screen view draws it. */
+function drawWindow(scene: Scene, focused: boolean): () => unknown {
+  const box = scene.boxes.find((b) => b.selectable);
+  const highlight = highlightOf(scene, focused && box !== undefined ? { box: box.id } : null);
+  const left = Math.max(0, Math.floor((scene.width - 200) / 2));
+  const top = Math.max(0, Math.floor((scene.height - 50) / 2));
+  return () => diagramPicture({ scene, highlight, left, top, width: 200, height: 50 });
+}
+
+describe("drawing a 200 by 50 window", () => {
+  test("of the largest sample, and of diagrams at the limits", () => {
+    const scenes = SAMPLE_NAMES.map((name) => ({ name, scene: sceneOf(SAMPLES[name]) }));
+    const area = ({ scene }: { scene: Scene }) => scene.width * scene.height;
+    const { name, scene: largest } = scenes.reduce((a, b) => (area(b) > area(a) ? b : a));
+    const flowchart = sceneOf(flowchartAtLimits());
+    const sequence = sceneOf(sequenceAtLimits("events"));
+    expectWithinBudgets([
+      {
+        what: `a window of the ${name} sample, the largest`,
+        times: timesOf(drawWindow(largest, false), 51, 5),
+        budgetMs: 2,
+      },
+      {
+        what: `a window of the ${name} sample, a box focused`,
+        times: timesOf(drawWindow(largest, true), 51, 5),
+        budgetMs: 2,
+      },
+      {
+        what: "a window of a flowchart at the limits",
+        times: timesOf(drawWindow(flowchart, false), 51, 5),
+        budgetMs: 2,
+      },
+      {
+        what: "a window of a sequence diagram at the event limit",
+        times: timesOf(drawWindow(sequence, false), 51, 5),
+        budgetMs: 4,
+      },
+    ]);
+  });
 });

@@ -33,6 +33,7 @@ export const GRUVBOX_LIGHT = defineTheme("gruvbox-light", "light", {
   planBlocked: "#9d0006", // faded red
   planNeeds: "#af3a03", // faded orange
   planUnblocks: "#8f3f71", // faded purple
+  diagramFaded: "#7c6f64", // fg4
   syntaxKeyword: "#9d0006", // faded red
   syntaxString: "#74700d", // faded green (#79740e) darkened to meet the contrast check
   syntaxEscape: "#af3a03", // faded orange

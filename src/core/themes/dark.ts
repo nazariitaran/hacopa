@@ -32,6 +32,7 @@ export const DARK = defineTheme("dark", "dark", {
   planBlocked: "#ee7b7b",
   planNeeds: "#f0875a",
   planUnblocks: "#b39cf0",
+  diagramFaded: "#666d79",
   syntaxKeyword: "#c792ea",
   syntaxString: "#9ccc7a",
   syntaxEscape: "#e3a86b",

@@ -32,6 +32,7 @@ export const LIGHT = defineTheme("light", "light", {
   planBlocked: "#bf3636",
   planNeeds: "#b4501f",
   planUnblocks: "#7449c4",
+  diagramFaded: "#7d828a",
   syntaxKeyword: "#8a3fb5",
   syntaxString: "#3d7a1f",
   syntaxEscape: "#a24f00",

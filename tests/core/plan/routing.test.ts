@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/picture.ts";
 import { cellGeometry, DENSITIES, type Density } from "../../../src/core/plan/geometry.ts";
 import { LANE_CHOICES, LANE_KINDS, type PlanTicket } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
 import {
   EDGE_ARROW,
-  EDGE_E,
-  EDGE_N,
-  EDGE_S,
-  EDGE_W,
   EdgeStyle,
   edgeCells,
   type PlanRoutes,
@@ -58,8 +55,8 @@ function wholePlan(routes: PlanRoutes, trace: PlanTrace | null) {
       if ((x === tx && y === ty) || !inside(x, y) || !inside(tx, ty)) continue;
       const horizontal = y === ty;
       const forward = horizontal ? tx > x : ty > y;
-      const leave = horizontal ? (forward ? EDGE_E : EDGE_W) : forward ? EDGE_S : EDGE_N;
-      const enter = horizontal ? (forward ? EDGE_W : EDGE_E) : forward ? EDGE_N : EDGE_S;
+      const leave = horizontal ? (forward ? LINE_E : LINE_W) : forward ? LINE_S : LINE_N;
+      const enter = horizontal ? (forward ? LINE_W : LINE_E) : forward ? LINE_N : LINE_S;
       const step = (horizontal ? 1 : width) * (forward ? 1 : -1);
       const last = ty * width + tx;
       let i = y * width + x;

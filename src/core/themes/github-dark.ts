@@ -33,6 +33,7 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   planBlocked: "#f85149", // fgColor-danger
   planNeeds: "#db6d28", // fgColor-severe
   planUnblocks: "#ab7df8", // fgColor-done
+  diagramFaded: "#656c76", // borderColor-emphasis
   syntaxKeyword: "#ff7b72", // prettylights-syntax-keyword
   syntaxString: "#a5d6ff", // prettylights-syntax-string
   syntaxEscape: "#7ee787", // prettylights-syntax-string-regexp

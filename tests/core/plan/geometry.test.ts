@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/picture.ts";
 import {
   cardAt,
   cellGeometry,
@@ -10,10 +11,6 @@ import { LANE_KINDS } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
 import {
   EDGE_ARROW,
-  EDGE_E,
-  EDGE_N,
-  EDGE_S,
-  EDGE_W,
   EdgeStyle,
   edgeCells,
   edgeGlyph,
@@ -143,10 +140,10 @@ describe("routes", () => {
   });
 
   test("glyphs: light lines, heavy when lit, and the arrowhead", () => {
-    expect(edgeGlyph(EDGE_E | EDGE_W, EdgeStyle.open)).toBe("─");
-    expect(edgeGlyph(EDGE_N | EDGE_S, EdgeStyle.needs)).toBe("┃");
-    expect(edgeGlyph(EDGE_N | EDGE_E | EDGE_S | EDGE_W, EdgeStyle.faded)).toBe("┼");
-    expect(edgeGlyph(EDGE_ARROW | EDGE_W, EdgeStyle.unblocks)).toBe("▶");
+    expect(edgeGlyph(LINE_E | LINE_W, EdgeStyle.open)).toBe("─");
+    expect(edgeGlyph(LINE_N | LINE_S, EdgeStyle.needs)).toBe("┃");
+    expect(edgeGlyph(LINE_N | LINE_E | LINE_S | LINE_W, EdgeStyle.faded)).toBe("┼");
+    expect(edgeGlyph(EDGE_ARROW | LINE_W, EdgeStyle.unblocks)).toBe("▶");
   });
 
   test("cardAt finds the card under a cell and nothing between cards", () => {

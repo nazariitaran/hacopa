@@ -33,6 +33,7 @@ export const CATPPUCCIN_FRAPPE = defineTheme("catppuccin-frappe", "dark", {
   planBlocked: "#ea999c", // maroon
   planNeeds: "#ef9f76", // peach
   planUnblocks: "#ca9ee6", // mauve
+  diagramFaded: "#949cbb", // overlay 2
   syntaxKeyword: "#ca9ee6", // mauve
   syntaxString: "#a6d189", // green
   syntaxEscape: "#f4b8e4", // pink

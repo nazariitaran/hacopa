@@ -1,3 +1,4 @@
+import { HEAVY_LINES, LIGHT_LINES, LINE_E, LINE_N, LINE_S, LINE_W } from "../picture.ts";
 import type { CellGeometry } from "./geometry.ts";
 import type { PlanGraph } from "./layout.ts";
 import type { PlanTrace } from "./trace.ts";
@@ -7,10 +8,6 @@ import type { PlanTrace } from "./trace.ts";
  * changes only how the routed cells are styled, so `edgeCells` runs again without `routeEdges`.
  */
 
-export const EDGE_N = 1;
-export const EDGE_E = 2;
-export const EDGE_S = 4;
-export const EDGE_W = 8;
 /** The cell left of a card where an edge ends. */
 export const EDGE_ARROW = 16;
 
@@ -164,8 +161,8 @@ export function edgeCells(
       if ((x === tx && y === ty) || !inside(x, y) || !inside(tx, ty)) continue;
       const horizontal = y === ty;
       const forward = horizontal ? tx > x : ty > y;
-      const leave = horizontal ? (forward ? EDGE_E : EDGE_W) : forward ? EDGE_S : EDGE_N;
-      const enter = horizontal ? (forward ? EDGE_W : EDGE_E) : forward ? EDGE_N : EDGE_S;
+      const leave = horizontal ? (forward ? LINE_E : LINE_W) : forward ? LINE_S : LINE_N;
+      const enter = horizontal ? (forward ? LINE_W : LINE_E) : forward ? LINE_N : LINE_S;
       const across = horizontal ? y : x;
       if (across < (horizontal ? top : left) || across > (horizontal ? bottom : right)) continue;
       const at = horizontal ? x : y;
@@ -191,11 +188,8 @@ export function edgeCells(
   return { left, top, width: w, height: h, mask, style };
 }
 
-const LIGHT = [" ", "│", "─", "╰", "│", "│", "╭", "├", "─", "╯", "─", "┴", "╮", "┤", "┬", "┼"];
-const HEAVY = [" ", "┃", "━", "┗", "┃", "┃", "┏", "┣", "━", "┛", "━", "┻", "┓", "┫", "┳", "╋"];
-
 /** The character of an edge cell; a traced edge is drawn with heavy lines. */
 export function edgeGlyph(mask: number, style: number): string {
   if ((mask & EDGE_ARROW) !== 0) return "▶";
-  return (isLit(style) ? HEAVY : LIGHT)[mask & 15] ?? " ";
+  return (isLit(style) ? HEAVY_LINES : LIGHT_LINES)[mask & 15] ?? " ";
 }

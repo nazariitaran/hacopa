@@ -33,6 +33,7 @@ export const DRACULA = defineTheme("dracula", "dark", {
   planBlocked: "#ff7b7b", // red (#ff5555) lightened to meet the contrast check
   planNeeds: "#ffb86c", // orange
   planUnblocks: "#bd93f9", // purple
+  diagramFaded: "#7280ad", // comment (#6272a4) lightened to meet the contrast check
   syntaxKeyword: "#ff79c6", // pink
   syntaxString: "#f1fa8c", // yellow
   syntaxEscape: "#f1fa8c", // yellow

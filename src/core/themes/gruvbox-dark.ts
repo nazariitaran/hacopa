@@ -33,6 +33,7 @@ export const GRUVBOX_DARK = defineTheme("gruvbox-dark", "dark", {
   planBlocked: "#fc6655", // bright red (#fb4934) lightened to meet the contrast check
   planNeeds: "#fe8019", // bright orange
   planUnblocks: "#d3869b", // bright purple
+  diagramFaded: "#928374", // gray
   syntaxKeyword: "#fb5f4d", // bright red (#fb4934) lightened to meet the contrast check
   syntaxString: "#b8bb26", // bright green
   syntaxEscape: "#fe8019", // bright orange

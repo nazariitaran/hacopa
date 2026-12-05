@@ -33,6 +33,7 @@ export const SOLARIZED_DARK = defineTheme("solarized-dark", "dark", {
   planBlocked: "#e35956", // red (#dc322f) lightened to meet the contrast check
   planNeeds: "#e7591e", // orange (#cb4b16) lightened to meet the contrast check
   planUnblocks: "#7c81cb", // violet (#6c71c4) lightened to meet the contrast check
+  diagramFaded: "#657e86", // base01 (#586e75) lightened to meet the contrast check
   syntaxKeyword: "#859900", // green
   syntaxString: "#2aa198", // cyan
   syntaxEscape: "#e04845", // red (#dc322f) lightened to meet the contrast check

@@ -42,7 +42,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   background set apart from both lane bands (`background` and `surface`), `planFaded` a faint text
   fainter than muted text, `planReady` and `planBlocked` distinct colours for the ready and blocked
   readiness marks, and the two sides of a trace two hues apart from the status categories (orange
-  for needs, purple for unblocks where the palette has them). `iconFolder` and `iconPage` colour the
+  for needs, purple for unblocks where the palette has them). `diagramFaded`, what a diagram fades
+  while something else is focused, is a faint text fainter than muted text, as `planFaded` is; a
+  diagram's other colours are existing tokens. `iconFolder` and `iconPage` colour the
   Docs tree's icons, a yellow for folders and a cyan or blue for pages. A palette colour
   that fails the contrast check is replaced by another of the palette that fits the role, or else
   shifted in lightness by the least that passes, with a comment naming the original.
@@ -56,7 +58,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `iconPage` on `background`, `surface` and `selection`, and `focus` via the coloured tokens) are checked at 3:1, while decorative
   `border` stays subtle. Every theme passes the same check; the high-contrast themes also pass it
   with each minimum raised, 4.5:1 to 7:1 and 3:1 to 4.5:1. On the plan's card backgrounds it measures what a card draws there (`PLAN_CARD_PAIRS`),
-  and the plan's edge colours on both lane bands.
+  and the plan's edge colours on both lane bands; it measures `diagramFaded` on `background` and
+  `surface`, where a diagram's lines and boxes are.
 - The `syntax*` tokens map by role too: keywords, strings, escapes, comments, numbers and constants,
   functions, types (and modules, decorators and JSX tags), properties, operators, punctuation, and
   markdown's headings and links. A theme from a published palette takes them from its syntax colours

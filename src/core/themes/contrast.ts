@@ -73,6 +73,14 @@ const PLAN_CARD_PAIRS: readonly ContrastPair[] = [
 ];
 
 /**
+ * What a diagram fades while something else is focused: lines and labels on `background`, boxes
+ * filled with `surface`. Its tones draw in coloured tokens, and a focused box on `selection`.
+ */
+const DIAGRAM_PAIRS: readonly ContrastPair[] = (["background", "surface"] as const).map(
+  (bg): ContrastPair => ({ fg: "diagramFaded", bg, minimum: 3 }),
+);
+
+/**
  * Non-text UI indicators that carry meaning on their own (WCAG 1.4.11, 3:1): the field edge where
  * a text field has no other boundary, the keyboard caret on every background it crosses, and the
  * Docs tree's folder and page icons on the rows they sit in. Focus indicators (`focus` on `background`, `surface` and `selection`) are checked in `COLOURED`;
@@ -103,6 +111,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: "background", bg: "caret", minimum: 4.5 },
   ...NON_TEXT_PAIRS,
   ...PLAN_CARD_PAIRS,
+  ...DIAGRAM_PAIRS,
 ];
 
 function channel(value: number): number {

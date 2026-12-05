@@ -33,6 +33,7 @@ export const ROSE_PINE_DAWN = defineTheme("rose-pine-dawn", "light", {
   planBlocked: "#b4637a", // love
   planNeeds: "#c95751", // rose (#d7827e) darkened to meet the contrast check
   planUnblocks: "#8a72a4", // iris (#907aa9) darkened to meet the contrast check
+  diagramFaded: "#898498", // muted (#9893a5) darkened to meet the contrast check
   syntaxKeyword: "#286983", // pine
   syntaxString: "#b06d12", // gold (#ea9d34) darkened to meet the contrast check
   syntaxEscape: "#286983", // pine

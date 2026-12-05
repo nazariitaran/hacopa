@@ -33,6 +33,7 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   planBlocked: "#f38ba8", // red
   planNeeds: "#fab387", // peach
   planUnblocks: "#cba6f7", // mauve
+  diagramFaded: "#777b92", // overlay 0 (#6c7086) lightened to meet the contrast check
   syntaxKeyword: "#cba6f7", // mauve
   syntaxString: "#a6e3a1", // green
   syntaxEscape: "#f5c2e7", // pink

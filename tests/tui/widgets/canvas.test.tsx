@@ -9,10 +9,11 @@ import {
 import { MouseButtons } from "@opentui/core/testing";
 import { useCallback, useState } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
+import { CELL_BOLD, type CellPicture } from "../../../src/core/picture.ts";
 import { cellGeometry } from "../../../src/core/plan/geometry.ts";
 import { LANE_KINDS } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
-import { CELL_BOLD, type CellPicture, planPicture } from "../../../src/core/plan/picture.ts";
+import { planPicture } from "../../../src/core/plan/picture.ts";
 import { routeEdges } from "../../../src/core/plan/routing.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";

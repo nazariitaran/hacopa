@@ -33,6 +33,7 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   planBlocked: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   planNeeds: "#fd971f", // orange
   planUnblocks: "#ae81ff", // purple
+  diagramFaded: "#8a8776", // comment (#75715e) lightened to meet the contrast check
   syntaxKeyword: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   syntaxString: "#e6db74", // yellow
   syntaxEscape: "#ae81ff", // purple

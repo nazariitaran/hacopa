@@ -33,6 +33,7 @@ export const CATPPUCCIN_MACCHIATO = defineTheme("catppuccin-macchiato", "dark", 
   planBlocked: "#ed8796", // red
   planNeeds: "#f5a97f", // peach
   planUnblocks: "#c6a0f6", // mauve
+  diagramFaded: "#8087a2", // overlay 1
   syntaxKeyword: "#c6a0f6", // mauve
   syntaxString: "#a6da95", // green
   syntaxEscape: "#f5bde6", // pink

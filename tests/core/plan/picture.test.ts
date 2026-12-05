@@ -1,16 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { ICONS } from "../../../src/core/icons.ts";
-import { cellGeometry, type Density } from "../../../src/core/plan/geometry.ts";
-import { LANE_KINDS, type LaneKind, type PlanTicket } from "../../../src/core/plan/lanes.ts";
-import { layoutPlan, type PlanGraph } from "../../../src/core/plan/layout.ts";
 import {
   CELL_BOLD,
   type CellPicture,
-  type PictureOptions,
   pictureCell,
   pictureText,
-  planPicture,
-} from "../../../src/core/plan/picture.ts";
+} from "../../../src/core/picture.ts";
+import { cellGeometry, type Density } from "../../../src/core/plan/geometry.ts";
+import { LANE_KINDS, type LaneKind, type PlanTicket } from "../../../src/core/plan/lanes.ts";
+import { layoutPlan, type PlanGraph } from "../../../src/core/plan/layout.ts";
+import { type PictureOptions, planPicture } from "../../../src/core/plan/picture.ts";
 import { routeEdges } from "../../../src/core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../../src/core/plan/trace.ts";
 import type { ColourToken } from "../../../src/core/themes/tokens.ts";

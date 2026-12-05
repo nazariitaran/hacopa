@@ -34,6 +34,7 @@ export const HIGH_CONTRAST_DARK = defineTheme("high-contrast-dark", "dark", {
   planBlocked: "#ff7070",
   planNeeds: "#ffa64d",
   planUnblocks: "#ff8cf5",
+  diagramFaded: "#848484",
   syntaxKeyword: "#ff8cf5",
   syntaxString: "#5eea8a",
   syntaxEscape: "#ffd33d",

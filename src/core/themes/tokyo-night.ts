@@ -33,6 +33,7 @@ export const TOKYO_NIGHT = defineTheme("tokyo-night", "dark", {
   planBlocked: "#f7768e", // red
   planNeeds: "#ff9e64", // orange
   planUnblocks: "#9d7cd8", // purple
+  diagramFaded: "#737aa2", // dark5
   syntaxKeyword: "#a080d9", // purple (#9d7cd8) lightened to meet the contrast check
   syntaxString: "#9ece6a", // green
   syntaxEscape: "#bb9af7", // magenta

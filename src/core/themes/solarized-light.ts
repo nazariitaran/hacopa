@@ -33,6 +33,7 @@ export const SOLARIZED_LIGHT = defineTheme("solarized-light", "light", {
   planBlocked: "#dc322f", // red
   planNeeds: "#cb4b16", // orange
   planUnblocks: "#6c71c4", // violet
+  diagramFaded: "#728383", // base1 (#93a1a1) darkened to meet the contrast check
   syntaxKeyword: "#718200", // green (#859900) darkened to meet the contrast check
   syntaxString: "#248981", // cyan (#2aa198) darkened to meet the contrast check
   syntaxEscape: "#dc322f", // red

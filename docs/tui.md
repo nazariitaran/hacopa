@@ -174,8 +174,8 @@ the keys; this file holds the mechanics behind them.
   save and close, so a key costs the same on the 1 MB page as on a short one. Nothing reads it on
   each key. A text area shows escape sequences as plain characters (row W4), so an editor's text is
   never stripped: it saves what it was given.
-- `Canvas` (`canvas.tsx`, element `kit-canvas`) copies a `CellPicture` from `src/core/plan/` into
-  a frame buffer, its tokens resolved in the theme. It copies characters as they are, so a picture
+- `Canvas` (`canvas.tsx`, element `kit-canvas`) copies a `CellPicture` from `src/core/picture.ts`
+  into a frame buffer, its tokens resolved in the theme. It copies characters as they are, so a picture
   strips escape sequences from stored text where it is made, as `planPicture()` does. Once laid
   out, it calls its painter with its size on a resize, a new painter or a new theme, and at no
   other time, so a painter that draws other state is a new function; before its first layout it

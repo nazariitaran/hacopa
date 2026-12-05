@@ -34,3 +34,11 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 - The same source and detail give the same scene: nothing is random, ties keep the source's order, and there is no module-level cache. The reader caches scenes per parsed node.
 - Text is measured with `textWidth()` in `src/core/diagram/text.ts`: a grapheme takes at most two cells, as the drawing gives it.
 - Tones are what a box or line stands for, not colours; the drawing maps each to a theme token.
+
+## Drawing
+
+- `diagramPicture()` in `src/core/diagram/picture.ts` draws a scene, or a window of it, as a `CellPicture` (`src/core/picture.ts`), the plan's cell type, so the `Canvas` widget and `pictureLines()` take either. It is pure: the same scene, highlight and window give the same cells.
+- Colours are theme tokens only. A tone draws in its token of `DIAGRAM_TONE_TOKENS` (`src/core/themes/tokens.ts`); a box is filled with `surface`, the focused box with `selection` and a border in `focus`; an edge out of the focused box is `accent`, one into it `warning`, the focused edge `focus`; an edge with no tone is `mutedText`. While anything is focused, what is not bright or lit draws in `diagramFaded`. A new colour is a token in every theme with its contrast pairs, never a colour computed from others.
+- The edge grid holds the window's cells only, and a box outside the window is not drawn: a picture walks each route's cells once and otherwise costs what the window does, whatever the scene's area. Keep any new pass to the window.
+- The first `stickyTop` rows of the scene stay at the top of every window, and the rows below pan by `top` under them. Any new part goes through the same row mapping, so a window is always the same cells as the full picture at its rows.
+- Labels, frame titles and free texts pass through `plainLine()` (`sanitize()`, then tabs and newlines as spaces) where they are drawn, and are cut with `…` to their room; a wide grapheme takes two cells, and half of one cut by the window's edge is a blank.

@@ -1,14 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { ICONS } from "../../../../src/core/icons.ts";
+import { CELL_BOLD, type CellPicture, pictureText } from "../../../../src/core/picture.ts";
 import { cellGeometry } from "../../../../src/core/plan/geometry.ts";
 import { LANE_KINDS } from "../../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../../src/core/plan/layout.ts";
-import {
-  CELL_BOLD,
-  type CellPicture,
-  pictureText,
-  planPicture,
-} from "../../../../src/core/plan/picture.ts";
+import { planPicture } from "../../../../src/core/plan/picture.ts";
 import { routeEdges } from "../../../../src/core/plan/routing.ts";
 import type { ColourToken } from "../../../../src/core/themes/tokens.ts";
 import { pictureLines } from "../../../../src/tui/widgets/markdown/picture-lines.ts";

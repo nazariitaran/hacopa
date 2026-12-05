@@ -1,3 +1,4 @@
+import type { Tone } from "../diagram/scene.ts";
 import { HacopaError } from "../errors.ts";
 import type { StatusCategory } from "../status.ts";
 
@@ -34,6 +35,7 @@ export const COLOUR_TOKENS = [
   "planBlocked",
   "planNeeds",
   "planUnblocks",
+  "diagramFaded",
   "syntaxKeyword",
   "syntaxString",
   "syntaxEscape",
@@ -76,6 +78,20 @@ export const PLAN_CARD_TOKENS: { readonly [K in StatusCategory]: ColourToken } =
   unstarted: "planCardUnstarted",
   started: "planCardStarted",
   complete: "planCardComplete",
+};
+
+/** What a diagram's box, line or text draws in by what it stands for. */
+export const DIAGRAM_TONE_TOKENS: { readonly [K in Tone]: ColourToken } = {
+  node: "accent",
+  terminal: "success",
+  decision: "warning",
+  store: "accent",
+  person: "accent",
+  external: "mutedText",
+  group: "mutedText",
+  note: "mutedText",
+  line: "mutedText",
+  marker: "text",
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;

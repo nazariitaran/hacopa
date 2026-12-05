@@ -33,6 +33,7 @@ export const TOKYO_NIGHT_DAY = defineTheme("tokyo-night-day", "light", {
   planBlocked: "#d30a44", // red (#f52a65) darkened to meet the contrast check
   planNeeds: "#a45500", // orange (#b15c00) darkened to meet the contrast check
   planUnblocks: "#7847bd", // purple
+  diagramFaded: "#656d98", // dark5 (#68709a) darkened to meet the contrast check
   syntaxKeyword: "#7847bd", // purple
   syntaxString: "#587539", // green
   syntaxEscape: "#8d41ef", // magenta (#9854f1) darkened to meet the contrast check

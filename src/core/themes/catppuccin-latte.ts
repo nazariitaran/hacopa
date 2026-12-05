@@ -33,6 +33,7 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   planBlocked: "#d20f39", // red
   planNeeds: "#ca4b01", // peach (#fe640b) darkened to meet the contrast check
   planUnblocks: "#8839ef", // mauve
+  diagramFaded: "#7b7e92", // overlay 1 (#8c8fa1) darkened to meet the contrast check
   syntaxKeyword: "#8839ef", // mauve
   syntaxString: "#358524", // green (#40a02b) darkened to meet the contrast check
   syntaxEscape: "#e243b8", // pink (#ea76cb) darkened to meet the contrast check
