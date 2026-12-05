@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { layerKind } from "../commands/registry.ts";
+import { DIAGRAM_LAYER, DIAGRAM_SOURCE_LAYER } from "../diagrams/diagram-commands.ts";
+import { DiagramScreen } from "../diagrams/diagram-screen.tsx";
+import { DiagramSourceScreen } from "../diagrams/source-screen.tsx";
 import { DocScreen } from "../docs/doc-screen.tsx";
 import { DocsPage } from "../docs/docs-page.tsx";
 import { DOC_EDITOR_LAYER } from "../docs/editor-commands.ts";
@@ -115,5 +118,11 @@ export const APP_SCREENS: ScreenSet = {
   plan: { title: "Plan", layer: PLAN_LAYER, Component: PlanScreen },
   "plan-form": { title: "Plan form", layer: PLAN_FORM_LAYER, Component: PlanFormScreen },
   description: { title: "Description", layer: DESCRIPTION_LAYER, Component: DescriptionScreen },
+  diagram: { title: "Diagram", layer: DIAGRAM_LAYER, Component: DiagramScreen },
+  "diagram-source": {
+    title: "Diagram source",
+    layer: DIAGRAM_SOURCE_LAYER,
+    Component: DiagramSourceScreen,
+  },
   syntax: { title: "Syntax reference", layer: "page:syntax", Component: SyntaxScreen },
 };

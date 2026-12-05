@@ -1,0 +1,176 @@
+import type { Direction, Scene } from "../../core/diagram/scene.ts";
+import {
+  type CommandContext,
+  type CommandSpec,
+  FOOTER_MOVE,
+  type LayerId,
+} from "../commands/registry.ts";
+import type { AppStore, Screen } from "../state/app-state.ts";
+import {
+  clearedFocus,
+  type DiagramViewState,
+  type DrawnDiagram,
+  drawnDiagram,
+  movedFocus,
+  panned,
+  panStep,
+  shownFocus,
+  steppedDiagram,
+} from "../state/diagram-view.ts";
+
+export const DIAGRAM_LAYER = "page:diagram" satisfies LayerId;
+export const DIAGRAM_SOURCE_LAYER = "overlay:diagram-source" satisfies LayerId;
+
+/** A diagram screen with its page's body, its diagram and what it shows, as the state holds them now. */
+export interface ShownDiagram {
+  readonly app: AppStore;
+  readonly screen: Screen;
+  readonly pageId: number;
+  readonly index: number;
+  readonly body: string | null;
+  readonly drawn: DrawnDiagram;
+  readonly scene: Scene;
+  readonly view: DiagramViewState;
+}
+
+/** The diagram screen on top, or the screen given, as the state holds it now. */
+export function shownDiagram(app: AppStore | undefined, screen?: Screen): ShownDiagram | undefined {
+  if (app === undefined) return undefined;
+  const state = app.getState();
+  const shown = screen ?? state.screens.at(-1);
+  if (shown?.kind !== "diagram" || shown.pageId === undefined) return undefined;
+  const { pageId, diagram: index = -1, diagramView: view } = shown;
+  const held = state.project?.bodies.get(pageId);
+  if (held === undefined || view === undefined) return undefined;
+  const drawn = drawnDiagram(held.body, index);
+  if (drawn === undefined) return undefined;
+  return { app, screen: shown, pageId, index, body: held.body, drawn, scene: drawn.scene, view };
+}
+
+/** The diagram screen of that id as the state holds it now, wherever it stands on the stack. */
+export function diagramScreenNow(app: AppStore, screenId: number): ShownDiagram | undefined {
+  const screen = app.getState().screens.find((each) => each.id === screenId);
+  return screen === undefined ? undefined : shownDiagram(app, screen);
+}
+
+/** A command that changes what the diagram on top shows; a change to nothing passes the key on. */
+function viewChange(
+  change: (scene: Scene, view: DiagramViewState) => DiagramViewState,
+  can: (shown: ShownDiagram) => boolean = () => true,
+): Pick<CommandSpec, "available" | "run"> {
+  const found = (context: CommandContext) => {
+    const shown = shownDiagram(context.app());
+    return shown === undefined || !can(shown) ? undefined : shown;
+  };
+  return {
+    available: (context) => found(context) !== undefined,
+    run(context) {
+      const shown = found(context);
+      const next = shown === undefined ? undefined : change(shown.scene, shown.view);
+      if (shown === undefined || next === undefined || next === shown.view) return false;
+      shown.app.actions.setDiagramView(shown.screen.id, next);
+    },
+  };
+}
+
+/** A command that shows the page's next (1) or previous (-1) drawn diagram. */
+function diagramStep(step: 1 | -1): Pick<CommandSpec, "available" | "run"> {
+  const target = (context: CommandContext) => {
+    const shown = shownDiagram(context.app());
+    const index = shown === undefined ? null : steppedDiagram(shown.body, shown.index, step);
+    return shown === undefined || index === null ? undefined : { shown, index };
+  };
+  return {
+    available: (context) => target(context) !== undefined,
+    run(context) {
+      const found = target(context);
+      if (found === undefined) return false;
+      found.shown.app.actions.showDiagram(found.shown.screen.id, found.index);
+    },
+  };
+}
+
+const MOVES: readonly { direction: Direction; title: string }[] = [
+  { direction: "left", title: "left" },
+  { direction: "right", title: "right" },
+  { direction: "up", title: "up" },
+  { direction: "down", title: "down" },
+];
+
+export const DIAGRAM_COMMANDS: readonly CommandSpec[] = [
+  ...MOVES.map(
+    ({ direction, title }): CommandSpec => ({
+      id: `diagram.focus-${direction}`,
+      title: `Focus ${title}`,
+      layer: DIAGRAM_LAYER,
+      keys: [direction],
+      footer: FOOTER_MOVE,
+      ...viewChange((scene, view) => movedFocus(scene, view, direction)),
+    }),
+  ),
+  ...MOVES.map(
+    ({ direction, title }): CommandSpec => ({
+      id: `diagram.pan-${direction}`,
+      title: `Pan ${title}`,
+      layer: DIAGRAM_LAYER,
+      keys: [`shift+${direction}`],
+      footer: { place: "view", group: "pan", title: "Pan", order: 1 },
+      ...viewChange((scene, view) => {
+        const { dx, dy } = panStep(view.size, direction);
+        return panned(scene, view, dx, dy);
+      }),
+    }),
+  ),
+  {
+    id: "diagram.next",
+    title: "Next diagram",
+    layer: DIAGRAM_LAYER,
+    keys: ["]"],
+    footer: { place: "view", group: "step", title: "Diagram", order: 2 },
+    ...diagramStep(1),
+  },
+  {
+    id: "diagram.previous",
+    title: "Previous diagram",
+    layer: DIAGRAM_LAYER,
+    keys: ["["],
+    footer: { place: "view", group: "step", title: "Diagram", order: 2 },
+    ...diagramStep(-1),
+  },
+  {
+    id: "diagram.source",
+    title: "Source",
+    layer: DIAGRAM_LAYER,
+    keys: ["s"],
+    footer: { title: "Source", order: 3 },
+    available: (context) => shownDiagram(context.app()) !== undefined,
+    run(context) {
+      const shown = shownDiagram(context.app());
+      if (shown === undefined) return false;
+      shown.app.actions.pushDiagramSource(shown.pageId, shown.index);
+    },
+  },
+  {
+    id: "diagram.close-source",
+    title: "Hide source",
+    layer: DIAGRAM_SOURCE_LAYER,
+    keys: ["s"],
+    footer: { title: "Source", order: 3 },
+    run(context) {
+      const app = context.app();
+      if (app?.getState().screens.at(-1)?.kind !== "diagram-source") return false;
+      app.actions.popScreen();
+    },
+  },
+  {
+    id: "diagram.clear-focus",
+    title: "Clear focus",
+    layer: DIAGRAM_LAYER,
+    keys: ["escape"],
+    footer: { title: "Clear focus", order: 4 },
+    ...viewChange(
+      (_, view) => clearedFocus(view),
+      (shown) => shownFocus(shown.scene, shown.view) !== null,
+    ),
+  },
+];

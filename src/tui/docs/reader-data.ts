@@ -35,6 +35,9 @@ export function usePageData(app: AppStore, project: ProjectState, pageId: number
       body,
       save: (text: string | null) => app.actions.savePageBody(pageId, text, body()?.etag ?? ""),
       tick: (taskLine: number) => app.actions.tickTask(pageId, taskLine, body()?.etag ?? ""),
+      openDiagram: (index: number) => {
+        app.actions.pushDiagram(pageId, index);
+      },
       ...readerLinks(app),
     };
   }, [app, project, pageId]);

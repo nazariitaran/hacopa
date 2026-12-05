@@ -1,0 +1,368 @@
+import { type Diagram, diagramOf } from "../../core/diagram/diagram.ts";
+import { type MermaidFence, mermaidFences } from "../../core/diagram/fences.ts";
+import {
+  boxAt,
+  type Direction,
+  edgeAt,
+  type Focus,
+  focusRect,
+  type Highlight,
+  highlightOf,
+  neighbourBox,
+  type Rect,
+  type Scene,
+  type SceneBox,
+  type SceneEdge,
+  sceneBounds,
+} from "../../core/diagram/scene.ts";
+import { DIAGRAM_KIND_NAMES } from "../../core/diagram/source.ts";
+import { parsePage } from "../../core/markdown/segments.ts";
+import { plainLine } from "../../core/picture.ts";
+import { panStep, type ViewSize, WHEEL_COLUMNS, WHEEL_ROWS } from "./plan-view.ts";
+
+// The diagram view's state and its pure moves. A page's fences and each fence's scene are kept by
+// their text, and a scene's highlights and bounds per scene, so a move or a pan parses, lays out
+// and routes nothing; a paint draws only the window.
+
+export { panStep };
+
+/** What a diagram screen shows of its diagram; it lasts while the screen shows that diagram. */
+export interface DiagramViewState {
+  /** The focused box or edge; one gone from the scene counts as none. */
+  readonly focus: Focus;
+  /** The scene cell drawn in the canvas's top-left corner; the sticky rows stay above `top`. */
+  readonly left: number;
+  readonly top: number;
+  /** The wheel's pan not yet a whole cell. */
+  readonly wheelX: number;
+  readonly wheelY: number;
+  /** The canvas's size as last drawn; null before the first draw. */
+  readonly size: ViewSize | null;
+}
+
+/** A fence of a page whose diagram is drawn. */
+export interface DrawnDiagram {
+  readonly fence: MermaidFence;
+  readonly diagram: Diagram;
+  readonly scene: Scene;
+  /** The diagram's title, else its kind. */
+  readonly name: string;
+}
+
+/** Bodies and fence sources are kept by text: a refresh reads a new string for the same page. */
+const KEPT_PAGES = 8;
+const KEPT_DIAGRAMS = 16;
+const fencesByBody = new Map<string, readonly MermaidFence[]>();
+const diagramsBySource = new Map<string, Diagram>();
+const diagramsByFence = new WeakMap<MermaidFence, Diagram>();
+const highlights = new WeakMap<Scene, Map<string, Highlight>>();
+const bounds = new WeakMap<Scene, Rect>();
+
+/** The value kept for the key, made once and kept among the last `most` used. */
+function kept<T>(cache: Map<string, T>, key: string, most: number, make: () => T): T {
+  const held = cache.get(key);
+  if (held !== undefined) {
+    cache.delete(key);
+    cache.set(key, held);
+    return held;
+  }
+  const made = make();
+  cache.set(key, made);
+  if (cache.size > most) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  return made;
+}
+
+/** The page's mermaid fences in document order, as the reader numbers them. */
+export function pageFences(body: string | null): readonly MermaidFence[] {
+  if (body === null) return [];
+  return kept(fencesByBody, body, KEPT_PAGES, () => mermaidFences(parsePage(body)));
+}
+
+/**
+ * The fence's diagram, kept with the fence, so a page kept in `fencesByBody` keeps every diagram
+ * of it, however many of its fences a step looks through; by source too, for a page read again.
+ */
+function fenceDiagram(fence: MermaidFence): Diagram {
+  let diagram = diagramsByFence.get(fence);
+  if (diagram === undefined) {
+    diagram = kept(diagramsBySource, fence.source, KEPT_DIAGRAMS, () => diagramOf(fence.source));
+    diagramsByFence.set(fence, diagram);
+  }
+  return diagram;
+}
+
+export function diagramName(diagram: Diagram): string {
+  const title = plainLine(diagram.title ?? "").trim();
+  if (title !== "") return title;
+  return diagram.kind === null ? "Diagram" : DIAGRAM_KIND_NAMES[diagram.kind];
+}
+
+/** The diagram of the page's fence at that index, when there is one and it is drawn. */
+export function drawnDiagram(body: string | null, index: number): DrawnDiagram | undefined {
+  const fence = pageFences(body)[index];
+  if (fence === undefined) return undefined;
+  const diagram = fenceDiagram(fence);
+  const scene = diagram.scene;
+  if (scene === null) return undefined;
+  return { fence, diagram, scene, name: diagramName(diagram) };
+}
+
+/** The index of the nearest drawn diagram after (1) or before (-1) that index, or null. */
+export function steppedDiagram(body: string | null, index: number, step: 1 | -1): number | null {
+  const fences = pageFences(body);
+  for (let at = index + step; at >= 0 && at < fences.length; at += step) {
+    if (drawnDiagram(body, at) !== undefined) return at;
+  }
+  return null;
+}
+
+/** A new view: nothing focused, at the scene's top-left corner. */
+export function diagramViewStart(size: ViewSize | null = null): DiagramViewState {
+  return { focus: null, left: 0, top: 0, wheelX: 0, wheelY: 0, size };
+}
+
+function boxOf(scene: Scene, id: string): SceneBox | undefined {
+  return scene.boxes.find((box) => box.id === id && box.selectable);
+}
+
+function edgeOf(scene: Scene, id: string): SceneEdge | undefined {
+  return scene.edges.find((edge) => edge.id === id && edge.selectable);
+}
+
+/** The view's focus while the scene holds it, else none: a write can take a box away. */
+export function shownFocus(scene: Scene, view: DiagramViewState): Focus {
+  const { focus } = view;
+  if (focus === null) return null;
+  const held = "box" in focus ? boxOf(scene, focus.box) : edgeOf(scene, focus.edge);
+  return held === undefined ? null : focus;
+}
+
+function focusKey(focus: Focus): string {
+  if (focus === null) return "";
+  return "box" in focus ? `b:${focus.box}` : `e:${focus.edge}`;
+}
+
+export function sameFocus(a: Focus, b: Focus): boolean {
+  return focusKey(a) === focusKey(b);
+}
+
+/** What the focus lights, kept per scene and focus. */
+export function highlightShown(scene: Scene, view: DiagramViewState): Highlight {
+  const focus = shownFocus(scene, view);
+  let byFocus = highlights.get(scene);
+  if (byFocus === undefined) {
+    byFocus = new Map();
+    highlights.set(scene, byFocus);
+  }
+  const key = focusKey(focus);
+  let highlight = byFocus.get(key);
+  if (highlight === undefined) {
+    highlight = highlightOf(scene, focus);
+    byFocus.set(key, highlight);
+  }
+  return highlight;
+}
+
+function boundsOf(scene: Scene): Rect {
+  let rect = bounds.get(scene);
+  if (rect === undefined) {
+    rect = sceneBounds(scene);
+    bounds.set(scene, rect);
+  }
+  return rect;
+}
+
+/** The pan kept inside the part of the scene anything is drawn in, at that size. */
+export function clampedPan(
+  scene: Scene,
+  pan: { readonly left: number; readonly top: number },
+  size: ViewSize,
+): { readonly left: number; readonly top: number } {
+  const b = boundsOf(scene);
+  const clamp = (value: number, min: number, max: number) =>
+    Math.max(min, Math.min(Math.max(min, max), Math.round(value)));
+  return {
+    left: clamp(pan.left, b.x, b.x + b.w - size.width),
+    top: clamp(pan.top, b.y, b.y + b.h - size.height),
+  };
+}
+
+/** The pan as drawn: the stored one, kept inside the scene as it is now. */
+export function drawnPan(
+  scene: Scene,
+  view: DiagramViewState,
+): { readonly left: number; readonly top: number } {
+  return view.size === null ? view : clampedPan(scene, view, view.size);
+}
+
+/** The view with its pan clamped and, when the focus is out of sight, centred on it. */
+function revealed(scene: Scene, view: DiagramViewState): DiagramViewState {
+  const size = view.size;
+  if (size === null) return view;
+  const focus = shownFocus(scene, view);
+  const rect = focusRect(scene, focus);
+  let { left, top } = drawnPan(scene, view);
+  if (rect !== null) {
+    if (rect.x < left || rect.x + rect.w > left + size.width) {
+      left = Math.round(rect.x + rect.w / 2 - size.width / 2);
+    }
+    // A participant stays on the top rows wherever the view is panned.
+    const sticky = focus !== null && "box" in focus && boxOf(scene, focus.box)?.sticky === true;
+    const first = top + scene.stickyTop;
+    if (!sticky && (rect.y < first || rect.y + rect.h > top + size.height)) {
+      top = Math.round(rect.y + rect.h / 2 - (size.height + scene.stickyTop) / 2);
+    }
+  }
+  return { ...view, ...clampedPan(scene, { left, top }, size) };
+}
+
+/** Focuses the box or edge and brings it into sight. */
+export function focusedOn(scene: Scene, view: DiagramViewState, focus: Focus): DiagramViewState {
+  return revealed(scene, { ...view, focus });
+}
+
+const centre = (box: SceneBox) => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+
+/** The end of the edge that lies that way, the head's on a tie. */
+function endToward(scene: Scene, edge: SceneEdge, direction: Direction): string | null {
+  const from = edge.from === null ? undefined : boxOf(scene, edge.from);
+  const to = edge.to === null ? undefined : boxOf(scene, edge.to);
+  if (from === undefined || to === undefined) return (to ?? from)?.id ?? null;
+  const a = centre(from);
+  const b = centre(to);
+  const ahead =
+    direction === "left"
+      ? a.x < b.x
+      : direction === "right"
+        ? a.x > b.x
+        : direction === "up"
+          ? a.y < b.y
+          : a.y > b.y;
+  return ahead ? from.id : to.id;
+}
+
+/** A sequence diagram's next message up or down; from a participant, its first or last one. */
+function messageStep(scene: Scene, focus: Focus, direction: "up" | "down"): Focus {
+  const messages = scene.edges.filter((edge) => edge.selectable);
+  if (focus !== null && "edge" in focus) {
+    const at = messages.findIndex((edge) => edge.id === focus.edge);
+    const next = messages[at + (direction === "down" ? 1 : -1)];
+    return next === undefined ? focus : { edge: next.id };
+  }
+  const own =
+    focus === null
+      ? messages
+      : messages.filter((edge) => edge.from === focus.box || edge.to === focus.box);
+  const next = focus === null || direction === "down" ? own[0] : own.at(-1);
+  return next === undefined ? focus : { edge: next.id };
+}
+
+/**
+ * The focus one arrow moves to. Boxes: the nearest box that way, or the first with none focused;
+ * from an edge, its end that way. A sequence diagram's up and down walk its messages.
+ */
+function nextFocus(scene: Scene, focus: Focus, direction: Direction): Focus {
+  if (scene.navigation === "messages" && (direction === "up" || direction === "down")) {
+    return messageStep(scene, focus, direction);
+  }
+  if (focus !== null && "edge" in focus) {
+    const edge = edgeOf(scene, focus.edge);
+    const end = edge === undefined ? null : endToward(scene, edge, direction);
+    if (end !== null) return { box: end };
+  }
+  const from = focus !== null && "box" in focus ? focus.box : null;
+  const to = neighbourBox(scene, from, direction);
+  return to === null ? focus : { box: to };
+}
+
+/** Moves the focus one arrow's way; the same view when it stays where it is. */
+export function movedFocus(
+  scene: Scene,
+  view: DiagramViewState,
+  direction: Direction,
+): DiagramViewState {
+  const from = shownFocus(scene, view);
+  const to = nextFocus(scene, from, direction);
+  if (to === null || sameFocus(to, from)) return view;
+  return focusedOn(scene, view, to);
+}
+
+export function clearedFocus(view: DiagramViewState): DiagramViewState {
+  return view.focus === null ? view : { ...view, focus: null };
+}
+
+/** Pans by whole cells, from the pan as drawn; the same view when it cannot move. */
+export function panned(
+  scene: Scene,
+  view: DiagramViewState,
+  dx: number,
+  dy: number,
+): DiagramViewState {
+  const size = view.size;
+  if (size === null) return view;
+  const from = clampedPan(scene, view, size);
+  const pan = clampedPan(scene, { left: from.left + dx, top: from.top + dy }, size);
+  return pan.left === view.left && pan.top === view.top ? view : { ...view, ...pan };
+}
+
+/**
+ * One wheel event: its part of a cell is summed with the ones before, and the view pans by the
+ * whole cells the sum holds. `shift` turns a vertical wheel sideways.
+ */
+export function wheeled(
+  scene: Scene,
+  view: DiagramViewState,
+  direction: Direction,
+  shift: boolean,
+): DiagramViewState {
+  const sideways = direction === "left" || direction === "right" || shift;
+  const sign = direction === "down" || direction === "right" ? 1 : -1;
+  const wheelX = view.wheelX + (sideways ? sign * WHEEL_COLUMNS : 0);
+  const wheelY = view.wheelY + (sideways ? 0 : sign * WHEEL_ROWS);
+  const dx = Math.trunc(wheelX);
+  const dy = Math.trunc(wheelY);
+  const moved = panned(scene, view, dx, dy);
+  return { ...moved, wheelX: wheelX - dx, wheelY: wheelY - dy };
+}
+
+/**
+ * The view as drawn at that size: the size kept and the pan kept inside the scene, which a resize or
+ * a write can call for. The same view when neither changes.
+ */
+export function sized(scene: Scene, view: DiagramViewState, size: ViewSize): DiagramViewState {
+  const pan = clampedPan(scene, view, size);
+  const sameSize = view.size?.width === size.width && view.size.height === size.height;
+  if (sameSize && pan.left === view.left && pan.top === view.top) return view;
+  return { ...view, size: sameSize ? view.size : size, ...pan };
+}
+
+/** The box or edge under a cell of the canvas, or none. */
+export function focusUnder(scene: Scene, view: DiagramViewState, x: number, y: number): Focus {
+  if (x < 0 || y < 0) return null;
+  const { left, top } = drawnPan(scene, view);
+  const sx = x + left;
+  if (y < scene.stickyTop) {
+    const box = boxAt(scene, sx, y, true);
+    return box === null ? null : { box: box.id };
+  }
+  const sy = y + top;
+  const box = boxAt(scene, sx, sy);
+  if (box !== null) return { box: box.id };
+  const edge = edgeAt(scene, sx, sy);
+  return edge === null ? null : { edge: edge.id };
+}
+
+/** What the focused box or edge says about itself: its detail, else its text. */
+export function focusDetail(scene: Scene, view: DiagramViewState): string | null {
+  const focus = shownFocus(scene, view);
+  if (focus === null) return null;
+  if ("box" in focus) {
+    const box = boxOf(scene, focus.box);
+    return box?.detail ?? box?.lines.map((line) => line.text).join(" ") ?? null;
+  }
+  const edge = edgeOf(scene, focus.edge);
+  return edge?.detail ?? edge?.label?.text ?? null;
+}

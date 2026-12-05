@@ -1,9 +1,10 @@
 import type { AppState, Screen } from "../state/app-state.ts";
+import { drawnDiagram } from "../state/diagram-view.ts";
 import { isOverlay, type ScreenSet } from "./screens.tsx";
 
 /**
- * What a screen shows, by name: the page, milestone or plan it is on, else its title. Undefined for
- * a ticket's detail, whose own first line gives the number and title.
+ * What a screen shows, by name: the page, milestone or plan it is on, a diagram's title or kind,
+ * else its title. Undefined for a ticket's detail, whose own first line gives the number and title.
  */
 export function screenName(
   screen: Screen,
@@ -19,6 +20,11 @@ export function screenName(
   if (kind === "ticket-form")
     return screen.ticketId === undefined ? "New ticket" : `Edit #${screen.ticketId}`;
   if ((kind === "doc" || kind === "doc-editor") && page !== undefined) return page.name;
+  if (kind === "diagram" && page !== undefined) {
+    const body = project?.bodies.get(page.id)?.body ?? null;
+    const shown = drawnDiagram(body, screen.diagram ?? -1);
+    if (shown !== undefined) return shown.name;
+  }
   if (kind === "milestone" && milestone !== undefined) return milestone.name;
   if (kind === "plan" && plan !== undefined) return plan.name;
   if (kind === "plan" && screen.planId === undefined && milestone !== undefined) {

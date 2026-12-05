@@ -1,0 +1,426 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { act } from "react";
+import * as diagrams from "../../../src/core/diagram/diagram.ts";
+import type { Scene } from "../../../src/core/diagram/scene.ts";
+import { DARK } from "../../../src/core/themes/dark.ts";
+import { deletePage, writePageBody } from "../../../src/service/pages.ts";
+import { shownDiagram } from "../../../src/tui/diagrams/diagram-commands.ts";
+import { usePageData } from "../../../src/tui/docs/reader-data.ts";
+import type { AppStore, ProjectState } from "../../../src/tui/state/app-state.ts";
+import {
+  clampedPan,
+  type DiagramViewState,
+  focusedOn,
+} from "../../../src/tui/state/diagram-view.ts";
+import type { ReaderData } from "../../../src/tui/widgets/markdown/runs.ts";
+import { SAMPLES } from "../../fixtures/diagrams/samples.ts";
+import { footerOf } from "../commands/harness.tsx";
+import { docsProject, mountDocs, pageNamed } from "../docs/helpers.tsx";
+import { until } from "../frame.ts";
+import { type Mounted, mountPerTest, step } from "../render.ts";
+import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
+import { cellColours, columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+
+const mount = mountPerTest();
+afterEach(closeHandles);
+
+const fence = (source: string) => ["```mermaid", source, "```"].join("\n");
+
+const FLOW = [
+  "flowchart TD",
+  "  a[Alpha] --> b[Beta]",
+  "  a --> c[Gamma]",
+  "  b --> d[Delta]",
+].join("\n");
+
+/** A flowchart, a kind that is not drawn, and a titled sequence diagram. */
+const FLOWS = [
+  "# Flows",
+  fence(FLOW),
+  fence("classDiagram\n  A <|-- B"),
+  fence(["---", "title: Greeting", "---", "sequenceDiagram", "  Alice->>Bob: Hello"].join("\n")),
+].join("\n\n");
+
+const SIZE = { width: 80, height: 30 };
+
+async function diagramsProject(): Promise<LoadedApp> {
+  return docsProject({
+    pages: [
+      { name: "Flows", body: FLOWS },
+      { name: "Big", body: fence(SAMPLES.flowchart) },
+    ],
+    startOnDocs: true,
+  });
+}
+
+/** The app over the Docs page, with the page's diagram at `index` pushed and drawn. */
+async function openDiagram(loaded: LoadedApp, page = "Flows", index = 0) {
+  const mounted = await mountDocs(mount, loaded, SIZE);
+  const { app } = loaded;
+  const id = pageNamed(app, page).id;
+  // The page's body is read once it is on show.
+  await step(mounted.setup, () => app.actions.selectDoc({ kind: "page", id }));
+  await step(mounted.setup, () => app.actions.pushDiagram(id, index));
+  const frame = await step(mounted.setup);
+  return { ...mounted, id, frame, screens: () => screenKinds(loaded) };
+}
+
+function shown(app: AppStore) {
+  const found = shownDiagram(app);
+  if (found === undefined) throw new Error("no diagram screen is on top");
+  return found;
+}
+
+const focusOf = (app: AppStore) => shown(app).view.focus;
+
+/** The line under the diagram's name: what the focus says about itself. */
+function about(frame: string, name = "Flowchart"): string {
+  const all = lines(frame);
+  const at = all.findIndex((line, row) => row > 1 && line.trim() === name);
+  return (all[at + 1] ?? "").trim();
+}
+
+/** The colour of the cell at that column of the first row holding `text`. */
+function fgAt(setup: Mounted, text: string, column?: number): string {
+  const frame = setup.captureCharFrame();
+  const row = rowOf(frame, text);
+  const x = column ?? columnOf(lineWith(frame, text), text);
+  return cellColours(setup.captureSpans(), row)[x]?.fg ?? "";
+}
+
+/** The colour of the first `glyph` on the first line holding `text`, as the `▶` of the edge into Gamma. */
+function glyphColour(setup: Mounted, glyph: string, text: string): string {
+  return fgAt(setup, text, columnOf(lineWith(setup.captureCharFrame(), text), glyph));
+}
+
+/** Hands out the reader data a page's reader is given. */
+function PageData(props: {
+  app: AppStore;
+  project: ProjectState;
+  pageId: number;
+  got: (data: ReaderData) => void;
+}) {
+  props.got(usePageData(props.app, props.project, props.pageId));
+  return null;
+}
+
+describe("opening a diagram", () => {
+  test("a page's reader opens one by its index, named by its title, else its kind", async () => {
+    const loaded = await diagramsProject();
+    const { setup, id, screens } = await openDiagram(loaded);
+    const project = loaded.app.getState().project as ProjectState;
+    let data: ReaderData | undefined;
+    await mount(
+      <PageData app={loaded.app} project={project} pageId={id} got={(given) => (data = given)} />,
+    );
+    await step(setup, () => data?.openDiagram?.(2));
+    const frame = await step(setup);
+    expect(screens()).toEqual(["docs", "diagram", "diagram"]);
+    expect(lines(frame)[0]).toContain("Greeting");
+    expect(about(frame, "Greeting")).toBe("");
+    expect(frame).toContain("Hello");
+    expect(focusOf(loaded.app)).toBeNull();
+  });
+
+  test("a fence that is not drawn opens nothing, and the notice says so", async () => {
+    const loaded = await diagramsProject();
+    const { setup, id, screens } = await openDiagram(loaded);
+    const frame = await step(setup, () => loaded.app.actions.pushDiagram(id, 1));
+    expect(screens()).toEqual(["docs", "diagram"]);
+    expect(frame).toContain('the diagram is gone from page "Flows"');
+  });
+});
+
+test("enter on a diagram's caption in the Docs page's reader opens that diagram", async () => {
+  const loaded = await diagramsProject();
+  const { app } = loaded;
+  const docs = await mountDocs(mount, loaded, { width: 100, height: 50 });
+  const { setup, tab, enter, pressEscape, click } = docs;
+  await step(setup, () => app.actions.selectDoc({ kind: "page", id: pageNamed(app, "Flows").id }));
+  // Tab moves from the tree to the page's first stop: the flowchart's caption.
+  await tab();
+  const flowchart = await enter();
+  expect(screenKinds(loaded)).toEqual(["docs", "diagram"]);
+  expect(shown(app).index).toBe(0);
+  expect(lines(flowchart)[0]).toContain("Flowchart");
+  await pressEscape();
+  // The next stop is the sequence diagram's caption, past the class diagram drawn as code.
+  await tab();
+  await enter();
+  expect(shown(app).index).toBe(2);
+  await pressEscape();
+  expect(screenKinds(loaded)).toEqual(["docs"]);
+  // A click on a caption opens its diagram too.
+  const clicked = await click("Greeting");
+  expect(shown(app).index).toBe(2);
+  expect(lines(clicked)[0]).toContain("Greeting");
+});
+
+describe("the focus", () => {
+  test("the arrows focus boxes, and the focused box's edges are lit in their tokens", async () => {
+    const loaded = await diagramsProject();
+    const { setup, arrow, frame: start } = await openDiagram(loaded);
+    expect(lines(start)[0]).toContain("Flowchart");
+    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.mutedText);
+
+    const alpha = await arrow("right");
+    expect(focusOf(loaded.app)).toEqual({ box: "a" });
+    expect(about(alpha)).toContain("Alpha");
+    expect(alpha).toContain(" Alpha ┃");
+    expect(glyphColour(setup, "┃", " Alpha ┃")).toBe(DARK.colours.focus);
+    // Both edges out of Alpha in accent, the one out of Beta faded.
+    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.accent);
+    expect(fgAt(setup, "Delta")).toBe(DARK.colours.diagramFaded);
+
+    const gamma = await arrow("down");
+    expect(focusOf(loaded.app)).toEqual({ box: "c" });
+    expect(about(gamma)).toContain("Gamma");
+    // The edge into Gamma is in warning.
+    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.warning);
+    expect(glyphColour(setup, "┃", " Gamma ┃")).toBe(DARK.colours.focus);
+  });
+
+  test("a click focuses the box under it; a press and a release on two boxes do not", async () => {
+    const loaded = await diagramsProject();
+    const { setup, frame } = await openDiagram(loaded);
+    const at = (text: string) => ({
+      x: columnOf(lineWith(frame, text), text),
+      y: rowOf(frame, text),
+    });
+    const beta = at("Beta");
+    const delta = at("Delta");
+    await step(setup, () => setup.mockMouse.pressDown(beta.x, beta.y));
+    await step(setup, () => setup.mockMouse.release(delta.x, delta.y));
+    expect(focusOf(loaded.app)).toBeNull();
+    // A click on the empty right of the canvas focuses nothing.
+    await step(setup, () => setup.mockMouse.click(70, delta.y));
+    expect(focusOf(loaded.app)).toBeNull();
+    const clicked = await step(setup, () => setup.mockMouse.click(delta.x, delta.y));
+    expect(focusOf(loaded.app)).toEqual({ box: "d" });
+    expect(about(clicked)).toContain("Delta");
+  });
+
+  test("escape clears the focus, then closes the screen", async () => {
+    const loaded = await diagramsProject();
+    const { arrow, pressEscape, screens } = await openDiagram(loaded);
+    const focused = await arrow("right");
+    expect(footerOf(focused)).toContain("esc Clear focus");
+    const cleared = await pressEscape();
+    expect(screens()).toEqual(["docs", "diagram"]);
+    expect(focusOf(loaded.app)).toBeNull();
+    expect(cleared).toContain(" Alpha │");
+    expect(footerOf(cleared)).toContain("esc Back");
+    await pressEscape();
+    expect(screens()).toEqual(["docs"]);
+  });
+
+  test("a key reads the state as it runs, not as the last frame drew it", async () => {
+    const loaded = await diagramsProject();
+    const { app } = loaded;
+    const { setup, arrow } = await openDiagram(loaded);
+    await arrow("right");
+    expect(focusOf(app)).toEqual({ box: "a" });
+    // Focused on Delta and moved up from it before any frame shows Delta.
+    await step(setup, () => {
+      const now = shown(app);
+      app.actions.setDiagramView(now.screen.id, focusedOn(now.scene, now.view, { box: "d" }));
+      setup.mockInput.pressArrow("up");
+    });
+    expect(focusOf(app)).toEqual({ box: "b" });
+    // Two arrows before a frame: the second moves on from the first.
+    await step(setup, () => {
+      setup.mockInput.pressArrow("down");
+      setup.mockInput.pressArrow("down");
+    });
+    expect(focusOf(app)).toEqual({ box: "d" });
+  });
+});
+
+describe("the pan", () => {
+  /** The pan at the far end of the scene that way, for the canvas as last drawn. */
+  function farPan(scene: Scene, view: DiagramViewState, to: number) {
+    if (view.size === null) throw new Error("the canvas is not drawn");
+    return clampedPan(scene, { left: to, top: to }, view.size);
+  }
+
+  test("shift and the arrows pan, and stop at the scene's edges", async () => {
+    const loaded = await diagramsProject();
+    const { app } = loaded;
+    const { setup, frame: start } = await openDiagram(loaded, "Big");
+    expect(start).toContain("Customer clicks Pay");
+    expect(start).not.toContain("Order placed");
+    const { scene, view } = shown(app);
+    const end = farPan(scene, view, 10_000);
+    const origin = farPan(scene, view, -10_000);
+    expect(view).toMatchObject(origin);
+    const shift = (direction: "up" | "down" | "left" | "right", times: number) =>
+      step(setup, () => {
+        for (let i = 0; i < times; i++) setup.mockInput.pressArrow(direction, { shift: true });
+      });
+    const bottom = await shift("down", 30);
+    expect(shown(app).view).toMatchObject({ top: end.top, left: origin.left });
+    expect(bottom).toContain("Order placed");
+    expect(bottom).not.toContain("Customer clicks Pay");
+    await shift("right", 30);
+    expect(shown(app).view).toMatchObject(end);
+    await shift("up", 30);
+    await shift("left", 30);
+    expect(shown(app).view).toMatchObject(origin);
+    expect(await step(setup)).toContain("Customer clicks Pay");
+    // Panning focuses nothing.
+    expect(focusOf(app)).toBeNull();
+  });
+
+  test("the wheel pans by whole cells, summing a burst", async () => {
+    const loaded = await diagramsProject();
+    const { app } = loaded;
+    const { setup, frame } = await openDiagram(loaded, "Big");
+    const y = rowOf(frame, "Customer clicks Pay");
+    const top = shown(app).view.top;
+    await step(setup, async () => {
+      for (let i = 0; i < 4; i++) await setup.mockMouse.scroll(20, y, "down");
+    });
+    expect(shown(app).view.top).toBe(top + 3);
+    const left = shown(app).view.left;
+    await step(setup, () => setup.mockMouse.scroll(20, y, "down", { modifiers: { shift: true } }));
+    expect(shown(app).view.left).toBe(left + 2);
+  });
+
+  test("a focus out of sight is brought into it", async () => {
+    const loaded = await diagramsProject();
+    const { app } = loaded;
+    const { setup } = await openDiagram(loaded, "Big");
+    const { scene } = shown(app);
+    const done = scene.boxes.find((box) => box.lines.some((line) => line.text === "Order placed"));
+    if (done === undefined) throw new Error("no box for Order placed");
+    const frame = await step(setup, () => {
+      const now = shown(app);
+      app.actions.setDiagramView(now.screen.id, focusedOn(now.scene, now.view, { box: done.id }));
+    });
+    expect(frame).toContain("┃ Order placed ┃");
+  });
+});
+
+describe("the page's diagrams", () => {
+  test("] and [ move between them, past a fence that is not drawn", async () => {
+    const loaded = await diagramsProject();
+    const { app } = loaded;
+    const { press, arrow, frame } = await openDiagram(loaded);
+    expect(footerOf(frame)).toContain("][ Diagram");
+    await arrow("right");
+    const greeting = await press("]");
+    expect(shown(app).index).toBe(2);
+    expect(lines(greeting)[0]).toContain("Greeting");
+    expect(greeting).toContain("Hello");
+    // Another diagram starts with nothing focused.
+    expect(focusOf(app)).toBeNull();
+    // Past the last there is none: the key does nothing.
+    await press("]");
+    expect(shown(app).index).toBe(2);
+    const flow = await press("[");
+    expect(shown(app).index).toBe(0);
+    expect(lines(flow)[0]).toContain("Flowchart");
+    await press("[");
+    expect(shown(app).index).toBe(0);
+  });
+
+  test("s shows the fence's source over the diagram, and s or escape hides it", async () => {
+    const loaded = await diagramsProject();
+    const { press, pressEscape, screens, setup } = await openDiagram(loaded);
+    await press("s");
+    // The overlay's reader fits its rows a frame after it is laid out.
+    const source = await until(setup, () => setup.captureCharFrame().includes("· source"));
+    expect(screens()).toEqual(["docs", "diagram", "diagram-source"]);
+    expect(source).toContain("Flowchart · source");
+    expect(source).toContain("a[Alpha] --> b[Beta]");
+    expect(source).toContain("b --> d[Delta]");
+    await press("s");
+    expect(screens()).toEqual(["docs", "diagram"]);
+    await press("s");
+    await pressEscape();
+    expect(screens()).toEqual(["docs", "diagram"]);
+  });
+});
+
+describe("refresh", () => {
+  test("draws the diagram as the page holds it now, keeping the focus", async () => {
+    const loaded = await diagramsProject();
+    const { arrow, refresh, id } = await openDiagram(loaded);
+    await arrow("right");
+    await writePageBody(loaded.handle, id, FLOWS.replace("a[Alpha]", "a[Apex]"));
+    const frame = await refresh();
+    expect(frame).toContain("Apex");
+    expect(frame).not.toContain("Alpha");
+    expect(focusOf(loaded.app)).toEqual({ box: "a" });
+  });
+
+  test("closes the screen when the page is deleted elsewhere, saying so", async () => {
+    const loaded = await diagramsProject();
+    const { refresh, screens, id, press } = await openDiagram(loaded);
+    await press("s");
+    await deletePage(loaded.handle, id);
+    await refresh();
+    expect(screens()).toEqual(["docs"]);
+    expect(loaded.app.getState().notice).toBe('page "Flows" was deleted');
+  });
+
+  test("closes the screen when the page no longer holds the diagram, saying so", async () => {
+    const loaded = await diagramsProject();
+    const { refresh, screens, id, press } = await openDiagram(loaded, "Flows", 2);
+    await press("s");
+    // The sequence diagram is gone; the first two fences stay.
+    await writePageBody(loaded.handle, id, FLOWS.slice(0, FLOWS.lastIndexOf("```mermaid")));
+    await refresh();
+    expect(screens()).toEqual(["docs"]);
+    expect(loaded.app.getState().notice).toBe('the diagram is gone from page "Flows"');
+  });
+});
+
+test("the state reads a page's body for a diagram opened while the page is not on show", async () => {
+  const loaded = await diagramsProject();
+  const { setup } = await mountDocs(mount, loaded, SIZE);
+  const { app } = loaded;
+  const flows = pageNamed(app, "Flows").id;
+  await step(setup, () => app.actions.selectDoc({ kind: "page", id: flows }));
+  const big = pageNamed(app, "Big").id;
+  expect(app.getState().project?.bodies.has(big)).toBe(false);
+  await act(async () => {
+    app.actions.pushDiagram(big, 0);
+  });
+  await step(setup);
+  const frame = await step(setup);
+  expect(frame).toContain("Customer clicks Pay");
+  expect(lines(frame)[0]).toContain("Checkout");
+});
+
+test("a page with many fences not drawn after the shown diagram parses it once, however it moves", async () => {
+  const notDrawn = Array.from({ length: 20 }, (_, i) => fence(`classDiagram\n  A${i} <|-- B${i}`));
+  const loaded = await docsProject({
+    pages: [{ name: "Many", body: [fence(FLOW), ...notDrawn].join("\n\n") }],
+    startOnDocs: true,
+  });
+  const { setup, arrow } = await openDiagram(loaded, "Many");
+  const parses = spyOn(diagrams, "diagramOf");
+  try {
+    for (const direction of ["right", "down", "up", "left"] as const) await arrow(direction);
+    await step(setup, () => setup.mockInput.pressArrow("down", { shift: true }));
+    await step(setup);
+    expect(focusOf(loaded.app)).not.toBeNull();
+    expect(parses).toHaveBeenCalledTimes(0);
+  } finally {
+    parses.mockRestore();
+  }
+});
+
+test("a diagram opened on a page deleted elsewhere, its body not read, closes saying so", async () => {
+  const loaded = await diagramsProject();
+  const { setup } = await mountDocs(mount, loaded, SIZE);
+  const { app } = loaded;
+  await step(setup, () => app.actions.selectDoc({ kind: "page", id: pageNamed(app, "Flows").id }));
+  const big = pageNamed(app, "Big").id;
+  await deletePage(loaded.handle, big);
+  await step(setup, () => app.actions.pushDiagram(big, 0));
+  await until(setup, () => screenKinds(loaded).at(-1) !== "diagram");
+  expect(screenKinds(loaded)).toEqual(["docs"]);
+  expect(app.getState().notice).toBe('page "Big" was deleted');
+});

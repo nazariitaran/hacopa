@@ -79,6 +79,8 @@ const SCREENS: ScreenSet = {
   plan: APP_SCREENS.plan,
   "plan-form": APP_SCREENS["plan-form"],
   description: APP_SCREENS.description,
+  diagram: APP_SCREENS.diagram,
+  "diagram-source": APP_SCREENS["diagram-source"],
   start: APP_SCREENS.start,
   dialog: APP_SCREENS.dialog,
   palette: APP_SCREENS.palette,

@@ -455,6 +455,34 @@ the keys; this file holds the mechanics behind them.
   the plans again and writes nothing. It refuses, with a notice, the last ticket a plan includes
   when it includes no milestone: the plan would include nothing, and so hold every ticket.
 
+## The diagram view
+
+- `pushDiagram(pageId, index)` opens a page's diagram from anywhere, and `openDiagram(index)` of
+  `usePageData()` opens one of the reader's page. A diagram is named by its index among the page's
+  mermaid fences ("The fence index"), so the screen holds the page and the index, never the source.
+- The screen reads its page's body from the state: its `pageId` puts the page on show, so the body
+  is read as it opens when the state lacks it, and on every refresh; a read that finds the page
+  gone reads the folders and pages again, so the screen closes. Every change that puts the
+  project into the state closes a `diagram` screen and its `diagram-source` overlay when the page is
+  gone, with `page "Name" was deleted`, or when the fence at its index is no drawn diagram in the
+  body held, with `the diagram is gone from page "Name"`; `pushDiagram()` then pushes nothing.
+- What it shows (the focus, the pan, the wheel's part of a cell and the canvas's size) is the
+  screen's `diagramView`, changed only by `setDiagramView()` and started afresh by `showDiagram()`.
+  A command computes the next one with the pure moves of `src/tui/state/diagram-view.ts` from the
+  state as it runs. The focus is a box's or an edge's id, and one the scene does not hold counts as
+  none, so a write that keeps the id keeps the focus.
+- A page's fences are kept by the body's text, not by object: a refresh reads a new string for a
+  page that did not change. Each fence's diagram is kept with the fence, so a step that looks
+  through many fences never drops the one on show, and by its source for a page read again.
+  Highlights and bounds are kept per scene. So a move, a pan or the check of `[` and `]` parses, lays out and routes nothing;
+  a painter that calls `diagramOf()` itself loses this. The edge grid is the window's, made by
+  `diagramPicture()` on each paint.
+- The pan is kept inside `sceneBounds()` at the size last drawn, which reaches `diagramView` from
+  the painter; each paint also clamps the stored pan, as the plan view's does. `top` pans the rows
+  under a sequence diagram's participants, so a focused participant comes into sight sideways only.
+- A sequence diagram (`navigation: "messages"`) walks its messages with `up` and `down` and its
+  participants with `left` and `right`. From a focused edge, an arrow goes to its end that way.
+
 ## The reader
 
 - `src/tui/widgets/markdown/` draws a page; OpenTUI's `<markdown>` is never used, which the

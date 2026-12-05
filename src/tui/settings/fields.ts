@@ -185,7 +185,7 @@ export interface BindingRow {
 export const BINDING_AREAS: readonly (readonly [string, readonly string[]])[] = [
   ["App", ["app", "screen", "page", "help", "start", "selection"]],
   ["Tickets", ["tickets", "board", "backlog", "ticket", "ticket-table", "ticket-filter"]],
-  ["Docs", ["docs", "doc", "reader", "page-thread"]],
+  ["Docs", ["docs", "doc", "reader", "page-thread", "diagram"]],
   ["Inbox", ["inbox"]],
   ["Milestones", ["milestones", "milestone"]],
   ["Plans", ["plans", "plan"]],

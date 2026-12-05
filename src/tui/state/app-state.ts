@@ -112,6 +112,7 @@ import {
   updateTicket,
 } from "../../service/tickets.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import { type DiagramViewState, diagramViewStart, drawnDiagram } from "./diagram-view.ts";
 import {
   DOCS_PAGE_START,
   type DocsData,
@@ -174,16 +175,26 @@ export type ScreenKind =
   | "plan"
   | "plan-form"
   | "description"
+  | "diagram"
+  | "diagram-source"
   | "syntax";
 
 /**
  * The kinds that need nothing but their kind; a ticket's detail comes from `pushTicket()`, a page's
  * view from `pushDoc()`, its editor from `pushDocEditor()`, a milestone's screen from
- * `pushMilestone()`, a plan's from `pushPlan()` and a description from `pushDescription()`.
+ * `pushMilestone()`, a plan's from `pushPlan()`, a description from `pushDescription()`, a
+ * diagram's from `pushDiagram()` and its source from `pushDiagramSource()`.
  */
 export type PlainScreenKind = Exclude<
   ScreenKind,
-  "ticket" | "doc" | "doc-editor" | "milestone" | "plan" | "description"
+  | "ticket"
+  | "doc"
+  | "doc-editor"
+  | "milestone"
+  | "plan"
+  | "description"
+  | "diagram"
+  | "diagram-source"
 >;
 
 /** Whose description a `description` screen shows: a stored plan's, or a milestone's. */
@@ -194,7 +205,10 @@ export interface Screen {
   readonly kind: ScreenKind;
   /** The ticket a `ticket` screen, a ticket's detail, shows, or a `ticket-form` screen edits. */
   readonly ticketId?: number;
-  /** The page a `doc` screen shows, or a `doc-editor` screen edits. */
+  /**
+   * The page a `doc` screen shows, a `doc-editor` screen edits, or whose diagram a `diagram` or
+   * `diagram-source` screen shows.
+   */
   readonly pageId?: number;
   /** Optional initial thread to activate and reveal when a `doc` screen opens. */
   readonly threadId?: number;
@@ -210,6 +224,13 @@ export interface Screen {
   readonly planId?: number;
   /** What a `plan` screen shows of its plan. */
   readonly planView?: PlanViewState;
+  /**
+   * The index among the page's mermaid fences of the diagram a `diagram` screen shows, or whose
+   * source a `diagram-source` screen shows.
+   */
+  readonly diagram?: number;
+  /** What a `diagram` screen shows of its diagram. */
+  readonly diagramView?: DiagramViewState;
 }
 
 /** A page's body as the service last read it. */
@@ -580,6 +601,17 @@ export interface AppActions {
   /** Sets what the plan screen of `screenId` shows. */
   setPlanView(screenId: number, view: PlanViewState): void;
   /**
+   * Pushes the diagram of the page's mermaid fence at `index`, nothing focused. When the state holds
+   * the page's body and that fence is no drawn diagram, it pushes nothing and the notice says so.
+   */
+  pushDiagram(pageId: number, index: number): Screen | undefined;
+  /** Shows the page's diagram at `index` on the diagram screen of `screenId`, nothing focused. */
+  showDiagram(screenId: number, index: number): void;
+  /** Sets what the diagram screen of `screenId` shows. */
+  setDiagramView(screenId: number, view: DiagramViewState): void;
+  /** Pushes the overlay that shows the source of the page's diagram at `index`. */
+  pushDiagramSource(pageId: number, index: number): Screen;
+  /**
    * Takes the ticket out of the plan in one write against the etag of `plan`, the record the view
    * loaded. When the plan changed elsewhere or the ticket was deleted elsewhere, the tickets, the
    * milestones and the plans are read again and the notice says so. The last ticket a plan
@@ -710,6 +742,12 @@ function brokenLinksNotice(count: number): string {
     : `page renamed; ${count} links point nowhere`;
 }
 
+function goneDiagramsNotice(names: readonly string[]): string {
+  return names.length === 1
+    ? `the diagram is gone from page "${names[0]}"`
+    : `diagrams are gone from ${names.length} pages`;
+}
+
 function deletedMilestonesNotice(names: readonly string[]): string {
   return names.length === 1
     ? `milestone "${names[0]}" was deleted`
@@ -738,8 +776,9 @@ function folderDeletionNotice(deletion: FolderDeletion): string {
 
 /**
  * Closes the details of tickets, the views of pages and the screens of milestones and plans the
- * project no longer holds, wherever they stand on the stack, and says which were deleted, unless the
- * same change brought a notice of its own. Another project closes every one of them, with no notice.
+ * project no longer holds, and the diagrams whose fence is no drawn diagram in the body the state
+ * holds, wherever they stand on the stack, and says which went, unless the same change brought a
+ * notice of its own. Another project closes every one of them, with no notice.
  */
 function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState> {
   const detail = (screen: Screen) =>
@@ -747,7 +786,8 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
     screen.kind === "doc" ||
     screen.kind === "milestone" ||
     screen.kind === "plan" ||
-    screen.kind === "description";
+    screen.kind === "description" ||
+    isDiagram(screen);
   if (!next.screens.some(detail)) return {};
   const tickets = new Set(next.project?.tickets.map((ticket) => ticket.id));
   const pages = new Set(next.project?.pages.map((page) => page.id));
@@ -758,8 +798,13 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
     screen.kind === "ticket" &&
     (!sameProject || screen.ticketId === undefined || !tickets.has(screen.ticketId));
   const gonePage = (screen: Screen) =>
-    screen.kind === "doc" &&
+    (screen.kind === "doc" || isDiagram(screen)) &&
     (!sameProject || screen.pageId === undefined || !pages.has(screen.pageId));
+  const goneDiagram = (screen: Screen) => {
+    if (!isDiagram(screen) || screen.pageId === undefined) return false;
+    const held = next.project?.bodies.get(screen.pageId);
+    return held !== undefined && drawnDiagram(held.body, screen.diagram ?? -1) === undefined;
+  };
   const ofMilestone = (screen: Screen) =>
     (screen.kind === "plan" || screen.kind === "description") &&
     screen.planId === undefined &&
@@ -772,15 +817,22 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const gonePlan = (screen: Screen) =>
     ofPlan(screen) && (!sameProject || screen.planId === undefined || !plans.has(screen.planId));
   const gone = next.screens.filter(
-    (screen) => goneTicket(screen) || gonePage(screen) || goneMilestone(screen) || gonePlan(screen),
+    (screen) =>
+      goneTicket(screen) ||
+      gonePage(screen) ||
+      goneDiagram(screen) ||
+      goneMilestone(screen) ||
+      gonePlan(screen),
   );
   if (gone.length === 0) return {};
   const screens = next.screens.filter((screen) => !gone.includes(screen));
   const ids = [...new Set(gone.flatMap((screen) => screen.ticketId ?? []))].sort((a, b) => a - b);
-  const pageIds = new Set(gone.flatMap((screen) => screen.pageId ?? []));
-  const names = (before.project?.pages ?? [])
-    .filter((page) => pageIds.has(page.id))
-    .map((page) => page.name);
+  const namesOf = (ids: ReadonlySet<number>) =>
+    (before.project?.pages ?? []).filter((page) => ids.has(page.id)).map((page) => page.name);
+  const names = namesOf(new Set(gone.flatMap((s) => (gonePage(s) ? (s.pageId ?? []) : []))));
+  const diagramNames = namesOf(
+    new Set(gone.flatMap((s) => (gonePage(s) ? [] : isDiagram(s) ? (s.pageId ?? []) : []))),
+  );
   const milestoneIds = new Set(gone.flatMap((screen) => screen.milestoneId ?? []));
   const milestoneNames = (before.project?.milestones ?? [])
     .filter((milestone) => milestoneIds.has(milestone.id))
@@ -792,6 +844,7 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   const notices = [
     ...(ids.length === 0 ? [] : [deletedNotice(ids)]),
     ...(names.length === 0 ? [] : [deletedPagesNotice(names)]),
+    ...(diagramNames.length === 0 ? [] : [goneDiagramsNotice(diagramNames)]),
     ...(milestoneNames.length === 0 ? [] : [deletedMilestonesNotice(milestoneNames)]),
     ...(planNames.length === 0 ? [] : [deletedPlansNotice(planNames)]),
   ];
@@ -799,6 +852,8 @@ function withoutGoneDetails(before: AppState, next: AppState): Partial<AppState>
   if (!sameProject || notices.length === 0 || newNotice) return { screens };
   return { screens, notice: notices.join("; "), noticeKind: "info" };
 }
+
+const isDiagram = (screen: Screen) => screen.kind === "diagram" || screen.kind === "diagram-source";
 
 /** A milestone gone from the store, named as the state held it. */
 function milestoneDeleted(id: number, held: { readonly name: string } | undefined): HacopaError {
@@ -1259,9 +1314,28 @@ export function createAppStore(options: {
         mergePageThreads(threads);
         set({ project: { ...current, bodies, pageThreads } });
       } catch (error) {
+        const gone = error instanceof HacopaError && error.code === "not-found";
+        try {
+          if (gone && (await readPagesAway(project.handle, id))) return;
+        } catch (readError) {
+          fail(readError, project.handle);
+          return;
+        }
         fail(error, project.handle);
       }
     });
+  }
+
+  /**
+   * Reads the folders and pages again after the page was found gone, so the screens that show it
+   * close with the deleted-page notice. False when the read finds the page still there.
+   */
+  async function readPagesAway(handle: ProjectHandle, id: number): Promise<boolean> {
+    const [folders, pages] = await Promise.all([listFolders(handle), listPages(handle)]);
+    const current = state.project;
+    if (current?.handle !== handle || pageOf({ folders, pages }, id) !== undefined) return false;
+    set(withProject({ ...current, folders, pages }));
+    return true;
   }
 
   interface DocsOutcome {
@@ -2944,6 +3018,53 @@ export function createAppStore(options: {
       const screens = [...state.screens];
       screens[at] = { ...shown, planView: view };
       set({ screens });
+    },
+    pushDiagram(pageId, index) {
+      const project = state.project;
+      const page = project === null ? undefined : pageOf(project, pageId);
+      if (project === null || page === undefined) {
+        set({ notice: "the page was deleted", noticeKind: "error" });
+        return undefined;
+      }
+      const held = project.bodies.get(pageId);
+      if (held !== undefined && drawnDiagram(held.body, index) === undefined) {
+        set({ notice: goneDiagramsNotice([page.name]), noticeKind: "error" });
+        return undefined;
+      }
+      const top: Screen = {
+        ...screen("diagram"),
+        pageId,
+        diagram: index,
+        diagramView: diagramViewStart(),
+      };
+      set({ screens: [...state.screens, top] });
+      if (held === undefined) void showBody(pageId);
+      return top;
+    },
+    showDiagram(screenId, index) {
+      const at = state.screens.findIndex((each) => each.id === screenId);
+      const shown = state.screens[at];
+      if (shown?.kind !== "diagram" || shown.diagram === index) return;
+      const screens = [...state.screens];
+      screens[at] = {
+        ...shown,
+        diagram: index,
+        diagramView: diagramViewStart(shown.diagramView?.size ?? null),
+      };
+      set({ screens });
+    },
+    setDiagramView(screenId, view) {
+      const at = state.screens.findIndex((each) => each.id === screenId);
+      const shown = state.screens[at];
+      if (shown?.kind !== "diagram" || shown.diagramView === view) return;
+      const screens = [...state.screens];
+      screens[at] = { ...shown, diagramView: view };
+      set({ screens });
+    },
+    pushDiagramSource(pageId, index) {
+      const top: Screen = { ...screen("diagram-source"), pageId, diagram: index };
+      set({ screens: [...state.screens, top] });
+      return top;
     },
     removeFromPlan(plan, ticketId) {
       return queued(async () => {

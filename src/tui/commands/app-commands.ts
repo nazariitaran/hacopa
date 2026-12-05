@@ -1,4 +1,5 @@
 import type { CliRenderer, KeyEvent } from "@opentui/core";
+import { DIAGRAM_COMMANDS } from "../diagrams/diagram-commands.ts";
 import { DOCS_COMMANDS } from "../docs/commands.ts";
 import { DOC_EDITOR_COMMANDS } from "../docs/editor-commands.ts";
 import { PAGE_THREAD_COMMANDS } from "../docs/thread-commands.ts";
@@ -277,4 +278,5 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
   ...MILESTONE_COMMANDS,
   ...PLAN_COMMANDS,
   ...PLAN_VIEW_COMMANDS,
+  ...DIAGRAM_COMMANDS,
 ];
