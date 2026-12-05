@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { PageThreadAnchor } from "../../../../src/core/comment.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { Reader } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import { footerOf, mountApp } from "../../commands/harness.tsx";
@@ -27,27 +26,17 @@ const backgroundAt = (setup: Parameters<typeof coloursOf>[0], text: string) =>
   coloursOf(setup, text)[0]?.bg;
 
 describe("space on a diagram's caption", () => {
-  test("shows the source as code and back, the caption keeping focus", async () => {
-    const { setup, press } = await mountReader(mount, { body: BODY }, SIZE);
-    const diagram = setup.captureCharFrame();
-    expect(diagram).toContain("│ Alpha │");
-    expect(diagram).not.toContain("a[Alpha]");
+  test("does not toggle to source", async () => {
+    const { setup, press } = await mountReader(
+      mount,
+      { body: BODY, data: { openDiagram: () => {} } },
+      SIZE,
+    );
     await press("TAB");
+    const focused = setup.captureCharFrame();
     expect(backgroundAt(setup, "Flowchart")).toBe(selection);
-
-    const source = await press(" ");
-    expect(source).toContain("a[Alpha] --> b[Beta]");
-    expect(source).not.toContain("│ Alpha │");
-    lineWith(source, "Flowchart");
-    expect(backgroundAt(setup, "Flowchart")).toBe(selection);
-
-    expect(await press(" ")).toBe(diagram);
-  });
-
-  test("works in a read-only reader", async () => {
-    const { press } = await mountReader(mount, { body: BODY, readOnly: true }, SIZE);
-    await press("TAB");
-    expect(await press(" ")).toContain("a[Alpha] --> b[Beta]");
+    expect(await press(" ")).toBe(focused);
+    expect(setup.captureCharFrame()).not.toContain("a[Alpha]");
   });
 });
 
@@ -70,22 +59,6 @@ describe("a fence whose language names an object's member", () => {
 });
 
 describe("the source of a diagram", () => {
-  test("can be selected and commented on, as any code", async () => {
-    const commented: (readonly PageThreadAnchor[])[] = [];
-    const { setup, press } = await mountReader(
-      mount,
-      { body: BODY, onComment: (anchors) => commented.push(anchors) },
-      SIZE,
-    );
-    await press("TAB");
-    await press(" ");
-    const alpha = cellOf(setup, "Alpha");
-    await step(setup, () => setup.mockMouse.drag(alpha.x, alpha.y, alpha.x + 4, alpha.y));
-    expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Alpha");
-    await press("c");
-    expect(commented).toEqual([[expect.objectContaining({ quote: "Alpha", segmentKey: "0:1:1" })]]);
-  });
-
   test("shows, its quote highlighted, when a thread anchored in it is revealed", async () => {
     const store = threadStore({ threads: [threadOn(5, BODY, "Alpha")], revealThreadId: null });
     const setup = await mount(inKit(<ThreadedReader body={BODY} store={store} />), {
@@ -137,17 +110,22 @@ describe("opening a diagram full screen", () => {
     for (const caption of ["Flowchart", "State diagram"]) {
       const frame = setup.captureCharFrame();
       const line = lineWith(frame, caption);
+      expect(line).toContain(`${caption} ↗`);
       await step(setup, () =>
         setup.mockMouse.click(columnOf(line, caption), rowOf(frame, caption)),
       );
     }
-    expect(opened).toEqual([0, 1, 0, 1]);
+    // Clicking the expand icon itself opens the diagram too.
+    const icon = cellOf(setup, "↗");
+    await step(setup, () => setup.mockMouse.click(icon.x, icon.y));
+    expect(opened).toEqual([0, 1, 0, 1, 0]);
   });
 
-  test("without openDiagram, enter and a click do nothing", async () => {
+  test("without openDiagram, no expand icon shows and enter and a click do nothing", async () => {
     const { setup, press } = await mountReader(mount, { body: TWO }, TALL);
     await press("TAB");
     const before = setup.captureCharFrame();
+    expect(before).not.toContain("↗");
     expect(await press("RETURN")).toBe(before);
     const at = cellOf(setup, "Flowchart");
     await step(setup, () => setup.mockMouse.click(at.x, at.y));
@@ -169,10 +147,10 @@ describe("the footer on a diagram's caption", () => {
     return footerOf(await step(setup, () => setup.mockInput.pressTab()));
   }
 
-  test("offers enter to open the diagram and space to toggle, given openDiagram", async () => {
+  test("offers enter to open the diagram and no space toggle, given openDiagram", async () => {
     const footer = await footerFor({ openDiagram: () => {} });
     expect(footer).toContain("enter Open");
-    expect(footer).toContain("space Toggle");
+    expect(footer).not.toContain("space");
   });
 
   test("changes as focus moves between an expander's stop and a caption", async () => {
@@ -195,15 +173,15 @@ describe("the footer on a diagram's caption", () => {
     expect(onDetails).not.toContain("space");
     const onCaption = footerOf(await tab());
     expect(onCaption).toContain("enter Open");
-    expect(onCaption).toContain("space Toggle");
+    expect(onCaption).not.toContain("space");
     const back = footerOf(await tab(true));
     expect(back).toContain("enter Toggle");
     expect(back).not.toContain("space");
   });
 
-  test("offers only space without it", async () => {
+  test("offers neither enter nor space without openDiagram", async () => {
     const footer = await footerFor({});
-    expect(footer).toContain("space Toggle");
+    expect(footer).not.toContain("space");
     expect(footer).not.toContain("enter");
   });
 });

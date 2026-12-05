@@ -267,7 +267,6 @@ export function Reader(props: ReaderProps) {
       canWalk: (step) => model.canWalk(step),
       act: (action) => model.act(action),
       canAct: (action) => model.canAct(action),
-      sameAction: (one, other) => model.sameAction(one, other),
       canSelect: () => model.canSelect(),
       enterSelect: () => {
         const entered = model.enterSelect();

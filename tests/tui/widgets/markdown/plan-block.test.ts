@@ -95,12 +95,17 @@ function pictureAt(density: Density, width: number) {
 const widthAt = (density: Density) => geometryOf(planGraphOf(TICKETS, LAUNCH), density).width;
 
 describe("the plan block", () => {
-  test("draws the plan's name, then its picture at the reader's width, untraced", () => {
+  test("draws the plan's name with an expand icon, then its picture at the reader's width, untraced", () => {
     const width = widthAt("normal") + 6;
     const layout = laid("::plan name=launch", width);
     const { lines } = pictureAt("normal", width);
     expect(layout.lines).toEqual([
-      { runs: [{ text: "Launch", style: { fg: "accent", bold: true } }] },
+      {
+        runs: [
+          { text: "Launch", style: { fg: "accent", bold: true } },
+          { text: ` ${ICONS.unicode.expand}`, style: { fg: "accent" } },
+        ],
+      },
       ...lines,
     ]);
     for (const title of ["Root", "Upper", "Lower", "Next"]) {
@@ -125,50 +130,62 @@ describe("the plan block", () => {
     );
   });
 
-  test("a plan wider than the reader is cut at the right edge, with a last line saying so", () => {
+  test("a plan wider than the reader is cut at the right edge with an overflow cue and no cut line", () => {
     const width = widthAt("mini") - 4;
     const layout = laid("::plan name=Launch", width);
-    const { geometry, lines } = pictureAt("mini", width);
-    expect(layout.lines.slice(1, -1)).toEqual(lines);
+    const { lines } = pictureAt("mini", width);
+    expect(layout.lines.slice(1)).toEqual(lines);
     for (const line of layout.lines) expect(lineText(line).length).toBeLessThanOrEqual(width);
-    const said = `cut at right: ${geometry.width} columns wide`;
-    expect(texts(layout).at(-1)).toBe(`${said.slice(0, width - 1)}…`);
+    expect(texts(layout).join("\n")).not.toContain("cut at right");
+    expect(texts(layout).join("\n")).toContain(ICONS.unicode.moreRight);
 
     const chain = planGraphOf(TICKETS, CHAIN);
     const chainWidth = geometryOf(chain, "mini").width;
     expect(chainWidth).toBeGreaterThan(80);
-    // Fits cleanly in a 48-column reader without being cut itself.
-    expect(texts(laid("::plan name=Chain", 48)).at(-1)).toBe(
-      `cut at right: ${chainWidth} columns wide`,
-    );
+    const narrowChain = laid("::plan name=Chain", 48);
+    expect(texts(narrowChain).join("\n")).not.toContain("cut at right");
+    expect(texts(narrowChain).join("\n")).toContain(ICONS.unicode.moreRight);
   });
 
-  test("a narrow reader cuts the name and the last line too, and still draws the plan", () => {
+  test("a narrow reader cuts the name while keeping the expand icon, and still draws the plan", () => {
     const layout = laid("::plan name=Launch", 4);
-    expect(texts(layout)[0]).toBe("Lau…");
-    expect(layout.lines.slice(1, -1)).toEqual(pictureAt("mini", 4).lines);
-    expect(texts(layout).at(-1)).toBe("cut…");
+    expect(texts(layout)[0]).toBe(`L… ${ICONS.unicode.expand}`);
+    expect(layout.lines.slice(1)).toEqual(pictureAt("mini", 4).lines);
     expect(layout.stops).toHaveLength(1);
+    expect(texts(laid("::plan name=Launch", 2))[0]).toBe("L…");
+    const nerd = layoutPage(parsePage("::plan name=Launch"), {
+      width: 60,
+      icons: ICONS["nerd-font"],
+      data: dataFor(),
+    });
+    expect(texts(nerd)[0]).toBe(`Launch ${ICONS["nerd-font"].expand}`);
   });
 
   test("is one stop on the name's line, whose enter and click open the plan by its name", () => {
     const opened: string[] = [];
     const layout = laid("Intro\n\n::plan name=LAUNCH", 120, dataFor(opened));
     expect(layout.stops).toEqual([
-      expect.objectContaining({ line: 2, height: 1, from: 0, to: "Launch".length }),
+      expect.objectContaining({
+        line: 2,
+        height: 1,
+        from: 0,
+        to: `Launch ${ICONS.unicode.expand}`.length,
+      }),
     ]);
     const stop = layout.stops[0];
     stop?.actions.act?.();
     stop?.actions.click?.({ line: 0, column: 2 });
     expect(opened).toEqual(["LAUNCH", "LAUNCH"]);
-    // A reader that opens no plan draws it with no stop.
+    // A reader that opens no plan draws it with no expand icon and no stop.
     const { openPlan: _, ...noOpener } = dataFor();
-    expect(laid("::plan name=Launch", 120, noOpener).stops).toEqual([]);
+    const plain = laid("::plan name=Launch", 120, noOpener);
+    expect(texts(plain)[0]).toBe("Launch");
+    expect(plain.stops).toEqual([]);
   });
 
   test("a plan that holds no tickets says so, and is still a stop", () => {
     const layout = laid("::plan name=Empty", 60);
-    expect(texts(layout)).toEqual(["Empty", "The plan holds no tickets"]);
+    expect(texts(layout)).toEqual([`Empty ${ICONS.unicode.expand}`, "The plan holds no tickets"]);
     expect(layout.stops).toHaveLength(1);
   });
 
@@ -202,6 +219,8 @@ describe("the plan block", () => {
     expect(texts(laid("::plan name=Launch", 60, dataFor([], [renamed])))).toEqual([
       '▲ plan "Launch" does not exist',
     ]);
-    expect(texts(laid("::plan name=ship", 120, dataFor([], [renamed])))[0]).toBe("Ship");
+    expect(texts(laid("::plan name=ship", 120, dataFor([], [renamed])))[0]).toBe(
+      `Ship ${ICONS.unicode.expand}`,
+    );
   });
 });

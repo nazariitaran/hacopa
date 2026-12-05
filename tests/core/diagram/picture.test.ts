@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { diagramOf } from "../../../src/core/diagram/diagram.ts";
-import { diagramPicture, edgeGrid } from "../../../src/core/diagram/picture.ts";
+import { diagramCues, diagramPicture, edgeGrid } from "../../../src/core/diagram/picture.ts";
 import {
   EdgeLight,
   type Focus,
@@ -9,8 +9,10 @@ import {
   type Scene,
   type SceneBox,
   type SceneEdge,
+  sceneBounds,
 } from "../../../src/core/diagram/scene.ts";
 import type { Detail } from "../../../src/core/diagram/source.ts";
+import { ICONS } from "../../../src/core/icons.ts";
 import {
   CELL_BOLD,
   type CellPicture,
@@ -575,5 +577,237 @@ describe("built scenes", () => {
     );
     expect(rows(s)[3]).toBe("  ╭───●───╮");
     expect(rows(s, { box: "p" })[3]).toBe("  ┏━━━●━━━┓");
+  });
+});
+
+describe("overflow cues", () => {
+  const icons = ICONS.unicode;
+
+  test("appear only on the sides where the scene continues, in accent bold, using the icon set", () => {
+    const scene = sample("flowchart");
+    const b = sceneBounds(scene);
+    const width = 40;
+    const height = 16;
+
+    // Whole scene fits: no cues.
+    const whole = diagramPicture({
+      scene,
+      left: b.x,
+      top: b.y,
+      width: b.w,
+      height: b.h,
+      bounds: b,
+      icons,
+    });
+    for (const cue of [icons.moreLeft, icons.moreRight, icons.moreUp, icons.moreDown]) {
+      expect(pictureText(whole)).not.toContain(cue);
+    }
+
+    // Top-left corner: only right and bottom cues.
+    const origin = diagramPicture({ scene, left: b.x, top: b.y, width, height, bounds: b, icons });
+    expect(pictureText(origin)).not.toContain(icons.moreLeft);
+    expect(pictureText(origin)).not.toContain(icons.moreUp);
+    expect(pictureText(origin)).toContain(icons.moreRight);
+    expect(pictureText(origin)).toContain(icons.moreDown);
+    const rightRow = Math.floor((height - 2) / 2);
+    expect(pictureCell(origin, width - 1, rightRow)).toEqual({
+      char: icons.moreRight,
+      fg: "accent",
+      bg: "background",
+      attributes: CELL_BOLD,
+    });
+    const downCol = Math.floor((width - 2) / 2);
+    expect(pictureCell(origin, downCol, height - 1)).toEqual({
+      char: icons.moreDown,
+      fg: "accent",
+      bg: "background",
+      attributes: CELL_BOLD,
+    });
+    // Corner stays blank.
+    expect(pictureCell(origin, width - 1, height - 1).char).toBe(" ");
+
+    // Middle: all four cues.
+    const mid = diagramPicture({
+      scene,
+      left: b.x + 5,
+      top: b.y + 5,
+      width,
+      height,
+      bounds: b,
+      icons,
+    });
+    for (const cue of [icons.moreLeft, icons.moreRight, icons.moreUp, icons.moreDown]) {
+      expect(pictureText(mid)).toContain(cue);
+    }
+    expect(pictureCell(mid, 0, Math.floor((1 + (height - 2)) / 2))).toMatchObject({
+      char: icons.moreLeft,
+      fg: "accent",
+      attributes: CELL_BOLD,
+    });
+    expect(pictureCell(mid, Math.floor((1 + (width - 2)) / 2), 0)).toMatchObject({
+      char: icons.moreUp,
+      fg: "accent",
+      attributes: CELL_BOLD,
+    });
+
+    // Far bottom-right: only left and top cues.
+    const far = diagramPicture({
+      scene,
+      left: b.x + b.w - width,
+      top: b.y + b.h - height,
+      width,
+      height,
+      bounds: b,
+      icons,
+    });
+    expect(pictureText(far)).toContain(icons.moreLeft);
+    expect(pictureText(far)).toContain(icons.moreUp);
+    expect(pictureText(far)).not.toContain(icons.moreRight);
+    expect(pictureText(far)).not.toContain(icons.moreDown);
+
+    // Nerd Font icons are used when given.
+    const nerd = ICONS["nerd-font"];
+    const nerdMid = diagramPicture({
+      scene,
+      left: b.x + 5,
+      top: b.y + 5,
+      width,
+      height,
+      bounds: b,
+      icons: nerd,
+    });
+    for (const cue of [nerd.moreLeft, nerd.moreRight, nerd.moreUp, nerd.moreDown]) {
+      expect(pictureText(nerdMid)).toContain(cue);
+    }
+  });
+
+  test("on a sequence diagram panned down, the up cue sits centred on the divider row", () => {
+    const scene = sample("sequence");
+    const b = sceneBounds(scene);
+    const width = 40;
+    const height = 16;
+    const panned = diagramPicture({
+      scene,
+      left: b.x,
+      top: 20,
+      width,
+      height,
+      bounds: b,
+      icons,
+    });
+    const midCol = Math.floor((width - 2) / 2);
+    expect(pictureCell(panned, midCol, scene.stickyTop)).toEqual({
+      char: icons.moreUp,
+      fg: "accent",
+      bg: "background",
+      attributes: CELL_BOLD,
+    });
+    expect(pictureCell(panned, midCol - 1, scene.stickyTop).char).toBe(" ");
+    expect(pictureCell(panned, midCol + 1, scene.stickyTop).char).toBe(" ");
+    expect(pictureCell(panned, 1, scene.stickyTop)).toMatchObject({ char: "─", fg: "border" });
+    expect(pictureText(panned)).toContain(icons.moreDown);
+    expect(pictureText(panned)).toContain(icons.moreRight);
+
+    const atTop = diagramPicture({ scene, left: b.x, top: 0, width, height, bounds: b, icons });
+    expect(pictureText(atTop)).not.toContain(icons.moreUp);
+    expect(pictureText(atTop)).toContain(icons.moreDown);
+  });
+
+  test("narrow or short windows keep the far cue over the near one, and cues centre on the drawn area", () => {
+    const scene = sample("flowchart");
+    const b = sceneBounds(scene);
+    expect(diagramCues(scene, b, { left: b.x + 5, top: b.y + 5, width: 1, height: 1 })).toEqual({
+      left: -1,
+      right: 0,
+      top: -1,
+      bottom: 0,
+    });
+    const wide = diagramPicture({
+      scene,
+      left: b.x,
+      top: b.y,
+      width: b.w + 40,
+      height: 10,
+      bounds: b,
+      icons,
+    });
+    expect(pictureCell(wide, Math.floor((b.w - 1) / 2), 9).char).toBe(icons.moreDown);
+    const tall = diagramPicture({
+      scene,
+      left: b.x,
+      top: b.y,
+      width: 20,
+      height: b.h + 20,
+      bounds: b,
+      icons,
+    });
+    expect(pictureCell(tall, 19, Math.floor((b.h - 1) / 2)).char).toBe(icons.moreRight);
+    expect(
+      diagramCues(scene, { x: 0, y: 0, w: 0, h: 0 }, { left: 0, top: 0, width: 10, height: 10 }),
+    ).toEqual({ left: -1, right: -1, top: -1, bottom: -1 });
+  });
+
+  test("on a sequence diagram with only one row under the participants, the down cue sits on the divider", () => {
+    const scene = sample("sequence");
+    const b = sceneBounds(scene);
+    const width = b.w + 10;
+    // Height equal to stickyTop leaves no scrolling rows for vertical cues.
+    expect(
+      diagramCues(scene, b, { left: b.x, top: 20, width, height: scene.stickyTop }),
+    ).toMatchObject({ top: -1, bottom: -1 });
+    // One row under stickyTop: down cue wins and sits on the divider without erasing the rest of it.
+    const tight = diagramPicture({
+      scene,
+      left: b.x,
+      top: 20,
+      width,
+      height: scene.stickyTop + 1,
+      bounds: b,
+      icons,
+    });
+    const midCol = Math.floor((b.w - 1) / 2);
+    expect(pictureCell(tight, midCol, scene.stickyTop)).toMatchObject({
+      char: icons.moreDown,
+      fg: "accent",
+      attributes: CELL_BOLD,
+    });
+    expect(pictureCell(tight, 0, scene.stickyTop)).toMatchObject({ char: "─", fg: "border" });
+    expect(pictureCell(tight, width - 1, scene.stickyTop)).toMatchObject({
+      char: "─",
+      fg: "border",
+    });
+  });
+
+  test("a wide grapheme split by a side cue is blanked cleanly", () => {
+    const scene = sceneOf('flowchart TD\n  a["漢字漢字漢字"] --> b["漢字漢字漢字"]');
+    const b = sceneBounds(scene);
+    const box = boxOf(scene, "a");
+    const whole = full(scene);
+    const start = [...whole.chars.slice((box.y + 1) * whole.width)].indexOf("漢");
+    // Left cue at column 0 covers the first cell of 漢, so column 1 becomes a blank instead of "".
+    const cutLeft = diagramPicture({
+      scene,
+      left: start,
+      top: b.y,
+      width: 10,
+      height: b.h,
+      bounds: b,
+      icons,
+    });
+    expect(pictureCell(cutLeft, 0, box.y + 1 - b.y).char).toBe(" ");
+    expect(pictureCell(cutLeft, 1, box.y + 1 - b.y).char).toBe(" ");
+    expect(pictureCell(cutLeft, 2, box.y + 1 - b.y).char).toBe("字");
+    // Right cue covers the second cell of 漢 at the right edge, blanking its first cell too.
+    const width = start - b.x + 2;
+    const cutRight = diagramPicture({
+      scene,
+      left: b.x,
+      top: b.y,
+      width,
+      height: b.h,
+      bounds: b,
+      icons,
+    });
+    expect(pictureCell(cutRight, width - 2, box.y + 1 - b.y).char).toBe(" ");
   });
 });

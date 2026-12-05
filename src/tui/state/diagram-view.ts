@@ -1,5 +1,6 @@
 import { type Diagram, diagramOf } from "../../core/diagram/diagram.ts";
 import { type MermaidFence, mermaidFences } from "../../core/diagram/fences.ts";
+import { diagramCues } from "../../core/diagram/picture.ts";
 import {
   boxAt,
   type Direction,
@@ -82,8 +83,7 @@ export function pageFences(body: string | null): readonly MermaidFence[] {
 }
 
 /**
- * The fence's diagram, kept with the fence, so a page kept in `fencesByBody` keeps every diagram
- * of it, however many of its fences a step looks through; by source too, for a page read again.
+ * The fence's diagram, kept with the fence and by source for a page read again.
  */
 function fenceDiagram(fence: MermaidFence): Diagram {
   let diagram = diagramsByFence.get(fence);
@@ -110,18 +110,9 @@ export function drawnDiagram(body: string | null, index: number): DrawnDiagram |
   return { fence, diagram, scene, name: diagramName(diagram) };
 }
 
-/** The index of the nearest drawn diagram after (1) or before (-1) that index, or null. */
-export function steppedDiagram(body: string | null, index: number, step: 1 | -1): number | null {
-  const fences = pageFences(body);
-  for (let at = index + step; at >= 0 && at < fences.length; at += step) {
-    if (drawnDiagram(body, at) !== undefined) return at;
-  }
-  return null;
-}
-
 /** A new view: nothing focused, at the scene's top-left corner. */
-export function diagramViewStart(size: ViewSize | null = null): DiagramViewState {
-  return { focus: null, left: 0, top: 0, wheelX: 0, wheelY: 0, size };
+export function diagramViewStart(): DiagramViewState {
+  return { focus: null, left: 0, top: 0, wheelX: 0, wheelY: 0, size: null };
 }
 
 function boxOf(scene: Scene, id: string): SceneBox | undefined {
@@ -166,7 +157,7 @@ export function highlightShown(scene: Scene, view: DiagramViewState): Highlight 
   return highlight;
 }
 
-function boundsOf(scene: Scene): Rect {
+export function boundsOf(scene: Scene): Rect {
   let rect = bounds.get(scene);
   if (rect === undefined) {
     rect = sceneBounds(scene);
@@ -206,15 +197,25 @@ function revealed(scene: Scene, view: DiagramViewState): DiagramViewState {
   const rect = focusRect(scene, focus);
   let { left, top } = drawnPan(scene, view);
   if (rect !== null) {
-    if (rect.x < left || rect.x + rect.w > left + size.width) {
+    const cues = diagramCues(scene, boundsOf(scene), {
+      left,
+      top,
+      width: size.width,
+      height: size.height,
+    });
+    const leftCue = cues.left >= 0 ? 1 : 0;
+    const rightCue = cues.right >= 0 ? 1 : 0;
+    if (rect.x < left + leftCue || rect.x + rect.w > left + size.width - rightCue) {
       left = Math.round(rect.x + rect.w / 2 - size.width / 2);
     }
     // A participant stays on the top rows wherever the view is panned.
     const sticky = focus !== null && "box" in focus && boxOf(scene, focus.box)?.sticky === true;
-    // Panned down, the row under the sticky rows is a divider; a focus is centred below it.
+    // Panned down, the row under the sticky rows is a divider (or top cue when non-sticky); a focus
+    // is brought inside any overflow cues.
     const divider = scene.stickyTop > 0 ? 1 : 0;
-    const first = top + scene.stickyTop + (top > 0 ? divider : 0);
-    if (!sticky && (rect.y < first || rect.y + rect.h > top + size.height)) {
+    const first = top + scene.stickyTop + (cues.top >= 0 ? 1 : 0);
+    const last = top + size.height - (cues.bottom >= 0 ? 1 : 0);
+    if (!sticky && (rect.y < first || rect.y + rect.h > last)) {
       top = Math.round(rect.y + rect.h / 2 - (size.height + scene.stickyTop + divider) / 2);
     }
   }
@@ -341,10 +342,19 @@ export function sized(scene: Scene, view: DiagramViewState, size: ViewSize): Dia
   return { ...view, size: sameSize ? view.size : size, ...pan };
 }
 
-/** The box or edge under a cell of the canvas, or none. */
+/** The box or edge under a cell of the canvas, or none on an overflow cue, divider or gap. */
 export function focusUnder(scene: Scene, view: DiagramViewState, x: number, y: number): Focus {
   if (x < 0 || y < 0) return null;
   const { left, top } = drawnPan(scene, view);
+  if (view.size !== null) {
+    const cues = diagramCues(scene, boundsOf(scene), {
+      left,
+      top,
+      width: view.size.width,
+      height: view.size.height,
+    });
+    if (x === cues.left || x === cues.right || y === cues.top || y === cues.bottom) return null;
+  }
   const sx = x + left;
   if (y < scene.stickyTop) {
     const box = boxAt(scene, sx, y, true);

@@ -322,27 +322,56 @@ describe("the pan", () => {
     expect(frame).toContain("┏━━━━━━━━━━━━━━┓");
     expect(frame).toContain("( Order placed )");
   });
+
+  test("overflow arrows show only on sides where the canvas can still pan", async () => {
+    const loaded = await diagramsProject();
+    const { setup, frame: start } = await openDiagram(loaded, "Big");
+    // At top-left of Big (91x69 in 80x30): right and bottom arrows show, left and top do not.
+    expect(start).toContain("»");
+    expect(start).toContain("⇓");
+    expect(start).not.toContain("«");
+    expect(start).not.toContain("⇑");
+    expect(glyphColour(setup, "»", "»")).toBe(DARK.colours.accent);
+    expect(glyphColour(setup, "⇓", "⇓")).toBe(DARK.colours.accent);
+
+    // Panned partway right (by wheel, 2 cols) and down: all four arrows show.
+    const y = rowOf(start, "Customer clicks Pay");
+    const mid = await step(setup, async () => {
+      setup.mockInput.pressArrow("down", { shift: true });
+      await setup.mockMouse.scroll(20, y, "down", { modifiers: { shift: true } });
+    });
+    expect(mid).toContain("«");
+    expect(mid).toContain("»");
+    expect(mid).toContain("⇑");
+    expect(mid).toContain("⇓");
+
+    // Panned all the way to the far bottom-right: only left and top arrows show.
+    const far = await step(setup, () => {
+      for (let i = 0; i < 30; i++) {
+        setup.mockInput.pressArrow("down", { shift: true });
+        setup.mockInput.pressArrow("right", { shift: true });
+      }
+    });
+    expect(far).toContain("«");
+    expect(far).toContain("⇑");
+    expect(far).not.toContain("»");
+    expect(far).not.toContain("⇓");
+
+    // A diagram that fits shows no overflow arrows.
+    const small = await diagramsProject();
+    const { frame: fits } = await openDiagram(small, "Flows");
+    for (const arrow of ["«", "»", "⇑", "⇓"]) expect(fits).not.toContain(arrow);
+  });
 });
 
-describe("the page's diagrams", () => {
-  test("] and [ move between them, past a fence that is not drawn", async () => {
+describe("the diagram source", () => {
+  test("does not offer switching diagrams in the footer or on ] and [", async () => {
     const loaded = await diagramsProject();
     const { app } = loaded;
-    const { press, arrow, frame } = await openDiagram(loaded);
-    expect(footerOf(frame)).toContain("][ Diagram");
-    await arrow("right");
-    const greeting = await press("]");
-    expect(shown(app).index).toBe(2);
-    expect(lines(greeting)[0]).toContain("Greeting");
-    expect(greeting).toContain("Hello");
-    // Another diagram starts with nothing focused.
-    expect(focusOf(app)).toBeNull();
-    // Past the last there is none: the key does nothing.
+    const { press, frame } = await openDiagram(loaded);
+    expect(footerOf(frame)).not.toContain("Diagram");
     await press("]");
-    expect(shown(app).index).toBe(2);
-    const flow = await press("[");
     expect(shown(app).index).toBe(0);
-    expect(lines(flow)[0]).toContain("Flowchart");
     await press("[");
     expect(shown(app).index).toBe(0);
   });

@@ -15,7 +15,6 @@ import {
   panned,
   panStep,
   shownFocus,
-  steppedDiagram,
 } from "../state/diagram-view.ts";
 
 export const DIAGRAM_LAYER = "page:diagram" satisfies LayerId;
@@ -73,23 +72,6 @@ function viewChange(
   };
 }
 
-/** A command that shows the page's next (1) or previous (-1) drawn diagram. */
-function diagramStep(step: 1 | -1): Pick<CommandSpec, "available" | "run"> {
-  const target = (context: CommandContext) => {
-    const shown = shownDiagram(context.app());
-    const index = shown === undefined ? null : steppedDiagram(shown.body, shown.index, step);
-    return shown === undefined || index === null ? undefined : { shown, index };
-  };
-  return {
-    available: (context) => target(context) !== undefined,
-    run(context) {
-      const found = target(context);
-      if (found === undefined) return false;
-      found.shown.app.actions.showDiagram(found.shown.screen.id, found.index);
-    },
-  };
-}
-
 const MOVES: readonly { direction: Direction; title: string }[] = [
   { direction: "left", title: "left" },
   { direction: "right", title: "right" },
@@ -121,22 +103,6 @@ export const DIAGRAM_COMMANDS: readonly CommandSpec[] = [
       }),
     }),
   ),
-  {
-    id: "diagram.next",
-    title: "Next diagram",
-    layer: DIAGRAM_LAYER,
-    keys: ["]"],
-    footer: { place: "view", group: "step", title: "Diagram", order: 2 },
-    ...diagramStep(1),
-  },
-  {
-    id: "diagram.previous",
-    title: "Previous diagram",
-    layer: DIAGRAM_LAYER,
-    keys: ["["],
-    footer: { place: "view", group: "step", title: "Diagram", order: 2 },
-    ...diagramStep(-1),
-  },
   {
     id: "diagram.source",
     title: "Source",

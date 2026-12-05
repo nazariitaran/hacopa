@@ -78,14 +78,14 @@ describe("the plan block in a page", () => {
     expect(frame).not.toContain("cut at right");
   });
 
-  test("a plan wider than the reader is cut at its right edge with a line saying so", async () => {
+  test("a plan wider than the reader is cut at its right edge with an overflow arrow and no cut line", async () => {
     const loaded = await planProject(CHAIN, [{ name: "Chain", body: "::plan name=Launch" }]);
     const { frame } = await docsOn(loaded, "Chain", { width: 80, height: 30 });
     // The smallest density, cut: the first links show, the last does not.
     expect(frame).toContain("▌#1");
     expect(frame).not.toContain("#14");
-    expect(lineWith(frame, "cut at right:")).toContain("columns wide");
-    expect(lineWith(frame, "cut at right:")).not.toContain("…");
+    expect(frame).toContain("»");
+    expect(frame).not.toContain("cut at right");
   });
 
   test("a narrow reader takes a less dense density, and draws nothing past its edge", async () => {
@@ -133,7 +133,7 @@ describe("the plan block in a page", () => {
       { name: "Roadmap", body: "Intro\n\n::plan name=Launch" },
     ]);
     const docs = await docsOn(loaded, "Roadmap");
-    const row = lines(docs.frame).findIndex((line) => / Launch +$/.test(line.replace(/│/g, "")));
+    const row = lines(docs.frame).findIndex((line) => / Launch ↗ +$/.test(line.replace(/│/g, "")));
     expect(row).toBeGreaterThan(0);
     await docs.click("Launch", row);
     expect(topScreen(loaded)?.kind).toBe("plan");

@@ -467,21 +467,21 @@ the keys; this file holds the mechanics behind them.
   gone, with `page "Name" was deleted`, or when the fence at its index is no drawn diagram in the
   body held, with `the diagram is gone from page "Name"`; `pushDiagram()` then pushes nothing.
 - What it shows (the focus, the pan, the wheel's part of a cell and the canvas's size) is the
-  screen's `diagramView`, changed only by `setDiagramView()` and started afresh by `showDiagram()`.
+  screen's `diagramView`, changed only by `setDiagramView()`.
   A command computes the next one with the pure moves of `src/tui/state/diagram-view.ts` from the
   state as it runs. The focus is a box's or an edge's id, and one the scene does not hold counts as
   none, so a write that keeps the id keeps the focus.
 - A page's fences are kept by the body's text, not by object: a refresh reads a new string for a
-  page that did not change. Each fence's diagram is kept with the fence, so a step that looks
-  through many fences never drops the one on show, and by its source for a page read again.
-  Highlights and bounds are kept per scene. So a move, a pan or the check of `[` and `]` parses, lays out and routes nothing;
-  a painter that calls `diagramOf()` itself loses this. The edge grid is the window's, made by
-  `diagramPicture()` on each paint.
+  page that did not change. Each fence's diagram is kept with the fence and by its source for a
+  page read again. Highlights and bounds are kept per scene. So a move or a pan parses, lays out
+  and routes nothing; a painter that calls `diagramOf()` itself loses this. The edge grid is the
+  window's, made by `diagramPicture()` on each paint.
 - The pan is kept inside `sceneBounds()` at the size last drawn, which reaches `diagramView` from
   the painter; each paint also clamps the stored pan, as the plan view's does. `top` pans the rows
   under a sequence diagram's participants, so a focused participant comes into sight sideways only.
-  Panned down, the row under them is a divider: `focusUnder()` finds nothing on it, and a focus
-  brought into sight lands below it.
+  Panned down, the row under them is a divider, and edges where the scene continues draw overflow
+  cues (`diagramCues()`): `focusUnder()` finds nothing on a cue or divider, and a focus brought
+  into sight lands clear of them.
 - A sequence diagram (`navigation: "messages"`) walks its messages with `up` and `down` and its
   participants with `left` and `right`. From a focused edge, an arrow goes to its end that way.
 
@@ -531,11 +531,10 @@ the keys; this file holds the mechanics behind them.
   `src/tui/state/plan-view.ts` over `context.data.project`, so it shares the plan view's caches and
   lays out nothing when the page is laid out again for a write that leaves the plan as it was.
 - The diagram view (`diagram-block.ts`) keeps a fence's scenes on its parsed block and by its source
-  for the last few sources, and the lines on each scene for the last width drawn, so a page laid
+  for the last few sources, and the lines on each scene for the last width and icon set drawn, so a page laid
   out again, or parsed again after a write, lays out and routes nothing for a fence left as it was.
-  Its caption's `toggle` shows the source as code through `context.state`; its `act` and `click`
-  call `ReaderData.openDiagram` with the fence's index in `mermaidFences()`, and a reader given no
-  `openDiagram` gives the caption neither.
+  Its caption's `act` and `click` call `ReaderData.openDiagram` with the fence's index in
+  `mermaidFences()`; a reader given no `openDiagram` gives the caption no stop.
 - What a view keeps while the reader stays mounted (an open tab) goes through `context.state`,
   keyed by block id; `set()` lays the page out again.
 - A view lays out only what shows, so content in a closed expander or a tab not shown has no stops.
@@ -573,9 +572,8 @@ the keys; this file holds the mechanics behind them.
   until the page is laid out with its body, since a key can move focus to a page not yet read; a
   walk, a click or losing focus drops it. The Docs page gives the step of the `tab` or `shift+tab`
   that moved focus to the page. `enter` runs `act`, a click inside the page's rows
-  `click` with where it landed. The footer names `enter` Toggle on a stop whose `act` is its
-  `toggle`, and Open otherwise; it shows `space` only on a stop whose `toggle` is not its `act`.
-  A focused stop scrolled off screen keeps focus but takes no key until it is back on screen. A block that needs another key adds a command made with
+  `click` with where it landed. A focused stop scrolled off screen keeps focus but takes no key
+  until it is back on screen. A block that needs another key adds a command made with
   `stopCommand()` to `APP_COMMANDS`, and its stops an action of that name.
 - The reader's commands' `available` checks read its model, so the model calls
   `notifyAvailability()` when what they would answer changes: a stop comes on or off screen,

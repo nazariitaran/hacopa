@@ -16,7 +16,6 @@ import {
   panned,
   shownFocus,
   sized,
-  steppedDiagram,
   wheeled,
 } from "../../../src/tui/state/diagram-view.ts";
 import { SAMPLES } from "../../fixtures/diagrams/samples.ts";
@@ -86,7 +85,7 @@ describe("a page's diagrams", () => {
     expect(diagramName({ ...drawn.diagram, title: "\x1b[31mGreeting" })).toBe("Greeting");
   });
 
-  test("a fence of a drawn kind with nothing to draw is not drawn, and next and previous skip it", () => {
+  test("a fence of a drawn kind with nothing to draw is not drawn", () => {
     const body = [
       fence(FLOW),
       fence("flowchart TD\n  this is not flowchart"),
@@ -96,15 +95,6 @@ describe("a page's diagrams", () => {
     expect(pageFences(body)).toHaveLength(4);
     expect(drawnDiagram(body, 1)).toBeUndefined();
     expect(drawnDiagram(body, 2)).toBeUndefined();
-    expect(steppedDiagram(body, 0, 1)).toBe(3);
-    expect(steppedDiagram(body, 3, -1)).toBe(0);
-  });
-
-  test("next and previous skip a fence that is not drawn, and stop at the ends", () => {
-    expect(steppedDiagram(PAGE, 0, 1)).toBe(2);
-    expect(steppedDiagram(PAGE, 2, -1)).toBe(0);
-    expect(steppedDiagram(PAGE, 2, 1)).toBeNull();
-    expect(steppedDiagram(PAGE, 0, -1)).toBeNull();
   });
 
   test("the same body, read again as a new string, gives the same scene and highlights", () => {
@@ -285,5 +275,72 @@ describe("what lies under a cell", () => {
     };
     expect(at(label.y - scene.stickyTop - 1)).toEqual({ edge: message.id });
     expect(at(label.y - scene.stickyTop)).toBeNull();
+  });
+
+  test("an overflow cue cell finds nothing under it, and focusing a box under a cue brings it clear", () => {
+    const scene = sceneAt(fence(SAMPLES.flowchart), 0);
+    const size = { width: 30, height: 12 };
+    const start = view(scene, size.width, size.height);
+    const box = scene.boxes.find(
+      (each) =>
+        each.selectable &&
+        each.x >= start.left + 5 &&
+        each.x + each.w >= start.left + size.width &&
+        each.x + each.w + 5 < scene.width &&
+        each.y >= start.top + 5 &&
+        each.y + each.h >= start.top + size.height &&
+        each.y + each.h + 5 < scene.height,
+    );
+    if (box === undefined) throw new Error("no interior box");
+    const panTo = (left: number, top: number) =>
+      panned(scene, start, left - start.left, top - start.top);
+
+    // Top cue (row 0) covers the box's top row; row 1 still hits the box; focusing clears the cue.
+    const underTop = panTo(box.x - 5, box.y);
+    expect(underTop.top).toBe(box.y);
+    expect(focusUnder(scene, underTop, box.x + 1 - underTop.left, 0)).toBeNull();
+    expect(focusUnder(scene, underTop, box.x + 1 - underTop.left, 1)).toEqual({ box: box.id });
+    expect(box.y).toBeGreaterThan(focusedOn(scene, underTop, { box: box.id }).top);
+
+    // Bottom cue (row height - 1) covers the box's bottom row.
+    const underBottom = panTo(box.x - 5, box.y + box.h - size.height);
+    expect(underBottom.top).toBe(box.y + box.h - size.height);
+    expect(
+      focusUnder(scene, underBottom, box.x + 1 - underBottom.left, size.height - 1),
+    ).toBeNull();
+    expect(focusUnder(scene, underBottom, box.x + 1 - underBottom.left, size.height - 2)).toEqual({
+      box: box.id,
+    });
+    expect(box.y + box.h).toBeLessThan(
+      focusedOn(scene, underBottom, { box: box.id }).top + size.height,
+    );
+
+    // Left cue (col 0) covers the box's left border.
+    const underLeft = panTo(box.x, box.y - 4);
+    expect(underLeft.left).toBe(box.x);
+    expect(focusUnder(scene, underLeft, 0, box.y + 1 - underLeft.top)).toBeNull();
+    expect(focusUnder(scene, underLeft, 1, box.y + 1 - underLeft.top)).toEqual({ box: box.id });
+    expect(box.x).toBeGreaterThan(focusedOn(scene, underLeft, { box: box.id }).left);
+
+    // Right cue (col width - 1) covers the box's right border.
+    const underRight = panTo(box.x + box.w - size.width, box.y - 4);
+    expect(underRight.left).toBe(box.x + box.w - size.width);
+    expect(focusUnder(scene, underRight, size.width - 1, box.y + 1 - underRight.top)).toBeNull();
+    expect(focusUnder(scene, underRight, size.width - 2, box.y + 1 - underRight.top)).toEqual({
+      box: box.id,
+    });
+    expect(box.x + box.w).toBeLessThan(
+      focusedOn(scene, underRight, { box: box.id }).left + size.width,
+    );
+
+    // A sticky participant clipped by a side cue is blocked on the cue column and hit beside it.
+    const seq = sceneAt(fence(SAMPLES.sequence), 0);
+    const participant = seq.boxes.find((each) => each.sticky === true && each.x > 0);
+    if (participant === undefined) throw new Error("no interior participant");
+    const seqStart = view(seq, 40, 20);
+    const underSeqLeft = panned(seq, seqStart, participant.x - seqStart.left, 0);
+    expect(underSeqLeft.left).toBe(participant.x);
+    expect(focusUnder(seq, underSeqLeft, 0, 1)).toBeNull();
+    expect(focusUnder(seq, underSeqLeft, 1, 1)).toEqual({ box: participant.id });
   });
 });

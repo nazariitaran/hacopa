@@ -94,7 +94,7 @@ describe("a mermaid fence of a kind drawn", () => {
     const compact = diagrams.diagramOf(SAMPLES.c4, "compact");
     const layout = laidOut(fence(SAMPLES.c4), 145);
     const shown = texts(layout).join("\n");
-    expect(shown).not.toContain("cut at right");
+    expect(shown).not.toContain(ICONS.unicode.moreRight);
     // The relationships' technologies are compact's to leave out.
     expect(shown).toContain("Shops");
     expect(shown).not.toContain("[HTTPS]");
@@ -102,13 +102,20 @@ describe("a mermaid fence of a kind drawn", () => {
     expect(texts(laidOut(fence(SAMPLES.c4), 160)).join("\n")).toContain("[HTTPS]");
   });
 
-  test("one too wide at both details is drawn at full detail, cut at the right with a line saying so", () => {
+  test("one too wide at both details is drawn at full detail with a right overflow cue and no cut line", () => {
     const layout = laidOut(fence(SAMPLES.c4), 120);
-    const said = texts(layout).find((line) => line.startsWith("cut at right"));
-    expect(said).toBe("cut at right: 152 columns wide");
-    expect(stylesOf(layout, "cut at right")).toEqual(["mutedText"]);
-    expect(texts(layout).join("\n")).toContain("Shops [HTTPS]");
+    const shown = texts(layout).join("\n");
+    expect(shown).not.toContain("cut at right");
+    expect(shown).toContain(ICONS.unicode.moreRight);
+    expect(stylesOf(layout, ICONS.unicode.moreRight)).toEqual(["accent bold"]);
+    expect(shown).toContain("Shops [HTTPS]");
     expect(widest(layout)).toBe(120);
+    // Switching icon sets redraws the overflow cue with the new set.
+    const nerd = layoutPage(parsePage(fence(SAMPLES.c4)), {
+      width: 120,
+      icons: ICONS["nerd-font"],
+    });
+    expect(texts(nerd).join("\n")).toContain(ICONS["nerd-font"].moreRight);
   });
 
   test("a flowchart LR is drawn top to bottom, with its note muted under it", () => {
@@ -213,37 +220,12 @@ function keptState(): ViewState & { values: Map<string, unknown> } {
 describe("the caption's stop", () => {
   const page = `Intro.\n\n${fence(SAMPLES.state)}`;
 
-  test("toggle shows the source as an ordinary code block under the caption, and back", () => {
-    const state = keptState();
-    const diagram = laidOut(page, 80, { state });
-    expect(diagram.stops.map((stop) => [stop.key, stop.line, stop.from, stop.to])).toEqual([
-      ["0:1:diagram", 2, 0, "Order lifecycle".length],
-    ]);
-    const stop = diagram.stops[0];
-    expect(Object.keys(stop?.actions ?? {})).toEqual(["toggle"]);
-    stop?.actions.toggle?.();
-
-    const source = laidOut(page, 80, { state });
-    const code = laidOut(page, 80, { fenceViews: {} });
-    expect(source.lines).toEqual([
-      ...code.lines.slice(0, 2),
-      ...diagram.lines.slice(2, 3),
-      ...code.lines.slice(2),
-    ]);
-    expect(source.lines.slice(3).flatMap((line) => line.runs.map((run) => run.segment))).toContain(
-      "0:1:0",
-    );
-    expect(source.stops.map((each) => each.key)).toEqual(["0:1:diagram"]);
-    source.stops[0]?.actions.toggle?.();
-    expect(laidOut(page, 80, { state }).lines).toEqual(diagram.lines);
+  test("without openDiagram, the caption has no stop and no toggle action", () => {
+    expect(laidOut(page, 80).stops).toEqual([]);
+    expect(laidOut(page, 80, { readOnly: true }).stops).toEqual([]);
   });
 
-  test("toggles in a read-only reader too", () => {
-    const layout = laidOut(page, 80, { readOnly: true });
-    expect(layout.stops[0]?.actions.toggle).toBeDefined();
-  });
-
-  test("given openDiagram, act and click open the diagram by its index among the fences", () => {
+  test("given openDiagram, the caption shows the expand icon and act and click open by fence index", () => {
     const opened: number[] = [];
     const data: Partial<ReaderData> = { openDiagram: (index) => opened.push(index) };
     const body = [
@@ -252,17 +234,40 @@ describe("the caption's stop", () => {
       fence(SAMPLES.flowchart),
     ];
     const layout = laidOut(body.join("\n\n"), 120, { data });
-    expect(layout.stops.map((stop) => stop.key)).toEqual(["0:1:diagram", "0:2:diagram"]);
+    expect(texts(layout)[4]).toBe(`Order lifecycle ${ICONS.unicode.expand}`);
+    expect(stylesOf(layout, ICONS.unicode.expand)).toEqual(["accent", "accent"]);
+    expect(layout.stops.map((stop) => [stop.key, stop.from, stop.to])).toEqual([
+      ["0:1:diagram", 0, `Order lifecycle ${ICONS.unicode.expand}`.length],
+      ["0:2:diagram", 0, `Checkout ${ICONS.unicode.expand}`.length],
+    ]);
+    expect(Object.keys(layout.stops[0]?.actions ?? {}).sort()).toEqual(["act", "click"]);
     layout.stops[0]?.actions.act?.();
     layout.stops[1]?.actions.click?.({ line: 0, column: 0 });
     expect(opened).toEqual([1, 2]);
+    // Narrow widths cut the title while keeping the expand icon; widths <= 2 drop the icon.
+    expect(texts(laidOut(fence(SAMPLES.state), 10, { data }))[0]).toBe(
+      `Order l… ${ICONS.unicode.expand}`,
+    );
+    expect(texts(laidOut(fence(SAMPLES.state), 2, { data }))[0]).toBe("O…");
+    // Wide graphemes cut cleanly without exceeding the width.
+    const cjk = fence("---\ntitle: 漢字図面\n---\nflowchart TD\n  a --> b");
+    expect(texts(laidOut(cjk, 5, { data }))[0]).toBe(`漢… ${ICONS.unicode.expand}`);
+    expect(Bun.stringWidth(texts(laidOut(cjk, 5, { data }))[0] ?? "")).toBeLessThanOrEqual(5);
+    // Nerd Font icon set draws its expand icon.
+    const nerd = layoutPage(parsePage(fence(SAMPLES.state)), {
+      width: 80,
+      icons: ICONS["nerd-font"],
+      data,
+    });
+    expect(texts(nerd)[0]).toBe(`Order lifecycle ${ICONS["nerd-font"].expand}`);
   });
 
   test("in a list or a quote, the stop moves with the diagram's lead", () => {
-    const layout = laidOut(`> ${fence(SAMPLES.state).split("\n").join("\n> ")}`, 80);
-    expect(texts(layout)[0]).toBe("│ Order lifecycle");
+    const data: Partial<ReaderData> = { openDiagram: () => {} };
+    const layout = laidOut(`> ${fence(SAMPLES.state).split("\n").join("\n> ")}`, 80, { data });
+    expect(texts(layout)[0]).toBe(`│ Order lifecycle ${ICONS.unicode.expand}`);
     expect(layout.stops.map((stop) => [stop.line, stop.from, stop.to])).toEqual([
-      [0, 2, 2 + "Order lifecycle".length],
+      [0, 2, 2 + `Order lifecycle ${ICONS.unicode.expand}`.length],
     ]);
   });
 });

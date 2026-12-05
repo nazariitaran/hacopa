@@ -6,6 +6,7 @@ import type { Direction, Focus } from "../../core/diagram/scene.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import {
+  boundsOf,
   focusDetail,
   focusedOn,
   focusUnder,
@@ -14,7 +15,7 @@ import {
   sized,
   wheeled,
 } from "../state/diagram-view.ts";
-import { useColours } from "../theme.tsx";
+import { useColours, useIcons } from "../theme.tsx";
 import { Canvas, type Painter } from "../widgets/canvas.tsx";
 import { Line } from "../widgets/text.tsx";
 import { diagramScreenNow, shownDiagram } from "./diagram-commands.ts";
@@ -31,6 +32,7 @@ export function DiagramScreen() {
   useAppState();
   const { screen } = useScreen();
   const colours = useColours();
+  const icons = useIcons();
   const shown = shownDiagram(app, screen);
   const pressed = useRef<Focus | undefined>(undefined);
 
@@ -53,9 +55,11 @@ export function DiagramScreen() {
         height,
         left,
         top,
+        bounds: boundsOf(scene),
+        icons,
       });
     };
-  }, [app, screen.id, scene, view]);
+  }, [app, screen.id, scene, view, icons]);
 
   if (app === undefined || shown === undefined || painter === undefined) return null;
 

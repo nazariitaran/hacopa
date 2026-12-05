@@ -4,6 +4,7 @@ import { fenceLine, mermaidFences } from "../../../core/diagram/fences.ts";
 import { diagramPicture } from "../../../core/diagram/picture.ts";
 import { type Rect, type Scene, sceneBounds } from "../../../core/diagram/scene.ts";
 import { type Detail, DIAGRAM_KIND_NAMES } from "../../../core/diagram/source.ts";
+import type { Icons } from "../../../core/icons.ts";
 import type { CodeBlock, ParsedPage } from "../../../core/markdown/segments.ts";
 import { plainLine } from "../../../core/picture.ts";
 import { pictureLines } from "./picture-lines.ts";
@@ -30,6 +31,7 @@ declare module "./runs.ts" {
 }
 
 const NAME: RunStyle = { fg: "accent", bold: true };
+const EXPAND: RunStyle = { fg: "accent" };
 const MUTED: RunStyle = { fg: "mutedText" };
 
 /** A diagram at one detail, with the lines it was last drawn as. */
@@ -37,7 +39,7 @@ interface Drawn {
   readonly diagram: Diagram;
   readonly scene: Scene | null;
   readonly bounds: Rect;
-  last?: { readonly width: number; readonly lines: PageLine[] };
+  last?: { readonly width: number; readonly icons: Icons; readonly lines: PageLine[] };
 }
 
 /** A fence's source and its diagram at each detail asked for. */
@@ -80,23 +82,31 @@ function drawnOf(fenced: Fenced, detail: Detail): Drawn {
 }
 
 /** Full detail when it fits the width; else compact when that fits; else full, cut. */
-function fitting(fenced: Fenced, width: number): { drawn: Drawn; cut: boolean } {
+function fitting(fenced: Fenced, width: number): Drawn {
   const full = drawnOf(fenced, "full");
-  if (full.bounds.w <= width) return { drawn: full, cut: false };
+  if (full.bounds.w <= width) return full;
   const compact = drawnOf(fenced, "compact");
-  if (compact.scene !== null && compact.bounds.w <= width) return { drawn: compact, cut: false };
-  return { drawn: full, cut: true };
+  if (compact.scene !== null && compact.bounds.w <= width) return compact;
+  return full;
 }
 
-/** The scene's bounds as lines, cut at the width. */
-function linesOf(drawn: Drawn, scene: Scene, width: number): PageLine[] {
+/** The scene's bounds as lines, cut at the width with a right overflow cue when wider. */
+function linesOf(drawn: Drawn, scene: Scene, width: number, icons: Icons): PageLine[] {
   const shown = Math.min(drawn.bounds.w, width);
-  if (drawn.last?.width === shown) return drawn.last.lines;
+  if (drawn.last?.width === shown && drawn.last.icons === icons) return drawn.last.lines;
   const { bounds } = drawn;
   const lines = pictureLines(
-    diagramPicture({ scene, width: shown, height: bounds.h, left: bounds.x, top: bounds.y }),
+    diagramPicture({
+      scene,
+      width: shown,
+      height: bounds.h,
+      left: bounds.x,
+      top: bounds.y,
+      bounds,
+      icons,
+    }),
   );
-  drawn.last = { width: shown, lines };
+  drawn.last = { width: shown, icons, lines };
   return lines;
 }
 
@@ -113,7 +123,17 @@ function fenceIndex(page: ParsedPage, block: CodeBlock): number | undefined {
 }
 
 function line(text: string, style: RunStyle, width: number): PageLine {
-  return { runs: cutRuns([{ text, style }], width, true) };
+  return { runs: cutRuns([{ text, style }], width, true, style) };
+}
+
+function captionLine(text: string, width: number, expandIcon?: string): PageLine {
+  if (expandIcon === undefined || width <= 2) return line(text, NAME, width);
+  return {
+    runs: [
+      ...cutRuns([{ text, style: NAME }], width - 2, true, NAME),
+      { text: ` ${expandIcon}`, style: EXPAND },
+    ],
+  };
 }
 
 function captionOf(diagram: Diagram): string {
@@ -126,7 +146,7 @@ const sourceKey = (key: string) => `${key}:source`;
 
 /**
  * A fence of a kind drawn: a caption, then the diagram cropped to what it draws, the lines of its
- * source it does not read and its notes muted below. `space` on the caption shows the source as code and back; `enter` and a click open the
+ * source it does not read and its notes muted below. `enter` and a click on the caption open the
  * diagram full screen when the reader's data can. A fence with no scene draws as code.
  */
 export const DIAGRAM_VIEW: FenceView = {
@@ -136,40 +156,42 @@ export const DIAGRAM_VIEW: FenceView = {
     if (full.scene === null) return undefined;
     const { width } = context;
     const key = sourceKey(fence.key);
-    const showsSource = () => context.state.get(key, false);
-    const flip = () => context.state.set(key, !showsSource());
+    const showsSource = context.state.get(key, false);
     const open = context.data.openDiagram;
     const index = open === undefined ? undefined : fenceIndex(fence.page, fence.block);
-    const opening = () => {
-      if (open !== undefined && index !== undefined) open(index);
-    };
-    const actions: StopActions =
-      index === undefined ? { toggle: flip } : { act: opening, toggle: flip, click: opening };
 
-    const caption = line(captionOf(full.diagram), NAME, width);
-    const stop: Stop = {
-      key: `${fence.key}:diagram`,
-      line: 0,
-      height: 1,
-      from: 0,
-      to: Math.max(1, runsWidth(caption.runs)),
-      actions,
-    };
-    const head = { lines: [caption], stops: [stop] };
-    if (showsSource()) return stacked([head, fence.code(width)]);
+    const caption = captionLine(
+      captionOf(full.diagram),
+      width,
+      index === undefined ? undefined : context.icons.expand,
+    );
+    const stops: Stop[] = [];
+    if (open !== undefined && index !== undefined) {
+      const opening = () => open(index);
+      const actions: StopActions = { act: opening, click: opening };
+      stops.push({
+        key: `${fence.key}:diagram`,
+        line: 0,
+        height: 1,
+        from: 0,
+        to: Math.max(1, runsWidth(caption.runs)),
+        actions,
+      });
+    }
+    const head = { lines: [caption], stops };
+    if (showsSource) return stacked([head, fence.code(width)]);
 
-    const { drawn, cut } = fitting(fenced, width);
+    const drawn = fitting(fenced, width);
     const scene = drawn.scene;
     if (scene === null) return undefined;
-    const lines = [caption, ...linesOf(drawn, scene, width)];
-    if (cut) lines.push(line(`cut at right: ${drawn.bounds.w} columns wide`, MUTED, width));
+    const lines = [caption, ...linesOf(drawn, scene, width, context.icons)];
     const problems = problemLines(drawn.diagram.problems, fenceLine(fence.block));
     for (const note of [...problems, ...drawn.diagram.notes]) {
       for (const runs of wrapTokens([{ text: plainLine(note) }], MUTED, width, undefined)) {
         lines.push({ runs });
       }
     }
-    return { lines, stops: [stop] };
+    return { lines, stops };
   },
   reveal: (key) => [{ key: sourceKey(key), value: true }],
 };

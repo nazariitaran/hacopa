@@ -16,7 +16,7 @@ function samplesPage(tag: number): string {
 }
 
 const layout = (page: ReturnType<typeof parsePage>, width: number) =>
-  layoutPage(page, { width, icons: ICONS.unicode });
+  layoutPage(page, { width, icons: ICONS.unicode, data: { openDiagram: () => {} } });
 
 describe("laying out a page with the four sample diagrams", () => {
   test("at 120 columns, and again at another width", () => {

@@ -605,8 +605,6 @@ export interface AppActions {
    * the page's body and that fence is no drawn diagram, it pushes nothing and the notice says so.
    */
   pushDiagram(pageId: number, index: number): Screen | undefined;
-  /** Shows the page's diagram at `index` on the diagram screen of `screenId`, nothing focused. */
-  showDiagram(screenId: number, index: number): void;
   /** Sets what the diagram screen of `screenId` shows. */
   setDiagramView(screenId: number, view: DiagramViewState): void;
   /** Pushes the overlay that shows the source of the page's diagram at `index`. */
@@ -3040,18 +3038,6 @@ export function createAppStore(options: {
       set({ screens: [...state.screens, top] });
       if (held === undefined) void showBody(pageId);
       return top;
-    },
-    showDiagram(screenId, index) {
-      const at = state.screens.findIndex((each) => each.id === screenId);
-      const shown = state.screens[at];
-      if (shown?.kind !== "diagram" || shown.diagram === index) return;
-      const screens = [...state.screens];
-      screens[at] = {
-        ...shown,
-        diagram: index,
-        diagramView: diagramViewStart(shown.diagramView?.size ?? null),
-      };
-      set({ screens });
     },
     setDiagramView(screenId, view) {
       const at = state.screens.findIndex((each) => each.id === screenId);

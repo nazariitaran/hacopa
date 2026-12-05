@@ -1,3 +1,4 @@
+import type { Icons } from "../icons.ts";
 import {
   CELL_BOLD,
   type CellPicture,
@@ -17,9 +18,11 @@ import {
   type Highlight,
   highlightOf,
   isLit,
+  type Rect,
   type Scene,
   type SceneBox,
   type SceneEdge,
+  sceneBounds,
   type Tone,
 } from "./scene.ts";
 
@@ -226,6 +229,44 @@ export interface DiagramPictureOptions {
   /** The scene cell drawn in the picture's top-left corner; the sticky rows stay above `top`. */
   readonly left?: number;
   readonly top?: number;
+  /** When given, draws overflow cues on any edge where the diagram continues past the window. */
+  readonly icons?: Icons;
+  /** Precomputed `sceneBounds(scene)`, to avoid scanning the scene when drawing overflow cues. */
+  readonly bounds?: Rect;
+}
+
+/** Which edges of a window hold overflow cues, or -1 where the diagram does not continue. */
+export interface DiagramCues {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * Where overflow cues lie in a window of the scene: on any side where `bounds` extends past the
+ * window. Narrow or short windows drop the near cue first so the far one keeps a cell of its own.
+ */
+export function diagramCues(scene: Scene, bounds: Rect, window: DiagramWindow): DiagramCues {
+  const { left, top, width, height } = window;
+  if (width <= 0 || height <= 0 || bounds.w <= 0 || bounds.h <= 0) {
+    return { left: -1, right: -1, top: -1, bottom: -1 };
+  }
+  const contentBottom = Math.min(height, Math.max(scene.stickyTop, bounds.y + bounds.h - top));
+  const contentRight = Math.min(width, Math.max(0, bounds.x + bounds.w - left));
+  const moreLeft = left > bounds.x;
+  const moreRight = left + width < bounds.x + bounds.w;
+  const moreUp = top > bounds.y;
+  const moreDown = top + height < bounds.y + bounds.h;
+  const right = moreRight && contentBottom > 0 ? width - 1 : -1;
+  const leftCol = moreLeft && (right < 0 || width >= 2) && contentBottom > 0 ? 0 : -1;
+  const scrollTop = scene.stickyTop;
+  const bottom = moreDown && height > scrollTop && contentRight > 0 ? height - 1 : -1;
+  const topRow =
+    moreUp && height > scrollTop && (bottom < 0 || height - scrollTop >= 2) && contentRight > 0
+      ? scrollTop
+      : -1;
+  return { left: leftCol, right, top: topRow, bottom };
 }
 
 /**
@@ -346,7 +387,58 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     }
   }
 
+  if (options.icons !== undefined) {
+    drawCues(options.icons, options.bounds ?? sceneBounds(scene));
+  }
+
   return draft.finish();
+
+  function drawCues(icons: Icons, bounds: Rect): void {
+    const cues = diagramCues(scene, bounds, {
+      left,
+      top,
+      width: draft.width,
+      height: draft.height,
+    });
+    const contentTop = scene.stickyTop > 0 ? 0 : Math.max(0, bounds.y - top);
+    const contentBottom = Math.min(
+      draft.height,
+      Math.max(scene.stickyTop, bounds.y + bounds.h - top),
+    );
+    const contentLeft = Math.max(0, bounds.x - left);
+    const contentRight = Math.min(draft.width, Math.max(0, bounds.x + bounds.w - left));
+    const y0 = cues.top >= 0 ? cues.top + 1 : contentTop;
+    const y1 = cues.bottom >= 0 ? cues.bottom - 1 : contentBottom - 1;
+    const midRow =
+      y0 <= y1 ? Math.floor((y0 + y1) / 2) : cues.top > 0 ? Math.floor((cues.top - 1) / 2) : -1;
+    const drawSide = (col: number, glyph: string) => {
+      for (let sy = contentTop; sy < contentBottom; sy++) {
+        draft.put(col, sy, " ", "text", "background");
+      }
+      if (midRow >= contentTop && midRow < contentBottom) {
+        draft.put(col, midRow, glyph, "accent", "background", CELL_BOLD);
+      }
+    };
+    if (cues.left >= 0) drawSide(cues.left, icons.moreLeft);
+    if (cues.right >= 0) drawSide(cues.right, icons.moreRight);
+
+    const x0 = cues.left >= 0 ? cues.left + 1 : contentLeft;
+    const x1 = cues.right >= 0 ? cues.right - 1 : contentRight - 1;
+    const midCol = x0 <= x1 ? Math.floor((x0 + x1) / 2) : -1;
+    const drawHorizontal = (row: number, glyph: string) => {
+      if (scene.stickyTop > 0 && top > 0 && row === scene.stickyTop) {
+        if (midCol < 0) return;
+        if (midCol - 1 >= x0) draft.put(midCol - 1, row, " ", "text", "background");
+        draft.put(midCol, row, glyph, "accent", "background", CELL_BOLD);
+        if (midCol + 1 <= x1) draft.put(midCol + 1, row, " ", "text", "background");
+        return;
+      }
+      for (let sx = x0; sx <= x1; sx++) draft.put(sx, row, " ", "text", "background");
+      if (midCol >= 0) draft.put(midCol, row, glyph, "accent", "background", CELL_BOLD);
+    };
+    if (cues.top >= 0) drawHorizontal(cues.top, icons.moreUp);
+    if (cues.bottom >= 0) drawHorizontal(cues.bottom, icons.moreDown);
+  }
 
   function border(box: SceneBox, b: Border, fg: ColourToken, bg: ColourToken): void {
     const { x, y, w, h } = box;

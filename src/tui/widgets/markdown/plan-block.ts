@@ -20,19 +20,17 @@ import {
 import { wrapChars } from "./wrap.ts";
 
 const NAME: RunStyle = { fg: "accent", bold: true };
+const EXPAND: RunStyle = { fg: "accent" };
 const MUTED: RunStyle = { fg: "mutedText" };
 const PROBLEM: RunStyle = { fg: "warning" };
 
 /** The densest density whose width fits, its height not limited; else the least dense, cut. */
-function fittingGeometry(
-  graph: PlanGraph,
-  width: number,
-): { geometry: CellGeometry; cut: boolean } {
+function fittingGeometry(graph: PlanGraph, width: number): CellGeometry {
   for (let i = DENSITIES.length - 1; i >= 0; i--) {
     const geometry = geometryOf(graph, DENSITIES[i] as Density);
-    if (geometry.width <= width) return { geometry, cut: false };
+    if (geometry.width <= width) return geometry;
   }
-  return { geometry: geometryOf(graph, DENSITIES[0] as Density), cut: true };
+  return geometryOf(graph, DENSITIES[0] as Density);
 }
 
 // The picture's lines for the last width and icons a geometry was drawn at, so laying the page out
@@ -63,7 +61,17 @@ function oneLine(text: string): string {
 }
 
 function line(text: string, style: RunStyle, width: number): PageLine {
-  return { runs: cutRuns([{ text, style }], width, true) };
+  return { runs: cutRuns([{ text, style }], width, true, style) };
+}
+
+function titleLine(text: string, width: number, expandIcon?: string): PageLine {
+  if (expandIcon === undefined || width <= 2) return line(text, NAME, width);
+  return {
+    runs: [
+      ...cutRuns([{ text, style: NAME }], width - 2, true, NAME),
+      { text: ` ${expandIcon}`, style: EXPAND },
+    ],
+  };
 }
 
 function problem(text: string, context: ViewContext): Laid {
@@ -87,9 +95,13 @@ const PLAN: BlockView = {
     if (plan === undefined) return problem(`plan "${name}" does not exist`, context);
 
     const { width } = context;
-    const title = line(oneLine(plan.name), NAME, width);
-    const stops: Stop[] = [];
     const { openPlan } = context.data;
+    const title = titleLine(
+      oneLine(plan.name),
+      width,
+      openPlan === undefined ? undefined : context.icons.expand,
+    );
+    const stops: Stop[] = [];
     // The stop covers the name only: a focused stop's cells are drawn in the selection colour, which
     // would hide the cards' colours.
     if (openPlan !== undefined) {
@@ -110,11 +122,8 @@ const PLAN: BlockView = {
     if (graph.layout.nodes.length === 0) {
       return { lines: [title, line("The plan holds no tickets", MUTED, width)], stops };
     }
-    const { geometry, cut } = fittingGeometry(graph, width);
+    const geometry = fittingGeometry(graph, width);
     const lines = [title, ...pictureOf(graph, geometry, width, context.icons)];
-    if (cut) {
-      lines.push(line(`cut at right: ${geometry.width} columns wide`, MUTED, width));
-    }
     return { lines, stops };
   },
 };
