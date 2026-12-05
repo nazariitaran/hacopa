@@ -296,11 +296,13 @@ pointing nowhere (`page check` finds them). Lists are in tree order; `folder del
 everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
 links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
 JSON, CSS, HTML, XML, C#, Java, Lua and PHP highlight in the TUI, others show plain (CLI prints
-bodies as written). `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
+bodies as written). Mermaid flowchart, state, C4 and sequence fences are drawn in the TUI and checked by `page check`. `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
 
 ```sh
 hacopa folder create guides/setup --json
 printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
+printf '```mermaid\nflowchart TD\n  A --> B\n```\n' | hacopa page check --body - --json
+printf '```mermaid\nflowchart TD\n  A ?? B\n```\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 printf '# Install\n\nSee [[Next]].\n' | hacopa page create Install --folder guides --body - --json
 hacopa page list --folder guides --json
 hacopa page check guides/install --json  # exits 1, code: validation, rule: page-problems

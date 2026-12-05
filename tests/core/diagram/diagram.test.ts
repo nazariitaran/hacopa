@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseC4 } from "../../../src/core/diagram/c4.ts";
-import { checkDiagram, diagramOf } from "../../../src/core/diagram/diagram.ts";
+import { checkDiagram } from "../../../src/core/diagram/check.ts";
+import { diagramOf } from "../../../src/core/diagram/diagram.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import type { Cell, Rect, Scene } from "../../../src/core/diagram/scene.ts";
 import { DIAGRAM_KIND_NAMES, readSource } from "../../../src/core/diagram/source.ts";

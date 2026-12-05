@@ -67,6 +67,53 @@ const ready = true;
 ```
 ~~~
 
+## Diagrams
+
+In the TUI, a `mermaid` fence (any case) holding a flowchart, a state diagram, a C4 diagram or a
+sequence diagram is drawn as a diagram, top to bottom whatever direction it names. A fence of any
+other Mermaid kind shows as code. `page check` reports a line of a drawn kind that hacopa does not
+read (`diagram-syntax`) and a diagram over a limit (`diagram-too-large`). Valid Mermaid that is read
+but not drawn, such as a state note, is shown as a note under the diagram, not a problem.
+
+What each kind reads:
+
+- Flowchart (`flowchart` or `graph`, and a direction): nodes in any bracket shape (`A[text]`,
+  `A(text)`, `A{text}`, `A([text])`, `A[(text)]`, `A((text))` and the rest), links `-->`, `---`,
+  `-.->`, `==>` and their longer forms with text inside the link or between pipes, chains
+  (`A --> B --> C`), `&` lists, `subgraph` ... `end`, and `direction`. `classDef`, `class`,
+  `style`, `linkStyle` and `click` lines are skipped.
+- State diagram (`stateDiagram` or `stateDiagram-v2`): `[*]` start and end, transitions
+  (`A --> B: event`), `state "Label" as id`, composite states (`state id {` ... `}`),
+  `<<choice>>`, `<<fork>>` and `<<join>>`, descriptions (`id: text`), and `direction`. Notes and
+  `--` regions are read but not drawn; `classDef`, `class` and `style` lines are skipped.
+- C4 (`C4Context`, `C4Container`, `C4Component`, `C4Dynamic` or `C4Deployment`): `Person`,
+  `System`, `Container` and `Component` with their `Db`, `Queue` and `_Ext` forms, boundaries
+  (`Boundary`, `Enterprise_Boundary`, `System_Boundary`, `Container_Boundary`, `Deployment_Node`,
+  `Node`) opened with `{` and closed with `}`, relationships (`Rel`, `BiRel`, `Rel_U`, `Rel_D`,
+  `Rel_L`, `Rel_R` and their long forms, `Rel_Back`, `RelIndex`), and `title`. `Update...`,
+  `Add...Tag` and `Lay_...` calls are skipped.
+- Sequence diagram (`sequenceDiagram`): `participant` and `actor` (with `as` and `create`),
+  messages with every arrow (`->`, `-->`, `->>`, `-->>`, `<<->>`, `-x`, `-)` and the rest) and
+  `+`/`-` activation, `activate` and `deactivate`, `Note left of|right of|over A[, B]: text`,
+  `loop`, `alt`/`else`, `opt`, `par`/`and`, `critical`/`option`, `break` and `rect` blocks closed
+  with `end`, `autonumber` and `title`. `box` is read but not drawn; `destroy`, `link`, `links`,
+  `properties` and `details` lines are skipped.
+
+Every kind reads `%%` comments, front matter with a `title`, and `accTitle` and `accDescr` lines.
+A diagram holds at most 40,000 characters, 120 nodes, states or elements, 200 edges, transitions
+or relationships, 40 subgraphs, composite states or boundaries, 40 participants, and 1,000
+sequence messages, notes and block lines. A diagram within those that is still too large once laid
+out is not drawn, and `page check` does not report it.
+
+~~~markdown
+```mermaid
+flowchart TD
+  A[Write] --> B{Review}
+  B -->|approved| C([Merge])
+  B -->|changes| A
+```
+~~~
+
 ## Wiki links
 
 Links to pages and tickets use `[[...]]`:
@@ -231,6 +278,8 @@ message:
 | `bad-value` | An attribute value that the block does not allow |
 | `missing-attribute` | A block without an attribute it requires, such as `::plan` without `name` |
 | `misplaced-block` | A block or markdown inside a container that does not hold it, or outside its required parent |
+| `diagram-syntax` | A line of a drawn `mermaid` diagram that hacopa does not read |
+| `diagram-too-large` | A `mermaid` diagram over a limit in "Diagrams" |
 | `unknown-status` | A `status` attribute naming a status the project does not have |
 | `unknown-milestone` | A `milestone` attribute naming a milestone the project does not have |
 | `unknown-plan` | A `::plan` block naming a plan the project does not have |
@@ -303,6 +352,24 @@ Mistake (`misplaced-block`):
 ::: tab Outside
 :::
 ```
+
+Mistake (`diagram-syntax`):
+
+~~~markdown
+```mermaid
+flowchart TD
+  A ?? B
+```
+~~~
+
+Mistake (`diagram-too-large`):
+
+~~~markdown
+```mermaid
+flowchart TD
+  a & b & c & d & e & f & g & h & i & j & k & l & m & n & o --> p & q & r & s & t & u & v & w & x & y & z & A & B & C
+```
+~~~
 
 Mistake (`unknown-status`):
 

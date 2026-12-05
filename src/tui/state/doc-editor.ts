@@ -1,3 +1,4 @@
+import { checkDiagram } from "../../core/diagram/check.ts";
 import {
   checkPage,
   type PageCheckProblem,
@@ -8,12 +9,12 @@ import { type ParsedPage, parsePage } from "../../core/markdown/segments.ts";
 export type PageProblem = PageCheckProblem;
 
 /**
- * A parsed page's problems from `checkPage()`: the parser's, the block specs', unknown statuses
- * and milestones, and broken links, which the reader's line above the page and the save notice
- * count.
+ * A parsed page's problems from `checkPage()`: the parser's, the block specs', the Mermaid
+ * fences', unknown statuses and milestones, and broken links, which the reader's line above the
+ * page and the save notice count.
  */
 export function problemsOf(page: ParsedPage, project?: PageCheckProject): readonly PageProblem[] {
-  return checkPage(page, project);
+  return checkPage(page, project, checkDiagram);
 }
 
 /** The problems a saved page's notice counts. */

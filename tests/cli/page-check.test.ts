@@ -15,6 +15,12 @@ import {
   withHandle,
 } from "./project-calls.ts";
 
+const mermaid = (...lines: string[]) => `${["```mermaid", ...lines, "```"].join("\n")}\n`;
+
+/** One line with 15 × 14 = 210 edges, past the edge limit. */
+const LETTERS = "abcdefghijklmnopqrstuvwxyzABC";
+const TOO_MANY_EDGES = `${[...LETTERS.slice(0, 15)].join(" & ")} --> ${[...LETTERS.slice(15)].join(" & ")}`;
+
 async function projectWithFixture(): Promise<Place> {
   const place = await newProject();
   ok(await run(["ticket", "create", "--title", "Release", "--json"], place));
@@ -57,6 +63,16 @@ describe("hacopa page check", () => {
         bad: "::: tabs\nLoose\n:::\n",
         line: 2,
         good: "::: tabs\n::: tab A\nLoose\n:::\n:::\n",
+      },
+      "diagram-syntax": {
+        bad: `Text\n${mermaid("sequenceDiagram", "Alice says hi")}`,
+        line: 4,
+        good: `Text\n${mermaid("sequenceDiagram", "Alice->>Bob: Hi")}`,
+      },
+      "diagram-too-large": {
+        bad: `Text\n${mermaid("flowchart TD", TOO_MANY_EDGES)}`,
+        line: 4,
+        good: `Text\n${mermaid("flowchart TD", "a & b --> c")}`,
       },
       "unknown-status": {
         bad: '\n::ticket-list status="Missing"\n',
@@ -174,6 +190,72 @@ describe("hacopa page check", () => {
     expect(allErr.error.details.problems.map((p) => p.page)).toEqual(["Broken", "Broken"]);
   });
 
+  test("reports a Mermaid fence's problems in text and JSON, and not a kind it does not draw", async () => {
+    const place = await newProject();
+    const body = [
+      "# Flows",
+      "",
+      mermaid("stateDiagram-v2", "[*] --> Idle", "Idle => Busy"),
+      mermaid("pie", "this is no state diagram"),
+      "::: tabs",
+      "::: tab C4",
+      mermaid("C4Context", 'Person(user, "User")', 'Rel(user, shop, "Buys")'),
+      ":::",
+      ":::",
+    ].join("\n");
+
+    const json = await run(["page", "check", "--body", "-", "--json"], place, body);
+    expect(json.exitCode).toBe(1);
+    expect(json.stdout).toBe("");
+    expect(oneDocument(json.stderr)).toEqual({
+      error: {
+        code: "validation",
+        message:
+          "2 problems, first at line 6 (diagram-syntax): this line is not state diagram syntax hacopa reads",
+        details: {
+          rule: "page-problems",
+          problems: [
+            {
+              page: null,
+              line: 6,
+              rule: "diagram-syntax",
+              message: "this line is not state diagram syntax hacopa reads",
+            },
+            {
+              page: null,
+              line: 19,
+              rule: "diagram-syntax",
+              message: 'the relationship names "shop", which is no element',
+            },
+          ],
+        },
+      },
+    });
+
+    const text = await run(["page", "check", "--body", "-"], place, body);
+    expect(text.exitCode).toBe(1);
+    expect(text.stdout).toBe("");
+    expect(text.stderr).toBe(
+      "hacopa: 2 problems, first at line 6 (diagram-syntax): this line is not state diagram syntax hacopa reads\n",
+    );
+  });
+
+  test("reads a fence whose name is entity-encoded, and a page that only mentions mermaid is clean", async () => {
+    const place = await newProject();
+    const encoded = "Text\n```&#109;ermaid\nflowchart TD\n  A ?? B\n```\n";
+    const bad = await run(["page", "check", "--body", "-", "--json"], place, encoded);
+    expect(bad.exitCode).toBe(1);
+    expect(oneDocument(bad.stderr)).toMatchObject({
+      error: { details: { problems: [{ page: null, line: 4, rule: "diagram-syntax" }] } },
+    });
+
+    const prose = "A mermaid swims.\n\n```ts\nconst mermaid = 1;\n```\n";
+    expect(ok(await run(["page", "check", "--body", "-", "--json"], place, prose))).toEqual({
+      pages: 1,
+      problems: [],
+    });
+  });
+
   test("checks more than 20 ticket links in one page via bulk lookup", async () => {
     const place = await newProject();
     await withHandle(place, async (project) => {
@@ -241,6 +323,7 @@ describe("hacopa syntax", () => {
     expect(plain.exitCode).toBe(0);
     expect(plain.stderr).toBe("");
     expect(plain.stdout).toBe(SYNTAX_REFERENCE);
+    expect(plain.stdout).toContain("\n## Diagrams\n");
 
     const lines = loggedText(place.home).trim().split("\n");
     expect(lines.length).toBe(1);

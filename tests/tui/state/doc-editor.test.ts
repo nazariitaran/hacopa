@@ -37,3 +37,26 @@ test("the reader and the save notice count parser, block spec, status, milestone
     'page "Guide" saved; 4 problems, the first on line 1',
   );
 });
+
+test("the reader and the save notice count Mermaid problems", () => {
+  const edges = "a & b & c & d & e & f & g & h & i & j & k & l & m & n & o";
+  const body = [
+    "```mermaid",
+    "flowchart TD",
+    "  A ?? B",
+    "```",
+    "",
+    "```mermaid",
+    "flowchart TD",
+    `  ${edges} --> p & q & r & s & t & u & v & w & x & y & z & A & B & C`,
+    "```",
+  ].join("\n");
+  const problems = pageProblems(body, pageCheckProject({}));
+  expect(problems.map(({ line, rule }) => ({ line, rule }))).toEqual([
+    { line: 3, rule: "diagram-syntax" },
+    { line: 8, rule: "diagram-too-large" },
+  ]);
+  expect(savedNotice("Flows", problems)).toBe(
+    'page "Flows" saved; 2 problems, the first on line 3',
+  );
+});

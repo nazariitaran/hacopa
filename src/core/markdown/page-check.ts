@@ -1,3 +1,6 @@
+import type { DiagramCheck } from "../diagram/check.ts";
+import { mermaidFences } from "../diagram/fences.ts";
+import type { DiagramRule } from "../diagram/source.ts";
 import { foldName } from "../names.ts";
 import { type BlockRule, checkBlocks } from "./block-check.ts";
 import { blockSpec, type ProjectReference } from "./block-specs.ts";
@@ -11,6 +14,9 @@ export type ProjectRule =
   | "unknown-page"
   | "unknown-ticket";
 
+/** A Mermaid parser's problems, as page rules. */
+export type DiagramPageRule = "diagram-syntax" | "diagram-too-large";
+
 /** Every rule `checkPage()` can report, in the order the checker runs. */
 export const PAGE_CHECK_RULES = [
   "unknown-block",
@@ -23,12 +29,14 @@ export const PAGE_CHECK_RULES = [
   "bad-value",
   "missing-attribute",
   "misplaced-block",
+  "diagram-syntax",
+  "diagram-too-large",
   "unknown-status",
   "unknown-milestone",
   "unknown-plan",
   "unknown-page",
   "unknown-ticket",
-] as const satisfies readonly (ProblemRule | BlockRule | ProjectRule)[];
+] as const satisfies readonly (ProblemRule | BlockRule | DiagramPageRule | ProjectRule)[];
 
 export type PageCheckRule = (typeof PAGE_CHECK_RULES)[number];
 
@@ -142,6 +150,41 @@ export function pageReferences(page: ParsedPage, scanLinks = true): PageReferenc
   };
 }
 
+/**
+ * Reads a Mermaid fence's source for its problems: `checkDiagram()`. It is passed in so that a
+ * caller checking pages with no Mermaid fence does not load the diagram parsers; such a caller
+ * passes `null`, after finding no fence with `mermaidFences()`.
+ */
+export type DiagramChecker = (source: string) => DiagramCheck;
+
+const DIAGRAM_RULES: { readonly [R in DiagramRule]: DiagramPageRule } = {
+  syntax: "diagram-syntax",
+  "too-large": "diagram-too-large",
+};
+
+/** The problems of the page's Mermaid fences of a drawn kind, at their page lines. */
+function diagramProblems(
+  page: ParsedPage,
+  checkDiagram: DiagramChecker | null,
+): PageCheckProblem[] {
+  const fences = mermaidFences(page);
+  if (fences.length === 0) return [];
+  if (checkDiagram === null) {
+    throw new Error("checkPage() was given no diagram checker for a page with a mermaid fence");
+  }
+  const out: PageCheckProblem[] = [];
+  for (const fence of fences) {
+    for (const problem of checkDiagram(fence.source).problems) {
+      out.push({
+        line: fence.line + problem.line - 1,
+        rule: DIAGRAM_RULES[problem.rule],
+        message: problem.message,
+      });
+    }
+  }
+  return out;
+}
+
 const LOOKUPS: { readonly [K in ProjectReference]: "hasStatus" | "hasMilestone" | "hasPlan" } = {
   status: "hasStatus",
   milestone: "hasMilestone",
@@ -149,11 +192,21 @@ const LOOKUPS: { readonly [K in ProjectReference]: "hasStatus" | "hasMilestone" 
 };
 
 /**
- * Checks a parsed page: the parser's problems, then what the block specs refuse, then unknown
- * statuses, milestones and plans on blocks, each kind in turn, then links to no page or no ticket.
+ * Checks a parsed page: the parser's problems, then what the block specs refuse, then the Mermaid
+ * fences' problems, then unknown statuses, milestones and plans on blocks, each kind in turn, then
+ * links to no page or no ticket. Throws when `checkDiagram` is null and the page has a mermaid
+ * fence.
  */
-export function checkPage(page: ParsedPage, project?: PageCheckProject): PageCheckProblem[] {
-  const out: PageCheckProblem[] = [...page.problems, ...checkBlocks(page)];
+export function checkPage(
+  page: ParsedPage,
+  project: PageCheckProject | undefined,
+  checkDiagram: DiagramChecker | null,
+): PageCheckProblem[] {
+  const out: PageCheckProblem[] = [
+    ...page.problems,
+    ...checkBlocks(page),
+    ...diagramProblems(page, checkDiagram),
+  ];
   for (const { refersTo, rule } of REFERENCES) {
     const has = project?.[LOOKUPS[refersTo]];
     if (has === undefined) continue;

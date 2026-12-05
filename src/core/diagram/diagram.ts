@@ -1,24 +1,8 @@
-import { parseC4 } from "./c4.ts";
-import { type ParsedGraph, parseFlowchart } from "./flowchart.ts";
+import { byLine, type DiagramCheck, parse, tooLong } from "./check.ts";
 import { graphScene } from "./graph-scene.ts";
 import type { Scene } from "./scene.ts";
-import { parseSequence, sequenceScene } from "./sequence.ts";
-import {
-  type Detail,
-  DIAGRAM_LIMITS,
-  type DiagramKind,
-  type DiagramProblem,
-  readSource,
-  type SourceLines,
-} from "./source.ts";
-import { parseState } from "./state.ts";
-
-export interface DiagramCheck {
-  /** Null for a kind that is not drawn. */
-  readonly kind: DiagramKind | null;
-  /** Problems about the source, in line order. */
-  readonly problems: readonly DiagramProblem[];
-}
+import { sequenceScene } from "./sequence-scene.ts";
+import { type Detail, DIAGRAM_LIMITS, type DiagramProblem, readSource } from "./source.ts";
 
 export interface Diagram extends DiagramCheck {
   /** The front matter's title, or a `title` line's. */
@@ -27,45 +11,6 @@ export interface Diagram extends DiagramCheck {
   readonly scene: Scene | null;
   /** About the drawing, not the source: shown under the diagram. */
   readonly notes: readonly string[];
-}
-
-const tooLong = (): DiagramProblem => ({
-  line: 1,
-  rule: "too-large",
-  message: `more than ${DIAGRAM_LIMITS.sourceLength} characters: the diagram is too large to draw`,
-});
-
-const byLine = (problems: readonly DiagramProblem[]) =>
-  [...problems].sort((a, b) => a.line - b.line);
-
-type Parsed =
-  | { readonly kind: "graph"; readonly graph: ParsedGraph }
-  | { readonly kind: "sequence"; readonly sequence: ReturnType<typeof parseSequence> };
-
-function parse(source: SourceLines, kind: DiagramKind, detail: Detail): Parsed {
-  switch (kind) {
-    case "flowchart":
-      return { kind: "graph", graph: parseFlowchart(source) };
-    case "state":
-      return { kind: "graph", graph: parseState(source) };
-    case "c4":
-      return { kind: "graph", graph: parseC4(source, detail) };
-    case "sequence":
-      return { kind: "sequence", sequence: parseSequence(source) };
-  }
-}
-
-/** The problems of a fence's source, with no layout or routing: what a page check reports. */
-export function checkDiagram(source: string): DiagramCheck {
-  if (source.length > DIAGRAM_LIMITS.sourceLength) {
-    const kind = readSource(source.slice(0, DIAGRAM_LIMITS.sourceLength)).kind;
-    return { kind, problems: kind === null ? [] : [tooLong()] };
-  }
-  const lines = readSource(source);
-  if (lines.kind === null) return { kind: null, problems: [] };
-  const parsed = parse(lines, lines.kind, "full");
-  const findings = parsed.kind === "graph" ? parsed.graph.findings : parsed.sequence.findings;
-  return { kind: lines.kind, problems: byLine(findings.problems) };
 }
 
 /**

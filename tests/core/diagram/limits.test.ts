@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseC4 } from "../../../src/core/diagram/c4.ts";
-import { checkDiagram, diagramOf } from "../../../src/core/diagram/diagram.ts";
+import { checkDiagram } from "../../../src/core/diagram/check.ts";
+import { diagramOf } from "../../../src/core/diagram/diagram.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import { parseSequence } from "../../../src/core/diagram/sequence.ts";
 import { DIAGRAM_LIMITS, readSource } from "../../../src/core/diagram/source.ts";

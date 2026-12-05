@@ -79,6 +79,11 @@ describe("drawing", () => {
     expect(lines(noneFrame)[1]).toMatch(/^│ text +│$/);
   });
 
+  test("the problems above the page count a Mermaid fence's problems", async () => {
+    const { setup } = await mountReader({ body: "text\n```mermaid\nflowchart TD\n  A ?? B\n```" });
+    expect(lineWith(setup.captureCharFrame(), "▲ 1 problem")).toContain("line 4:");
+  });
+
   test("collapses problem list when over 3 problems or when the reader box is short (even after a body update)", async () => {
     const many = await mountReader({
       body: "::a\n\n::b\n\n::c\n\n::d\n\n::e",

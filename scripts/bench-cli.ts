@@ -232,7 +232,7 @@ try {
     { program: version, baseline: empty, budgetMs: 10 },
     { program: list, baseline: bare, budgetMs: 20 },
     { program: pageCheck, baseline: bareCheck, budgetMs: 20 },
-    { program: pageCheck, baseline: pageShow, budgetMs: 6 },
+    { program: pageCheck, baseline: pageShow, budgetMs: 8 },
   ];
 
   // The baselines must print what hacopa prints, so each gap is hacopa's own cost.

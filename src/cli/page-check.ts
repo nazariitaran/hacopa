@@ -1,3 +1,4 @@
+import { mermaidFences } from "../core/diagram/fences.ts";
 import { HacopaError } from "../core/errors.ts";
 import {
   checkPage,
@@ -101,6 +102,10 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     }
   }
 
+  const checkDiagram = parsed.some((entry) => mermaidFences(entry.page).length > 0)
+    ? (await import("../core/diagram/check.ts")).checkDiagram
+    : null;
+
   const index = pageCheckProject({
     ...(statuses === undefined ? {} : { statuses }),
     ...(milestones === undefined ? {} : { milestones }),
@@ -111,7 +116,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
 
   const problems: ReportedProblem[] = [];
   for (const entry of parsed) {
-    for (const problem of checkPage(entry.page, index)) {
+    for (const problem of checkPage(entry.page, index, checkDiagram)) {
       problems.push({
         page: entry.name,
         line: problem.line,

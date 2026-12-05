@@ -9,6 +9,7 @@ import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer } from "@opentui/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
+import { checkDiagram } from "../../../core/diagram/check.ts";
 import { checkPage, type PageCheckProblem } from "../../../core/markdown/page-check.ts";
 import { type ParsedPage, parsePage } from "../../../core/markdown/segments.ts";
 import { notifyAvailability } from "../../commands/availability.ts";
@@ -82,7 +83,8 @@ export const EMPTY_PAGE = "This page is empty";
 /** Most individual problem lines shown in the header before collapsing the rest. */
 const MAX_SHOWN_PROBLEMS = 3;
 
-const defaultProblems = (page: ParsedPage): readonly PageCheckProblem[] => checkPage(page);
+const defaultProblems = (page: ParsedPage): readonly PageCheckProblem[] =>
+  checkPage(page, undefined, checkDiagram);
 
 function problemSummary(count: number, icon: string): string {
   return `${icon} ${count} ${count === 1 ? "problem" : "problems"}`;

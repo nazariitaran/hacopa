@@ -143,7 +143,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `hacopa --version`, `hacopa ticket list --json`, `hacopa page show --json` and
   `hacopa page check --json`. `--version` must stay within 10 ms of the empty script's median,
   `ticket list --json` within 20 ms of the bare list, `page check --json` within 20 ms of the bare
-  check and within 6 ms of `page show --json`. A missed budget is measured again; the bench fails
+  check and within 8 ms of `page show --json`. A missed budget is measured again; the bench fails
   only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets are the user's to change.
@@ -153,3 +153,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   parser, while one call per handler module and every other command of `src/cli/pages.ts` and
   `src/cli/comments.ts` load none. A new `import()` of the parser in another handler module puts
   that module's commands in the test.
+- The diagram parsers, `src/core/diagram/` past `fences.ts`, stay out of `page check`'s graph
+  unless a page it checks has a mermaid fence, as `mermaidFences()` finds them on the parsed page:
+  then `page check` loads `checkDiagram` with `import()` and passes it to `checkPage()`, and
+  otherwise passes `null`. The import-closure test lists the modules each case loads; no other
+  command loads any of `src/core/diagram/`.

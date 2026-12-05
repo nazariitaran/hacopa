@@ -1,11 +1,17 @@
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+// Made on first use: making one is slow next to a CLI call, and checking a page whose labels are
+// plain ASCII never needs one.
+let segmenter: Intl.Segmenter | undefined;
+function graphemes(text: string): Intl.Segments {
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  return segmenter.segment(text);
+}
 const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 
 /** Display width in cells; a grapheme takes at most two. */
 export function textWidth(text: string): number {
   if (PRINTABLE_ASCII.test(text)) return text.length;
   let width = 0;
-  for (const { segment } of graphemes.segment(text)) width += Math.min(2, Bun.stringWidth(segment));
+  for (const { segment } of graphemes(text)) width += Math.min(2, Bun.stringWidth(segment));
   return width;
 }
 
@@ -18,7 +24,7 @@ export function fit(text: string, max: number): string {
   if (textWidth(text) <= max) return text;
   let out = "";
   let width = 0;
-  for (const { segment } of graphemes.segment(text)) {
+  for (const { segment } of graphemes(text)) {
     const w = Math.min(2, Bun.stringWidth(segment));
     if (width + w > max - 1) break;
     out += segment;

@@ -2,7 +2,7 @@
 
 Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
-The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` parses, lays out and routes; `checkDiagram()` only parses.
+The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` in `diagram.ts` parses, lays out and routes; `checkDiagram()` in `check.ts` only parses, and that module loads no layout or routing code, so `page check` stays cheap: layout lives in `graph-scene.ts` and `sequence-scene.ts`, apart from the parsers.
 
 ## The fence index
 
@@ -15,6 +15,8 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 - A problem is about the source: a line the parser does not read (`syntax`) or a source over a limit (`too-large`). Its line is 1-based within the fence's content, front matter and comments counted. Problems are what `page check` reports.
 - A note is about the drawing: a direction drawn top to bottom, an edge with no route, a label with no room, valid Mermaid that is read but not drawn (an edge to a subgraph, a state note, a participant box). A note is never a page problem; the reader shows it under the diagram.
 - Valid Mermaid that is not drawn is a note, not a problem, so `page check` stays quiet on a page Mermaid itself draws.
+- `checkPage()` turns a problem into a page problem, rule `diagram-syntax` or `diagram-too-large`, with the `checkDiagram()` its caller passes. The TUI always passes it; `page check` loads it with `import()` only when `mermaidFences()` finds a fence, and passes `null` otherwise (see "CLI startup budget"). Given `null` for a page with a mermaid fence, `checkPage()` throws, so no caller drops diagram problems unseen.
+- The subset each kind reads and the limits are documented for users in "Diagrams" in `src/core/markdown/syntax.md`, which `hacopa syntax` prints and whose examples its test checks: a change to what a parser reads or to `DIAGRAM_LIMITS` changes that section.
 - Labels, ids and notes are stored text and are not sanitized here: whatever draws them passes them through `sanitize()`. A problem's message quotes source text only when it is a plain identifier.
 
 ## Limits

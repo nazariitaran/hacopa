@@ -9,6 +9,7 @@ const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
 const RECORDER = join(import.meta.dir, "module-recorder.ts");
 const PARSER = join(REPO, "src/core/markdown/");
+const DIAGRAM = join(REPO, "src/core/diagram/");
 
 const home = mkdtempSync(join(tmpdir(), "hacopa-closure-"));
 const lists = mkdtempSync(join(tmpdir(), "hacopa-closure-lists-"));
@@ -53,6 +54,25 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
 const parserModules = (modules: string[]) =>
   modules.filter((path) => path.startsWith(PARSER) && !path.endsWith("/syntax.md"));
 
+const diagramModules = (modules: string[]) =>
+  modules.filter((path) => path.startsWith(DIAGRAM)).sort();
+
+/**
+ * What `page check` may load of the diagram engine: the fence listing, and the parsers for a page
+ * with a mermaid fence.
+ */
+const FENCES = [join(DIAGRAM, "fences.ts")];
+const PARSERS = [
+  "c4.ts",
+  "check.ts",
+  "fences.ts",
+  "flowchart.ts",
+  "sequence.ts",
+  "source.ts",
+  "state.ts",
+  "text.ts",
+].map((name) => join(DIAGRAM, name));
+
 /** OpenTUI, React, and hacopa's syntax tokenizers must never load in the CLI. */
 const HIGHLIGHTING = /\/node_modules\/(@opentui|react)\/|\/src\/core\/syntax-highlight\.ts$/;
 const highlightingModules = (modules: string[]) =>
@@ -68,6 +88,7 @@ describe("the CLI does not load the markdown parser", () => {
     const modules = await loadedModules([MAIN, "--version"]);
     expect(modules).toContain(MAIN);
     expect(parserModules(modules)).toEqual([]);
+    expect(diagramModules(modules)).toEqual([]);
     expect(highlightingModules(modules)).toEqual([]);
   });
 
@@ -104,6 +125,7 @@ describe("the CLI does not load the markdown parser", () => {
     const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
     expect(modules).toContain(join(REPO, handler));
     expect(parserModules(modules)).toEqual([]);
+    expect(diagramModules(modules)).toEqual([]);
     expect(highlightingModules(modules)).toEqual([]);
   });
 
@@ -111,7 +133,18 @@ describe("the CLI does not load the markdown parser", () => {
     const modules = await loadedModules([MAIN, "page", "check", "--project", fixture.name]);
     expect(modules).toContain(join(REPO, "src/cli/page-check.ts"));
     expect(parserModules(modules)).toContain(join(PARSER, "segments.ts"));
+    expect(diagramModules(modules)).toEqual(FENCES);
     expect(highlightingModules(modules)).toEqual([]);
+  });
+
+  test("hacopa page check loads the diagram parsers, and no layout, only for a mermaid fence", async () => {
+    const check = (body: string) =>
+      loadedModules([MAIN, "page", "check", "--body", body, "--project", fixture.name]);
+    const fence = await check("```mermaid\nflowchart TD\n  A --> B\n```\n");
+    expect(diagramModules(fence)).toEqual(PARSERS);
+    expect(highlightingModules(fence)).toEqual([]);
+    const prose = await check("A mermaid swims.\n\n```ts\nconst mermaid = 1;\n```\n");
+    expect(diagramModules(prose)).toEqual(FENCES);
   });
 
   test("comment create, and page update on a page with threads, load the parser", async () => {
@@ -121,6 +154,7 @@ describe("the CLI does not load the markdown parser", () => {
     ]);
     expect(created).toContain(join(REPO, "src/cli/comments.ts"));
     expect(parserModules(created)).toContain(join(PARSER, "anchors.ts"));
+    expect(diagramModules(created)).toEqual([]);
     expect(highlightingModules(created)).toEqual([]);
 
     const updated = await loadedModules([
@@ -129,6 +163,7 @@ describe("the CLI does not load the markdown parser", () => {
     ]);
     expect(updated).toContain(join(REPO, "src/cli/pages.ts"));
     expect(parserModules(updated)).toContain(join(PARSER, "anchors.ts"));
+    expect(diagramModules(updated)).toEqual([]);
     expect(highlightingModules(updated)).toEqual([]);
   });
 });

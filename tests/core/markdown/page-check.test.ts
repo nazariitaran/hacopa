@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { checkDiagram } from "../../../src/core/diagram/check.ts";
 import {
   checkPage,
   PAGE_CHECK_RULES,
@@ -16,7 +17,13 @@ const PROJECT = pageCheckProject({
 });
 
 const rulesOf = (source: string) =>
-  checkPage(parsePage(source), PROJECT).map(({ line, rule }) => ({ line, rule }));
+  checkPage(parsePage(source), PROJECT, checkDiagram).map(({ line, rule }) => ({ line, rule }));
+
+const mermaid = (...lines: string[]) => ["```mermaid", ...lines, "```"].join("\n");
+
+/** One line with 15 × 14 = 210 edges, past the edge limit. */
+const LETTERS = "abcdefghijklmnopqrstuvwxyzABC";
+const TOO_MANY_EDGES = `${[...LETTERS.slice(0, 15)].join(" & ")} --> ${[...LETTERS.slice(15)].join(" & ")}`;
 
 describe("checkPage()", () => {
   test("every rule has a failing case with its line and a passing counterpart", () => {
@@ -73,6 +80,16 @@ describe("checkPage()", () => {
         bad: "::: tabs\nLoose\n:::\n",
         line: 2,
         good: "::: tabs\n::: tab One\nLoose\n:::\n:::\n",
+      },
+      "diagram-syntax": {
+        bad: `Intro\n\n${mermaid("flowchart TD", "  A ?? B")}\n`,
+        line: 5,
+        good: `Intro\n\n${mermaid("flowchart TD", "  A --> B")}\n`,
+      },
+      "diagram-too-large": {
+        bad: `Intro\n\n${mermaid("flowchart TD", TOO_MANY_EDGES)}\n`,
+        line: 5,
+        good: `Intro\n\n${mermaid("flowchart TD", "  a & b --> c & d")}\n`,
       },
       "unknown-status": {
         bad: '\n::ticket-list status="No such"\n',
@@ -159,14 +176,14 @@ describe("checkPage()", () => {
 
   test("a plan without a name is missing-attribute, and an unknown one says which; neither checked without the list", () => {
     const source = ["::plan", "::plan name=Ghost", "::plan name=launch PLAN"].join("\n");
-    const problems = checkPage(parsePage(source), PROJECT);
+    const problems = checkPage(parsePage(source), PROJECT, null);
     expect(problems).toEqual([
       { line: 1, rule: "missing-attribute", message: '"plan" needs name=<plan>' },
       { line: 2, rule: "unknown-plan", message: 'plan "Ghost" does not exist' },
       { line: 3, rule: "unknown-plan", message: 'plan "launch" does not exist' },
     ]);
     expect(
-      checkPage(parsePage(source), pageCheckProject({ milestones: [] })).map((p) => p.rule),
+      checkPage(parsePage(source), pageCheckProject({ milestones: [] }), null).map((p) => p.rule),
     ).toEqual(["missing-attribute"]);
   });
 
@@ -184,8 +201,8 @@ describe("checkPage()", () => {
       { line: 5, rule: "unknown-milestone" },
       { line: 6, rule: "unknown-milestone" },
     ]);
-    expect(checkPage(parsePage(source), pageCheckProject({ statuses: [] }))).toEqual([]);
-    expect(checkPage(parsePage(source), PROJECT)[0]?.message).toBe(
+    expect(checkPage(parsePage(source), pageCheckProject({ statuses: [] }), null)).toEqual([]);
+    expect(checkPage(parsePage(source), PROJECT, null)[0]?.message).toBe(
       'milestone "Gamma" does not exist',
     );
   });
@@ -208,6 +225,105 @@ describe("checkPage()", () => {
       { line: 4, rule: "unknown-ticket" },
       { line: 7, rule: "unknown-page" },
       { line: 10, rule: "unknown-page" },
+    ]);
+  });
+});
+
+describe("checkPage() on Mermaid fences", () => {
+  test("a bad line of each drawn kind is diagram-syntax at its page line, with the parser's message", () => {
+    const source = [
+      "# Diagrams",
+      "",
+      mermaid("flowchart TD", "  A --> B", "  A ?? B"),
+      "",
+      mermaid("stateDiagram-v2", "  [*] --> Idle", "  Idle => Busy"),
+      "",
+      mermaid("C4Context", '  Person(user, "User")', "  Banana"),
+      "",
+      mermaid("sequenceDiagram", "  Alice->>Bob: Hi", "  Alice says hi"),
+    ].join("\n");
+    expect(checkPage(parsePage(source), PROJECT, checkDiagram)).toEqual([
+      {
+        line: 6,
+        rule: "diagram-syntax",
+        message: "this line is not flowchart syntax hacopa reads",
+      },
+      {
+        line: 12,
+        rule: "diagram-syntax",
+        message: "this line is not state diagram syntax hacopa reads",
+      },
+      { line: 18, rule: "diagram-syntax", message: "this line is not C4 syntax hacopa reads" },
+      {
+        line: 24,
+        rule: "diagram-syntax",
+        message: "this line is not sequence diagram syntax hacopa reads",
+      },
+    ]);
+  });
+
+  test("a fence inside a tab is checked", () => {
+    const source = [
+      "::: tabs",
+      "::: tab Flow",
+      mermaid("flowchart TD", "  A --> B", "  end"),
+      ":::",
+      ":::",
+    ].join("\n");
+    expect(rulesOf(source)).toEqual([{ line: 6, rule: "diagram-syntax" }]);
+  });
+
+  test("a fence over a limit is one diagram-too-large on the line that passes it", () => {
+    const source = `Intro\n\n${mermaid("flowchart TD", "  A --> B", TOO_MANY_EDGES, "  A ?? B")}\n`;
+    expect(checkPage(parsePage(source), PROJECT, checkDiagram)).toEqual([
+      {
+        line: 6,
+        rule: "diagram-too-large",
+        message: "more than 200 edges: the diagram is too large to draw",
+      },
+    ]);
+  });
+
+  test("a clean diagram, another Mermaid kind and an empty fence are no problem", () => {
+    const source = [
+      mermaid("flowchart LR", "  A[Start] --> B{Ready?}", "  B -->|yes| C([Done])"),
+      mermaid("pie", '  "Dogs" : 3', "  this is no flowchart"),
+      mermaid(),
+      mermaid("", "   "),
+      "~~~MERMAID",
+      "erDiagram",
+      "  A ?? B",
+      "~~~",
+    ].join("\n");
+    expect(rulesOf(source)).toEqual([]);
+  });
+
+  test("the page's front matter and the fence's own count toward the line", () => {
+    const source = [
+      "---",
+      "title: Flows",
+      "---",
+      "",
+      mermaid("---", "title: Order", "---", "flowchart TD", "  A ?? B"),
+    ].join("\n");
+    expect(rulesOf(source)).toEqual([{ line: 10, rule: "diagram-syntax" }]);
+  });
+
+  test("an uppercase or entity-encoded fence name is read", () => {
+    for (const fence of ["```Mermaid", "```&#109;ermaid"]) {
+      const source = [fence, "flowchart TD", "  A ?? B", "```"].join("\n");
+      expect(rulesOf(source)).toEqual([{ line: 3, rule: "diagram-syntax" }]);
+    }
+  });
+
+  test("with no checker, a page with a mermaid fence of any kind throws and one without is checked", () => {
+    for (const kind of ["flowchart TD", "pie", ""]) {
+      const page = parsePage(`Intro\n\n${mermaid(kind)}\n`);
+      expect(() => checkPage(page, PROJECT, null)).toThrow(/diagram checker/);
+    }
+    const prose = parsePage("A mermaid swims.\n\n```ts\nconst mermaid = 1;\n```\n::nope\n");
+    expect(checkPage(prose, PROJECT, null).map((problem) => problem.rule)).toEqual([
+      "unknown-block",
     ]);
   });
 });

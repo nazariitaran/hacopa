@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { checkDiagram } from "../../../src/core/diagram/check.ts";
+import { DIAGRAM_LIMITS } from "../../../src/core/diagram/source.ts";
 import { BLOCK_SPECS } from "../../../src/core/markdown/block-specs.ts";
 import {
   checkPage,
@@ -46,7 +48,7 @@ function extractExamples(source: string): Example[] {
 
 describe("syntax.md", () => {
   test("parses and checks cleanly itself", () => {
-    expect(checkPage(parsePage(SYNTAX_REFERENCE), SAMPLE_PROJECT)).toEqual([]);
+    expect(checkPage(parsePage(SYNTAX_REFERENCE), SAMPLE_PROJECT, checkDiagram)).toEqual([]);
   });
 
   test("documents every block, attribute, value and checker rule", () => {
@@ -80,6 +82,14 @@ describe("syntax.md", () => {
     }
   });
 
+  test("the Diagrams section states every limit page check reports", () => {
+    const section = SYNTAX_REFERENCE.split(/^## /m).find((text) => text.startsWith("Diagrams\n"));
+    const { cells: _laidOut, ...counted } = DIAGRAM_LIMITS;
+    for (const limit of Object.values(counted)) {
+      expect(section).toMatch(new RegExp(`\\s${limit.toLocaleString("en-US")}\\s`));
+    }
+  });
+
   test("every example parses as claimed: valid ones clean, mistakes with the named rule", () => {
     const examples = extractExamples(SYNTAX_REFERENCE);
     const valid = examples.filter((example) => example.mistakeRule === undefined);
@@ -89,7 +99,7 @@ describe("syntax.md", () => {
     for (const example of valid) {
       expect({
         code: example.code,
-        problems: checkPage(parsePage(example.code), SAMPLE_PROJECT),
+        problems: checkPage(parsePage(example.code), SAMPLE_PROJECT, checkDiagram),
       }).toEqual({
         code: example.code,
         problems: [],
@@ -100,7 +110,7 @@ describe("syntax.md", () => {
     for (const example of mistakes) {
       const rule = example.mistakeRule;
       if (rule === undefined) continue;
-      const problems = checkPage(parsePage(example.code), SAMPLE_PROJECT);
+      const problems = checkPage(parsePage(example.code), SAMPLE_PROJECT, checkDiagram);
       expect(problems.map((problem) => problem.rule)).toContain(rule);
       coveredRules.add(rule);
     }
