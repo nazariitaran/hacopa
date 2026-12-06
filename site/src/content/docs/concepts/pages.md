@@ -13,10 +13,10 @@ Pages are hacopa's wiki: markdown documents in a tree of folders, shown on the D
 
 Pages and ticket descriptions are CommonMark with GFM tables, task lists, strikethrough and bare URLs. On top of that, hacopa adds:
 
-- `[[wiki links]]` to pages by path (`[[guides/Install]]`, or `[[Changelog]]` for a top-level page), ignoring case, and to tickets (`[[#12]]`), with an optional label after `|`;
-- `:::` blocks that hold markdown: tabs, details, callouts and columns;
+- `[[wiki links]]` to pages by path and to tickets by id;
+- `:::` blocks that arrange markdown: callouts, tabs, details and columns;
 - `::` blocks that draw the project's live data: ticket lists and tables, progress bars and plans;
-- highlighted code blocks, and Mermaid flowchart, state, C4 and sequence diagrams.
+- highlighted code blocks, and Mermaid flowchart, state, sequence, ER and C4 diagrams.
 
 ```hacopa
 # Release plan
@@ -32,7 +32,7 @@ Only release blockers land after Friday.
 ::plan name=Release
 ```
 
-The [page syntax](../../cli/page-syntax/) lists every block and attribute; `hacopa syntax` prints the same.
+[Writing pages](../../writing/markdown/) shows each of them with how the TUI draws it, and the [page syntax](../../cli/page-syntax/) reference lists every block and attribute; `hacopa syntax` prints the same.
 
 ## Checking a page
 
@@ -43,4 +43,4 @@ printf 'See [[Missing]].\n' | hacopa page check --body -
 hacopa page check
 ```
 
-Renaming or moving a page or a folder does not rewrite the links to it; `page check` finds the ones left pointing nowhere, and names the path of a page with the link's last name.
+Renaming or moving a page or a folder does not rewrite the links to it; `page check` finds the ones left pointing nowhere, and names the path of a page with the link's last name. See [checking pages](../../writing/checking/) for every rule.

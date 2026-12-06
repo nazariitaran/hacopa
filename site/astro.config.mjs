@@ -27,6 +27,7 @@ export default defineConfig({
       sidebar: [
         { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
+        { label: "Writing pages", items: [{ autogenerate: { directory: "writing" } }] },
         { label: "The TUI", items: [{ autogenerate: { directory: "tui" } }] },
         "agents/working-with-agents",
         {
