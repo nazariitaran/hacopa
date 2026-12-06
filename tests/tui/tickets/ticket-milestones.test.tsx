@@ -312,8 +312,8 @@ describe("the board card", () => {
   test("the cursor's card stays whole on screen when it gains a milestone through a save", async () => {
     const loaded = await ticketsProject(spread(12, ["To do"]), [], ["Alpha"]);
     const { app } = loaded;
-    // Height 26 -> room 17; with 1 below cue -> budget 16 -> 5 plain cards (15 rows) fit.
-    const { setup } = await mountTickets(mount, loaded, { height: 26 });
+    // Height 25 -> room 16 -> 5 plain cards (15 rows) fit.
+    const { setup } = await mountTickets(mount, loaded, { height: 25 });
     const id = loaded.ids[4] ?? -1;
     const before = await step(setup, () => app.actions.selectTicket(id));
     expect(columnsOf(before, ["To do"])[0]?.at(-1)).toBe(id);
@@ -350,8 +350,8 @@ describe("the board card", () => {
       ["Alpha"],
     );
     const { app, ids } = loaded;
-    // Height 26 -> room 17, budget 16: To do shows 5 plain cards (3 rows each), In progress shows 4 milestone cards (4 rows each).
-    const { arrow, setup } = await mountTickets(mount, loaded, { height: 26 });
+    // Height 25 -> room 16: To do shows 5 plain cards (3 rows each), In progress 4 milestone cards (4 rows each).
+    const { arrow, setup } = await mountTickets(mount, loaded, { height: 25 });
     const start = ids[4] ?? -1;
     const before = await step(setup, () => app.actions.selectTicket(start));
     const shownBefore = columnsOf(before, ["To do", "In progress"]);

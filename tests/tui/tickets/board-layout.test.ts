@@ -11,10 +11,11 @@ import {
   cardRoom,
   cardsFrom,
   clampTop,
-  columnSlice,
   columnsShown,
+  columnTitleWidth,
   initialBoardCursor,
   linesThrough,
+  overflows,
   revealCard,
   wrapCardTitle,
 } from "../../../src/tui/tickets/board-layout.ts";
@@ -134,47 +135,63 @@ describe("a column's cards in lines", () => {
     expect(cardRoom(undefined)).toBeUndefined();
   });
 
-  test("the cards shown from a top fit whole alongside above/below cues, and at least one", () => {
+  test("the cards shown from a top fit whole, and at least one", () => {
     // Heights: 4, 3, 4, 3 (total 14).
     const column = cards("m-m-");
-    // All 4 fit in 14 -> no overflow cues.
-    expect(columnSlice(column, 0, 14)).toEqual({ count: 4, above: 0, below: 0 });
-    // In 13: not all fit -> 1 row for below cue -> budget 12 -> 4+3+4 = 11 (3 cards, 1 below).
-    expect(columnSlice(column, 0, 13)).toEqual({ count: 3, above: 0, below: 1 });
-    // In 8: 1 row for below cue -> budget 7 -> 4+3 = 7 (2 cards, 2 below).
-    expect(columnSlice(column, 0, 8)).toEqual({ count: 2, above: 0, below: 2 });
-    // From top=1 in 11: 1 row for above cue, remaining 3+4+3 = 10 <= 10 -> all 3 fit, 0 below.
-    expect(columnSlice(column, 1, 11)).toEqual({ count: 3, above: 1, below: 0 });
-    // From top=1 in 9: above + below cues -> budget 7 -> 3+4 = 7 (2 cards, 1 above, 1 below).
-    expect(columnSlice(column, 1, 9)).toEqual({ count: 2, above: 1, below: 1 });
+    expect(cardsFrom(column, 0, 14)).toBe(4);
+    // 4 + 3 + 4 = 11 fits in 13; the last card would make 14.
+    expect(cardsFrom(column, 0, 13)).toBe(3);
+    expect(cardsFrom(column, 0, 8)).toBe(2);
+    expect(cardsFrom(column, 1, 10)).toBe(3);
+    expect(cardsFrom(column, 1, 9)).toBe(2);
     expect(cardsFrom(column, 0, 2)).toBe(1);
     expect(cardsFrom(column, 0, undefined)).toBeUndefined();
     expect(cardsFrom([], 0, 10)).toBe(0);
   });
 
+  test("a column overflows when its cards take more lines than its room, never before layout", () => {
+    // Heights: 4, 3, 4, 3 (total 14).
+    const column = cards("m-m-");
+    expect(overflows(column, 14, 20)).toBe(false);
+    expect(overflows(column, 13, 20)).toBe(true);
+    expect(overflows(column, undefined, 20)).toBe(false);
+    expect(overflows([], 0, 20)).toBe(false);
+    // One card taller than the room has nowhere to scroll.
+    expect(overflows(cards("m"), 2, 20)).toBe(false);
+    expect(columnTitleWidth(cards("m"), 2, 20)).toBe(20);
+  });
+
+  test("a column that overflows gives its scrollbar and the cell before it from its cards' width", () => {
+    const column = cards("m-m-");
+    expect(columnTitleWidth(column, 14, 20)).toBe(20);
+    expect(columnTitleWidth(column, 13, 20)).toBe(18);
+    expect(columnTitleWidth(column, 13, 2)).toBe(1);
+    expect(columnTitleWidth(column, undefined, 20)).toBe(20);
+  });
+
   test("the top is kept so that no blank space follows the last card", () => {
     // Heights: 4, 4, 4, 4, 3, 3.
     const column = cards("mmmm--");
-    // Last 3 cards take 4 + 3 + 3 = 10, plus 1 above cue = 11.
-    expect(clampTop(5, column, 11)).toBe(3);
-    expect(clampTop(5, column, 10)).toBe(4);
-    expect(clampTop(1, column, 11)).toBe(1);
+    // The last 3 cards take 4 + 3 + 3 = 10.
+    expect(clampTop(5, column, 10)).toBe(3);
+    expect(clampTop(5, column, 9)).toBe(4);
+    expect(clampTop(1, column, 10)).toBe(1);
     expect(clampTop(9, column, undefined)).toBe(5);
-    expect(clampTop(3, [], 11)).toBe(0);
+    expect(clampTop(3, [], 10)).toBe(0);
   });
 
   test("revealing a card moves the top as little as it takes to show it whole", () => {
     // Heights: 4, 3, 4, 3, 4, 3, 4, 3.
     const column = cards("m-m-m-m-");
-    // In room 9: from 0 with below cue (budget 8), cards 0 (4) + 1 (3) = 7 fit.
-    expect(revealCard(0, 1, column, 9)).toBe(0);
-    // Card 2 needs top=1 (above + below -> budget 7 -> cards 1 (3) + 2 (4) = 7).
-    expect(revealCard(0, 2, column, 9)).toBe(1);
-    // Card 4 needs top=3 (above + below -> budget 7 -> cards 3 (3) + 4 (4) = 7).
-    expect(revealCard(0, 4, column, 9)).toBe(3);
+    // In room 8 from 0, cards 0 (4) + 1 (3) = 7 fit.
+    expect(revealCard(0, 1, column, 8)).toBe(0);
+    // Card 2 needs top=1: cards 1 (3) + 2 (4) = 7.
+    expect(revealCard(0, 2, column, 8)).toBe(1);
+    // Card 4 needs top=3: cards 3 (3) + 4 (4) = 7.
+    expect(revealCard(0, 4, column, 8)).toBe(3);
     // Card 4 alone is 4 lines, so in room 4 it shows at the top.
     expect(revealCard(0, 4, column, 4)).toBe(4);
-    expect(revealCard(5, 2, column, 9)).toBe(2);
+    expect(revealCard(5, 2, column, 8)).toBe(2);
     expect(revealCard(0, 7, column, undefined)).toBe(0);
   });
 
@@ -185,15 +202,14 @@ describe("a column's cards in lines", () => {
     expect(linesThrough(column, -1)).toBe(0);
   });
 
-  test("a card's line counts from the top of the card area, accounting for an above cue", () => {
+  test("a card's line counts from the top of the card area", () => {
     // Heights: 4, 3, 4, 3, 4, 3.
     const column = cards("m-m-m-");
-    // From top=1 in room 12 (above + below -> budget 10 -> cards 1(3)+2(4)+3(3) = 10 fit):
-    // above cue takes line 0, card 1 at 1, card 2 at 4, card 3 at 8.
-    expect(cardLine(column, 1, 3, 12)).toBe(8);
-    expect(cardLine(column, 1, 0, 12)).toBe(0);
-    // In room 9 (above + below -> budget 7 -> cards 1(3)+2(4) fit), card 5 clamps to card 2 at line 4.
-    expect(cardLine(column, 1, 5, 9)).toBe(4);
+    // From top=1 in room 10, cards 1 (3) + 2 (4) + 3 (3) fit: card 1 at 0, card 2 at 3, card 3 at 7.
+    expect(cardLine(column, 1, 3, 10)).toBe(7);
+    expect(cardLine(column, 1, 0, 10)).toBe(0);
+    // In room 7, cards 1 (3) + 2 (4) fit, so card 5 clamps to card 2 at line 3.
+    expect(cardLine(column, 1, 5, 7)).toBe(3);
     expect(cardLine(column, 0, 5, undefined)).toBe(18);
   });
 
@@ -202,8 +218,9 @@ describe("a column's cards in lines", () => {
     expect(cardAtLine(column, 0, 0, 22)).toBe(0);
     expect(cardAtLine(column, 0, 3, 22)).toBe(0);
     expect(cardAtLine(column, 0, 4, 22)).toBe(1);
-    // From top=1: above cue is line 0, card 1 is lines 1..3, card 2 starts at line 4.
-    expect(cardAtLine(column, 1, 4, 22)).toBe(2);
+    // From top=1: card 1 is lines 0..2, card 2 starts at line 3.
+    expect(cardAtLine(column, 1, 2, 22)).toBe(1);
+    expect(cardAtLine(column, 1, 3, 22)).toBe(2);
     expect(cardAtLine(column, 0, 30, 10)).toBe(1);
     expect(cardAtLine(column, 0, 30, undefined)).toBe(5);
     expect(cardAtLine([], 0, 3, 20)).toBe(-1);

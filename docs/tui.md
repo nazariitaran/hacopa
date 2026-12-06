@@ -121,8 +121,8 @@ the keys; this file holds the mechanics behind them.
   renderable's control, or the nearest box around it that has one. A command with nothing to do
   returns `false`.
 - A scrollbar stands one cell from what it scrolls in every widget: the rows, the reader, the thread
-  panel and the ticket comments keep that cell beside the content, and the bar is the last column
-  before their border or edge.
+  panel, the ticket comments and the board's columns keep that cell beside the content, and the bar
+  is the last column before their border or edge.
 - `List`, `Tree` and `Table` draw only the rows on screen. A cursor key that is gone keeps the
   cursor's place. A cursor move scrolls as little as it takes to show the cursor; the wheel scrolls
   and leaves it. Row keys are `WIDGET_COMMANDS` (`field:rows`, `field:tree`), registered on each
@@ -331,6 +331,10 @@ the keys; this file holds the mechanics behind them.
   lands on the card on the cursor's screen line (`cardLine()`, `cardAtLine()`). The scroll reveals
   the cursor again when the lines through its card change (`linesThrough()`), as when a card at or
   above it gains or loses a milestone, but not after a wheel scroll.
+- A board column shows a scrollbar only while its cards overflow at the board's card width; its
+  cards are then narrower by the bar and its cell (`columnTitleWidth()`), so a column that fits keeps
+  the full width. The bar counts cards, not lines: it runs from the first card to the last top
+  (`clampTop()`), and a click or a drag sets the column's first card and moves no cursor.
 - The ticket detail draws the description with a `readOnly` reader. Its `ReaderData` comes from
   `useDescriptionData()` (`src/tui/tickets/description-data.ts`): the app store, the state's project
   and the link openers of `readerLinks()`, and nothing that writes (no `pageId`, `body`, `save` or

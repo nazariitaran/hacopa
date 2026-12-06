@@ -14,7 +14,15 @@ import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
 import { type Mounted, mountPerTest, step, wheelBurst } from "../render.ts";
 import { boxRows } from "../shell/command-lists.tsx";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
-import { charAt, columnOf, lines, lineWith, rowOf, strayColours } from "../widgets/helpers.tsx";
+import {
+  charAt,
+  columnOf,
+  lines,
+  lineWith,
+  rowOf,
+  strayColours,
+  thumbOf,
+} from "../widgets/helpers.tsx";
 import {
   BOARD_STATUSES,
   boardCursor,
@@ -113,6 +121,23 @@ function columnBorder(setup: Mounted, name: string): string | undefined {
   const corner = cellAt(setup, row - 1, columnOf(headerLine(frame, name), heading(name)) - 4);
   expect(corner?.char).toBe("┌");
   return corner?.fg;
+}
+
+/** The cell of a column's scrollbar on its first card row: the last before the panel's right border. */
+function barCell(frame: string, name: string): { x: number; y: number } {
+  const header = headerLine(frame, name);
+  const left = columnOf(header, heading(name)) - 4;
+  return { x: columnOf(header, "│", left + 1) - 1, y: rowOf(frame, ` ${heading(name)} `) + 1 };
+}
+
+/** A column's scrollbar column, as drawn from its first card row down to the panel's bottom border. */
+function barOf(frame: string, name: string): string {
+  const all = lines(frame);
+  const { x, y } = barCell(frame, name);
+  let cells = "";
+  for (let row = y; charAt(all[row] ?? "", x + 1) === "│"; row++)
+    cells += charAt(all[row] ?? "", x);
+  return cells;
 }
 
 /** The rows of the board, from its first panel's top border to its last's bottom one. */
@@ -472,13 +497,12 @@ describe("the board's cursor", () => {
     expect(frame).not.toContain("#1 Ticket 1 ");
     await press(HOME);
     expect(boardCursor(setup)).toBe(ids[0] ?? -1);
-    // Without the top scroll cue, 7 cards fit; once scrolled, the cue leaves room for 6.
     const firstPage = (columnsOf(setup.captureCharFrame(), ["To do"])[0] ?? []).length;
     expect(firstPage).toBe(7);
     await press(PAGE_DOWN);
     expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(7);
     await press(PAGE_DOWN);
-    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(13);
+    expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(14);
     await press(PAGE_UP);
     expect(ids.indexOf(boardCursor(setup) ?? -1)).toBe(7);
     await press(PAGE_UP);
@@ -720,10 +744,9 @@ function cardEdges(frame: string, name: string): { tops: number; bottoms: number
 }
 
 describe("the board's scrolling", () => {
-  // The column's cards get the terminal's height less 8 rows (the shell's 5 and the panel's 3),
-  // minus 1 row for the below cue while cards sit below. Plain cards take 3 rows:
-  // height 30 -> room 22 -> budget 21 -> 7 cards; 31 -> 22 -> 7; 32 -> 23 -> 7; 33 -> 24 -> 8; 34 -> 25 -> 8.
-  const WHOLE_CARDS = { 30: 7, 31: 7, 32: 7, 33: 8, 34: 8 } as const;
+  // The column's cards get the terminal's height less 8 rows (the shell's 5 and the panel's 3).
+  // Plain cards take 3 rows: height 30 -> room 22 -> 7 cards; 31 -> 23 -> 7; 32 -> 24 -> 8.
+  const WHOLE_CARDS = { 30: 7, 31: 7, 32: 8, 33: 8, 34: 8 } as const;
   const HEIGHTS = [30, 31, 32, 33, 34] as const;
 
   test.each(HEIGHTS)("at a height of %i only whole cards are drawn", async (height) => {
@@ -733,26 +756,90 @@ describe("the board's scrolling", () => {
     const whole = WHOLE_CARDS[height];
     expect(cardEdges(frame, "To do")).toEqual({ tops: whole, bottoms: whole });
     expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, whole));
-    expect(frame).toContain(`${20 - whole} more below`);
-    expect(frame).not.toContain("more above");
   });
 
-  test("each column shows how many cards are out of view above and below", async () => {
-    const loaded = await ticketsProject(spread(20, ["To do"]));
+  test.each([80, 120])(
+    "at %i columns a column whose cards do not fit shows a scrollbar beside them, its thumb its share",
+    async (width) => {
+      const loaded = await ticketsProject([
+        ...spread(20, ["To do"]),
+        { title: "Alone", status: "Done" },
+      ]);
+      const { setup } = await mountTickets(mount, loaded, { width, height: 30 });
+      const frame = setup.captureCharFrame();
+      expect(cardLines(frame, 1)[0]).toMatch(/^ #1 Ticket 1 +$/);
+      const bar = barOf(frame, "To do");
+      expect(bar).toHaveLength(22);
+      expect(bar).toMatch(/^█+[▀▄]? +$/);
+      expect(barOf(frame, "In progress")).not.toMatch(/[█▀▄]/);
+      expect(barOf(frame, "Done")).not.toMatch(/[█▀▄]/);
+      expect(frame).not.toMatch(/more (above|below)/);
+      // 7 of 20 cards show in 22 rows.
+      const { drawn, share } = thumbOf(setup);
+      expect(share).toBeCloseTo((22 * 7) / 20);
+      expect(Math.abs(drawn - share)).toBeLessThanOrEqual(1);
+    },
+  );
+
+  test("a column's scrollbar stands a cell from its cards, and a column that fits keeps the cell", async () => {
+    const loaded = await ticketsProject([
+      ...spread(20, ["To do"]),
+      { title: "Alone", status: "In progress" },
+    ]);
+    const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
+    const frame = setup.captureCharFrame();
+    const titleRow = lines(frame)[rowOf(frame, "#1 ")] ?? "";
+    const todo = barCell(frame, "To do");
+    expect(charAt(titleRow, todo.x - 2)).toBe("│");
+    expect(charAt(titleRow, todo.x - 1)).toBe(" ");
+    expect(charAt(titleRow, todo.x)).toBe("█");
+    // The card's own right border is the last cell before the panel's.
+    expect(charAt(titleRow, barCell(frame, "In progress").x)).toBe("│");
+  });
+
+  test("each column's thumb follows that column's own scroll", async () => {
+    // To do holds the odd ids, In progress the even ones.
+    const loaded = await ticketsProject(spread(40, ["To do", "In progress"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
-    const atTop = setup.captureCharFrame();
-    expect(atTop).toContain("13 more below");
-    expect(atTop).not.toContain("more above");
+    const atTop = barOf(setup.captureCharFrame(), "To do");
+    expect(atTop).toMatch(/^█/);
 
     const mid = await wheel(setup, "To do", "down", 5);
-    // room 22, above cue (1) + below cue (1) -> budget 20 -> 6 cards (indices 5..10), 5 above, 9 below.
-    expect(mid).toContain("5 more above");
-    expect(mid).toContain("9 more below");
+    const scrolled = barOf(mid, "To do");
+    expect(scrolled.search(/[█▀▄]/)).toBeGreaterThan(0);
+    expect(scrolled).toMatch(/ $/);
+    expect(barOf(mid, "In progress")).toBe(atTop);
 
-    const atEnd = await press(END);
-    // room 22, above cue (1) -> budget 21 -> 7 cards (indices 13..19), 13 above, 0 below.
-    expect(atEnd).toContain("13 more above");
-    expect(atEnd).not.toContain("more below");
+    const atEnd = barOf(await press(END), "To do");
+    expect(atEnd).toMatch(/^ /);
+    expect(atEnd).toMatch(/█$/);
+  });
+
+  test("a click on a column's scrollbar track and a drag of its thumb scroll that column alone", async () => {
+    // To do holds the odd ids, In progress the even ones.
+    const loaded = await ticketsProject(spread(40, ["To do", "In progress"]));
+    const { arrow, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
+    await arrow("down");
+    expect(selectedId(loaded.app)).toBe(3);
+    const { x, y } = barCell(setup.captureCharFrame(), "To do");
+    const firstShown = (frame: string) => columnsOf(frame, ["To do"])[0]?.[0] ?? -1;
+    const thumbRow = (frame: string) => y + barOf(frame, "To do").search(/[█▀▄]/);
+
+    const clicked = await step(setup, () => setup.mockMouse.click(x, y + 21));
+    // Of 20 cards, 7 show: a click near the track's end scrolls past the middle.
+    expect(firstShown(clicked)).toBeGreaterThan(13);
+    expect(columnsOf(clicked, ["In progress"])[0]?.[0]).toBe(2);
+    // The cursor stays on its card, off screen now.
+    expect(selectedId(loaded.app)).toBe(3);
+    expect(boardCursor(setup)).toBeNull();
+
+    const down = await step(setup, () => setup.mockMouse.drag(x, thumbRow(clicked), x, y + 40));
+    expect(columnsOf(down, ["To do"])[0]?.at(-1)).toBe(39);
+    expect(barOf(down, "To do")).toMatch(/█$/);
+
+    const up = await step(setup, () => setup.mockMouse.drag(x, thumbRow(down), x, y - 10));
+    expect(firstShown(up)).toBe(1);
+    expect(barOf(up, "To do")).toMatch(/^█/);
   });
 
   test("creating a ticket in a long column scrolls the new card into view when the form closes", async () => {
@@ -774,8 +861,7 @@ describe("the board's scrolling", () => {
     expect(loaded.app.getState().screens.at(-1)?.kind).toBe("tickets");
     expect(frame).toContain("#31 New bottom card");
     expect(boardCursor(setup)).toBe(31);
-    expect(frame).toContain("more above");
-    expect(frame).not.toContain("more below");
+    expect(barOf(frame, "To do")).toMatch(/^ .*█$/);
   });
 
   test("a terminal growing a row at a time draws each new whole card and no part one", async () => {
@@ -793,7 +879,7 @@ describe("the board's scrolling", () => {
     }
   });
 
-  // At height 30 (room 22, 1 cue -> budget 21) plain cards hold 7; at 50 (room 42, 1 cue -> 41), 13.
+  // At height 30 (room 22) plain cards hold 7; at 50 (room 42), 14.
   test("a taller terminal fills every column, the cursor's and the others", async () => {
     const loaded = await ticketsProject(spread(40, ["To do"]));
     const { press, setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
@@ -802,7 +888,7 @@ describe("the board's scrolling", () => {
     expect(shown).toEqual(loaded.ids.slice(33));
 
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(27));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(26));
     expect(boardCursor(setup)).toBe(40);
   });
 
@@ -811,7 +897,7 @@ describe("the board's scrolling", () => {
     const { setup } = await mountTickets(mount, loaded, { width: 120, height: 30 });
     expect(columnsOf(setup.captureCharFrame(), ["To do"])[0]).toEqual(loaded.ids.slice(0, 7));
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, 13));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(0, 14));
     expect(boardCursor(setup)).toBe(1);
   });
 
@@ -822,7 +908,7 @@ describe("the board's scrolling", () => {
     await arrow("right");
     expect(parkedCell(setup)).not.toBeNull();
     const frame = await resize(setup, 120, 50);
-    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(27));
+    expect(columnsOf(frame, ["To do"])[0]).toEqual(loaded.ids.slice(26));
     expect(parkedCell(setup)).not.toBeNull();
   });
 
@@ -835,8 +921,22 @@ describe("the board's scrolling", () => {
     const frame = await resize(setup, 120, 30);
     expect(boardCursor(setup)).toBe(before);
     const shown = columnsOf(frame, ["To do"])[0] ?? [];
-    expect(shown).toHaveLength(6);
+    expect(shown).toHaveLength(7);
     expect(shown).toContain(before ?? -1);
+  });
+
+  test("a resize that widens the cards as the cursor's column starts to overflow keeps its card in view", async () => {
+    const loaded = await ticketsProject(spread(5, ["To do"]));
+    // At 76x24 the 5 cards fit; at 82x20 the column overflows, and its bar takes back the 2 cells
+    // the wider board gave its cards, so their width is the same.
+    const { arrow, setup } = await mountTickets(mount, loaded, { width: 76, height: 24 });
+    for (let turn = 0; turn < 4; turn++) await arrow("down");
+    expect(boardCursor(setup)).toBe(5);
+    expect(barOf(setup.captureCharFrame(), "To do")).not.toMatch(/[█▀▄]/);
+    const frame = await resize(setup, 82, 20);
+    expect(barOf(frame, "To do")).toMatch(/[█▀▄]/);
+    expect(columnsOf(frame, ["To do"])[0]).toContain(5);
+    expect(boardCursor(setup)).toBe(5);
   });
 
   test("a narrower terminal that fits fewer columns keeps the cursor's column in view", async () => {
@@ -926,8 +1026,8 @@ describe("the board's scrolling", () => {
     });
     const after = await step(setup);
     expect(columnsOf(after, ["To do"])[0]?.[0]).toBe(3);
-    // At height 50, 13 cards fit in In progress -> last 13 of 30 even ids start at index 17 (id 36).
-    expect(columnsOf(after, ["In progress"])[0]?.[0]).toBe(36);
+    // At height 50, 14 cards fit in In progress -> last 14 of 30 even ids start at index 16 (id 34).
+    expect(columnsOf(after, ["In progress"])[0]?.[0]).toBe(34);
   });
 
   test("a move to the next column after the wheel took the cursor off screen lands on a card shown", async () => {
@@ -959,8 +1059,8 @@ describe("the board's scrolling", () => {
     expect(parkedCell(setup)).not.toBeNull();
     const frame = await arrow("right");
     // To do card 2 starts at screen line 6 (0..2, 3..5, 6..8).
-    // Done has above cue at line 0, card 5 (#12) at 1..3, card 6 (#14) at 4..6, card 7 (#16) at 7..9 -> line 6 hits #14.
-    expect(boardCursor(setup)).toBe(14);
+    // Done has card 5 (#12) at 0..2, card 6 (#14) at 3..5, card 7 (#16) at 6..8 -> line 6 hits #16.
+    expect(boardCursor(setup)).toBe(16);
     expect(columnsOf(frame, ["Done"])[0]?.[0]).toBe(12);
   });
 

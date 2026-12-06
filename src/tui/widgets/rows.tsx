@@ -202,12 +202,14 @@ export function wheelRows(event: MouseEvent): number {
 export function ScrollBar(props: {
   readonly bar: RefObject<ScrollBarRenderable | null>;
   readonly size: number;
+  /** What shows of `size`; without it, the view the caller last gave the bar itself. */
+  readonly view?: number;
   readonly position: number;
   readonly onScroll: (position: number) => void;
   /** True while the caller is syncing scrollbar geometry so programmatic updates do not echo. */
   readonly syncing?: RefObject<boolean>;
 }) {
-  const { bar, size, position, onScroll, syncing } = props;
+  const { bar, size, view, position, onScroll, syncing } = props;
   const colours = useColours();
   const latest = useRef(onScroll);
   const ownSyncing = useRef(false);
@@ -225,7 +227,7 @@ export function ScrollBar(props: {
     if (bar.current === null) return;
     guard.current = true;
     try {
-      sizeScrollBar(bar.current, size, bar.current.viewportSize);
+      sizeScrollBar(bar.current, size, view ?? bar.current.viewportSize);
       bar.current.scrollPosition = position;
     } finally {
       guard.current = false;

@@ -14,6 +14,8 @@ export const COLUMN_GAP = 1;
 export const SIDE_MARK = 1;
 /** The cells of a column's borders, a card's borders and its horizontal padding. */
 const CARD_FRAME_SIDES = 6;
+/** The cells a column's scrollbar takes from its cards: the bar and the cell before it. */
+export const SCROLL_BAR_CELLS = 2;
 /** The least height of a card: top border, one title line, bottom border. */
 export const CARD_HEIGHT = 3;
 /** The lines a column takes beside its cards: its top border, its header and its bottom border. */
@@ -28,6 +30,39 @@ export function cardInnerWidth(bodyWidth: number, shown: number, sideways: boole
     ? bodyWidth - 2 * SIDE_MARK - (shown + 1) * COLUMN_GAP
     : bodyWidth - (shown - 1) * COLUMN_GAP;
   return Math.max(1, Math.floor(available / shown) - CARD_FRAME_SIDES);
+}
+
+/**
+ * Whether a column's cards take more than `room` lines, so it shows a scrollbar; never before it
+ * is laid out, and never for one card, which has nowhere to scroll.
+ */
+export function overflows(
+  cards: readonly TicketRecord[],
+  room: number | undefined,
+  titleWidth: number,
+): boolean {
+  if (room === undefined || cards.length <= 1) return false;
+  let used = 0;
+  for (const card of cards) {
+    used += cardHeight(card, titleWidth);
+    if (used > room) return true;
+  }
+  return false;
+}
+
+/**
+ * The text width of a column's cards on a board whose cards have `titleWidth`: less the scrollbar
+ * and the cell before it while they overflow. A narrower card is never shorter, so a column that
+ * overflows at the board's width still overflows at its own.
+ */
+export function columnTitleWidth(
+  cards: readonly TicketRecord[],
+  room: number | undefined,
+  titleWidth: number,
+): number {
+  return overflows(cards, room, titleWidth)
+    ? Math.max(1, titleWidth - SCROLL_BAR_CELLS)
+    : titleWidth;
 }
 
 /**
@@ -194,49 +229,7 @@ export function clampFirst(first: number, shown: number | undefined, count: numb
 }
 
 // A column's cards differ in height, so what fits is counted in lines: `room` is the lines a column
-// has for its cards and any overflow cues, undefined before it is laid out.
-
-export interface ColumnSlice {
-  /** Whole cards shown from `top`; undefined before layout. */
-  readonly count: number | undefined;
-  /** Cards out of view above `top`. */
-  readonly above: number;
-  /** Cards out of view below the last shown card. */
-  readonly below: number;
-}
-
-/** Which cards fit from `top` in `room`, reserving a line for the above/below cue when needed. */
-export function columnSlice(
-  cards: readonly TicketRecord[],
-  top: number,
-  room: number | undefined,
-  titleWidth?: number,
-): ColumnSlice {
-  if (cards.length === 0) return { count: 0, above: 0, below: 0 };
-  const above = Math.max(0, Math.min(top, cards.length));
-  if (room === undefined) return { count: undefined, above, below: 0 };
-  const aboveRow = above > 0 ? 1 : 0;
-  const remaining = cards.length - above;
-  let allUsed = 0;
-  let allFit = true;
-  for (let at = above; at < cards.length; at++) {
-    allUsed += cardHeight(cards[at] as TicketRecord, titleWidth);
-    if (allUsed > room - aboveRow) {
-      allFit = false;
-      break;
-    }
-  }
-  if (allFit) return { count: remaining, above, below: 0 };
-  const budget = Math.max(0, room - aboveRow - 1);
-  let used = 0;
-  let count = 0;
-  for (let at = above; at < cards.length; at++) {
-    used += cardHeight(cards[at] as TicketRecord, titleWidth);
-    if (used > budget && count > 0) break;
-    count++;
-  }
-  return { count, above, below: remaining - count };
-}
+// has for its cards, undefined before it is laid out.
 
 /** How many whole cards from `top` fit in `room`; at least one while there is a card there. */
 export function cardsFrom(
@@ -245,13 +238,22 @@ export function cardsFrom(
   room: number | undefined,
   titleWidth?: number,
 ): number | undefined {
-  return columnSlice(cards, top, room, titleWidth).count;
+  if (cards.length === 0) return 0;
+  if (room === undefined) return undefined;
+  let used = 0;
+  let count = 0;
+  for (let at = Math.max(0, top); at < cards.length; at++) {
+    used += cardHeight(cards[at] as TicketRecord, titleWidth);
+    if (used > room && count > 0) break;
+    count++;
+  }
+  return count;
 }
 
 /**
  * How far page-up moves from card `at`: to the first card of the screenful that ends just above
- * it. Counting from the current top instead would make page-up shorter than the page-down before
- * it, since a scrolled column gives a row to the cue of the cards above.
+ * it. Counting from the current top instead would step by the cards below the top, which differ
+ * in height from those above it.
  */
 export function pageUpFrom(
   cards: readonly TicketRecord[],
@@ -263,30 +265,18 @@ export function pageUpFrom(
   return Math.max(1, at - topEndingAt(cards, at - 1, room, titleWidth));
 }
 
-/** The first card of the cards that fit in `room` and end with card `last`. */
+/** The first card of the cards that fit in `room` and end with card `last`; at least `last`. */
 function topEndingAt(
   cards: readonly TicketRecord[],
   last: number,
   room: number,
   titleWidth?: number,
 ): number {
-  const belowRow = last < cards.length - 1 ? 1 : 0;
-  let fromZero = 0;
-  let fitsFromZero = true;
-  for (let at = 0; at <= last; at++) {
-    fromZero += cardHeight(cards[at] as TicketRecord, titleWidth);
-    if (fromZero > room - belowRow) {
-      fitsFromZero = false;
-      break;
-    }
-  }
-  if (fitsFromZero) return 0;
-  const budget = Math.max(0, room - 1 - belowRow);
   let used = cardHeight(cards[last] as TicketRecord, titleWidth);
   let top = last;
-  while (top > 1) {
+  while (top > 0) {
     used += cardHeight(cards[top - 1] as TicketRecord, titleWidth);
-    if (used > budget) break;
+    if (used > room) break;
     top--;
   }
   return top;
@@ -322,17 +312,20 @@ export function revealCard(
   return clampTop(next, cards, room, titleWidth);
 }
 
-/** Each column's first card shown, kept within its cards and `room`; the same map when none moves. */
+/**
+ * Each column's first card shown, kept within its cards and `room`, at the column's own text
+ * width of the board's `titleWidth`; the same map when none moves.
+ */
 export function clampTops(
   tops: ReadonlyMap<number, number>,
   columns: readonly StatusGroup[],
   room: number | undefined,
-  titleWidth?: number,
+  titleWidth: number,
 ): ReadonlyMap<number, number> {
   let next: Map<number, number> | undefined;
   for (const { status, tickets } of columns) {
     const top = tops.get(status.id) ?? 0;
-    const clamped = clampTop(top, tickets, room, titleWidth);
+    const clamped = clampTop(top, tickets, room, columnTitleWidth(tickets, room, titleWidth));
     if (clamped === top) continue;
     next ??= new Map(tops);
     next.set(status.id, clamped);
@@ -386,7 +379,7 @@ export function cardLine(
   if (at < top) return 0;
   const shown = cardsFrom(cards, top, room, titleWidth);
   const last = Math.min(at, shown === undefined ? cards.length - 1 : top + shown - 1);
-  let line = top > 0 ? 1 : 0;
+  let line = 0;
   for (let each = top; each < last; each++) {
     line += cardHeight(cards[each] as TicketRecord, titleWidth);
   }
@@ -410,7 +403,7 @@ export function cardAtLine(
     cards.length,
     first + (cardsFrom(cards, first, room, titleWidth) ?? cards.length),
   );
-  let start = first > 0 ? 1 : 0;
+  let start = 0;
   for (let each = first; each < end; each++) {
     start += cardHeight(cards[each] as TicketRecord, titleWidth);
     if (line < start) return each;
