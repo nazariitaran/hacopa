@@ -7,7 +7,15 @@ import { CURSOR, tabToField } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, topKind } from "../state/helpers.ts";
 import { columnOf, lines, lineWith, rowOf as rowIn } from "../widgets/helpers.tsx";
-import { cliJson, mountTickets, runElsewhere, spread, ticketsProject, until } from "./helpers.tsx";
+import {
+  agedTicketsProject,
+  cliJson,
+  mountTickets,
+  runElsewhere,
+  spread,
+  ticketsProject,
+  until,
+} from "./helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -200,6 +208,41 @@ describe("picking dependencies", () => {
     const back = await form.enter();
     expect(back).toContain("#2 Draw the board");
     expect(back).not.toContain("#3 Test the store");
+  });
+
+  test("the tickets picked as it opens come first, and no row moves while they are toggled", async () => {
+    const loaded = await ticketsProject([...NAMED, { title: "Plan it", dependsOn: [3, 4] }]);
+    const form = await formOn(loaded, 5);
+    await form.toDependsOn();
+    const ids = (frame: string) => pickerOf(frame).rows.map((row) => /#(\d+)/.exec(row)?.[1]);
+    expect(ids(await form.openPicker())).toEqual(["3", "4", "1", "2"]);
+    await form.toggle("1");
+    const dropped = await form.toggle("3");
+    expect(ids(dropped)).toEqual(["3", "4", "1", "2"]);
+    expect(rowOf(dropped, 3)).toContain("□");
+    expect(rowOf(dropped, 1)).toContain("▣");
+  });
+
+  test("a Done ticket unchanged for longer than the project's setting shows only while picked", async () => {
+    const loaded = await agedTicketsProject([
+      { title: "Old done", status: "Done", daysAgo: 40 },
+      { title: "Old picked", status: "Done", daysAgo: 40 },
+      { title: "Recent done", status: "Done", daysAgo: 10 },
+      { title: "Write it", dependsOn: [2] },
+    ]);
+    const form = await formOn(loaded, 4);
+    await form.toDependsOn();
+    const frame = await form.openPicker();
+    expect(pickerOf(frame).rows).toHaveLength(2);
+    expect(pickerCursor(frame)).toMatch(/^▣ #2 +Old picked +Done$/);
+    expect(rowOf(frame, 3)).toContain("Recent done");
+    const dropped = await form.toggle("2");
+    expect(rowOf(dropped, 2)).toContain("□");
+    await form.pressEscape();
+    await form.tab();
+    const blocks = await form.openPicker();
+    expect(pickerOf(blocks).title).toContain("#4 blocks");
+    expect(pickerOf(blocks).rows.map((row) => /#(\d+)/.exec(row)?.[1])).toEqual(["3"]);
   });
 
   test("editing ticket 1, the picker does not list ticket 1", async () => {

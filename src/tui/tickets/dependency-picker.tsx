@@ -55,16 +55,21 @@ export function pickDependencies(
 const ticketKey = (ticket: TicketRecord) => ticket.id;
 
 /**
- * The state's tickets but the one being edited, filtered by id or title. `tab` or a click toggles a
- * ticket, `enter` confirms the picked set (with none ticked and none toggled, the ticket under the
- * cursor), and `escape` cancels. A ticket that would close a cycle is muted with the reason and
- * cannot be picked; one picked already can be dropped.
+ * The state's tickets but the one being edited and the Done ones the project hides, unless picked
+ * as it opens, those first; filtered by id or title. `tab` or a click toggles a ticket, `enter`
+ * confirms the picked set (with none ticked and none toggled, the ticket under the cursor), and
+ * `escape` cancels. A ticket that would close a cycle is muted with the reason and cannot be
+ * picked; one picked already can be dropped.
  */
 function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   const { editing, link, title, unavailable, focused, active, answer } = props;
   const colours = useColours();
   const icons = useIcons();
-  const tickets = useAppState()?.project?.tickets ?? NO_TICKETS;
+  const project = useAppState()?.project;
+  const tickets = project?.tickets ?? NO_TICKETS;
+  const hideDoneBefore = project?.hideDoneBefore ?? null;
+  // Read once, so a hidden ticket picked as it opens stays listed after it is dropped.
+  const [opened] = useState(() => new Set(props.picked));
   const picking = link?.picking;
   const node = editing ?? NEW_TICKET;
   // Once per graph and opening, not per row and keystroke: what the ticket can reach does not depend
@@ -76,7 +81,10 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
         : formGraph(dependencyGraph(tickets), node, link.picking, link),
     [tickets, node, link],
   );
-  const items = useMemo(() => pickerTickets(tickets, editing), [tickets, editing]);
+  const items = useMemo(
+    () => pickerTickets(tickets, editing, hideDoneBefore, opened),
+    [tickets, editing, hideDoneBefore, opened],
+  );
   // A picked id the picker does not list, as of a ticket deleted elsewhere, is neither counted nor
   // kept.
   const known = useMemo(() => new Set(items.map((ticket) => ticket.id)), [items]);
@@ -131,6 +139,7 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
         empty={items.length === 0 ? emptyList : "No ticket matches"}
         items={items}
         itemKey={ticketKey}
+        leading={props.picked}
         rank={rankTickets}
         width={PICKER_WIDTH}
         renderItem={(ticket) => {

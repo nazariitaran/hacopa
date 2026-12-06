@@ -276,6 +276,19 @@ describe("a new plan", () => {
     });
   });
 
+  test("a picker opened again lists what it holds first, the cursor on the first of them", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("n");
+    await page.type("Release");
+    await page.field("Include milestones");
+    await page.clickPick(["Gamma"]);
+    const opened = await page.enter();
+    const top = rowOf(opened, "picked)");
+    expect(cursorLine(opened, top)).toContain("Gamma");
+    expect(rowOf(opened, "Gamma")).toBeLessThan(rowOf(opened, "Alpha"));
+  });
+
   test("enter in a picker with nothing ticked picks the row under the cursor, in every picker; the footer calls it Done", async () => {
     const loaded = await project();
     const [, , , four = -1, five = -1] = loaded.ids;

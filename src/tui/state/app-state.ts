@@ -25,6 +25,7 @@ import {
   pageNotFound,
 } from "../../core/page.ts";
 import type { NewPlan, PlanChange, PlanDeletion, PlanRecord } from "../../core/plan/record.ts";
+import { hideDoneBefore } from "../../core/project.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -141,7 +142,7 @@ import {
   withHeldComments,
 } from "./refresh-changes.ts";
 import { placeInList, placeTicket, type TicketMove } from "./ticket-moves.ts";
-import { selectionAfterChange, viewOrder } from "./ticket-selection.ts";
+import { onShow, selectionAfterChange, shownSelection, viewOrder } from "./ticket-selection.ts";
 import {
   TICKET_TABLE_START,
   type TicketTableSort,
@@ -261,6 +262,12 @@ export interface ProjectState {
   readonly statuses: readonly StatusRecord[];
   /** In rank order. */
   readonly tickets: readonly TicketRecord[];
+  /**
+   * A Done ticket last changed before this time is hidden from the Tickets page and the pickers;
+   * null hides none. Counted from when the project was read or the setting last changed, so it
+   * moves on only with a refresh, never by itself.
+   */
+  readonly hideDoneBefore: number | null;
   /**
    * In milestone order, each with its counts, which follow the tickets: they are read with the
    * tickets, on open, after every write that changes tickets or milestones and on refresh.
@@ -395,7 +402,10 @@ export interface AppActions {
   showNotice(text: string, kind?: NoticeKind): void;
   /** Shows the view on the Tickets page; the selection stays. */
   showTicketsView(view: TicketView): void;
-  /** Selects a ticket by id, shared by every view; `null` selects none. */
+  /**
+   * Selects a ticket by id, shared by every view; `null` selects none. One the Tickets page hides
+   * hands the selection on to a ticket it shows (`shownSelection()`).
+   */
   selectTicket(id: number | null): void;
   clearNotice(): void;
   /** Shows the error as the notice and logs it. */
@@ -665,6 +675,11 @@ function isNewerSchema(error: HacopaError): boolean {
 function projectTheme(settings: readonly SettingEntry[]): string | undefined {
   const theme = settings.find((entry) => entry.key === "theme")?.value;
   return typeof theme === "string" ? theme : undefined;
+}
+
+function doneCutoff(settings: readonly SettingEntry[], now: number): number | null {
+  const days = settings.find((entry) => entry.key === "hideDoneAfterDays")?.value;
+  return hideDoneBefore(typeof days === "number" ? days : undefined, now);
 }
 
 function projectName(handle: ProjectHandle, settings: readonly SettingEntry[]): string {
@@ -1061,15 +1076,20 @@ export function createAppStore(options: {
     const page = same ? state.ticketsPage : TICKETS_PAGE_START;
     const table = same ? state.ticketTable : TICKET_TABLE_START;
     let selected = selectionAfter(before?.tickets ?? [], project.tickets, page.selected);
+    if (before !== null && same && selected !== null) {
+      selected = shownSelection(page.view, table, before, project, selected);
+    }
     if (
       before !== null &&
       same &&
       (page.view === "table" || table.filter !== "") &&
       selected === page.selected
     ) {
+      const shownBefore = onShow(before);
+      const shownAfter = onShow(project);
       selected = tableSelection(
-        { rows: viewOrder(page.view, before, table), tickets: before.tickets },
-        { rows: viewOrder(page.view, project, table), tickets: project.tickets },
+        { rows: viewOrder(page.view, shownBefore, table), tickets: shownBefore.tickets },
+        { rows: viewOrder(page.view, shownAfter, table), tickets: shownAfter.tickets },
         selected,
       );
     }
@@ -1123,6 +1143,7 @@ export function createAppStore(options: {
       settings,
       statuses,
       tickets,
+      hideDoneBefore: doneCutoff(settings, Date.now()),
       milestones,
       plans,
       folders,
@@ -1682,7 +1703,13 @@ export function createAppStore(options: {
   function selectionPatch(next: ProjectState, id: number): Pick<AppState, "ticketsPage"> {
     const page = state.ticketsPage;
     const before = state.project ?? next;
-    const selected = selectionAfterChange(page.view, state.ticketTable, before, next, id);
+    const selected = selectionAfterChange(
+      page.view,
+      state.ticketTable,
+      onShow(before),
+      onShow(next),
+      id,
+    );
     return { ticketsPage: { ...page, selected } };
   }
 
@@ -2223,9 +2250,12 @@ export function createAppStore(options: {
       if (state.ticketsPage.view !== view) set({ ticketsPage: { ...state.ticketsPage, view } });
     },
     selectTicket(id) {
-      if (state.ticketsPage.selected !== id) {
-        set({ ticketsPage: { ...state.ticketsPage, selected: id } });
-      }
+      const { project, ticketsPage, ticketTable } = state;
+      const shown =
+        id === null || project === null
+          ? id
+          : shownSelection(ticketsPage.view, ticketTable, project, project, id);
+      if (ticketsPage.selected !== shown) set({ ticketsPage: { ...ticketsPage, selected: shown } });
     },
     clearNotice() {
       if (state.notice !== null) set({ notice: null, noticeKind: "info" });
@@ -2243,12 +2273,13 @@ export function createAppStore(options: {
       const table = { ...state.ticketTable, filter };
       const project = state.project;
       const page = state.ticketsPage;
+      const shown = project === null ? null : onShow(project);
       const selected =
-        project === null
+        shown === null
           ? page.selected
           : tableSelection(
-              { rows: viewOrder(page.view, project, state.ticketTable), tickets: project.tickets },
-              { rows: viewOrder(page.view, project, table), tickets: project.tickets },
+              { rows: viewOrder(page.view, shown, state.ticketTable), tickets: shown.tickets },
+              { rows: viewOrder(page.view, shown, table), tickets: shown.tickets },
               page.selected,
             );
       set({
@@ -2271,11 +2302,18 @@ export function createAppStore(options: {
     setProjectSetting(change) {
       return settingWrite(
         (handle) => setProjectSetting(handle, change, env),
-        (project, entry) => ({
-          ...project,
-          name: change.key === "name" ? change.value : project.name,
-          settings: project.settings.map((each) => (each.key === entry.key ? entry : each)),
-        }),
+        (project, entry) => {
+          const settings = project.settings.map((each) => (each.key === entry.key ? entry : each));
+          return {
+            ...project,
+            name: change.key === "name" ? change.value : project.name,
+            settings,
+            hideDoneBefore:
+              change.key === "hideDoneAfterDays"
+                ? doneCutoff(settings, Date.now())
+                : project.hideDoneBefore,
+          };
+        },
       );
     },
     setStartingStatus(name) {

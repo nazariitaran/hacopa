@@ -155,11 +155,21 @@ describe("project settings", () => {
     });
     expect(projectSettingFromText("theme", RESET)).toEqual({ key: "theme", value: undefined });
     expect(projectSettingFromText("name", "demo")).toEqual({ key: "name", value: "demo" });
+    expect(projectSettingFromText("hideDoneAfterDays", "30")).toEqual({
+      key: "hideDoneAfterDays",
+      value: 30,
+    });
+    expect(projectSettingFromText("hideDoneAfterDays", RESET)).toEqual({
+      key: "hideDoneAfterDays",
+      value: undefined,
+    });
     const refusals: [Parameters<typeof projectSettingFromText>[0], string, string][] = [
       ["startupPage", "tickets", "startup-page"],
       ["theme", "a\tb", "theme-name"],
       ["theme", "nope", "theme-name"],
       ["name", RESET, "project-name"],
+      ["hideDoneAfterDays", "0", "hide-done-days"],
+      ["hideDoneAfterDays", "a week", "hide-done-days"],
     ];
     for (const [key, text, rule] of refusals) {
       expectHacopaError(() => projectSettingFromText(key, text), { code: "validation", rule });
@@ -175,6 +185,15 @@ describe("project settings", () => {
     });
     expect(projectSettingEntry({ name: "demo" }, "theme").value).toBeNull();
     expect(projectSettingEntry({ name: "demo" }, "name").isDefault).toBe(false);
+    expect(projectSettingEntry({ name: "demo" }, "hideDoneAfterDays")).toEqual({
+      scope: "project",
+      key: "hideDoneAfterDays",
+      value: null,
+      isDefault: true,
+    });
+    expect(
+      projectSettingEntry({ name: "demo", hideDoneAfterDays: 14 }, "hideDoneAfterDays"),
+    ).toMatchObject({ value: 14, isDefault: false });
   });
 });
 
@@ -183,5 +202,6 @@ test("name and theme are in both scopes, the other keys in one", () => {
   expect(scopesOf("theme")).toEqual(["user", "project"]);
   expect(scopesOf("icons")).toEqual(["user"]);
   expect(scopesOf("startupPage")).toEqual(["project"]);
+  expect(scopesOf("hideDoneAfterDays")).toEqual(["project"]);
   expect(scopesOf("nope")).toEqual([]);
 });

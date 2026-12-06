@@ -5,7 +5,7 @@ import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import { placeInList } from "../state/ticket-moves.ts";
-import { viewOrder } from "../state/ticket-selection.ts";
+import { onShow, viewOrder } from "../state/ticket-selection.ts";
 import {
   BACKLOG_COLUMNS,
   backlogRows,
@@ -41,9 +41,10 @@ function shownOf(app: AppStore) {
 /** The ticket under the cursor as the app state stands now, which a key may have just changed. */
 function cursorNow(app: AppStore): { backlog: readonly TicketRecord[]; id: number | undefined } {
   const { project, ticketsPage, ticketTable } = app.getState();
-  const tickets = project?.tickets ?? [];
+  const data = project === null ? null : onShow(project);
+  const tickets = data?.tickets ?? [];
   const backlog = shownOf(app)(tickets);
-  const rows = project === null ? backlog : viewOrder("backlog", project, ticketTable);
+  const rows = data === null ? backlog : viewOrder("backlog", data, ticketTable);
   return { backlog, id: cursorTicket(rows, tickets, ticketsPage.selected) };
 }
 
@@ -113,7 +114,8 @@ export function BacklogView(props: TicketViewProps) {
   const tableBox = useRef<BoxRenderable | null>(null);
   // Every ticket in rank order, so the cursor is the one the keys act on when the filter hides the
   // selection.
-  const all = state?.project?.tickets ?? tickets;
+  const project = state?.project;
+  const all = project === undefined || project === null ? tickets : onShow(project).tickets;
   const list = backlogRows(all, table);
   const cursor = cursorTicket(list, all, selected);
   useShownTicket(() => (app === undefined ? cursor : cursorNow(app).id) ?? null);

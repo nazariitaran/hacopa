@@ -8,6 +8,7 @@ import {
 import { HacopaError } from "../../core/errors.ts";
 import { rankMatches, termScore } from "../../core/match.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { isHiddenDone } from "./tickets.ts";
 
 const graphs = new WeakMap<readonly TicketRecord[], DependencyGraph>();
 
@@ -26,12 +27,20 @@ export function dependentIds(tickets: readonly TicketRecord[], id: number): numb
   return tickets.filter((ticket) => ticket.dependsOn.includes(id)).map((ticket) => ticket.id);
 }
 
-/** The tickets the picker offers: every one but the ticket being edited, in rank order. */
+/**
+ * The tickets the picker offers, in rank order: every one but the ticket being edited and the Done
+ * ones `hideDoneBefore` hides, though one already picked stays.
+ */
 export function pickerTickets(
   tickets: readonly TicketRecord[],
   editing: number | undefined,
+  hideDoneBefore: number | null = null,
+  picked: ReadonlySet<number> = new Set(),
 ): TicketRecord[] {
-  return tickets.filter((ticket) => ticket.id !== editing);
+  return tickets.filter(
+    (ticket) =>
+      ticket.id !== editing && (picked.has(ticket.id) || !isHiddenDone(ticket, hideDoneBefore)),
+  );
 }
 
 /**

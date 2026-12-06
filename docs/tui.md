@@ -167,7 +167,8 @@ the keys; this file holds the mechanics behind them.
   command takes `left`, `right`, `home` or `end`, so they reach the field.
 - A palette that picks several: `enter` with nothing ticked and nothing toggled since it opened
   picks the row under the cursor and confirms; once anything was toggled, `enter` confirms what is
-  ticked, even nothing, so a list can still be emptied.
+  ticked, even nothing, so a list can still be emptied. Its `leading` are the items picked as it
+  opens, listed first; the palette reads them once, so no row moves while the user toggles.
 - `TextArea` is given a value through `setText()` only when it differs from its text, and reports
   only a change of it.
 - `TextEditor` holds its own text: it is given the text it opens with, and its text is read only on
@@ -325,6 +326,15 @@ the keys; this file holds the mechanics behind them.
   user moves.
 - Views draw only what is on screen, so a 4,000-ticket project stays fast; the benches in `bench/tui/`
   enforce the budgets.
+- The project setting `hideDoneAfterDays` hides a ticket in a `complete` status whose `updated` is
+  older than that many days from the Tickets page and the ticket pickers; the CLI, the palette, a
+  ticket's detail, the milestones and the plans still show it. The cut-off is `hideDoneBefore` in the project's
+  state, worked out when the project is read (open, refresh) and when the setting changes, never on
+  a clock, so a ticket passing it while the TUI is open stays until a refresh. Every Tickets view
+  and the selection rules read the project through `onShow()` (`ticket-selection.ts`), never
+  `project.tickets` alone. The selection is never a hidden ticket: `selectTicket()` and every change
+  that puts the project into the state hand it on with `shownSelection()`, so a view's cursor is
+  always the selection. A picker still lists a hidden ticket that is picked as it opens.
 - A board card with a milestone is a line taller than one without, so `board-layout.ts` counts a
   column's room in lines (`cardRoom()`, `cardsFrom()`, `clampTop()`, `revealCard()`), never in
   cards of one height. A page move steps by the cards shown in the cursor's column; a sideways move

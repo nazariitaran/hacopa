@@ -266,7 +266,9 @@ hacopa plan delete 2 --json | jq .deleted.name
 
 A new project has Backlog (fixed), To do (starting), In progress and Done; removing a status moves
 its tickets to Backlog or `--move-to`. Tags come and go with tickets. `name` and `theme` are user
-and project settings (`--scope user|project`; `""` resets one). `hacopa logs` prints the diagnostic log.
+and project settings (`--scope user|project`; `""` resets one). The project setting
+`hideDoneAfterDays` (whole days) hides older Done tickets in the TUI only; `ticket list` still lists
+them. `hacopa logs` prints the diagnostic log.
 
 ```sh
 hacopa status list --json
@@ -283,6 +285,7 @@ hacopa ticket delete 2 --json
 hacopa settings list --json
 hacopa settings get startupPage --json
 hacopa settings set startupPage docs --json
+hacopa settings set hideDoneAfterDays 30 --json
 hacopa logs --level error --project demo --json
 ```
 

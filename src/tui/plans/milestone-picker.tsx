@@ -37,10 +37,10 @@ const milestoneKey = (milestone: MilestoneRecord) => milestone.id;
 const milestoneTexts = (milestone: MilestoneRecord) => [milestone.name];
 
 /**
- * The state's milestones, filtered by name. `tab` or a click toggles a milestone, `enter` confirms
- * the picked set (with none ticked and none toggled, the milestone under the cursor), and `escape`
- * cancels. A milestone in `unavailable` is muted with its reason and cannot be picked; one picked
- * already can be dropped.
+ * The state's milestones, the ones picked as it opens first, filtered by name. `tab` or a click
+ * toggles a milestone, `enter` confirms the picked set (with none ticked and none toggled, the
+ * milestone under the cursor), and `escape` cancels. A milestone in `unavailable` is muted with its
+ * reason and cannot be picked; one picked already can be dropped.
  */
 function MilestonePicker(props: MilestonePickerSpec & DialogPlace<number[]>) {
   const { title, unavailable, focused, active, answer } = props;
@@ -82,6 +82,7 @@ function MilestonePicker(props: MilestonePickerSpec & DialogPlace<number[]>) {
         empty={items.length === 0 ? "No milestones" : "No milestone matches"}
         items={items}
         itemKey={milestoneKey}
+        leading={props.picked}
         texts={milestoneTexts}
         width={PICKER_WIDTH}
         renderItem={(milestone) => {

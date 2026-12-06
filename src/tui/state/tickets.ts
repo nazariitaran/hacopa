@@ -85,7 +85,34 @@ export function countsByCategory(
   return counts;
 }
 
+/** A Done ticket last changed before `before`, which the Tickets page and the pickers hide. */
+export function isHiddenDone(ticket: TicketRecord, before: number | null): boolean {
+  return before !== null && ticket.category === "complete" && Date.parse(ticket.updated) < before;
+}
+
 // The state replaces the tickets array on every change, so a result kept by array stays right.
+const shownLists = new WeakMap<
+  readonly TicketRecord[],
+  { readonly before: number; readonly list: readonly TicketRecord[] }
+>();
+
+/**
+ * The tickets but the Done ones last changed before `before`, in rank order; the same array when
+ * none is hidden, so what is kept by array stays.
+ */
+export function unhiddenTickets(
+  tickets: readonly TicketRecord[],
+  before: number | null,
+): readonly TicketRecord[] {
+  if (before === null) return tickets;
+  const kept = shownLists.get(tickets);
+  if (kept !== undefined && kept.before === before) return kept.list;
+  const hidden = tickets.some((ticket) => isHiddenDone(ticket, before));
+  const list = hidden ? tickets.filter((ticket) => !isHiddenDone(ticket, before)) : tickets;
+  shownLists.set(tickets, { before, list });
+  return list;
+}
+
 const viewLists = new WeakMap<readonly TicketRecord[], Map<TicketView, readonly TicketRecord[]>>();
 const positions = new WeakMap<readonly TicketRecord[], ReadonlyMap<number, number>>();
 

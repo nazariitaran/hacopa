@@ -51,6 +51,9 @@ export async function setProjectSetting(
     case "theme":
       await store.setProjectTheme(change.value);
       return changedProjectSettingEntry(change);
+    case "hideDoneAfterDays":
+      await store.setHideDoneAfterDays(change.value);
+      return changedProjectSettingEntry(change);
   }
 }
 

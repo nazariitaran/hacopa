@@ -246,12 +246,17 @@ interface PickSeen {
   confirms: (string | undefined)[];
 }
 
+let setLeading: (leading: readonly string[]) => void = () => {};
+
 /** A palette that picks several: `tab` toggles, `enter` confirms, and it ranks by its own rule. */
-function SeveralPicker(props: { seen: PickSeen; refuse: string }) {
+function SeveralPicker(props: { seen: PickSeen; refuse: string; leading: readonly string[] }) {
   const { seen, refuse } = props;
+  const [leading, change] = useState(props.leading);
+  setLeading = change;
   return (
     <Palette
       title="Pick"
+      leading={leading}
       placeholder="Filter"
       empty="Nothing matches"
       items={ITEMS}
@@ -270,11 +275,11 @@ function SeveralPicker(props: { seen: PickSeen; refuse: string }) {
   );
 }
 
-async function mountSeveral(refuse = "") {
+async function mountSeveral(refuse = "", leading: readonly string[] = []) {
   const seen: PickSeen = { toggled: [], confirms: [] };
   const harness = await mountApp(mount, {
     renderer: { width: 60, height: 30, clock: new ManualClock() },
-    children: <SeveralPicker seen={seen} refuse={refuse} />,
+    children: <SeveralPicker seen={seen} refuse={refuse} leading={leading} />,
   });
   await step(harness.setup);
   return { ...harness, seen };
@@ -324,6 +329,26 @@ describe("a palette that picks several", () => {
     await step(setup, () => setup.mockInput.typeText("zzz"));
     await step(setup, () => setup.mockInput.pressEnter());
     expect(seen.confirms).toEqual(["Release check", undefined]);
+  });
+
+  test("the leading items come first in the items' order, and first among equal matches", async () => {
+    const { setup } = await mountSeveral("", ["Checkout flow", "Chain deck"]);
+    expect(rowsOf(setup.captureCharFrame())).toEqual([
+      `${CURSOR} Chain deck`,
+      "Checkout flow",
+      "Spellchecker",
+      "Release check",
+      "Other",
+    ]);
+    const filtered = await step(setup, () => setup.mockInput.typeText("k"));
+    expect(rowsOf(filtered)).toEqual([`${CURSOR} Chain deck`, "Release check"]);
+  });
+
+  test("the leading items are read as it opens, so the rows stay put after", async () => {
+    const { setup } = await mountSeveral("", ["Other"]);
+    const frame = await step(setup, () => setLeading(["Chain deck"]));
+    expect(rowsOf(frame)[0]).toBe(`${CURSOR} Other`);
+    expect(rowsOf(frame)[3]).toBe("Chain deck");
   });
 
   test("a palette takes exactly one of onChoose and onConfirm", () => {

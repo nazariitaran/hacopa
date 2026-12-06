@@ -6,6 +6,7 @@ import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import type { AppStore } from "../state/app-state.ts";
+import { onShow } from "../state/ticket-selection.ts";
 import {
   isTableColumn,
   nextSort,
@@ -141,8 +142,9 @@ export function TableView(props: TicketViewProps) {
         const state = app.getState();
         const project = state.project;
         const current = tableOf(app).sort;
-        const shown = project === null ? [] : tableRows(project, state.ticketTable);
-        const visible = visibleColumnIds(shown, project?.tickets ?? [], current?.column);
+        const data = project === null ? null : onShow(project);
+        const shown = data === null ? [] : tableRows(data, state.ticketTable);
+        const visible = visibleColumnIds(shown, data?.tickets ?? [], current?.column);
         app.actions.sortTicketTable(nextSort(current, visible));
         return true;
       },

@@ -67,6 +67,7 @@ const PROJECT_DEFAULTS = [
   setting("project", "name", "demo", false),
   setting("project", "startupPage", "board", true),
   setting("project", "theme", null, true),
+  setting("project", "hideDoneAfterDays", null, true),
 ];
 
 async function projectSettings(place: Place): Promise<unknown> {
@@ -99,6 +100,7 @@ describe("settings list --json", () => {
       setting("project", "name", "demo", false),
       setting("project", "startupPage", "docs", false),
       setting("project", "theme", "light", false),
+      setting("project", "hideDoneAfterDays", null, true),
     ]);
   });
 
@@ -244,12 +246,22 @@ describe("settings set --json", () => {
     expect(
       (await call(place, "settings", "set", "name", "renamed", "--scope", "project")).stdout,
     ).toEqual(setting("project", "name", "renamed", false));
+    expect((await call(place, "settings", "set", "hideDoneAfterDays", "14")).stdout).toEqual(
+      setting("project", "hideDoneAfterDays", 14, false),
+    );
+    expect((await call(place, "settings", "get", "hideDoneAfterDays")).stdout).toEqual(
+      setting("project", "hideDoneAfterDays", 14, false),
+    );
   });
 
-  test("an empty value removes the project's theme and startup page", async () => {
+  test("an empty value removes the project's theme, startup page and Done hiding", async () => {
     const place = await withProject();
     await run(["settings", "set", "startupPage", "docs"], place);
     await run(["settings", "set", "theme", "light", "--scope", "project"], place);
+    await run(["settings", "set", "hideDoneAfterDays", "30"], place);
+    expect((await call(place, "settings", "set", "hideDoneAfterDays", "")).stdout).toEqual(
+      setting("project", "hideDoneAfterDays", null, true),
+    );
     expect(
       (await call(place, "settings", "set", "theme", "", "--scope", "project")).stdout,
     ).toEqual(setting("project", "theme", null, true));
@@ -308,6 +320,12 @@ describe("settings set --json", () => {
       [["startupPage", "tickets"], { rule: "startup-page", values: ["board", "docs"] }],
       [["theme", "a\tb", "--scope", "project"], { rule: "theme-name", values: THEME_NAMES }],
       [["name", "", "--scope", "project"], { rule: "project-name" }],
+      ...["0", "1.5", "ten", " 7", "10000", "1e3", "0x10"].map(
+        (days): [string[], Record<string, unknown>] => [
+          ["hideDoneAfterDays", days],
+          { rule: "hide-done-days", max: 9999 },
+        ],
+      ),
     ];
     for (const [argv, details] of rows) {
       const result = await call(place, "settings", "set", ...argv);
@@ -362,6 +380,7 @@ describe("plain text", () => {
       ["project", "name", "demo"],
       ["project", "startupPage", "board (default)"],
       ["project", "theme", "(not set)"],
+      ["project", "hideDoneAfterDays", "(not set)"],
     ]);
     const columns = (line: string) => [...line.matchAll(/(?<= {2})\S/g)].map((m) => m.index);
     expect(new Set(lines.map((line) => JSON.stringify(columns(line)))).size).toBe(1);

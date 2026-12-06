@@ -328,10 +328,10 @@ describe("a section's form", () => {
     await settings.arrow("up");
     expect(activeIds(settings)).toContain("field.paste");
     expect(labelFocused(settings.setup, "Name")).toBe(true);
-    for (let at = 0; at < 5; at++) await settings.arrow("down");
-    expect(activeIds(settings)).toContain("select.open");
+    for (let at = 0; at < 6; at++) await settings.arrow("down");
+    expect(activeIds(settings)).toContain("field.paste");
     expect(inSidebar(settings)).toBe(false);
-    expect(labelFocused(settings.setup, "New tickets start in")).toBe(true);
+    expect(labelFocused(settings.setup, "Hide Done after days")).toBe(true);
   });
 
   test("left goes back to the sidebar from a part with no use for it, never from a select", async () => {
@@ -874,6 +874,44 @@ describe("the project's sections", () => {
       value: "docs",
       isDefault: false,
     });
+  });
+
+  test("days typed to hide Done tickets are what `hacopa settings get` prints; a bad number is refused under the field", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    const daysOf = () =>
+      loaded.app.getState().project?.settings.find((entry) => entry.key === "hideDoneAfterDays")
+        ?.value;
+    await settings.arrow("right");
+    await settings.field("Hide Done after days");
+    expect(paneOf(settings.setup.captureCharFrame(), "Hide Done after days")).toContain("Never");
+    await settings.type("0");
+    await settings.enter();
+    const message = "Done tickets hide after a whole number of days from 1 to 9999";
+    const frame = await settings.until(() => settings.setup.captureCharFrame().includes(message));
+    expect(rowOf(frame, message)).toBe(rowOf(frame, "Hide Done after days") + 1);
+    expect(daysOf()).toBeNull();
+
+    await settings.press("BACKSPACE");
+    await settings.type("14");
+    await settings.enter();
+    await settings.until(() => daysOf() === 14);
+    const result = await runCli(
+      ["settings", "get", "hideDoneAfterDays", "--project", "demo", "--json"],
+      { home: loaded.fixture.env.HACOPA_HOME, commands: ALL_COMMANDS },
+    );
+    expect(JSON.parse(result.stdout)).toEqual({
+      scope: "project",
+      key: "hideDoneAfterDays",
+      value: 14,
+      isDefault: false,
+    });
+    expect(loaded.app.getState().project?.hideDoneBefore).toBeNumber();
+
+    for (let typed = 0; typed < 2; typed++) await settings.press("BACKSPACE");
+    await settings.enter();
+    await settings.until(() => daysOf() === null);
+    expect(loaded.app.getState().project?.hideDoneBefore).toBeNull();
   });
 
   test("a rename to a taken name shows the message under the field and writes nothing", async () => {

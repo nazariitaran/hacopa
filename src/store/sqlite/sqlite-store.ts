@@ -39,8 +39,10 @@ import type {
   PlanRename,
 } from "../../core/plan/record.ts";
 import {
+  checkHideDoneAfterDays,
   checkProjectName,
   checkStartupPage,
+  hideDoneAfterDaysFromText,
   isStartupPage,
   type StartupPage,
 } from "../../core/project.ts";
@@ -536,7 +538,12 @@ export class SqliteStore implements Store {
    * breaks its rule, from an edit outside hacopa, is refused rather than used.
    */
   #projectSettings(): StoredProjectSettings {
-    const keys = [SETTING.projectName, SETTING.startupPage, SETTING.theme];
+    const keys = [
+      SETTING.projectName,
+      SETTING.startupPage,
+      SETTING.theme,
+      SETTING.hideDoneAfterDays,
+    ];
     const rows = this.#db
       .query<{ key: string; value: string }, string[]>(
         `SELECT key, value FROM setting WHERE key IN (${keys.map(() => "?").join(", ")})`,
@@ -546,16 +553,25 @@ export class SqliteStore implements Store {
     const name = value(SETTING.projectName);
     const startupPage = value(SETTING.startupPage);
     const theme = value(SETTING.theme);
+    const daysText = value(SETTING.hideDoneAfterDays);
     if (name === undefined || !passes(() => checkProjectName(name))) throw invalidSetting("name");
     if (startupPage !== undefined && !isStartupPage(startupPage)) {
       throw invalidSetting("startupPage");
     }
     if (theme !== undefined && !passes(() => checkStoredThemeName(theme)))
       throw invalidSetting("theme");
+    let hideDoneAfterDays: number | undefined;
+    if (daysText !== undefined) {
+      if (!passes(() => hideDoneAfterDaysFromText(daysText))) {
+        throw invalidSetting("hideDoneAfterDays");
+      }
+      hideDoneAfterDays = Number(daysText);
+    }
     return {
       name,
       ...(startupPage === undefined ? {} : { startupPage }),
       ...(theme === undefined ? {} : { theme }),
+      ...(hideDoneAfterDays === undefined ? {} : { hideDoneAfterDays }),
     };
   }
 
@@ -585,6 +601,11 @@ export class SqliteStore implements Store {
   async setProjectTheme(theme: string | undefined): Promise<void> {
     if (theme !== undefined) checkThemeName(theme);
     this.#putSetting(SETTING.theme, theme);
+  }
+
+  async setHideDoneAfterDays(days: number | undefined): Promise<void> {
+    if (days !== undefined) checkHideDoneAfterDays(days);
+    this.#putSetting(SETTING.hideDoneAfterDays, days === undefined ? undefined : String(days));
   }
 
   async close(): Promise<void> {

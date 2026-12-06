@@ -6,10 +6,31 @@ import {
   type TicketTableState,
   tableRows,
 } from "./ticket-table.ts";
-import { selectionAfter, type TicketView, ticketsByStatus } from "./tickets.ts";
+import {
+  rankPositions,
+  selectionAfter,
+  type TicketView,
+  ticketsByStatus,
+  unhiddenTickets,
+} from "./tickets.ts";
 
 /** The tickets, statuses and milestones a view is drawn from. */
 export type ShownTickets = TableData;
+
+/** The project's tickets, statuses and milestones, with the cut-off that hides old Done ones. */
+export type HidingTickets = ShownTickets & { readonly hideDoneBefore: number | null };
+
+/**
+ * The project as the Tickets page shows it: its tickets without the Done ones its
+ * `hideDoneBefore` hides.
+ */
+export function onShow(project: HidingTickets): ShownTickets {
+  return {
+    tickets: unhiddenTickets(project.tickets, project.hideDoneBefore),
+    statuses: project.statuses,
+    milestones: project.milestones,
+  };
+}
 
 /**
  * A view's tickets in the order it shows them, each matching the filter: the board column by
@@ -35,6 +56,30 @@ export function viewOrder(
     case "backlog":
       return backlogRows(shown.tickets, table);
   }
+}
+
+/**
+ * The selection `id` as the Tickets page can show it, once the project changes from `before` to
+ * `after`: `id` itself unless `after` hides it. A hidden one hands on as a ticket leaving the view
+ * does: to the next ticket of the view on show as it listed them, else the previous one; when that
+ * view did not list it, to the next shown ticket in rank order, else the previous one. So no view
+ * keeps its cursor apart from the selection. A ticket that is gone stays `selectionAfter()`'s.
+ */
+export function shownSelection(
+  view: TicketView,
+  table: TicketTableState,
+  before: HidingTickets,
+  after: HidingTickets,
+  id: number,
+): number | null {
+  const shown = onShow(after);
+  if (rankPositions(shown.tickets).has(id) || !rankPositions(after.tickets).has(id)) return id;
+  const listed = viewOrder(view, onShow(before), table);
+  if (listed.some((ticket) => ticket.id === id)) {
+    const next = selectionAfter(listed, viewOrder(view, shown, table), id);
+    if (next !== null) return next;
+  }
+  return selectionAfter(after.tickets, shown.tickets, id);
 }
 
 /**

@@ -35,6 +35,25 @@ describe("what the picker offers", () => {
     expect(ids(pickerTickets(tickets, undefined))).toEqual([3, 1, 2]);
   });
 
+  test("no Done ticket last changed before the cut-off, unless it is picked already", () => {
+    const done = (id: number, updated: string): TicketRecord => ({
+      ...ticket(id, `done ${id}`),
+      status: "Done",
+      category: "complete",
+      updated,
+    });
+    const tickets = [
+      done(1, "2026-10-01T00:00:00.000Z"),
+      ticket(2, "b"),
+      done(3, "2026-10-02T00:00:00.000Z"),
+      done(4, "2026-12-01T00:00:00.000Z"),
+    ];
+    const before = Date.parse("2026-11-01T00:00:00.000Z");
+    expect(ids(pickerTickets(tickets, undefined, before))).toEqual([2, 4]);
+    expect(ids(pickerTickets(tickets, 2, before, new Set([3])))).toEqual([3, 4]);
+    expect(ids(pickerTickets(tickets, undefined, null))).toEqual([1, 2, 3, 4]);
+  });
+
   test("the graph holds each ticket's dependencies", () => {
     const tickets = [ticket(1, "a"), ticket(2, "b", [1])];
     expect(dependencyGraph(tickets).get(2)).toEqual([1]);

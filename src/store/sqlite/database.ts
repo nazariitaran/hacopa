@@ -115,6 +115,7 @@ export const SETTING = {
   projectName: "project-name",
   startupPage: "startup-page",
   theme: "theme",
+  hideDoneAfterDays: "hide-done-after-days",
 } as const;
 
 /** Opens an existing project database. */

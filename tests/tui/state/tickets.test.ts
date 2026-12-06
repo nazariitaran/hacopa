@@ -11,12 +11,14 @@ import {
   countsByCategory,
   countsByStatus,
   cursorTicket,
+  isHiddenDone,
   rankPositions,
   selectionAfter,
   stepView,
   ticketsByStatus,
   ticketsOfCategory,
   ticketsOfStatus,
+  unhiddenTickets,
   viewTickets,
 } from "../../../src/tui/state/tickets.ts";
 import { closeHandles, type LoadedApp, loadedApp } from "./helpers.ts";
@@ -274,6 +276,36 @@ describe("on a fixture ranked in a shuffled order", () => {
     expect(app.getState().ticketsPage.selected).toBe(third.id);
     expect(ids(app.getState().project?.tickets ?? [])).toEqual(ids(await listTickets(handle)));
     expect(await listStatuses(handle)).toEqual([...statuses]);
+  });
+});
+
+describe("Done tickets hidden by age", () => {
+  const changed = (each: TicketRecord, updated: string) => ({ ...each, updated });
+  // Rank order: an old Done, a new Done, an old To do, an old Won't do.
+  const tickets = [
+    changed(ticket(1, "Done"), "2026-11-01T00:00:00.000Z"),
+    changed(ticket(2, "Done"), "2026-12-01T00:00:00.000Z"),
+    changed(ticket(3, "To do"), "2026-01-01T00:00:00.000Z"),
+    changed(ticket(4, "Won't do"), "2026-11-20T00:00:00.000Z"),
+  ];
+  const before = Date.parse("2026-11-25T00:00:00.000Z");
+
+  test("a ticket in any complete status last changed before the cut-off is hidden", () => {
+    expect(tickets.map((each) => isHiddenDone(each, before))).toEqual([true, false, false, true]);
+    expect(tickets.map((each) => isHiddenDone(each, null))).toEqual([false, false, false, false]);
+    expect(isHiddenDone(changed(ticket(5, "Done"), "2026-11-25T00:00:00.000Z"), before)).toBe(
+      false,
+    );
+  });
+
+  test("the others keep rank order, and the list is the same array while nothing changes", () => {
+    expect(ids(unhiddenTickets(tickets, before))).toEqual([2, 3]);
+    expect(unhiddenTickets(tickets, before)).toBe(unhiddenTickets(tickets, before));
+    expect(ids(unhiddenTickets(tickets, Date.parse("2026-01-01T00:00:00.000Z")))).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(unhiddenTickets(tickets, null)).toBe(tickets);
+    expect(unhiddenTickets(tickets, Date.parse("2025-01-01T00:00:00.000Z"))).toBe(tickets);
   });
 });
 

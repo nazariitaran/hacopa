@@ -300,6 +300,7 @@ export interface Store {
   getProjectSettings(): Promise<StoredProjectSettings>;
   setStartupPage(page: StartupPage | undefined): Promise<void>;
   setProjectTheme(theme: string | undefined): Promise<void>;
+  setHideDoneAfterDays(days: number | undefined): Promise<void>;
 
   close(): Promise<void>;
 }

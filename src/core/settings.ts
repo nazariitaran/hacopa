@@ -5,6 +5,7 @@ import {
   checkProjectName,
   checkStartupPage,
   DEFAULT_STARTUP_PAGE,
+  hideDoneAfterDaysFromText,
   type StartupPage,
 } from "./project.ts";
 import { checkStoredThemeName, checkThemeName, DEFAULT_THEME } from "./themes/names.ts";
@@ -48,16 +49,19 @@ export interface StoredProjectSettings {
   readonly name: string;
   readonly startupPage?: StartupPage;
   readonly theme?: string;
+  /** Unset, no Done ticket is hidden. */
+  readonly hideDoneAfterDays?: number;
 }
 
-export const PROJECT_SETTING_KEYS = ["name", "startupPage", "theme"] as const;
+export const PROJECT_SETTING_KEYS = ["name", "startupPage", "theme", "hideDoneAfterDays"] as const;
 export type ProjectSettingKey = (typeof PROJECT_SETTING_KEYS)[number];
 
 /** A change to one project setting. `undefined` removes the setting, so its default applies. */
 export type ProjectSettingChange =
   | { readonly key: "name"; readonly value: string }
   | { readonly key: "startupPage"; readonly value: StartupPage | undefined }
-  | { readonly key: "theme"; readonly value: string | undefined };
+  | { readonly key: "theme"; readonly value: string | undefined }
+  | { readonly key: "hideDoneAfterDays"; readonly value: number | undefined };
 
 /** One setting as the commands show it. An unset setting with no default has the value null. */
 export interface SettingEntry {
@@ -257,6 +261,8 @@ export function projectSettingFromText(key: ProjectSettingKey, text: string): Pr
     case "theme":
       if (text !== RESET) checkThemeName(text);
       return { key, value: text === RESET ? undefined : text };
+    case "hideDoneAfterDays":
+      return { key, value: text === RESET ? undefined : hideDoneAfterDaysFromText(text) };
   }
 }
 
@@ -264,9 +270,10 @@ const PROJECT_DEFAULTS: { readonly [K in ProjectSettingKey]: string | null } = {
   name: null,
   startupPage: DEFAULT_STARTUP_PAGE,
   theme: null,
+  hideDoneAfterDays: null,
 };
 
-function projectEntry(key: ProjectSettingKey, value: string | undefined): SettingEntry {
+function projectEntry(key: ProjectSettingKey, value: string | number | undefined): SettingEntry {
   return {
     scope: "project",
     key,

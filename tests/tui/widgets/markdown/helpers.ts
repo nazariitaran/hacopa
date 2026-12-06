@@ -41,6 +41,7 @@ export function projectState(parts: Partial<ProjectState> = {}): ProjectState {
     settings: [],
     statuses: [],
     tickets: [],
+    hideDoneBefore: null,
     milestones: [],
     plans: [],
     folders: [],

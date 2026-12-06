@@ -37,9 +37,16 @@ describe("project settings in SQLite", () => {
       expect(rows(project.id)).toEqual(fixed);
       await store.setStartupPage("docs");
       await store.setProjectTheme("light");
-      expect(rows(project.id)).toEqual({ ...fixed, "startup-page": "docs", theme: "light" });
+      await store.setHideDoneAfterDays(14);
+      expect(rows(project.id)).toEqual({
+        ...fixed,
+        "startup-page": "docs",
+        theme: "light",
+        "hide-done-after-days": "14",
+      });
       await store.setStartupPage(undefined);
       await store.setProjectTheme(undefined);
+      await store.setHideDoneAfterDays(undefined);
       expect(rows(project.id)).toEqual(fixed);
     } finally {
       await store.close();
@@ -51,6 +58,8 @@ describe("project settings in SQLite", () => {
       ["startup-page", "tickets", "startupPage"],
       ["theme", "", "theme"],
       ["project-name", "two\nlines", "name"],
+      ["hide-done-after-days", "0", "hideDoneAfterDays"],
+      ["hide-done-after-days", "1e3", "hideDoneAfterDays"],
     ] as const) {
       const project = newProject("demo");
       await (await createProjectDatabase(project)).close();
@@ -66,6 +75,7 @@ describe("project settings in SQLite", () => {
           startupPage: () => store.setStartupPage("docs"),
           theme: () => store.setProjectTheme(undefined),
           name: () => store.renameProject("demo"),
+          hideDoneAfterDays: () => store.setHideDoneAfterDays(7),
         };
         await replace[name]();
         expect(await store.getProjectSettings()).toMatchObject({ name: "demo" });

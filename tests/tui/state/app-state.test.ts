@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ICONS } from "../../../src/core/icons.ts";
@@ -6,7 +6,7 @@ import { USER_SETTING_DEFAULTS } from "../../../src/core/settings.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
-import { listProjectSettings } from "../../../src/service/settings.ts";
+import { listProjectSettings, setProjectSetting } from "../../../src/service/settings.ts";
 import { listStatuses } from "../../../src/service/statuses.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
 import { listUserSettings } from "../../../src/service/user-settings.ts";
@@ -64,7 +64,13 @@ describe("the app state", () => {
     const project = app.getState().project;
     expect(project?.handle).toBe(handle);
     expect(project?.name).toBe("demo");
-    expect(project?.settings.map((entry) => entry.key)).toEqual(["name", "startupPage", "theme"]);
+    expect(project?.settings.map((entry) => entry.key)).toEqual([
+      "name",
+      "startupPage",
+      "theme",
+      "hideDoneAfterDays",
+    ]);
+    expect(project?.hideDoneBefore).toBeNull();
     expect(project?.statuses.map((status) => status.name)).toContain("Backlog");
     expect(project?.tickets.map((ticket) => ticket.id)).toEqual([...fixture.rankOrder]);
   });
@@ -418,6 +424,35 @@ describe("settings writes", () => {
     expect(app.getState().project?.statuses).toEqual(await listStatuses(handle));
     const starting = app.getState().project?.statuses.filter((status) => status.isStarting);
     expect(starting?.map((status) => status.name)).toEqual(["Done"]);
+  });
+
+  test("the Done cut-off is counted from the load, from a change of its setting and from a refresh", async () => {
+    const day = 86_400_000;
+    const at = (iso: string) => setSystemTime(new Date(iso));
+    try {
+      at("2026-12-01T00:00:00.000Z");
+      const { app, handle } = await loadedApp(1, (handle, env) =>
+        setProjectSetting(handle, { key: "hideDoneAfterDays", value: 3 }, env),
+      );
+      const cutOff = () => app.getState().project?.hideDoneBefore;
+      expect(cutOff()).toBe(Date.parse("2026-12-01T00:00:00.000Z") - 3 * day);
+      at("2026-12-02T00:00:00.000Z");
+      app.actions.selectTicket(app.getState().project?.tickets[0]?.id ?? -1);
+      expect(cutOff()).toBe(Date.parse("2026-12-01T00:00:00.000Z") - 3 * day);
+      expect(await app.actions.setProjectSetting({ key: "hideDoneAfterDays", value: 1 })).toBe(
+        undefined,
+      );
+      expect(cutOff()).toBe(Date.parse("2026-12-01T00:00:00.000Z"));
+      at("2026-12-04T00:00:00.000Z");
+      expect(await app.actions.refresh()).toBe(true);
+      expect(cutOff()).toBe(Date.parse("2026-12-03T00:00:00.000Z"));
+      await app.actions.setProjectSetting({ key: "hideDoneAfterDays", value: undefined });
+      expect(cutOff()).toBeNull();
+      expect(await app.actions.load(handle)).toBe(true);
+      expect(cutOff()).toBeNull();
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("a newer database refuses a project setting with the restart notice and turns read-only", async () => {

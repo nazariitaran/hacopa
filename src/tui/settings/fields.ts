@@ -1,6 +1,12 @@
+import { HacopaError } from "../../core/errors.ts";
 import type { IconSet } from "../../core/icons.ts";
 import { DEFAULT_STARTUP_PAGE, isStartupPage, type StartupPage } from "../../core/project.ts";
-import type { EditingKeys, UserSettings } from "../../core/settings.ts";
+import {
+  type EditingKeys,
+  projectSettingFromText,
+  RESET,
+  type UserSettings,
+} from "../../core/settings.ts";
 import { THEME_NAMES } from "../../core/themes/registry.ts";
 import type { CommandRegistry } from "../commands/registry.ts";
 import type { AppActions, ProjectState } from "../state/app-state.ts";
@@ -32,7 +38,13 @@ export const PROJECT_SECTIONS: readonly Section[] = [
   {
     key: "general",
     label: "General",
-    fields: ["project.name", "project.startupPage", "project.theme", "project.startingStatus"],
+    fields: [
+      "project.name",
+      "project.startupPage",
+      "project.theme",
+      "project.startingStatus",
+      "project.hideDoneAfterDays",
+    ],
   },
   { key: "statuses", label: "Statuses" },
 ];
@@ -124,6 +136,8 @@ export function projectFields(
   actions: AppActions,
 ): SettingField[] {
   const startupPage = settingOf(project, "startupPage") ?? DEFAULT_STARTUP_PAGE;
+  const days = project.settings.find((entry) => entry.key === "hideDoneAfterDays")?.value;
+  const hideDoneDays = typeof days === "number" ? days : undefined;
   return [
     {
       field: { kind: "text", key: "project.name", label: "Name" },
@@ -168,6 +182,26 @@ export function projectFields(
       value: project.statuses.find((status) => status.isStarting)?.name ?? "",
       hint: "The status a new ticket gets.",
       save: (value) => actions.setStartingStatus(value),
+    },
+    {
+      field: {
+        kind: "text",
+        key: "project.hideDoneAfterDays",
+        label: "Hide Done after days",
+        placeholder: "Never",
+      },
+      value: hideDoneDays === undefined ? RESET : String(hideDoneDays),
+      hint: "Done tickets unchanged for longer leave the board, the table and the pickers.",
+      save: async (value) => {
+        let change: ReturnType<typeof projectSettingFromText>;
+        try {
+          change = projectSettingFromText("hideDoneAfterDays", value.trim());
+        } catch (error) {
+          if (error instanceof HacopaError) return error.message;
+          throw error;
+        }
+        return actions.setProjectSetting(change);
+      },
     },
   ];
 }

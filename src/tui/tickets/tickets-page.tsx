@@ -5,9 +5,9 @@ import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore } from "../state/app-state.ts";
-import { viewOrder } from "../state/ticket-selection.ts";
+import { onShow, viewOrder } from "../state/ticket-selection.ts";
 import { filterTickets, tableCount } from "../state/ticket-table.ts";
-import { cursorTicket, type TicketView } from "../state/tickets.ts";
+import { cursorTicket, type TicketView, unhiddenTickets } from "../state/tickets.ts";
 import { useColours } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
@@ -48,13 +48,16 @@ const FILTER_LABEL = "Filter";
 function shownNow(app: AppStore): readonly TicketRecord[] {
   const state = app.getState();
   const project = state.project;
-  return project === null ? [] : viewOrder(state.ticketsPage.view, project, state.ticketTable);
+  return project === null
+    ? []
+    : viewOrder(state.ticketsPage.view, onShow(project), state.ticketTable);
 }
 
 /**
- * The Tickets page: the filter, which every view applies, over the view on show. The header holds
- * the view tabs. The view, the filter and the selected ticket are the app state's, so a switch, a
- * refresh or another page in between keeps them.
+ * The Tickets page: the filter, which every view applies, over the view on show, all without the
+ * Done tickets the project's `hideDoneBefore` hides. The header holds the view tabs. The view, the
+ * filter and the selected ticket are the app state's, so a switch, a refresh or another page in
+ * between keeps them.
  */
 export function TicketsPage() {
   return <TicketsPageOf views={TICKET_VIEW_DEFINITIONS} />;
@@ -96,7 +99,7 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
         const state = app.getState();
         const shown = shownNow(app);
         if (shown.length === 0 || state.project === null) return false;
-        const now = cursorTicket(shown, state.project.tickets, state.ticketsPage.selected);
+        const now = cursorTicket(shown, onShow(state.project).tickets, state.ticketsPage.selected);
         const at = shown.findIndex((ticket) => ticket.id === now);
         const next = shown[Math.max(0, Math.min(shown.length - 1, at + step))];
         if (next !== undefined && next.id !== now) app.actions.selectTicket(next.id);
@@ -111,7 +114,8 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
 
   const project = state?.project ?? null;
   const filter = state?.ticketTable.filter ?? "";
-  const tickets = project?.tickets;
+  const tickets =
+    project === null ? undefined : unhiddenTickets(project.tickets, project.hideDoneBefore);
   const matching = useMemo(
     () => (tickets === undefined ? [] : filterTickets(tickets, tickets, filter)),
     [tickets, filter],
@@ -120,9 +124,10 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
   const { view, selected } = state.ticketsPage;
   const { View } = views[view];
   const table = state.ticketTable;
+  const shown = onShow(project);
   const count = tableCount(
-    viewOrder(view, project, table).length,
-    viewOrder(view, project, { ...table, filter: "" }).length,
+    viewOrder(view, shown, table).length,
+    viewOrder(view, shown, { ...table, filter: "" }).length,
   );
   return (
     <box ref={pageBox} flexDirection="column" flexGrow={1} flexBasis={0}>
@@ -148,7 +153,7 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
       <box ref={viewBox} flexDirection="column" flexGrow={1} flexBasis={0}>
         <View
           key={view}
-          tickets={view === "table" ? project.tickets : matching}
+          tickets={view === "table" ? shown.tickets : matching}
           statuses={project.statuses}
           milestones={project.milestones}
           selected={selected}

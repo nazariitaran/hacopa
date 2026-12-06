@@ -59,6 +59,11 @@ interface PaletteOptions<T> {
   readonly onToggle?: (item: T) => boolean;
   /** `escape`. */
   readonly onCancel: () => void;
+  /**
+   * The keys of the items listed first, in the items' order: a multiselect's picked items. Read as
+   * the palette mounts, so a row stays where it is while it is toggled.
+   */
+  readonly leading?: readonly RowKey[];
   /** The most rows the list shows; it scrolls past them. */
   readonly rows?: number;
   /** Cells, borders included; the palette never grows past its area. */
@@ -100,9 +105,21 @@ export function Palette<T>(props: PaletteProps<T>) {
   const target = useRef<KitBoxRenderable | null>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Picked | undefined>(undefined);
+  const [leading] = useState(() => new Set(props.leading));
+  const ordered = useMemo(
+    () =>
+      leading.size === 0
+        ? items
+        : [
+            ...items.filter((item) => leading.has(itemKey(item))),
+            ...items.filter((item) => !leading.has(itemKey(item))),
+          ],
+    [items, itemKey, leading],
+  );
+  // The ranking keeps the order of items that match equally well, so the leading ones stay first.
   const shown = useMemo(
-    () => (rank === undefined ? rankMatches(query, items, texts) : rank(query, items)),
-    [query, items, texts, rank],
+    () => (rank === undefined ? rankMatches(query, ordered, texts) : rank(query, ordered)),
+    [query, ordered, texts, rank],
   );
   const first = shown[0];
   // A picked item that the items no longer hold would leave `enter` on a row it cannot choose.

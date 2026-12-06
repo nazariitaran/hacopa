@@ -15,7 +15,7 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 | Milestones | `shift+m` | the milestones in order, with their dates and progress |
 | Plans | `shift+p` | each plan's dependency graph, with tracing |
 
-The project setting `startupPage` (`board` or `docs`) picks the page it opens on. Settings has a screen of its own, on `,`.
+The project setting `startupPage` (`board` or `docs`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
 
 ![The ticket board](../../../../../assets/readme/board.png)
 

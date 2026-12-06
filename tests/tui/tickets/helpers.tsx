@@ -1,4 +1,4 @@
-import { expect } from "bun:test";
+import { expect, setSystemTime } from "bun:test";
 import { join } from "node:path";
 import { rgbToHex } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
@@ -11,6 +11,7 @@ import type { ProjectHandle } from "../../../src/service/handle.ts";
 import { createMilestone, listMilestones } from "../../../src/service/milestones.ts";
 import { listPages } from "../../../src/service/pages.ts";
 import { listPlans } from "../../../src/service/plans.ts";
+import { setProjectSetting } from "../../../src/service/settings.ts";
 import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
@@ -64,6 +65,35 @@ export async function ticketsProject(
     for (const status of statuses) await addStatus(handle, status.name, status.category);
     for (const milestone of milestones) await createMilestone(handle, milestone);
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
+  });
+  return { ...loaded, ids };
+}
+
+/** A ticket last changed `daysAgo` days before now, or now. */
+export type AgedTicket = NewTicket & { readonly daysAgo?: number };
+
+/**
+ * `ticketsProject` with each ticket created `daysAgo` days back, in a project that hides Done tickets
+ * unchanged for `hideAfter` days.
+ */
+export async function agedTicketsProject(
+  tickets: readonly AgedTicket[],
+  hideAfter = 30,
+  statuses: readonly AddedStatus[] = [],
+): Promise<TicketsProject> {
+  const ids: number[] = [];
+  const now = Date.now();
+  const loaded = await loadedApp(0, async (handle, env) => {
+    for (const status of statuses) await addStatus(handle, status.name, status.category);
+    try {
+      for (const { daysAgo = 0, ...ticket } of tickets) {
+        setSystemTime(new Date(now - daysAgo * 86_400_000));
+        ids.push((await createTicket(handle, ticket)).id);
+      }
+    } finally {
+      setSystemTime();
+    }
+    await setProjectSetting(handle, { key: "hideDoneAfterDays", value: hideAfter }, env);
   });
   return { ...loaded, ids };
 }
