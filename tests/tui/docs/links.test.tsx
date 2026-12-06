@@ -105,6 +105,34 @@ describe("page links", () => {
     );
   });
 
+  test("a link names a page in a folder by its path: [[guides/install]] opens it, [[Install]] is no link to it", async () => {
+    const loaded = await docsProject({
+      folders: ["guides"],
+      pages: [
+        { name: "Guide", body: "Read [[Install]] or [[guides/install|the steps]] first." },
+        { name: "Install", folder: "guides", body: "# Install steps" },
+      ],
+    });
+    const { app, setup, tab, enter, arrow, pressEscape } = await mountDocs(mount, loaded);
+    const target = pageNamed(app, "Install").id;
+    await arrow("down");
+    await until(setup, () => setup.captureCharFrame().includes("Install or"));
+    expect(cellOf(setup, "Install or")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "the steps")?.fg).toBe(DARK.colours.accent);
+    await tab();
+    await enter();
+    expect(app.getState().notice).toBe('no page "Install"');
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+    await tab();
+    await enter();
+    expect(app.getState().screens.at(-1)).toEqual(
+      expect.objectContaining({ kind: "doc", pageId: target }),
+    );
+    await until(setup, () => setup.captureCharFrame().includes("Install steps"));
+    await pressEscape();
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+  });
+
   test("a link in a task item opens on a click; a click elsewhere on the item ticks it", async () => {
     const loaded = await docsProject({
       pages: [{ name: "Guide", body: "- [ ] Follow [[Setup]] now" }, { name: "Setup" }],

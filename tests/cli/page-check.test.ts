@@ -190,6 +190,25 @@ describe("hacopa page check", () => {
     expect(allErr.error.details.problems.map((p) => p.page)).toEqual(["Broken", "Broken"]);
   });
 
+  test("a page link names a nested page by its path, and the problem says where a page of that name is", async () => {
+    const place = await newProject();
+    ok(await run(["folder", "create", "guides/deep", "--json"], place));
+    ok(await run(["page", "create", "Install", "--folder", "guides/deep", "--json"], place));
+    ok(await run(["page", "create", "Index", "--json"], place));
+    const clean = await run(
+      ["page", "check", "--body", "-", "--json"],
+      place,
+      "See [[Guides/Deep/install]] and [[index]].\n",
+    );
+    expect(ok(clean)).toEqual({ pages: 1, problems: [] });
+    const bare = await run(["page", "check", "--body", "-"], place, "See [[Install]].\n");
+    expect(bare.exitCode).toBe(1);
+    expect(bare.stderr).toBe(
+      'hacopa: 1 problem, first at line 1 (unknown-page): no page is at "Install"; ' +
+        'a page of that name is at "guides/deep/Install"\n',
+    );
+  });
+
   test("reports a Mermaid fence's problems in text and JSON, and not a kind it does not draw", async () => {
     const place = await newProject();
     const body = [

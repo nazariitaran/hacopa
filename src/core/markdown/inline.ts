@@ -35,7 +35,7 @@ export class Node {
   title = "";
   /** a GFM bare URL or address, not written as a link */
   auto = false;
-  /** a wiki link to a page: its name */
+  /** a wiki link to a page: its path */
   page: string | null = null;
   /** a wiki link to a ticket: its id */
   ticket: number | null = null;
@@ -550,7 +550,7 @@ export class InlineParser {
 
   /**
    * `[[Page]]` or `[[Page|text]]`, and `[[#12]]` or `[[#12|text]]` for a ticket (only with
-   * wikiLinks). A target that is `#` and a ticket id links the ticket; any other is a page name.
+   * wikiLinks). A target that is `#` and a ticket id links the ticket; any other is a page's path.
    * A target or text that is blank once escape sequences are stripped leaves the link as text.
    */
   private wikiLink(): boolean {

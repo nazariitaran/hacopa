@@ -1,7 +1,9 @@
 import type { DiagramCheck } from "../diagram/check.ts";
 import { mermaidFences } from "../diagram/fences.ts";
 import type { DiagramRule } from "../diagram/source.ts";
+import { leafName } from "../doc-tree.ts";
 import { foldName } from "../names.ts";
+import { pagePath } from "../open-target.ts";
 import { type BlockRule, checkBlocks } from "./block-check.ts";
 import { blockSpec, type ProjectReference } from "./block-specs.ts";
 import { type ParsedPage, type ProblemRule, segmentsOf, walk } from "./segments.ts";
@@ -52,15 +54,21 @@ export interface PageCheckProject {
   hasStatus?(name: string): boolean;
   hasMilestone?(name: string): boolean;
   hasPlan?(name: string): boolean;
-  hasPage?(name: string): boolean;
+  /** Whether a page is at the path a wiki link gives: its folder's path, then its name. */
+  hasPage?(path: string): boolean;
+  /** The path of a page named as `path`'s last part, which a link leaving out folders meant. */
+  pathOfName?(path: string): string | undefined;
   hasTicket?(id: number): boolean;
 }
+
+/** A page as the checker sees it: its path, or its name and the path of its folder. */
+export type PageCheckPage = string | { readonly name: string; readonly folder: string | null };
 
 export interface PageCheckProjectInput {
   readonly statuses?: readonly (string | { readonly name: string })[];
   readonly milestones?: readonly (string | { readonly name: string })[];
   readonly plans?: readonly (string | { readonly name: string })[];
-  readonly pages?: readonly (string | { readonly name: string })[];
+  readonly pages?: readonly PageCheckPage[];
   readonly tickets?: readonly (number | { readonly id: number })[];
 }
 
@@ -70,12 +78,26 @@ function foldedNames(items: readonly (string | { readonly name: string })[]): Re
   return set;
 }
 
+function pagePaths(pages: readonly PageCheckPage[]): {
+  readonly paths: ReadonlySet<string>;
+  readonly byName: ReadonlyMap<string, string>;
+} {
+  const paths = new Set<string>();
+  const byName = new Map<string, string>();
+  for (const page of pages) {
+    const path = typeof page === "string" ? page : pagePath(page);
+    paths.add(foldName(path));
+    byName.set(foldName(leafName(path)), path);
+  }
+  return { paths, byName };
+}
+
 /** Builds a reusable project index for `checkPage()`, matching names ignoring case. */
 export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject {
   const statuses = input.statuses === undefined ? undefined : foldedNames(input.statuses);
   const milestones = input.milestones === undefined ? undefined : foldedNames(input.milestones);
   const plans = input.plans === undefined ? undefined : foldedNames(input.plans);
-  const pages = input.pages === undefined ? undefined : foldedNames(input.pages);
+  const pages = input.pages === undefined ? undefined : pagePaths(input.pages);
   const tickets =
     input.tickets === undefined
       ? undefined
@@ -88,7 +110,12 @@ export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject
       ? {}
       : { hasMilestone: (name: string) => milestones.has(foldName(name)) }),
     ...(plans === undefined ? {} : { hasPlan: (name: string) => plans.has(foldName(name)) }),
-    ...(pages === undefined ? {} : { hasPage: (name: string) => pages.has(foldName(name)) }),
+    ...(pages === undefined
+      ? {}
+      : {
+          hasPage: (path: string) => pages.paths.has(foldName(path)),
+          pathOfName: (path: string) => pages.byName.get(foldName(leafName(path))),
+        }),
     ...(tickets === undefined ? {} : { hasTicket: (id: number) => tickets.has(id) }),
   };
 }
@@ -226,10 +253,12 @@ export function checkPage(
           project.hasPage !== undefined &&
           !project.hasPage(token.page)
         ) {
+          const named = project.pathOfName?.(token.page);
+          const hint = named === undefined ? "" : `; a page of that name is at "${named}"`;
           out.push({
             line,
             rule: "unknown-page",
-            message: `page "${token.page}" does not exist`,
+            message: `no page is at "${token.page}"${hint}`,
           });
         }
         if (

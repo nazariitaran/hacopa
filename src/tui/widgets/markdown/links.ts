@@ -1,4 +1,5 @@
 import { foldName } from "../../../core/names.ts";
+import { pagePath } from "../../../core/open-target.ts";
 import type { PageSummary } from "../../../core/page.ts";
 import { STATUS_TOKENS } from "../../../core/themes/tokens.ts";
 import type { TicketRecord } from "../../../core/ticket.ts";
@@ -6,16 +7,16 @@ import { oneLine } from "../cut.ts";
 import type { MarkdownStops, StopActions } from "./runs.ts";
 
 // Built once per list the project holds, so a page with many links looks each up in one step.
-const pageNames = new WeakMap<readonly PageSummary[], ReadonlySet<string>>();
+const pagePaths = new WeakMap<readonly PageSummary[], ReadonlySet<string>>();
 const ticketIds = new WeakMap<readonly TicketRecord[], ReadonlyMap<number, TicketRecord>>();
 
-function namesOf(pages: readonly PageSummary[]): ReadonlySet<string> {
-  let names = pageNames.get(pages);
-  if (names === undefined) {
-    names = new Set(pages.map((page) => foldName(page.name)));
-    pageNames.set(pages, names);
+function pathsOf(pages: readonly PageSummary[]): ReadonlySet<string> {
+  let paths = pagePaths.get(pages);
+  if (paths === undefined) {
+    paths = new Set(pages.map((page) => foldName(pagePath(page))));
+    pagePaths.set(pages, paths);
   }
-  return names;
+  return paths;
 }
 
 function ticketsOf(tickets: readonly TicketRecord[]): ReadonlyMap<number, TicketRecord> {
@@ -32,15 +33,16 @@ function opening(open: () => void): StopActions {
 }
 
 /**
- * A wiki link drawn from the project the page was laid out from: a page link in `accent`, a ticket
- * link in its status's colour, with the ticket's title when it has no text of its own, and a link to
- * nothing in `error`. `enter` and a click open it through the reader's data, which finds the target
- * again as it runs. A reader given no project draws its links in `accent`, with no stop.
+ * A wiki link drawn from the project the page was laid out from: a page link in `accent` when a page
+ * is at its path, a ticket link in its status's colour, with the ticket's title when it has no text
+ * of its own, and a link to nothing in `error`. `enter` and a click open it through the reader's
+ * data, which finds the target again as it runs. A reader given no project draws its links in
+ * `accent`, with no stop.
  */
 export const linkLook: NonNullable<MarkdownStops["link"]> = (link, context) => {
   const { project, openPage, openTicket } = context.data;
   if (project === undefined) return undefined;
-  const { ticket: id, page: name } = link;
+  const { ticket: id, page: path } = link;
   if (id !== undefined) {
     const actions = openTicket === undefined ? undefined : opening(() => openTicket(id));
     const ticket = ticketsOf(project.tickets).get(id);
@@ -57,10 +59,10 @@ export const linkLook: NonNullable<MarkdownStops["link"]> = (link, context) => {
       ...(actions === undefined ? {} : { actions }),
     };
   }
-  if (name === undefined) return undefined;
-  const actions = openPage === undefined ? undefined : opening(() => openPage(name));
+  if (path === undefined) return undefined;
+  const actions = openPage === undefined ? undefined : opening(() => openPage(path));
   return {
-    fg: namesOf(project.pages).has(foldName(name)) ? "accent" : "error",
+    fg: pathsOf(project.pages).has(foldName(path)) ? "accent" : "error",
     ...(actions === undefined ? {} : { actions }),
   };
 };

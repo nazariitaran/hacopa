@@ -150,15 +150,18 @@ erDiagram
 
 Links to pages and tickets use `[[...]]`:
 
-- Page link: `[[Setup]]` or `[[Setup|setup guide]]` (matched ignoring case, across any folder)
+- Page link: `[[Setup]]` or `[[guides/Install|the install guide]]`. The target is the page's path,
+  its folders then its name, matched ignoring case; a top-level page's path is its name. A page in
+  a folder is never found by its name alone: `[[Install]]` does not find `guides/Install`.
 - Ticket link: `[[#12]]` or `[[#12|the parser fix]]` (leading zeros allowed, e.g. `[[#012]]` is 12)
 - Without custom text, a ticket link shows `#12` followed by the ticket's current title.
 - A bare `#12` stays plain text. A standard markdown link `[text](Name)` is a URL link, never a
   page link.
-- Renaming a page does not rewrite links to it; links to the old name point nowhere until edited.
+- Renaming or moving a page or a folder does not rewrite links; links to the old path point nowhere
+  until edited.
 
 ```markdown
-Read [[Setup]] or [[Setup|the setup guide]], and check [[#12]] or [[#12|the release ticket]].
+Read [[Setup]] or [[guides/Install|the install guide]], and check [[#12]] or [[#12|the release ticket]].
 ```
 
 ## Blocks
@@ -315,7 +318,7 @@ message:
 | `unknown-status` | A `status` attribute naming a status the project does not have |
 | `unknown-milestone` | A `milestone` attribute naming a milestone the project does not have |
 | `unknown-plan` | A `::plan` block naming a plan the project does not have |
-| `unknown-page` | A `[[Name]]` wiki link naming a page the project does not have |
+| `unknown-page` | A `[[path]]` wiki link where the project has no page |
 | `unknown-ticket` | A `[[#id]]` wiki link naming a ticket the project does not have |
 
 ### Examples of mistakes

@@ -16,7 +16,7 @@ const SAMPLE_PROJECT = pageCheckProject({
   statuses: ["Backlog", "To do", "In progress", "Done"],
   milestones: ["Beta"],
   plans: ["Release"],
-  pages: ["Setup"],
+  pages: ["Setup", "guides/Install"],
   tickets: [12],
 });
 

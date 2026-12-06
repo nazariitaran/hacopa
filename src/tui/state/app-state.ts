@@ -12,7 +12,6 @@ import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../c
 import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
 import type { MilestoneChange, MilestoneDeletion, MilestoneRecord } from "../../core/milestone.ts";
-import { sameName } from "../../core/names.ts";
 import {
   type OpenCandidate,
   type OpenTarget,
@@ -124,7 +123,7 @@ import {
 } from "./docs.ts";
 import { INBOX_PAGE_START, type InboxPageState, type InboxSort } from "./inbox.ts";
 import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
-import { brokenLinks } from "./page-links.ts";
+import { brokenLinks, lostPaths } from "./page-links.ts";
 import {
   LAST_INCLUDE_NOTICE,
   type PlanViewState,
@@ -734,10 +733,39 @@ function deletedPagesNotice(names: readonly string[]): string {
     : `${names.length} pages were deleted`;
 }
 
-function brokenLinksNotice(count: number): string {
-  return count === 1
-    ? "page renamed; 1 link points nowhere"
-    : `page renamed; ${count} links point nowhere`;
+/** The notice of a write that left `count` links pointing nowhere, or none when it left none. */
+function brokenLinksNotice(what: string, count: number): { notice?: string } {
+  if (count === 0) return {};
+  return { notice: `${what}; ${count} ${count === 1 ? "link points" : "links point"} nowhere` };
+}
+
+/** The failure of a count of the links a write left pointing nowhere, made after the write. */
+interface LinkCount {
+  failure?: { readonly error: unknown; readonly handle: ProjectHandle };
+}
+
+/**
+ * A docs write that can change pages' paths (a page's or a folder's rename or move), with the links
+ * it left pointing nowhere counted against the paths the store holds just before it, not the
+ * state's. The write is done once it resolves, so a count that fails only loses its notice; its
+ * error goes to `counted`, for the caller to report once the write's own outcome is known.
+ */
+function pathChange<T>(
+  write: (handle: ProjectHandle) => Promise<T>,
+  counted: LinkCount,
+): (handle: ProjectHandle) => Promise<{ value: T; broken: number }> {
+  return async (handle) => {
+    const before = await listPages(handle);
+    const value = await write(handle);
+    let broken = 0;
+    try {
+      const lost = lostPaths(before, await listPages(handle));
+      if (lost.size > 0) broken = brokenLinks(await readAllPages(handle), lost);
+    } catch (error) {
+      counted.failure = { error, handle };
+    }
+    return { value, broken };
+  };
 }
 
 function goneDiagramsNotice(names: readonly string[]): string {
@@ -2555,46 +2583,59 @@ export function createAppStore(options: {
       );
     },
     async renamePage(id, name) {
-      let failure: { error: unknown; handle: ProjectHandle } | undefined;
+      const counted: LinkCount = {};
       const refused = await docsNaming(
-        async (handle) => {
-          // The name the store holds now, which a rename elsewhere may have changed.
-          const before = (await getPage(handle, id)).name;
-          const page = await renamePage(handle, id, name);
-          let broken = 0;
-          // The rename has been written: a count that fails only loses its notice.
-          try {
-            if (!sameName(before, page.name)) {
-              broken = brokenLinks(await readAllPages(handle), before);
-            }
-          } catch (error) {
-            failure = { error, handle };
-          }
-          return { page, broken };
-        },
-        (_, { page, broken }) => ({
+        pathChange((handle) => renamePage(handle, id, name), counted),
+        (_, { value: page, broken }) => ({
           body: bodyOf(page),
-          ...(broken === 0 ? {} : { notice: brokenLinksNotice(broken) }),
+          ...brokenLinksNotice("page renamed", broken),
         }),
       );
       // A refused rename has been reported already, and its failure may be the count's own.
-      if (failure !== undefined && refused === undefined) fail(failure.error, failure.handle);
+      if (counted.failure !== undefined && refused === undefined) {
+        fail(counted.failure.error, counted.failure.handle);
+      }
       return refused;
     },
-    renameFolder(id, name) {
-      return docsNaming((handle) => renameFolder(handle, id, name));
-    },
-    movePage(id, folder) {
-      return docsWrite(
-        (handle) => movePage(handle, id, folder ?? ""),
-        (_, page) => ({ select: { kind: "page", id }, body: bodyOf(page) }),
+    async renameFolder(id, name) {
+      const counted: LinkCount = {};
+      const refused = await docsNaming(
+        pathChange((handle) => renameFolder(handle, id, name), counted),
+        (_, { broken }) => brokenLinksNotice("folder renamed", broken),
       );
+      if (counted.failure !== undefined && refused === undefined) {
+        fail(counted.failure.error, counted.failure.handle);
+      }
+      return refused;
     },
-    moveFolder(id, target) {
-      return docsWrite(
-        (handle) => moveFolder(handle, id, target ?? ""),
-        () => ({ select: { kind: "folder", id } }),
+    async movePage(id, folder) {
+      const counted: LinkCount = {};
+      const moved = await docsWrite(
+        pathChange((handle) => movePage(handle, id, folder ?? ""), counted),
+        (_, { value: page, broken }) => ({
+          select: { kind: "page", id },
+          body: bodyOf(page),
+          ...brokenLinksNotice("page moved", broken),
+        }),
       );
+      if (counted.failure !== undefined && moved !== undefined) {
+        fail(counted.failure.error, counted.failure.handle);
+      }
+      return moved?.value;
+    },
+    async moveFolder(id, target) {
+      const counted: LinkCount = {};
+      const moved = await docsWrite(
+        pathChange((handle) => moveFolder(handle, id, target ?? ""), counted),
+        (_, { broken }) => ({
+          select: { kind: "folder", id },
+          ...brokenLinksNotice("folder moved", broken),
+        }),
+      );
+      if (counted.failure !== undefined && moved !== undefined) {
+        fail(counted.failure.error, counted.failure.handle);
+      }
+      return moved?.value;
     },
     deletePage(id) {
       return docsWrite(

@@ -15,7 +15,9 @@ if (dbPath === undefined || pageName === undefined) {
 
 const db = new Database(dbPath, { readwrite: true, strict: true });
 const rows = db
-  .query<{ name: string; body: string | null }, []>("SELECT name, body FROM page")
+  .query<{ name: string; folder_id: number | null; body: string | null }, []>(
+    "SELECT name, folder_id, body FROM page",
+  )
   .all();
 const row = rows.find((each) => sameName(each.name, pageName));
 if (row === undefined) {
@@ -35,7 +37,22 @@ const milestones = refs.hasMilestone
 const plans = refs.hasPlan
   ? db.query<{ name: string }, []>("SELECT name FROM plan").all()
   : undefined;
-const pages = refs.hasPageLink ? rows : undefined;
+let pages: string[] | undefined;
+if (refs.hasPageLink) {
+  const folders = new Map(
+    db
+      .query<{ id: number; parent_id: number | null; name: string }, []>(
+        "SELECT id, parent_id, name FROM folder",
+      )
+      .all()
+      .map((folder) => [folder.id, folder]),
+  );
+  const pathOf = (id: number | null, name: string): string => {
+    const folder = id === null ? undefined : folders.get(id);
+    return folder === undefined ? name : pathOf(folder.parent_id, `${folder.name}/${name}`);
+  };
+  pages = rows.map((each) => pathOf(each.folder_id, each.name));
+}
 let tickets: number[] | undefined;
 if (refs.ticketIds.size > 0) {
   tickets = [];

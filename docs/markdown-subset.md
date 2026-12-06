@@ -72,14 +72,15 @@ left over are the title.
 | Image | `![alt *x*](p.png)` | one token: the alt text, `image` = src (no picture) |
 | Raw inline HTML | `<span>` | plain text, as written |
 | Hard break, soft break | two spaces or `\` at a line end; a newline | `"\n"`; `" "` |
-| Wiki link to a page | `[[Page]]`, `[[Page\|text]]` | `page`: the name; the text shown is the name or `text`, with `label` |
+| Wiki link to a page | `[[Page]]`, `[[guides/Page\|text]]` | `page`: the target, a page's path; the text shown is the target or `text`, with `label` |
 | Wiki link to a ticket | `[[#12]]`, `[[#12\|text]]` | `ticket`: the id; the text shown is the target as written or `text`, with `label` |
 
 - What lies between `[[` and `]]` holds at most 1,024 characters, no newline and no `[`. The target
   and the text are trimmed once escape sequences are stripped; when either is blank the link is text.
-  A target of `#` and a valid ticket id links the ticket; any other target is a page name, so
-  `[[#x]]` names a page that cannot exist. A bare `#12` is text. Each wiki link is a token of its
-  own: two side by side are never merged.
+  A target of `#` and a valid ticket id links the ticket; any other target is a page's path, its
+  folders then its name (`pagePath()` in `src/core/open-target.ts`), matched with `sameName`, so
+  `[[Install]]` finds only a top-level page and `[[#x]]` names a page that cannot exist. A bare
+  `#12` is text. Each wiki link is a token of its own: two side by side are never merged.
 - A wiki link is a link: inside a standard link's text it leaves that link as text, as a link inside
   a link does in CommonMark. An autolink inside a link's text is nested in it, as commonmark.js and
   micromark do.
@@ -121,7 +122,7 @@ value must name. The reader draws what it can of a refused block.
 | `unknown-status` | a ticket block's `status` attribute naming a status the project does not have |
 | `unknown-milestone` | a ticket block's `milestone` attribute naming a milestone the project does not have |
 | `unknown-plan` | a `::plan` block's `name` naming a plan the project does not have |
-| `unknown-page` | a `[[Name]]` wiki link naming a page the project does not have |
+| `unknown-page` | a `[[path]]` wiki link where the project has no page; the message names the path of a page whose name is the link's last part |
 | `unknown-ticket` | a `[[#id]]` wiki link naming a ticket the project does not have |
 
 ## Deviations from the specs

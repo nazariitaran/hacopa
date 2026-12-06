@@ -13,7 +13,7 @@ Pages are hacopa's wiki: markdown documents in a tree of folders, shown on the D
 
 Pages and ticket descriptions are CommonMark with GFM tables, task lists, strikethrough and bare URLs. On top of that, hacopa adds:
 
-- `[[wiki links]]` to pages by name, in any folder (`[[Install]]`), and to tickets (`[[#12]]`), with an optional label after `|`;
+- `[[wiki links]]` to pages by path (`[[guides/Install]]`, or `[[Changelog]]` for a top-level page), ignoring case, and to tickets (`[[#12]]`), with an optional label after `|`;
 - `:::` blocks that hold markdown: tabs, details, callouts and columns;
 - `::` blocks that draw the project's live data: ticket lists and tables, progress bars and plans;
 - highlighted code blocks, and Mermaid flowchart, state, C4 and sequence diagrams.
@@ -43,4 +43,4 @@ printf 'See [[Missing]].\n' | hacopa page check --body -
 hacopa page check
 ```
 
-Renaming a page does not rewrite the links to it; `page check` finds the ones left pointing nowhere.
+Renaming or moving a page or a folder does not rewrite the links to it; `page check` finds the ones left pointing nowhere, and names the path of a page with the link's last name.

@@ -66,7 +66,7 @@ export async function writePageBody(
   return store.writePageBody(page, body, now, ifEtag, reanchorAhead(segments, threads));
 }
 
-/** A rename is an edit: the page gets a new etag and update time. Links to the old name stay. */
+/** A rename is an edit: the page gets a new etag and update time. Links to the old path stay. */
 export function renamePage(
   project: ProjectHandle,
   page: PageAddress,

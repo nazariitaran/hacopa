@@ -291,9 +291,11 @@ hacopa logs --level error --project demo --json
 A page is `{id, name, folder, body, created, updated, etag}`, unique ignoring case; `folder` is a
 path (`guides/setup`) or `null` at top level (`--folder ""`); `body` is `null` when empty and
 omitted in `page list` (read it with `page show`). `--body -` reads stdin; `page update` replaces
-the body. Writes and renames change `etag` (moves do not); renaming leaves links to the old name
-pointing nowhere (`page check` finds them). Lists are in tree order; `folder delete` removes
-everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
+the body. Writes and renames change `etag` (moves do not). A `[[...]]` page link names the page's
+path ignoring case (`[[guides/setup/Next]]`; a top-level page's path is its name), never a name
+alone; renaming or moving a page or folder leaves links to the old path pointing nowhere (`page
+check` finds them and names the path of a page with the link's last name). Lists are in tree
+order; `folder delete` removes everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
 links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
 JSON, CSS, HTML, XML, C#, Java, Lua, PHP and unified diffs highlight in the TUI, others show plain (CLI prints
 bodies as written). Mermaid flowchart, state, C4 and sequence fences are drawn in the TUI and checked by `page check`. `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
@@ -303,14 +305,15 @@ hacopa folder create guides/setup --json
 printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 printf '```mermaid\nflowchart TD\n  A --> B\n```\n' | hacopa page check --body - --json
 printf '```mermaid\nflowchart TD\n  A ?? B\n```\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
-printf '# Install\n\nSee [[Next]].\n' | hacopa page create Install --folder guides --body - --json
+printf '# Install\n\nSee [[guides/setup/Next]].\n' | hacopa page create Install --folder guides --body - --json
 hacopa page list --folder guides --json
 hacopa page check guides/install --json  # exits 1, code: validation, rule: page-problems
 hacopa page show Install --json  # exits 1, code: not-found
 hacopa page create Next --folder guides/setup --json
 hacopa page check --json
+printf 'See [[Next]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 etag=$(hacopa page show guides/install --json | jq -r .etag)
-printf '# Install\n\nSee [[Next]] and run it.\n' | hacopa page update 1 --body - --if-match "$etag" --json
+printf '# Install\n\nSee [[guides/setup/Next]] and run it.\n' | hacopa page update 1 --body - --if-match "$etag" --json
 hacopa page rename 1 Setup --json
 hacopa page move 1 --folder guides/setup --json
 hacopa syntax --json

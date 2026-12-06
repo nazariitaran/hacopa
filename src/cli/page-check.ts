@@ -7,6 +7,7 @@ import {
   pageReferences,
 } from "../core/markdown/page-check.ts";
 import { parsePage } from "../core/markdown/segments.ts";
+import type { PageSummary } from "../core/page.ts";
 import { getPage, listPages, readAllPages } from "../service/pages.ts";
 import { usageError } from "./args.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
@@ -36,7 +37,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   const body = call.string("body");
 
   let targets: readonly { readonly name: string | null; readonly body: string | null }[];
-  let allPageNames: readonly { readonly name: string }[] | undefined;
+  let allPages: readonly PageSummary[] | undefined;
 
   if (body !== undefined) {
     targets = [{ name: null, body }];
@@ -46,7 +47,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     targets = [{ name: page.name, body: page.body }];
   } else {
     const all = await readAllPages(project);
-    allPageNames = all;
+    allPages = all;
     targets = all.map((page) => ({ name: page.name, body: page.body }));
   }
 
@@ -82,7 +83,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   const plans = needPlans
     ? await (await import("../service/plans.ts")).listPlans(project)
     : undefined;
-  const pages = needPages ? (allPageNames ?? (await listPages(project))) : undefined;
+  const pages = needPages ? (allPages ?? (await listPages(project))) : undefined;
   let tickets: readonly (number | { readonly id: number })[] | undefined;
   if (ticketIds.size > 0) {
     const ticketService = await import("../service/tickets.ts");

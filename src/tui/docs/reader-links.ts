@@ -1,13 +1,15 @@
 import { sameName } from "../../core/names.ts";
+import { pagePath } from "../../core/open-target.ts";
 import type { AppStore } from "../state/app-state.ts";
 
 declare module "../widgets/markdown/runs.ts" {
   interface ReaderData {
     /**
-     * Pushes the reader of the page of that name, found ignoring case among the state's pages as it
-     * runs, over the screen on top; with no such page, the notice says so.
+     * Pushes the reader of the page at that path, its folder's path then its name, found ignoring
+     * case among the state's pages as it runs, over the screen on top; with no such page, the notice
+     * says so.
      */
-    openPage(name: string): void;
+    openPage(path: string): void;
     /** Pushes the ticket's detail while the state's project holds it; else the notice says so. */
     openTicket(id: number): void;
     /**
@@ -20,14 +22,14 @@ declare module "../widgets/markdown/runs.ts" {
 
 /** What a reader's stops open pages, tickets and plans with, from the app state as each runs. */
 export function readerLinks(app: AppStore): {
-  openPage(name: string): void;
+  openPage(path: string): void;
   openTicket(id: number): void;
   openPlan(name: string): void;
 } {
   return {
-    openPage(name) {
-      const page = app.getState().project?.pages.find((each) => sameName(each.name, name));
-      if (page === undefined) app.actions.showNotice(`no page "${name}"`, "error");
+    openPage(path) {
+      const page = app.getState().project?.pages.find((each) => sameName(pagePath(each), path));
+      if (page === undefined) app.actions.showNotice(`no page "${path}"`, "error");
       else app.actions.pushDoc(page.id);
     },
     openTicket(id) {

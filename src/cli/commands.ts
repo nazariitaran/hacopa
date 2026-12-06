@@ -610,7 +610,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "page rename",
-    summary: "rename a page; links to the old name are left as they are",
+    summary: "rename a page; links to its old path are left as they are",
     needsProject: true,
     args: [PAGE_ID, { name: "new name", summary: "its new name" }],
     check: async (line) => {
@@ -622,7 +622,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "page move",
-    summary: "move a page to another folder",
+    summary: "move a page to another folder; links to its old path are left as they are",
     needsProject: true,
     args: [PAGE_ID],
     flags: [{ ...FOLDER_FLAG, required: true }],
@@ -680,7 +680,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "folder rename",
-    summary: "rename a folder; what it holds stays in it",
+    summary: "rename a folder; what it holds stays in it, and links to the old paths are left",
     needsProject: true,
     args: [FOLDER_ID, { name: "new name", summary: "its new name, without a path" }],
     check: async (line) => (await import("./folders.ts")).checkFolderRename(line),
@@ -688,7 +688,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "folder move",
-    summary: "move a folder, with everything in it, into another folder",
+    summary: "move a folder, with everything in it, into another folder; links are not rewritten",
     needsProject: true,
     args: [FOLDER_ID],
     flags: [{ ...FOLDER_FLAG, required: true }],

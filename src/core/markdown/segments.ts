@@ -35,11 +35,11 @@ export interface Inline {
   title?: string;
   /** An image: `text` is its alt text, this is its src. */
   image?: string;
-  /** A wiki link to a page: the name it gives. */
+  /** A wiki link to a page: the path it gives. */
   page?: string;
   /** A wiki link to a ticket: the ticket's id. */
   ticket?: number;
-  /** A wiki link with text of its own, `[[Name|text]]`. */
+  /** A wiki link with text of its own, `[[Path|text]]`. */
   label?: true;
   /** 0-based line offset within its block when a wiki link is not on the block's first line. */
   lineOffset?: number;

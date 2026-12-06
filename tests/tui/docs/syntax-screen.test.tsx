@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { blocksOf, parsePage } from "../../../src/core/markdown/segments.ts";
 import SYNTAX_REFERENCE from "../../../src/core/markdown/syntax.md" with { type: "text" };
+import { createFolder } from "../../../src/service/folders.ts";
 import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createPlan } from "../../../src/service/plans.ts";
@@ -49,9 +50,13 @@ describe("syntax reference and page checker in the TUI", () => {
       }
       await createPlan(handle, { name: "Release", include: { milestones: ["Beta"] } });
       await createPage(handle, { name: "Setup", folder: "", body: "# Setup\n" });
+      await createFolder(handle, "guides");
+      await createPage(handle, { name: "Install", folder: "guides", body: "# Install\n" });
       await createPage(handle, { name: "All blocks", folder: "", body });
     });
-    const { setup } = await mountDocs(mount, loaded, { width: 100, height: 36 });
+    const { setup, arrow } = await mountDocs(mount, loaded, { width: 100, height: 36 });
+    // The tree lists guides/Install, which starts selected, before the page All blocks.
+    await arrow("down");
     const frame = await until(
       setup,
       () =>

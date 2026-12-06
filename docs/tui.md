@@ -372,12 +372,13 @@ the keys; this file holds the mechanics behind them.
   after, once. It saves against that body's etag, and then against the one each save returns; a
   refresh never replaces its text. Unlike a `doc` view, it stays on the stack when its page is gone,
   so the typed text is kept and the save says why it failed.
-- A page rename counts the links it left pointing nowhere in its own queued turn: the old name is
-  the one the store holds just before the write, not the state's, and one `readAllPages()` read
-  gives the bodies: links in any body, the renamed page's included, that name the old name when no
-  page has it now. Only a body holding `[[` is parsed, and a rename that only changes case reads
-  nothing. With none the rename adds no notice; when the count fails the rename stays written and
-  the failure is the notice, unless the rename was refused.
+- A rename or a move of a page or a folder counts the links it left pointing nowhere in its own
+  queued turn (`pathChange()`): the page paths the store holds just before the write, not the
+  state's, against those just after give the paths no page is at now, and only when there are any
+  does one `readAllPages()` read give the bodies: links in any body, the moved page's included, to
+  one of those paths. Only a body holding `[[` is parsed, and a rename that only changes case reads
+  no body. With none the write adds no notice; when the count fails the write stays done and the
+  failure is the notice, unless the write was refused.
 - The save's notice and the reader's line above the page count the problems with `problemsOf()` in
   `src/tui/state/doc-editor.ts`, backed by `checkPage()`: the parser's problems, what the block
   specs refuse, unknown statuses and milestones on ticket blocks, unknown plans, and links to no
@@ -521,7 +522,7 @@ the keys; this file holds the mechanics behind them.
   `spans` by its own shift.
 - A stop inside another, as a link in a task item, comes after it: `tab` reaches the task first, and
   a click goes to the last stop that covers the cell.
-- A link's look reads `context.data.project`, through name and id maps built once per list, so a
+- A link's look reads `context.data.project`, through path and id maps built once per list, so a
   reader given no project draws its links in `accent` with no stop. Its actions call
   `ReaderData.openPage` and `openTicket` (`src/tui/docs/reader-links.ts`), which find the target in
   the state as they run and push the `doc` screen or the ticket's detail over the top screen, or

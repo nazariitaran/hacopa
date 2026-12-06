@@ -150,6 +150,25 @@ describe("checkPage()", () => {
     );
   });
 
+  test("a page link names the page's path, its folders then its name, ignoring case", () => {
+    const project = pageCheckProject({
+      pages: [
+        "Setup",
+        { name: "Install", folder: "guides" },
+        { name: "Tune", folder: "guides/deep" },
+      ],
+    });
+    const problems = (source: string) =>
+      checkPage(parsePage(source), project, null).map(({ message }) => message);
+    expect(problems("[[setup]] [[GUIDES/install]] [[guides/Deep/tune|tuning]]")).toEqual([]);
+    expect(problems("[[Install]]\n\n[[deep/Tune]]\n\n[[guides/Setup]]\n\n[[Ghost]]")).toEqual([
+      'no page is at "Install"; a page of that name is at "guides/Install"',
+      'no page is at "deep/Tune"; a page of that name is at "guides/deep/Tune"',
+      'no page is at "guides/Setup"; a page of that name is at "Setup"',
+      'no page is at "Ghost"',
+    ]);
+  });
+
   test("pageReferences reports only what the page actually references", () => {
     expect(pageReferences(parsePage("# Plain\n\nNothing here.\n"))).toEqual({
       hasStatus: false,
