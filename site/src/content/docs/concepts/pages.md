@@ -16,7 +16,7 @@ Pages and ticket descriptions are CommonMark with GFM tables, task lists, strike
 - `[[wiki links]]` to pages by path and to tickets by id;
 - `:::` blocks that arrange markdown: callouts, tabs, details and columns;
 - `::` blocks that draw the project's live data: ticket lists and tables, progress bars and plans;
-- highlighted code blocks, and Mermaid flowchart, state, sequence, ER and C4 diagrams.
+- highlighted code blocks, and Mermaid flowchart, state, sequence, ER, C4 and mind map diagrams.
 
 ```hacopa
 # Release plan

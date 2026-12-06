@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { diagramOf } from "../../src/core/diagram/diagram.ts";
+import { mindmapScene } from "../../src/core/diagram/mindmap-scene.ts";
 import { diagramPicture } from "../../src/core/diagram/picture.ts";
 import { highlightOf, type Scene } from "../../src/core/diagram/scene.ts";
 import {
   fanIn,
   flowchartAtLimits,
+  mindmapAtLimits,
   sequenceAtLimits,
 } from "../../tests/fixtures/diagrams/generated.ts";
 import { ER_SAAS, SAMPLE_NAMES, SAMPLES } from "../../tests/fixtures/diagrams/samples.ts";
@@ -14,7 +16,7 @@ const SLOW = { timeout: 60_000 };
 
 describe("parsing, laying out and routing", () => {
   test("each sample, at full detail", () => {
-    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1, er: 12 } as const;
+    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1, er: 12, mindmap: 1 } as const;
     expectWithinBudgets(
       SAMPLE_NAMES.map((name) => ({
         what: `the ${name} sample`,
@@ -77,6 +79,27 @@ describe("parsing, laying out and routing", () => {
     ]);
   });
 
+  test("a mind map at the node limit, and laid out again with branches collapsed", () => {
+    const source = mindmapAtLimits();
+    const diagram = diagramOf(source);
+    expect(diagram.problems).toEqual([]);
+    const { mindmap } = diagram;
+    if (mindmap === undefined) throw new Error("no mind map");
+    const collapsed = new Set(["n1", "n37", "n73"]);
+    expectWithinBudgets([
+      {
+        what: "a mind map at the node limit",
+        times: timesOf(() => diagramOf(source), 31, 3),
+        budgetMs: 4,
+      },
+      {
+        what: "the same map with three branches collapsed",
+        times: timesOf(() => mindmapScene(mindmap, collapsed, Number.POSITIVE_INFINITY), 31, 3),
+        budgetMs: 3,
+      },
+    ]);
+  });
+
   test(
     "a fan-in whose routing runs to the step budget",
     () => {
@@ -116,6 +139,7 @@ describe("drawing a 200 by 50 window", () => {
     const { name, scene: largest } = scenes.reduce((a, b) => (area(b) > area(a) ? b : a));
     const flowchart = sceneOf(flowchartAtLimits());
     const sequence = sceneOf(sequenceAtLimits("events"));
+    const mindmap = sceneOf(mindmapAtLimits());
     expectWithinBudgets([
       {
         what: `a window of the ${name} sample, the largest`,
@@ -136,6 +160,11 @@ describe("drawing a 200 by 50 window", () => {
         what: "a window of a sequence diagram at the event limit",
         times: timesOf(drawWindow(sequence, false), 51, 5),
         budgetMs: 4,
+      },
+      {
+        what: "a window of a mind map at the node limit",
+        times: timesOf(drawWindow(mindmap, false), 51, 5),
+        budgetMs: 2,
       },
     ]);
   });

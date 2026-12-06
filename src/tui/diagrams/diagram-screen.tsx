@@ -7,12 +7,16 @@ import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import {
   boundsOf,
+  canToggle,
   focusDetail,
   focusedOn,
   focusUnder,
   highlightShown,
+  markerUnder,
   sameFocus,
+  shownFocus,
   sized,
+  toggledNode,
   wheeled,
 } from "../state/diagram-view.ts";
 import { useColours, useIcons } from "../theme.tsx";
@@ -21,6 +25,14 @@ import { Line } from "../widgets/text.tsx";
 import { diagramScreenNow, shownDiagram } from "./diagram-commands.ts";
 
 const SCROLL_DIRECTIONS = new Set<string>(["up", "down", "left", "right"]);
+
+/** What a press landed on: a mind map node's hidden-count marker, or what it would focus. */
+type Pressed = { readonly marker: string } | { readonly focus: Focus };
+
+const samePress = (a: Pressed, b: Pressed): boolean =>
+  "marker" in a
+    ? "marker" in b && a.marker === b.marker
+    : "focus" in b && sameFocus(a.focus, b.focus);
 
 /**
  * One diagram of a page: its name, what the focus says about itself (or the lines of its source it
@@ -34,7 +46,7 @@ export function DiagramScreen() {
   const colours = useColours();
   const icons = useIcons();
   const shown = shownDiagram(app, screen);
-  const pressed = useRef<Focus | undefined>(undefined);
+  const pressed = useRef<Pressed | undefined>(undefined);
 
   const scene = shown?.scene;
   const view = shown?.view;
@@ -65,19 +77,38 @@ export function DiagramScreen() {
 
   /** The diagram as the state holds it when the event comes, never as this render saw it. */
   const now = () => diagramScreenNow(app, screen.id);
-  const onMouseDown = (x: number, y: number, event: MouseEvent) => {
+  const pressAt = (x: number, y: number): Pressed | undefined => {
     const at = now();
-    if (event.button !== 0 || at === undefined) return;
-    pressed.current = focusUnder(at.scene, at.view, x, y);
+    if (at === undefined) return undefined;
+    const marker = markerUnder(at.scene, at.view, x, y);
+    return marker === null ? { focus: focusUnder(at.scene, at.view, x, y) } : { marker };
   };
-  // Press and release on the same box or edge, so a drag across the diagram focuses nothing.
+  const onMouseDown = (x: number, y: number, event: MouseEvent) => {
+    if (event.button !== 0) return;
+    pressed.current = pressAt(x, y);
+  };
+  // Press and release on the same box, edge or marker, so a drag across the diagram does nothing.
+  // A click on a marker, or on the focused node, collapses or expands the node.
   const onMouseUp = (x: number, y: number, event: MouseEvent) => {
     const at = now();
     const target = pressed.current;
     pressed.current = undefined;
-    if (event.button !== 0 || at === undefined || target === undefined || target === null) return;
-    if (!sameFocus(focusUnder(at.scene, at.view, x, y), target)) return;
-    app.actions.setDiagramView(screen.id, focusedOn(at.scene, at.view, target));
+    if (event.button !== 0 || at === undefined || target === undefined) return;
+    const released = pressAt(x, y);
+    if (released === undefined || !samePress(released, target)) return;
+    const { scene, view, drawn } = at;
+    if ("marker" in target) {
+      app.actions.setDiagramView(screen.id, toggledNode(drawn, view, target.marker));
+      return;
+    }
+    const { focus } = target;
+    if (focus === null) return;
+    const again = sameFocus(focus, shownFocus(scene, view)) && "box" in focus;
+    const next =
+      again && canToggle(drawn, view)
+        ? toggledNode(drawn, view, focus.box)
+        : focusedOn(scene, view, focus);
+    app.actions.setDiagramView(screen.id, next);
   };
   const onMouseScroll = (event: MouseEvent) => {
     const direction = event.scroll?.direction;

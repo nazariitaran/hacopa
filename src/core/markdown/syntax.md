@@ -71,8 +71,8 @@ const ready = true;
 ## Diagrams
 
 In the TUI, a `mermaid` fence (any case) holding a flowchart, a state diagram, a C4 diagram, a
-sequence diagram or an entity relationship diagram is drawn as a diagram, top to bottom whatever
-direction it names. A fence of any other Mermaid kind shows as code. `page check` reports a line of
+sequence diagram, an entity relationship diagram or a mind map is drawn as a diagram, top to bottom
+whatever direction it names. A fence of any other Mermaid kind shows as code. `page check` reports a line of
 a drawn kind that hacopa does not read (`diagram-syntax`) and a diagram over a limit
 (`diagram-too-large`); the TUI lists such lines under the diagram too. A fence with nothing to draw
 shows as code. Valid Mermaid that is read but not drawn, such as a state note, is shown as a note
@@ -112,11 +112,18 @@ What each kind reads:
   joined by `to` or `optionally to`); and `direction`. A relationship of an entity to itself is read
   but not drawn; `style`, `classDef` and `class` lines and `:::class` suffixes are skipped. A title
   comes from front matter.
+- Mind map (`mindmap`): one node a line, under the nearest line above it that is indented less (a
+  tab counts as one space); the first node is the root, and a second node indented no deeper than
+  it is a problem. Nodes are plain text or `id[text]`, `id(text)`, `id((text))`, `id))text((`,
+  `id)text(` and `id{{text}}`, the text in a shape plain or quoted. A markdown string
+  (`` "`text`" ``), alone or in a shape, is drawn plain and can run over several lines.
+  `::icon(...)` and `:::class`, on a node's line or the line after it, are read but not drawn. A
+  title comes from front matter.
 
 Every kind reads `%%` comments, front matter with a `title`, and `accTitle` and `accDescr` lines. A
 diagram holds at most 40,000 characters, 120 nodes, states, elements or entities, 200 edges,
-transitions or relationships, 40 subgraphs, composite states or boundaries, 40 participants, and
-1,000 sequence messages, notes and block lines. A diagram within those that is still too large once
+transitions or relationships, 40 subgraphs, composite states or boundaries, 40 participants,
+1,000 sequence messages, notes and block lines, and 300 mind map nodes. A diagram within those that is still too large once
 laid out is not drawn, and `page check` does not report it.
 
 ~~~markdown
@@ -143,6 +150,24 @@ erDiagram
     uuid id PK
     uuid customer_id FK
   }
+```
+~~~
+
+A mind map draws its root in the middle and its branches to the right and left of it, each in a
+colour of its own. A square is a box with square corners, a rounded node and plain text one with
+round corners, a circle has `(` and `)` sides, a hexagon `<` and `>`, a bang a double border and a
+cloud a dashed one. In the full-screen view a node can be collapsed, showing how many nodes it
+hides, and expanded again.
+
+~~~markdown
+```mermaid
+mindmap
+  root((Launch))
+    Catalogue
+      Search
+      Reviews
+    Payments[Payments]
+      Refunds
 ```
 ~~~
 

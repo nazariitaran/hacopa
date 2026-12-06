@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { focusRect, type Scene } from "../../../src/core/diagram/scene.ts";
 import {
+  canExpandAll,
   clampedPan,
   clearedFocus,
+  collapsedAll,
   type DiagramViewState,
   diagramName,
   diagramViewStart,
@@ -342,5 +344,39 @@ describe("what lies under a cell", () => {
     expect(underSeqLeft.left).toBe(participant.x);
     expect(focusUnder(seq, underSeqLeft, 0, 1)).toBeNull();
     expect(focusUnder(seq, underSeqLeft, 1, 1)).toEqual({ box: participant.id });
+  });
+});
+
+describe("a mind map's collapsed nodes and focus kept from before an edit", () => {
+  const MAP = ["mindmap", "  root", "    A", "      a1", "      a2", "    B", "      b1"].join(
+    "\n",
+  );
+  const drawn = () => {
+    const found = drawnDiagram(fence(MAP), 0);
+    if (found === undefined) throw new Error("no mind map");
+    return found;
+  };
+
+  test("expand-all is not offered for collapsed ids that name a leaf or no node", () => {
+    const start = diagramViewStart();
+    expect(canExpandAll(drawn(), { ...start, collapsed: new Set(["n2", "n99"]) })).toBe(false);
+    expect(canExpandAll(drawn(), { ...start, collapsed: new Set(["n99", "n1"]) })).toBe(true);
+  });
+
+  test("collapse-all with a focus that names no node drops it and keeps the pan inside the map", () => {
+    const shown = drawn();
+    const stale: DiagramViewState = {
+      ...view(shown.scene, 20, 5),
+      focus: { box: "n99" },
+      left: 9_999,
+      top: 9_999,
+    };
+    const folded = collapsedAll(shown, stale);
+    expect(folded.collapsed).toEqual(new Set(["n1", "n4"]));
+    expect(folded.focus).toBeNull();
+    const size = { width: 20, height: 5 };
+    const scene = shown.scene;
+    expect({ left: folded.left, top: folded.top }).not.toEqual({ left: 9_999, top: 9_999 });
+    expect(folded.left).toBeLessThanOrEqual(clampedPan(scene, { left: 9_999, top: 0 }, size).left);
   });
 });

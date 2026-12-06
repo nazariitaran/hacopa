@@ -7,14 +7,21 @@ import {
 } from "../commands/registry.ts";
 import type { AppStore, Screen } from "../state/app-state.ts";
 import {
+  canCollapseAll,
+  canExpandAll,
+  canToggle,
   clearedFocus,
+  collapsedAll,
   type DiagramViewState,
   type DrawnDiagram,
   drawnDiagram,
+  expandedAll,
   movedFocus,
   panned,
   panStep,
   shownFocus,
+  toggledNode,
+  viewScene,
 } from "../state/diagram-view.ts";
 
 export const DIAGRAM_LAYER = "page:diagram" satisfies LayerId;
@@ -28,6 +35,7 @@ export interface ShownDiagram {
   readonly index: number;
   readonly body: string | null;
   readonly drawn: DrawnDiagram;
+  /** What the view draws: a mind map with its collapsed nodes. */
   readonly scene: Scene;
   readonly view: DiagramViewState;
 }
@@ -43,7 +51,8 @@ export function shownDiagram(app: AppStore | undefined, screen?: Screen): ShownD
   if (held === undefined || view === undefined) return undefined;
   const drawn = drawnDiagram(held.body, index);
   if (drawn === undefined) return undefined;
-  return { app, screen: shown, pageId, index, body: held.body, drawn, scene: drawn.scene, view };
+  const scene = viewScene(drawn, view);
+  return { app, screen: shown, pageId, index, body: held.body, drawn, scene, view };
 }
 
 /** The diagram screen of that id as the state holds it now, wherever it stands on the stack. */
@@ -54,7 +63,7 @@ export function diagramScreenNow(app: AppStore, screenId: number): ShownDiagram 
 
 /** A command that changes what the diagram on top shows; a change to nothing passes the key on. */
 function viewChange(
-  change: (scene: Scene, view: DiagramViewState) => DiagramViewState,
+  change: (scene: Scene, view: DiagramViewState, drawn: DrawnDiagram) => DiagramViewState,
   can: (shown: ShownDiagram) => boolean = () => true,
 ): Pick<CommandSpec, "available" | "run"> {
   const found = (context: CommandContext) => {
@@ -65,7 +74,7 @@ function viewChange(
     available: (context) => found(context) !== undefined,
     run(context) {
       const shown = found(context);
-      const next = shown === undefined ? undefined : change(shown.scene, shown.view);
+      const next = shown === undefined ? undefined : change(shown.scene, shown.view, shown.drawn);
       if (shown === undefined || next === undefined || next === shown.view) return false;
       shown.app.actions.setDiagramView(shown.screen.id, next);
     },
@@ -103,6 +112,42 @@ export const DIAGRAM_COMMANDS: readonly CommandSpec[] = [
       }),
     }),
   ),
+  {
+    id: "diagram.toggle-node",
+    title: "Collapse or expand node",
+    layer: DIAGRAM_LAYER,
+    keys: ["return", "space"],
+    footer: { title: "Toggle", order: 1 },
+    ...viewChange(
+      (scene, view, drawn) => {
+        const focus = shownFocus(scene, view);
+        return focus !== null && "box" in focus ? toggledNode(drawn, view, focus.box) : view;
+      },
+      (shown) => canToggle(shown.drawn, shown.view),
+    ),
+  },
+  {
+    id: "diagram.collapse-all",
+    title: "Collapse all",
+    layer: DIAGRAM_LAYER,
+    keys: ["c"],
+    footer: { title: "Collapse all", order: 2 },
+    ...viewChange(
+      (_, view, drawn) => collapsedAll(drawn, view),
+      (shown) => canCollapseAll(shown.drawn, shown.view),
+    ),
+  },
+  {
+    id: "diagram.expand-all",
+    title: "Expand all",
+    layer: DIAGRAM_LAYER,
+    keys: ["e"],
+    footer: { title: "Expand all", order: 2 },
+    ...viewChange(
+      (_, view, drawn) => expandedAll(drawn, view),
+      (shown) => canExpandAll(shown.drawn, shown.view),
+    ),
+  },
   {
     id: "diagram.source",
     title: "Source",

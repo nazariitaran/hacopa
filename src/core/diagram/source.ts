@@ -3,7 +3,7 @@
  * notes a parser reports, and the limits.
  */
 
-export type DiagramKind = "flowchart" | "state" | "c4" | "sequence" | "er";
+export type DiagramKind = "flowchart" | "state" | "c4" | "sequence" | "er" | "mindmap";
 
 export const DIAGRAM_KIND_NAMES: { readonly [K in DiagramKind]: string } = {
   flowchart: "Flowchart",
@@ -11,6 +11,7 @@ export const DIAGRAM_KIND_NAMES: { readonly [K in DiagramKind]: string } = {
   c4: "C4 diagram",
   sequence: "Sequence diagram",
   er: "ER diagram",
+  mindmap: "Mind map",
 };
 
 /**
@@ -47,12 +48,16 @@ export const DIAGRAM_LIMITS = {
   participants: 40,
   /** Sequence messages, notes and block lines. */
   events: 1_000,
+  /** Mind map nodes, the root included. */
+  mindmapNodes: 300,
 } as const;
 
 export interface SourceLines {
   readonly kind: DiagramKind | null;
   /** Each line trimmed, with comments, front matter and accessibility lines blanked. */
   readonly lines: readonly string[];
+  /** Each line's leading whitespace as written, which gives a mind map node its depth. */
+  readonly indents: readonly string[];
   /** The index of the line naming the kind, or -1. */
   readonly header: number;
   /** The front matter's title. */
@@ -106,6 +111,7 @@ function kindOf(line: string): DiagramKind | null {
   if (C4_HEADERS.has(line)) return "c4";
   if (line === "sequenceDiagram") return "sequence";
   if (line === "erDiagram") return "er";
+  if (line === "mindmap") return "mindmap";
   return null;
 }
 
@@ -126,6 +132,7 @@ export function unquote(text: string): string {
 export function readSource(source: string): SourceLines {
   const raw = source.split(/\r\n|\r|\n/);
   const lines = raw.map(clean);
+  const indents = raw.map((line) => line.slice(0, line.length - line.trimStart().length));
   let title: string | null = null;
   let start = 0;
   while (start < raw.length && (raw[start] ?? "").trim() === "") start++;
@@ -156,5 +163,5 @@ export function readSource(source: string): SourceLines {
   }
   const header = lines.findIndex((line) => line !== "");
   const kind = header < 0 ? null : kindOf(lines[header] ?? "");
-  return { kind, lines, header, title };
+  return { kind, lines, indents, header, title };
 }

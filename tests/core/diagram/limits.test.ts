@@ -4,12 +4,13 @@ import { checkDiagram } from "../../../src/core/diagram/check.ts";
 import { diagramOf } from "../../../src/core/diagram/diagram.ts";
 import { parseEr } from "../../../src/core/diagram/er.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
+import { parseMindmap } from "../../../src/core/diagram/mindmap.ts";
 import { parseSequence } from "../../../src/core/diagram/sequence.ts";
 import { DIAGRAM_LIMITS, readSource } from "../../../src/core/diagram/source.ts";
 import { parseState } from "../../../src/core/diagram/state.ts";
 import { fanIn } from "../../fixtures/diagrams/generated.ts";
 
-const { nodes, edges, groups, participants, events } = DIAGRAM_LIMITS;
+const { nodes, edges, groups, participants, events, mindmapNodes } = DIAGRAM_LIMITS;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 function tooLarge(source: string, line: number, message: string) {
@@ -143,6 +144,16 @@ describe("over a limit, no scene and one too-large problem on the line that pass
       events + 2,
       "more than 1000 messages, notes and blocks: the diagram is too large to draw",
     );
+  });
+
+  test("mind map nodes", () => {
+    const leaves = range(mindmapNodes).map((i) => `    n${i}`);
+    tooLarge(
+      ["mindmap", "  root", ...leaves].join("\n"),
+      mindmapNodes + 2,
+      "more than 300 nodes: the diagram is too large to draw",
+    );
+    expect(diagramOf(["mindmap", "  root", ...leaves.slice(1)].join("\n")).problems).toEqual([]);
   });
 
   test("the laid-out area, found only by laying out", () => {
@@ -288,6 +299,39 @@ describe("hostile lines, far longer than a fence may be, parse in linear time", 
     ]);
     for (const source of [...top, ...attributes]) {
       expect(parseEr(source, "full").findings.problems.length).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("mind map", () => {
+    const top = lines("mindmap", [
+      "a".repeat(N),
+      `${spaces}a`,
+      `a${"[".repeat(N)}`,
+      `a${"(".repeat(N)}`,
+      `a${"))".repeat(N / 2)}`,
+      `a${"{".repeat(N)}`,
+      `a["${'"'.repeat(N)}`,
+      `a["\`${"`".repeat(N)}`,
+      `a[x]${"::icon()".repeat(N / 8)}`,
+      `a[x]${"::icon(".repeat(N / 7)}`,
+      `a[x]${spaces}${":::".repeat(N / 3)}`,
+      `${"::icon(".repeat(N / 7)}`,
+      `a${"::".repeat(N / 2)}`,
+      `a[${"<br>".repeat(N / 4)}]`,
+      `a[${"x ".repeat(N / 2)}]`,
+    ]);
+    const deep = readSource(
+      ["mindmap", ...range(N / 100).map((i) => `${" ".repeat(i % 50)}n${i}`)].join("\n"),
+    );
+    const unclosed = readSource(
+      ["mindmap", "root", ...range(N / 10).map(() => '  a["`x')].join("\n"),
+    );
+    // Each line's string closes on the last line, which then lacks the shape's `]`.
+    const closedLate = readSource(
+      ["mindmap", "root", ...range(N / 3).map(() => '  a["`x'), '  end`"'].join("\n"),
+    );
+    for (const source of [...top, deep, unclosed, closedLate]) {
+      expect(parseMindmap(source).findings.problems.length).toBeGreaterThanOrEqual(0);
     }
   });
 

@@ -1,6 +1,7 @@
 import { parseC4 } from "./c4.ts";
 import { parseEr } from "./er.ts";
 import { type ParsedGraph, parseFlowchart } from "./flowchart.ts";
+import { type ParsedMindmap, parseMindmap } from "./mindmap.ts";
 import { parseSequence } from "./sequence.ts";
 import {
   type Detail,
@@ -35,7 +36,8 @@ export const byLine = (problems: readonly DiagramProblem[]) =>
 
 type Parsed =
   | { readonly kind: "graph"; readonly graph: ParsedGraph }
-  | { readonly kind: "sequence"; readonly sequence: ReturnType<typeof parseSequence> };
+  | { readonly kind: "sequence"; readonly sequence: ReturnType<typeof parseSequence> }
+  | { readonly kind: "mindmap"; readonly mindmap: ParsedMindmap };
 
 export function parse(source: SourceLines, kind: DiagramKind, detail: Detail): Parsed {
   switch (kind) {
@@ -49,6 +51,8 @@ export function parse(source: SourceLines, kind: DiagramKind, detail: Detail): P
       return { kind: "sequence", sequence: parseSequence(source) };
     case "er":
       return { kind: "graph", graph: parseEr(source, detail) };
+    case "mindmap":
+      return { kind: "mindmap", mindmap: parseMindmap(source) };
   }
 }
 
@@ -61,6 +65,11 @@ export function checkDiagram(source: string): DiagramCheck {
   const lines = readSource(source);
   if (lines.kind === null) return { kind: null, problems: [] };
   const parsed = parse(lines, lines.kind, "full");
-  const findings = parsed.kind === "graph" ? parsed.graph.findings : parsed.sequence.findings;
+  const findings =
+    parsed.kind === "graph"
+      ? parsed.graph.findings
+      : parsed.kind === "sequence"
+        ? parsed.sequence.findings
+        : parsed.mindmap.findings;
   return { kind: lines.kind, problems: byLine(findings.problems) };
 }

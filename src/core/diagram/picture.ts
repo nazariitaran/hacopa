@@ -173,6 +173,8 @@ interface Border {
 const RECT: Border = { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", l: "│", r: "│" };
 const ROUND: Border = { tl: "╭", tr: "╮", bl: "╰", br: "╯", h: "─", l: "│", r: "│" };
 const HEAVY: Border = { tl: "┏", tr: "┓", bl: "┗", br: "┛", h: "━", l: "┃", r: "┃" };
+const DOUBLE: Border = { tl: "╔", tr: "╗", bl: "╚", br: "╝", h: "═", l: "║", r: "║" };
+const CLOUD: Border = { ...ROUND, h: "┄", l: "┆", r: "┆" };
 const BORDERS: { readonly [K in SceneBox["shape"]]: Border } = {
   rect: RECT,
   note: RECT,
@@ -182,6 +184,8 @@ const BORDERS: { readonly [K in SceneBox["shape"]]: Border } = {
   stadium: { ...ROUND, l: "(", r: ")" },
   diamond: { tl: "╱", tr: "╲", bl: "╲", br: "╱", h: "─", l: "<", r: ">" },
   frame: { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "┄", l: "┆", r: "┆" },
+  bang: DOUBLE,
+  cloud: CLOUD,
   start: RECT,
   end: RECT,
 };
@@ -195,7 +199,13 @@ const FOCUSED: { readonly [K in SceneBox["shape"]]: Border } = {
   cylinder: HEAVY,
   stadium: { ...HEAVY, l: "(", r: ")" },
   diamond: { ...BORDERS.diamond, h: "━" },
+  // No heavy double glyphs: a focused bang stays double, in the focus colour.
+  bang: DOUBLE,
+  cloud: { ...HEAVY, h: "┅", l: "┇", r: "┇" },
 };
+
+/** A shape whose border has a colour of its own while it is bright and not focused. */
+const SHAPE_STROKE: { readonly [K in SceneBox["shape"]]?: ColourToken } = { bang: "warning" };
 
 /** Shapes whose left and right sides are lines an edge can leave by. */
 const LINE_SIDES: ReadonlySet<SceneBox["shape"]> = new Set([
@@ -204,6 +214,8 @@ const LINE_SIDES: ReadonlySet<SceneBox["shape"]> = new Set([
   "round",
   "person",
   "cylinder",
+  "bang",
+  "cloud",
 ]);
 
 const HEAVY_PORTS: { readonly [glyph: string]: string } = {
@@ -212,6 +224,14 @@ const HEAVY_PORTS: { readonly [glyph: string]: string } = {
   "├": "┣",
   "┤": "┫",
   "┼": "╋",
+};
+
+/** Where a single line meets a double border. */
+const DOUBLE_PORTS: { readonly [glyph: string]: string } = {
+  "┬": "╤",
+  "┴": "╧",
+  "├": "╟",
+  "┤": "╢",
 };
 
 interface BoxLook {
@@ -386,13 +406,15 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     const box = byId.get(edge.from);
     if (box !== undefined) port(box, edge.cells[0]);
     // A marked edge has no arrowhead: it joins the box at its end too.
-    const target = edge.to === null || edge.marks === undefined ? undefined : byId.get(edge.to);
+    const joins = edge.marks !== undefined || edge.joinsEnd === true;
+    const target = edge.to === null || !joins ? undefined : byId.get(edge.to);
     if (target !== undefined) port(target, edge.cells[edge.cells.length - 1]);
   }
 
   for (const text of scene.texts) {
-    const fg = focused ? "diagramFaded" : DIAGRAM_TONE_TOKENS[text.tone];
-    const bold = text.bold === true && !focused ? CELL_BOLD : 0;
+    const on = !focused || (text.box !== undefined && highlight.bright.has(text.box));
+    const fg = on ? DIAGRAM_TONE_TOKENS[text.tone] : "diagramFaded";
+    const bold = text.bold === true && on ? CELL_BOLD : 0;
     write(text.text, text.x, text.y, fg, "background", bold);
   }
 
@@ -474,7 +496,8 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
   function look(box: SceneBox): BoxLook {
     const isFocus = box.id === focusBox;
     const on = !focused || highlight.bright.has(box.id);
-    const stroke = isFocus ? "focus" : on ? DIAGRAM_TONE_TOKENS[box.tone] : "diagramFaded";
+    const own = SHAPE_STROKE[box.shape] ?? DIAGRAM_TONE_TOKENS[box.tone];
+    const stroke = isFocus ? "focus" : on ? own : "diagramFaded";
     return { isFocus, on, stroke, fill: isFocus ? "selection" : "surface" };
   }
 
@@ -574,6 +597,7 @@ export function diagramPicture(options: DiagramPictureOptions): CellPicture {
     // A person's head and a cylinder's lid line are kept: the edge joins them.
     if (box.shape === "person" && by === box.y && bx === box.x + Math.floor(box.w / 2)) return;
     if (box.shape === "cylinder" && by === box.y + 1) glyph = "┼";
+    if (box.shape === "bang") glyph = DOUBLE_PORTS[glyph] ?? glyph;
     // A line meeting a side on a table's divider row joins the divider.
     const divider = box.y + (box.shape === "cylinder" ? 2 : 1) + box.lines.length;
     const onSide = bx !== x;

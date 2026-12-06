@@ -276,6 +276,29 @@ ${fence(
   Rel(beacon, slack, "Posts to")`,
     ),
   },
+  mindmap: {
+    name: "Roadmap",
+    folder: "examples",
+    body: fence(
+      "mermaid",
+      `mindmap
+  root((Beacon))
+    Checks
+      HTTP
+      TCP
+      cert))Cert expiry((
+    Alerts
+      Email
+      Slack
+      hooks{{Webhooks}}
+    hosts[Hosts]
+      EU
+      US
+    ideas)Ideas(
+      Status page
+      Maintenance windows`,
+    ),
+  },
   problems: {
     name: "Problems",
     folder: "examples",

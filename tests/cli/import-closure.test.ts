@@ -69,6 +69,7 @@ const PARSERS = [
   "fences.ts",
   "flowchart.ts",
   "marks.ts",
+  "mindmap.ts",
   "sequence.ts",
   "source.ts",
   "state.ts",

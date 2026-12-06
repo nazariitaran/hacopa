@@ -262,6 +262,8 @@ describe("checkPage() on Mermaid fences", () => {
       mermaid("sequenceDiagram", "  Alice->>Bob: Hi", "  Alice says hi"),
       "",
       mermaid("erDiagram", "  CUSTOMER ||--o{ ORDER : places", "  CUSTOMER ||--o{ ORDER"),
+      "",
+      mermaid("mindmap", "  root", "    a[never closed"),
     ].join("\n");
     expect(checkPage(parsePage(source), PROJECT, checkDiagram)).toEqual([
       {
@@ -285,6 +287,7 @@ describe("checkPage() on Mermaid fences", () => {
         rule: "diagram-syntax",
         message: "this line is not ER diagram syntax hacopa reads",
       },
+      { line: 36, rule: "diagram-syntax", message: "a node's shape is never closed with `]`" },
     ]);
   });
 

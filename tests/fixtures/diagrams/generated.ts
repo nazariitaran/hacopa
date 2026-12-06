@@ -1,6 +1,6 @@
 import { DIAGRAM_LIMITS } from "../../../src/core/diagram/source.ts";
 
-const { nodes, edges, groups, participants, events } = DIAGRAM_LIMITS;
+const { nodes, edges, groups, participants, events, mindmapNodes } = DIAGRAM_LIMITS;
 
 /**
  * A flowchart at the node, edge and subgraph limits: a chain of tasks through nested stages,
@@ -58,5 +58,27 @@ export function sequenceAtLimits(at: "events" | "participants"): string {
 export function fanIn(): string {
   const lines = ["flowchart TD"];
   for (let i = 0; i < 80; i++) lines.push(`  n${i}[Step number ${i} of the long process] --> sink`);
+  return lines.join("\n");
+}
+
+/**
+ * A mind map at the node limit: ten branches of five topics, each with five notes, the last topics
+ * with fewer, every label a few words long.
+ */
+export function mindmapAtLimits(): string {
+  const lines = ["mindmap", "  root((Product plan))"];
+  let count = 1;
+  for (let b = 0; count < mindmapNodes; b++) {
+    lines.push(`    Branch ${b} of the plan`);
+    count++;
+    for (let t = 0; t < 5 && count < mindmapNodes; t++) {
+      lines.push(`      Topic ${b}.${t} to work out`);
+      count++;
+      for (let n = 0; n < 5 && count < mindmapNodes; n++) {
+        lines.push(`        Note ${b}.${t}.${n}`);
+        count++;
+      }
+    }
+  }
   return lines.join("\n");
 }

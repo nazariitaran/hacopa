@@ -499,6 +499,16 @@ the keys; this file holds the mechanics behind them.
   into sight lands clear of them.
 - A sequence diagram (`navigation: "messages"`) walks its messages with `up` and `down` and its
   participants with `left` and `right`. From a focused edge, an arrow goes to its end that way.
+- A mind map's collapsed nodes are `diagramView.collapsed`, by node id, so they last while the
+  screen does and nothing writes them. Every reader of the screen's scene takes it from
+  `shownDiagram()`, whose scene is `viewScene()`: the diagram's own when nothing is collapsed, else
+  the map laid out again, kept per collapsed set. A painter or command that reads `drawn.scene`
+  draws the map with every node open.
+- A collapse or expand (`toggledNode()`, `collapsedAll()`, `expandedAll()`) moves the focus to the
+  nearest node still shown and pans by as much as that node (or, with nothing focused, the root)
+  moved, so it stays where it was on screen; the pan is then clamped and the focus brought into
+  sight. Collapse-all collapses every node with children but the root. A click on a hidden-count
+  marker toggles its node; a click on the focused node toggles it.
 
 ## The reader
 

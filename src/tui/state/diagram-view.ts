@@ -1,5 +1,7 @@
 import { type Diagram, diagramOf } from "../../core/diagram/diagram.ts";
 import { type MermaidFence, mermaidFences } from "../../core/diagram/fences.ts";
+import type { Mindmap } from "../../core/diagram/mindmap.ts";
+import { mindmapScene } from "../../core/diagram/mindmap-scene.ts";
 import { diagramCues } from "../../core/diagram/picture.ts";
 import {
   boxAt,
@@ -16,7 +18,8 @@ import {
   type SceneEdge,
   sceneBounds,
 } from "../../core/diagram/scene.ts";
-import { DIAGRAM_KIND_NAMES } from "../../core/diagram/source.ts";
+import { DIAGRAM_KIND_NAMES, DIAGRAM_LIMITS } from "../../core/diagram/source.ts";
+import { textWidth } from "../../core/diagram/text.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
 import { plainLine } from "../../core/picture.ts";
 import { panStep, type ViewSize, WHEEL_COLUMNS, WHEEL_ROWS } from "./plan-view.ts";
@@ -39,6 +42,8 @@ export interface DiagramViewState {
   readonly wheelY: number;
   /** The canvas's size as last drawn; null before the first draw. */
   readonly size: ViewSize | null;
+  /** A mind map's nodes drawn without their descendants, by id. */
+  readonly collapsed: ReadonlySet<string>;
 }
 
 /** A fence of a page whose diagram is drawn. */
@@ -57,6 +62,7 @@ const fencesByBody = new Map<string, readonly MermaidFence[]>();
 const diagramsBySource = new Map<string, Diagram>();
 const diagramsByFence = new WeakMap<MermaidFence, Diagram>();
 const highlights = new WeakMap<Scene, Map<string, Highlight>>();
+const foldedScenes = new WeakMap<Mindmap, WeakMap<ReadonlySet<string>, Scene>>();
 const bounds = new WeakMap<Scene, Rect>();
 
 /** The value kept for the key, made once and kept among the last `most` used. */
@@ -110,9 +116,40 @@ export function drawnDiagram(body: string | null, index: number): DrawnDiagram |
   return { fence, diagram, scene, name: diagramName(diagram) };
 }
 
-/** A new view: nothing focused, at the scene's top-left corner. */
+const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
+
+/** A new view: nothing focused or collapsed, at the scene's top-left corner. */
 export function diagramViewStart(): DiagramViewState {
-  return { focus: null, left: 0, top: 0, wheelX: 0, wheelY: 0, size: null };
+  return {
+    focus: null,
+    left: 0,
+    top: 0,
+    wheelX: 0,
+    wheelY: 0,
+    size: null,
+    collapsed: NOTHING_COLLAPSED,
+  };
+}
+
+/**
+ * The scene the view draws: a mind map laid out with its collapsed nodes, kept per collapsed set,
+ * else the diagram's own.
+ */
+export function viewScene(drawn: DrawnDiagram, view: DiagramViewState): Scene {
+  const { mindmap } = drawn.diagram;
+  if (mindmap === undefined || view.collapsed.size === 0) return drawn.scene;
+  let byCollapsed = foldedScenes.get(mindmap);
+  if (byCollapsed === undefined) {
+    byCollapsed = new WeakMap();
+    foldedScenes.set(mindmap, byCollapsed);
+  }
+  let scene = byCollapsed.get(view.collapsed);
+  if (scene === undefined) {
+    // Collapsing only takes boxes away, so the scene fits wherever the whole map did.
+    scene = mindmapScene(mindmap, view.collapsed, DIAGRAM_LIMITS.cells) ?? drawn.scene;
+    byCollapsed.set(view.collapsed, scene);
+  }
+  return scene;
 }
 
 function boxOf(scene: Scene, id: string): SceneBox | undefined {
@@ -342,19 +379,24 @@ export function sized(scene: Scene, view: DiagramViewState, size: ViewSize): Dia
   return { ...view, size: sameSize ? view.size : size, ...pan };
 }
 
+/** Whether a cell of the canvas is off it or holds an overflow cue. */
+function offOrCue(scene: Scene, view: DiagramViewState, x: number, y: number): boolean {
+  if (x < 0 || y < 0) return true;
+  if (view.size === null) return false;
+  const { left, top } = drawnPan(scene, view);
+  const cues = diagramCues(scene, boundsOf(scene), {
+    left,
+    top,
+    width: view.size.width,
+    height: view.size.height,
+  });
+  return x === cues.left || x === cues.right || y === cues.top || y === cues.bottom;
+}
+
 /** The box or edge under a cell of the canvas, or none on an overflow cue, divider or gap. */
 export function focusUnder(scene: Scene, view: DiagramViewState, x: number, y: number): Focus {
-  if (x < 0 || y < 0) return null;
+  if (offOrCue(scene, view, x, y)) return null;
   const { left, top } = drawnPan(scene, view);
-  if (view.size !== null) {
-    const cues = diagramCues(scene, boundsOf(scene), {
-      left,
-      top,
-      width: view.size.width,
-      height: view.size.height,
-    });
-    if (x === cues.left || x === cues.right || y === cues.top || y === cues.bottom) return null;
-  }
   const sx = x + left;
   if (y < scene.stickyTop) {
     const box = boxAt(scene, sx, y, true);
@@ -378,4 +420,125 @@ export function focusDetail(scene: Scene, view: DiagramViewState): string | null
   }
   const edge = edgeOf(scene, focus.edge);
   return edge?.detail ?? edge?.label?.text ?? null;
+}
+
+/** The mind map node of a box id, with its index, when the diagram is a mind map. */
+function mindmapNode(drawn: DrawnDiagram, id: string) {
+  const nodes = drawn.diagram.mindmap?.nodes;
+  const k = Number(id.slice(1));
+  const node = nodes?.[k];
+  return node === undefined || node.id !== id ? undefined : { node, k };
+}
+
+/** Whether the focus is a mind map node that can collapse or expand. */
+export function canToggle(drawn: DrawnDiagram, view: DiagramViewState): boolean {
+  const focus = shownFocus(viewScene(drawn, view), view);
+  if (focus === null || !("box" in focus)) return false;
+  return (mindmapNode(drawn, focus.box)?.node.children.length ?? 0) > 0;
+}
+
+/** Nodes with children below the root: what collapse-all collapses. */
+function branchIds(mindmap: Mindmap): string[] {
+  return mindmap.nodes
+    .filter((node) => node.depth > 0 && node.children.length > 0)
+    .map((node) => node.id);
+}
+
+export function canCollapseAll(drawn: DrawnDiagram, view: DiagramViewState): boolean {
+  const { mindmap } = drawn.diagram;
+  return mindmap !== undefined && branchIds(mindmap).some((id) => !view.collapsed.has(id));
+}
+
+/** Whether a node the view collapses has children: an id kept from before an edit may have none. */
+export function canExpandAll(drawn: DrawnDiagram, view: DiagramViewState): boolean {
+  if (view.collapsed.size === 0) return false;
+  return [...view.collapsed].some((id) => (mindmapNode(drawn, id)?.node.children.length ?? 0) > 0);
+}
+
+/**
+ * The view with other nodes collapsed, laid out again: the focus moves to the nearest node still
+ * shown, and stays where it was on screen, or comes into sight; with nothing focused, the root stays.
+ */
+function refolded(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  collapsed: ReadonlySet<string>,
+  focus: Focus,
+): DiagramViewState {
+  const { mindmap } = drawn.diagram;
+  if (mindmap === undefined) return view;
+  const before = viewScene(drawn, view);
+  // A focus kept from before an edit may name no node now.
+  const held = shownFocus(before, { ...view, focus });
+  const shownFocusNow = held === null ? null : shownNode(mindmap, collapsed, held);
+  const next: DiagramViewState = { ...view, collapsed, focus: shownFocusNow };
+  const after = viewScene(drawn, next);
+  const anchor =
+    shownFocusNow !== null && "box" in shownFocusNow ? shownFocusNow.box : mindmap.nodes[0]?.id;
+  const was = anchor === undefined ? undefined : boxOf(before, anchor);
+  const now = anchor === undefined ? undefined : boxOf(after, anchor);
+  if (view.size === null || was === undefined || now === undefined) return next;
+  const pan = drawnPan(before, view);
+  return revealed(after, {
+    ...next,
+    left: pan.left + now.x - was.x,
+    top: pan.top + now.y - was.y,
+  });
+}
+
+/** The focus, or its nearest ancestor still shown when collapsing hides it. */
+function shownNode(mindmap: Mindmap, collapsed: ReadonlySet<string>, focus: Focus): Focus {
+  if (focus === null) return null;
+  const id = "box" in focus ? focus.box : `n${focus.edge.slice("edge:".length)}`;
+  const k = Number(id.slice(1));
+  let shown = k;
+  for (let at = mindmap.nodes[k]?.parent ?? -1; at >= 0; at = mindmap.nodes[at]?.parent ?? -1) {
+    if (collapsed.has(mindmap.nodes[at]?.id ?? "")) shown = at;
+  }
+  if (shown === k) return focus;
+  const node = mindmap.nodes[shown];
+  return node === undefined ? null : { box: node.id };
+}
+
+/** Collapses the focused node, or expands it, and keeps it where it was on screen. */
+export function toggledNode(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  id: string,
+): DiagramViewState {
+  const found = mindmapNode(drawn, id);
+  if (found === undefined || found.node.children.length === 0) return view;
+  const collapsed = new Set(view.collapsed);
+  if (!collapsed.delete(id)) collapsed.add(id);
+  return refolded(drawn, view, collapsed, { box: id });
+}
+
+/** Collapses every node with children but the root, so the root and its branches show. */
+export function collapsedAll(drawn: DrawnDiagram, view: DiagramViewState): DiagramViewState {
+  const { mindmap } = drawn.diagram;
+  if (mindmap === undefined || !canCollapseAll(drawn, view)) return view;
+  return refolded(drawn, view, new Set(branchIds(mindmap)), view.focus);
+}
+
+export function expandedAll(drawn: DrawnDiagram, view: DiagramViewState): DiagramViewState {
+  if (!canExpandAll(drawn, view)) return view;
+  return refolded(drawn, view, NOTHING_COLLAPSED, view.focus);
+}
+
+/** The node whose hidden-count marker is under a cell of the canvas. */
+export function markerUnder(
+  scene: Scene,
+  view: DiagramViewState,
+  x: number,
+  y: number,
+): string | null {
+  if (offOrCue(scene, view, x, y)) return null;
+  const { left, top } = drawnPan(scene, view);
+  const sx = x + left;
+  const sy = y + top;
+  for (const text of scene.texts) {
+    if (text.box === undefined || text.y !== sy) continue;
+    if (sx >= text.x && sx < text.x + textWidth(text.text)) return text.box;
+  }
+  return null;
 }

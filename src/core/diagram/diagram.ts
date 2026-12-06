@@ -1,5 +1,7 @@
 import { byLine, type DiagramCheck, parse, tooLong } from "./check.ts";
 import { graphScene, NOTES_EACH } from "./graph-scene.ts";
+import type { Mindmap } from "./mindmap.ts";
+import { mindmapScene } from "./mindmap-scene.ts";
 import type { Scene } from "./scene.ts";
 import { sequenceScene } from "./sequence-scene.ts";
 import { type Detail, DIAGRAM_LIMITS, type DiagramProblem, readSource } from "./source.ts";
@@ -11,7 +13,11 @@ export interface Diagram extends DiagramCheck {
   readonly scene: Scene | null;
   /** About the drawing, not the source: shown under the diagram. */
   readonly notes: readonly string[];
+  /** A mind map's tree, which the full-screen view lays out again as it collapses nodes. */
+  readonly mindmap?: Mindmap;
 }
+
+const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
 
 /**
  * A fence's diagram: its kind, title, scene, problems and notes. The same source and detail give
@@ -47,6 +53,20 @@ export function diagramOf(source: string, detail: Detail = "full"): Diagram {
       scene: withBoxes(scene),
       problems: byLine([...findings.problems, ...over]),
       notes: findings.notes,
+    };
+  }
+  if (parsed.kind === "mindmap") {
+    const { mindmap, findings } = parsed.mindmap;
+    const scene =
+      mindmap === null ? null : mindmapScene(mindmap, NOTHING_COLLAPSED, DIAGRAM_LIMITS.cells);
+    const over = mindmap !== null && scene === null ? [tooWide()] : [];
+    return {
+      kind,
+      title: lines.title,
+      scene,
+      problems: byLine([...findings.problems, ...over]),
+      notes: findings.notes,
+      ...(mindmap === null || scene === null ? {} : { mindmap }),
     };
   }
   const { spec, findings } = parsed.graph;

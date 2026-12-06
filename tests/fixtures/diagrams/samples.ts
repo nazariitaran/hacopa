@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Made-up diagrams of each kind drawn, as a page would hold them. */
-export const SAMPLE_NAMES = ["flowchart", "state", "c4", "sequence", "er"] as const;
+export const SAMPLE_NAMES = ["flowchart", "state", "c4", "sequence", "er", "mindmap"] as const;
 export type SampleName = (typeof SAMPLE_NAMES)[number];
 
 export const SAMPLES: { readonly [K in SampleName]: string } = {
@@ -11,6 +11,7 @@ export const SAMPLES: { readonly [K in SampleName]: string } = {
   c4: read("c4"),
   sequence: read("sequence"),
   er: read("er"),
+  mindmap: read("mindmap"),
 };
 
 /** A multi-tenant SaaS schema of 26 tables, the size of schema users draw. */

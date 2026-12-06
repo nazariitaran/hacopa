@@ -502,3 +502,164 @@ test("a diagram opened on a page deleted elsewhere, its body not read, closes sa
   expect(screenKinds(loaded)).toEqual(["docs"]);
   expect(app.getState().notice).toBe('page "Big" was deleted');
 });
+
+describe("a mind map", () => {
+  const SMALL = [
+    "mindmap",
+    "  root((Launch))",
+    "    Catalogue",
+    "      Search",
+    "      Reviews",
+    "    Payments",
+    "      Refunds",
+    "    Delivery",
+    "      Couriers",
+    "        Same day",
+    "        Next day",
+  ].join("\n");
+
+  async function openMap(source: string, size = { width: 100, height: 30 }) {
+    const loaded = await docsProject({
+      pages: [{ name: "Map", body: fence(source) }],
+      startOnDocs: true,
+    });
+    const mounted = await mountDocs(mount, loaded, size);
+    const { app } = loaded;
+    const id = pageNamed(app, "Map").id;
+    await step(mounted.setup, () => app.actions.selectDoc({ kind: "page", id }));
+    await step(mounted.setup, () => app.actions.pushDiagram(id, 0));
+    const frame = await step(mounted.setup);
+    /** Where a label is drawn in a frame: its row and column. */
+    const at = (text: string, of = mounted.setup.captureCharFrame()) => ({
+      x: columnOf(lineWith(of, text), text),
+      y: rowOf(of, text),
+    });
+    return { ...mounted, loaded, app, frame, at };
+  }
+
+  test("opens with every node; enter collapses the focused node, which shows how many it hides, and expands it", async () => {
+    const { app, frame, at, setup, enter, press } = await openMap(SMALL);
+    for (const name of ["Launch", "Catalogue", "Search", "Same day"]) expect(frame).toContain(name);
+    expect(footerOf(frame)).not.toContain("Toggle");
+    await step(setup, () => setup.mockMouse.click(at("Delivery").x, at("Delivery").y));
+    expect(focusOf(app)).toEqual({ box: "n6" });
+    expect(footerOf(setup.captureCharFrame())).toContain("Toggle");
+
+    const collapsed = await enter();
+    expect(focusOf(app)).toEqual({ box: "n6" });
+    expect(shown(app).view.collapsed).toEqual(new Set(["n6"]));
+    for (const name of ["Couriers", "Same day", "Next day"]) expect(collapsed).not.toContain(name);
+    expect(collapsed).toContain("+3 ┃ Delivery");
+    expect(about(collapsed, "Mind map")).toBe("Delivery · under Launch · 3 hidden");
+
+    const expanded = await press(" ");
+    expect(shown(app).view.collapsed.size).toBe(0);
+    expect(expanded).toContain("Same day");
+    expect(about(expanded, "Mind map")).toBe("Delivery · under Launch · 1 child");
+  });
+
+  test("a leaf offers no toggle, and enter on it does nothing", async () => {
+    const { app, at, setup, enter } = await openMap(SMALL);
+    await step(setup, () => setup.mockMouse.click(at("Refunds").x, at("Refunds").y));
+    expect(footerOf(setup.captureCharFrame())).not.toContain("Toggle");
+    await enter();
+    expect(shown(app).view.collapsed.size).toBe(0);
+  });
+
+  test("the toggled node stays where it was on screen", async () => {
+    const { app, at, setup, enter, arrow } = await openMap(SAMPLES.mindmap, {
+      width: 80,
+      height: 20,
+    });
+    // Payments is on the right, out of sight until focused.
+    await step(setup, () => {
+      const { screen, scene, view } = shown(app);
+      app.actions.setDiagramView(screen.id, focusedOn(scene, view, { box: "n7" }));
+    });
+    const before = at("Payments", await step(setup));
+    expect(focusOf(app)).toEqual({ box: "n7" });
+    const after = at("Payments", await enter());
+    expect(shown(app).view.collapsed).toEqual(new Set(["n7"]));
+    expect(after).toEqual(before);
+    expect(setup.captureCharFrame()).toContain("Payments ┃ +3");
+    await arrow("down");
+    expect(focusOf(app)).not.toEqual({ box: "n7" });
+  });
+
+  test("c collapses every branch, keeping the root and its first-level branches, and e expands them all", async () => {
+    const { app, at, setup, press, enter, frame } = await openMap(SMALL);
+    expect(footerOf(frame)).toContain("c Collapse all");
+    expect(footerOf(frame)).not.toContain("Expand all");
+    // A focus under a branch moves to the branch.
+    await step(setup, () => setup.mockMouse.click(at("Same day").x, at("Same day").y));
+    expect(focusOf(app)).toEqual({ box: "n8" });
+
+    const folded = await press("c");
+    expect(shown(app).view.collapsed).toEqual(new Set(["n1", "n4", "n6", "n7"]));
+    expect(focusOf(app)).toEqual({ box: "n6" });
+    for (const name of ["Launch", "Catalogue", "Payments", "Delivery"]) {
+      expect(folded).toContain(name);
+    }
+    for (const name of ["Search", "Refunds", "Couriers"]) expect(folded).not.toContain(name);
+    for (const marker of ["+2", "+1", "+3"]) expect(folded).toContain(marker);
+    expect(footerOf(folded)).toContain("e Expand all");
+    expect(footerOf(folded)).not.toContain("Collapse all");
+
+    // One branch opened shows its children, each collapsed in turn.
+    const opened = await enter();
+    expect(opened).toContain("Couriers");
+    expect(opened).not.toContain("Same day");
+    expect(opened).toContain("+2");
+
+    const all = await press("e");
+    expect(shown(app).view.collapsed.size).toBe(0);
+    expect(focusOf(app)).toEqual({ box: "n6" });
+    expect(all).toContain("Same day");
+    expect(shown(app).scene).toBe(shown(app).drawn.scene);
+  });
+
+  test("a click on a marker expands its node; a click on the focused node toggles it", async () => {
+    const { app, at, setup, press } = await openMap(SMALL);
+    const folded = await press("c");
+    const marker = at("+3", folded);
+    await step(setup, () => setup.mockMouse.click(marker.x + 1, marker.y));
+    const opened = await step(setup);
+    expect(opened).toContain("Couriers");
+    expect(focusOf(app)).toEqual({ box: "n6" });
+
+    // A first click focuses Catalogue; a second collapses... it is collapsed, so it expands.
+    const catalogue = at("Catalogue", opened);
+    await step(setup, () => setup.mockMouse.click(catalogue.x, catalogue.y));
+    expect(focusOf(app)).toEqual({ box: "n1" });
+    expect(setup.captureCharFrame()).not.toContain("Search");
+    await step(setup, () => setup.mockMouse.click(catalogue.x, catalogue.y));
+    const again = await step(setup);
+    expect(again).toContain("Search");
+    expect(focusOf(app)).toEqual({ box: "n1" });
+  });
+
+  test("the collapsed nodes are kept on the screen only: a diagram opened again starts open", async () => {
+    const { app, press, pressEscape, loaded } = await openMap(SMALL);
+    await press("c");
+    expect(shown(app).view.collapsed.size).toBe(4);
+    await pressEscape();
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+    await act(async () => {
+      app.actions.pushDiagram(pageNamed(app, "Map").id, 0);
+    });
+    expect(shown(app).view.collapsed.size).toBe(0);
+  });
+});
+
+test("another kind's view offers no collapse, and enter does nothing", async () => {
+  const loaded = await diagramsProject();
+  const { arrow, enter, press, frame } = await openDiagram(loaded);
+  expect(footerOf(frame)).not.toContain("Collapse all");
+  const focused = await arrow("right");
+  expect(footerOf(focused)).not.toContain("Toggle");
+  await enter();
+  await press("c");
+  await press("e");
+  expect(shown(loaded.app).view.collapsed.size).toBe(0);
+  expect(focusOf(loaded.app)).toEqual({ box: "a" });
+});

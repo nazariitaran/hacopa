@@ -75,6 +75,7 @@ describe("a mermaid fence of a kind drawn", () => {
       c4: 'C4Context\n  Person(p, "P")',
       sequence: "sequenceDiagram\n  A->>B: hi",
       er: "erDiagram\n  A ||--o{ B : has",
+      mindmap: "mindmap\n  Root",
     };
     expect(SAMPLE_NAMES.map((name) => texts(laidOut(fence(untitled[name]), 80))[0])).toEqual([
       "Flowchart",
@@ -82,6 +83,7 @@ describe("a mermaid fence of a kind drawn", () => {
       "C4 diagram",
       "Sequence diagram",
       "ER diagram",
+      "Mind map",
     ]);
   });
 

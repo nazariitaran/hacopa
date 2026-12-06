@@ -83,6 +83,7 @@ describe("the samples", () => {
       "Bookshop — containers",
       "Paying for an order",
       "Shop",
+      "Bookshop launch",
     ]);
     expect(DIAGRAM_KIND_NAMES.c4).toBe("C4 diagram");
   });

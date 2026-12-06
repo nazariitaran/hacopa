@@ -36,6 +36,10 @@ export type Shape =
   | "cylinder"
   | "person"
   | "note"
+  /** A double border: a mind map's bang. */
+  | "bang"
+  /** A dashed border with round corners: a mind map's cloud. */
+  | "cloud"
   /** A one-cell dot: a state diagram's start. */
   | "start"
   /** A one-cell dot: a state diagram's end. */
@@ -107,6 +111,8 @@ export interface SceneEdge {
   readonly label?: EdgeLabel;
   /** Cardinality glyphs, one cell each, over the two cells of the route next to each box. */
   readonly marks?: readonly EdgeLabel[];
+  /** Meets its target with a junction on the border, as an edge with no arrowhead may. */
+  readonly joinsEnd?: boolean;
   readonly selectable: boolean;
   /** What a focused edge says about itself. */
   readonly detail?: string;
@@ -118,6 +124,8 @@ export interface SceneText {
   readonly text: string;
   readonly tone: Tone;
   readonly bold?: boolean;
+  /** The box it belongs to: it stays bright while the box does. */
+  readonly box?: string;
 }
 
 export interface Scene {

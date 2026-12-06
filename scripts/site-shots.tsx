@@ -64,6 +64,21 @@ const SHOTS: readonly Shot[] = [
       setup.mockInput.pressArrow("down");
     },
   },
+  { name: "mindmap", page: "mindmap", view: "reader", cols: 96 },
+  {
+    name: "mindmap-view",
+    page: "mindmap",
+    view: "diagram",
+    cols: 96,
+    rows: 24,
+    keys: async (setup) => {
+      // Every branch collapsed, then the first one focused and opened again.
+      setup.mockInput.pressKey("c");
+      setup.mockInput.pressArrow("right");
+      setup.mockInput.pressArrow("right");
+      setup.mockInput.pressEnter();
+    },
+  },
   { name: "problems", page: "problems", view: "reader", cols: 84 },
 ];
 

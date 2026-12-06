@@ -162,6 +162,8 @@ export const HINT_ORDER: readonly string[] = [
   "Choose",
   "Toggle",
   "Open or toggle",
+  "Collapse all",
+  "Expand all",
   "Press button",
   "Save",
   "Post",

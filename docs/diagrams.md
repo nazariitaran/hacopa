@@ -2,7 +2,7 @@
 
 Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
-The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` in `diagram.ts` parses, lays out and routes; `checkDiagram()` in `check.ts` only parses, and that module loads no layout or routing code, so `page check` stays cheap: layout lives in `graph-scene.ts` and `sequence-scene.ts`, apart from the parsers.
+The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` in `diagram.ts` parses, lays out and routes; `checkDiagram()` in `check.ts` only parses, and that module loads no layout or routing code, so `page check` stays cheap: layout lives in `graph-scene.ts`, `sequence-scene.ts` and `mindmap-scene.ts`, apart from the parsers.
 
 ## The fence index
 
@@ -39,6 +39,14 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 - A marked edge has no arrowhead, so it gets a junction on the border where it meets its target too; on a table's divider row the junction is `┼`.
 - Compact detail leaves out attribute types and comments; names and keys stay.
 
+## Mind maps
+
+- A node's depth is its line's leading whitespace counted in characters, a tab as one, as Mermaid's lexer counts it, so `readSource()` keeps each line's indentation in `indents` beside the trimmed `lines`. Its parent is the nearest node above it indented less; a node indented no deeper than the root is a `syntax` problem, as Mermaid refuses it, and is dropped. A markdown string can run over several lines, which the node takes; a line that is no node takes them too once its string closes, so a typo is one problem and no line is read twice (a hostile fence of such lines is otherwise quadratic). An unclosed string takes only its own line.
+- The layout (`mindmap-scene.ts`) is a tree layout of its own, not the layered layout: nothing is routed, and each edge is three runs (out of the parent's side, along the trunk, into the child's side), so a scene costs linear time. Each subtree has a band of rows of its own, and every descendant lies further from the root than its ancestors, which is what keeps boxes, markers and lines from overlapping.
+- A first-level branch's side is chosen on the whole map, never on what is shown, so collapsing a branch never moves another to the other side.
+- The full-screen view lays a mind map out again for each set of collapsed nodes, from `Diagram.mindmap`; collapsing only takes boxes away, so that scene is within `cells` whenever the whole map is. Node ids are `n<k>` by source order.
+- A collapsed node's hidden-count marker is a free text with `box` set: it stays bright while its box does, and a click on it is a click for that node.
+
 ## Scenes
 
 - The same source and detail give the same scene: nothing is random, ties keep the source's order, and there is no module-level cache. The reader caches scenes per parsed node.
@@ -55,7 +63,8 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 ## Drawing
 
 - `diagramPicture()` in `src/core/diagram/picture.ts` draws a scene, or a window of it, as a `CellPicture` (`src/core/picture.ts`), the plan's cell type, so the `Canvas` widget and `pictureLines()` take either. It is pure: the same scene, highlight and window give the same cells.
-- Colours are theme tokens only. A tone draws in its token of `DIAGRAM_TONE_TOKENS` (`src/core/themes/tokens.ts`); a box is filled with `surface`, the focused box with `selection` and a border in `focus`, heavy where its shape has a heavy glyph and keeping its shape's sides (a stadium's `(` and `)`, a diamond's `<` and `>`); an edge out of the focused box is `accent`, one into it `warning`, the focused edge `focus`; an edge with no tone is `mutedText`. While anything is focused, what is not bright or lit draws in `diagramFaded`. A new colour is a token in every theme with its contrast pairs, never a colour computed from others.
+- Colours are theme tokens only. A tone draws in its token of `DIAGRAM_TONE_TOKENS` (`src/core/themes/tokens.ts`); a box is filled with `surface`, the focused box with `selection` and a border in `focus`, heavy where its shape has a heavy glyph and keeping its shape's sides (a stadium's `(` and `)`, a diamond's `<` and `>`, a cloud's dashes); a bang stays double, as there are no heavy double glyphs, so only the colours say it is focused, and while bright and not focused its border is `warning` (`SHAPE_STROKE` in `picture.ts`), its text and lines in its tone; an edge out of the focused box is `accent`, one into it `warning`, the focused edge `focus`; an edge with no tone is `mutedText`. While anything is focused, what is not bright or lit draws in `diagramFaded`. A new colour is a token in every theme with its contrast pairs, never a colour computed from others.
 - The edge grid holds the window's cells only, and a box outside the window is not drawn: a picture walks each route's cells once and otherwise costs what the window does, whatever the scene's area. Keep any new pass to the window.
 - The first `stickyTop` rows of the scene stay at the top of every window, and the rows below pan by `top` under them. Any new part goes through the same row mapping, so a window is always the same cells as the full picture at its rows, but for the divider under the sticky rows when panned down (`top > 0`) and any overflow cues drawn when `icons` is given.
+- A line meets a box's side with a junction in the side's own style: `╟`, `╢`, `╤` or `╧` on a bang's double border.
 - Labels, frame titles and free texts pass through `plainLine()` (`sanitize()`, then tabs and newlines as spaces) where they are drawn, and are cut with `…` to their room; a wide grapheme takes two cells, and half of one cut by the window's edge is a blank.
