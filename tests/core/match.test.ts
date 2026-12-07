@@ -4,10 +4,10 @@ import { matchScore, queryTerms, rankMatches, termScore } from "../../src/core/m
 const titles = (query: string, items: readonly string[]) =>
   rankMatches(query, items, (item) => [item]);
 
-test("matches rank by prefix, word start, substring, then letters in order", () => {
-  expect(titles("check", ["Chain deck", "Spellchecker", "Release check", "Checkout flow"])).toEqual(
-    ["Checkout flow", "Release check", "Spellchecker", "Chain deck"],
-  );
+test("matches rank by prefix, word start, substring, then runs of letters at word starts", () => {
+  expect(
+    titles("check", ["Chef cooks kale", "Spellchecker", "Release check", "Checkout flow"]),
+  ).toEqual(["Checkout flow", "Release check", "Spellchecker", "Chef cooks kale"]);
 });
 
 test("a word start counts after a space, a hyphen, an underscore, a slash, a dot or a colon", () => {
@@ -27,12 +27,43 @@ test("a word start later in the text beats a substring before it", () => {
   expect(termScore("spellcheck check", "check")).toBe(termScore("a check", "check"));
 });
 
-test("letters closer together rank higher", () => {
-  expect(titles("rlc", ["release a long checklist", "release checklist"])).toEqual([
-    "release checklist",
-    "release a long checklist",
-  ]);
+test("runs of letters match only where words start, fewer runs ranking higher", () => {
+  expect(titles("nt", ["note", "new ticket", "intent"])).toEqual(["intent", "new ticket"]);
+  expect(
+    titles("depp", ["dependency picker", "delete page permanently", "dependency map"]),
+  ).toEqual(["dependency picker", "delete page permanently"]);
+  expect(termScore("dependency picker", "depp")).toBeGreaterThan(
+    termScore("delete page permanently", "depp"),
+  );
+  expect(termScore("move-to.next", "mtn")).toBeGreaterThan(0);
   expect(termScore("abc", "abd")).toBe(0);
+});
+
+test("letters scattered through words do not match", () => {
+  const title = "Distribution shape for the install script";
+  expect(termScore(title.toLowerCase(), "after")).toBe(0);
+  expect(titles("after both", [title, "Release build script for the macOS binaries"])).toEqual([]);
+});
+
+test("a shorter run is tried when the longest one leaves the rest unspelled", () => {
+  expect(termScore("st tab", "sta")).toBeGreaterThan(0);
+  expect(termScore("stab", "sta")).toBe(4);
+});
+
+test("a run may carry on past a word break", () => {
+  expect(termScore("move-to next", "e-tn")).toBe(0);
+  expect(termScore("move-to next", "move-tn")).toBe(1);
+});
+
+test("digits match only as a prefix or inside the number", () => {
+  expect(termScore("132", "12")).toBe(0);
+  expect(termScore("112", "12")).toBe(2);
+});
+
+test("runs over a long text with a long term take time in proportion to them", () => {
+  const text = "a ".repeat(50_000);
+  expect(termScore(text, "a".repeat(40))).toBe(2 / 40);
+  expect(termScore(text, `${"a".repeat(40)}b`)).toBe(0);
 });
 
 test("matching ignores case, letters outside ASCII included", () => {

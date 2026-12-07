@@ -8,7 +8,7 @@ import { CURSOR, columnOf, hintsOf, lines, lineWith, rowOf } from "./helpers.tsx
 
 const mount = mountPerTest();
 
-const ITEMS = ["Spellchecker", "Release check", "Chain deck", "Checkout flow", "Other"];
+const ITEMS = ["Spellchecker", "Release check", "Chain Eckert deck", "Checkout flow", "Other"];
 
 interface Seen {
   chosen: string[];
@@ -88,20 +88,20 @@ describe("the palette", () => {
     expect(rowsOf(frame)).toEqual([
       `${CURSOR} Spellchecker`,
       "Release check",
-      "Chain deck",
+      "Chain Eckert deck",
       "Checkout flow",
       "Other",
     ]);
   });
 
-  test("typing filters and ranks: prefix, word start, substring, then letters in order", async () => {
+  test("typing filters and ranks: prefix, word start, substring, then runs of letters at word starts", async () => {
     const { setup } = await mountPalette();
     const frame = await step(setup, () => setup.mockInput.typeText("check"));
     expect(rowsOf(frame)).toEqual([
       `${CURSOR} Checkout flow`,
       "Release check",
       "Spellchecker",
-      "Chain deck",
+      "Chain Eckert deck",
     ]);
   });
 
@@ -109,14 +109,14 @@ describe("the palette", () => {
     const { setup } = await mountPalette();
     await step(setup, () => setup.mockInput.pressArrow("down"));
     let frame = await step(setup, () => setup.mockInput.pressArrow("down"));
-    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain deck`);
+    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain Eckert deck`);
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
     frame = await step(setup, () => setup.mockInput.pressArrow("up"));
     expect(rowsOf(frame)[1]).toBe(`${CURSOR} Release check`);
     // Release check still matches "c", but only by a word start, behind the prefix matches.
     frame = await step(setup, () => setup.mockInput.typeText("c"));
     expect(rowsOf(frame)).toEqual([
-      `${CURSOR} Chain deck`,
+      `${CURSOR} Chain Eckert deck`,
       "Checkout flow",
       "Release check",
       "Spellchecker",
@@ -147,8 +147,8 @@ describe("the palette", () => {
     const { setup, seen } = await mountPalette();
     await step(setup, () => setup.mockInput.pressArrow("down"));
     let frame = await step(setup, () => setup.mockInput.pressArrow("down"));
-    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain deck`);
-    frame = await step(setup, () => setItems(ITEMS.filter((item) => item !== "Chain deck")));
+    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain Eckert deck`);
+    frame = await step(setup, () => setItems(ITEMS.filter((item) => item !== "Chain Eckert deck")));
     const marked = rowsOf(frame).find((row) => row.startsWith(CURSOR));
     expect(marked).toBeDefined();
     await step(setup, () => setup.mockInput.pressEnter());
@@ -175,7 +175,7 @@ describe("the palette", () => {
     const { setup, seen } = await mountPalette();
     await step(setup, () => setup.mockInput.typeText("deck"));
     await step(setup, () => setup.mockInput.pressEnter());
-    expect(seen.chosen).toEqual(["Chain deck"]);
+    expect(seen.chosen).toEqual(["Chain Eckert deck"]);
   });
 
   test("a click on a row chooses it, and the field keeps focus", async () => {
@@ -183,11 +183,11 @@ describe("the palette", () => {
     const frame = setup.captureCharFrame();
     await step(setup, () =>
       setup.mockMouse.click(
-        columnOf(lineWith(frame, "Chain deck"), "Chain deck"),
-        rowOf(frame, "Chain deck"),
+        columnOf(lineWith(frame, "Chain Eckert deck"), "Chain Eckert deck"),
+        rowOf(frame, "Chain Eckert deck"),
       ),
     );
-    expect(seen.chosen).toEqual(["Chain deck"]);
+    expect(seen.chosen).toEqual(["Chain Eckert deck"]);
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
   });
 
@@ -195,8 +195,8 @@ describe("the palette", () => {
     const { setup, seen } = await mountPalette();
     // The list keeps a row for each item, so one match leaves blank rows inside it.
     let frame = await step(setup, () => setup.mockInput.typeText("deck"));
-    expect(rowsOf(frame)).toEqual([`${CURSOR} Chain deck`]);
-    const below = rowOf(frame, "Chain deck") + 1;
+    expect(rowsOf(frame)).toEqual([`${CURSOR} Chain Eckert deck`]);
+    const below = rowOf(frame, "Chain Eckert deck") + 1;
     expect(lines(frame)[below]).toMatch(/^│ +│/);
     await step(setup, () => setup.mockMouse.click(10, below));
     frame = await step(setup, () => setup.mockInput.typeText("zzz"));
@@ -289,7 +289,7 @@ describe("a palette that picks several", () => {
   test("ranks with its own rule", async () => {
     const { setup } = await mountSeveral();
     const frame = await step(setup, () => setup.mockInput.typeText("eck"));
-    expect(rowsOf(frame)).toEqual([`${CURSOR} Release check`, "Chain deck"]);
+    expect(rowsOf(frame)).toEqual([`${CURSOR} Release check`, "Chain Eckert deck"]);
   });
 
   test("tab toggles the item under the cursor; one it refuses is left alone", async () => {
@@ -299,7 +299,7 @@ describe("a palette that picks several", () => {
     await step(setup, () => setup.mockInput.pressTab());
     await step(setup, () => setup.mockInput.pressArrow("down"));
     await step(setup, () => setup.mockInput.pressTab());
-    expect(seen.toggled).toEqual(["Spellchecker", "Chain deck"]);
+    expect(seen.toggled).toEqual(["Spellchecker", "Chain Eckert deck"]);
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
   });
 
@@ -311,12 +311,12 @@ describe("a palette that picks several", () => {
         setup.mockMouse.click(columnOf(lineWith(frame, text), text), rowOf(frame, text)),
       );
     };
-    let frame = await clickRow("Chain deck");
-    expect(seen.toggled).toEqual(["Chain deck"]);
-    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain deck`);
-    await clickRow("Chain deck");
+    let frame = await clickRow("Chain Eckert deck");
+    expect(seen.toggled).toEqual(["Chain Eckert deck"]);
+    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain Eckert deck`);
+    await clickRow("Chain Eckert deck");
     frame = await clickRow("Release check");
-    expect(seen.toggled).toEqual(["Chain deck", "Chain deck"]);
+    expect(seen.toggled).toEqual(["Chain Eckert deck", "Chain Eckert deck"]);
     expect(rowsOf(frame)[1]).toBe(`${CURSOR} Release check`);
     expect(setup.renderer.currentFocusedEditor).not.toBeNull();
     expect(seen.confirms).toEqual([]);
@@ -332,23 +332,23 @@ describe("a palette that picks several", () => {
   });
 
   test("the leading items come first in the items' order, and first among equal matches", async () => {
-    const { setup } = await mountSeveral("", ["Checkout flow", "Chain deck"]);
+    const { setup } = await mountSeveral("", ["Checkout flow", "Chain Eckert deck"]);
     expect(rowsOf(setup.captureCharFrame())).toEqual([
-      `${CURSOR} Chain deck`,
+      `${CURSOR} Chain Eckert deck`,
       "Checkout flow",
       "Spellchecker",
       "Release check",
       "Other",
     ]);
     const filtered = await step(setup, () => setup.mockInput.typeText("k"));
-    expect(rowsOf(filtered)).toEqual([`${CURSOR} Chain deck`, "Release check"]);
+    expect(rowsOf(filtered)).toEqual([`${CURSOR} Chain Eckert deck`, "Release check"]);
   });
 
   test("the leading items are read as it opens, so the rows stay put after", async () => {
     const { setup } = await mountSeveral("", ["Other"]);
-    const frame = await step(setup, () => setLeading(["Chain deck"]));
+    const frame = await step(setup, () => setLeading(["Chain Eckert deck"]));
     expect(rowsOf(frame)[0]).toBe(`${CURSOR} Other`);
-    expect(rowsOf(frame)[3]).toBe("Chain deck");
+    expect(rowsOf(frame)[3]).toBe("Chain Eckert deck");
   });
 
   test("a palette takes exactly one of onChoose and onConfirm", () => {
