@@ -14,7 +14,7 @@ bun --bun run dev        # generate once, then serve with reload
 bunx --bun astro preview # serve site/dist as built
 ```
 
-Every URL is under the base path: open `http://localhost:4321/hacopa/`, not the server's root, which is Astro's own 404. `--bun` runs Astro under Bun; no `node` is needed.
+Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-slash page URLs redirect to the trailing-slash URL under the base path (matching GitHub Pages), and Vite's `server.fs.allow` includes `../assets` so screenshots load. `--bun` runs Astro under Bun; no `node` is needed.
 
 ## What the build generates
 
