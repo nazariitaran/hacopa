@@ -31,6 +31,8 @@ export interface TreeProps<N extends TreeNode> extends RowsProps {
   readonly open: ReadonlySet<RowKey>;
   /** Asks the caller to open or close a node. */
   readonly onOpenChange: (key: RowKey, open: boolean) => void;
+  /** Every node stays as `open` has it: no key or click asks to close one, and `left` goes up. */
+  readonly keepOpen?: boolean;
   readonly cursor: RowKey | undefined;
   readonly onCursorChange: (key: RowKey) => void;
   /** Maximum lines a row's label may wrap across; 1 by default. */
@@ -120,7 +122,7 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
 
   const toggle = (index: number, event: MouseEvent) => {
     const row = rows[index];
-    if (row === undefined || !row.hasChildren) return;
+    if (row === undefined || !row.hasChildren || props.keepOpen === true) return;
     event.stopPropagation();
     props.onFocusRequest?.();
     onCursorChange(row.node.key);
@@ -157,7 +159,7 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
       onClose={(index) => {
         const row = rows[index];
         if (row === undefined) return false;
-        if (row.isOpen) onOpenChange(row.node.key, false);
+        if (row.isOpen && props.keepOpen !== true) onOpenChange(row.node.key, false);
         else if (row.parent >= 0) onCursorChange(keyAt(row.parent));
         else return false;
         return true;

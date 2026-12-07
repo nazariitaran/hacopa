@@ -1,10 +1,5 @@
-import {
-  type CommandContext,
-  type CommandSpec,
-  FOOTER_MOVE,
-  type LayerId,
-} from "../commands/registry.ts";
-import type { Step } from "../widgets/commands.ts";
+import { type FilterControl, filterCommands } from "../commands/filter-commands.ts";
+import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
 /** Active while focus is in the table view's table, below the table's own row keys. */
@@ -21,20 +16,8 @@ export interface TicketTableControl {
   hasSort(): boolean;
 }
 
-/** What the Tickets page's filter commands do; false when there was nothing to do. */
-export interface TicketFilterControl {
-  focusFilter(): boolean;
-  leaveFilter(): boolean;
-  clearFilter(): boolean;
-  hasFilter(): boolean;
-  /** Whether the filter leaves any ticket in the view to move over. */
-  hasRows(): boolean;
-  /** Moves the view's cursor while the filter field has focus. */
-  move(step: Step): boolean;
-}
-
 export const TICKET_TABLES: Controls<TicketTableControl> = createControls();
-export const TICKET_FILTERS: Controls<TicketFilterControl> = createControls();
+export const TICKET_FILTERS: Controls<FilterControl> = createControls();
 
 function on<C>(controls: Controls<C>, run: (control: C) => boolean) {
   return (context: CommandContext): boolean | undefined => {
@@ -52,22 +35,18 @@ function has<C>(controls: Controls<C>, check: (control: C) => boolean) {
 }
 
 export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
-  {
-    id: "ticket-table.filter",
-    title: "Filter tickets",
-    layer: TICKET_VIEW_LAYER,
-    keys: ["/"],
-    footer: { title: "Filter" },
-    run: on(TICKET_FILTERS, (filter) => filter.focusFilter()),
-  },
-  {
-    id: "ticket-table.clear-filter",
-    title: "Clear filter",
-    layer: TICKET_VIEW_LAYER,
-    keys: ["escape"],
-    available: has(TICKET_FILTERS, (filter) => filter.hasFilter()),
-    run: on(TICKET_FILTERS, (filter) => filter.clearFilter()),
-  },
+  ...filterCommands({
+    names: {
+      filter: { id: "ticket-table.filter", title: "Filter tickets" },
+      clear: "ticket-table.clear-filter",
+      leave: "ticket-filter.leave",
+      up: { id: "ticket-filter.up", title: "Previous ticket" },
+      down: { id: "ticket-filter.down", title: "Next ticket" },
+    },
+    listLayer: TICKET_VIEW_LAYER,
+    filterLayer: TICKET_FILTER_LAYER,
+    controls: TICKET_FILTERS,
+  }),
   {
     id: "ticket-table.next-sort",
     title: "Sort by next column",
@@ -84,30 +63,5 @@ export const TICKET_TABLE_COMMANDS: readonly CommandSpec[] = [
     footer: { title: "Reverse" },
     available: has(TICKET_TABLES, (table) => table.hasSort()),
     run: on(TICKET_TABLES, (table) => table.reverseSort()),
-  },
-  {
-    id: "ticket-filter.leave",
-    title: "Leave filter",
-    layer: TICKET_FILTER_LAYER,
-    keys: ["escape"],
-    run: on(TICKET_FILTERS, (filter) => filter.leaveFilter()),
-  },
-  {
-    id: "ticket-filter.up",
-    title: "Previous ticket",
-    layer: TICKET_FILTER_LAYER,
-    keys: ["up"],
-    footer: FOOTER_MOVE,
-    available: has(TICKET_FILTERS, (filter) => filter.hasRows()),
-    run: on(TICKET_FILTERS, (filter) => filter.move(-1)),
-  },
-  {
-    id: "ticket-filter.down",
-    title: "Next ticket",
-    layer: TICKET_FILTER_LAYER,
-    keys: ["down"],
-    footer: FOOTER_MOVE,
-    available: has(TICKET_FILTERS, (filter) => filter.hasRows()),
-    run: on(TICKET_FILTERS, (filter) => filter.move(1)),
   },
 ];

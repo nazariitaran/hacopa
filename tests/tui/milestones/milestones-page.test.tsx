@@ -148,7 +148,7 @@ describe("the Milestones page", () => {
     const { frame, setup } = await mountMilestones(loaded);
     expect(frame).not.toContain("Progress");
     const order = ["Alpha", "Beta", "Gamma"].map((name) => rowOf(frame, ` ${name} `));
-    expect(order).toEqual([3, 4, 5]);
+    expect(order).toEqual([4, 5, 6]);
     expect(lineWith(frame, "Alpha")).toMatch(/Alpha +2026-12-01 [█░]{20} +1\/3 │/);
     expect(lineWith(frame, "Beta")).toMatch(/Beta +░{20} +0\/1 │/);
     expect(lineWith(frame, "Gamma")).toMatch(/Gamma +No tickets +│/);
@@ -505,6 +505,73 @@ describe("moving", () => {
     await expectCliAgrees(loaded);
   });
 
+  test("/ filters the milestones by name and date, with a count; escape leaves the field, then clears it", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    const query = () => loaded.app.getState().milestonesPage.query;
+    expect(lineWith(page.frame, "Filter")).toContain("3 milestones");
+    expect(footerOf(page.frame)).toContain("/ Filter");
+    await page.press("/");
+    await page.wait(() => page.setup.renderer.currentFocusedEditor !== null);
+    const beta = await page.type("bet");
+    expect(query()).toBe("bet");
+    expect(lineWith(beta, "Filter")).toContain("1 of 3 milestones");
+    expect(cursorLine(beta)).toContain("Beta");
+    expect(beta).not.toContain(" Alpha ");
+    await page.erase(3);
+    const dated = await page.type("2026-12");
+    expect(cursorLine(dated)).toContain("Alpha");
+    expect(dated).not.toContain(" Beta ");
+    const none = await page.type("x");
+    expect(none).toContain("No milestone matches the filter");
+
+    await page.pressEscape();
+    expect(query()).toBe("2026-12x");
+    // The table has focus again: a letter is a command, not text.
+    await page.press("n");
+    expect(page.screens()).toEqual(["milestones", "dialog"]);
+    await page.pressEscape();
+    const cleared = await page.pressEscape();
+    expect(query()).toBe("");
+    expect(lineWith(cleared, "Filter")).toContain("3 milestones");
+  });
+
+  test("up and down in the filter field move the cursor over the rows it keeps", async () => {
+    const loaded = await project();
+    const page = await mountMilestones(loaded);
+    await page.press("/");
+    await page.wait(() => page.setup.renderer.currentFocusedEditor !== null);
+    await page.type("a");
+    expect(cursorLine(await page.press("ARROW_DOWN"))).toContain("Beta");
+    expect(cursorLine(await page.press("ARROW_DOWN"))).toContain("Gamma");
+    expect(cursorLine(await page.press("ARROW_DOWN"))).toContain("Gamma");
+    expect(cursorLine(await page.press("ARROW_UP"))).toContain("Beta");
+    expect(loaded.app.getState().milestonesPage.query).toBe("a");
+  });
+
+  test("under a filter, a move passes the next milestone it shows, and a new one it hides clears it", async () => {
+    const loaded = await project();
+    await setMilestoneDate(
+      loaded.handle,
+      await idOf(loaded.handle, "milestone", "Gamma"),
+      "2026-12-24",
+    );
+    await loaded.app.actions.refresh();
+    const page = await mountMilestones(loaded);
+    const filtered = await step(page.setup, () => loaded.app.actions.queryMilestones("2026"));
+    expect(cursorLine(filtered)).toContain("Alpha");
+    expect(filtered).not.toContain(" Beta ");
+    await page.shift("down");
+    const moved = await page.wait(() => names(loaded)[2] === "Alpha");
+    expect(names(loaded)).toEqual(["Beta", "Gamma", "Alpha"]);
+    expect(cursorLine(moved)).toContain("Alpha");
+    await expectCliAgrees(loaded);
+
+    await step(page.setup, () => loaded.app.actions.createMilestone("Delta", null, null));
+    expect(loaded.app.getState().milestonesPage.query).toBe("");
+    expect(cursorLine(await step(page.setup))).toContain("Delta");
+  });
+
   test("the footer keeps the reorder keys where one of the two cannot act", async () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
@@ -692,7 +759,7 @@ describe("a refresh after a write elsewhere", () => {
     const frame = await page.refresh();
     expect(names(loaded)).toEqual(["Gamma", "Alpha", "Second", "Delta"]);
     const rows = ["Gamma", "Alpha", "Second", "Delta"].map((name) => rowOf(frame, ` ${name} `));
-    expect(rows).toEqual([3, 4, 5, 6]);
+    expect(rows).toEqual([4, 5, 6, 7]);
     expect(lineWith(frame, "Alpha")).not.toContain("2026-12-01");
     expect(lineWith(frame, "Delta")).toMatch(/Delta +2027-02-01 ░{20} +0\/1/);
     expect(frame).not.toContain("Beta");

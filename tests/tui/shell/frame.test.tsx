@@ -102,7 +102,7 @@ describe("the header", () => {
     const docsAt = shown.split("\n")[0]?.indexOf("Docs") ?? -1;
     const frame = await step(setup, () => setup.mockMouse.click(docsAt, 0));
     expect(screenKinds({ app })).toEqual(["docs"]);
-    expect(frame.split("\n")[2]).toContain("Pages");
+    expect(frame.split("\n")[3]).toContain("Pages");
     expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.text);
     expect(colourOf(setup.captureSpans(), "Tickets")?.fg).toBe(DARK.colours.mutedText);
     expect(markColumn(frame)).toBe(docsAt - 1);

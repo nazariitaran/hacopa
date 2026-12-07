@@ -2,30 +2,43 @@ import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer } from "@opentui/react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { DocSelection, DocTreeRow } from "../../core/doc-tree.ts";
+import { type DocSelection, type DocTreeRow, rowIndex, selectionOf } from "../../core/doc-tree.ts";
 import type { Icons } from "../../core/icons.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
+import { filterControl } from "../commands/filter-commands.ts";
 import { useKeyHint } from "../commands/key-hint.ts";
+import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import {
   type DocsPageState,
+  docMatches,
   docRows,
-  docRowsWithCounts,
   folderOf,
+  isFiltering,
   pageOf,
   rowKey,
+  shownDocRows,
+  shownDocRowsWithCounts,
 } from "../state/docs.ts";
+import { filterCount } from "../state/filter.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
+import { FilterBar } from "../widgets/filter-bar.tsx";
 import { MAX_READER_WIDTH } from "../widgets/markdown/reader-model.ts";
 import type { RowKey } from "../widgets/rows.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { ScrollText } from "../widgets/scroll-text.tsx";
 import { Tree, type TreeNode } from "../widgets/tree.tsx";
-import { DOCS_PAGES, type DocsPageControl } from "./commands.ts";
+import {
+  DOCS_FILTER_LAYER,
+  DOCS_FILTERS,
+  DOCS_PAGES,
+  DOCS_TREE_LAYER,
+  type DocsPageControl,
+} from "./commands.ts";
 import { count } from "./doc-actions.ts";
 import { PageView } from "./page-view.tsx";
 
@@ -45,10 +58,22 @@ export function treeWidthFor(width: number): number {
   return Math.min(WIDE_TREE_WIDTH, third, Math.max(TREE_WIDTH, spare));
 }
 
-type Part = "tree" | "page";
+type Part = "tree" | "page" | "filter";
+
+const NO_MATCH = "No page matches the filter";
+/** What the tree, narrower than the page beside it, says for that. */
+const NO_MATCH_SHORT = "No match";
 
 interface DocNode extends TreeNode {
   readonly key: string;
+}
+
+const NONE_CLOSED: ReadonlySet<number> = new Set();
+
+/** The rows the tree shows now, read from the state at the moment a key runs. */
+function shownNow(app: AppStore): readonly DocTreeRow[] {
+  const { project, docsPage } = app.getState();
+  return project === null ? [] : shownDocRows(project, docsPage);
 }
 
 function threadBadge(openCount: number): string {
@@ -153,6 +178,8 @@ function Docs(props: {
   const box = useRef<BoxRenderable | null>(null);
   const renderer = useRenderer();
   const [part, setShownPart] = useState<Part>("tree");
+  const treeBox = useRef<BoxRenderable | null>(null);
+  const filterBox = useRef<BoxRenderable | null>(null);
   // Key handlers read the part here, set in the same call as the React state, so two keys with no
   // frame between them each see the one before.
   const partNow = useRef<Part>("tree");
@@ -160,7 +187,7 @@ function Docs(props: {
     partNow.current = next;
     setShownPart(next);
   }, []);
-  const shownPart: Part = narrow ? "tree" : part;
+  const shownPart: Part = narrow && part === "page" ? "tree" : part;
   // Where focus lands in the page when a key brings it there.
   const [entry, setEntry] = useState<Step | undefined>(undefined);
 
@@ -181,14 +208,41 @@ function Docs(props: {
   useLayoutEffect(() => {
     if (pageFocused && entry !== undefined) setEntry(undefined);
   }, [pageFocused, entry]);
+  const filter = useMemo(
+    () =>
+      filterControl({
+        inFilter: () => partNow.current === "filter",
+        focus: (inFilter) => setPart(inFilter ? "filter" : "tree"),
+        query: () => app.getState().docsPage.query,
+        setQuery: (query) => app.actions.filterDocs(query),
+        rows: () => shownNow(app).length,
+        move(step) {
+          const rows = shownNow(app);
+          if (rows.length === 0) return false;
+          const at = rowIndex(rows, app.getState().docsPage.selected);
+          const next = rows[Math.max(0, Math.min(rows.length - 1, at + step))];
+          app.actions.selectDoc(selectionOf(next));
+          return true;
+        },
+      }),
+    [app, setPart],
+  );
   useControl(DOCS_PAGES, box, control);
+  useControl(DOCS_FILTERS, box, filter);
+  useCommandLayer(DOCS_TREE_LAYER, { target: treeBox, within: true, active });
+  useCommandLayer(DOCS_FILTER_LAYER, { target: filterBox, within: true, active });
   useAvailabilityReport(`${narrow} ${shownPart}`);
 
   const { folders, pages, openThreadCounts } = project;
-  const { closed } = page;
+  const { query } = page;
+  const filtering = isFiltering(query);
+  // While a filter is on, every folder it shows is open.
+  const closed = filtering ? NONE_CLOSED : page.closed;
+  // The tree hides what a closed folder holds itself, so it is given every row the filter keeps.
   const rows = useMemo(
-    () => docRowsWithCounts({ folders, pages }, openThreadCounts),
-    [folders, pages, openThreadCounts],
+    () =>
+      shownDocRowsWithCounts({ folders, pages }, { query, closed: NONE_CLOSED }, openThreadCounts),
+    [folders, pages, openThreadCounts, query],
   );
   const nodes = useMemo(
     () => rows.map((row) => nodeOf(row, icons, closed, changedPages)),
@@ -203,6 +257,8 @@ function Docs(props: {
       ),
     [folders, closed],
   );
+  const matched = filtering ? (docMatches(project, query)?.pages.size ?? 0) : pages.length;
+  const noMatch = filtering && rows.length === 0 && folders.length + pages.length > 0;
   const hint = useCreateHint();
 
   const treeWidth = treeWidthFor(width);
@@ -220,9 +276,11 @@ function Docs(props: {
         const row = selectionOfKey(key);
         if (row?.kind === "folder") app.actions.setFolderOpen(row.id, isOpen);
       }}
+      // While a filter is on, every folder it shows stays open.
+      keepOpen={filtering}
       cursor={page.selected === null ? undefined : rowKey(page.selected)}
       onCursorChange={(key) => app.actions.selectDoc(selectionOfKey(key))}
-      empty={hint.short}
+      empty={noMatch ? NO_MATCH_SHORT : hint.short}
       focused={isTop && shownPart === "tree"}
       onFocusRequest={() => setPart("tree")}
       active={active}
@@ -230,35 +288,50 @@ function Docs(props: {
   );
 
   return (
-    <box ref={box} flexDirection="row" flexGrow={1} flexBasis={0}>
-      {/* Raised, so a cut name shown in full under the mouse draws over the page beside it. */}
-      <box
-        flexDirection="column"
-        flexShrink={0}
-        zIndex={1}
-        {...(narrow ? { flexGrow: 1, flexBasis: 0 } : { width: treeWidth })}
-      >
-        {tree}
-      </box>
-      {narrow ? null : (
-        <box flexDirection="column" flexGrow={1} flexBasis={0}>
-          <Beside
-            app={app}
-            project={project}
-            selected={page.selected}
-            hint={hint}
-            availableWidth={Math.max(0, width - treeWidth)}
-            changedThreadComments={changedThreadComments}
-            focused={pageFocused}
-            entry={entry}
-            onFocusRequest={() => {
-              setEntry(undefined);
-              setPart("page");
-            }}
-            active={active}
-          />
+    <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0}>
+      <FilterBar
+        fieldBox={filterBox}
+        value={query}
+        onChange={(text) => app.actions.filterDocs(text)}
+        placeholder="/ path"
+        count={filterCount(matched, pages.length, ["page", "pages"])}
+        focused={isTop && shownPart === "filter"}
+        onFocusRequest={() => setPart("filter")}
+        onSubmit={() => setPart("tree")}
+        active={active}
+      />
+      <box flexDirection="row" flexGrow={1} flexBasis={0}>
+        {/* Raised, so a cut name shown in full under the mouse draws over the page beside it. */}
+        <box
+          ref={treeBox}
+          flexDirection="column"
+          flexShrink={0}
+          zIndex={1}
+          {...(narrow ? { flexGrow: 1, flexBasis: 0 } : { width: treeWidth })}
+        >
+          {tree}
         </box>
-      )}
+        {narrow ? null : (
+          <box flexDirection="column" flexGrow={1} flexBasis={0}>
+            <Beside
+              app={app}
+              project={project}
+              selected={page.selected}
+              hint={hint}
+              noMatch={noMatch}
+              availableWidth={Math.max(0, width - treeWidth)}
+              changedThreadComments={changedThreadComments}
+              focused={pageFocused}
+              entry={entry}
+              onFocusRequest={() => {
+                setEntry(undefined);
+                setPart("page");
+              }}
+              active={active}
+            />
+          </box>
+        )}
+      </box>
     </box>
   );
 }
@@ -269,6 +342,8 @@ function Beside(props: {
   project: ProjectState;
   selected: DocSelection | null;
   hint: ReturnType<typeof useCreateHint>;
+  /** The filter shows no row of a project that has some. */
+  noMatch: boolean;
   availableWidth: number;
   changedThreadComments: ReadonlySet<number>;
   focused: boolean;
@@ -276,8 +351,17 @@ function Beside(props: {
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
-  const { app, project, selected, hint, availableWidth, changedThreadComments, entry, ...focus } =
-    props;
+  const {
+    app,
+    project,
+    selected,
+    hint,
+    noMatch,
+    availableWidth,
+    changedThreadComments,
+    entry,
+    ...focus
+  } = props;
   const colours = useColours();
   if (selected?.kind === "page") {
     const shown = pageOf(project, selected.id);
@@ -318,5 +402,13 @@ function Beside(props: {
       />
     );
   }
-  return <ScrollText key="none" title="Docs" text={hint.long} fg={colours.mutedText} {...focus} />;
+  return (
+    <ScrollText
+      key="none"
+      title="Docs"
+      text={noMatch ? NO_MATCH : hint.long}
+      fg={colours.mutedText}
+      {...focus}
+    />
+  );
 }

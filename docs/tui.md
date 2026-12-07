@@ -228,8 +228,8 @@ the keys; this file holds the mechanics behind them.
   `pageId`, a milestone's screen a `milestoneId`, the plan form a `planId`, a plan's screen a `planId` and
   what it shows, `planView`), the notice line, `readOnly`, the look, the
   Tickets page's view and selection, the table's and the backlog's sorts, the filter every Tickets view applies, the
-  Docs page's selection and closed folders, the Inbox's filters, sort and selection, the Milestones page's selection with the
-  milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk
+  Docs page's filter, selection and closed folders, the Inbox's filters, sort and selection, the Milestones page's filter and selection with the
+  milestone screen's, and the Plans page's filter and selection. Nothing about the interface is written to disk
   but the closed folders (see The Docs page).
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
@@ -282,6 +282,12 @@ the keys; this file holds the mechanics behind them.
   one row each with `flexShrink: 0`.
 - A page's views (the Tickets page's, the Inbox's filters) are tabs in the header, from the page's
   `views` in its `ScreenSet` entry; the page draws no tab row of its own.
+- Every page with a list draws `FilterBar` over it, and builds its commands with `filterCommands()`
+  and its control with `filterControl()` (`src/tui/commands/filter-commands.ts`): `/` and `escape`
+  in a `within` layer on the list's box, `escape`, `up` and `down` in one on the field's box. The
+  Tickets page's and the Inbox's command ids predate the helper and are kept as they were.
+- A write that selects a record the page's filter hides (a new, renamed or moved milestone, plan,
+  page or folder, a page opened as a target) clears the filter, so the selection is always in sight.
 - A screen pushed over a page keeps the tab of the nearest page under it marked, and the header
   names it where the views would be (`screenName()` in `src/tui/shell/screen-names.ts`): its
   page, milestone or plan, else its title. A ticket's detail gets no name there. A screen that is
@@ -383,6 +389,13 @@ the keys; this file holds the mechanics behind them.
   shown (`selectDoc()`, `pushDoc()`) and again on refresh, and is skipped when the page is no longer
   on show by its turn in the queue. Only the bodies on show are kept, and a write keeps the body and
   etag it returns, so a later write checks the right etag. A component never reads a body itself.
+- The filter matches a page's or a folder's path, so a folder that matches shows all it holds, and
+  shows the folders above every row it keeps. While it is on, the tree draws those folders open
+  whatever `closed` says, and the tree's `keepOpen` makes `left` go up rather than close one, so
+  the filter writes no `collapsed`. A selection the filter shows stays; the rows the filter shows stand in for the tree's
+  in `docsPageAfter()`, and a query that does not match the selection itself (a folder shown only
+  for what it holds included) selects its first page. Clearing the filter opens the folders above
+  the selection, as a page opened as a target does.
 - Folder and page ids overlap, so the tree's keys are `f<id>` and `p<id>`.
 - A folder is created by its path, which `createFolder` splits at `/`: the name is checked with
   `checkFolderName()` first, and the parent's path is read by its id in the same queued call.
@@ -425,6 +438,8 @@ the keys; this file holds the mechanics behind them.
   state's tickets and milestones must agree on names. Any write that reads the milestones, a ticket
   write through `withMilestones()` included, reads the tickets too when the list shows a milestone
   renamed or deleted since the state's was read (`ticketsAfter()`).
+- Under a filter, `shift+up` and `shift+down` pass the next milestone the filter shows, found in
+  the move's own turn, so the milestone moves past one in sight.
 - A milestone action writes by the milestone's id. One deleted elsewhere is read away, with the
   tickets, before its failure is the notice, which names it as the state held it.
 - The edit form saves its fields in one write (`updateMilestone`) against the etag of the record

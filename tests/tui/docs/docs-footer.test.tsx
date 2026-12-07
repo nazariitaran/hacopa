@@ -10,7 +10,7 @@ afterEach(closeHandles);
 const FOOTERS: Record<60 | 80 | 120, string> = {
   60: "↑↓←→ Move  enter Open  n New  ⇧n Folder",
   80: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename",
-  120: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  m Move  del Delete  tab Next",
+  120: "↑↓←→ Move  enter Open  n New  ⇧n Folder  e Edit  r Rename  m Move  / Filter  del Delete  tab Next",
 };
 
 const SAMPLE = { folders: ["Guides"], pages: [{ name: "Setup", folder: "Guides", body: "Body" }] };
@@ -27,7 +27,9 @@ describe("the Docs page's footer", () => {
   test("shows only what can act: no move, rename, delete or open with no row", async () => {
     const loaded = await docsProject();
     const { setup } = await mountDocs(mount, loaded, { width: 80 });
-    expect(pageHints(footerOf(setup.captureCharFrame()))).toBe("n New  ⇧n Folder  tab Next");
+    expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(
+      "n New  ⇧n Folder  / Filter  tab Next",
+    );
   });
 
   test("with the page beside the tree focused, the moves scroll it and enter is gone", async () => {

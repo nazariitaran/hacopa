@@ -1,12 +1,23 @@
 import type { DocSelection } from "../../core/doc-tree.ts";
+import {
+  type FilterControl,
+  filterCommandNames,
+  filterCommands,
+} from "../commands/filter-commands.ts";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
-import { docRows, holds } from "../state/docs.ts";
+import { docRows, holds, isFiltering } from "../state/docs.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 import { deleteWithConfirm, moveToFolder, newFolder, newPage, rename } from "./doc-actions.ts";
 
 export const DOCS_LAYER = "page:docs" satisfies LayerId;
+/** Active while focus is in the Docs page's tree, below the tree's own row keys. */
+export const DOCS_TREE_LAYER = "field:docs-tree" satisfies LayerId;
+/** Active while focus is in the Docs page's filter field, over the field's own keys. */
+export const DOCS_FILTER_LAYER = "field:docs-filter" satisfies LayerId;
+
+export const DOCS_FILTERS: Controls<FilterControl> = createControls();
 
 /** What the Docs page's own commands do, tied to its box. */
 export interface DocsPageControl {
@@ -97,7 +108,8 @@ function openAction(context: CommandContext): (() => void) | undefined {
   const page = docsPageOf(context);
   if (app === undefined || row === undefined || page === undefined) return undefined;
   if (row.kind === "folder") {
-    if (!folderHolds(app, row.id)) return undefined;
+    // While a filter is on, the tree keeps every folder it shows open.
+    if (!folderHolds(app, row.id) || isFiltering(app.getState().docsPage.query)) return undefined;
     const closed = app.getState().docsPage.closed.has(row.id);
     return () => app.actions.setFolderOpen(row.id, closed);
   }
@@ -106,6 +118,17 @@ function openAction(context: CommandContext): (() => void) | undefined {
 }
 
 export const DOCS_COMMANDS: readonly CommandSpec[] = [
+  ...filterCommands({
+    // A move in the tree can land on a folder as well as a page.
+    names: {
+      ...filterCommandNames("docs", ["page", "pages"]),
+      up: { id: "docs.filter-up", title: "Previous row" },
+      down: { id: "docs.filter-down", title: "Next row" },
+    },
+    listLayer: DOCS_TREE_LAYER,
+    filterLayer: DOCS_FILTER_LAYER,
+    controls: DOCS_FILTERS,
+  }),
   {
     id: "docs.new-page",
     title: "New page",

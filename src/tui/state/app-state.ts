@@ -120,12 +120,20 @@ import {
   type DocsData,
   type DocsPageState,
   docsPageAfter,
+  docsPageFiltered,
+  docsPageSelecting,
+  isFiltering,
   pageOf,
-  revealing,
   shownRow,
 } from "./docs.ts";
+import { revealRow } from "./filter.ts";
 import { INBOX_PAGE_START, type InboxPageState, type InboxSort } from "./inbox.ts";
-import { MILESTONES_PAGE_START, type MilestonesPageState, ticketCount } from "./milestones-page.ts";
+import {
+  filterMilestones,
+  MILESTONES_PAGE_START,
+  type MilestonesPageState,
+  ticketCount,
+} from "./milestones-page.ts";
 import { brokenLinks, lostPaths } from "./page-links.ts";
 import {
   LAST_INCLUDE_NOTICE,
@@ -134,7 +142,7 @@ import {
   removalChange,
   removesLastInclude,
 } from "./plan-view.ts";
-import { PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
+import { filterPlans, PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
 import {
   diffRefresh,
   EMPTY_REFRESH_CHANGES,
@@ -498,11 +506,20 @@ export interface AppActions {
   /** Changes the ticket if its etag is still `ifEtag`. */
   saveTicket(id: number, change: TicketChange, ifEtag: string): Promise<TicketSave | undefined>;
 
-  // The Docs page. A new page or folder becomes the selection, and a moved one stays it, with the
-  // folders that hold it opened so the tree shows it.
+  // The Docs page. A new page or folder becomes the selection, and a moved or renamed one stays it, with the
+  // folders that hold it opened and a filter that hides it cleared, so the tree shows it.
   /** Selects a row of the tree, and reads a page's body through the service. */
   selectDoc(selection: DocSelection | null): void;
-  /** Opens or closes a folder; a selection that closing hides moves to the folder. */
+  /**
+   * Shows the Docs tree's pages and folders whose path holds every word of `query`, with the
+   * folders above them, all open. A selection it hides moves to the first page it shows; with the
+   * filter gone, the folders that hold the selection open.
+   */
+  filterDocs(query: string): void;
+  /**
+   * Opens or closes a folder; a selection that closing hides moves to the folder. Does nothing
+   * while a filter is on.
+   */
   setFolderOpen(id: number, open: boolean): void;
   /** Pushes a page's view, and reads its body and threads through the service. */
   pushDoc(id: number, options?: { readonly threadId?: number }): Screen;
@@ -559,6 +576,11 @@ export interface AppActions {
   /** Pushes the milestone's screen, its cursor on its first ticket. */
   pushMilestone(id: number): Screen;
   /** Selects the milestone on the Milestones page's row `index`. */
+  /**
+   * Keeps the Milestones page's rows whose name or date holds every word of `query`. The selection
+   * stays; while the filter hides it, the cursor is on the first row.
+   */
+  queryMilestones(query: string): void;
   selectMilestone(id: number, index: number): void;
   /** Selects the ticket on the milestone screen's row `index`. */
   selectMilestoneTicket(id: number, index: number): void;
@@ -594,6 +616,11 @@ export interface AppActions {
   // turn, as a milestone write does; a plan deleted elsewhere is read away before its failure is the
   // notice.
   /** Selects the plan on the Plans page's row `index`. */
+  /**
+   * Keeps the Plans page's rows whose name holds every word of `query`. The selection stays; while
+   * the filter hides it, the cursor is on the first row.
+   */
+  queryPlans(query: string): void;
   selectPlan(id: number, index: number): void;
   /** Pushes the plan form on the plan, or on a new plan without an id. */
   pushPlanForm(id?: number): Screen;
@@ -1462,9 +1489,7 @@ export function createAppStore(options: {
     };
     const patch = withProject(next);
     const docsPage =
-      select === undefined
-        ? patch.docsPage
-        : { selected: select, closed: revealing(data, patch.docsPage.closed, select) };
+      select === undefined ? patch.docsPage : docsPageSelecting(data, patch.docsPage, select);
     const onShow = pagesOnShow(docsPage.selected);
     const bodies = new Map(
       [...written].filter(([id]) => onShow.has(id) && pageOf(data, id) !== undefined),
@@ -1907,12 +1932,6 @@ export function createAppStore(options: {
   }
 
   /** A milestone's row in `milestones`, or 0 when it is not there. */
-  function milestoneRow(milestones: readonly MilestoneRecord[], id: number): number {
-    return Math.max(
-      0,
-      milestones.findIndex((each) => each.id === id),
-    );
-  }
 
   /**
    * `write` for the milestone form: what the work reads again goes into the state, the saved
@@ -1950,11 +1969,18 @@ export function createAppStore(options: {
             plans,
             ...(tickets ? { tickets } : {}),
           });
-          const index = milestoneRow(milestones, id);
+          const page = patch.milestonesPage;
           set(
             saved === undefined
               ? patch
-              : { ...patch, milestonesPage: { ...patch.milestonesPage, selected: id, index } },
+              : {
+                  ...patch,
+                  milestonesPage: {
+                    ...page,
+                    ...revealRow(milestones, page.query, filterMilestones, id),
+                    selected: id,
+                  },
+                },
           );
         }
         // Deleted elsewhere between its write and the read after it; the lists read show it gone.
@@ -2027,12 +2053,6 @@ export function createAppStore(options: {
   }
 
   /** A plan's row in `plans`, or 0 when it is not there. */
-  function planRow(plans: readonly PlanRecord[], id: number): number {
-    return Math.max(
-      0,
-      plans.findIndex((each) => each.id === id),
-    );
-  }
 
   /**
    * `write` for the plan form: the plans read after the work go into the state, the saved plan
@@ -2060,7 +2080,8 @@ export function createAppStore(options: {
         const current = state.project;
         if (current?.handle === project.handle) {
           const patch = withProject({ ...current, plans });
-          set({ ...patch, plansPage: { selected: id, index: planRow(plans, id) } });
+          const shown = revealRow(plans, state.plansPage.query, filterPlans, id);
+          set({ ...patch, plansPage: { ...shown, selected: id } });
         }
         return { saved: plans.find((each) => each.id === id) ?? written };
       } catch (error) {
@@ -2243,11 +2264,11 @@ export function createAppStore(options: {
         case "page": {
           const selected: DocSelection = { kind: "page", id };
           const before = state.docsPage.closed;
-          const closed = revealing(project, before, selected);
+          const docsPage = docsPageSelecting(project, state.docsPage, selected);
           // Not selectDoc(): it reads the body, which pushDoc() reads too.
-          set({ docsPage: { selected, closed } });
+          set({ docsPage });
           saveCollapsed(
-            [...before].filter((folder) => !closed.has(folder)),
+            [...before].filter((folder) => !docsPage.closed.has(folder)),
             false,
           );
           actions.pushDoc(id);
@@ -2531,15 +2552,33 @@ export function createAppStore(options: {
       set({ docsPage: { ...page, selected: selection } });
       if (selection?.kind === "page") void showBody(selection.id);
     },
+    filterDocs(query) {
+      const project = state.project;
+      const page = state.docsPage;
+      if (page.query === query) return;
+      if (project === null) {
+        set({ docsPage: { ...page, query } });
+        return;
+      }
+      const next = docsPageFiltered(project, page, query);
+      set({ docsPage: next });
+      saveCollapsed(
+        [...page.closed].filter((folder) => !next.closed.has(folder)),
+        false,
+      );
+      const shown = next.selected;
+      if (shown?.kind === "page" && !sameSelection(shown, page.selected)) void showBody(shown.id);
+    },
     setFolderOpen(id, open) {
       const project = state.project;
       const page = state.docsPage;
-      if (project === null || page.closed.has(id) !== open) return;
+      // While a filter is on, the tree shows every folder it keeps open.
+      if (project === null || isFiltering(page.query) || page.closed.has(id) !== open) return;
       const closed = new Set(page.closed);
       if (open) closed.delete(id);
       else closed.add(id);
       const selected = page.selected === null ? null : shownRow(project, closed, page.selected);
-      set({ docsPage: { selected, closed } });
+      set({ docsPage: { ...page, selected, closed } });
       saveCollapsed([id], !open);
     },
     pushDoc(id, options) {
@@ -2674,6 +2713,7 @@ export function createAppStore(options: {
       const refused = await docsNaming(
         pathChange((handle) => renamePage(handle, id, name), counted),
         (_, { value: page, broken }) => ({
+          select: { kind: "page", id },
           body: bodyOf(page),
           ...brokenLinksNotice("page renamed", broken),
         }),
@@ -2688,7 +2728,10 @@ export function createAppStore(options: {
       const counted: LinkCount = {};
       const refused = await docsNaming(
         pathChange((handle) => renameFolder(handle, id, name), counted),
-        (_, { broken }) => brokenLinksNotice("folder renamed", broken),
+        (_, { broken }) => ({
+          select: { kind: "folder", id },
+          ...brokenLinksNotice("folder renamed", broken),
+        }),
       );
       if (counted.failure !== undefined && refused === undefined) {
         fail(counted.failure.error, counted.failure.handle);
@@ -2950,6 +2993,11 @@ export function createAppStore(options: {
       });
       return top;
     },
+    queryMilestones(query) {
+      if (state.milestonesPage.query !== query) {
+        set({ milestonesPage: { ...state.milestonesPage, query, index: 0 } });
+      }
+    },
     selectMilestone(id, index) {
       const page = state.milestonesPage;
       if (page.selected !== id || page.index !== index) {
@@ -3012,7 +3060,10 @@ export function createAppStore(options: {
       const result = await write(
         milestoneWork(async (handle) => {
           const { milestone, all } = await heldMilestone(handle, id);
-          const neighbour = all[all.indexOf(milestone) + step];
+          // The move steps over the rows the filter shows, so the milestone passes one in sight.
+          const shown = filterMilestones(all, state.milestonesPage.query);
+          const among = shown.includes(milestone) ? shown : all;
+          const neighbour = among[among.indexOf(milestone) + step];
           const place = step < 0 ? "before" : "after";
           const milestones =
             neighbour === undefined
@@ -3031,8 +3082,8 @@ export function createAppStore(options: {
         (_, { milestones }) => ({
           milestonesPage: {
             ...state.milestonesPage,
+            ...revealRow(milestones, state.milestonesPage.query, filterMilestones, id),
             selected: id,
-            index: milestoneRow(milestones, id),
           },
         }),
       );
@@ -3049,9 +3100,15 @@ export function createAppStore(options: {
       );
     },
 
+    queryPlans(query) {
+      if (state.plansPage.query !== query)
+        set({ plansPage: { ...state.plansPage, query, index: 0 } });
+    },
     selectPlan(id, index) {
       const page = state.plansPage;
-      if (page.selected !== id || page.index !== index) set({ plansPage: { selected: id, index } });
+      if (page.selected !== id || page.index !== index) {
+        set({ plansPage: { ...page, selected: id, index } });
+      }
     },
     pushPlanForm(id) {
       const form = screen("plan-form");

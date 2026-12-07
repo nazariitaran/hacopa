@@ -6,6 +6,7 @@ import {
 } from "../../core/comment.ts";
 import { queryTerms } from "../../core/match.ts";
 import { foldName } from "../../core/names.ts";
+import { filterCount } from "./filter.ts";
 
 // Pure selectors over every page's threads, which the state holds while the Inbox is on the stack.
 
@@ -83,8 +84,7 @@ export function reverseInboxSort(sort: InboxSort | null): InboxSort | null {
 
 /** "12 of 40 threads" while the text filter hides some, else "40 threads". */
 export function inboxCount(shown: number, total: number): string {
-  const noun = total === 1 ? "thread" : "threads";
-  return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+  return filterCount(shown, total, ["thread", "threads"]);
 }
 
 export const INBOX_FILTERS: readonly ThreadStatusFilter[] = THREAD_STATUSES;

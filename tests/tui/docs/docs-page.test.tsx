@@ -244,6 +244,110 @@ describe("the tree", () => {
   });
 });
 
+describe("the tree's filter", () => {
+  test("/ shows the pages whose path matches with the folders above them open, and leaves the closed folders as they were", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, pressEscape, setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    await step(setup, () => app.actions.setFolderOpen(guides.id, false));
+    await until(setup, () => savedClosed(loaded).length === 1);
+    expect(lineWith(setup.captureCharFrame(), "Filter")).toContain("3 pages");
+
+    await press("/");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    const deep = await step(setup, () => setup.mockInput.typeText("deep"));
+    expect(app.getState().docsPage.query).toBe("deep");
+    expect(treeRows(deep)).toEqual(["▾ ▢ Guides", "  ▾ ▢ Deep", "      ≡ Inner"]);
+    expect(lineWith(deep, "Filter")).toContain("1 of 3 pages");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    await until(setup, () => setup.captureCharFrame().includes("Deep inside"));
+    // A folder's path is in its pages' paths, and the words match in any order.
+    const both = await step(setup, () => app.actions.filterDocs("setup guides"));
+    expect(treeRows(both)).toEqual(["▾ ▢ Guides", "    ≡ Setup"]);
+    expect(app.getState().docsPage.closed).toEqual(new Set([guides.id]));
+    expect(savedClosed(loaded)).toEqual([guides.id]);
+
+    await pressEscape();
+    expect(app.getState().docsPage.query).toBe("setup guides");
+    // The tree has focus: escape clears the filter, and the folders above the selection open.
+    const cleared = await pressEscape();
+    expect(app.getState().docsPage.query).toBe("");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
+    expect(treeRows(cleared)).toHaveLength(6);
+    await until(setup, () => savedClosed(loaded).length === 0);
+  });
+
+  test("a filter that matches nothing says so in the tree and beside it; up and down in the field move over its rows", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, setup } = await mountDocs(mount, loaded);
+    await press("/");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    const none = await step(setup, () => setup.mockInput.typeText("nothing"));
+    expect(selectedDoc(app)).toBeNull();
+    expect(treeRows(none)).toEqual(["  No match"]);
+    lineWith(none, "No page matches the filter");
+    await step(setup, () => {
+      for (let n = 0; n < 7; n++) setup.mockInput.pressBackspace();
+      setup.mockInput.typeText("guides");
+    });
+    expect(cursorLine(setup.captureCharFrame())).toContain("Inner");
+    expect(cursorLine(await press("ARROW_DOWN"))).toContain("Setup");
+    expect(cursorLine(await press("ARROW_DOWN"))).toContain("Setup");
+    expect(cursorLine(await press("ARROW_UP"))).toContain("Inner");
+    expect(cursorLine(await press("ARROW_UP"))).toContain("Deep");
+    expect(app.getState().docsPage.query).toBe("guides");
+  });
+
+  test("a page made where the filter hides it clears the filter and is selected", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    await step(setup, () => app.actions.filterDocs("setup"));
+    await step(setup, () => app.actions.createPage("Notes", null));
+    expect(app.getState().docsPage.query).toBe("");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Notes").id });
+    expect(cursorLine(await step(setup))).toContain("Notes");
+  });
+
+  test("a page or folder renamed out of the filter clears it and stays selected", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    const setupPage = pageNamed(app, "Setup").id;
+    await step(setup, () => app.actions.filterDocs("setup"));
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: setupPage });
+    await step(setup, () => app.actions.renamePage(setupPage, "Install"));
+    expect(app.getState().docsPage.query).toBe("");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: setupPage });
+    expect(cursorLine(await step(setup))).toContain("Install");
+
+    const archive = folderNamed(app, "Archive").id;
+    await step(setup, () => app.actions.filterDocs("archive"));
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: archive });
+    await step(setup, () => app.actions.renameFolder(archive, "Old"));
+    expect(app.getState().docsPage.query).toBe("");
+    expect(cursorLine(await step(setup))).toContain("Old");
+  });
+
+  test("left walks up the folders the filter keeps open, and a click on a folder's mark leaves it open", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { arrow, click, setup } = await mountDocs(mount, loaded);
+    await step(setup, () => app.actions.filterDocs("inner"));
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    await arrow("left");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides/Deep").id });
+    const up = await arrow("left");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides").id });
+    expect(treeRows(up)).toHaveLength(3);
+    await click("▾ ▢ Guides");
+    expect(treeRows(setup.captureCharFrame())).toHaveLength(3);
+    expect(app.getState().docsPage.closed).toEqual(new Set());
+  });
+});
+
 describe("the tree's commands", () => {
   test("new page and new folder create in the selected folder and select what they made", async () => {
     const loaded = await docsProject(GUIDES);

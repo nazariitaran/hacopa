@@ -6,20 +6,24 @@ import {
   sameSelection,
   selectionOf,
 } from "../../core/doc-tree.ts";
-import type { FolderRecord } from "../../core/folder.ts";
+import { type FolderRecord, PATH_SEPARATOR } from "../../core/folder.ts";
+import { queryTerms } from "../../core/match.ts";
+import { foldName } from "../../core/names.ts";
 import type { PageSummary } from "../../core/page.ts";
 
 // Pure selectors over the open project's folders and pages, which the state holds without bodies.
 
-/** The Docs page's selection and closed folders; they last while the project stays open. */
+/** The Docs page's filter, selection and closed folders; they last while the project stays open. */
 export interface DocsPageState {
+  /** The words every page's path must hold; empty shows every row. */
+  readonly query: string;
   /** Always a row the tree shows, or null when it shows none. */
   readonly selected: DocSelection | null;
-  /** The ids of the closed folders; every other folder is open. */
+  /** The ids of the closed folders; every other folder is open. While a filter is on, none is. */
   readonly closed: ReadonlySet<number>;
 }
 
-export const DOCS_PAGE_START: DocsPageState = { selected: null, closed: new Set() };
+export const DOCS_PAGE_START: DocsPageState = { query: "", selected: null, closed: new Set() };
 
 /** The folders and pages, as the state holds them. */
 export interface DocsData {
@@ -62,6 +66,155 @@ export function docRowsWithCounts(
   closed: ReadonlySet<number> = NONE,
 ): readonly DocTreeRow[] {
   return buildDocTree(data.folders, data.pages, closed, openThreadCounts);
+}
+
+/** The rows a filter shows: its pages and folders, and every folder above one. */
+export interface DocMatches {
+  readonly folders: ReadonlySet<number>;
+  readonly pages: ReadonlySet<number>;
+  /** The folders whose own path matches, not only one below them. */
+  readonly matched: ReadonlySet<number>;
+}
+
+const matchesOf = new WeakMap<
+  readonly PageSummary[],
+  WeakMap<readonly FolderRecord[], { readonly query: string; readonly matches: DocMatches }>
+>();
+
+/** Whether the query filters the tree: it holds a word. */
+export function isFiltering(query: string): boolean {
+  return queryTerms(query).length > 0;
+}
+
+function pathOf(page: PageSummary): string {
+  return page.folder === null ? page.name : `${page.folder}${PATH_SEPARATOR}${page.name}`;
+}
+
+/**
+ * What the filter shows: each page and folder whose path holds every word of the query, ignoring
+ * case, and the folders above them. A folder's path is in its pages' and folders' paths, so a
+ * folder that matches shows everything in it. Null when the query has no word.
+ */
+export function docMatches(data: DocsData, query: string): DocMatches | null {
+  const terms = queryTerms(query);
+  if (terms.length === 0) return null;
+  let byFolders = matchesOf.get(data.pages);
+  if (byFolders === undefined) {
+    byFolders = new WeakMap();
+    matchesOf.set(data.pages, byFolders);
+  }
+  const kept = byFolders.get(data.folders);
+  if (kept !== undefined && kept.query === query) return kept.matches;
+  const byPath = new Map(data.folders.map((folder) => [folder.path, folder]));
+  const folders = new Set<number>();
+  const pages = new Set<number>();
+  const matched = new Set<number>();
+  const holdsAll = (path: string) => {
+    const text = foldName(path);
+    return terms.every((term) => text.includes(term));
+  };
+  const withAncestors = (path: string) => {
+    for (let at = path; at !== ""; at = parentPath(at)) {
+      const folder = byPath.get(at);
+      if (folder !== undefined) {
+        if (folders.has(folder.id)) return;
+        folders.add(folder.id);
+      }
+    }
+  };
+  for (const folder of data.folders) {
+    if (!holdsAll(folder.path)) continue;
+    matched.add(folder.id);
+    withAncestors(folder.path);
+  }
+  for (const page of data.pages) {
+    if (!holdsAll(pathOf(page))) continue;
+    pages.add(page.id);
+    withAncestors(page.folder ?? "");
+  }
+  const matches = { folders, pages, matched };
+  byFolders.set(data.folders, { query, matches });
+  return matches;
+}
+
+function shows(matches: DocMatches, selection: DocSelection): boolean {
+  return (selection.kind === "folder" ? matches.folders : matches.pages).has(selection.id);
+}
+
+/** Whether the tree shows the row under the page's filter; any row the data holds without one. */
+export function filterShows(data: DocsData, query: string, selection: DocSelection): boolean {
+  const matches = docMatches(data, query);
+  return matches === null || shows(matches, selection);
+}
+
+/** The tree's rows: those the filter shows, every folder open, else those `closed` leaves. */
+export function shownDocRows(
+  data: DocsData,
+  page: Pick<DocsPageState, "query" | "closed">,
+): readonly DocTreeRow[] {
+  const matches = docMatches(data, page.query);
+  if (matches === null) return docRows(data, page.closed);
+  return filteredRows(docRows(data), matches);
+}
+
+/** `shownDocRows()` with the open-thread counts attached. */
+export function shownDocRowsWithCounts(
+  data: DocsData,
+  page: Pick<DocsPageState, "query" | "closed">,
+  openThreadCounts: Readonly<Record<number, number>>,
+): readonly DocTreeRow[] {
+  const matches = docMatches(data, page.query);
+  if (matches === null) return docRowsWithCounts(data, openThreadCounts, page.closed);
+  return filteredRows(docRowsWithCounts(data, openThreadCounts), matches);
+}
+
+function filteredRows(rows: readonly DocTreeRow[], matches: DocMatches): readonly DocTreeRow[] {
+  return rows.filter((row) =>
+    row.kind === "folder" ? matches.folders.has(row.folder.id) : matches.pages.has(row.page.id),
+  );
+}
+
+/** The first page the filter shows, else its first row, else none. */
+function firstShown(data: DocsData, matches: DocMatches): DocSelection | null {
+  const rows = filteredRows(docRows(data), matches);
+  return selectionOf(rows.find((row) => row.kind === "page") ?? rows[0]);
+}
+
+/**
+ * The Docs page under another query: a selection the filter does not match, itself, gives way to
+ * the first page it shows; a folder shown only for what it holds does not keep it. With the filter
+ * gone, the folders that hold the selection open, so the tree shows it.
+ */
+export function docsPageFiltered(
+  data: DocsData,
+  page: DocsPageState,
+  query: string,
+): DocsPageState {
+  const matches = docMatches(data, query);
+  const { selected } = page;
+  if (matches === null) {
+    if (selected === null) return { ...page, query, selected: startSelection(data, page.closed) };
+    return { query, selected, closed: revealing(data, page.closed, selected) };
+  }
+  const own = selected?.kind === "folder" ? matches.matched : matches.pages;
+  if (selected !== null && own.has(selected.id)) return { ...page, query };
+  return { ...page, query, selected: firstShown(data, matches) };
+}
+
+/**
+ * The page once a write or a target makes `selection` its row: the filter stays while it shows the
+ * row and is cleared otherwise, and the folders that hold the row open.
+ */
+export function docsPageSelecting(
+  data: DocsData,
+  page: DocsPageState,
+  selection: DocSelection,
+): DocsPageState {
+  return {
+    query: filterShows(data, page.query, selection) ? page.query : "",
+    selected: selection,
+    closed: revealing(data, page.closed, selection),
+  };
 }
 
 export function rowKey(selection: DocSelection): string {
@@ -150,9 +303,10 @@ export function heldClosed(data: DocsData, closed: ReadonlySet<number>): Readonl
 
 /**
  * The Docs page once the folders and pages change from `before` to `after`: the closed folders the
- * data still holds stay closed. The selection stays on its row while the data holds it, shown on
- * the folder that hides it when one does. A row that is gone hands the selection to the next row the
- * tree showed that is still there, else the previous one, else to where the tree starts.
+ * data still holds stay closed. The selection stays on its row while the data holds it and the
+ * filter shows it, shown on the folder that hides it when one does. A row that is gone, or that the
+ * filter no longer shows, hands the selection to the next row the tree showed that it still shows,
+ * else the previous one, else to where the tree starts.
  */
 export function docsPageAfter(
   before: DocsData,
@@ -160,19 +314,28 @@ export function docsPageAfter(
   page: DocsPageState,
 ): DocsPageState {
   const closed = heldClosed(after, page.closed);
-  const { selected } = page;
+  const { selected, query } = page;
+  const matches = docMatches(after, query);
+  const start = () =>
+    matches === null ? startSelection(after, closed) : firstShown(after, matches);
   let next: DocSelection | null;
-  if (selected === null) next = startSelection(after, closed);
-  else if (holds(after, selected)) next = shownRow(after, closed, selected);
-  else next = handedOn(before, after, page) ?? startSelection(after, closed);
+  if (selected === null) next = start();
+  else if (holds(after, selected) && (matches === null || shows(matches, selected))) {
+    next = matches === null ? shownRow(after, closed, selected) : selected;
+  } else next = handedOn(before, after, page, matches) ?? start();
   if (closed === page.closed && sameSelection(next, selected)) return page;
-  return { selected: sameSelection(next, selected) ? selected : next, closed };
+  return { query, selected: sameSelection(next, selected) ? selected : next, closed };
 }
 
-function handedOn(before: DocsData, after: DocsData, page: DocsPageState): DocSelection | null {
+function handedOn(
+  before: DocsData,
+  after: DocsData,
+  page: DocsPageState,
+  matches: DocMatches | null,
+): DocSelection | null {
   const { selected, closed } = page;
   if (selected === null) return null;
-  let rows = docRows(before, closed);
+  let rows = shownDocRows(before, page);
   let at = rows.findIndex((row) => sameSelection(selectionOf(row), selected));
   if (at < 0) {
     rows = docRows(before);
@@ -182,7 +345,9 @@ function handedOn(before: DocsData, after: DocsData, page: DocsPageState): DocSe
   const kept = heldClosed(after, closed);
   const still = (index: number) => {
     const row = selectionOf(rows[index]);
-    return row !== null && holds(after, row) ? shownRow(after, kept, row) : null;
+    if (row === null || !holds(after, row)) return null;
+    if (matches !== null) return shows(matches, row) ? row : null;
+    return shownRow(after, kept, row);
   };
   for (let index = at + 1; index < rows.length; index++) {
     const found = still(index);

@@ -1,14 +1,18 @@
+import type { MilestoneRecord } from "../../core/milestone.ts";
 import { foldName } from "../../core/names.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { keptFilter } from "./filter.ts";
 
 // Pure selectors for the Milestones page and the milestone screen.
 
 /**
- * The milestone under the Milestones page's cursor and the ticket under the milestone screen's.
- * Each index is the row its record was on when it was selected, where the cursor stays once it is
- * gone. They last while the project stays open.
+ * The Milestones page's filter, the milestone under its cursor and the ticket under the milestone
+ * screen's. Each index is the row its record was on when it was selected, where the cursor stays
+ * once it is gone or the filter hides it. They last while the project stays open.
  */
 export interface MilestonesPageState {
+  /** The words every row must hold; empty keeps every row. */
+  readonly query: string;
   readonly selected: number | null;
   readonly index: number;
   readonly ticket: number | null;
@@ -16,11 +20,18 @@ export interface MilestonesPageState {
 }
 
 export const MILESTONES_PAGE_START: MilestonesPageState = {
+  query: "",
   selected: null,
   index: 0,
   ticket: null,
   ticketIndex: 0,
 };
+
+/** The milestones whose name or date holds every word of the query, ignoring case, in order. */
+export const filterMilestones: (
+  milestones: readonly MilestoneRecord[],
+  query: string,
+) => readonly MilestoneRecord[] = keptFilter((milestone) => [milestone.name, milestone.date ?? ""]);
 
 /** The cursor's row among `rows`: the selected record's, else the row it was on; -1 with none. */
 export function cursorRow(

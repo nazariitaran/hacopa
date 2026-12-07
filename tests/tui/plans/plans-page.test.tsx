@@ -200,6 +200,54 @@ describe("the Plans page", () => {
     expect(lineWith(frame, "Launch")).toMatch(/[█░]{20} +2\/3 │/);
     expect(lineWith(frame, "Everything")).toMatch(/[█░]{20} +2\/5 │/);
   });
+
+  test("/ filters the plans by name, with a count; enter opens the plan under the cursor; escape leaves, then clears", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    const query = () => loaded.app.getState().plansPage.query;
+    expect(lineWith(page.frame, "Filter")).toContain("2 plans");
+    expect(footerOf(page.frame)).toContain("/ Filter");
+    await page.press("/");
+    await page.wait(() => page.setup.renderer.currentFocusedEditor !== null);
+    const launch = await page.type("lau");
+    expect(query()).toBe("lau");
+    expect(lineWith(launch, "Filter")).toContain("1 of 2 plans");
+    expect(cursorLine(launch)).toContain("Launch");
+    expect(launch).not.toContain("Everything");
+    expect(await page.type("x")).toContain("No plan matches the filter");
+    await page.press("BACKSPACE");
+
+    await page.enter();
+    await page.enter();
+    expect(page.screens()).toEqual(["plans", "plan"]);
+    expect(loaded.app.getState().screens.at(-1)?.planId).toBe(plan(loaded, "Launch")?.id ?? -1);
+    await page.pressEscape();
+    expect(query()).toBe("lau");
+    const cleared = await page.pressEscape();
+    expect(query()).toBe("");
+    expect(lineWith(cleared, "Filter")).toContain("2 plans");
+  });
+
+  test("a plan saved where the filter hides it clears the filter and is selected", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await step(page.setup, () => loaded.app.actions.queryPlans("lau"));
+    await step(page.setup, () => loaded.app.actions.createPlan({ name: "Rollout" }));
+    expect(loaded.app.getState().plansPage.query).toBe("");
+    expect(cursorLine(await step(page.setup))).toContain("Rollout");
+  });
+
+  test("up and down in the filter field move the cursor over the rows it keeps", async () => {
+    const loaded = await project();
+    const page = await mountPlans(loaded);
+    await page.press("/");
+    await page.wait(() => page.setup.renderer.currentFocusedEditor !== null);
+    expect(cursorLine(await page.type("n"))).toContain("Everything");
+    expect(cursorLine(await page.press("ARROW_DOWN"))).toContain("Launch");
+    expect(cursorLine(await page.press("ARROW_DOWN"))).toContain("Launch");
+    expect(cursorLine(await page.press("ARROW_UP"))).toContain("Everything");
+    expect(loaded.app.getState().plansPage.query).toBe("n");
+  });
 });
 
 describe("a new plan", () => {

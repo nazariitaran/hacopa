@@ -12,6 +12,7 @@ import {
   type TableDirection,
   type TicketTableSort,
 } from "../../core/ticket-sort.ts";
+import { filterCount } from "./filter.ts";
 import { cursorTicket, rankPositions, viewTickets } from "./tickets.ts";
 
 export {
@@ -298,6 +299,5 @@ export function shortLocalTime(iso: string): string {
 
 /** "12 of 40 tickets" while the filter hides some, else "40 tickets". */
 export function tableCount(shown: number, total: number): string {
-  const noun = total === 1 ? "ticket" : "tickets";
-  return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+  return filterCount(shown, total, ["ticket", "tickets"]);
 }

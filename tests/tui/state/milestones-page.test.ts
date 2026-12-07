@@ -264,12 +264,14 @@ describe("the milestone actions", () => {
     expect(loaded.logText().toLowerCase()).not.toContain("alpha");
   });
 
-  test("another project starts the selections afresh, and a refresh keeps them", async () => {
+  test("another project starts the selections and the filter afresh, and a refresh keeps them", async () => {
     const { app } = await loadedApp();
+    app.actions.queryMilestones("beta");
     app.actions.selectMilestone(7, 3);
     app.actions.selectMilestoneTicket(9, 2);
     await app.actions.refresh();
     expect(app.getState().milestonesPage).toEqual({
+      query: "beta",
       selected: 7,
       index: 3,
       ticket: 9,
@@ -278,6 +280,7 @@ describe("the milestone actions", () => {
     const other = await loadedApp();
     expect(await app.actions.load(other.handle)).toBe(true);
     expect(app.getState().milestonesPage).toEqual({
+      query: "",
       selected: null,
       index: 0,
       ticket: null,

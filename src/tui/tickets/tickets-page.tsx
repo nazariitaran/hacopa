@@ -1,6 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import type { TicketRecord } from "../../core/ticket.ts";
+import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
@@ -8,21 +9,12 @@ import type { AppStore } from "../state/app-state.ts";
 import { onShow, viewOrder } from "../state/ticket-selection.ts";
 import { filterTickets, tableCount } from "../state/ticket-table.ts";
 import { cursorTicket, type TicketView, unhiddenTickets } from "../state/tickets.ts";
-import { useColours } from "../theme.tsx";
-import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
-import { lineWidth } from "../widgets/cut.ts";
-import { Line } from "../widgets/text.tsx";
-import { TextField } from "../widgets/text-field.tsx";
+import { FilterBar } from "../widgets/filter-bar.tsx";
 import { BacklogView } from "./backlog-view.tsx";
 import { BoardView } from "./board-view.tsx";
 import { openTicket } from "./commands.ts";
-import {
-  TICKET_FILTER_LAYER,
-  TICKET_FILTERS,
-  TICKET_VIEW_LAYER,
-  type TicketFilterControl,
-} from "./table-commands.ts";
+import { TICKET_FILTER_LAYER, TICKET_FILTERS, TICKET_VIEW_LAYER } from "./table-commands.ts";
 import { TableView } from "./table-view.tsx";
 import type { TicketViewProps } from "./view.ts";
 
@@ -41,8 +33,6 @@ export const TICKET_VIEW_DEFINITIONS: TicketViewDefinitions = {
 };
 
 type Part = "view" | "filter";
-
-const FILTER_LABEL = "Filter";
 
 /** The tickets the view on show lists now, read from the state at the moment a key runs. */
 function shownNow(app: AppStore): readonly TicketRecord[] {
@@ -67,7 +57,6 @@ export function TicketsPage() {
 export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
   const app = useAppStore();
   const state = useAppState();
-  const colours = useColours();
   const { isTop, active } = useScreen();
   const [part, setPart] = useState<Part>("view");
   const pageBox = useRef<BoxRenderable | null>(null);
@@ -76,36 +65,29 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
   const latest = useLatest({ part });
 
   const control = useMemo(
-    (): TicketFilterControl => ({
-      focusFilter() {
-        if (latest.current.part === "filter") return false;
-        setPart("filter");
-        return true;
-      },
-      leaveFilter() {
-        if (latest.current.part !== "filter") return false;
-        setPart("view");
-        return true;
-      },
-      hasFilter: () => app !== undefined && app.getState().ticketTable.filter !== "",
-      clearFilter() {
-        if (app === undefined || app.getState().ticketTable.filter === "") return false;
-        app.actions.filterTicketTable("");
-        return true;
-      },
-      hasRows: () => app !== undefined && shownNow(app).length > 0,
-      move(step: Step) {
-        if (app === undefined) return false;
-        const state = app.getState();
-        const shown = shownNow(app);
-        if (shown.length === 0 || state.project === null) return false;
-        const now = cursorTicket(shown, onShow(state.project).tickets, state.ticketsPage.selected);
-        const at = shown.findIndex((ticket) => ticket.id === now);
-        const next = shown[Math.max(0, Math.min(shown.length - 1, at + step))];
-        if (next !== undefined && next.id !== now) app.actions.selectTicket(next.id);
-        return true;
-      },
-    }),
+    () =>
+      filterControl({
+        inFilter: () => latest.current.part === "filter",
+        focus: (inFilter) => setPart(inFilter ? "filter" : "view"),
+        query: () => app?.getState().ticketTable.filter ?? "",
+        setQuery: (query) => app?.actions.filterTicketTable(query),
+        rows: () => (app === undefined ? 0 : shownNow(app).length),
+        move(step) {
+          if (app === undefined) return false;
+          const state = app.getState();
+          const shown = shownNow(app);
+          if (shown.length === 0 || state.project === null) return false;
+          const now = cursorTicket(
+            shown,
+            onShow(state.project).tickets,
+            state.ticketsPage.selected,
+          );
+          const at = shown.findIndex((ticket) => ticket.id === now);
+          const next = shown[Math.max(0, Math.min(shown.length - 1, at + step))];
+          if (next !== undefined && next.id !== now) app.actions.selectTicket(next.id);
+          return true;
+        },
+      }),
     [app, latest],
   );
   useControl(TICKET_FILTERS, pageBox, control);
@@ -131,25 +113,17 @@ export function TicketsPageOf({ views }: { views: TicketViewDefinitions }) {
   );
   return (
     <box ref={pageBox} flexDirection="column" flexGrow={1} flexBasis={0}>
-      <box flexDirection="row" height={1} flexShrink={0} columnGap={1}>
-        <Line width={lineWidth(FILTER_LABEL)} fg={colours.mutedText}>
-          {FILTER_LABEL}
-        </Line>
-        <box ref={filterBox} flexDirection="column" flexGrow={1} flexBasis={0}>
-          <TextField
-            value={filter}
-            onChange={(text) => app.actions.filterTicketTable(text)}
-            placeholder="/ #id, title, tags, milestone, assignee"
-            focused={isTop && part === "filter"}
-            onFocusRequest={() => setPart("filter")}
-            onSubmit={() => setPart("view")}
-            active={active}
-          />
-        </box>
-        <Line width={lineWidth(count)} fg={colours.mutedText}>
-          {count}
-        </Line>
-      </box>
+      <FilterBar
+        fieldBox={filterBox}
+        value={filter}
+        onChange={(text) => app.actions.filterTicketTable(text)}
+        placeholder="/ #id, title, tags, milestone, assignee"
+        count={count}
+        focused={isTop && part === "filter"}
+        onFocusRequest={() => setPart("filter")}
+        onSubmit={() => setPart("view")}
+        active={active}
+      />
       <box ref={viewBox} flexDirection="column" flexGrow={1} flexBasis={0}>
         <View
           key={view}

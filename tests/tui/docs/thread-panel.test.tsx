@@ -718,7 +718,7 @@ describe("the quit guard", () => {
     await mounted.press("v");
     await mounted.press("c");
     await mounted.type(draft);
-    await mounted.click("Guard", 3);
+    await mounted.click("Guard", 4);
     expect(mounted.setup.renderer.currentFocusedEditor).toBeNull();
     return { ...mounted, loaded };
   }

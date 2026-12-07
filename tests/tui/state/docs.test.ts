@@ -5,9 +5,13 @@ import type { PageSummary } from "../../../src/core/page.ts";
 import {
   type DocsData,
   type DocsPageState,
+  docMatches,
   docsPageAfter,
+  docsPageFiltered,
+  docsPageSelecting,
   folderAt,
   revealing,
+  shownDocRows,
   startSelection,
 } from "../../../src/tui/state/docs.ts";
 
@@ -46,8 +50,12 @@ const SAMPLE = data(
   ],
 );
 
-function state(selected: DocsPageState["selected"], closed: number[] = []): DocsPageState {
-  return { selected, closed: new Set(closed) };
+function state(
+  selected: DocsPageState["selected"],
+  closed: number[] = [],
+  query = "",
+): DocsPageState {
+  return { query, selected, closed: new Set(closed) };
 }
 
 describe("the Docs page's selection", () => {
@@ -99,5 +107,66 @@ describe("the Docs page's selection", () => {
     expect(folderAt(SAMPLE, { kind: "folder", id: 1 })?.path).toBe("A");
     expect(folderAt(SAMPLE, { kind: "page", id: 3 })).toBeNull();
     expect(folderAt(SAMPLE, null)).toBeNull();
+  });
+});
+
+describe("the Docs page's filter", () => {
+  const labels = (page: DocsPageState) =>
+    shownDocRows(SAMPLE, page).map((row) =>
+      row.kind === "folder" ? `${row.folder.path}/` : row.page.name,
+    );
+
+  test("shows the pages and folders whose path holds every word, the folders above them, all open", () => {
+    expect(docMatches(SAMPLE, " ")).toBeNull();
+    expect(labels(state(null, [1, 2], "deep"))).toEqual(["A/", "A/Inner/", "Deep"]);
+    // Words match anywhere in the path, ignoring case, in any order.
+    expect(labels(state(null, [], "MID a"))).toEqual(["A/", "Mid"]);
+    // A folder that matches shows everything in it.
+    expect(labels(state(null, [], "inner"))).toEqual(["A/", "A/Inner/", "Deep"]);
+    expect(labels(state(null, [], "nothing"))).toEqual([]);
+  });
+
+  test("a query that hides the selection moves it to the first page shown; clearing it opens the folders above the selection", () => {
+    const top = state({ kind: "page", id: 3 }, [1]);
+    const deep = docsPageFiltered(SAMPLE, top, "deep");
+    expect(deep).toEqual(state({ kind: "page", id: 1 }, [1], "deep"));
+    expect(docsPageFiltered(SAMPLE, deep, "de")).toEqual(state({ kind: "page", id: 1 }, [1], "de"));
+    expect(docsPageFiltered(SAMPLE, deep, "nothing").selected).toBeNull();
+    expect(docsPageFiltered(SAMPLE, deep, "")).toEqual(state({ kind: "page", id: 1 }));
+    expect(docsPageFiltered(SAMPLE, state(null, [], "x"), "").selected).toEqual({
+      kind: "page",
+      id: 1,
+    });
+    // A folder shown only for a page in it gives the selection to that page; one that matches keeps it.
+    const folder = state({ kind: "folder", id: 1 });
+    expect(docsPageFiltered(SAMPLE, folder, "mid").selected).toEqual({ kind: "page", id: 2 });
+    expect(docsPageFiltered(SAMPLE, folder, "a").selected).toEqual({ kind: "folder", id: 1 });
+  });
+
+  test("a row that drops out of the filter hands the selection to the next row it shows", () => {
+    const filtered = state({ kind: "page", id: 1 }, [], "a");
+    expect(docsPageAfter(SAMPLE, without(SAMPLE, "Deep"), filtered).selected).toEqual({
+      kind: "page",
+      id: 2,
+    });
+    const renamed = {
+      ...SAMPLE,
+      pages: SAMPLE.pages.map((page) => (page.id === 2 ? { ...page, name: "Gone" } : page)),
+    };
+    const mid = state({ kind: "page", id: 2 }, [], "mid");
+    expect(docsPageAfter(SAMPLE, renamed, mid).selected).toBeNull();
+    // The filter keeps every folder open: a closed one hides no row it shows.
+    const closed = state({ kind: "page", id: 1 }, [1], "deep");
+    expect(docsPageAfter(SAMPLE, SAMPLE, closed)).toBe(closed);
+  });
+
+  test("a row a write selects clears a filter that hides it and opens the folders above it", () => {
+    const page = state({ kind: "page", id: 1 }, [1, 2], "deep");
+    expect(docsPageSelecting(SAMPLE, page, { kind: "page", id: 2 })).toEqual(
+      state({ kind: "page", id: 2 }, [2], ""),
+    );
+    expect(docsPageSelecting(SAMPLE, page, { kind: "folder", id: 2 })).toEqual(
+      state({ kind: "folder", id: 2 }, [2], "deep"),
+    );
   });
 });

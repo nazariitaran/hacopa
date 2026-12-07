@@ -2,6 +2,7 @@ import type { BoxRenderable } from "@opentui/core";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isThreadDetached, type PageThread, threadQuote } from "../../core/comment.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
+import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { TEXT_REMOVED } from "../docs/thread-panel.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -20,15 +21,12 @@ import {
   sortInboxBy,
 } from "../state/inbox.ts";
 import { shortLocalDate } from "../state/ticket-table.ts";
-import { useColours } from "../theme.tsx";
-import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
 import { lineWidth, oneLine } from "../widgets/cut.ts";
+import { FilterBar } from "../widgets/filter-bar.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { type Column, Table } from "../widgets/table.tsx";
 import type { Tab } from "../widgets/tabs.tsx";
-import { Line } from "../widgets/text.tsx";
-import { TextField } from "../widgets/text-field.tsx";
 import { INBOX_FILTER_LAYER, INBOX_TABLE_LAYER, INBOXES, type InboxControl } from "./commands.ts";
 
 /** The Inbox's filters as the header's view tabs. */
@@ -48,7 +46,6 @@ const UPDATED_WIDTH = 10;
 const QUOTE_MIN_WIDTH = 100;
 const SHELL_SIDES = 3;
 
-const FILTER_LABEL = "Filter";
 const NO_PAGES: readonly never[] = [];
 
 type Part = "table" | "filter";
@@ -112,7 +109,6 @@ function quoteTextOf(thread: PageThread): string {
 export function InboxPage() {
   const app = useAppStore();
   const state = useAppState();
-  const colours = useColours();
   const { isTop, active } = useScreen();
   const [part, setPart] = useState<Part>("table");
   const box = useRef<BoxRenderable | null>(null);
@@ -148,36 +144,26 @@ export function InboxPage() {
         const thread = shown[index];
         return thread === undefined ? undefined : { id: thread.id, pageId: thread.pageId, index };
       },
-      focusFilter() {
-        if (latest.current.part === "filter") return false;
-        setPart("filter");
-        return true;
-      },
-      leaveFilter() {
-        if (latest.current.part !== "filter") return false;
-        setPart("table");
-        return true;
-      },
-      hasFilter: () => app !== undefined && app.getState().inboxPage.query !== "",
-      clearFilter() {
-        if (app === undefined || app.getState().inboxPage.query === "") return false;
-        app.actions.queryInbox("");
-        return true;
-      },
-      hasRows: () => app !== undefined && rowsOf(app.getState()).length > 0,
-      move(step: Step) {
-        if (app === undefined) return false;
-        const now = app.getState();
-        const shown = rowsOf(now);
-        if (shown.length === 0) return false;
-        const at = Math.max(
-          0,
-          Math.min(shown.length - 1, inboxCursor(shown, now.inboxPage) + step),
-        );
-        const next = shown[at];
-        if (next !== undefined) app.actions.selectInboxThread(next.id, at);
-        return true;
-      },
+      ...filterControl({
+        inFilter: () => latest.current.part === "filter",
+        focus: (inFilter) => setPart(inFilter ? "filter" : "table"),
+        query: () => app?.getState().inboxPage.query ?? "",
+        setQuery: (query) => app?.actions.queryInbox(query),
+        rows: () => (app === undefined ? 0 : rowsOf(app.getState()).length),
+        move(step) {
+          if (app === undefined) return false;
+          const now = app.getState();
+          const shown = rowsOf(now);
+          if (shown.length === 0) return false;
+          const at = Math.max(
+            0,
+            Math.min(shown.length - 1, inboxCursor(shown, now.inboxPage) + step),
+          );
+          const next = shown[at];
+          if (next !== undefined) app.actions.selectInboxThread(next.id, at);
+          return true;
+        },
+      }),
       hasSort: () => app !== undefined && app.getState().inboxPage.sort !== null,
       nextSort() {
         if (app === undefined) return false;
@@ -287,25 +273,17 @@ export function InboxPage() {
   const count = inboxCount(rows.length, all.length);
   return (
     <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0}>
-      <box flexDirection="row" height={1} flexShrink={0} columnGap={1}>
-        <Line width={lineWidth(FILTER_LABEL)} fg={colours.mutedText}>
-          {FILTER_LABEL}
-        </Line>
-        <box ref={filterBox} flexDirection="column" flexGrow={1} flexBasis={0}>
-          <TextField
-            value={query}
-            onChange={(text) => app.actions.queryInbox(text)}
-            placeholder="/ page, comment, quote, author"
-            focused={isTop && part === "filter"}
-            onFocusRequest={() => setPart("filter")}
-            onSubmit={() => setPart("table")}
-            active={active}
-          />
-        </box>
-        <Line width={lineWidth(count)} fg={colours.mutedText}>
-          {count}
-        </Line>
-      </box>
+      <FilterBar
+        fieldBox={filterBox}
+        value={query}
+        onChange={(text) => app.actions.queryInbox(text)}
+        placeholder="/ page, comment, quote, author"
+        count={count}
+        focused={isTop && part === "filter"}
+        onFocusRequest={() => setPart("filter")}
+        onSubmit={() => setPart("table")}
+        active={active}
+      />
       <box ref={tableBox} flexDirection="column" flexGrow={1} flexBasis={0} onSizeChange={onSize}>
         <Table
           title="Inbox"

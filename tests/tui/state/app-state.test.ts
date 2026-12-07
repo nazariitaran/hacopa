@@ -51,10 +51,10 @@ describe("the app state", () => {
       settingsFile: join(home, "settings.json"),
       ticketsPage: { view: "board", selected: null },
       ticketTable: { sort: null, filter: "" },
-      docsPage: { selected: null, closed: new Set() },
+      docsPage: { query: "", selected: null, closed: new Set() },
       inboxPage: { filter: "open", query: "", sort: null, selected: null, index: 0 },
-      milestonesPage: { selected: null, index: 0, ticket: null, ticketIndex: 0 },
-      plansPage: { selected: null, index: 0 },
+      milestonesPage: { query: "", selected: null, index: 0, ticket: null, ticketIndex: 0 },
+      plansPage: { query: "", selected: null, index: 0 },
       refreshChanges: EMPTY_REFRESH_CHANGES,
     });
   });

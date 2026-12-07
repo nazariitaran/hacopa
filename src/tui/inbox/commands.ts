@@ -1,13 +1,12 @@
 import type { ThreadStatusFilter } from "../../core/comment.ts";
 import {
-  type CommandContext,
-  type CommandSpec,
-  FOOTER_MOVE,
-  type LayerId,
-} from "../commands/registry.ts";
+  type FilterControl,
+  filterCommandNames,
+  filterCommands,
+} from "../commands/filter-commands.ts";
+import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { stepFilter } from "../state/inbox.ts";
-import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
 
 export const INBOX_LAYER = "page:inbox" satisfies LayerId;
@@ -17,19 +16,11 @@ export const INBOX_TABLE_LAYER = "field:inbox-table" satisfies LayerId;
 export const INBOX_FILTER_LAYER = "field:inbox-filter" satisfies LayerId;
 
 /** What the Inbox's commands do; false when there was nothing to do. */
-export interface InboxControl {
+export interface InboxControl extends FilterControl {
   /** The thread under the cursor as the state holds it now, or none. */
   cursorThread():
     | { readonly id: number; readonly pageId: number; readonly index: number }
     | undefined;
-  focusFilter(): boolean;
-  leaveFilter(): boolean;
-  clearFilter(): boolean;
-  hasFilter(): boolean;
-  /** Whether the filters leave any row to move over. */
-  hasRows(): boolean;
-  /** Moves the table's cursor while the filter field has focus. */
-  move(step: Step): boolean;
   nextSort(): boolean;
   reverseSort(): boolean;
   hasSort(): boolean;
@@ -67,22 +58,12 @@ function has(check: (control: InboxControl) => boolean) {
 }
 
 export const INBOX_COMMANDS: readonly CommandSpec[] = [
-  {
-    id: "inbox.filter",
-    title: "Filter threads",
-    layer: INBOX_TABLE_LAYER,
-    keys: ["/"],
-    footer: { title: "Filter" },
-    run: on((inbox) => inbox.focusFilter()),
-  },
-  {
-    id: "inbox.clear-filter",
-    title: "Clear filter",
-    layer: INBOX_TABLE_LAYER,
-    keys: ["escape"],
-    available: has((inbox) => inbox.hasFilter()),
-    run: on((inbox) => inbox.clearFilter()),
-  },
+  ...filterCommands({
+    names: filterCommandNames("inbox", ["thread", "threads"]),
+    listLayer: INBOX_TABLE_LAYER,
+    filterLayer: INBOX_FILTER_LAYER,
+    controls: INBOXES,
+  }),
   {
     id: "inbox.next-sort",
     title: "Sort by next column",
@@ -99,31 +80,6 @@ export const INBOX_COMMANDS: readonly CommandSpec[] = [
     footer: { title: "Reverse" },
     available: has((inbox) => inbox.hasSort()),
     run: on((inbox) => inbox.reverseSort()),
-  },
-  {
-    id: "inbox.leave-filter",
-    title: "Leave filter",
-    layer: INBOX_FILTER_LAYER,
-    keys: ["escape"],
-    run: on((inbox) => inbox.leaveFilter()),
-  },
-  {
-    id: "inbox.filter-up",
-    title: "Previous thread",
-    layer: INBOX_FILTER_LAYER,
-    keys: ["up"],
-    footer: FOOTER_MOVE,
-    available: has((inbox) => inbox.hasRows()),
-    run: on((inbox) => inbox.move(-1)),
-  },
-  {
-    id: "inbox.filter-down",
-    title: "Next thread",
-    layer: INBOX_FILTER_LAYER,
-    keys: ["down"],
-    footer: FOOTER_MOVE,
-    available: has((inbox) => inbox.hasRows()),
-    run: on((inbox) => inbox.move(1)),
   },
   {
     id: "inbox.next-filter",

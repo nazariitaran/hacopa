@@ -3,20 +3,28 @@ import type { MilestoneRecord } from "../../core/milestone.ts";
 import { foldName } from "../../core/names.ts";
 import type { LaneChoice } from "../../core/plan/lanes.ts";
 import type { NewPlan, PlanChange, PlanFilter, PlanRecord } from "../../core/plan/record.ts";
+import { keptFilter } from "./filter.ts";
 import { idsText } from "./ticket-form.ts";
 
 // Pure selectors and the plan form's rules, for the Plans page.
 
 /**
- * The plan under the Plans page's cursor, and the row it was on when it was selected, where the
- * cursor stays once it is gone. They last while the project stays open.
+ * The Plans page's filter, the plan under its cursor, and the row it was on when it was selected,
+ * where the cursor stays once it is gone or the filter hides it. They last while the project stays
+ * open.
  */
 export interface PlansPageState {
+  /** The words every row must hold; empty keeps every row. */
+  readonly query: string;
   readonly selected: number | null;
   readonly index: number;
 }
 
-export const PLANS_PAGE_START: PlansPageState = { selected: null, index: 0 };
+export const PLANS_PAGE_START: PlansPageState = { query: "", selected: null, index: 0 };
+
+/** The plans whose name holds every word of the query, ignoring case, in order. */
+export const filterPlans: (plans: readonly PlanRecord[], query: string) => readonly PlanRecord[] =
+  keptFilter((plan) => [plan.name]);
 
 /** The plan form's values, its milestones and tickets kept by id. */
 export interface PlanFields {

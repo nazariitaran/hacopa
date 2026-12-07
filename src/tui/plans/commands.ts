@@ -1,8 +1,15 @@
 import type { PlanRecord } from "../../core/plan/record.ts";
+import {
+  type FilterControl,
+  filterCommandNames,
+  filterCommands,
+} from "../commands/filter-commands.ts";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import { confirm } from "../shell/dialogs.tsx";
 import type { AppState, AppStore } from "../state/app-state.ts";
 import { cursorRow } from "../state/milestones-page.ts";
+import { filterPlans } from "../state/plans-page.ts";
+import { type Controls, createControls } from "../widgets/controls.ts";
 import { cut, oneLine } from "../widgets/cut.ts";
 import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
 
@@ -13,11 +20,25 @@ export const PLAN_FORM_LAYER = "page:plan-form" satisfies LayerId;
 /** The cells of a dialog's body line: the dialog less its border and padding. */
 const BODY_WIDTH = DIALOG_WIDTH - 4;
 
+/** Active while focus is in the Plans page's table, below the table's own row keys. */
+export const PLANS_TABLE_LAYER = "field:plans-table" satisfies LayerId;
+/** Active while focus is in the Plans page's filter field, over the field's own keys. */
+export const PLANS_FILTER_LAYER = "field:plans-filter" satisfies LayerId;
+
+export const PLANS_FILTERS: Controls<FilterControl> = createControls();
+
+const NONE: readonly PlanRecord[] = [];
+
+/** The plans the Plans page shows: those its filter keeps, by name. */
+export function pageRows(state: AppState): readonly PlanRecord[] {
+  return filterPlans(state.project?.plans ?? NONE, state.plansPage.query);
+}
+
 /** The plan under the Plans page's cursor and its row, as `state` holds them. */
 export function pageCursor(
   state: AppState,
 ): { readonly plan: PlanRecord; readonly index: number } | undefined {
-  const plans = state.project?.plans ?? [];
+  const plans = pageRows(state);
   const index = cursorRow(plans, state.plansPage.selected, state.plansPage.index);
   const plan = plans[index];
   return plan === undefined ? undefined : { plan, index };
@@ -63,6 +84,12 @@ function onCursor(
 }
 
 export const PLAN_COMMANDS: readonly CommandSpec[] = [
+  ...filterCommands({
+    names: filterCommandNames("plans", ["plan", "plans"]),
+    listLayer: PLANS_TABLE_LAYER,
+    filterLayer: PLANS_FILTER_LAYER,
+    controls: PLANS_FILTERS,
+  }),
   {
     id: "plans.open",
     title: "Open plan",
