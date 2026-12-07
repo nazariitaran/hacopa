@@ -81,7 +81,12 @@ export default defineConfig({
       description:
         "A terminal project tracker for one developer and the coding agents next to them.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/nazariitaran/hacopa" }],
-      customCss: ["./src/theme/hacopa.css"],
+      customCss: [
+        "@fontsource-variable/fira-code/wght.css",
+        "./src/theme/hacopa.css",
+        "./src/styles/site.css",
+      ],
+      components: { Hero: "./src/components/Hero.astro" },
       expressiveCode: {
         themes: [codeTheme("code-dark"), codeTheme("code-light")],
         shiki: { langs: [JSON.parse(read("./src/grammar/hacopa.tmLanguage.json"))] },

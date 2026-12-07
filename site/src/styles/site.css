@@ -1,0 +1,283 @@
+/* The site's look on top of src/theme/hacopa.css: the TUI's monospace voice, its selection and its
+   reader's headings, code and tables. Colours come only from the generated variables, so a theme
+   change reaches the site at the next build. Unlayered, so it wins over Starlight's layers. */
+
+:root {
+  --sl-font-mono: "Fira Code Variable";
+  --hacopa-mono: var(--__sl-font-mono);
+
+  /* One plane, like a terminal window: chrome and page share the background, split by hairlines. */
+  --sl-color-bg-nav: var(--sl-color-black);
+  --sl-color-bg-sidebar: var(--sl-color-black);
+  --sl-color-hairline-light: var(--sl-color-gray-6);
+  --sl-color-hairline: var(--sl-color-gray-6);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+
+  --sl-text-h1: clamp(2rem, 1.5rem + 1.6vw, 2.5rem);
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+
+  accent-color: var(--sl-color-accent);
+  caret-color: var(--hacopa-caret);
+  scrollbar-color: var(--sl-color-gray-5) transparent;
+}
+
+::selection {
+  background-color: var(--hacopa-selection);
+  color: var(--sl-color-white);
+}
+
+:focus-visible {
+  outline: 2px solid var(--hacopa-focus);
+  outline-offset: 2px;
+}
+
+/* Fira Code's ligatures would turn `!=`, `->` or `||` in a command into a symbol nobody types. */
+:is(
+  code,
+  pre,
+  kbd,
+  samp,
+  .expressive-code,
+  .hacopa-mono,
+  h1,
+  h2,
+  h3,
+  h4,
+  .site-title,
+  .sidebar-content .large,
+  th
+) {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "calt" 0,
+    "liga" 0;
+}
+
+/* Header */
+
+.site-title {
+  font-family: var(--hacopa-mono);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--sl-color-white);
+}
+
+.site-title span::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.95em;
+  margin-inline-start: 0.1em;
+  vertical-align: -0.12em;
+  background-color: var(--hacopa-caret);
+}
+
+site-search button[data-open-modal] {
+  border-radius: 0.25rem;
+}
+
+/* Sidebar: the active page looks like the TUI's selected row. */
+
+.sidebar-content .large {
+  font-family: var(--hacopa-mono);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sidebar-content a {
+  border-radius: 0.125rem;
+}
+
+.sidebar-content a:hover {
+  color: var(--sl-color-white);
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background-color: var(--hacopa-selection);
+  color: var(--sl-color-white);
+}
+
+.sidebar-content a[aria-current="page"]::before {
+  content: ">";
+  margin-inline-end: 0.5ch;
+  font-family: var(--hacopa-mono);
+  color: var(--sl-color-text-accent);
+}
+
+starlight-toc h2,
+mobile-starlight-toc .toggle {
+  font-family: var(--hacopa-mono);
+  letter-spacing: -0.01em;
+}
+
+/* Headings, in the reader's voice */
+
+h1#_top,
+.sl-markdown-content :is(h2, h3, h4) {
+  font-family: var(--hacopa-mono);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.sl-markdown-content :is(h2, h3, h4) {
+  color: var(--sl-color-text-accent);
+}
+
+.sl-markdown-content :is(h2, h3, h4) code {
+  color: inherit;
+}
+
+/* Inline code, links, tables */
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  padding: 0.125em 0.375em;
+  border-radius: 0.1875rem;
+  color: var(--sl-color-white);
+}
+
+.sl-markdown-content a:not(:where(.not-content *, .sl-link-button)) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:not(:where(.not-content *, .sl-link-button)):hover {
+  text-decoration-thickness: 2px;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  border-bottom: 1px solid var(--sl-color-gray-6);
+  padding: 0.5rem 0.875rem;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)):first-child {
+  padding-inline-start: 0;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) + :is(th, td) {
+  border-inline-start: 1px solid var(--sl-color-gray-5);
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+  font-family: var(--hacopa-mono);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  color: var(--sl-color-white);
+  border-bottom-color: var(--sl-color-gray-5);
+}
+
+/* Asides: a tinted box in the callout's colour, like the reader's callouts. */
+
+.starlight-aside {
+  --sl-color-asides-text-accent: var(--sl-color-asides-border);
+  border: 1px solid color-mix(in srgb, var(--sl-color-asides-border) 55%, transparent);
+  border-radius: 0.25rem;
+  background-color: color-mix(in srgb, var(--sl-color-asides-border) 9%, var(--sl-color-black));
+}
+
+.starlight-aside__title {
+  font-family: var(--hacopa-mono);
+  font-size: var(--sl-text-base);
+  letter-spacing: -0.01em;
+}
+
+/* Buttons and page links */
+
+.sl-link-button {
+  border-radius: 0.25rem;
+  font-family: var(--hacopa-mono);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-link-button.primary:hover {
+  background-color: color-mix(in srgb, var(--sl-color-text-accent) 82%, var(--sl-color-white));
+  border-color: color-mix(in srgb, var(--sl-color-text-accent) 82%, var(--sl-color-white));
+}
+
+.sl-link-button.minimal {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: var(--sl-color-gray-5);
+}
+
+.sl-link-button.minimal:hover {
+  text-decoration-color: var(--sl-color-text-accent);
+}
+
+.pagination-links a {
+  border-radius: 0.25rem;
+  box-shadow: none;
+}
+
+.pagination-links a:hover {
+  border-color: var(--sl-color-text-accent);
+}
+
+.pagination-links .link-title {
+  font-family: var(--hacopa-mono);
+  font-size: var(--sl-text-lg);
+  letter-spacing: -0.02em;
+}
+
+/* The home page below the hero: a lede, a readable measure, and the reasons as a ruled table. */
+
+[data-has-hero] .sl-markdown-content > p {
+  max-width: 68ch;
+}
+
+[data-has-hero] .sl-markdown-content > p:first-child {
+  max-width: 56ch;
+  font-size: var(--sl-text-xl);
+  line-height: 1.5;
+  color: var(--sl-color-white);
+}
+
+[data-has-hero] .sl-markdown-content > ul {
+  list-style: none;
+  padding: 0;
+  border-top: 1px solid var(--sl-color-gray-5);
+}
+
+[data-has-hero] .sl-markdown-content > ul > li {
+  display: flow-root;
+  margin: 0;
+  padding: 1.125rem 0 1.125rem 17rem;
+  border-bottom: 1px solid var(--sl-color-gray-6);
+}
+
+[data-has-hero] .sl-markdown-content > ul > li > strong:first-child {
+  float: inline-start;
+  width: 15rem;
+  margin-inline-start: -17rem;
+  font-family: var(--hacopa-mono);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--sl-color-text-accent);
+}
+
+@media (max-width: 50rem) {
+  [data-has-hero] .sl-markdown-content > ul > li {
+    padding-inline-start: 0;
+  }
+
+  [data-has-hero] .sl-markdown-content > ul > li > strong:first-child {
+    float: none;
+    display: block;
+    width: auto;
+    margin-inline-start: 0;
+    margin-bottom: 0.25rem;
+  }
+}

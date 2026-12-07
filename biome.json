@@ -39,6 +39,14 @@
   },
   "overrides": [
     {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" }
+        }
+      }
+    },
+    {
       "includes": ["src/**"],
       "plugins": ["./biome/src-globals.grit"],
       "linter": {

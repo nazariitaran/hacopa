@@ -25,7 +25,8 @@ const pick = (name: string, kind: string) => {
 const dark = pick(darkName, "dark");
 const light = pick(lightName, "light");
 
-// Starlight's scale runs from --sl-color-white (strongest text) to --sl-color-black (page background).
+// Starlight's scale runs from --sl-color-white (strongest text) to --sl-color-black (page background);
+// the --hacopa-* variables are the TUI colours src/styles/site.css uses beyond that scale.
 const starlightVars = (c: Colours) =>
   [
     ["--sl-color-white", c.text],
@@ -46,6 +47,13 @@ const starlightVars = (c: Colours) =>
     ["--sl-color-green", c.success],
     ["--sl-color-blue", c.statusUnstarted],
     ["--sl-color-purple", c.focus],
+    ["--hacopa-caret", c.caret],
+    ["--hacopa-focus", c.focus],
+    ["--hacopa-selection", c.selection],
+    ["--hacopa-status-backlog", c.statusBacklog],
+    ["--hacopa-status-unstarted", c.statusUnstarted],
+    ["--hacopa-status-started", c.statusStarted],
+    ["--hacopa-status-complete", c.statusComplete],
   ]
     .map(([k, v]) => `  ${k}: ${v};`)
     .join("\n");

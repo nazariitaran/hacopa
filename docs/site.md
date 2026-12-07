@@ -19,7 +19,7 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 ## What the build generates
 
 - `bun run generate` writes two things from the checkout above `site/`, both gitignored; never edit them by hand.
-- `scripts/gen-theme.ts` writes `src/theme/`: Starlight's colour variables and two code themes from hacopa's `dark` and `light` themes in `src/core/themes/`. A theme change shows on the site at the next build.
+- `scripts/gen-theme.ts` writes `src/theme/`: Starlight's colour variables, the `--hacopa-*` variables for the TUI colours outside Starlight's scale, and two code themes, from hacopa's `dark` and `light` themes in `src/core/themes/`. A theme change shows on the site at the next build.
 - `scripts/gen-cli-ref.ts` writes `src/content/docs/cli/` from `hacopa help --json`, `hacopa syntax`, `ERROR_CODES` and `exitCodeOf` in `src/core/errors.ts`, and the error table of `skill/hacopa/SKILL.md`, which is the only place the codes' meanings live. It fails the build when the skill's table and `src/core/errors.ts` disagree on a code or an exit code. It runs hacopa with `HACOPA_HOME` set to a temporary folder.
 - Command help reaches the site only through `help --json`: a summary in `src/cli/commands.ts` is what the reference shows.
 
@@ -34,6 +34,12 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 - `src/content/docs/404.md` is the site's 404 page, rendered by the docs route; Starlight's own 404 route is off (`disable404Route`), or both would build `/404`.
 - The build warns that the `i18n` collection does not exist or is empty. Starlight queries it on every build and its attempt to hide the warning misses Astro 7's logger; it changes nothing in the output.
 - After a change to the Expressive Code settings, `dev` can keep stale code-block CSS in `node_modules/.astro`; delete that folder.
+
+## The look
+
+- `src/styles/site.css` styles the site over the generated colours and uses only their variables, never a colour literal, so both themes and any theme change follow. A TUI colour the site needs goes into `scripts/gen-theme.ts` as a `--hacopa-*` variable.
+- `src/components/Hero.astro` replaces Starlight's hero on every splash page (the home page and `404.md`). It draws `hero.image.file` full width under the title; an image in the page body would sit below the hero instead.
+- Fira Code is self-hosted from `@fontsource-variable/fira-code` and its ligatures are off wherever it is used, so a command shows the characters typed (`!=`, `->`, `||`).
 
 ## Checks
 

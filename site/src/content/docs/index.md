@@ -4,6 +4,9 @@ description: "A terminal project tracker for one developer and the coding agents
 template: splash
 hero:
   tagline: "Human<>Agent Control Panel. A place for you and your agents to organise your work."
+  image:
+    file: ../../../../assets/readme/hero.png
+    alt: "An agent works through the CLI in the bottom pane; the TUI above shows its changes"
   actions:
     - text: Install
       link: getting-started/install/
@@ -12,8 +15,6 @@ hero:
       link: agents/working-with-agents/
       variant: minimal
 ---
-
-![An agent works through the CLI in the bottom pane; the TUI above shows its changes](../../../../assets/readme/hero.png)
 
 hacopa is a terminal app built for one developer and the coding agents working next to them. Agents drive it through a CLI; you read, plan and steer in a TUI.
 
