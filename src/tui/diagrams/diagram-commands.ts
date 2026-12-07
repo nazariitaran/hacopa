@@ -3,6 +3,7 @@ import {
   type CommandContext,
   type CommandSpec,
   FOOTER_MOVE,
+  type FooterSpec,
   type LayerId,
 } from "../commands/registry.ts";
 import type { AppStore, Screen } from "../state/app-state.ts";
@@ -10,18 +11,22 @@ import {
   canCollapseAll,
   canExpandAll,
   canToggle,
+  canZoom,
   clearedFocus,
   collapsedAll,
   type DiagramViewState,
   type DrawnDiagram,
   drawnDiagram,
   expandedAll,
+  fitted,
   movedFocus,
   panned,
   panStep,
   shownFocus,
   toggledNode,
   viewScene,
+  zoomed,
+  zoomLevels,
 } from "../state/diagram-view.ts";
 
 export const DIAGRAM_LAYER = "page:diagram" satisfies LayerId;
@@ -35,7 +40,7 @@ export interface ShownDiagram {
   readonly index: number;
   readonly body: string | null;
   readonly drawn: DrawnDiagram;
-  /** What the view draws: a mind map with its collapsed nodes. */
+  /** What the view draws: the diagram at its level, or a mind map with its collapsed nodes. */
   readonly scene: Scene;
   readonly view: DiagramViewState;
 }
@@ -80,6 +85,8 @@ function viewChange(
     },
   };
 }
+
+const ZOOM_FOOTER: FooterSpec = { place: "view", group: "zoom", title: "Zoom", order: 2 };
 
 const MOVES: readonly { direction: Direction; title: string }[] = [
   { direction: "left", title: "left" },
@@ -146,6 +153,39 @@ export const DIAGRAM_COMMANDS: readonly CommandSpec[] = [
     ...viewChange(
       (_, view, drawn) => expandedAll(drawn, view),
       (shown) => canExpandAll(shown.drawn, shown.view),
+    ),
+  },
+  {
+    id: "diagram.zoom-in",
+    title: "More detail",
+    layer: DIAGRAM_LAYER,
+    keys: ["+", "="],
+    footer: ZOOM_FOOTER,
+    ...viewChange(
+      (_, view, drawn) => zoomed(drawn, view, 1),
+      (shown) => canZoom(shown.drawn, shown.view, 1),
+    ),
+  },
+  {
+    id: "diagram.zoom-out",
+    title: "Less detail",
+    layer: DIAGRAM_LAYER,
+    keys: ["-"],
+    footer: ZOOM_FOOTER,
+    ...viewChange(
+      (_, view, drawn) => zoomed(drawn, view, -1),
+      (shown) => canZoom(shown.drawn, shown.view, -1),
+    ),
+  },
+  {
+    id: "diagram.zoom-fit",
+    title: "Detail that fits",
+    layer: DIAGRAM_LAYER,
+    keys: ["0"],
+    footer: ZOOM_FOOTER,
+    ...viewChange(
+      (_, view, drawn) => fitted(drawn, view),
+      (shown) => zoomLevels(shown.drawn).length > 1,
     ),
   },
   {

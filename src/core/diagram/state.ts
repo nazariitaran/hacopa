@@ -1,6 +1,14 @@
-import { edgeLabel, LABEL_WIDTH, labelLines, type ParsedGraph } from "./flowchart.ts";
+import {
+  edgeLabel,
+  LABEL_LINES,
+  LABEL_WIDTH,
+  labelLines,
+  labelText,
+  type ParsedGraph,
+} from "./flowchart.ts";
 import type { GraphEdge, GraphGroup, GraphNode } from "./graph-scene.ts";
 import {
+  type Detail,
   DIAGRAM_LIMITS,
   Findings,
   isDirection,
@@ -27,7 +35,8 @@ const SKIPPED = /^(classDef|class|style)(\s|$)/;
 const DESCRIPTION_LINES = 4;
 const GROUP_LABEL_WIDTH = 40;
 
-export function parseState(source: SourceLines): ParsedGraph {
+export function parseState(source: SourceLines, detail: Detail = "full"): ParsedGraph {
+  const short = detail === "short";
   const findings = new Findings();
   const nodes = new Map<string, GraphNode>();
   const groups: GraphGroup[] = [];
@@ -144,7 +153,8 @@ export function parseState(source: SourceLines): ParsedGraph {
           id,
           shape: "round",
           tone: "node",
-          lines: labelLines(label),
+          lines: labelLines(label, LABEL_WIDTH, short ? 1 : LABEL_LINES),
+          ...(short ? { name: labelText(label) } : {}),
           group: nodes.get(id)?.group ?? scope(),
         });
       continue;
@@ -171,7 +181,7 @@ export function parseState(source: SourceLines): ParsedGraph {
       const id = state(described[1] ?? "", "from", index);
       const node = nodes.get(id);
       const text = unquote(described[2] ?? "");
-      if (node !== undefined && text !== "") {
+      if (node !== undefined && text !== "" && !short) {
         const extra = wrap(text, LABEL_WIDTH).map((t) => ({ text: t, style: "meta" as const }));
         const lines = [...node.lines, ...extra].slice(0, 1 + DESCRIPTION_LINES);
         nodes.set(id, { ...node, lines });
@@ -219,6 +229,7 @@ export function parseState(source: SourceLines): ParsedGraph {
       gapX: 6,
       gapY: 3,
       labelsNearSource: false,
+      edgeLabels: !short,
     },
     findings,
   };

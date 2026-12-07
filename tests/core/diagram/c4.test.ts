@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { diagramOf } from "../../../src/core/diagram/diagram.ts";
 import type { Scene } from "../../../src/core/diagram/scene.ts";
+import type { Detail } from "../../../src/core/diagram/source.ts";
 
 const SOURCE = `C4Container
   title Shop
@@ -26,7 +27,7 @@ const SOURCE = `C4Container
   UpdateRelStyle(u, api, $textColor="blue")
   UpdateLayoutConfig($c4ShapeInRow="3")`;
 
-function scene(source: string, detail: "full" | "compact" = "full"): Scene {
+function scene(source: string, detail: Detail = "full"): Scene {
   const diagram = diagramOf(source, detail);
   expect(diagram.problems).toEqual([]);
   if (diagram.scene === null) throw new Error("no scene");
@@ -101,6 +102,16 @@ describe("C4", () => {
   test("compact leaves out descriptions", () => {
     const api = scene(SOURCE, "compact").boxes.find((b) => b.id === "api");
     expect(api?.lines).toEqual([{ text: "API" }, { text: "[Container: Bun]", style: "meta" }]);
+  });
+
+  test("names draws each element by its name alone and no relationship label, closer together", () => {
+    const names = scene(SOURCE, "names");
+    const compact = scene(SOURCE, "compact");
+    expect(names.boxes.find((b) => b.id === "api")?.lines).toEqual([{ text: "API" }]);
+    expect(names.edges.map((edge) => edge.label)).toEqual(names.edges.map(() => undefined));
+    expect(names.edges.find((edge) => edge.from === "u")?.detail).toBe("User → API: Uses [HTTPS]");
+    expect(names.width).toBeLessThan(compact.width);
+    expect(names.height).toBeLessThan(compact.height);
   });
 
   test("unknown elements, relationships to no element and stray lines are problems on their lines", () => {

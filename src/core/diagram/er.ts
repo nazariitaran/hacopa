@@ -20,6 +20,9 @@ import { fit, oneLine, textWidth } from "./text.ts";
  */
 
 const TITLE_WIDTH = 40;
+const GAPS = { gapX: 8, gapY: 5 } as const;
+/** With no attributes or labels to make room for, boxes can sit closer. */
+const NAMES_GAPS = { gapX: 4, gapY: 3 } as const;
 const TYPE_WIDTH = 24;
 const NAME_WIDTH = 32;
 const COMMENT_WIDTH = 32;
@@ -356,6 +359,7 @@ export function parseEr(source: SourceLines, detail: Detail): ParsedGraph {
   const nameOf = (id: string) => oneLine(aliases.get(id) ?? id);
   const nodes: GraphNode[] = order.map((id) => {
     const rows = attributes.get(id) ?? [];
+    const shown = rowsShown(rows, detail);
     const name = fit(nameOf(id), TITLE_WIDTH);
     const count = `${rows.length} ${rows.length === 1 ? "attribute" : "attributes"}`;
     return {
@@ -364,7 +368,7 @@ export function parseEr(source: SourceLines, detail: Detail): ParsedGraph {
       tone: "node",
       lines: [{ text: name }],
       detail: `${nameOf(id)}: ${count}`,
-      ...(rows.length === 0 ? {} : { table: tableOf(rows, detail) }),
+      ...(shown.length === 0 ? {} : { table: tableOf(shown, detail) }),
     };
   });
 
@@ -387,13 +391,26 @@ export function parseEr(source: SourceLines, detail: Detail): ParsedGraph {
     });
   }
   return {
-    spec: { nodes, groups: [], edges, gapX: 8, gapY: 5, labelsNearSource: false },
+    spec: {
+      nodes,
+      groups: [],
+      edges,
+      ...(detail === "names" ? NAMES_GAPS : GAPS),
+      labelsNearSource: false,
+      edgeLabels: detail !== "names",
+    },
     findings,
   };
 }
 
+/** The attributes an entity shows at that detail: those with keys at `keys`, none at `names`. */
+function rowsShown(rows: readonly Attribute[], detail: Detail): readonly Attribute[] {
+  if (detail === "names") return [];
+  return detail === "keys" ? rows.filter((row) => row.keys !== "") : rows;
+}
+
 /**
- * Attributes in columns: type, name, keys and comment. Compact detail leaves out the types and
+ * Attributes in columns: type, name, keys and comment. Any detail but full leaves out the types and
  * comments, keeping what identifies a row and how it joins others.
  */
 function tableOf(attributes: readonly Attribute[], detail: Detail): SceneTable {

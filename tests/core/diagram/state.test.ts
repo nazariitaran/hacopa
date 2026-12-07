@@ -111,3 +111,30 @@ stateDiagram-v2
     expect(d.title).toBe("Broken");
   });
 });
+
+describe("the short level", () => {
+  const SOURCE = `stateDiagram
+    state "Waiting for the customer to pay the invoice" as W
+    W : the customer has 15 minutes
+    [*] --> W
+    W --> Paid : payment arrives`;
+
+  test("draws a state's name on one line, no description and no transition label", () => {
+    const s = diagramOf(SOURCE, "short").scene;
+    expect(s?.boxes.find((box) => box.id === "W")?.lines).toEqual([
+      { text: "Waiting for the custome…" },
+    ]);
+    expect(s?.edges.map((e) => e.label)).toEqual([undefined, undefined]);
+    expect(s?.edges[1]?.detail).toBe(
+      "Waiting for the customer to pay the invoice → Paid: payment arrives",
+    );
+  });
+
+  test("a <br> in a state's label is a space in details", () => {
+    const s = diagramOf(
+      'stateDiagram\n  state "Waiting<br>for payment" as W\n  W --> Paid',
+      "short",
+    );
+    expect(s.scene?.edges[0]?.detail).toBe("Waiting for payment → Paid");
+  });
+});

@@ -42,9 +42,9 @@ type Parsed =
 export function parse(source: SourceLines, kind: DiagramKind, detail: Detail): Parsed {
   switch (kind) {
     case "flowchart":
-      return { kind: "graph", graph: parseFlowchart(source) };
+      return { kind: "graph", graph: parseFlowchart(source, detail) };
     case "state":
-      return { kind: "graph", graph: parseState(source) };
+      return { kind: "graph", graph: parseState(source, detail) };
     case "c4":
       return { kind: "graph", graph: parseC4(source, detail) };
     case "sequence":

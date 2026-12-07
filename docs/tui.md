@@ -510,6 +510,16 @@ the keys; this file holds the mechanics behind them.
   `shownDiagram()`, whose scene is `viewScene()`: the diagram's own when nothing is collapsed, else
   the map laid out again, kept per collapsed set. A painter or command that reads `drawn.scene`
   draws the map with every node open.
+- The zoom level is `diagramView.level`: a level of `ZOOM_LEVELS` for the diagram's kind, or null
+  for the most detailed one whose scene fits the canvas, else the one least past it. Fitting needs
+  the size, so the painter takes its scene from `viewScene(drawn, view, size)` at the size it
+  paints, never from `shownDiagram()`, whose scene is at the size last drawn. Each level's diagram
+  is laid out once and kept with the full one (`levelDiagram()`), and `drawnDiagram()` gives one
+  object per kept fence, which the painter's memo depends on. A level kept from before an edit
+  changed the fence's kind counts as null. A zoom keeps the focus (or, with nothing focused, the
+  box nearest the middle of the canvas) at the same place on screen, then clamps the pan, as a
+  collapse does. Every level holds the same box and edge ids ("Zoom levels" in
+  `docs/diagrams.md`).
 - A collapse or expand (`toggledNode()`, `collapsedAll()`, `expandedAll()`) moves the focus to the
   nearest node still shown and pans by as much as that node (or, with nothing focused, the root)
   moved, so it stays where it was on screen; the pan is then clamped and the focus brought into

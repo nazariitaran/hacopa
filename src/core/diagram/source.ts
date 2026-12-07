@@ -15,10 +15,30 @@ export const DIAGRAM_KIND_NAMES: { readonly [K in DiagramKind]: string } = {
 };
 
 /**
- * `compact` leaves out C4 descriptions and technologies on relationships, and the types and
- * comments of ER attributes.
+ * How much of a diagram is drawn. `compact` leaves out C4 descriptions and technologies on
+ * relationships, and the types and comments of ER attributes. `keys` keeps an ER entity's keyed
+ * attributes only, by name and keys. `names` draws C4 elements and ER entities by name alone, with
+ * no relationship labels. `short` cuts flowchart and state labels to one line, with no edge labels.
  */
-export type Detail = "full" | "compact";
+export type Detail = "full" | "compact" | "keys" | "names" | "short";
+
+/** The full-screen view's zoom levels of each kind, outermost last. */
+export const ZOOM_LEVELS: { readonly [K in DiagramKind]: readonly Detail[] } = {
+  flowchart: ["full", "short"],
+  state: ["full", "short"],
+  c4: ["full", "compact", "names"],
+  sequence: ["full"],
+  er: ["full", "keys", "names"],
+  mindmap: ["full"],
+};
+
+export const DETAIL_NAMES: { readonly [K in Detail]: string } = {
+  full: "full",
+  compact: "compact",
+  keys: "keys only",
+  names: "names only",
+  short: "short labels",
+};
 
 /** `syntax`: a line the parser does not understand; `too-large`: the input passes a limit. */
 export type DiagramRule = "syntax" | "too-large";

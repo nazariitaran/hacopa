@@ -47,6 +47,12 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 - The full-screen view lays a mind map out again for each set of collapsed nodes, from `Diagram.mindmap`; collapsing only takes boxes away, so that scene is within `cells` whenever the whole map is. Node ids are `n<k>` by source order.
 - A collapsed node's hidden-count marker is a free text with `box` set: it stays bright while its box does, and a click on it is a click for that node.
 
+## Zoom levels
+
+- `ZOOM_LEVELS` in `source.ts` lists each kind's levels, most detailed first; the reader uses `full` and `compact` only. A level only leaves text out and moves boxes closer: it keeps every box and edge of the full diagram, by id, so the full-screen view's focus carries across a zoom. Edge ids are `edge:<i>` by the parsed edge's index, so a level never drops or reorders an edge. The test "zoom levels" in `tests/core/diagram/diagram.test.ts` checks it on every sample.
+- A level that draws no edge label sets `edgeLabels: false` on the graph's spec rather than dropping the labels: the label then reserves no room and makes no edge a net of its own, and stays in the edge's detail and in its source's neighbours. A node whose lines cut its label gives the whole label as `name`, which details use.
+- A level is not sure to be smaller than the one before: fewer rows or labels can pack the layers wider.
+
 ## Scenes
 
 - The same source and detail give the same scene: nothing is random, ties keep the source's order, and there is no module-level cache. The reader caches scenes per parsed node.

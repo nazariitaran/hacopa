@@ -5,12 +5,22 @@ import { diagramOf, problemLines } from "../../../src/core/diagram/diagram.ts";
 import { parseEr } from "../../../src/core/diagram/er.ts";
 import { parseFlowchart } from "../../../src/core/diagram/flowchart.ts";
 import type { Cell, Rect, Scene } from "../../../src/core/diagram/scene.ts";
-import { DIAGRAM_KIND_NAMES, readSource } from "../../../src/core/diagram/source.ts";
+import {
+  type Detail,
+  DIAGRAM_KIND_NAMES,
+  readSource,
+  ZOOM_LEVELS,
+} from "../../../src/core/diagram/source.ts";
 import { parseState } from "../../../src/core/diagram/state.ts";
 import { textWidth } from "../../../src/core/diagram/text.ts";
 import { SAMPLE_NAMES, SAMPLES } from "../../fixtures/diagrams/samples.ts";
 
-const DETAILS = ["full", "compact"] as const;
+/** The reader's two details and the full-screen view's zoom levels. */
+const detailsOf = (name: (typeof SAMPLE_NAMES)[number]): Detail[] => [
+  ...new Set<Detail>(["full", "compact", ...ZOOM_LEVELS[name]]),
+];
+/** The levels that draw no edge label. */
+const UNLABELLED = new Set<Detail>(["short", "names"]);
 
 /** Next to a box's side, not on a corner's diagonal. */
 const touches = ([x, y]: Cell, box: Rect) => {
@@ -25,7 +35,7 @@ const touches = ([x, y]: Cell, box: Rect) => {
 const inside = ([x, y]: Cell, box: Rect) =>
   x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
 
-function sceneOf(name: (typeof SAMPLE_NAMES)[number], detail: (typeof DETAILS)[number]): Scene {
+function sceneOf(name: (typeof SAMPLE_NAMES)[number], detail: Detail): Scene {
   const scene = diagramOf(SAMPLES[name], detail).scene;
   if (scene === null) throw new Error(`${name} has no scene`);
   return scene;
@@ -41,7 +51,7 @@ describe("the samples", () => {
   };
 
   for (const name of SAMPLE_NAMES) {
-    for (const detail of DETAILS) {
+    for (const detail of detailsOf(name)) {
       test(`${name} (${detail}) parses, lays out and routes with no problem`, () => {
         const diagram = diagramOf(SAMPLES[name], detail);
         expect(diagram.kind).toBe(name);
@@ -112,9 +122,39 @@ describe("the samples", () => {
   });
 });
 
+describe("zoom levels", () => {
+  test("start at full, and hold the same boxes and edges as full, so a focus carries across", () => {
+    for (const name of SAMPLE_NAMES) {
+      const levels = ZOOM_LEVELS[name];
+      expect(levels[0]).toBe("full");
+      const ids = (scene: Scene) => [
+        ...scene.boxes.filter((box) => box.selectable).map((box) => box.id),
+        ...scene.edges.filter((edge) => edge.selectable).map((edge) => edge.id),
+      ];
+      const full = ids(sceneOf(name, "full"));
+      for (const level of levels) expect(ids(sceneOf(name, level))).toEqual(full);
+    }
+  });
+
+  test("each kind's outermost level is smaller than full, where the sample's labels are long", () => {
+    const area = (scene: Scene) => scene.width * scene.height;
+    for (const name of ["state", "c4", "er"] as const) {
+      const outermost = ZOOM_LEVELS[name].at(-1) ?? "full";
+      expect(area(sceneOf(name, outermost))).toBeLessThan(area(sceneOf(name, "full")));
+    }
+  });
+
+  test("a label not drawn stays in its edge's detail", () => {
+    const flow = "flowchart TD\n  a[Alpha] -->|yes| b[Beta]";
+    const edge = diagramOf(flow, "short").scene?.edges[0];
+    expect(edge?.label).toBeUndefined();
+    expect(edge?.detail).toBe("Alpha → Beta: yes");
+  });
+});
+
 describe("the router's invariants on every graph sample", () => {
   for (const name of ["flowchart", "state", "c4", "er"] as const) {
-    for (const detail of DETAILS) {
+    for (const detail of detailsOf(name)) {
       test(`${name} (${detail}): every edge runs from its source's border to its target's, never through a box`, () => {
         const scene = sceneOf(name, detail);
         const byId = new Map(scene.boxes.map((box) => [box.id, box]));
@@ -143,7 +183,8 @@ describe("the router's invariants on every graph sample", () => {
       test(`${name} (${detail}): every label is placed clear of every line, box and other label`, () => {
         const scene = sceneOf(name, detail);
         const labelled = scene.edges.filter((edge) => edge.label !== undefined);
-        expect(labelled.length).toBeGreaterThan(3);
+        if (UNLABELLED.has(detail)) expect(labelled).toEqual([]);
+        else expect(labelled.length).toBeGreaterThan(3);
         const taken = new Set<string>();
         for (const edge of scene.edges) for (const [x, y] of edge.cells) taken.add(`${x},${y}`);
         const nodes = scene.boxes.filter((box) => box.shape !== "frame");
@@ -170,18 +211,19 @@ describe("the router's invariants on every graph sample", () => {
         const source = readSource(SAMPLES[name]);
         const parsed =
           name === "flowchart"
-            ? parseFlowchart(source)
+            ? parseFlowchart(source, detail)
             : name === "state"
-              ? parseState(source)
+              ? parseState(source, detail)
               : name === "er"
                 ? parseEr(source, detail)
                 : parseC4(source, detail);
+        const labels = parsed.spec?.edgeLabels !== false;
         const ownNets = new Set(
           (parsed.spec?.edges ?? []).flatMap((e, i) =>
-            e.label === undefined && e.ends === undefined ? [] : [`edge:${i}`],
+            (e.label === undefined || !labels) && e.ends === undefined ? [] : [`edge:${i}`],
           ),
         );
-        expect(ownNets.size).toBeGreaterThan(3);
+        if (labels || name === "er") expect(ownNets.size).toBeGreaterThan(3);
         const netOf = (id: string) => {
           const edge = scene.edges.find((e) => e.id === id);
           return ownNets.has(id) ? id : (edge?.from ?? id);

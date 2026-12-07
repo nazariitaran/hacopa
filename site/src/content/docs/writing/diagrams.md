@@ -135,7 +135,7 @@ mindmap
 
 ## The diagram view
 
-`enter` or a click on a diagram's caption opens it on a screen of its own, at full size. The focused box and its edges are highlighted, and the line under the caption names it and where its edges go.
+`enter` or a click on a diagram's caption opens it on a screen of its own, in the most detail that fits the screen. The focused box and its edges are highlighted, and the line under the caption names it and where its edges go.
 
 ![The flowchart in the diagram view](../../../../../assets/site/diagram-view.png)
 
@@ -143,11 +143,22 @@ mindmap
 | --- | --- |
 | arrows | move the focus to the nearest box that way, or from a focused edge to its end that way; in a sequence diagram, `up` and `down` walk the messages and `left` and `right` the participants |
 | `shift` + arrows | pan |
+| `-` | less detail |
+| `+` or `=` | more detail |
+| `0` | the most detail that fits the screen |
 | `s` | show the diagram's source |
 | `escape` | clear the focus, then go back to the page |
 | `enter` or `space` | in a mind map, collapse the focused node, or expand it |
 | `c` | in a mind map, collapse every branch, leaving the root and its branches |
 | `e` | in a mind map, expand every node |
+
+Flowcharts, state, C4 and ER diagrams have levels of detail, named at the right of the caption, so a large diagram can be seen whole. The focused box stays where it is on screen as the level changes, and a label left out is still in the line under the caption when its edge is focused.
+
+| Kind | Levels, from most detail |
+| --- | --- |
+| Flowchart, state diagram | full; short labels: each node's label on one line, no state descriptions and no edge labels |
+| C4 diagram | full; compact: no descriptions and no technologies on relationships; names only: no types and no relationship labels |
+| ER diagram | full; keys only: the attributes with keys, by name and keys; names only: no attributes and no relationship labels |
 
 A click focuses a box or an edge. In a mind map, a collapsed node shows how many nodes it hides, such as `+3`; a click on that marker, or on the focused node, expands or collapses it. The collapsed nodes last while the view is open.
 

@@ -13,7 +13,7 @@ import {
   focusedOn,
 } from "../../../src/tui/state/diagram-view.ts";
 import type { ReaderData } from "../../../src/tui/widgets/markdown/runs.ts";
-import { SAMPLES } from "../../fixtures/diagrams/samples.ts";
+import { ER_SAAS, SAMPLES } from "../../fixtures/diagrams/samples.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { docsProject, mountDocs, pageNamed } from "../docs/helpers.tsx";
 import { until } from "../frame.ts";
@@ -81,10 +81,10 @@ function shown(app: AppStore) {
 
 const focusOf = (app: AppStore) => shown(app).view.focus;
 
-/** The line under the diagram's name: what the focus says about itself. */
+/** The line under the diagram's name and level: what the focus says about itself. */
 function about(frame: string, name = "Flowchart"): string {
   const all = lines(frame);
-  const at = all.findIndex((line, row) => row > 1 && line.trim() === name);
+  const at = all.findIndex((line, row) => row > 1 && line.trimStart().startsWith(name));
   return (all[at + 1] ?? "").trim();
 }
 
@@ -387,6 +387,104 @@ describe("the pan", () => {
     const small = await diagramsProject();
     const { frame: fits } = await openDiagram(small, "Flows");
     for (const arrow of ["«", "»", "⇑", "⇓"]) expect(fits).not.toContain(arrow);
+  });
+});
+
+describe("zoom", () => {
+  const SCHEMA = [
+    "erDiagram",
+    "  CUSTOMER ||--o{ ORDER : places",
+    "  CUSTOMER {",
+    "    uuid id PK",
+    "    string email",
+    "  }",
+    "  ORDER {",
+    "    uuid id PK",
+    "  }",
+  ].join("\n");
+
+  /** The row with the diagram's name, and its level at the right. */
+  const titleRow = (frame: string, name = "ER diagram") =>
+    (lines(frame).find((line, row) => row > 1 && line.trimStart().startsWith(name)) ?? "").trim();
+
+  async function openSchema() {
+    const loaded = await docsProject({
+      pages: [{ name: "Schema", body: fence(SCHEMA) }],
+      startOnDocs: true,
+    });
+    return { loaded, ...(await openDiagram(loaded, "Schema")) };
+  }
+
+  test("opens at the level that fits, named at the right of the title row", async () => {
+    const { frame } = await openSchema();
+    expect(titleRow(frame)).toMatch(/^ER diagram +full$/);
+    expect(frame).toContain("string  email");
+  });
+
+  test("- draws less, + more, each step named, and 0 goes back to the level that fits", async () => {
+    const { loaded, press, arrow } = await openSchema();
+    await arrow("right");
+    const keys = await press("-");
+    expect(titleRow(keys)).toMatch(/keys only$/);
+    expect(keys).not.toContain("email");
+    expect(keys).toContain("id  PK");
+    expect(keys).toContain("places");
+    const names = await press("-");
+    expect(titleRow(names)).toMatch(/names only$/);
+    for (const text of ["id", "places"]) expect(names).not.toContain(text);
+    expect(names).toContain("CUSTOMER");
+    // The focus carries across, and a relationship still says its label.
+    expect(focusOf(loaded.app)).toEqual({ box: "CUSTOMER" });
+    expect(about(names, "ER diagram")).toBe("CUSTOMER: 2 attributes");
+    expect(shown(loaded.app).view.level).toBe("names");
+    // Past the outermost level, - does nothing.
+    await press("-");
+    expect(shown(loaded.app).view.level).toBe("names");
+    await press("+");
+    const full = await press("=");
+    expect(titleRow(full)).toMatch(/full$/);
+    expect(full).toContain("string  email");
+    await press("-");
+    await press("0");
+    expect(shown(loaded.app).view.level).toBeNull();
+  });
+
+  test("a diagram too large for the screen opens at a level that fits, and 0 goes back to it", async () => {
+    const loaded = await docsProject({
+      pages: [{ name: "Saas", body: fence(ER_SAAS) }],
+      startOnDocs: true,
+    });
+    const { frame, press } = await openDiagram(loaded, "Saas");
+    expect(titleRow(frame, "Multi-tenant SaaS")).toMatch(/names only$/);
+    expect(titleRow(await press("+"), "Multi-tenant SaaS")).toMatch(/keys only$/);
+    expect(titleRow(await press("0"), "Multi-tenant SaaS")).toMatch(/names only$/);
+  });
+
+  test("a focused relationship says its label at a level that draws none", async () => {
+    const { loaded, setup, press } = await openSchema();
+    await press("-");
+    await press("-");
+    const frame = await step(setup, () => {
+      const now = shown(loaded.app);
+      loaded.app.actions.setDiagramView(
+        now.screen.id,
+        focusedOn(now.scene, now.view, { edge: "edge:0" }),
+      );
+    });
+    // Only the line under the name says it: the canvas draws no label.
+    expect(frame.split("places")).toHaveLength(2);
+    expect(about(frame, "ER diagram")).toBe("CUSTOMER places ORDER: exactly one to zero or more");
+  });
+
+  test("a mind map offers no zoom, and - does nothing", async () => {
+    const loaded = await docsProject({
+      pages: [{ name: "Map", body: fence(SAMPLES.mindmap) }],
+      startOnDocs: true,
+    });
+    const { press, frame } = await openDiagram(loaded, "Map");
+    expect(titleRow(frame, "Bookshop launch")).toBe("Bookshop launch");
+    const after = await press("-");
+    expect(after).toBe(frame);
   });
 });
 

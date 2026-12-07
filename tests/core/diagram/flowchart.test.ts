@@ -216,3 +216,39 @@ flowchart TD
     expect(box(s, "c")?.lines).toEqual([{ text: "tab" }]);
   });
 });
+
+describe("the short level", () => {
+  const LONG = `flowchart TD
+  a["Receive the order from the web shop and check it"] -->|order is valid and paid| b["Reserve every item"]
+  a -->|missing something| c[Ask the customer]`;
+
+  test("cuts each node's label to one line and draws no edge label, so the diagram is shorter", () => {
+    const full = scene(LONG);
+    const short = diagramOf(LONG, "short").scene;
+    expect(box(full, "a")?.lines.map((l) => l.text)).toEqual([
+      "Receive the order from",
+      "the web shop and check",
+      "it",
+    ]);
+    expect(box(short ?? full, "a")?.lines).toEqual([{ text: "Receive the order from…" }]);
+    expect(box(short ?? full, "c")?.lines).toEqual([{ text: "Ask the customer" }]);
+    expect(short?.edges.map((e) => e.label)).toEqual([undefined, undefined]);
+    expect(short?.height ?? 0).toBeLessThan(full.height);
+  });
+
+  test("details keep the whole labels", () => {
+    const short = diagramOf(LONG, "short").scene;
+    expect(short?.edges.map((e) => e.detail)).toEqual([
+      "Receive the order from the web shop and check it → Reserve every item: order is valid and paid",
+      "Receive the order from the web shop and check it → Ask the customer: missing something",
+    ]);
+    expect(box(short ?? scene(LONG), "a")?.detail).toBe(
+      "Receive the order from the web shop and check it · to order is valid and paid: Reserve every item, missing something: Ask the customer",
+    );
+  });
+
+  test("a blank label leaves the node named by its id, and a <br> is a space", () => {
+    const short = diagramOf('flowchart TD\n  a[" "] --> b["Two<br>lines"]', "short").scene;
+    expect(short?.edges[0]?.detail).toBe("a → Two lines");
+  });
+});

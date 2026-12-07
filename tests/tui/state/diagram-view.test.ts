@@ -2,25 +2,33 @@ import { describe, expect, test } from "bun:test";
 import { focusRect, type Scene } from "../../../src/core/diagram/scene.ts";
 import {
   canExpandAll,
+  canZoom,
   clampedPan,
   clearedFocus,
   collapsedAll,
   type DiagramViewState,
+  type DrawnDiagram,
   diagramName,
   diagramViewStart,
   drawnDiagram,
+  fitted,
   focusDetail,
   focusedOn,
   focusUnder,
   highlightShown,
+  levelDiagram,
+  levelShown,
   movedFocus,
   pageFences,
   panned,
   shownFocus,
   sized,
+  viewScene,
   wheeled,
+  zoomed,
+  zoomLevels,
 } from "../../../src/tui/state/diagram-view.ts";
-import { SAMPLES } from "../../fixtures/diagrams/samples.ts";
+import { ER_SAAS, SAMPLES } from "../../fixtures/diagrams/samples.ts";
 
 const fence = (source: string) => ["```mermaid", source, "```"].join("\n");
 
@@ -378,5 +386,125 @@ describe("a mind map's collapsed nodes and focus kept from before an edit", () =
     const scene = shown.scene;
     expect({ left: folded.left, top: folded.top }).not.toEqual({ left: 9_999, top: 9_999 });
     expect(folded.left).toBeLessThanOrEqual(clampedPan(scene, { left: 9_999, top: 0 }, size).left);
+  });
+});
+
+describe("zoom levels", () => {
+  const SAAS = fence(ER_SAAS);
+  const saas = (): DrawnDiagram => {
+    const found = drawnDiagram(SAAS, 0);
+    if (found === undefined) throw new Error("no ER diagram");
+    return found;
+  };
+  /** A new view of the schema drawn at that size. */
+  const at = (width: number, height: number, level: DiagramViewState["level"] = null) => {
+    const start = { ...diagramViewStart(), level };
+    return sized(viewScene(saas(), start, { width, height }), start, { width, height });
+  };
+  /** Where a box's middle is on the canvas. */
+  const onScreen = (state: DiagramViewState, id: string) => {
+    const box = viewScene(saas(), state).boxes.find((each) => each.id === id);
+    if (box === undefined) throw new Error(`no box ${id}`);
+    return { x: box.x + box.w / 2 - state.left, y: box.y + box.h / 2 - state.top };
+  };
+
+  test("a page's fence gives one drawn diagram while it is kept, so a painter made for it lasts", () => {
+    expect(drawnDiagram(SAAS, 0)).toBe(saas());
+  });
+
+  test("each level is laid out once, and a zoom there and back draws the same scene", () => {
+    expect(levelDiagram(saas(), "keys")).toBe(levelDiagram(saas(), "keys"));
+    expect(levelDiagram(saas(), "full")).toBe(saas().diagram);
+    const start = at(220, 70);
+    const there = zoomed(saas(), start, 1);
+    expect(viewScene(saas(), zoomed(saas(), there, -1))).toBe(viewScene(saas(), start));
+  });
+
+  test("open at the most detailed level that fits; full before the first draw", () => {
+    expect(levelShown(saas(), diagramViewStart())).toBe("full");
+    expect(levelShown(saas(), at(700, 140))).toBe("full");
+    expect(levelShown(saas(), at(420, 100))).toBe("keys");
+    expect(levelShown(saas(), at(220, 70))).toBe("names");
+  });
+
+  test("step in to more detail and out to less, and stop at each end", () => {
+    const start = at(220, 70);
+    expect(canZoom(saas(), start, -1)).toBe(false);
+    expect(zoomed(saas(), start, -1)).toBe(start);
+    const keys = zoomed(saas(), start, 1);
+    expect(keys.level).toBe("keys");
+    const full = zoomed(saas(), keys, 1);
+    expect(full.level).toBe("full");
+    expect(canZoom(saas(), full, 1)).toBe(false);
+    expect(zoomed(saas(), full, -1).level).toBe("keys");
+  });
+
+  test("the focused box keeps its place on screen", () => {
+    const base = at(60, 16, "keys");
+    const focused = focusedOn(viewScene(saas(), base), base, { box: "MEMBERSHIP" });
+    const before = onScreen(focused, "MEMBERSHIP");
+    const after = zoomed(saas(), focused, -1);
+    expect(after.level).toBe("names");
+    expect(after.focus).toEqual({ box: "MEMBERSHIP" });
+    const now = onScreen(after, "MEMBERSHIP");
+    expect(Math.abs(now.x - before.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(now.y - before.y)).toBeLessThanOrEqual(0.5);
+  });
+
+  test("with nothing focused, the box nearest the middle of the canvas keeps its place", () => {
+    const base = at(120, 40, "full");
+    const panned = { ...base, left: base.left + 200, top: base.top + 40 };
+    const scene = viewScene(saas(), panned);
+    const middle = { x: panned.left + 60, y: panned.top + 20 };
+    const nearest = [...scene.boxes]
+      .filter((box) => box.selectable)
+      .sort(
+        (a, b) =>
+          Math.abs(a.x + a.w / 2 - middle.x) +
+          Math.abs(a.y + a.h / 2 - middle.y) -
+          (Math.abs(b.x + b.w / 2 - middle.x) + Math.abs(b.y + b.h / 2 - middle.y)),
+      )[0];
+    if (nearest === undefined) throw new Error("no box");
+    const before = onScreen(panned, nearest.id);
+    const after = zoomed(saas(), panned, -1);
+    const now = onScreen(after, nearest.id);
+    expect(Math.abs(now.x - before.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(now.y - before.y)).toBeLessThanOrEqual(0.5);
+  });
+
+  test("fit goes back to the level that fits, and is the same view when it already does", () => {
+    const start = at(220, 70);
+    expect(fitted(saas(), start)).toBe(start);
+    const full = zoomed(saas(), zoomed(saas(), start, 1), 1);
+    const back = fitted(saas(), full);
+    expect(back.level).toBeNull();
+    expect(levelShown(saas(), back)).toBe("names");
+  });
+
+  test("a level the diagram does not have, kept from before an edit changed its kind, fits", () => {
+    const flow = drawnDiagram(PAGE, 0);
+    if (flow === undefined) throw new Error("no flowchart");
+    const stale = { ...diagramViewStart(), level: "keys" as const };
+    expect(levelShown(flow, stale, { width: 10, height: 5 })).toBe("full");
+  });
+
+  test("with no level that fits, the one least past the canvas, the more detailed on a tie", () => {
+    // The flowchart's short labels make it no smaller: both levels are as far past the canvas.
+    const flow = drawnDiagram(fence(SAMPLES.flowchart), 0);
+    if (flow === undefined) throw new Error("no flowchart");
+    expect(levelShown(flow, diagramViewStart(), { width: 40, height: 20 })).toBe("full");
+    expect(levelShown(saas(), at(60, 20))).toBe("names");
+  });
+
+  test("a sequence diagram and a mind map have one level", () => {
+    const page = [fence(SAMPLES.sequence), fence(SAMPLES.mindmap)].join("\n\n");
+    for (const index of [0, 1]) {
+      const drawn = drawnDiagram(page, index);
+      if (drawn === undefined) throw new Error("not drawn");
+      const state = sized(drawn.scene, diagramViewStart(), { width: 20, height: 10 });
+      expect(zoomLevels(drawn)).toEqual(["full"]);
+      expect(canZoom(drawn, state, 1)).toBe(false);
+      expect(canZoom(drawn, state, -1)).toBe(false);
+    }
   });
 });

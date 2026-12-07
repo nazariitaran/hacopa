@@ -87,6 +87,9 @@ const DESCRIPTION_WIDTH = 26;
 const DESCRIPTION_LINES = 4;
 const LABEL_LINES = 3;
 const GROUP_LABEL_WIDTH = 40;
+const GAPS = { gapX: 8, gapY: 5 } as const;
+/** With no labels or types to make room for, boxes can sit closer. */
+const NAMES_GAPS = { gapX: 4, gapY: 3 } as const;
 
 /** The arguments of `Name(a, "b, c", d)`; commas inside quotes do not split; `$name=` ones are left out. */
 function args(text: string): string[] {
@@ -223,7 +226,8 @@ export function parseC4(source: SourceLines, detail: Detail): ParsedGraph {
     const sceneLines: SceneLine[] = wrap(label, LABEL_WIDTH)
       .slice(0, LABEL_LINES)
       .map((text) => ({ text }));
-    sceneLines.push({ text: fit(type, DESCRIPTION_WIDTH + 4), style: "meta" });
+    if (detail !== "names")
+      sceneLines.push({ text: fit(type, DESCRIPTION_WIDTH + 4), style: "meta" });
     if (detail === "full" && description !== "") {
       const body = wrap(description, DESCRIPTION_WIDTH);
       if (body.length > DESCRIPTION_LINES) {
@@ -271,7 +275,14 @@ export function parseC4(source: SourceLines, detail: Detail): ParsedGraph {
     });
   }
   return {
-    spec: { nodes: [...nodes.values()], groups, edges, gapX: 8, gapY: 5, labelsNearSource: false },
+    spec: {
+      nodes: [...nodes.values()],
+      groups,
+      edges,
+      ...(detail === "names" ? NAMES_GAPS : GAPS),
+      labelsNearSource: false,
+      edgeLabels: detail !== "names",
+    },
     findings,
     title,
   };

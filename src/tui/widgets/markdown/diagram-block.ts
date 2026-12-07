@@ -3,7 +3,7 @@ import { type Diagram, diagramOf, problemLines } from "../../../core/diagram/dia
 import { fenceLine, mermaidFences } from "../../../core/diagram/fences.ts";
 import { diagramPicture } from "../../../core/diagram/picture.ts";
 import { type Rect, type Scene, sceneBounds } from "../../../core/diagram/scene.ts";
-import { type Detail, DIAGRAM_KIND_NAMES } from "../../../core/diagram/source.ts";
+import { DIAGRAM_KIND_NAMES } from "../../../core/diagram/source.ts";
 import type { Icons } from "../../../core/icons.ts";
 import type { CodeBlock, ParsedPage } from "../../../core/markdown/segments.ts";
 import { plainLine } from "../../../core/picture.ts";
@@ -67,7 +67,7 @@ function fencedOf(block: CodeBlock): Fenced {
   return fenced;
 }
 
-function drawnOf(fenced: Fenced, detail: Detail): Drawn {
+function drawnOf(fenced: Fenced, detail: "full" | "compact"): Drawn {
   const held = fenced[detail];
   if (held !== undefined) return held;
   const diagram = diagramOf(fenced.source, detail);

@@ -112,6 +112,39 @@ describe("attributes", () => {
     expect(table?.columns.map((column) => column.width)).toEqual([0, 11, 10, 0]);
   });
 
+  test("keys keeps the attributes with keys, by name and keys; an entity with none is a plain box", () => {
+    const keys = scene(
+      er("CUSTOMER {", "  string name", "  int id PK", "}", "NOTE {", "  string text", "}"),
+      "keys",
+    );
+    const table = box(keys, "CUSTOMER")?.table;
+    expect(table?.rows).toEqual([["", "id", "PK", ""]]);
+    expect(table?.columns.map((column) => column.width)).toEqual([0, 2, 2, 0]);
+    expect(box(keys, "NOTE")?.table).toBeUndefined();
+    expect(box(keys, "NOTE")?.detail).toBe("NOTE: 1 attribute");
+  });
+
+  test("names draws entities by name alone and no relationship label, closer together", () => {
+    const source = er(
+      "CUSTOMER {",
+      "  int id PK",
+      "}",
+      "ORDER {",
+      "  int id PK",
+      "  int customer FK",
+      "}",
+      "CUSTOMER ||--o{ ORDER : places",
+    );
+    const keys = scene(source, "keys");
+    const names = scene(source, "names");
+    expect(names.boxes.map((b) => b.table)).toEqual([undefined, undefined]);
+    expect(names.edges[0]?.label).toBeUndefined();
+    expect(names.edges[0]?.marks?.length).toBe(keys.edges[0]?.marks?.length);
+    expect(details(names)).toEqual(["CUSTOMER places ORDER: exactly one to zero or more"]);
+    expect(names.width).toBeLessThan(keys.width);
+    expect(names.height).toBeLessThan(keys.height);
+  });
+
   test("a long type, name or comment is cut to its column's room", () => {
     const table = box(
       scene(er("A {", `  ${"t".repeat(40)} ${"n".repeat(40)} "${"c".repeat(40)}"`, "}")),

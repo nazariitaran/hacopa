@@ -18,7 +18,12 @@ import {
   type SceneEdge,
   sceneBounds,
 } from "../../core/diagram/scene.ts";
-import { DIAGRAM_KIND_NAMES, DIAGRAM_LIMITS } from "../../core/diagram/source.ts";
+import {
+  type Detail,
+  DIAGRAM_KIND_NAMES,
+  DIAGRAM_LIMITS,
+  ZOOM_LEVELS,
+} from "../../core/diagram/source.ts";
 import { textWidth } from "../../core/diagram/text.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
 import { plainLine } from "../../core/picture.ts";
@@ -44,6 +49,8 @@ export interface DiagramViewState {
   readonly size: ViewSize | null;
   /** A mind map's nodes drawn without their descendants, by id. */
   readonly collapsed: ReadonlySet<string>;
+  /** The zoom level chosen; null for the most detailed that fits the canvas. */
+  readonly level: Detail | null;
 }
 
 /** A fence of a page whose diagram is drawn. */
@@ -61,8 +68,11 @@ const KEPT_DIAGRAMS = 16;
 const fencesByBody = new Map<string, readonly MermaidFence[]>();
 const diagramsBySource = new Map<string, Diagram>();
 const diagramsByFence = new WeakMap<MermaidFence, Diagram>();
+const drawnByFence = new WeakMap<MermaidFence, DrawnDiagram | null>();
 const highlights = new WeakMap<Scene, Map<string, Highlight>>();
 const foldedScenes = new WeakMap<Mindmap, WeakMap<ReadonlySet<string>, Scene>>();
+const levelDiagrams = new WeakMap<Diagram, Map<Detail, Diagram>>();
+const fits = new WeakMap<Diagram, Map<string, Detail>>();
 const bounds = new WeakMap<Scene, Rect>();
 
 /** The value kept for the key, made once and kept among the last `most` used. */
@@ -106,14 +116,20 @@ export function diagramName(diagram: Diagram): string {
   return diagram.kind === null ? "Diagram" : DIAGRAM_KIND_NAMES[diagram.kind];
 }
 
-/** The diagram of the page's fence at that index, when there is one and it is drawn. */
+/**
+ * The diagram of the page's fence at that index, when there is one and it is drawn; the same object
+ * while the fence is kept, so a painter made for it lasts across renders.
+ */
 export function drawnDiagram(body: string | null, index: number): DrawnDiagram | undefined {
   const fence = pageFences(body)[index];
   if (fence === undefined) return undefined;
+  const held = drawnByFence.get(fence);
+  if (held !== undefined) return held ?? undefined;
   const diagram = fenceDiagram(fence);
   const scene = diagram.scene;
-  if (scene === null) return undefined;
-  return { fence, diagram, scene, name: diagramName(diagram) };
+  const drawn = scene === null ? null : { fence, diagram, scene, name: diagramName(diagram) };
+  drawnByFence.set(fence, drawn);
+  return drawn ?? undefined;
 }
 
 const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
@@ -128,16 +144,92 @@ export function diagramViewStart(): DiagramViewState {
     wheelY: 0,
     size: null,
     collapsed: NOTHING_COLLAPSED,
+    level: null,
   };
 }
 
+/** The diagram's zoom levels, most detailed first. */
+export function zoomLevels(drawn: DrawnDiagram): readonly Detail[] {
+  const { kind } = drawn.diagram;
+  return kind === null ? ["full"] : ZOOM_LEVELS[kind];
+}
+
+/** The diagram drawn at that level, kept with the diagram. */
+export function levelDiagram(drawn: DrawnDiagram, level: Detail): Diagram {
+  if (level === "full") return drawn.diagram;
+  let byLevel = levelDiagrams.get(drawn.diagram);
+  if (byLevel === undefined) {
+    byLevel = new Map();
+    levelDiagrams.set(drawn.diagram, byLevel);
+  }
+  let diagram = byLevel.get(level);
+  if (diagram === undefined) {
+    diagram = diagramOf(drawn.fence.source, level);
+    byLevel.set(level, diagram);
+  }
+  return diagram;
+}
+
+function levelScene(drawn: DrawnDiagram, level: Detail): Scene {
+  return levelDiagram(drawn, level).scene ?? drawn.scene;
+}
+
 /**
- * The scene the view draws: a mind map laid out with its collapsed nodes, kept per collapsed set,
- * else the diagram's own.
+ * The most detailed level whose scene fits the size; else the one with the fewest columns and rows
+ * past it, the most detailed on a tie, since a level is not sure to be smaller. Kept per size.
  */
-export function viewScene(drawn: DrawnDiagram, view: DiagramViewState): Scene {
+function fittingLevel(drawn: DrawnDiagram, size: ViewSize): Detail {
+  const levels = zoomLevels(drawn);
+  if (levels.length === 1) return levels[0] ?? "full";
+  let bySize = fits.get(drawn.diagram);
+  if (bySize === undefined) {
+    bySize = new Map();
+    fits.set(drawn.diagram, bySize);
+  }
+  const key = `${size.width}x${size.height}`;
+  let level = bySize.get(key);
+  if (level === undefined) {
+    let past = Number.POSITIVE_INFINITY;
+    for (const each of levels) {
+      const b = boundsOf(levelScene(drawn, each));
+      const over = Math.max(0, b.w - size.width) + Math.max(0, b.h - size.height);
+      if (over < past) {
+        level = each;
+        past = over;
+      }
+      if (over === 0) break;
+    }
+    level ??= "full";
+    bySize.set(key, level);
+  }
+  return level;
+}
+
+/**
+ * The level the view draws at that size: the one chosen while the diagram has it (an edit can
+ * change its kind), else the one that fits; full before the first draw.
+ */
+export function levelShown(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  size: ViewSize | null = view.size,
+): Detail {
+  if (view.level !== null && zoomLevels(drawn).includes(view.level)) return view.level;
+  return size === null ? "full" : fittingLevel(drawn, size);
+}
+
+/**
+ * The scene the view draws at that size: a mind map laid out with its collapsed nodes, kept per
+ * collapsed set, else the diagram at the level shown.
+ */
+export function viewScene(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  size: ViewSize | null = view.size,
+): Scene {
   const { mindmap } = drawn.diagram;
-  if (mindmap === undefined || view.collapsed.size === 0) return drawn.scene;
+  if (mindmap === undefined) return levelScene(drawn, levelShown(drawn, view, size));
+  if (view.collapsed.size === 0) return drawn.scene;
   let byCollapsed = foldedScenes.get(mindmap);
   if (byCollapsed === undefined) {
     byCollapsed = new WeakMap();
@@ -523,6 +615,79 @@ export function collapsedAll(drawn: DrawnDiagram, view: DiagramViewState): Diagr
 export function expandedAll(drawn: DrawnDiagram, view: DiagramViewState): DiagramViewState {
   if (!canExpandAll(drawn, view)) return view;
   return refolded(drawn, view, NOTHING_COLLAPSED, view.focus);
+}
+
+const middle = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+/** The box nearest the middle of the window, which a zoom keeps in place when nothing is focused. */
+function middleBox(scene: Scene, view: DiagramViewState, size: ViewSize): SceneBox | undefined {
+  const { left, top } = drawnPan(scene, view);
+  const x = left + size.width / 2;
+  const y = top + size.height / 2;
+  let nearest: SceneBox | undefined;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const box of scene.boxes) {
+    if (!box.selectable) continue;
+    const m = middle(box);
+    const d = Math.abs(m.x - x) + Math.abs(m.y - y);
+    if (d < distance) {
+      nearest = box;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * The view at another level, laid out again: the focus, or with nothing focused the box nearest
+ * the middle of the window, keeps its middle where it was on screen; the pan is then clamped and
+ * the focus brought into sight.
+ */
+function rezoomed(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  level: Detail | null,
+): DiagramViewState {
+  const next: DiagramViewState = { ...view, level };
+  const size = view.size;
+  if (size === null) return next;
+  const before = viewScene(drawn, view);
+  const after = viewScene(drawn, next);
+  if (after === before) return next;
+  const box = middleBox(before, view, size);
+  const anchor = shownFocus(before, view) ?? (box === undefined ? null : { box: box.id });
+  const was = focusRect(before, anchor);
+  const now = focusRect(after, anchor);
+  const pan = drawnPan(before, view);
+  if (was === null || now === null) return revealed(after, { ...next, ...pan });
+  const from = middle(was);
+  const to = middle(now);
+  return revealed(after, { ...next, left: pan.left + to.x - from.x, top: pan.top + to.y - from.y });
+}
+
+/** The level one step more detailed for 1, less for -1; undefined at that end. */
+function levelStep(drawn: DrawnDiagram, view: DiagramViewState, step: 1 | -1): Detail | undefined {
+  const levels = zoomLevels(drawn);
+  return levels[levels.indexOf(levelShown(drawn, view)) - step];
+}
+
+export function canZoom(drawn: DrawnDiagram, view: DiagramViewState, step: 1 | -1): boolean {
+  return levelStep(drawn, view, step) !== undefined;
+}
+
+/** Zooms in for 1, out for -1; the same view at that end. */
+export function zoomed(
+  drawn: DrawnDiagram,
+  view: DiagramViewState,
+  step: 1 | -1,
+): DiagramViewState {
+  const level = levelStep(drawn, view, step);
+  return level === undefined ? view : rezoomed(drawn, view, level);
+}
+
+/** Back to the level that fits; the same view when it already fits. */
+export function fitted(drawn: DrawnDiagram, view: DiagramViewState): DiagramViewState {
+  return view.level === null ? view : rezoomed(drawn, view, null);
 }
 
 /** The node whose hidden-count marker is under a cell of the canvas. */

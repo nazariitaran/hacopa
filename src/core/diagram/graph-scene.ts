@@ -29,6 +29,8 @@ export interface GraphNode {
   readonly lines: readonly SceneLine[];
   readonly group?: string | undefined;
   readonly detail?: string | undefined;
+  /** What details call the node when its lines cut its label; otherwise, or when blank, its lines. */
+  readonly name?: string | undefined;
   /** A fixed size; otherwise from the lines. */
   readonly w?: number | undefined;
   readonly h?: number | undefined;
@@ -62,6 +64,8 @@ export interface GraphSpec {
   readonly gapY: number;
   /** Short labels ("yes", "no") sit next to where the edge starts; long ones in the middle. */
   readonly labelsNearSource: boolean;
+  /** False draws no edge label; each stays in its edge's detail. */
+  readonly edgeLabels?: boolean;
 }
 
 export interface GraphScene {
@@ -99,6 +103,9 @@ function usable(spec: GraphSpec): GraphEdge[] {
   );
 }
 
+const shownLabel = (spec: GraphSpec, edge: GraphEdge) =>
+  spec.edgeLabels === false ? undefined : edge.label;
+
 function sizeOf(node: GraphNode): { w: number; h: number } {
   let widest = 1;
   for (const line of node.lines) widest = Math.max(widest, textWidth(line.text));
@@ -121,12 +128,15 @@ function layOut(spec: GraphSpec, edges: readonly GraphEdge[], labelRoom: boolean
       pad: GROUP_PAD,
       minW: textWidth(group.label) + 8,
     })),
-    edges.map((edge) => ({
-      from: edge.from,
-      to: edge.to,
+    edges.map((edge) => {
+      const label = shownLabel(spec, edge);
       // The line, a blank, the label and a blank, as `labelSpot` wants beside a line.
-      label: edge.label === undefined ? 0 : textWidth(edge.label) + 3,
-    })),
+      return {
+        from: edge.from,
+        to: edge.to,
+        label: label === undefined ? 0 : textWidth(label) + 3,
+      };
+    }),
     { gapX: spec.gapX, gapY: spec.gapY, labelRoom },
   );
 }
@@ -211,11 +221,10 @@ function drawGraph(
   }
 
   const nodeById = new Map(spec.nodes.map((node) => [node.id, node]));
-  const name = (id: string) =>
-    nodeById
-      .get(id)
-      ?.lines.map((line) => line.text)
-      .join(" ") || id;
+  const name = (id: string) => {
+    const node = nodeById.get(id);
+    return node?.name || node?.lines.map((line) => line.text).join(" ") || id;
+  };
   const into = new Map<string, string[]>();
   const outOf = new Map<string, string[]>();
   for (const edge of edges) {
@@ -276,7 +285,8 @@ function drawGraph(
     const { ends } = edge;
     // A labelled or marked edge is its own net, so "yes" and "no" do not leave on one line, and
     // each end has cells of its own for its marks.
-    const net = edge.label === undefined && ends === undefined ? edge.from : `${edge.from}#${i}`;
+    const label = shownLabel(spec, edge);
+    const net = label === undefined && ends === undefined ? edge.from : `${edge.from}#${i}`;
     const budget = Math.min(ROUTE_STEPS, SCENE_ROUTE_STEPS - router.expanded);
     const options: RouteOptions = {
       ...(backwards ? BACKWARDS : {}),
@@ -289,16 +299,16 @@ function drawGraph(
     }
     routes.set(i, cells);
     if (ends !== undefined) marks.set(i, endMarks(cells, a, b, ends));
-    if (edge.label === undefined) continue;
-    const length = textWidth(edge.label);
+    if (label === undefined) continue;
+    const length = textWidth(label);
     const lead = ends === undefined ? 0 : MARK_CELLS;
     const spot = labelSpot(router, cells, length, spec.labelsNearSource, lead);
     if (spot === null) {
-      roomless.push({ i, note: `no room for the label "${edge.label}"` });
+      roomless.push({ i, note: `no room for the label "${label}"` });
       continue;
     }
     if (spot.onLine) onLine++;
-    labels.set(i, { text: edge.label, x: spot.x, y: spot.y });
+    labels.set(i, { text: label, x: spot.x, y: spot.y });
     // With a blank each side, so no later line runs on against the text.
     router.reserve({ x: spot.x - 1, y: spot.y, w: length + 2, h: 1 });
   }

@@ -1,6 +1,7 @@
 import type { GraphEdge, GraphGroup, GraphNode, GraphSpec } from "./graph-scene.ts";
 import type { SceneLine, Shape, Tone } from "./scene.ts";
 import {
+  type Detail,
   DIAGRAM_LIMITS,
   Findings,
   isDirection,
@@ -21,15 +22,22 @@ export const LABEL_LINES = 8;
 export const EDGE_LABEL_WIDTH = 32;
 export const GROUP_LABEL_WIDTH = 40;
 
+const BREAK = /<br\s*\/?>|\\n/i;
+
 /** A label as lines: quotes off, `<br>` and `\n` break it, wrapped, at most `LABEL_LINES`. */
 export function labelLines(text: string, width = LABEL_WIDTH, max = LABEL_LINES): SceneLine[] {
-  const parts = unquote(text).split(/<br\s*\/?>|\\n/i);
+  const parts = unquote(text).split(BREAK);
   const lines = parts.flatMap((part) => wrap(part, width));
   if (lines.length > max) {
     lines.length = max;
     lines[max - 1] = fit(`${lines[max - 1] ?? ""}…`, width);
   }
   return (lines.length === 0 ? [""] : lines).map((line) => ({ text: line }));
+}
+
+/** A label on one line, uncut, as details give it. */
+export function labelText(text: string): string {
+  return oneLine(unquote(text).split(BREAK).join(" "));
 }
 
 export function edgeLabel(text: string): string | undefined {
@@ -244,7 +252,8 @@ export interface ParsedGraph {
   readonly title?: string | null;
 }
 
-export function parseFlowchart(source: SourceLines): ParsedGraph {
+export function parseFlowchart(source: SourceLines, detail: Detail = "full"): ParsedGraph {
+  const short = detail === "short";
   const findings = new Findings();
   const nodes = new Map<string, GraphNode>();
   const explicit = new Set<string>();
@@ -276,7 +285,8 @@ export function parseFlowchart(source: SourceLines): ParsedGraph {
         id: ref.id,
         shape: ref.shape.shape,
         tone: ref.shape.tone,
-        lines: labelLines(ref.label ?? ""),
+        lines: labelLines(ref.label ?? "", LABEL_WIDTH, short ? 1 : LABEL_LINES),
+        ...(short ? { name: labelText(ref.label ?? "") } : {}),
         group,
       });
     } else if (existing === undefined) {
@@ -402,6 +412,7 @@ export function parseFlowchart(source: SourceLines): ParsedGraph {
       gapX: 6,
       gapY: 3,
       labelsNearSource: true,
+      edgeLabels: !short,
     },
     findings,
   };

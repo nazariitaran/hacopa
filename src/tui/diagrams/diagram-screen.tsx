@@ -3,6 +3,8 @@ import { useMemo, useRef } from "react";
 import { problemLines } from "../../core/diagram/diagram.ts";
 import { diagramPicture } from "../../core/diagram/picture.ts";
 import type { Direction, Focus } from "../../core/diagram/scene.ts";
+import { DETAIL_NAMES } from "../../core/diagram/source.ts";
+import { textWidth } from "../../core/diagram/text.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import {
@@ -12,12 +14,16 @@ import {
   focusedOn,
   focusUnder,
   highlightShown,
+  levelDiagram,
+  levelShown,
   markerUnder,
   sameFocus,
   shownFocus,
   sized,
   toggledNode,
+  viewScene,
   wheeled,
+  zoomLevels,
 } from "../state/diagram-view.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { Canvas, type Painter } from "../widgets/canvas.tsx";
@@ -48,16 +54,19 @@ export function DiagramScreen() {
   const shown = shownDiagram(app, screen);
   const pressed = useRef<Pressed | undefined>(undefined);
 
-  const scene = shown?.scene;
+  const drawn = shown?.drawn;
   const view = shown?.view;
   const painter = useMemo((): Painter | undefined => {
-    if (app === undefined || scene === undefined || view === undefined) return undefined;
+    if (app === undefined || drawn === undefined || view === undefined) return undefined;
     return (width, height) => {
       const size = { width, height };
-      // The commands pan within the size the canvas was last drawn at.
+      // The level that fits depends on the size, so the scene is the one at the size painted.
+      const scene = viewScene(drawn, view, size);
+      // The commands pan and zoom within the size the canvas was last drawn at.
       const current = diagramScreenNow(app, screen.id);
       if (current !== undefined) {
-        app.actions.setDiagramView(screen.id, sized(current.scene, current.view, size));
+        const now = viewScene(current.drawn, current.view, size);
+        app.actions.setDiagramView(screen.id, sized(now, current.view, size));
       }
       const { left, top } = sized(scene, view, size);
       return diagramPicture({
@@ -71,7 +80,7 @@ export function DiagramScreen() {
         icons,
       });
     };
-  }, [app, screen.id, scene, view, icons]);
+  }, [app, screen.id, drawn, view, icons]);
 
   if (app === undefined || shown === undefined || painter === undefined) return null;
 
@@ -118,17 +127,33 @@ export function DiagramScreen() {
     app.actions.setDiagramView(screen.id, next);
   };
 
-  const { diagram, fence } = shown.drawn;
+  const { fence } = shown.drawn;
+  const level = levelShown(shown.drawn, shown.view);
+  const diagram = levelDiagram(shown.drawn, level);
   const about =
     focusDetail(shown.scene, shown.view) ??
     [...problemLines(diagram.problems, fence.line), ...diagram.notes].join(" · ");
+  const levelName = zoomLevels(shown.drawn).length > 1 ? DETAIL_NAMES[level] : "";
 
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
-      <box flexShrink={0} height={1} paddingLeft={1} paddingRight={1} overflow="hidden">
+      <box
+        flexDirection="row"
+        flexShrink={0}
+        height={1}
+        paddingLeft={1}
+        paddingRight={1}
+        gap={2}
+        overflow="hidden"
+      >
         <Line bold grow fg={colours.accent}>
           {shown.drawn.name}
         </Line>
+        {levelName === "" ? null : (
+          <Line width={textWidth(levelName)} fg={colours.mutedText}>
+            {levelName}
+          </Line>
+        )}
       </box>
       <box flexShrink={0} height={1} paddingLeft={1} paddingRight={1} overflow="hidden">
         <Line grow fg={colours.mutedText}>
