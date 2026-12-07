@@ -125,7 +125,8 @@ function optionUnderCursor(frame: string, from: number): string | undefined {
 describe("the list", () => {
   test("shows each status in order with its category, the starting one marked", async () => {
     const loaded = await loadedApp();
-    const { frame } = await openStatuses(loaded);
+    const { frame } = await openStatuses(loaded, { width: 110, height: 50 });
+    expect(frame).toContain("New tickets start in this status");
     const order = ["Backlog", "To do", "In progress", "Done"].map((name) =>
       lines(frame).map(unmark).indexOf(statusRow(frame, name)),
     );

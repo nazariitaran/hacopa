@@ -226,8 +226,9 @@ export function StatusList(props: {
       },
       {
         id: "starting",
-        title: "Start",
-        width: 5,
+        title: "New tickets start in this status",
+        width: 32,
+        shrinkTo: 5,
         value: (status) => (status.isStarting ? icons.check : ""),
         tone: () => "accent",
       },
