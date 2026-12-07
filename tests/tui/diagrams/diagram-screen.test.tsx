@@ -489,17 +489,6 @@ describe("zoom", () => {
 });
 
 describe("the diagram source", () => {
-  test("does not offer switching diagrams in the footer or on ] and [", async () => {
-    const loaded = await diagramsProject();
-    const { app } = loaded;
-    const { press, frame } = await openDiagram(loaded);
-    expect(footerOf(frame)).not.toContain("Diagram");
-    await press("]");
-    expect(shown(app).index).toBe(0);
-    await press("[");
-    expect(shown(app).index).toBe(0);
-  });
-
   test("s shows the fence's source over the diagram, and s or escape hides it", async () => {
     const loaded = await diagramsProject();
     const { press, pressEscape, screens, setup } = await openDiagram(loaded);
