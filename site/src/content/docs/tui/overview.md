@@ -9,7 +9,7 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 
 | Page | Key | What it shows |
 | --- | --- | --- |
-| Tickets | `shift+t` | the board, table and backlog views (`1`, `2`, `3`), a ticket's detail and its form |
+| Tickets | `shift+t` | the board, table and backlog views (`[`, `]`), a ticket's detail and its form |
 | Docs | `shift+d` | the folder tree of pages and the page reader, with comment threads beside it |
 | Inbox | `shift+i` | every open comment thread of the project |
 | Milestones | `shift+m` | the milestones in order, with their dates and progress |

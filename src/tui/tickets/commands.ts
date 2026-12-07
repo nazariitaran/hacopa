@@ -1,6 +1,6 @@
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
-import { stepView, type TicketView } from "../state/tickets.ts";
+import { stepView } from "../state/tickets.ts";
 import { shownTicket } from "./shown.ts";
 
 export const TICKETS_LAYER = "page:tickets" satisfies LayerId;
@@ -16,12 +16,11 @@ function withProject(context: CommandContext): AppStore | undefined {
   return app === undefined || app.getState().project === null ? undefined : app;
 }
 
-function showView(view: TicketView | ((now: TicketView) => TicketView)) {
+function stepViewBy(step: 1 | -1) {
   return (context: CommandContext): boolean => {
     const app = withProject(context);
     if (app === undefined) return false;
-    const now = app.getState().ticketsPage.view;
-    app.actions.showTicketsView(typeof view === "function" ? view(now) : view);
+    app.actions.showTicketsView(stepView(app.getState().ticketsPage.view, step));
     return true;
   };
 }
@@ -33,7 +32,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     layer: TICKETS_LAYER,
     keys: ["]"],
     footer: { place: "view", group: "step", title: "View", order: 2 },
-    run: showView((now) => stepView(now, 1)),
+    run: stepViewBy(1),
   },
   {
     id: "tickets.previous-view",
@@ -41,31 +40,7 @@ export const TICKETS_COMMANDS: readonly CommandSpec[] = [
     layer: TICKETS_LAYER,
     keys: ["["],
     footer: { place: "view", group: "step", title: "View", order: 1 },
-    run: showView((now) => stepView(now, -1)),
-  },
-  {
-    id: "tickets.view-board",
-    title: "Board view",
-    layer: TICKETS_LAYER,
-    keys: ["1"],
-    footer: { place: "view", title: "Board", order: 3 },
-    run: showView("board"),
-  },
-  {
-    id: "tickets.view-table",
-    title: "Table view",
-    layer: TICKETS_LAYER,
-    keys: ["2"],
-    footer: { place: "view", title: "Table", order: 4 },
-    run: showView("table"),
-  },
-  {
-    id: "tickets.view-backlog",
-    title: "Backlog view",
-    layer: TICKETS_LAYER,
-    keys: ["3"],
-    footer: { place: "view", title: "Backlog", order: 5 },
-    run: showView("backlog"),
+    run: stepViewBy(-1),
   },
   {
     id: "tickets.open",

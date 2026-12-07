@@ -325,7 +325,7 @@ describe("delete", () => {
     expect(screenKinds(page)).toEqual(["tickets"]);
     const help = await page.press("?");
     expect(screenKinds(page)).toEqual(["tickets", "help"]);
-    expect(help).toContain("Backlog view");
+    expect(help).toContain("Next view");
     expect(help).not.toContain("Change status");
     expect(help).not.toContain("Delete ticket");
   });

@@ -64,7 +64,7 @@ describe("the filter on the board", () => {
   test("the filter lasts through a switch to the table, which shows the same matches", async () => {
     const { press, pressEscape, setup } = await filtered("board", "cli");
     await pressEscape();
-    await press("2");
+    await press("]");
     const frame = setup.captureCharFrame();
     expect(frame).toContain("Old idea");
     expect(frame).not.toContain("Someday");

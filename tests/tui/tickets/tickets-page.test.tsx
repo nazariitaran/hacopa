@@ -172,15 +172,20 @@ describe("the Tickets page", () => {
     }
   });
 
-  test("the views switch by command: 1, 2 and 3, and ] and [ in turn, wrapping", async () => {
+  test("the views switch by ] and [ in turn, wrapping; the number keys do nothing", async () => {
     const loaded = await ticketsProject(MIXED);
     const { press, setup } = await mountTickets(mount, loaded);
     const { app } = loaded;
     expect(viewLine(setup.captureCharFrame())).toContain("Board: 4 tickets");
-    expect(viewLine(await press("2"))).toContain("Table: 6 tickets");
-    expect(viewLine(await press("3"))).toContain("Backlog: 2 tickets");
-    expect(viewOf(app)).toBe("backlog");
-    expect(viewLine(await press("1"))).toContain("Board: 4 tickets");
+    expect(viewLine(await press("]"))).toContain("Table: 6 tickets");
+    expect(viewLine(await press("]"))).toContain("Backlog: 2 tickets");
+    expect(viewLine(await press("]"))).toContain("Board: 4 tickets");
+    for (const key of ["2", "3"]) await press(key);
+    expect(viewOf(app)).toBe("board");
+    await press("]");
+    for (const key of ["1", "3"]) await press(key);
+    expect(viewOf(app)).toBe("table");
+    await press("[");
 
     const forward: string[] = [];
     for (let turn = 0; turn < 3; turn++) {
@@ -221,20 +226,15 @@ describe("the Tickets page", () => {
   test("help and the palette list its commands", async () => {
     const loaded = await ticketsProject(MIXED);
     const { press, pressEscape, setup } = await mountTickets(mount, loaded, { height: 60 });
-    const titles = [
-      "Next view",
-      "Previous view",
-      "Board view",
-      "Table view",
-      "Backlog view",
-      "Open ticket",
-    ];
+    const titles = ["Next view", "Previous view", "Open ticket"];
     const help = await press("?");
     for (const title of titles) expect(help).toContain(title);
+    for (const gone of ["Board view", "Table view", "Backlog view"])
+      expect(help).not.toContain(gone);
     await pressEscape();
     await step(setup, () => setup.mockInput.pressKey("k", { ctrl: true }));
     const palette = await step(setup, () => setup.mockInput.typeText("view"));
-    for (const title of titles.slice(0, 5)) expect(palette).toContain(title);
+    for (const title of titles.slice(0, 2)) expect(palette).toContain(title);
   });
 });
 
@@ -250,12 +250,12 @@ describe("the selection", () => {
     expect(cursorLine(frame)).toContain(`#${chosen} Ticket 3 (In progress)`);
 
     // The backlog does not hold it: its cursor is on the next backlog ticket, the selection stays.
-    const backlog = await press("3");
+    const backlog = await press("]");
     expect(cursorLine(backlog)).toContain(`#${ids[5]} Ticket 6 (Backlog)`);
     expect(viewLine(backlog)).toContain(`selected: #${chosen} Ticket 3`);
-    expect(cursorLine(await press("1"))).toContain(`#${chosen} Ticket 3`);
+    expect(cursorLine(await press("]"))).toContain(`#${chosen} Ticket 3`);
 
-    const back = await press("2");
+    const back = await press("]");
     expect(selectedId(app)).toBe(chosen ?? -1);
     expect(cursorLine(back)).toContain(`#${chosen} Ticket 3 (In progress)`);
   });
@@ -280,7 +280,6 @@ describe("the selection", () => {
     await click("Docs");
     expect(app.getState().screens.map((screen) => screen.kind)).toEqual(["docs"]);
     // The page's keys are off while Docs is on show.
-    await press("3");
     await press("]");
     expect(viewOf(app)).toBe("table");
     const frame = await click("Tickets");
@@ -325,7 +324,7 @@ describe("the selection", () => {
     const { app, ids } = loaded;
     const { press, setup } = await mountTickets(mount, loaded, { view: "backlog" });
     await step(setup, () => app.actions.selectTicket(ids[2] ?? -1));
-    const frame = await press("1");
+    const frame = await press("]");
     expect(cursorLine(frame)).toContain(`#${ids[1]} Ticket 2 (Done)`);
     expect(selectedId(app)).toBe(ids[2] ?? -1);
   });
@@ -389,7 +388,7 @@ describe("open", () => {
     expect(app.getState().notice).toBeNull();
     expect(selectedId(app)).toBeNull();
     const help = await press("?");
-    expect(help).toContain("Backlog view");
+    expect(help).toContain("Next view");
     expect(help).not.toContain("Open ticket");
     await pressEscape();
     await press("k", { ctrl: true });

@@ -322,20 +322,14 @@ describe("a mouse selection on a page", () => {
     expect(ran).toEqual(["quit"]);
   });
 
-  test("shows ctrl+c Copy in the footer while there is one, and not after it is cleared", async () => {
+  test("leaves Copy out of the footer while there is one", async () => {
     const { setup, x, y } = await withPageText();
-    expect(footerOf(await step(setup))).not.toContain("Copy");
+    const before = footerOf(await step(setup));
     await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
-    expect(footerOf(await settle(setup))).toStartWith("ctrl+c Copy  ");
-    await step(setup, () => setup.mockMouse.click(x + 10, y));
-    await settle(setup);
-    expect(setup.renderer.getSelection()?.getSelectedText() ?? "").toBe("");
-    expect(footerOf(await settle(setup))).not.toContain("Copy");
-
-    await step(setup, () => setup.mockMouse.drag(x, y, x + 3, y));
-    expect(footerOf(await settle(setup))).toStartWith("ctrl+c Copy  ");
-    await step(setup, () => setup.renderer.clearSelection());
-    expect(footerOf(await settle(setup))).not.toContain("Copy");
+    const during = await settle(setup);
+    expect(setup.renderer.getSelection()?.getSelectedText() ?? "").not.toBe("");
+    expect(footerOf(during)).toBe(before);
+    expect(footerOf(during)).not.toContain("Copy");
   });
 
   test("a failed copy shows a notice", async () => {

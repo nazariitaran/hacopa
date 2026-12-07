@@ -62,7 +62,7 @@ describe("the header", () => {
       board + 3,
       board + 4,
     ]);
-    await press("2");
+    await press("]");
     const table = columnOf(lines(setup.captureCharFrame())[0] ?? "", "Table");
     expect(ruleUnder(setup, DARK.colours.focus)[0]).toBe(table);
   });

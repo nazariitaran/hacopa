@@ -330,7 +330,7 @@ describe("an edit", () => {
     expect((await shown(loaded, id)).title).toBe("Renamed");
     expect(loaded.app.getState().notice).toBe(`#${id} saved`);
 
-    const board = await form.press("1");
+    const board = await form.press("[");
     lineWith(board, "Renamed");
     await form.enter();
     expect(topKind(loaded)).toBe("ticket");
@@ -382,8 +382,10 @@ describe("an edit", () => {
   test("`e` and `n` open the form from every view", async () => {
     const loaded = await ticketsProject(spread(2, ["Backlog", "To do"]));
     const form = await mountForm(loaded);
-    for (const view of ["1", "2", "3"]) {
-      await form.press(view);
+    const views: string[] = [];
+    for (let turn = 0; turn < 3; turn++) {
+      await form.press("]");
+      views.push(loaded.app.getState().ticketsPage.view);
       await form.press("e");
       expect(topKind(loaded)).toBe("ticket-form");
       expect(loaded.app.getState().screens.at(-1)?.ticketId).toBeDefined();
@@ -395,6 +397,7 @@ describe("an edit", () => {
       await form.pressEscape();
       expect(topKind(loaded)).toBe("tickets");
     }
+    expect(views).toEqual(["backlog", "board", "table"]);
   });
 
   test("a ticket deleted elsewhere keeps the form and its values; the save says why", async () => {

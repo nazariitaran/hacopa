@@ -419,9 +419,9 @@ describe("the sort and the filter", () => {
       sort: { column: "title", direction: "descending" },
     };
 
-    await press("1");
+    await press("[");
     expect(viewOf(app)).toBe("board");
-    const back = await press("2");
+    const back = await press("]");
     expect(rowIds(back)).toEqual(rows);
     expect(filterLine(back)).toMatch(/Filter │ada +2 of 8 tickets/);
     expect(headerOf(back)).toMatch(/Title +↓/);

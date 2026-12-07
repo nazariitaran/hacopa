@@ -239,6 +239,7 @@ export const APP_COMMANDS: readonly CommandSpec[] = [
     title: "Copy",
     layer: "page:selection",
     keys: ["mod+c"],
+    footer: "hide",
     run: copySelection,
   },
   ...(

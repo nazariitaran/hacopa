@@ -8,11 +8,12 @@ import {
 import { writePageBody } from "../../../src/service/pages.ts";
 import { shortLocalDate } from "../../../src/tui/state/ticket-table.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
+import { footerOf } from "../commands/harness.tsx";
 import { docsProject, mountDocs, pageNamed } from "../docs/helpers.tsx";
 import { cursorLine, cursorRow, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { anchorFor, closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
-import { lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -129,9 +130,9 @@ describe("the Inbox page", () => {
     expect(row).toMatch(/ Anonymous +0 /);
   });
 
-  test("2 shows the resolved threads only, with no Status column", async () => {
+  test("Resolved shows the resolved threads only, with no Status column", async () => {
     const { press, loaded } = await threeThreads();
-    const shown = await press("2");
+    const shown = await press("]");
     expect(loaded.app.getState().inboxPage.filter).toBe("resolved");
     expect(lineWith(shown, "Page")).not.toContain("Status");
     expect(lineWith(shown, "Three")).toContain('"stays"');
@@ -140,7 +141,7 @@ describe("the Inbox page", () => {
 
   test("All shows every thread with a Status column saying Open or Resolved", async () => {
     const { press, loaded } = await threeThreads();
-    const shown = await press("3");
+    const shown = await press("[");
     expect(loaded.app.getState().inboxPage.filter).toBe("all");
     expect(lineWith(shown, "Page")).toContain("Status");
     expect(lineWith(shown, "Three")).toContain("Resolved");
@@ -150,7 +151,7 @@ describe("the Inbox page", () => {
     expect(shown).toContain('"gone soon"');
   });
 
-  test("] and [ step through Open, Resolved and All, wrapping, and 1 goes back to Open", async () => {
+  test("] and [ step through Open, Resolved and All, wrapping; the number keys do nothing", async () => {
     const { press, setup, loaded } = await threeThreads();
     const filter = () => loaded.app.getState().inboxPage.filter;
     await press("]");
@@ -163,7 +164,10 @@ describe("the Inbox page", () => {
     expect(open).not.toContain('"stays"');
     await press("[");
     expect(filter()).toBe("all");
-    await press("1");
+    for (const key of ["1", "2"]) await press(key);
+    expect(filter()).toBe("all");
+    await press("]");
+    for (const key of ["2", "3"]) await press(key);
     expect(filter()).toBe("open");
     expect(setup.captureCharFrame()).toContain("A reply");
   });
@@ -283,10 +287,46 @@ describe("the Inbox page", () => {
     expect(sort()).toEqual({ column: "replies", direction: "ascending" });
   });
 
+  test("a click on a filter's tab in the header shows it", async () => {
+    const { setup, loaded } = await threeThreads();
+    const filter = () => loaded.app.getState().inboxPage.filter;
+    for (const [tab, shown] of [
+      ["Resolved", "resolved"],
+      ["All", "all"],
+      ["Open", "open"],
+    ] as const) {
+      const header = lines(setup.captureCharFrame())[0] ?? "";
+      const at = columnOf(header, tab, columnOf(header, "Inbox") + "Inbox".length);
+      await step(setup, () => setup.mockMouse.click(at, 0));
+      expect(filter()).toBe(shown);
+    }
+  });
+
+  test("the footer and help step the filters as views, with no number keys", async () => {
+    const loaded = await docsProject({ pages: [{ name: "Quiet", body: "Nothing here." }] });
+    const { frame, press } = await mountInbox(loaded, { width: 160, height: 60 });
+    const footer = footerOf(frame);
+    expect(footer).toContain("[] View");
+    for (const gone of ["[] Filter", "1 Open", "2 Resolved", "3 All"]) {
+      expect(footer).not.toContain(gone);
+    }
+    const help = await press("?");
+    for (const title of ["Next view", "Previous view"]) expect(help).toContain(title);
+    for (const gone of [
+      "Next filter",
+      "Previous filter",
+      "Open threads",
+      "Resolved threads",
+      "All threads",
+    ]) {
+      expect(help).not.toContain(gone);
+    }
+  });
+
   test("a filter that hides the selected thread puts the cursor on the first row; enter goes back to the table", async () => {
     const { press, setup, loaded } = await threeThreads();
     const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
-    await press("3");
+    await press("[");
     // By comment, Z to A: Two, Three, A reply.
     await press("o");
     await press("o");
@@ -318,15 +358,15 @@ describe("the Inbox page", () => {
 
   test("a sort by Status keeps its column on the Open tab", async () => {
     const { press, loaded } = await threeThreads();
-    await press("3");
+    await press("[");
     for (let turn = 0; turn < 6; turn++) await press("o");
     expect(loaded.app.getState().inboxPage.sort?.column).toBe("status");
-    expect(lineWith(await press("1"), "Comment")).toMatch(/Status +↑/);
+    expect(lineWith(await press("]"), "Comment")).toMatch(/Status +↑/);
   });
 
   test("on All the sort steps through Status too, open threads first", async () => {
     const { press, setup, loaded } = await threeThreads();
-    await press("3");
+    await press("[");
     for (let turn = 0; turn < 6; turn++) await press("o");
     expect(loaded.app.getState().inboxPage.sort).toEqual({
       column: "status",
@@ -341,8 +381,8 @@ describe("the Inbox page", () => {
     const loaded = await docsProject({ pages: [{ name: "Quiet", body: "Nothing here." }] });
     const { frame, press } = await mountInbox(loaded, { width: 100, height: 20 });
     expect(frame).toContain("No open threads");
-    expect(await press("2")).toContain("No resolved threads");
-    expect(await press("3")).toContain("No threads");
+    expect(await press("]")).toContain("No resolved threads");
+    expect(await press("]")).toContain("No threads");
     // Nothing under the cursor: enter opens nothing.
     await press("return");
     expect(screenKinds(loaded)).toEqual(["inbox"]);

@@ -20,7 +20,7 @@ afterEach(closeHandles);
 const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   board: {
     80: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter",
-    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  del Delete  [] View  1 Board  2 Table",
+    120: "↑↓←→ Move  enter Open  n New  e Edit  s Status  / Filter  del Delete  [] View",
   },
   backlog: {
     80: "↑↓ Move  enter Open  n New  e Edit  s Status  ⇧↑↓ Reorder",
@@ -28,7 +28,7 @@ const FOOTERS: Record<TicketView, Record<80 | 120, string>> = {
   },
   table: {
     80: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort",
-    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View  1 Board  2 Table",
+    120: "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete  [] View",
   },
 };
 
@@ -48,7 +48,18 @@ describe("the Tickets page's footer", () => {
           .split("  ")
           .filter((hint) => !FOOTERS[view][width].includes(hint));
         for (const hint of dropped) expect(footer).not.toContain(hint);
-        for (const hidden of ["pgup", "pgdn", "home", "end", "Page", "First", "Last"]) {
+        for (const hidden of [
+          "pgup",
+          "pgdn",
+          "home",
+          "end",
+          "Page",
+          "First",
+          "Last",
+          "1 Board",
+          "2 Table",
+          "3 Backlog",
+        ]) {
           expect(footer).not.toContain(hidden);
         }
       });
@@ -85,7 +96,7 @@ describe("the Tickets page's footer", () => {
     const loaded = await ticketsProject([]);
     const { setup } = await mountTickets(mount, loaded, { width: 80 });
     const footer = footerOf(setup.captureCharFrame());
-    expect(footer).toStartWith("↑↓←→ Move  n New  / Filter  [] View  1 Board  2 Table  ");
+    expect(footer).toStartWith("↑↓←→ Move  n New  / Filter  [] View  ");
     for (const hint of ["Open", "Edit", "Status", "Delete"]) expect(footer).not.toContain(hint);
   });
 
@@ -154,9 +165,7 @@ describe("the Tickets page's footer", () => {
     await press("/");
     for (const letter of "zzz") await press(letter);
     const empty = footerOf(await pressEscape());
-    expect(empty).toStartWith(
-      "n New  / Filter  o Sort  esc Clear filter  [] View  1 Board  2 Table  3 Backlog",
-    );
+    expect(empty).toStartWith("n New  / Filter  o Sort  esc Clear filter  [] View  ");
     expect(footerOf(await pressEscape())).toStartWith(
       "↑↓ Move  enter Open  n New  e Edit  s Status  / Filter  o Sort  del Delete",
     );
