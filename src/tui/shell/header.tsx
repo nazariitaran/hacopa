@@ -59,7 +59,9 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const lit = state === undefined ? undefined : litTab(state, screens)?.kind;
   const pushed = state === undefined ? undefined : pushedScreen(state, screens);
   const changed = state === undefined ? new Set<ScreenKind>() : changedPages(state.refreshChanges);
-  const openThreads = state?.project?.inboxThreads?.filter((thread) => !thread.resolved).length;
+  const counts = state?.project?.openThreadCounts;
+  const openThreads =
+    counts === undefined ? 0 : Object.values(counts).reduce((sum, count) => sum + count, 0);
   const kinds =
     name === undefined
       ? []
@@ -98,8 +100,7 @@ export function Header({ screens }: { screens: ScreenSet }) {
     const tabs = kinds.map((kind) => ({
       kind,
       title: screens[kind].title,
-      count:
-        kind === "inbox" && openThreads !== undefined && openThreads > 0 ? ` ${openThreads}` : "",
+      count: kind === "inbox" && openThreads > 0 ? ` ${openThreads}` : "",
       mark: changed.has(kind) ? icons.changed : "",
     }));
     const pushedLabel = pushed !== undefined;

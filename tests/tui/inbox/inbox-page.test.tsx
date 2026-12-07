@@ -80,6 +80,26 @@ describe("the Inbox page", () => {
     return { ...mounted, loaded, replied };
   }
 
+  test("the Inbox tab counts the open threads before the Inbox is first shown", async () => {
+    const body = "Alpha first line.\n\nAlpha second line.";
+    const loaded = await docsProject({ pages: [{ name: "Alpha", body }] });
+    const alpha = pageNamed(loaded.app, "Alpha").id;
+    await createPageThread(loaded.handle, alpha, [anchorFor(body, "first")], "One", null);
+    await createPageThread(loaded.handle, alpha, [anchorFor(body, "second")], "Two", null);
+    const resolved = await createPageThread(
+      loaded.handle,
+      alpha,
+      [anchorFor(body, "Alpha second")],
+      "Three",
+      null,
+    );
+    await resolvePageThread(loaded.handle, resolved.id);
+    await loaded.app.actions.refresh();
+    const { setup } = await mountDocs(mount, loaded, { width: 120, height: 24 });
+    expect(loaded.app.getState().project?.inboxThreads).toBeUndefined();
+    expect(lineWith(setup.captureCharFrame(), "Inbox")).toContain("Inbox 2");
+  });
+
   test("opens on the open threads of every page, with no Status column", async () => {
     const { frame, loaded } = await threeThreads();
     expect(screenKinds(loaded)).toEqual(["inbox"]);
