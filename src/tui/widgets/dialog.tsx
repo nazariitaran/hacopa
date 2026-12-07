@@ -300,6 +300,7 @@ export function FormDialog(props: FormDialogProps) {
         onCancel={() => props.onCancel()}
         submitLabel={submitLabel}
         cancelLabel={cancelLabel}
+        dialogButtons
         focused={focused}
         {...given({ messages: props.messages, active: props.active })}
       />

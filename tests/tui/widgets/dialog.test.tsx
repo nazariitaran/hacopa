@@ -395,6 +395,14 @@ describe("a form dialog", () => {
     expect(lineWith(frame, "OK ]")).toContain("[ OK ] [ Cancel ]");
   });
 
+  test("sets its buttons at the right, a blank line below the last field", async () => {
+    const { setup } = await mountForm();
+    const frame = setup.captureCharFrame();
+    expect(lineWith(frame, "OK ]")).toContain("[ OK ] [ Cancel ] │");
+    expect(lines(frame)[rowOf(frame, "OK ]") - 1]).toMatch(/│\s+│/);
+    expect(rowOf(frame, "OK ]")).toBe(rowOf(frame, "Colour") + 3);
+  });
+
   test("takes the labels it is given", async () => {
     const { setup } = await mountForm({ submitLabel: "Add", cancelLabel: "Back" });
     expect(lineWith(setup.captureCharFrame(), "Add ]")).toContain("[ Add ] [ Back ]");

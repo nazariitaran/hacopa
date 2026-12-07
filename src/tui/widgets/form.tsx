@@ -95,6 +95,8 @@ export interface FormProps {
   /** A button after the fields, when given; so is `cancelLabel`. */
   readonly submitLabel?: string;
   readonly cancelLabel?: string;
+  /** The buttons sit at the right, a line below the fields, as in every dialog. */
+  readonly dialogButtons?: boolean;
   /** Whether the form holds focus at all; it gives it to one of its fields. */
   readonly focused?: boolean;
   /** A click on a field focuses it within the form, and asks the caller for focus. */
@@ -610,7 +612,15 @@ export function Form(props: FormProps) {
             );
           })}
           {buttons.length === 0 ? null : (
-            <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+            <box
+              flexDirection="row"
+              height={1}
+              flexShrink={0}
+              gap={1}
+              {...(props.dialogButtons === true
+                ? { justifyContent: "flex-end", marginTop: 1 }
+                : {})}
+            >
               {buttons}
             </box>
           )}
