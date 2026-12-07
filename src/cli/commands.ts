@@ -11,7 +11,10 @@ const STATUS_ARG: ArgSpec = { name: "name", summary: "the status's name" };
 const TAG_ARG: ArgSpec = { name: "name", summary: "the tag's name" };
 const MILESTONE_ARG: ArgSpec = { name: "name", summary: "the milestone's name" };
 const MILESTONE_ID: ArgSpec = { name: "id", summary: "the milestone's id" };
-const MILESTONE_REF: ArgSpec = { name: "ref", summary: 'the milestone\'s id, or its "name"' };
+const MILESTONE_REF: ArgSpec = {
+  name: "ref",
+  summary: "the milestone's id, or its name in double quotes",
+};
 const MILESTONE_IF_MATCH: FlagSpec = {
   name: "if-match",
   kind: "string",
@@ -21,7 +24,7 @@ const MILESTONE_IF_MATCH: FlagSpec = {
 
 const PLAN_ARG: ArgSpec = { name: "name", summary: "the plan's name" };
 const PLAN_ID: ArgSpec = { name: "id", summary: "the plan's id" };
-const PLAN_REF: ArgSpec = { name: "ref", summary: 'the plan\'s id, or its "name"' };
+const PLAN_REF: ArgSpec = { name: "ref", summary: "the plan's id, or its name in double quotes" };
 const PLAN_IF_MATCH: FlagSpec = {
   name: "if-match",
   kind: "string",
@@ -64,7 +67,7 @@ const PLAN_FLAGS: readonly FlagSpec[] = [
 const PAGE_ID: ArgSpec = { name: "id", summary: "the page's id" };
 const PAGE_REF: ArgSpec = {
   name: "ref",
-  summary: 'the page\'s id, or its "path", as in "guides/Install"',
+  summary: 'the page\'s id, or its path in double quotes, as in "guides/Install"',
 };
 const FOLDER_ID: ArgSpec = { name: "id", summary: "the folder's id" };
 const THREAD_ARG: ArgSpec = { name: "id", summary: "the thread's id" };
@@ -153,7 +156,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "ticket show",
     summary: "show a ticket",
     needsProject: true,
-    args: [{ name: "ref", summary: 'the ticket\'s id, or its "title"' }],
+    args: [{ name: "ref", summary: "the ticket's id, or its title in double quotes" }],
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
   },
   {
@@ -161,7 +164,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary:
       "in a terminal, open the TUI on the ticket over the startup page; else check that it exists",
     needsProject: true,
-    args: [{ name: "ref", summary: 'the ticket\'s id, or its "title"' }],
+    args: [{ name: "ref", summary: "the ticket's id, or its title in double quotes" }],
     run: async (call) => (await import("./open.ts")).openCheck(call, "ticket"),
   },
   {
@@ -644,7 +647,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [
       {
         name: "ref",
-        summary: 'the page\'s id, or its "path"; omit to check every page',
+        summary: "the page's id, or its path in double quotes; omit to check every page",
         optional: true,
       },
     ],
