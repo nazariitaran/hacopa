@@ -115,7 +115,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A command that changes or deletes a ticket, milestone, plan, page or folder takes its id; the
   spec's `check` refuses anything else as `usage` with `details.argument: "id"`, so a name fails
   before the project opens. The store and the services address milestones and plans by id too.
-- A read (`show`, `open`, `plan trace`, `page check`) takes a `<ref>`: `openTarget()` and
+- A read (`show`, `open`, `export`, `plan trace`, `page check`) takes a `<ref>`: `openTarget()` and
   `resolveOpenTarget()` in `src/core/open-target.ts` read it, through `refId()` in
   `src/cli/refs.ts`. Digits are an id; anything else is a name, which for a ticket is its title and
   for a page its path. The shell drops the quotes a name is written in, so they cannot tell an id
@@ -147,12 +147,12 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets are the user's to change.
-- The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `comment
-  create` (and `page update` on a page that already has threads) load it, with `import()`.
-  `tests/cli/import-closure.test.ts` records the modules each call loads: those three load the
-  parser, while one call per handler module and every other command of `src/cli/pages.ts` and
-  `src/cli/comments.ts` load none. A new `import()` of the parser in another handler module puts
-  that module's commands in the test.
+- The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `page
+  export`, `ticket export`, `comment create` (and `page update` on a page that already has threads)
+  load it, with `import()`. `tests/cli/import-closure.test.ts` records the modules each call loads:
+  those commands load the parser, while one call per handler module and every other command of
+  `src/cli/pages.ts` and `src/cli/comments.ts` load none. A new `import()` of the parser in another
+  handler module puts that module's commands in the test.
 - The diagram parsers, `src/core/diagram/` past `fences.ts`, stay out of `page check`'s graph
   unless a page it checks has a mermaid fence, as `mermaidFences()` finds them on the parsed page:
   then `page check` loads `checkDiagram` with `import()` and passes it to `checkPage()`, and

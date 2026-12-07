@@ -93,6 +93,13 @@ const SCOPE_FLAG: FlagSpec = {
   summary: "user or project; needed for a key that both scopes have",
 };
 
+const OUTPUT_FLAG: FlagSpec = {
+  name: "output",
+  kind: "string",
+  value: "path",
+  summary: "write the exported markdown to this file instead of stdout",
+};
+
 /**
  * The shipped commands. Each handler module is loaded with `import()` inside `run`, so a call loads
  * only the command it runs.
@@ -158,6 +165,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [{ name: "ref", summary: "the ticket's id, or its title in double quotes" }],
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
+  },
+  {
+    name: "ticket export",
+    summary: "export a ticket as standard markdown with its metadata, description and comments",
+    needsProject: true,
+    args: [{ name: "ref", summary: "the ticket's id, or its title in double quotes" }],
+    flags: [OUTPUT_FLAG],
+    check: async (line) => (await import("./export.ts")).checkExportOutput(line, "ticket export"),
+    run: async (call) => (await import("./export.ts")).ticketExport(call),
   },
   {
     name: "ticket open",
@@ -567,6 +583,16 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     args: [PAGE_REF],
     run: async (call) => (await import("./pages.ts")).pageShow(call),
+  },
+  {
+    name: "page export",
+    summary:
+      "export a page as standard markdown, transforming custom blocks and evaluating live queries",
+    needsProject: true,
+    args: [PAGE_REF],
+    flags: [OUTPUT_FLAG],
+    check: async (line) => (await import("./export.ts")).checkExportOutput(line, "page export"),
+    run: async (call) => (await import("./export.ts")).pageExport(call),
   },
   {
     name: "page open",

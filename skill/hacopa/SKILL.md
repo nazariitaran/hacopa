@@ -1,6 +1,6 @@
 ---
 name: hacopa
-description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags, milestones or dependencies, write, check or organise project pages and folders, or comment on pages and tickets.
+description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags, milestones or dependencies, write, check, export or organise project pages and folders, or comment on pages and tickets.
 ---
 
 # hacopa
@@ -28,7 +28,7 @@ existing project, or `hacopa init` (from a worktree root it registers the main c
 
 A command that changes or deletes a ticket, milestone, plan, page or folder takes its id; anything
 else there is `usage` (exit 2, `details.argument: "id"`). Read the id from the create result or a
-list. `show`, `open`, `plan trace` and `page check` take the id or the name, ignoring case: a
+list. `show`, `open`, `export`, `plan trace` and `page check` take the id or the name, ignoring case: a
 ticket's title, a page's path (`guides/Install`; a top-level page's path is its name), a plan's or
 milestone's name. Digits are always an id; a name of digits only keeps its quotes inside single
 ones (`'"2026"'`). A title two tickets share is `validation`, rule `ambiguous-title`, with
@@ -53,12 +53,16 @@ printf 'One page per command, with examples.' | hacopa ticket update 2 --descrip
 hacopa ticket move 3 --top --json
 hacopa ticket show 99 --json    # exits 1, code: not-found
 hacopa ticket show "write help" --json
+hacopa ticket export 1 --json
 hacopa ticket update "Write help" --title "Write the help" --json  # exits 2, code: usage
 ```
 
 New tickets go last in the starting status. `ticket list` is in rank order, matching every filter
 (`--status`, `--tag`, `--assignee`, `--milestone`, `--category`: `backlog`, `unstarted`, `started`,
-`complete`). Updates change named fields; `""` clears `--description`, `--assignee`, `--milestone`
+`complete`). `ticket export <ref> [--output <path>]` renders a ticket's metadata, description and
+comments to portable GFM, transforming `:::` blocks, evaluating `::` blocks and resolving `[[...]]`
+links (`--json` returns `{id, title, markdown}` plus `path` with `--output`; an unwritable output
+path fails with `validation`, rule `output-path`). Updates change named fields; `""` clears `--description`, `--assignee`, `--milestone`
 or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
 
 ## The working loop
@@ -301,7 +305,7 @@ check` finds them and names the path of a page with the link's last name). Lists
 order; `folder delete` removes everything inside. Run `hacopa syntax` (no project; `--json` gives `{text}`) for markdown, `[[...]]`
 links and `:::`/`::` blocks; fences in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python,
 JSON, CSS, HTML, XML, C#, Java, Lua, PHP and unified diffs highlight in the TUI, others show plain (CLI prints
-bodies as written). Mermaid flowchart, state, C4, sequence, ER and mind map fences are drawn in the TUI and checked by `page check`. `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin).
+bodies as written). Mermaid flowchart, state, C4, sequence, ER and mind map fences are drawn in the TUI and checked by `page check`. `page check` checks `--body -`, `<ref>` or all pages; problems fail with `validation`, rule `page-problems`, `details.problems` (`[{page, line, rule, message}]`, `page` `null` on stdin). `page export <ref> [--output <path>]` exports a page to portable GFM, transforming `:::` blocks, evaluating `::` blocks (`::plan` becomes a Mermaid `flowchart LR`) and resolving `[[...]]` links (`--json` returns `{id, name, folder, markdown}` plus `path` with `--output`).
 
 ```sh
 hacopa folder create guides/setup --json
@@ -317,6 +321,7 @@ hacopa page check --json
 printf 'See [[Next]].\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 etag=$(hacopa page show guides/install --json | jq -r .etag)
 printf '# Install\n\nSee [[guides/setup/Next]] and run it.\n' | hacopa page update 1 --body - --if-match "$etag" --json
+hacopa page export guides/install --json
 hacopa page rename 1 Setup --json
 hacopa page move 1 --folder guides/setup --json
 hacopa syntax --json

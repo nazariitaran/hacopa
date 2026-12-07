@@ -150,6 +150,34 @@ describe("the CLI does not load the markdown parser", () => {
     expect(diagramModules(prose)).toEqual(FENCES);
   });
 
+  test("page export and ticket export load the exporter, and no diagrams or highlighting", async () => {
+    const exportedPage = await loadedModules([
+      MAIN,
+      "page",
+      "export",
+      "guides/Install",
+      "--project",
+      fixture.name,
+    ]);
+    expect(exportedPage).toContain(join(REPO, "src/cli/export.ts"));
+    expect(parserModules(exportedPage)).toContain(join(PARSER, "export.ts"));
+    expect(diagramModules(exportedPage)).toEqual([]);
+    expect(highlightingModules(exportedPage)).toEqual([]);
+
+    const exportedTicket = await loadedModules([
+      MAIN,
+      "ticket",
+      "export",
+      "1",
+      "--project",
+      fixture.name,
+    ]);
+    expect(exportedTicket).toContain(join(REPO, "src/cli/export.ts"));
+    expect(parserModules(exportedTicket)).toContain(join(PARSER, "export.ts"));
+    expect(diagramModules(exportedTicket)).toEqual([]);
+    expect(highlightingModules(exportedTicket)).toEqual([]);
+  });
+
   test("comment create, and page update on a page with threads, load the parser", async () => {
     const created = await loadedModules([
       ...[MAIN, "comment", "create", "Commented", "--quote", "Check the config."],

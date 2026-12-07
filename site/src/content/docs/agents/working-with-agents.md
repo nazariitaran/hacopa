@@ -53,7 +53,7 @@ The flag is optional: a write without it always goes through, so a person can ch
 
 ## Addressing things
 
-A command that changes or deletes a ticket, milestone, plan, page or folder takes its id. `show`, `open`, `plan trace` and `page check` also take a name, ignoring case: a ticket's title, a page's path, a plan's or milestone's name. Flags that name another thing, such as `--milestone` or `--folder`, take its name.
+A command that changes or deletes a ticket, milestone, plan, page or folder takes its id. `show`, `open`, `export`, `plan trace` and `page check` also take a name, ignoring case: a ticket's title, a page's path, a plan's or milestone's name. Flags that name another thing, such as `--milestone` or `--folder`, take its name.
 
 ## The working loop
 
