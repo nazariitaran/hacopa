@@ -38,7 +38,7 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 ## The look
 
 - `src/styles/site.css` styles the site over the generated colours and uses only their variables, never a colour literal, so both themes and any theme change follow. A TUI colour the site needs goes into `scripts/gen-theme.ts` as a `--hacopa-*` variable.
-- `src/components/Hero.astro` replaces Starlight's hero on every splash page (the home page and `404.md`). It draws `hero.image.file` full width under the title; an image in the page body would sit below the hero instead.
+- `src/components/Hero.astro` replaces Starlight's hero on every splash page (the home page and `404.md`). It draws `hero.image` full width under the title.
 - Fira Code is self-hosted from `@fontsource-variable/fira-code` and its ligatures are off wherever it is used, so a command shows the characters typed (`!=`, `->`, `||`).
 
 ## Checks

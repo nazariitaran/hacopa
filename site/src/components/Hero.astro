@@ -1,10 +1,27 @@
 ---
 import { Image } from "astro:assets";
+import DraftContentNotice from "virtual:starlight/components/DraftContentNotice";
 import { LinkButton } from "@astrojs/starlight/components";
 
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline, image, actions = [] } = data.hero || {};
-const shot = image && "file" in image ? image : undefined;
+
+let dark: ImageMetadata | undefined;
+let light: ImageMetadata | undefined;
+let rawHtml: string | undefined;
+if (image) {
+  if ("file" in image) dark = image.file;
+  else if ("dark" in image) {
+    dark = image.dark;
+    light = image.light;
+  } else rawHtml = image.html;
+}
+const alt = image?.alt ?? "";
+const imageAttrs = {
+  alt,
+  sizes: "(min-width: 76rem) 72rem, 100vw",
+  loading: "eager" as const,
+};
 ---
 
 <div class="hero">
@@ -13,6 +30,7 @@ const shot = image && "file" in image ? image : undefined;
     <h1 id="_top" data-page-title>
       <span set:html={title} /><span class="hero-caret" aria-hidden="true"></span>
     </h1>
+    {data.draft && <DraftContentNotice />}
     <div class="hero-side">
       {tagline && <p class="hero-tagline" set:html={tagline} />}
       {actions.length > 0 && (
@@ -20,22 +38,33 @@ const shot = image && "file" in image ? image : undefined;
           {actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
             <LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
               {text}
+              {icon?.html && <Fragment set:html={icon.html} />}
             </LinkButton>
           ))}
         </div>
       )}
     </div>
   </div>
-  {shot && (
+  {(dark || rawHtml) && (
     <figure class="hero-shot">
-      <Image
-        src={shot.file}
-        alt={shot.alt ?? ""}
-        widths={[800, 1200, 1600, shot.file.width]}
-        sizes="(min-width: 76rem) 72rem, 100vw"
-        loading="eager"
-        fetchpriority="high"
-      />
+      {dark && (
+        <Image
+          src={dark}
+          widths={[800, 1200, 1600, dark.width]}
+          fetchpriority={light ? undefined : "high"}
+          class:list={{ "light:sl-hidden": Boolean(light) }}
+          {...imageAttrs}
+        />
+      )}
+      {light && (
+        <Image
+          src={light}
+          widths={[800, 1200, 1600, light.width]}
+          class="dark:sl-hidden"
+          {...imageAttrs}
+        />
+      )}
+      {rawHtml && <Fragment set:html={rawHtml} />}
     </figure>
   )}
 </div>
