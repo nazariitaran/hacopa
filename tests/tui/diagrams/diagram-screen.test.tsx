@@ -415,7 +415,7 @@ describe("zoom", () => {
     return { loaded, ...(await openDiagram(loaded, "Schema")) };
   }
 
-  test("opens at the level that fits, named at the right of the title row", async () => {
+  test("opens in full detail, named at the right of the title row", async () => {
     const { frame } = await openSchema();
     expect(titleRow(frame)).toMatch(/^ER diagram +full$/);
     expect(frame).toContain("string  email");
@@ -445,19 +445,21 @@ describe("zoom", () => {
     expect(titleRow(full)).toMatch(/full$/);
     expect(full).toContain("string  email");
     await press("-");
-    await press("0");
+    // The schema fits the screen in full.
+    const fit = await press("0");
     expect(shown(loaded.app).view.level).toBeNull();
+    expect(titleRow(fit)).toMatch(/full$/);
   });
 
-  test("a diagram too large for the screen opens at a level that fits, and 0 goes back to it", async () => {
+  test("a diagram too large for the screen opens in full detail too, and 0 picks the level that fits", async () => {
     const loaded = await docsProject({
       pages: [{ name: "Saas", body: fence(ER_SAAS) }],
       startOnDocs: true,
     });
     const { frame, press } = await openDiagram(loaded, "Saas");
-    expect(titleRow(frame, "Multi-tenant SaaS")).toMatch(/names only$/);
-    expect(titleRow(await press("+"), "Multi-tenant SaaS")).toMatch(/keys only$/);
+    expect(titleRow(frame, "Multi-tenant SaaS")).toMatch(/full$/);
     expect(titleRow(await press("0"), "Multi-tenant SaaS")).toMatch(/names only$/);
+    expect(titleRow(await press("+"), "Multi-tenant SaaS")).toMatch(/keys only$/);
   });
 
   test("a focused relationship says its label at a level that draws none", async () => {

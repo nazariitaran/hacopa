@@ -525,8 +525,9 @@ the keys; this file holds the mechanics behind them.
   `shownDiagram()`, whose scene is `viewScene()`: the diagram's own when nothing is collapsed, else
   the map laid out again, kept per collapsed set. A painter or command that reads `drawn.scene`
   draws the map with every node open.
-- The zoom level is `diagramView.level`: a level of `ZOOM_LEVELS` for the diagram's kind, or null
-  for the most detailed one whose scene fits the canvas, else the one least past it. Fitting needs
+- The zoom level is `diagramView.level`: a level of `ZOOM_LEVELS` for the diagram's kind, `full`
+  in a new view, or null (after `0`) for the most detailed one whose scene fits the canvas, else
+  the one least past it. Fitting needs
   the size, so the painter takes its scene from `viewScene(drawn, view, size)` at the size it
   paints, never from `shownDiagram()`, whose scene is at the size last drawn. Each level's diagram
   is laid out once and kept with the full one (`levelDiagram()`), and `drawnDiagram()` gives one

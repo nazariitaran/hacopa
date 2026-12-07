@@ -46,7 +46,7 @@ function walkSpan(scene: Scene): number {
   return 1;
 }
 
-test("on the largest sample at full detail at 200 by 50, a focus move and a pan draw within budget", async () => {
+test("on the largest sample at 200 by 50, a focus move and a pan draw within budget", async () => {
   const source = largestSample();
   const loaded = await docsProject({
     pages: [{ name: "Diagram", body: ["```mermaid", source, "```"].join("\n") }],
@@ -65,11 +65,6 @@ test("on the largest sample at full detail at 200 by 50, a focus move and a pan 
     if (found === undefined) throw new Error("the diagram's screen is not on top");
     return found;
   };
-  // At full detail, the largest scene, which would otherwise open at a level that fits the canvas.
-  await step(setup, () => {
-    const { screen, view } = shown();
-    app.actions.setDiagramView(screen.id, { ...view, level: "full" });
-  });
   const span = walkSpan(shown().scene);
 
   // Focus the first, then walk down and back up, each move landing on another box or message.

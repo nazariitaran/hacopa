@@ -135,7 +135,7 @@ mindmap
 
 ## The diagram view
 
-`enter` or a click on a diagram's caption opens it on a screen of its own, in the most detail that fits the screen. The focused box and its edges are highlighted, and the line under the caption names it and where its edges go.
+`enter` or a click on a diagram's caption opens it on a screen of its own, in full detail. The focused box and its edges are highlighted, and the line under the caption names it and where its edges go.
 
 ![The flowchart in the diagram view](../../../../../assets/site/diagram-view.png)
 

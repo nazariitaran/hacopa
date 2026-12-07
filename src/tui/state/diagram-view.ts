@@ -134,7 +134,7 @@ export function drawnDiagram(body: string | null, index: number): DrawnDiagram |
 
 const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
 
-/** A new view: nothing focused or collapsed, at the scene's top-left corner. */
+/** A new view: nothing focused or collapsed, at full detail, at the scene's top-left corner. */
 export function diagramViewStart(): DiagramViewState {
   return {
     focus: null,
@@ -144,7 +144,7 @@ export function diagramViewStart(): DiagramViewState {
     wheelY: 0,
     size: null,
     collapsed: NOTHING_COLLAPSED,
-    level: null,
+    level: "full",
   };
 }
 

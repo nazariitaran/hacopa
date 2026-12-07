@@ -420,8 +420,9 @@ describe("zoom levels", () => {
     expect(viewScene(saas(), zoomed(saas(), there, -1))).toBe(viewScene(saas(), start));
   });
 
-  test("open at the most detailed level that fits; full before the first draw", () => {
-    expect(levelShown(saas(), diagramViewStart())).toBe("full");
+  test("a new view is in full detail; with no level chosen, the most detailed one that fits", () => {
+    expect(levelShown(saas(), diagramViewStart(), { width: 60, height: 20 })).toBe("full");
+    expect(levelShown(saas(), { ...diagramViewStart(), level: null })).toBe("full");
     expect(levelShown(saas(), at(700, 140))).toBe("full");
     expect(levelShown(saas(), at(420, 100))).toBe("keys");
     expect(levelShown(saas(), at(220, 70))).toBe("names");
