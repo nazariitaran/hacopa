@@ -47,6 +47,19 @@ function treeRows(frame: string): string[] {
   return rows;
 }
 
+/** The ids of the folders the database holds closed. */
+function savedClosed(loaded: LoadedApp): number[] {
+  const db = new Database(loaded.fixture.databasePath, { readonly: true });
+  try {
+    return db
+      .query<{ id: number }, []>("SELECT id FROM folder WHERE collapsed = 1 ORDER BY id")
+      .all()
+      .map((row) => row.id);
+  } finally {
+    db.close();
+  }
+}
+
 async function expectCliAgrees(loaded: LoadedApp): Promise<void> {
   expect(await cliDocs(loaded)).toEqual(stateDocs(loaded.app));
 }
@@ -165,6 +178,61 @@ describe("the tree", () => {
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
   });
 
+  test("closing and opening a folder is saved, and the project opens with it closed", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app, fixture } = loaded;
+    const { arrow, setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    const archive = folderNamed(app, "Archive");
+    await step(setup, () => app.actions.setFolderOpen(archive.id, false));
+    await arrow("up");
+    await arrow("up");
+    await arrow("left");
+    await until(setup, () => savedClosed(loaded).length === 2);
+    expect(savedClosed(loaded)).toEqual([guides.id, archive.id].sort((a, b) => a - b));
+    await arrow("right");
+    await until(setup, () => savedClosed(loaded).length === 1);
+    expect(savedClosed(loaded)).toEqual([archive.id]);
+
+    const log = createLogger({
+      folder: mkdtempSync(join(fixture.env.HACOPA_HOME, "log-")),
+      front: "tui",
+    });
+    const again = createAppStore({ log, env: fixture.env });
+    expect(await again.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(
+      true,
+    );
+    expect(again.getState().docsPage.closed).toEqual(new Set([archive.id]));
+    await again.getState().project?.handle.close();
+  });
+
+  test("a folder closed just before the project closes is saved once the queued writes settle", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const archive = folderNamed(app, "Archive");
+    app.actions.setFolderOpen(archive.id, false);
+    await app.actions.settled();
+    expect(savedClosed(loaded)).toEqual([archive.id]);
+  });
+
+  test("a page opened as a target opens and saves the closed folders above it", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { setup } = await mountDocs(mount, loaded);
+    const guides = folderNamed(app, "Guides");
+    const deep = folderNamed(app, "Guides/Deep");
+    const archive = folderNamed(app, "Archive");
+    for (const folder of [guides, deep, archive]) {
+      await step(setup, () => app.actions.setFolderOpen(folder.id, false));
+    }
+    await step(setup, () => app.actions.showTarget({ kind: "page", name: "Guides/Deep/Inner" }));
+    await app.actions.settled();
+    const inner = pageNamed(app, "Inner");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: inner.id });
+    expect(app.getState().docsPage.closed).toEqual(new Set([archive.id]));
+    expect(savedClosed(loaded)).toEqual([archive.id]);
+  });
+
   test("a selection inside a folder closed elsewhere moves to that folder", async () => {
     const loaded = await docsProject(GUIDES);
     const { app } = loaded;
@@ -219,6 +287,7 @@ describe("the tree's commands", () => {
     const frame = await until(setup, () => app.getState().project?.folders.length === 4);
     expect(app.getState().docsPage.closed.has(guides.id)).toBe(false);
     expect(cursorLine(frame)).toContain("▢ Fresh");
+    await until(setup, () => savedClosed(loaded).length === 0);
   });
 
   test("a taken name, or one a folder cannot have, shows under the field and writes nothing", async () => {

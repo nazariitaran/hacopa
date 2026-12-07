@@ -133,9 +133,10 @@ function lookUpFailed(error: unknown, log: Logger, started: number): never {
   process.exit(exitCode);
 }
 
-/** Closes the open project's handle; a failure to close is left to the process exit. */
+/** Closes the open project's handle after its queued writes; a failure is left to the process exit. */
 async function closeProject(app: AppStore | undefined): Promise<void> {
   try {
+    await app?.actions.settled();
     await app?.getState().project?.handle.close();
   } catch {}
 }

@@ -15,9 +15,11 @@ import {
 import {
   createFolder,
   deleteFolder,
+  listCollapsedFolders,
   listFolders,
   moveFolder,
   renameFolder,
+  setFoldersCollapsed,
 } from "../../src/service/folders.ts";
 import type { ProjectHandle } from "../../src/service/handle.ts";
 import {
@@ -120,6 +122,7 @@ async function build(place: Place): Promise<void> {
     await moveFolder(project, "Guide/Setup/Linux", "Journal");
     await deletePage(project, "Dropped");
     await deleteFolder(project, "Gone");
+    await setFoldersCollapsed(project, [1, 4], true);
 
     const anchor1 = {
       segmentKey: "h:0",
@@ -220,6 +223,14 @@ async function pagesOf(home: string): Promise<unknown> {
   return found;
 }
 
+async function collapsedOf(home: string): Promise<number[]> {
+  let found: number[] = [];
+  await withHandle(home, async (project) => {
+    found = await listCollapsedFolders(project);
+  });
+  return found;
+}
+
 async function commentsOf(home: string): Promise<unknown> {
   let found: unknown;
   await withHandle(home, async (project) => {
@@ -270,7 +281,14 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(7);
+    expect(data.version).toBe(8);
+    expect(data.folders).toContainEqual({
+      id: 4,
+      parentId: null,
+      name: "Journal",
+      collapsed: true,
+    });
+    expect(data.folders).toContainEqual({ id: 2, parentId: 1, name: "Setup", collapsed: false });
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -316,6 +334,7 @@ describe("dev-reload", () => {
     const pages = await pagesOf(source.home);
     expect(await pagesOf(target)).toEqual(pages);
     expect(JSON.stringify(pages)).toContain("Journal/Linux");
+    expect(await collapsedOf(target)).toEqual([1, 4]);
     const comments = await commentsOf(source.home);
     expect(await commentsOf(target)).toEqual(comments);
     expect(JSON.stringify(comments)).toContain("Check heading");
@@ -447,8 +466,18 @@ describe("dev-reload", () => {
   });
 
   /** The built project's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(version: 2 | 3 | 4 | 5 | 6): Promise<string> {
-    const v7 = await Bun.file(builtDump).json();
+  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7): Promise<string> {
+    const v8 = await Bun.file(builtDump).json();
+    const v7 = {
+      ...v8,
+      version: 7,
+      folders: v8.folders.map(({ collapsed: _, ...folder }: Record<string, unknown>) => folder),
+    };
+    if (version === 7) {
+      const file = join(workFolder(), "v7.json");
+      await Bun.write(file, JSON.stringify(v7));
+      return file;
+    }
     const undescribed = (rows: Record<string, unknown>[]) =>
       rows.map(({ description: _, ...row }) => row);
     const v6Full = {
@@ -617,6 +646,16 @@ describe("dev-reload", () => {
     expect(milestones).toEqual(undescribed(sourceMilestones));
     expect(tickets).toEqual(sourceTickets);
     expect(await plansOf(target)).toEqual(undescribed(await plansOf(source.home)));
+  });
+
+  test("load takes a format 7 dump written before closed folders, with every folder open", async () => {
+    const source = built;
+    const v7File = await olderDump(7);
+    const target = freshHome();
+    const loaded = reload(["load", v7File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
+    expect(await collapsedOf(target)).toEqual([]);
   });
 
   test("load --name gives the loaded project another name", async () => {

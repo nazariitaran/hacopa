@@ -3,9 +3,9 @@
 // etag and time, so the new database lists the same tickets, statuses, milestones, plans, folders,
 // pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
 // (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
-// (before plans) and format 6 (before milestone and plan descriptions) dumps, filling the absent
-// tables as empty, the absent descriptions as null, and giving each milestone of a format 4 dump a
-// new etag.
+// (before plans), format 6 (before milestone and plan descriptions) and format 7 (before closed
+// folders) dumps, filling the absent tables as empty, the absent descriptions as null, every folder
+// as open, and giving each milestone of a format 4 dump a new etag.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -55,12 +55,12 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 7;
+export const DUMP_VERSION = 8;
 
 /**
  * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
  * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
- * plans, and format 6 no milestone or plan descriptions.
+ * plans, format 6 no milestone or plan descriptions, and format 7 no closed folders.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
@@ -68,6 +68,7 @@ const THIRD_VERSION = 3;
 const FOURTH_VERSION = 4;
 const FIFTH_VERSION = 5;
 const SIXTH_VERSION = 6;
+const SEVENTH_VERSION = 7;
 const VERSIONS = [
   FIRST_VERSION,
   SECOND_VERSION,
@@ -75,6 +76,7 @@ const VERSIONS = [
   FOURTH_VERSION,
   FIFTH_VERSION,
   SIXTH_VERSION,
+  SEVENTH_VERSION,
   DUMP_VERSION,
 ];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
@@ -96,6 +98,7 @@ const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
   [FOURTH_VERSION]: FOURTH_SEQUENCES,
   [FIFTH_VERSION]: FOURTH_SEQUENCES,
   [SIXTH_VERSION]: SEQUENCES,
+  [SEVENTH_VERSION]: SEQUENCES,
   [DUMP_VERSION]: SEQUENCES,
 };
 
@@ -156,6 +159,8 @@ export interface DumpFolder {
   /** Null at the top level. */
   readonly parentId: number | null;
   readonly name: string;
+  /** True when the Docs tree shows the folder closed. */
+  readonly collapsed: boolean;
 }
 
 export interface DumpPage {
@@ -373,9 +378,16 @@ function readDump(db: Database): Omit<Dump, "version"> {
     }));
 
   const folders = db
-    .query<DumpFolder, []>("SELECT id, parent_id AS parentId, name FROM folder ORDER BY id")
+    .query<{ id: number; parentId: number | null; name: string; collapsed: number }, []>(
+      "SELECT id, parent_id AS parentId, name, collapsed FROM folder ORDER BY id",
+    )
     .all()
-    .map((row) => ({ id: row.id, parentId: row.parentId, name: row.name }));
+    .map((row) => ({
+      id: row.id,
+      parentId: row.parentId,
+      name: row.name,
+      collapsed: row.collapsed === 1,
+    }));
   const pages = db
     .query<DumpPage, []>(
       `SELECT id, folder_id AS folderId, name, body, created, updated, etag
@@ -575,6 +587,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 const isInt = (v: unknown) => Number.isSafeInteger(v);
 const isId = (v: unknown) => isInt(v) && (v as number) > 0;
 const isText = (v: unknown) => typeof v === "string";
+const isBool = (v: unknown) => typeof v === "boolean";
 const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
 const isFlag = (v: unknown) => typeof v === "boolean";
 const isIds = (v: unknown) => Array.isArray(v) && v.every(isId);
@@ -641,7 +654,12 @@ export function parseDump(value: unknown): Dump {
     ...(version >= FOURTH_VERSION ? { milestoneId: isIdOrNull } : {}),
   });
   if (version >= SECOND_VERSION) {
-    checkList(value.folders, "folders", { id: isId, parentId: isIdOrNull, name: isText });
+    checkList(value.folders, "folders", {
+      id: isId,
+      parentId: isIdOrNull,
+      name: isText,
+      ...(version >= DUMP_VERSION ? { collapsed: isBool } : {}),
+    });
     checkList(value.pages, "pages", {
       id: isId,
       folderId: isIdOrNull,
@@ -695,14 +713,14 @@ export function parseDump(value: unknown): Dump {
       position: isInt,
       date: isTextOrNull,
       ...(version >= FIFTH_VERSION ? { etag: isText } : {}),
-      ...(version >= DUMP_VERSION ? { description: isTextOrNull } : {}),
+      ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
     });
   }
   if (version >= SIXTH_VERSION) {
     checkList(value.plans, "plans", {
       id: isId,
       name: isText,
-      ...(version >= DUMP_VERSION ? { description: isTextOrNull } : {}),
+      ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
       lanes: isText,
       etag: isText,
       include: isPlanSide,
@@ -757,10 +775,16 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
   if (version < SIXTH_VERSION) {
     data = { ...data, sequences: { ...sequences(), plan: 0 }, plans: [] };
   }
-  if (version < DUMP_VERSION) {
+  if (version < SEVENTH_VERSION) {
     const described = (rows: unknown) =>
       (rows as Record<string, unknown>[]).map((row) => ({ ...row, description: null }));
     data = { ...data, milestones: described(data.milestones), plans: described(data.plans) };
+  }
+  if (version < DUMP_VERSION) {
+    data = {
+      ...data,
+      folders: (data.folders as Record<string, unknown>[]).map((f) => ({ ...f, collapsed: false })),
+    };
   }
   return { ...data, version: DUMP_VERSION };
 }
@@ -1070,8 +1094,13 @@ function writeRows(db: Database, data: Dump): void {
       for (const id of side.milestones) planMilestone.run(p.id, id, included);
     }
   }
-  const folder = db.query("INSERT INTO folder (id, parent_id, name) VALUES (?, ?, ?)");
-  for (const f of new FolderTree(data.folders).below(null)) folder.run(f.id, f.parentId, f.name);
+  const folder = db.query(
+    "INSERT INTO folder (id, parent_id, name, collapsed) VALUES (?, ?, ?, ?)",
+  );
+  const collapsed = new Map(data.folders.map((f) => [f.id, f.collapsed]));
+  for (const f of new FolderTree(data.folders).below(null)) {
+    folder.run(f.id, f.parentId, f.name, collapsed.get(f.id) === true ? 1 : 0);
+  }
   const page = db.query(
     `INSERT INTO page (id, folder_id, name, body, created, updated, etag)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,

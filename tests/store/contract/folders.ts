@@ -376,6 +376,44 @@ export function folderContract(factory: StoreFactory): void {
       });
     });
 
+    describe("closing in the Docs tree", () => {
+      test("a folder starts open; closing and opening it changes no other folder", async () => {
+        await withNewStore(factory, async (store) => {
+          await tree(store);
+          const before = await contents(store);
+          expect(await store.listCollapsedFolders()).toEqual([]);
+          await store.setFoldersCollapsed([5, 1, 2], true);
+          expect(await store.listCollapsedFolders()).toEqual([1, 2, 5]);
+          await store.setFoldersCollapsed([2], false);
+          expect(await store.listCollapsedFolders()).toEqual([1, 5]);
+          expect(await contents(store)).toEqual(before);
+        });
+      });
+
+      test("a closed folder stays closed through a rename and a move, and an id no folder has is skipped", async () => {
+        await withNewStore(factory, async (store) => {
+          await tree(store);
+          await store.setFoldersCollapsed([2, 99], true);
+          await store.renameFolder(2, "Install");
+          await store.moveFolder(2, "Notes");
+          expect(await store.listCollapsedFolders()).toEqual([2]);
+          await store.deleteFolder("Notes");
+          expect(await store.listCollapsedFolders()).toEqual([]);
+        });
+      });
+
+      test("closed folders last when the project is opened again", async () => {
+        const project = await withNewStore(factory, async (store, project) => {
+          await tree(store);
+          await store.setFoldersCollapsed([4], true);
+          return project;
+        });
+        await withOpenedStore(factory, project.id, async (store) => {
+          expect(await store.listCollapsedFolders()).toEqual([4]);
+        });
+      });
+    });
+
     test("folders last when the project is opened again", async () => {
       const project = await withNewStore(factory, async (store, project) => {
         await tree(store);

@@ -61,9 +61,11 @@ import {
   createFolder,
   deleteFolder,
   getFolder,
+  listCollapsedFolders,
   listFolders,
   moveFolder,
   renameFolder,
+  setFoldersCollapsed,
 } from "../../service/folders.ts";
 import {
   createMilestone,
@@ -280,6 +282,8 @@ export interface ProjectState {
   readonly plans: readonly PlanRecord[];
   /** In tree order. */
   readonly folders: readonly FolderRecord[];
+  /** The folders the database holds closed, read on open and refresh; the Docs page starts with them. */
+  readonly collapsedFolders: ReadonlySet<number>;
   /** In tree order, without their bodies. */
   readonly pages: readonly PageSummary[];
   /** The bodies of the pages on show, by page id, read when each is shown and on refresh. */
@@ -383,6 +387,8 @@ export interface AppActions {
    * target the project does not have becomes the notice.
    */
   showTarget(target: OpenTarget): void;
+  /** Resolves once the writes queued so far have run, so the project can close without losing one. */
+  settled(): Promise<void>;
   /**
    * Makes the page the only screen. A page of that kind at the bottom of the stack stays, with its
    * state, and the screens over it close; any other stack gives way to a new page.
@@ -1096,7 +1102,7 @@ export function createAppStore(options: {
     const docsPage =
       before !== null && same
         ? docsPageAfter(before, project, state.docsPage)
-        : docsPageAfter(project, project, DOCS_PAGE_START);
+        : docsPageAfter(project, project, { ...DOCS_PAGE_START, closed: project.collapsedFolders });
     return {
       project,
       ticketsPage: selected === page.selected ? page : { ...page, selected },
@@ -1125,17 +1131,27 @@ export function createAppStore(options: {
 
   async function read(handle: ProjectHandle): Promise<ProjectState> {
     await checkProjectSchema(handle);
-    const [settings, statuses, tickets, milestones, plans, folders, pages, openThreadCounts] =
-      await Promise.all([
-        listProjectSettings(handle),
-        listStatuses(handle),
-        listTickets(handle),
-        listMilestones(handle),
-        listPlans(handle),
-        listFolders(handle),
-        listPages(handle),
-        countOpenPageThreads(handle),
-      ]);
+    const [
+      settings,
+      statuses,
+      tickets,
+      milestones,
+      plans,
+      folders,
+      collapsedFolders,
+      pages,
+      openThreadCounts,
+    ] = await Promise.all([
+      listProjectSettings(handle),
+      listStatuses(handle),
+      listTickets(handle),
+      listMilestones(handle),
+      listPlans(handle),
+      listFolders(handle),
+      listCollapsedFolders(handle),
+      listPages(handle),
+      countOpenPageThreads(handle),
+    ]);
     const name = projectName(handle, settings);
     return {
       handle,
@@ -1147,6 +1163,7 @@ export function createAppStore(options: {
       milestones,
       plans,
       folders,
+      collapsedFolders: new Set(collapsedFolders),
       pages,
       bodies: new Map(),
       openThreadCounts,
@@ -1461,11 +1478,31 @@ export function createAppStore(options: {
       docsPage,
       ...(notice === undefined ? {} : { notice, noticeKind: "info" as const }),
     });
+    const opened = [...patch.docsPage.closed].filter((id) => !docsPage.closed.has(id));
+    saveCollapsed(opened, false);
     const shown = docsPage.selected;
     if (shown?.kind === "page" && (!bodies.has(shown.id) || !pageThreads.has(shown.id))) {
       void showBody(shown.id);
     }
     return result;
+  }
+
+  /**
+   * Keeps the folders' open or closed state in the database, after the writes already queued. A
+   * read-only state keeps it on screen only.
+   */
+  function saveCollapsed(ids: readonly number[], collapsed: boolean): void {
+    const handle = state.project?.handle;
+    if (handle === undefined || ids.length === 0 || readOnlyNotice !== null) return;
+    void queued(async () => {
+      if (state.project?.handle !== handle) return;
+      try {
+        await checkProjectSchema(handle);
+        await setFoldersCollapsed(handle, ids, collapsed);
+      } catch (error) {
+        fail(error, handle);
+      }
+    });
   }
 
   /** A docs write whose refusal comes back as the message for the name field. */
@@ -2185,6 +2222,9 @@ export function createAppStore(options: {
       void showTicketComments(id);
       return top;
     },
+    settled() {
+      return queued(async () => {});
+    },
     showTarget(target) {
       const project = state.project;
       if (project === null) return;
@@ -2200,11 +2240,19 @@ export function createAppStore(options: {
           actions.selectTicket(id);
           actions.pushTicket(id);
           return;
-        case "page":
+        case "page": {
+          const selected: DocSelection = { kind: "page", id };
+          const before = state.docsPage.closed;
+          const closed = revealing(project, before, selected);
           // Not selectDoc(): it reads the body, which pushDoc() reads too.
-          set({ docsPage: { ...state.docsPage, selected: { kind: "page", id } } });
+          set({ docsPage: { selected, closed } });
+          saveCollapsed(
+            [...before].filter((folder) => !closed.has(folder)),
+            false,
+          );
           actions.pushDoc(id);
           return;
+        }
         case "plan":
           actions.pushPlan(id);
           return;
@@ -2492,6 +2540,7 @@ export function createAppStore(options: {
       else closed.add(id);
       const selected = page.selected === null ? null : shownRow(project, closed, page.selected);
       set({ docsPage: { selected, closed } });
+      saveCollapsed([id], !open);
     },
     pushDoc(id, options) {
       const top: Screen = {

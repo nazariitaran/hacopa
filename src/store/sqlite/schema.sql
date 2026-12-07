@@ -94,7 +94,9 @@ CREATE TABLE folder (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   -- NULL at the top level.
   parent_id INTEGER REFERENCES folder (id) ON DELETE CASCADE,
-  name      TEXT NOT NULL
+  name      TEXT NOT NULL,
+  -- 1 when the Docs tree shows the folder closed.
+  collapsed INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 -- A name is unique among its siblings. A unique index counts NULLs as distinct, so the top level,

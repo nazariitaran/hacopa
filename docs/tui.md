@@ -229,7 +229,8 @@ the keys; this file holds the mechanics behind them.
   what it shows, `planView`), the notice line, `readOnly`, the look, the
   Tickets page's view and selection, the table's and the backlog's sorts, the filter every Tickets view applies, the
   Docs page's selection and closed folders, the Inbox's filters, sort and selection, the Milestones page's selection with the
-  milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk.
+  milestone screen's, and the Plans page's selection. Nothing about the interface is written to disk
+  but the closed folders (see The Docs page).
 - `refresh()` reads everything the state holds again through the service. Nothing else reloads it:
   no polling, no timer, no file watcher.
 - A manual refresh marks what changed against what the state already knew (`refreshChanges`, from
@@ -366,7 +367,12 @@ the keys; this file holds the mechanics behind them.
 
 - The selection and the closed folders are the app state's `docsPage`; they last while the project
   stays open, through another page and a refresh. Every folder not in `closed` is open, so a new
-  folder starts open. Neither is written to disk.
+  folder starts open. The selection is not written to disk. The closed folders are the folders'
+  `collapsed` column: opening the project starts `closed` from it, and every folder the tree opens
+  or closes, by a key, a click, a page opened as a target or a write that reveals a row, is written
+  back through `setFoldersCollapsed()` on the write queue, which quitting waits for (`settled()`).
+  A read-only state skips the write. A refresh keeps the state's `closed`, which the writes keep
+  equal to the column.
 - The selection is always a row the tree shows, or null when it shows none. Every change that puts
   the folders and pages into the state goes through `docsPageAfter()` (`src/tui/state/docs.ts`): a
   row a closed folder hides is shown on that folder, and a row that is gone hands the selection to

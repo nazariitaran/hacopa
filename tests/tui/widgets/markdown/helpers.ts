@@ -45,6 +45,7 @@ export function projectState(parts: Partial<ProjectState> = {}): ProjectState {
     milestones: [],
     plans: [],
     folders: [],
+    collapsedFolders: new Set(),
     pages: [],
     bodies: new Map(),
     openThreadCounts: {},

@@ -201,3 +201,22 @@ export function deleteFolder(db: Database, folder: FolderAddress): FolderDeletio
     };
   });
 }
+
+export function listCollapsedFolders(db: Database): number[] {
+  return db
+    .query<{ id: number }, []>("SELECT id FROM folder WHERE collapsed = 1 ORDER BY id")
+    .all()
+    .map((row) => row.id);
+}
+
+export function setFoldersCollapsed(
+  db: Database,
+  ids: readonly number[],
+  collapsed: boolean,
+): void {
+  if (ids.length === 0) return;
+  writeTransaction(db, () => {
+    const update = db.query("UPDATE folder SET collapsed = ? WHERE id = ?");
+    for (const id of ids) update.run(collapsed ? 1 : 0, id);
+  });
+}

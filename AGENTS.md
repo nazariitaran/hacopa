@@ -36,7 +36,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun scripts/fuzz-markdown.ts [rounds]` | the full differential fuzz of the markdown parser against commonmark.js and micromark, `rounds` CommonMark pages per seed (100,000 by default); exits 1 on a difference the deviation list does not explain; outside `bun run check` |
 | `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, milestones, tickets, order, dependencies, plans, folders, pages and comments to a JSON file of mode `0600`; run it with the build that made the database |
-| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, milestone, id, rank, etag, dependency, plan, folder, page or comment rules; takes dumps of format 1 (before folders and pages), format 2 (before comments), format 3 (before milestones), format 4 (before milestone etags) and format 5 (before plans) with the absent tables empty and new milestone etags |
+| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, milestone, id, rank, etag, dependency, plan, folder, page or comment rules; takes dumps of format 1 (before folders and pages), format 2 (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5 (before plans), format 6 (before descriptions) and format 7 (before closed folders) with the absent tables empty, the absent descriptions null, every folder open and new milestone etags |
 | `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; with `docs-code` the project starts on the Docs page, whose first page holds a TypeScript block, and the time to that block is shown too; outside `bun run check` |
 | `bun scripts/site-shots.tsx [shot...]` | retakes the screenshots of the site's Writing pages section into `assets/site/`, all or those named, from a sample project in a temporary data folder; needs macOS, Google Chrome and FiraCode Nerd Font Mono; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
@@ -133,8 +133,9 @@ before handing the work over.
   message is ever logged.
 - TUI: every action is a command in `APP_COMMANDS`, and a command id never changes. Key handlers
   read the app state when they run, never from a React closure. Stored content reaches the screen
-  only through the widget kit. Nothing about the interface is written to disk, and nothing refreshes
-  on its own: no polling, timer or file watcher.
+  only through the widget kit. Nothing about the interface is written to disk but the Docs tree's
+  closed folders, a column of each folder's row; nothing refreshes on its own: no polling, timer or
+  file watcher.
 - Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
   `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
   `web-tree-sitter`, never calls `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()`

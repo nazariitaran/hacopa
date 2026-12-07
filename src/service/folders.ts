@@ -43,3 +43,17 @@ export function deleteFolder(
 ): Promise<FolderDeletion> {
   return storeOf(project).deleteFolder(folder);
 }
+
+/** The ids of the folders the Docs tree shows closed. */
+export function listCollapsedFolders(project: ProjectHandle): Promise<number[]> {
+  return storeOf(project).listCollapsedFolders();
+}
+
+/** Marks the folders closed or open in the Docs tree; an id no folder has is skipped. */
+export function setFoldersCollapsed(
+  project: ProjectHandle,
+  ids: readonly number[],
+  collapsed: boolean,
+): Promise<void> {
+  return storeOf(project).setFoldersCollapsed(ids, collapsed);
+}

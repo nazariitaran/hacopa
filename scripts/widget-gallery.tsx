@@ -383,6 +383,7 @@ const GALLERY_TICKET_DATA: Partial<ReaderData> = {
     milestones: [],
     plans: [],
     folders: [],
+    collapsedFolders: new Set(),
     pages: [],
     bodies: new Map(),
     openThreadCounts: {},

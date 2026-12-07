@@ -222,6 +222,10 @@ export interface Store {
   moveFolder(folder: FolderAddress, target: FolderTarget): Promise<FolderRecord>;
   /** Deletes the folder, the folders below it and every page in them, and returns what went. */
   deleteFolder(folder: FolderAddress): Promise<FolderDeletion>;
+  /** The ids of the folders the Docs tree shows closed. */
+  listCollapsedFolders(): Promise<number[]>;
+  /** Marks the folders closed or open in the Docs tree; an id no folder has is skipped. */
+  setFoldersCollapsed(ids: readonly number[], collapsed: boolean): Promise<void>;
 
   /**
    * The pages without their bodies, in tree order: in each folder the pages of its folders first,

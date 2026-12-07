@@ -102,9 +102,11 @@ import {
   createFolder,
   deleteFolder,
   getFolder,
+  listCollapsedFolders,
   listFolders,
   moveFolder,
   renameFolder,
+  setFoldersCollapsed,
 } from "./folders.ts";
 import {
   createMilestone,
@@ -418,6 +420,14 @@ export class SqliteStore implements Store {
 
   async deleteFolder(folder: FolderAddress): Promise<FolderDeletion> {
     return deleteFolder(this.#db, folder);
+  }
+
+  async listCollapsedFolders(): Promise<number[]> {
+    return listCollapsedFolders(this.#db);
+  }
+
+  async setFoldersCollapsed(ids: readonly number[], collapsed: boolean): Promise<void> {
+    setFoldersCollapsed(this.#db, ids, collapsed);
   }
 
   async listPages(folder?: FolderTarget): Promise<PageSummary[]> {

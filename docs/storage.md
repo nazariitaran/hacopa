@@ -164,6 +164,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   folder touches no page row. An empty body is stored as NULL.
 - Deleting a folder deletes the folders and pages below it through `ON DELETE CASCADE`. The delete
   reads what will go, in the same transaction, to return it.
+- `folder.collapsed` is 1 when the TUI's Docs tree shows the folder closed. It is interface state,
+  kept on the folder's row so it cannot outlive the folder; `FolderRecord` and the CLI leave it out,
+  and `listCollapsedFolders()` and `setFoldersCollapsed()` read and write it.
 
 ## Comments
 
