@@ -97,6 +97,21 @@ describe("archiving through the CLI", () => {
     expect(ok(await run(["page", "unarchive", "4", "--json"], place))).toEqual(before);
   });
 
+  test("page unarchive takes a page out of an archived folder to the top level", async () => {
+    const place = await docs();
+    ok(await run(["folder", "archive", "1", "--json"], place));
+    expect(ok(await run(["page", "unarchive", "1", "--json"], place))).toMatchObject({
+      name: "Retired",
+      folder: null,
+      archived: false,
+    });
+    expect(await names(place, "folder", "list", "--include-archived")).toEqual([
+      ["live", false],
+      ["old", true],
+      ["old/inner", true],
+    ]);
+  });
+
   test("text output", async () => {
     const place = await docs();
     const text = async (...argv: string[]) => {
@@ -180,11 +195,6 @@ const ERROR_ROWS: ErrorRow[] = [
   {
     name: "page create in an archived folder",
     argv: () => ["page", "create", "New", "--folder", "old"],
-    code: "archived",
-  },
-  {
-    name: "page unarchive in an archived folder",
-    argv: () => ["page", "unarchive", "1"],
     code: "archived",
   },
   {

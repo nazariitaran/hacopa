@@ -414,13 +414,14 @@ and page below it, and `folder unarchive <id>` brings them all back; both return
 pages}`, the folder and the paths and names that went with it. Pages and folders carry `archived`.
 An archived page or folder can be read (`show`, `export`, `open`, `page check <ref>`, `comment list
 --page`, `comment show`) and deleted, and nothing else: an edit, rename or move, a create or move into
-an archived folder, and any comment write on an archived page are `archived`. A page or folder in an
-archived folder comes back only with that folder: unarchiving it alone is `archived`, with
-`details.path` naming the folder. `page list`, `folder list`, `page check` over every page and
-`comment list` leave archived pages and folders, and their threads, out unless `--include-archived`;
-`folder list` then counts only live pages. An archived page or folder keeps its name, so a new one
-with it is `name-taken` with `details.archived: true`. Links to an archived page still resolve.
-Archiving changes no `etag` or `updated`.
+an archived folder, and any comment write on an archived page are `archived`. A page unarchived alone
+out of an archived folder moves to the top level (`folder: null`). A folder in an archived folder
+comes back only with that folder: unarchiving it alone is `archived`, with `details.path` naming the
+folder. `page list`, `folder list`, `page check` over every page and `comment list` leave archived
+pages and folders, and their threads, out unless `--include-archived`; `folder list` then counts
+only live pages. An archived page or folder keeps its name, so a new one with it is `name-taken`
+with `details.archived: true`. Links to an archived page still resolve. Archiving changes no `etag`
+or `updated`.
 
 ```sh
 hacopa folder create archive/2025 --json
@@ -435,7 +436,7 @@ hacopa comment list --include-archived --json
 hacopa comment reply 3 --body "One more" --json  # exits 1, code: archived
 hacopa page update 4 --body "Rewritten" --json  # exits 1, code: archived
 hacopa page create retro --json  # exits 1, code: name-taken
-hacopa page unarchive 4 --json  # exits 1, code: archived
+hacopa page unarchive 4 --json | jq .folder
 hacopa folder unarchive 3 --json
 hacopa page archive 4 --json
 hacopa page check --include-archived --json

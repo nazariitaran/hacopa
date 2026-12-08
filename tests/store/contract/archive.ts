@@ -80,12 +80,21 @@ export function archiveContract(factory: StoreFactory): void {
       });
     });
 
-    test("a page or folder in an archived folder cannot be unarchived on its own", async () => {
+    test("a page unarchived out of an archived folder moves to the top level", async () => {
       await withNewStore(factory, async (store) => {
         await tree(store);
         await store.setFolderArchived("Old", true);
-        const page = await rejectionOf(store.setPageArchived("Retired", false));
-        expect([page.code, page.details]).toEqual(["archived", { folderId: 2, path: "Old/Inner" }]);
+        const before = await store.getPage("Retired");
+        const page = await store.setPageArchived("Retired", false);
+        expect(page).toEqual({ ...before, folder: null, archived: false });
+        expect(await archivedState(store)).toContainEqual(["Old/Inner", true]);
+      });
+    });
+
+    test("a folder in an archived folder cannot be unarchived on its own", async () => {
+      await withNewStore(factory, async (store) => {
+        await tree(store);
+        await store.setFolderArchived("Old", true);
         const folder = await rejectionOf(store.setFolderArchived("Old/Inner", false));
         expect([folder.code, folder.details]).toEqual(["archived", { folderId: 1, path: "Old" }]);
         expect(await store.getPage("Retired")).toMatchObject({ archived: true });

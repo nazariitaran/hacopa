@@ -291,11 +291,11 @@ describe("the Docs page's views", () => {
     expect(docsPageSelecting(all, archived, { kind: "folder", id: 3 }).view).toBe("archived");
   });
 
-  test("an archived row comes back on its own only when its folder is live", () => {
+  test("an archived page always comes back on its own, a folder only when its folder is live", () => {
     const all = archivedData();
     expect(canUnarchive(all, { kind: "folder", id: 1 })).toBe(true);
     expect(canUnarchive(all, { kind: "folder", id: 2 })).toBe(false);
-    expect(canUnarchive(all, { kind: "page", id: 1 })).toBe(false);
+    expect(canUnarchive(all, { kind: "page", id: 1 })).toBe(true);
     expect(canUnarchive(all, { kind: "page", id: 4 })).toBe(true);
     expect(canUnarchive(all, { kind: "page", id: 3 })).toBe(false);
   });

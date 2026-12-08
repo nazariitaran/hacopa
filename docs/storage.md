@@ -167,13 +167,14 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `page.archived` and `folder.archived` are 1 for an archived row. Archiving or unarchiving a folder
   writes the flag on it and on every folder and page below it in one transaction (a recursive CTE),
   so the column always says what the row is and no reader works it out from the folders above.
-  Archiving a page writes it alone. An archived folder holds only archived rows; a live folder may
-  hold archived pages. Archiving touches no etag or `updated`, as a move does not.
+  Archiving a page writes it alone; unarchiving a page in an archived folder also moves it to the
+  top level, so an archived folder holds only archived rows. A live folder may hold archived pages.
+  Archiving touches no etag or `updated`, as a move does not.
 - An archived row can be read and deleted and nothing else. Every other write checks the flag in its
   own transaction and fails with `archived`: a body write, rename or move of an archived page or
   folder, a create or move into an archived folder, and a comment thread's create, reply, resolve,
-  reopen or delete on an archived page. Unarchiving a row whose folder is archived fails the same
-  way, naming the folder. Archived rows keep their names, so a `name-taken` they cause says
+  reopen or delete on an archived page. Unarchiving a folder whose own folder is archived fails the
+  same way, naming that folder. Archived rows keep their names, so a `name-taken` they cause says
   `archived` in its message and details.
 - `listFolders`, `listPages`, `readAllPages` and `listPageThreads` without a page leave archived rows
   out unless asked; a folder's page count then counts only live pages. Lookups by id, name or path

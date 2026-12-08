@@ -2,7 +2,7 @@ import { type DocSelection, isWithin, parentPath } from "../../core/doc-tree.ts"
 import type { FolderRecord } from "../../core/folder.ts";
 import { askForm, choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
-import { docRows, docsView, folderAt, folderOf, pageOf } from "../state/docs.ts";
+import { docRows, docsView, folderAt, folderOf, holderOf, pageOf } from "../state/docs.ts";
 import { cut, oneLine } from "../widgets/cut.ts";
 import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
 import type { FormField } from "../widgets/form.tsx";
@@ -178,8 +178,9 @@ export async function deleteWithConfirm(app: AppStore, row: DocSelection): Promi
 }
 
 /**
- * What the archive or unarchive dialog says: an archived page is read-only, and a folder's dialog
- * counts the folders and pages that change along with it.
+ * What the archive or unarchive dialog says: an archived page is read-only, a page unarchived out
+ * of an archived folder moves to the top level, and a folder's dialog counts the folders and pages
+ * that change along with it.
  */
 export function archiveQuestion(
   app: AppStore,
@@ -192,7 +193,13 @@ export function archiveQuestion(
   const readOnly = archived ? "\n\nIt can then be read and deleted, and nothing else." : "";
   if (row.kind === "page") {
     const page = pageOf(project, row.id);
-    return page === undefined ? undefined : `${question(`${verb} page`, page.name)}${readOnly}`;
+    if (page === undefined) return undefined;
+    const asked = question(`${verb} page`, page.name);
+    const holder = holderOf(project, row);
+    if (!archived && holder?.archived === true) {
+      return `${asked}\n\nIt moves to the top level, as its folder "${holder.path}" stays archived.`;
+    }
+    return `${asked}${readOnly}`;
   }
   // Only the rows that change are counted: an archived row in a live folder stays as it is.
   const found = docRows(docsView(project, archived ? "live" : "archived")).find(

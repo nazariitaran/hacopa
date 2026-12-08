@@ -274,8 +274,8 @@ export interface Store {
   /** Writes only the page's folder: its etag and `updated` stay. */
   movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord>;
   /**
-   * Archives or unarchives the page alone. Unarchiving a page whose folder is archived is
-   * `archived`. Its etag and `updated` stay.
+   * Archives or unarchives the page alone. Unarchiving a page whose folder is archived moves it to
+   * the top level. Its etag and `updated` stay.
    */
   setPageArchived(page: PageAddress, archived: boolean): Promise<PageRecord>;
   deletePage(page: PageAddress): Promise<PageDeletion>;

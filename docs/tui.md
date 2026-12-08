@@ -378,8 +378,8 @@ the keys; this file holds the mechanics behind them.
   their colour. Every selector that takes the `DocsPageState` applies the view itself; one that
   takes only data is given `docsView()`'s result where the tree's rows matter, as the folder counts.
   A selection a write or a target makes turns the view to the one that shows it
-  (`docsPageSelecting()`); a row that leaves the view on show, by an archive or an unarchive, hands
-  the selection on as a deleted one does. The selection of the view not on show is `kept`, so a
+  (`docsPageSelecting()`). A row an archive takes out of the view on show hands the selection on as
+  a deleted one does; an unarchive selects its row, so the view turns to Live. The selection of the view not on show is `kept`, so a
   switch goes back to where that view's tree was (`docsPageOn()`). The closed folders are shared by
   both views.
 - An archived page is read-only in the TUI: its edit, comment, reply, resolve and delete-thread

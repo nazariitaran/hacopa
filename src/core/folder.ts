@@ -94,7 +94,7 @@ export function folderArchived(id: number, path: string): HacopaError {
   return new HacopaError("archived", `folder "${path}" is archived`, { id, path });
 }
 
-/** Unarchiving a page or a folder whose folder is archived: the folder is unarchived instead. */
+/** Unarchiving a folder whose own folder is archived: that folder is unarchived instead. */
 export function inArchivedFolder(what: string, folderId: number, path: string): HacopaError {
   return new HacopaError(
     "archived",

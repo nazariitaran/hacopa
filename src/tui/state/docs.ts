@@ -122,9 +122,13 @@ export function holderOf(data: DocsData, selection: DocSelection): FolderRecord 
   return ancestorsOf(data, selection).at(-1);
 }
 
-/** Whether the row can be unarchived on its own: it is archived and its folder is not. */
+/**
+ * Whether the row can be unarchived on its own: an archived page, or an archived folder whose own
+ * folder is live. A page leaves an archived folder for the top level.
+ */
 export function canUnarchive(data: DocsData, selection: DocSelection): boolean {
-  return isArchivedRow(data, selection) && holderOf(data, selection)?.archived !== true;
+  if (!isArchivedRow(data, selection)) return false;
+  return selection.kind === "page" || holderOf(data, selection)?.archived !== true;
 }
 
 /** The view `step` away from `now`, wrapping. */

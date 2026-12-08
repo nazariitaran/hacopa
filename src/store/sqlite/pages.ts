@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { PageThreadReanchor } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { type FolderTarget, type FolderTree, inArchivedFolder } from "../../core/folder.ts";
+import type { FolderTarget, FolderTree } from "../../core/folder.ts";
 import {
   checkPageName,
   isPageId,
@@ -248,20 +248,21 @@ export function movePage(db: Database, page: PageAddress, folder: FolderTarget):
 }
 
 /**
- * Archives or unarchives the page alone. A page in an archived folder cannot be unarchived on its
- * own. Its etag and `updated` stay, as a move leaves them.
+ * Archives or unarchives the page alone. A page unarchived out of an archived folder moves to the
+ * top level, since an archived folder holds only archived rows. Its etag and `updated` stay, as a
+ * move leaves them.
  */
 export function setPageArchived(db: Database, page: PageAddress, archived: boolean): PageRecord {
   return writeTransaction(db, () => {
     const current = addressedRow(db, page);
-    if (!archived && current.folderId !== null) {
-      const tree = readFolderTree(db);
-      if (tree.get(current.folderId)?.archived === true) {
-        throw inArchivedFolder(`page ${current.id}`, current.folderId, tree.path(current.folderId));
-      }
-    }
+    const leaves =
+      !archived &&
+      current.folderId !== null &&
+      readFolderTree(db).get(current.folderId)?.archived === true;
     const flag = archived ? 1 : 0;
-    if (current.archived !== flag) {
+    if (leaves) {
+      db.run("UPDATE page SET archived = 0, folder_id = NULL WHERE id = ?", [current.id]);
+    } else if (current.archived !== flag) {
       db.run("UPDATE page SET archived = ? WHERE id = ?", [flag, current.id]);
     }
     return readPage(db, current.id);

@@ -673,7 +673,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "page unarchive",
-    summary: "unarchive a page; one in an archived folder comes back with its folder only",
+    summary: "unarchive a page; one in an archived folder moves to the top level",
     needsProject: true,
     args: [PAGE_ID],
     check: async (line) => (await import("./pages.ts")).checkPageId(line, "page unarchive"),

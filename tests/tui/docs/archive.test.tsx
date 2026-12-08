@@ -72,7 +72,9 @@ describe("archiving on the Docs page", () => {
 
   test("a folder takes everything below it along, and ⇧a brings it all back", async () => {
     const loaded = await docsProject(GUIDES);
-    const { app, setup, click, press, enter } = await mountDocs(mount, loaded, { width: 120 });
+    const { app, setup, arrow, click, press, enter } = await mountDocs(mount, loaded, {
+      width: 120,
+    });
     const liveColour = coloursOf(setup, "Guides")[0]?.fg;
     await click("Guides");
     expect(await press("a")).toContain("The 1 folder and 2 pages in it are archived");
@@ -90,22 +92,51 @@ describe("archiving on the Docs page", () => {
     ]);
     // An archived folder is muted.
     expect(coloursOf(setup, "Guides")[0]?.fg).not.toBe(liveColour);
-    // Inside an archived folder only the folder comes back.
-    await click("Inner");
+    // A folder inside an archived folder comes back only with it.
+    // The reader's text sits above the Deep row, so the row is reached by key from Inner.
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    await arrow("up");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides/Deep").id });
     expect(pageHints(footerOf(setup.captureCharFrame()))).not.toContain("Unarchive");
     await press("a", { shift: true });
-    expect(pageNamed(app, "Inner").archived).toBe(true);
+    expect(folderNamed(app, "Guides/Deep").archived).toBe(true);
 
+    // A page inside one comes back alone, at the top level, selected in Live.
+    await arrow("down");
+    expect(pageHints(footerOf(setup.captureCharFrame()))).toContain("⇧a Unarchive");
+    const alone = await press("a", { shift: true });
+    expect(alone).toContain('Unarchive page "Inner"?');
+    expect(alone).toContain("It moves to the top level");
+    await focusConfirm(setup);
+    await enter();
+    const moved = await until(setup, () => !pageNamed(app, "Inner").archived);
+    expect(app.getState().docsPage.view).toBe("live");
+    expect(treeRows(moved)).toEqual(["  ≡ Inner", "  ≡ Top"]);
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Inner").id });
+    expect(pageNamed(app, "Inner").folder).toBeNull();
+    expect(app.getState().notice).toBe('page "Inner" unarchived to the top level');
+    expect(await cliDocs(loaded)).toEqual(stateDocs(app));
+
+    await press("]");
     await click("Guides");
     expect(pageHints(footerOf(setup.captureCharFrame()))).toContain("⇧a Unarchive");
     const unasked = await press("a", { shift: true });
     expect(unasked).toContain('Unarchive folder "Guides"?');
-    expect(unasked).toContain("The 1 folder and 2 pages in it are unarchived");
+    expect(unasked).toContain("The 1 folder and 1 page in it are unarchived");
     await focusConfirm(setup);
     await enter();
-    const empty = await until(setup, () => !folderNamed(app, "Guides").archived);
-    expect(treeRows(empty)).toEqual(["  Nothing archived"]);
+    const back = await until(setup, () => !folderNamed(app, "Guides").archived);
+    expect(app.getState().docsPage.view).toBe("live");
+    expect(selectedDoc(app)).toEqual({ kind: "folder", id: folderNamed(app, "Guides").id });
+    expect(treeRows(back)).toEqual([
+      "▾ ▢ Guides",
+      "    ▢ Deep",
+      "    ≡ Setup",
+      "  ≡ Inner",
+      "  ≡ Top",
+    ]);
     expect(app.getState().project?.pages.every((page) => !page.archived)).toBe(true);
+    expect(treeRows(await press("]"))).toEqual(["  Nothing archived"]);
   });
 
   test("a folder's dialog counts only what changes with it", async () => {

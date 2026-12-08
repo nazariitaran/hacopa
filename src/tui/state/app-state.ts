@@ -556,8 +556,8 @@ export interface AppActions {
   /** Deletes the folder with the folders and pages below it. */
   deleteFolder(id: number): Promise<FolderDeletion | undefined>;
   /**
-   * Archives or unarchives a page alone, or a folder with every folder and page below it. The row
-   * leaves the view on show, which hands the selection on.
+   * Archives or unarchives a page alone, or a folder with every folder and page below it. An archive
+   * hands the selection on, as the row leaves the view on show; an unarchive selects the row in Live.
    */
   setDocArchived(row: DocSelection, archived: boolean): Promise<void>;
 
@@ -2820,11 +2820,19 @@ export function createAppStore(options: {
     async setDocArchived(row, archived) {
       const verb = archived ? "archived" : "unarchived";
       await docsWrite(
-        async (handle) =>
-          row.kind === "page"
-            ? (await setPageArchived(handle, row.id, archived)).name
-            : (await setFolderArchived(handle, row.id, archived)).folder.path,
-        (_, name) => ({ notice: `${row.kind} "${name}" ${verb}` }),
+        async (handle) => {
+          if (row.kind === "folder") {
+            return { name: (await setFolderArchived(handle, row.id, archived)).folder.path };
+          }
+          // The folder is read from the store, as the shown data may be stale.
+          const before = (await getPage(handle, row.id)).folder;
+          const page = await setPageArchived(handle, row.id, archived);
+          return { name: page.name, moved: before !== null && page.folder === null };
+        },
+        (_, { name, moved }) => ({
+          notice: `${row.kind} "${name}" ${verb}${moved === true ? " to the top level" : ""}`,
+          ...(archived ? {} : { select: row }),
+        }),
       );
     },
 
