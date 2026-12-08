@@ -5,6 +5,7 @@ import { until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { runElsewhere } from "../tickets/helpers.tsx";
+import { coloursOf, focusConfirm } from "../widgets/helpers.tsx";
 import {
   cliDocs,
   docsProject,
@@ -32,9 +33,20 @@ const GUIDES = {
 describe("archiving on the Docs page", () => {
   test("a archives the selected page: it leaves Live, and ] shows it under its folder in Archived", async () => {
     const loaded = await docsProject(GUIDES);
-    const { app, setup, click, press } = await mountDocs(mount, loaded, { width: 120 });
+    const { app, setup, click, press, enter, pressEscape } = await mountDocs(mount, loaded, {
+      width: 120,
+    });
+    const guidesColour = () => coloursOf(setup, "Guides")[0]?.fg;
+    const liveColour = guidesColour();
     await click("Setup");
+    const asked = await press("a");
+    expect(asked).toContain('Archive page "Setup"?');
+    expect(asked).toContain("It can then be read and deleted, and nothing");
+    await pressEscape();
+    expect(pageNamed(app, "Setup").archived).toBe(false);
     await press("a");
+    await focusConfirm(setup);
+    await enter();
     const live = await until(setup, () => pageNamed(app, "Setup").archived);
     expect(treeRows(live)).toEqual(["▾ ▢ Guides", "  ▾ ▢ Deep", "      ≡ Inner", "  ≡ Top"]);
     expect(app.getState().notice).toBe('page "Setup" archived');
@@ -47,16 +59,25 @@ describe("archiving on the Docs page", () => {
     expect(archived.split("\n")[0]).toMatch(/Live {3}Archived $/);
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
     expect(archived).toContain("Setup (archived)");
+    // The live folder that holds it keeps its colour.
+    expect(guidesColour()).toBe(liveColour);
 
+    // Each view goes back to where its tree was.
     await press("[");
     expect(app.getState().docsPage.view).toBe("live");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Top").id });
+    await press("]");
+    expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "Setup").id });
   });
 
   test("a folder takes everything below it along, and ⇧a brings it all back", async () => {
     const loaded = await docsProject(GUIDES);
-    const { app, setup, click, press } = await mountDocs(mount, loaded, { width: 120 });
+    const { app, setup, click, press, enter } = await mountDocs(mount, loaded, { width: 120 });
+    const liveColour = coloursOf(setup, "Guides")[0]?.fg;
     await click("Guides");
-    await press("a");
+    expect(await press("a")).toContain("The 1 folder and 2 pages in it are archived");
+    await focusConfirm(setup);
+    await enter();
     const live = await until(setup, () => folderNamed(app, "Guides").archived);
     expect(treeRows(live)).toEqual(["  ≡ Top"]);
     expect(app.getState().notice).toBe('folder "Guides" archived');
@@ -67,6 +88,8 @@ describe("archiving on the Docs page", () => {
       "      ≡ Inner",
       "    ≡ Setup",
     ]);
+    // An archived folder is muted.
+    expect(coloursOf(setup, "Guides")[0]?.fg).not.toBe(liveColour);
     // Inside an archived folder only the folder comes back.
     await click("Inner");
     expect(pageHints(footerOf(setup.captureCharFrame()))).not.toContain("Unarchive");
@@ -75,10 +98,26 @@ describe("archiving on the Docs page", () => {
 
     await click("Guides");
     expect(pageHints(footerOf(setup.captureCharFrame()))).toContain("⇧a Unarchive");
-    await press("a", { shift: true });
+    const unasked = await press("a", { shift: true });
+    expect(unasked).toContain('Unarchive folder "Guides"?');
+    expect(unasked).toContain("The 1 folder and 2 pages in it are unarchived");
+    await focusConfirm(setup);
+    await enter();
     const empty = await until(setup, () => !folderNamed(app, "Guides").archived);
     expect(treeRows(empty)).toEqual(["  Nothing archived"]);
     expect(app.getState().project?.pages.every((page) => !page.archived)).toBe(true);
+  });
+
+  test("a folder's dialog counts only what changes with it", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app, setup, click, press } = await mountDocs(mount, loaded, { width: 120 });
+    await runElsewhere(loaded, ["page", "archive", String(pageNamed(app, "Setup").id)]);
+    act(() => {
+      void app.actions.refresh();
+    });
+    await until(setup, () => pageNamed(app, "Setup").archived);
+    await click("Guides");
+    expect(await press("a")).toContain("The 1 folder and 1 page in it are archived");
   });
 
   test("an archived page is read-only: no new, edit, rename, move or comment, but delete", async () => {

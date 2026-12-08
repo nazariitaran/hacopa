@@ -102,7 +102,7 @@ function nodeOf(
   icons: Icons,
   closed: ReadonlySet<number>,
   changedPages: ReadonlySet<number>,
-  muted: boolean,
+  archivedView: boolean,
 ): DocNode {
   if (row.kind === "folder") {
     const isClosed = closed.has(row.folder.id);
@@ -112,8 +112,8 @@ function nodeOf(
       icon: isClosed ? icons.folder : icons.folderOpen,
       iconColour: "iconFolder",
       label: row.folder.name,
-      // A live folder in the archived view only places the archived rows it holds.
-      ...(muted && !row.folder.archived ? { muted: true } : {}),
+      // In the archived view the archived folders are muted, so the live ones that hold them stand out.
+      ...(archivedView && row.folder.archived ? { muted: true } : {}),
       ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
   }

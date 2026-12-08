@@ -22,7 +22,7 @@ export interface TreeNode {
   readonly badge?: string;
   /** True when the row changed on the last manual refresh. */
   readonly changed?: boolean;
-  /** True for a row drawn only to place the rows below it: its icon and label are muted. */
+  /** True for a row drawn muted: its icon and label take the muted colour. */
   readonly muted?: boolean;
 }
 

@@ -2,7 +2,7 @@ import { type DocSelection, isWithin, parentPath } from "../../core/doc-tree.ts"
 import type { FolderRecord } from "../../core/folder.ts";
 import { askForm, choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
-import { docRows, folderAt, folderOf, pageOf } from "../state/docs.ts";
+import { docRows, docsView, folderAt, folderOf, pageOf } from "../state/docs.ts";
 import { cut, oneLine } from "../widgets/cut.ts";
 import { DIALOG_WIDTH } from "../widgets/dialog.tsx";
 import type { FormField } from "../widgets/form.tsx";
@@ -177,11 +177,44 @@ export async function deleteWithConfirm(app: AppStore, row: DocSelection): Promi
   else await app.actions.deleteFolder(row.id);
 }
 
-/** Archives the row or brings it back; a folder takes every folder and page below it along. */
+/**
+ * What the archive or unarchive dialog says: an archived page is read-only, and a folder's dialog
+ * counts the folders and pages that change along with it.
+ */
+export function archiveQuestion(
+  app: AppStore,
+  row: DocSelection,
+  archived: boolean,
+): string | undefined {
+  const project = app.getState().project;
+  if (project === null) return undefined;
+  const verb = archived ? "Archive" : "Unarchive";
+  const readOnly = archived ? "\n\nIt can then be read and deleted, and nothing else." : "";
+  if (row.kind === "page") {
+    const page = pageOf(project, row.id);
+    return page === undefined ? undefined : `${question(`${verb} page`, page.name)}${readOnly}`;
+  }
+  // Only the rows that change are counted: an archived row in a live folder stays as it is.
+  const found = docRows(docsView(project, archived ? "live" : "archived")).find(
+    (each) => each.kind === "folder" && each.folder.id === row.id,
+  );
+  if (found?.kind !== "folder") return undefined;
+  const asked = question(`${verb} folder`, found.folder.name);
+  if (found.folderCount === 0 && found.pageCount === 0) return `${asked}${readOnly}`;
+  const inside = `${count(found.folderCount, "folder")} and ${count(found.pageCount, "page")}`;
+  const along = `The ${inside} in it are ${archived ? "archived" : "unarchived"} with it.`;
+  return `${asked}\n\n${along}${readOnly}`;
+}
+
+/** Asks to archive the row or bring it back, and does it on yes. */
 export async function setArchived(
   app: AppStore,
   row: DocSelection,
   archived: boolean,
 ): Promise<void> {
-  await app.actions.setDocArchived(row, archived);
+  const body = archiveQuestion(app, row, archived);
+  if (body === undefined) return;
+  const verb = archived ? "Archive" : "Unarchive";
+  const sure = await confirm(app, { title: `${verb} ${row.kind}`, body, confirmLabel: verb });
+  if (sure) await app.actions.setDocArchived(row, archived);
 }

@@ -38,7 +38,7 @@ Only release blockers land after Friday.
 
 A page or a folder you no longer work on can be archived rather than deleted. Archiving a folder archives everything in it, and unarchiving it brings everything back. An archived page can be read, with its comments, and deleted, and nothing else: it cannot be edited, renamed, moved or commented on. It keeps its name, and links to it still work.
 
-On the Docs page, `a` archives the selected page or folder, `shift+a` unarchives it, and `[` and `]` switch between the Live and Archived views. In the CLI, `page archive`, `folder archive` and their `unarchive` twins do the same, and `page list`, `folder list`, `page check` and `comment list` leave archived pages out unless given `--include-archived`.
+On the Docs page, `a` archives the selected page or folder and `shift+a` unarchives it, each after asking, and `[` and `]` switch between the Live and Archived views, each keeping its place in the tree. In the CLI, `page archive`, `folder archive` and their `unarchive` twins do the same, and `page list`, `folder list`, `page check` and `comment list` leave archived pages out unless given `--include-archived`.
 
 ```sh
 hacopa folder archive 3

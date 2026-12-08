@@ -31,6 +31,8 @@ export interface DocsPageState {
   readonly query: string;
   /** Always a row the tree shows, or null when it shows none. */
   readonly selected: DocSelection | null;
+  /** The other view's selection, where the tree goes back to when that view is shown again. */
+  readonly kept: DocSelection | null;
   /** The ids of the closed folders; every other folder is open. While a filter is on, none is. */
   readonly closed: ReadonlySet<number>;
 }
@@ -39,6 +41,7 @@ export const DOCS_PAGE_START: DocsPageState = {
   view: "live",
   query: "",
   selected: null,
+  kept: null,
   closed: new Set(),
 };
 
@@ -322,6 +325,7 @@ export function docsPageSelecting(
   const data = docsView(all, view);
   return {
     view,
+    kept: view === page.view ? page.kept : page.selected,
     query: filterShows(data, page.query, selection) ? page.query : "",
     selected: selection,
     closed: revealing(data, page.closed, selection),
@@ -440,10 +444,15 @@ export function docsPageAfter(
   return { ...page, selected: sameSelection(next, selected) ? selected : next, closed };
 }
 
-/** The page on another view: the selection stays while that view shows it. */
+/**
+ * The page on another view: the tree goes back to where it was on that view, or, the first time,
+ * keeps the selection while that view shows it. The selection it leaves is kept for the way back.
+ */
 export function docsPageOn(data: DocsData, page: DocsPageState, view: DocsView): DocsPageState {
   if (page.view === view) return page;
-  return docsPageAfter(data, data, { ...page, view });
+  const selected = page.kept ?? page.selected;
+  const next = docsPageAfter(data, data, { ...page, view, selected });
+  return { ...next, kept: page.selected };
 }
 
 function handedOn(

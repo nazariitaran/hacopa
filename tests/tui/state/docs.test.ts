@@ -61,7 +61,7 @@ function state(
   closed: number[] = [],
   query = "",
 ): DocsPageState {
-  return { view: "live", query, selected, closed: new Set(closed) };
+  return { view: "live", query, selected, kept: null, closed: new Set(closed) };
 }
 
 describe("the Docs page's selection", () => {
@@ -240,6 +240,43 @@ describe("the Docs page's views", () => {
       selected: { kind: "page", id: 4 },
     });
     expect(docsPageOn(all, onPage, "live")).toBe(onPage);
+  });
+
+  test("each view goes back to where its tree was", () => {
+    const all = archivedData();
+    const live: DocsPageState = { ...state({ kind: "page", id: 5 }), view: "live" };
+    const archived = docsPageOn(all, live, "archived");
+    expect(archived).toMatchObject({
+      selected: { kind: "page", id: 4 },
+      kept: { kind: "page", id: 5 },
+    });
+    const moved = { ...archived, selected: { kind: "page", id: 1 } as const };
+    const back = docsPageOn(all, moved, "live");
+    expect(back).toMatchObject({
+      view: "live",
+      selected: { kind: "page", id: 5 },
+      kept: { kind: "page", id: 1 },
+    });
+    expect(docsPageOn(all, back, "archived").selected).toEqual({ kind: "page", id: 1 });
+  });
+
+  test("a row kept for a view that it has left gives way to where that view starts", () => {
+    const all = archivedData();
+    const page: DocsPageState = {
+      ...state({ kind: "page", id: 1 }),
+      view: "archived",
+      kept: { kind: "page", id: 4 },
+    };
+    expect(docsPageOn(all, page, "live").selected).toEqual({ kind: "page", id: 3 });
+  });
+
+  test("a write that turns the view keeps the selection it leaves for the way back", () => {
+    const all = archivedData();
+    const live: DocsPageState = { ...state({ kind: "page", id: 3 }), view: "live" };
+    expect(docsPageSelecting(all, live, { kind: "page", id: 1 }).kept).toEqual({
+      kind: "page",
+      id: 3,
+    });
   });
 
   test("selecting a row turns the view to the one that shows it", () => {
