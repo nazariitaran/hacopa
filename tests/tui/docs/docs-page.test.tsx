@@ -4,7 +4,6 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
-import { MARK_WIDTH } from "../../../src/tui/widgets/rows.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { cursorLine, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
@@ -19,6 +18,7 @@ import {
   pageNamed,
   selectedDoc,
   stateDocs,
+  treeRows,
 } from "./helpers.tsx";
 
 const mount = mountPerTest();
@@ -32,20 +32,6 @@ const GUIDES = {
     { name: "Inner", folder: "Guides/Deep", body: "Deep inside" },
   ],
 };
-
-/** The tree's rows, each its indent and its name, read from the tree's box after the cursor's mark. */
-function treeRows(frame: string): string[] {
-  const all = lines(frame);
-  const top = all.findIndex((line) => line.includes("┌─Pages"));
-  const rows: string[] = [];
-  for (const line of all.slice(top + 1)) {
-    const inside = /^ │(.*?)│/.exec(line)?.[1];
-    if (inside === undefined || line.includes("└")) break;
-    const text = inside.slice(MARK_WIDTH).trimEnd();
-    if (text !== "") rows.push(text);
-  }
-  return rows;
-}
 
 /** The ids of the folders the database holds closed. */
 function savedClosed(loaded: LoadedApp): number[] {

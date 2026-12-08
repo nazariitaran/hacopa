@@ -295,7 +295,7 @@ hacopa logs --level error --project demo --json
 
 ## Pages and folders
 
-A page is `{id, name, folder, body, created, updated, etag}`, unique ignoring case; `folder` is a
+A page is `{id, name, folder, body, created, updated, etag, archived}`, unique ignoring case; `folder` is a
 path (`guides/setup`) or `null` at top level (`--folder ""`); `body` is `null` when empty and
 omitted in `page list` (read it with `page show`). `--body -` reads stdin; `page update` replaces
 the body. Writes and renames change `etag` (moves do not). A `[[...]]` page link names the page's
@@ -407,6 +407,41 @@ hacopa ticket show 1 --json | jq .commentCount
 hacopa ticket comment delete 1 --json
 ```
 
+## Archiving
+
+`page archive <id>` archives a page alone. `folder archive <id>` archives a folder with every folder
+and page below it, and `folder unarchive <id>` brings them all back; both return `{folder, folders,
+pages}`, the folder and the paths and names that went with it. Pages and folders carry `archived`.
+An archived page or folder can be read (`show`, `export`, `open`, `page check <ref>`, `comment list
+--page`, `comment show`) and deleted, and nothing else: an edit, rename or move, a create or move into
+an archived folder, and any comment write on an archived page are `archived`. A page or folder in an
+archived folder comes back only with that folder: unarchiving it alone is `archived`, with
+`details.path` naming the folder. `page list`, `folder list`, `page check` over every page and
+`comment list` leave archived pages and folders, and their threads, out unless `--include-archived`;
+`folder list` then counts only live pages. An archived page or folder keeps its name, so a new one
+with it is `name-taken` with `details.archived: true`. Links to an archived page still resolve.
+Archiving changes no `etag` or `updated`.
+
+```sh
+hacopa folder create archive/2025 --json
+printf '# Retro\n\nShip smaller.\n' | hacopa page create Retro --folder archive/2025 --body - --json
+hacopa comment create archive/2025/Retro --quote "Ship smaller." --body "Agreed" --json
+hacopa folder archive 3 --json
+hacopa page list --json
+hacopa page list --include-archived --json
+hacopa folder list --include-archived --json
+hacopa page show archive/2025/Retro --json
+hacopa comment list --include-archived --json
+hacopa comment reply 3 --body "One more" --json  # exits 1, code: archived
+hacopa page update 4 --body "Rewritten" --json  # exits 1, code: archived
+hacopa page create retro --json  # exits 1, code: name-taken
+hacopa page unarchive 4 --json  # exits 1, code: archived
+hacopa folder unarchive 3 --json
+hacopa page archive 4 --json
+hacopa page check --include-archived --json
+hacopa folder delete 3 --json
+```
+
 ## Handing the user a view
 
 After you create or change a ticket, page, plan or milestone, you can give the user a line to run
@@ -460,5 +495,6 @@ is empty and stderr holds one object, `{"error": {"code", "message", "details"}}
 | `project-exists` | 1 | `hacopa init` in a folder that already opens a project |
 | `validation` | 1 | a rule refused the input; `details.rule` names it |
 | `conflict` | 1 | the ticket, page, milestone or plan changed since it was loaded; reload and retry |
+| `archived` | 1 | the page or folder is archived or in an archived folder: read or delete it, or unarchive it first |
 | `schema-version` | 1 | another hacopa version made the database; tell the user |
 | `unexpected` | 1 | anything else; the message names the log file; tell the user |

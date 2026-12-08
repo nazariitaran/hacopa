@@ -153,9 +153,9 @@ const KEEP: Readonly<Record<HintPlace, number>> = {
 
 /**
  * The order of the actions' hints by title, the same on every page: what `enter` does first, then
- * saving, the actions on the thing under the cursor, deleting, then leaving and moving focus. A
- * title not here comes after these, by its layer and `order`. A title given as a function ranks by
- * the command's own title.
+ * saving, the actions on the thing under the cursor, deleting, then leaving and moving focus, then
+ * the rarely used actions, which a narrow footer leaves out first. A title not here comes after
+ * these, by its layer and `order`. A title given as a function ranks by the command's own title.
  */
 export const HINT_ORDER: readonly string[] = [
   "Open",
@@ -198,6 +198,8 @@ export const HINT_ORDER: readonly string[] = [
   "Close",
   "Next",
   "Previous",
+  "Archive",
+  "Unarchive",
 ];
 
 function rankOf(command: ActiveCommand, place: HintPlace): number {

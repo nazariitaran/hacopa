@@ -208,6 +208,11 @@ export function PageView(
       ?.find((thread) => thread.id === id);
   }, [app, page.id]);
 
+  const archivedNow = useCallback(
+    () => app.getState().project?.pages.find((each) => each.id === page.id)?.archived === true,
+    [app, page.id],
+  );
+
   const handleComment = useCallback(
     (anchors: readonly PageThreadAnchor[]) => {
       if (anchors.length === 0) return;
@@ -306,6 +311,7 @@ export function PageView(
     () => ({
       hasThreads: () => (app.getState().project?.pageThreads.get(page.id)?.length ?? 0) > 0,
       hasActiveThread: () => activeNow() !== undefined,
+      canWrite: () => !archivedNow(),
       walkThread(step) {
         const list = threadsNow();
         if (list.length === 0) return false;
@@ -320,18 +326,18 @@ export function PageView(
       },
       openReplyComposer() {
         const target = activeNow();
-        if (target === undefined) return false;
+        if (target === undefined || archivedNow()) return false;
         updateDraft("");
         setComposer({ kind: "reply", threadId: target.id });
         return true;
       },
       toggleResolved() {
-        if (activeNow() === undefined) return false;
+        if (activeNow() === undefined || archivedNow()) return false;
         void handleToggleResolved();
         return true;
       },
       deleteActiveThread() {
-        if (activeNow() === undefined) return false;
+        if (activeNow() === undefined || archivedNow()) return false;
         void handleDeleteActive();
         return true;
       },
@@ -378,6 +384,7 @@ export function PageView(
       latest,
       threadsNow,
       activeNow,
+      archivedNow,
       activateAndReveal,
       updateDraft,
       handleToggleResolved,
@@ -420,7 +427,8 @@ export function PageView(
       >
         <Reader
           key={page.id}
-          title={page.name}
+          title={page.archived ? `${page.name} (archived)` : page.name}
+          readOnly={page.archived}
           body={body === undefined ? undefined : body.body}
           problems={findProblems}
           data={data}
@@ -431,7 +439,7 @@ export function PageView(
             setActiveThreadId(id);
             onFocusRequest?.();
           }}
-          onComment={handleComment}
+          onComment={page.archived ? undefined : handleComment}
           onNotice={handleNotice}
           {...(entry === undefined ? {} : { entry })}
           focused={readerFocused}

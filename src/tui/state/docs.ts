@@ -13,8 +13,20 @@ import type { PageSummary } from "../../core/page.ts";
 
 // Pure selectors over the open project's folders and pages, which the state holds without bodies.
 
-/** The Docs page's filter, selection and closed folders; they last while the project stays open. */
+/** The Docs page's views: the live folders and pages, or the archived ones. */
+export const DOCS_VIEWS = ["live", "archived"] as const;
+export type DocsView = (typeof DOCS_VIEWS)[number];
+
+export function isDocsView(key: string): key is DocsView {
+  return (DOCS_VIEWS as readonly string[]).includes(key);
+}
+
+/**
+ * The Docs page's view, filter, selection and closed folders; they last while the project stays
+ * open.
+ */
 export interface DocsPageState {
+  readonly view: DocsView;
   /** The words every page's path must hold; empty shows every row. */
   readonly query: string;
   /** Always a row the tree shows, or null when it shows none. */
@@ -23,7 +35,12 @@ export interface DocsPageState {
   readonly closed: ReadonlySet<number>;
 }
 
-export const DOCS_PAGE_START: DocsPageState = { query: "", selected: null, closed: new Set() };
+export const DOCS_PAGE_START: DocsPageState = {
+  view: "live",
+  query: "",
+  selected: null,
+  closed: new Set(),
+};
 
 /** The folders and pages, as the state holds them. */
 export interface DocsData {
@@ -32,6 +49,97 @@ export interface DocsData {
 }
 
 const NONE: ReadonlySet<number> = new Set();
+
+const views = new WeakMap<
+  readonly PageSummary[],
+  WeakMap<readonly FolderRecord[], Partial<Record<DocsView, DocsData>>>
+>();
+
+/**
+ * The folders and pages a view of the Docs page lists: the live ones, or the archived ones with the
+ * live folders that hold them, which the tree draws muted.
+ */
+export function docsView(data: DocsData, view: DocsView): DocsData {
+  let byFolders = views.get(data.pages);
+  if (byFolders === undefined) {
+    byFolders = new WeakMap();
+    views.set(data.pages, byFolders);
+  }
+  let byView = byFolders.get(data.folders);
+  if (byView === undefined) {
+    byView = {};
+    byFolders.set(data.folders, byView);
+  }
+  const kept = byView[view];
+  if (kept !== undefined) return kept;
+  let shown: DocsData;
+  if (view === "live") {
+    shown = {
+      folders: data.folders.filter((folder) => !folder.archived),
+      pages: data.pages.filter((page) => !page.archived),
+    };
+  } else {
+    const holders = new Set<string>();
+    const hold = (path: string) => {
+      for (let at = path; at !== "" && !holders.has(at); at = parentPath(at)) holders.add(at);
+    };
+    const pages = data.pages.filter((page) => page.archived);
+    for (const page of pages) hold(page.folder ?? "");
+    for (const folder of data.folders) if (folder.archived) hold(parentPath(folder.path));
+    shown = {
+      folders: data.folders.filter((folder) => folder.archived || holders.has(folder.path)),
+      pages,
+    };
+  }
+  byView[view] = shown;
+  return shown;
+}
+
+/** The open threads the Inbox lists: those on live pages. */
+export function liveOpenThreads(project: {
+  readonly pages: readonly PageSummary[];
+  readonly openThreadCounts: Readonly<Record<number, number>>;
+}): number {
+  let sum = 0;
+  for (const page of project.pages) {
+    if (!page.archived) sum += project.openThreadCounts[page.id] ?? 0;
+  }
+  return sum;
+}
+
+/** Whether the row is archived; a row the data lacks is not. */
+export function isArchivedRow(data: DocsData, selection: DocSelection): boolean {
+  const row =
+    selection.kind === "folder" ? folderOf(data, selection.id) : pageOf(data, selection.id);
+  return row?.archived === true;
+}
+
+/** The folder that holds the row, or none at the top level or for a row the data lacks. */
+export function holderOf(data: DocsData, selection: DocSelection): FolderRecord | undefined {
+  return ancestorsOf(data, selection).at(-1);
+}
+
+/** Whether the row can be unarchived on its own: it is archived and its folder is not. */
+export function canUnarchive(data: DocsData, selection: DocSelection): boolean {
+  return isArchivedRow(data, selection) && holderOf(data, selection)?.archived !== true;
+}
+
+/** The view `step` away from `now`, wrapping. */
+export function stepDocsView(now: DocsView, step: 1 | -1): DocsView {
+  const at = DOCS_VIEWS.indexOf(now);
+  return DOCS_VIEWS[(at + step + DOCS_VIEWS.length) % DOCS_VIEWS.length] ?? now;
+}
+
+/** The view that shows the row: the archived one for an archived row or a folder only it shows. */
+export function viewShowing(
+  data: DocsData,
+  page: DocsPageState,
+  selection: DocSelection,
+): DocsView {
+  if (isArchivedRow(data, selection)) return "archived";
+  if (page.view === "archived" && holds(docsView(data, "archived"), selection)) return "archived";
+  return "live";
+}
 
 // The state replaces the arrays and the set on every change, so a result kept by them stays right.
 const trees = new WeakMap<
@@ -149,9 +257,10 @@ export function filterShows(data: DocsData, query: string, selection: DocSelecti
 
 /** The tree's rows: those the filter shows, every folder open, else those `closed` leaves. */
 export function shownDocRows(
-  data: DocsData,
-  page: Pick<DocsPageState, "query" | "closed">,
+  all: DocsData,
+  page: Pick<DocsPageState, "view" | "query" | "closed">,
 ): readonly DocTreeRow[] {
+  const data = docsView(all, page.view);
   const matches = docMatches(data, page.query);
   if (matches === null) return docRows(data, page.closed);
   return filteredRows(docRows(data), matches);
@@ -159,10 +268,11 @@ export function shownDocRows(
 
 /** `shownDocRows()` with the open-thread counts attached. */
 export function shownDocRowsWithCounts(
-  data: DocsData,
-  page: Pick<DocsPageState, "query" | "closed">,
+  all: DocsData,
+  page: Pick<DocsPageState, "view" | "query" | "closed">,
   openThreadCounts: Readonly<Record<number, number>>,
 ): readonly DocTreeRow[] {
+  const data = docsView(all, page.view);
   const matches = docMatches(data, page.query);
   if (matches === null) return docRowsWithCounts(data, openThreadCounts, page.closed);
   return filteredRows(docRowsWithCounts(data, openThreadCounts), matches);
@@ -185,16 +295,13 @@ function firstShown(data: DocsData, matches: DocMatches): DocSelection | null {
  * the first page it shows; a folder shown only for what it holds does not keep it. With the filter
  * gone, the folders that hold the selection open, so the tree shows it.
  */
-export function docsPageFiltered(
-  data: DocsData,
-  page: DocsPageState,
-  query: string,
-): DocsPageState {
+export function docsPageFiltered(all: DocsData, page: DocsPageState, query: string): DocsPageState {
+  const data = docsView(all, page.view);
   const matches = docMatches(data, query);
   const { selected } = page;
   if (matches === null) {
     if (selected === null) return { ...page, query, selected: startSelection(data, page.closed) };
-    return { query, selected, closed: revealing(data, page.closed, selected) };
+    return { ...page, query, selected, closed: revealing(data, page.closed, selected) };
   }
   const own = selected?.kind === "folder" ? matches.matched : matches.pages;
   if (selected !== null && own.has(selected.id)) return { ...page, query };
@@ -202,15 +309,19 @@ export function docsPageFiltered(
 }
 
 /**
- * The page once a write or a target makes `selection` its row: the filter stays while it shows the
- * row and is cleared otherwise, and the folders that hold the row open.
+ * The page once a write or a target makes `selection` its row: the view turns to the one that shows
+ * it, the filter stays while it shows the row and is cleared otherwise, and the folders that hold
+ * the row open.
  */
 export function docsPageSelecting(
-  data: DocsData,
+  all: DocsData,
   page: DocsPageState,
   selection: DocSelection,
 ): DocsPageState {
+  const view = viewShowing(all, page, selection);
+  const data = docsView(all, view);
   return {
+    view,
     query: filterShows(data, page.query, selection) ? page.query : "",
     selected: selection,
     closed: revealing(data, page.closed, selection),
@@ -309,11 +420,13 @@ export function heldClosed(data: DocsData, closed: ReadonlySet<number>): Readonl
  * else the previous one, else to where the tree starts.
  */
 export function docsPageAfter(
-  before: DocsData,
-  after: DocsData,
+  allBefore: DocsData,
+  allAfter: DocsData,
   page: DocsPageState,
 ): DocsPageState {
-  const closed = heldClosed(after, page.closed);
+  const before = docsView(allBefore, page.view);
+  const after = docsView(allAfter, page.view);
+  const closed = heldClosed(allAfter, page.closed);
   const { selected, query } = page;
   const matches = docMatches(after, query);
   const start = () =>
@@ -324,7 +437,13 @@ export function docsPageAfter(
     next = matches === null ? shownRow(after, closed, selected) : selected;
   } else next = handedOn(before, after, page, matches) ?? start();
   if (closed === page.closed && sameSelection(next, selected)) return page;
-  return { query, selected: sameSelection(next, selected) ? selected : next, closed };
+  return { ...page, selected: sameSelection(next, selected) ? selected : next, closed };
+}
+
+/** The page on another view: the selection stays while that view shows it. */
+export function docsPageOn(data: DocsData, page: DocsPageState, view: DocsView): DocsPageState {
+  if (page.view === view) return page;
+  return docsPageAfter(data, data, { ...page, view });
 }
 
 function handedOn(

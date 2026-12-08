@@ -200,7 +200,7 @@ describe("focus between the tree and the reader's stops", () => {
 
   test("help lists the switch with the key that does it from where it opened, or leaves it out", async () => {
     const loaded = await docsProject(PAGES);
-    const { setup, tab, press, click } = await mountDocs(mount, loaded, { height: 40 });
+    const { setup, tab, press, click } = await mountDocs(mount, loaded, { height: 50 });
     const SWITCH = "Switch between the tree and the page";
     const help = async () => {
       const rows = boxRows(await press("?"), "Help");

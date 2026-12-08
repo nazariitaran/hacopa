@@ -85,6 +85,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   dependency or move target, is `validation`. A page name or folder path no page or folder could
   have is one that does not exist, not a rule broken; only a new name is checked against the name
   rules, in the spec's `check`, so a bad one fails before the project opens or stdin is read.
+- `page list`, `folder list`, `page check` over every page and `comment list` leave archived pages,
+  folders and their threads out unless `--include-archived`. A lookup by path (`refCandidates`,
+  `pageIdAt`) and the pages `page check` resolves links against include the archived ones, so a read
+  of one archived page works and a link to one is not broken.
 - Each command has concise JSON and human-readable output checks in its test file, using semantic
   assertions rather than repeated full-record snapshots or raw JSON key-order snapshots. Each
   command's error table covers its command-specific error paths (`tests/cli/project-calls.ts` holds

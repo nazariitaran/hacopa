@@ -22,6 +22,8 @@ export interface TreeNode {
   readonly badge?: string;
   /** True when the row changed on the last manual refresh. */
   readonly changed?: boolean;
+  /** True for a row drawn only to place the rows below it: its icon and label are muted. */
+  readonly muted?: boolean;
 }
 
 export interface TreeProps<N extends TreeNode> extends RowsProps {
@@ -185,9 +187,14 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
         const badgeText = row.node.badge === undefined ? undefined : ` ${row.node.badge}`;
         const badgeWidth = badgeText === undefined ? 0 : lineWidth(badgeText);
         const wrapped = wrapNode(row.node, width, maxLines);
+        const muted = row.node.muted === true;
+        const labelColour = muted ? colours.mutedText : colours.text;
         const multiLine = wrapped !== undefined && wrapped.lines.length > 1;
         const icon = prefix !== "" && (
-          <Line width={lineWidth(prefix)} fg={colours[row.node.iconColour ?? "text"]}>
+          <Line
+            width={lineWidth(prefix)}
+            fg={muted ? colours.mutedText : colours[row.node.iconColour ?? "text"]}
+          >
             {prefix}
           </Line>
         );
@@ -203,7 +210,9 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
                 flexShrink={0}
                 paddingLeft={hang}
               >
-                <Line grow>{wrapped.lines[line]}</Line>
+                <Line grow fg={labelColour}>
+                  {wrapped.lines[line]}
+                </Line>
               </box>,
             );
           }
@@ -225,7 +234,9 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
               <box flexDirection="column" flexGrow={1} flexBasis={0} minWidth={0}>
                 <box flexDirection="row" height={1} flexShrink={0}>
                   {icon}
-                  <Line grow>{wrapped.lines[0]}</Line>
+                  <Line grow fg={labelColour}>
+                    {wrapped.lines[0]}
+                  </Line>
                   {badgeText !== undefined && (
                     <Line width={badgeWidth} shrink fg={colours.mutedText}>
                       {badgeText}
@@ -237,7 +248,9 @@ export function Tree<N extends TreeNode>(props: TreeProps<N>) {
             ) : (
               <>
                 {icon}
-                <Line grow>{row.node.label}</Line>
+                <Line grow fg={labelColour}>
+                  {row.node.label}
+                </Line>
                 {badgeText !== undefined && (
                   <Line width={badgeWidth} shrink fg={colours.mutedText}>
                     {badgeText}

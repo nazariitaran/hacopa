@@ -9,7 +9,7 @@ import { closeHandles, loadedApp } from "./helpers.ts";
 afterEach(closeHandles);
 
 function page(name: string, body: string | null, folder: string | null = null): PageRecord {
-  return { id: 0, name, folder, body, created: "", updated: "", etag: "" };
+  return { id: 0, name, folder, body, created: "", updated: "", etag: "", archived: false };
 }
 
 describe("lostPaths", () => {

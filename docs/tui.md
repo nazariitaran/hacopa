@@ -371,6 +371,19 @@ the keys; this file holds the mechanics behind them.
 
 ## The Docs page
 
+- The project state holds every folder and page, archived ones included, so links, open targets and
+  the deleted-page checks see them all. The Docs page's `view` (`live` or `archived`, its header
+  tabs) picks what the tree lists through `docsView()`: the live rows, or the archived rows with the
+  live folders that hold them, which the tree draws muted. Every selector that takes the
+  `DocsPageState` applies the view itself; one that takes only data is given `docsView()`'s result
+  where the tree's rows matter, as the folder counts. A selection a write or a target makes turns
+  the view to the one that shows it (`docsPageSelecting()`); a row that leaves the view on show, by
+  an archive or an unarchive, hands the selection on as a deleted one does. The closed folders are
+  shared by both views.
+- An archived page is read-only in the TUI: its edit, comment, reply, resolve and delete-thread
+  commands and its tasks' ticks are off, and its title says `(archived)`. In the archived view no
+  page or folder is created, and an archived row is not renamed or moved. The palette, the Inbox
+  and its counter leave archived pages out.
 - The selection and the closed folders are the app state's `docsPage`; they last while the project
   stays open, through another page and a refresh. Every folder not in `closed` is open, so a new
   folder starts open. The selection is not written to disk. The closed folders are the folders'

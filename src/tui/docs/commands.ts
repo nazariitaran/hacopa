@@ -6,10 +6,25 @@ import {
 } from "../commands/filter-commands.ts";
 import type { CommandContext, CommandSpec, LayerId } from "../commands/registry.ts";
 import type { AppStore } from "../state/app-state.ts";
-import { docRows, holds, isFiltering } from "../state/docs.ts";
+import {
+  canUnarchive,
+  docRows,
+  docsView,
+  holds,
+  isArchivedRow,
+  isFiltering,
+  stepDocsView,
+} from "../state/docs.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type Controls, createControls } from "../widgets/controls.ts";
-import { deleteWithConfirm, moveToFolder, newFolder, newPage, rename } from "./doc-actions.ts";
+import {
+  deleteWithConfirm,
+  moveToFolder,
+  newFolder,
+  newPage,
+  rename,
+  setArchived,
+} from "./doc-actions.ts";
 
 export const DOCS_LAYER = "page:docs" satisfies LayerId;
 /** Active while focus is in the Docs page's tree, below the tree's own row keys. */
@@ -71,14 +86,36 @@ function withProject(context: CommandContext): AppStore | undefined {
   return app === undefined || app.getState().project === null ? undefined : app;
 }
 
-/** A command on the selected row, which it hands to `act`. */
+/** The app while the live view is on show: nothing is made among the archived rows. */
+function onLiveView(context: CommandContext): AppStore | undefined {
+  const app = withProject(context);
+  return app?.getState().docsPage.view === "live" ? app : undefined;
+}
+
+function stepView(step: 1 | -1) {
+  return (context: CommandContext): boolean => {
+    const app = withProject(context);
+    if (app === undefined) return false;
+    app.actions.showDocsView(stepDocsView(app.getState().docsPage.view, step));
+    return true;
+  };
+}
+
+/** Whether the row can be changed: an archived one can only be read, deleted or unarchived. */
+function isLive(app: AppStore, row: DocSelection): boolean {
+  const project = app.getState().project;
+  return project !== null && !isArchivedRow(project, row);
+}
+
+/** A command on the selected row, which it hands to `act`, while `when` allows it. */
 function onRow(
   act: (app: AppStore, row: DocSelection) => Promise<void>,
+  when: (app: AppStore, row: DocSelection) => boolean = () => true,
 ): Pick<CommandSpec, "available" | "run"> {
   const found = (context: CommandContext) => {
     const app = context.app();
     const row = app === undefined ? undefined : selectedRow(app);
-    return app === undefined || row === undefined ? undefined : { app, row };
+    return app === undefined || row === undefined || !when(app, row) ? undefined : { app, row };
   };
   return {
     available: (context) => found(context) !== undefined,
@@ -92,9 +129,11 @@ function onRow(
 
 /** A folder with nothing in it has nothing to open or close. */
 function folderHolds(app: AppStore, id: number): boolean {
-  const project = app.getState().project;
+  const { project, docsPage } = app.getState();
   if (project === null) return false;
-  const row = docRows(project).find((each) => each.kind === "folder" && each.folder.id === id);
+  const row = docRows(docsView(project, docsPage.view)).find(
+    (each) => each.kind === "folder" && each.folder.id === id,
+  );
   return row?.kind === "folder" && row.folderCount + row.pageCount > 0;
 }
 
@@ -135,9 +174,9 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     layer: DOCS_LAYER,
     keys: ["n"],
     footer: { title: "New", order: 1 },
-    available: (context) => withProject(context) !== undefined,
+    available: (context) => onLiveView(context) !== undefined,
     run(context) {
-      const app = withProject(context);
+      const app = onLiveView(context);
       if (app === undefined) return false;
       void newPage(app);
     },
@@ -148,9 +187,9 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     layer: DOCS_LAYER,
     keys: ["shift+n"],
     footer: { title: "Folder", order: 2 },
-    available: (context) => withProject(context) !== undefined,
+    available: (context) => onLiveView(context) !== undefined,
     run(context) {
-      const app = withProject(context);
+      const app = onLiveView(context);
       if (app === undefined) return false;
       void newFolder(app);
     },
@@ -161,7 +200,7 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     layer: DOCS_LAYER,
     keys: ["r"],
     footer: { title: "Rename", order: 3 },
-    ...onRow(rename),
+    ...onRow(rename, isLive),
   },
   {
     id: "docs.move",
@@ -169,7 +208,29 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     layer: DOCS_LAYER,
     keys: ["m"],
     footer: { title: "Move", order: 4 },
-    ...onRow(moveToFolder),
+    ...onRow(moveToFolder, isLive),
+  },
+  {
+    id: "docs.archive",
+    title: "Archive",
+    layer: DOCS_LAYER,
+    keys: ["a"],
+    footer: { title: "Archive" },
+    ...onRow((app, row) => setArchived(app, row, true), isLive),
+  },
+  {
+    id: "docs.unarchive",
+    title: "Unarchive",
+    layer: DOCS_LAYER,
+    keys: ["shift+a"],
+    footer: { title: "Unarchive" },
+    ...onRow(
+      (app, row) => setArchived(app, row, false),
+      (app, row) => {
+        const project = app.getState().project;
+        return project !== null && canUnarchive(project, row);
+      },
+    ),
   },
   {
     id: "docs.delete",
@@ -205,6 +266,24 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
       if (page === undefined || page.narrow()) return false;
       page.switchPart(key?.shift === true ? -1 : 1);
     },
+  },
+  {
+    id: "docs.next-view",
+    title: "Next view",
+    layer: DOCS_LAYER,
+    keys: ["]"],
+    footer: { place: "view", group: "step", title: "View", order: 2 },
+    available: (context) => withProject(context) !== undefined,
+    run: stepView(1),
+  },
+  {
+    id: "docs.previous-view",
+    title: "Previous view",
+    layer: DOCS_LAYER,
+    keys: ["["],
+    footer: { place: "view", group: "step", title: "View", order: 1 },
+    available: (context) => withProject(context) !== undefined,
+    run: stepView(-1),
   },
   side("docs.right", "Page", "right", "page"),
   side("docs.left", "Tree", "left", "tree"),

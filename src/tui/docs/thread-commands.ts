@@ -12,6 +12,8 @@ export const THREAD_COMPOSER_LAYER = "field:thread-composer" satisfies LayerId;
 export interface PageThreadsControl {
   hasThreads(): boolean;
   hasActiveThread(): boolean;
+  /** A thread on an archived page can be read, and nothing else. */
+  canWrite(): boolean;
   walkThread(step: Step): boolean;
   openReplyComposer(): boolean;
   toggleResolved(): boolean;
@@ -43,6 +45,11 @@ export const THREAD_COMPOSERS: Controls<ThreadComposerControl> = createControls(
 
 function pageThreadsOf(context: CommandContext): PageThreadsControl | undefined {
   return PAGE_THREADS.nearest(context.renderer);
+}
+
+function canWriteThread(context: CommandContext): boolean {
+  const threads = pageThreadsOf(context);
+  return threads?.hasActiveThread() === true && threads.canWrite();
 }
 
 /** An arrow comes here only when the reader or the panel had no use for it, as at its edge. */
@@ -109,7 +116,7 @@ export const PAGE_THREAD_COMMANDS: readonly CommandSpec[] = [
     layer: PAGE_THREADS_LAYER,
     keys: ["r"],
     footer: { title: "Reply", order: 3 },
-    available: (context) => pageThreadsOf(context)?.hasActiveThread() === true,
+    available: (context) => canWriteThread(context),
     run(context) {
       const threads = pageThreadsOf(context);
       if (threads === undefined || !threads.openReplyComposer()) return false;
@@ -121,7 +128,7 @@ export const PAGE_THREAD_COMMANDS: readonly CommandSpec[] = [
     layer: PAGE_THREADS_LAYER,
     keys: ["x"],
     footer: { title: "Resolve", order: 4 },
-    available: (context) => pageThreadsOf(context)?.hasActiveThread() === true,
+    available: (context) => canWriteThread(context),
     run(context) {
       const threads = pageThreadsOf(context);
       if (threads === undefined || !threads.toggleResolved()) return false;
@@ -134,7 +141,7 @@ export const PAGE_THREAD_COMMANDS: readonly CommandSpec[] = [
     // The delete key of a Mac keyboard sends backspace.
     keys: ["delete", "backspace"],
     footer: { title: "Delete thread", order: 5 },
-    available: (context) => pageThreadsOf(context)?.hasActiveThread() === true,
+    available: (context) => canWriteThread(context),
     run(context) {
       const threads = pageThreadsOf(context);
       if (threads === undefined || !threads.deleteActiveThread()) return false;

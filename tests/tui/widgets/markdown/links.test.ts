@@ -14,7 +14,7 @@ import {
 import { laidOut, projectState, stylesOf, texts, ticketRecord } from "./helpers.ts";
 
 function page(id: number, name: string): PageSummary {
-  return { id, name, folder: null, created: "", updated: "", etag: "" };
+  return { id, name, folder: null, created: "", updated: "", etag: "", archived: false };
 }
 
 const PROJECT = projectState({

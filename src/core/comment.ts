@@ -48,6 +48,8 @@ export type ThreadStatusFilter = (typeof THREAD_STATUSES)[number];
 export interface PageThreadFilter {
   readonly page?: PageAddress;
   readonly status?: ThreadStatusFilter;
+  /** Without `page`, the threads of archived pages are left out unless this is true. */
+  readonly includeArchived?: boolean;
 }
 
 export interface PageThreadDeletion {

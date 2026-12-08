@@ -7,14 +7,24 @@ import { type ProjectHandle, storeOf } from "./handle.ts";
 // ignoring case, whichever folder holds it; the store looks it up in the same transaction as the
 // write.
 
-/** The pages in tree order, without their bodies; with `folder`, those in it and below it. */
-export function listPages(project: ProjectHandle, folder?: FolderTarget): Promise<PageSummary[]> {
-  return storeOf(project).listPages(folder);
+/**
+ * The pages in tree order, without their bodies; with `folder`, those in it and below it. Without
+ * `includeArchived`, only the live ones.
+ */
+export function listPages(
+  project: ProjectHandle,
+  folder?: FolderTarget,
+  includeArchived?: boolean,
+): Promise<PageSummary[]> {
+  return storeOf(project).listPages(folder, includeArchived);
 }
 
-/** Every page with its body, in tree order, in one read. */
-export function readAllPages(project: ProjectHandle): Promise<PageRecord[]> {
-  return storeOf(project).readAllPages();
+/** Every page with its body, in tree order, in one read; the archived ones only on request. */
+export function readAllPages(
+  project: ProjectHandle,
+  includeArchived?: boolean,
+): Promise<PageRecord[]> {
+  return storeOf(project).readAllPages(includeArchived);
 }
 
 export function getPage(project: ProjectHandle, page: PageAddress): Promise<PageRecord> {
@@ -82,6 +92,15 @@ export function movePage(
   folder: FolderTarget,
 ): Promise<PageRecord> {
   return storeOf(project).movePage(page, folder);
+}
+
+/** Archiving is not an edit: the etag and `updated` stay. */
+export function setPageArchived(
+  project: ProjectHandle,
+  page: PageAddress,
+  archived: boolean,
+): Promise<PageRecord> {
+  return storeOf(project).setPageArchived(page, archived);
 }
 
 export function deletePage(project: ProjectHandle, page: PageAddress): Promise<PageDeletion> {

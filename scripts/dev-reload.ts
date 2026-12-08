@@ -3,9 +3,10 @@
 // etag and time, so the new database lists the same tickets, statuses, milestones, plans, folders,
 // pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
 // (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
-// (before plans), format 6 (before milestone and plan descriptions) and format 7 (before closed
-// folders) dumps, filling the absent tables as empty, the absent descriptions as null, every folder
-// as open, and giving each milestone of a format 4 dump a new etag.
+// (before plans), format 6 (before milestone and plan descriptions), format 7 (before closed
+// folders) and format 8 (before archiving) dumps, filling the absent tables as empty, the absent
+// descriptions as null, every folder as open, every folder and page as live, and giving each
+// milestone of a format 4 dump a new etag.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -55,12 +56,13 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 8;
+export const DUMP_VERSION = 9;
 
 /**
  * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
  * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
- * plans, format 6 no milestone or plan descriptions, and format 7 no closed folders.
+ * plans, format 6 no milestone or plan descriptions, format 7 no closed folders, and format 8 no
+ * archived folders or pages.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
@@ -69,6 +71,7 @@ const FOURTH_VERSION = 4;
 const FIFTH_VERSION = 5;
 const SIXTH_VERSION = 6;
 const SEVENTH_VERSION = 7;
+const EIGHTH_VERSION = 8;
 const VERSIONS = [
   FIRST_VERSION,
   SECOND_VERSION,
@@ -77,6 +80,7 @@ const VERSIONS = [
   FIFTH_VERSION,
   SIXTH_VERSION,
   SEVENTH_VERSION,
+  EIGHTH_VERSION,
   DUMP_VERSION,
 ];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
@@ -161,6 +165,7 @@ export interface DumpFolder {
   readonly name: string;
   /** True when the Docs tree shows the folder closed. */
   readonly collapsed: boolean;
+  readonly archived: boolean;
 }
 
 export interface DumpPage {
@@ -172,6 +177,7 @@ export interface DumpPage {
   readonly created: number;
   readonly updated: number;
   readonly etag: string;
+  readonly archived: boolean;
 }
 
 export interface DumpPageComment {
@@ -378,19 +384,21 @@ function readDump(db: Database): Omit<Dump, "version"> {
     }));
 
   const folders = db
-    .query<{ id: number; parentId: number | null; name: string; collapsed: number }, []>(
-      "SELECT id, parent_id AS parentId, name, collapsed FROM folder ORDER BY id",
-    )
+    .query<
+      { id: number; parentId: number | null; name: string; collapsed: number; archived: number },
+      []
+    >("SELECT id, parent_id AS parentId, name, collapsed, archived FROM folder ORDER BY id")
     .all()
     .map((row) => ({
       id: row.id,
       parentId: row.parentId,
       name: row.name,
       collapsed: row.collapsed === 1,
+      archived: row.archived === 1,
     }));
   const pages = db
-    .query<DumpPage, []>(
-      `SELECT id, folder_id AS folderId, name, body, created, updated, etag
+    .query<Omit<DumpPage, "archived"> & { archived: number }, []>(
+      `SELECT id, folder_id AS folderId, name, body, created, updated, etag, archived
        FROM page ORDER BY id`,
     )
     .all()
@@ -402,6 +410,7 @@ function readDump(db: Database): Omit<Dump, "version"> {
       created: row.created,
       updated: row.updated,
       etag: row.etag,
+      archived: row.archived === 1,
     }));
 
   const anchorsByThread = new Map<number, PageThreadAnchor[]>();
@@ -658,7 +667,8 @@ export function parseDump(value: unknown): Dump {
       id: isId,
       parentId: isIdOrNull,
       name: isText,
-      ...(version >= DUMP_VERSION ? { collapsed: isBool } : {}),
+      ...(version >= EIGHTH_VERSION ? { collapsed: isBool } : {}),
+      ...(version >= DUMP_VERSION ? { archived: isBool } : {}),
     });
     checkList(value.pages, "pages", {
       id: isId,
@@ -668,6 +678,7 @@ export function parseDump(value: unknown): Dump {
       created: isInt,
       updated: isInt,
       etag: isText,
+      ...(version >= DUMP_VERSION ? { archived: isBool } : {}),
     });
   }
   if (version >= THIRD_VERSION) {
@@ -780,11 +791,16 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       (rows as Record<string, unknown>[]).map((row) => ({ ...row, description: null }));
     data = { ...data, milestones: described(data.milestones), plans: described(data.plans) };
   }
-  if (version < DUMP_VERSION) {
+  if (version < EIGHTH_VERSION) {
     data = {
       ...data,
       folders: (data.folders as Record<string, unknown>[]).map((f) => ({ ...f, collapsed: false })),
     };
+  }
+  if (version < DUMP_VERSION) {
+    const live = (rows: unknown) =>
+      (rows as Record<string, unknown>[]).map((row) => ({ ...row, archived: false }));
+    data = { ...data, folders: live(data.folders), pages: live(data.pages) };
   }
   return { ...data, version: DUMP_VERSION };
 }
@@ -945,12 +961,17 @@ function checkFolders(folders: readonly DumpFolder[]): void {
     if (holder !== undefined && holder.id !== folder.id) {
       throw invalid(`folders ${holder.id} and ${folder.id} have the same name in one folder`);
     }
+    const parent = folder.parentId === null ? undefined : tree.get(folder.parentId);
+    if (parent?.archived === true && !folder.archived) {
+      throw invalid(`folder ${folder.id} is live in the archived folder ${parent.id}`);
+    }
   }
 }
 
 function checkPages(pages: readonly DumpPage[], folders: readonly DumpFolder[]): void {
   checkUniqueIds(pages, "page");
   const folderIds = new Set(folders.map((f) => f.id));
+  const archivedFolders = new Set(folders.filter((f) => f.archived).map((f) => f.id));
   const kept: DumpPage[] = [];
   for (const page of pages) {
     const problem = nameError(() => checkPageName(page.name));
@@ -962,6 +983,9 @@ function checkPages(pages: readonly DumpPage[], folders: readonly DumpFolder[]):
     kept.push(page);
     if (page.folderId !== null && !folderIds.has(page.folderId)) {
       throw invalid(`page ${page.id} is in folder ${page.folderId}, which the dump lacks`);
+    }
+    if (page.folderId !== null && archivedFolders.has(page.folderId) && !page.archived) {
+      throw invalid(`page ${page.id} is live in the archived folder ${page.folderId}`);
     }
     if (page.body === "") throw invalid(`page ${page.id} has an empty body rather than null`);
     if (!isEtag(page.etag)) throw invalid(`page ${page.id} has a malformed etag`);
@@ -1095,18 +1119,18 @@ function writeRows(db: Database, data: Dump): void {
     }
   }
   const folder = db.query(
-    "INSERT INTO folder (id, parent_id, name, collapsed) VALUES (?, ?, ?, ?)",
+    "INSERT INTO folder (id, parent_id, name, collapsed, archived) VALUES (?, ?, ?, ?, ?)",
   );
   const collapsed = new Map(data.folders.map((f) => [f.id, f.collapsed]));
   for (const f of new FolderTree(data.folders).below(null)) {
-    folder.run(f.id, f.parentId, f.name, collapsed.get(f.id) === true ? 1 : 0);
+    folder.run(f.id, f.parentId, f.name, collapsed.get(f.id) === true ? 1 : 0, f.archived ? 1 : 0);
   }
   const page = db.query(
-    `INSERT INTO page (id, folder_id, name, body, created, updated, etag)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO page (id, folder_id, name, body, created, updated, etag, archived)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const p of data.pages) {
-    page.run(p.id, p.folderId, p.name, p.body, p.created, p.updated, p.etag);
+    page.run(p.id, p.folderId, p.name, p.body, p.created, p.updated, p.etag, p.archived ? 1 : 0);
   }
   const pageThread = db.query(
     `INSERT INTO page_thread (id, page_id, resolved, created, updated)

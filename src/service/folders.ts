@@ -1,13 +1,25 @@
-import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
+import type {
+  FolderAddress,
+  FolderArchive,
+  FolderDeletion,
+  FolderRecord,
+  FolderTarget,
+} from "../core/folder.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A folder is addressed by its id or its path, each name compared ignoring case; the place a folder
 // goes to is a folder's id or path, `""` being the top level. The store looks each up in the same
 // transaction as the write.
 
-/** Every folder in tree order, each with the number of pages directly in it. */
-export function listFolders(project: ProjectHandle): Promise<FolderRecord[]> {
-  return storeOf(project).listFolders();
+/**
+ * Every folder in tree order, each with the number of pages directly in it; without
+ * `includeArchived`, the live folders and their live pages.
+ */
+export function listFolders(
+  project: ProjectHandle,
+  includeArchived?: boolean,
+): Promise<FolderRecord[]> {
+  return storeOf(project).listFolders(includeArchived);
 }
 
 export function getFolder(project: ProjectHandle, folder: FolderAddress): Promise<FolderRecord> {
@@ -42,6 +54,15 @@ export function deleteFolder(
   folder: FolderAddress,
 ): Promise<FolderDeletion> {
   return storeOf(project).deleteFolder(folder);
+}
+
+/** Archives or unarchives the folder with every folder and page below it. */
+export function setFolderArchived(
+  project: ProjectHandle,
+  folder: FolderAddress,
+  archived: boolean,
+): Promise<FolderArchive> {
+  return storeOf(project).setFolderArchived(folder, archived);
 }
 
 /** The ids of the folders the Docs tree shows closed. */

@@ -18,7 +18,7 @@ import {
   ticketCommentNotFound,
 } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { isPageId, type PageAddress, pageNotFound } from "../../core/page.ts";
+import { isPageId, type PageAddress, pageArchived, pageNotFound } from "../../core/page.ts";
 import { isoTime, isTicketId, ticketNotFound } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 import { pageNamed } from "./page-names.ts";
@@ -109,6 +109,29 @@ function addressedPageId(db: Database, page: PageAddress): number {
   const id = findPageId(db, page);
   if (id === undefined) throw pageNotFound(page);
   return id;
+}
+
+/** The page's id, refused when the page is archived: its threads can be read and nothing else. */
+function livePageId(db: Database, page: PageAddress): number {
+  const id = addressedPageId(db, page);
+  checkPageLive(db, id);
+  return id;
+}
+
+function checkPageLive(db: Database, pageId: number): void {
+  const row = db
+    .query<{ archived: number }, [number]>("SELECT archived FROM page WHERE id = ?")
+    .get(pageId);
+  if (row?.archived === 1) throw pageArchived(pageId);
+}
+
+/** The thread's page id; a thread that does not exist is `not-found`. */
+function threadPageId(db: Database, id: number): number {
+  const row = db
+    .query<{ pageId: number }, [number]>("SELECT page_id AS pageId FROM page_thread WHERE id = ?")
+    .get(id);
+  if (row === null) throw threadNotFound(id);
+  return row.pageId;
 }
 
 function requireTicket(db: Database, ticketId: number): void {
@@ -237,6 +260,8 @@ export function listPageThreads(db: Database, filter?: PageThreadFilter): PageTh
     if (filter?.page !== undefined) {
       clauses.push("page_id = ?");
       params.push(addressedPageId(db, filter.page));
+    } else if (filter?.includeArchived !== true) {
+      clauses.push("page_id IN (SELECT id FROM page WHERE archived = 0)");
     }
     if (status === "open") clauses.push("resolved = 0");
     else if (status === "resolved") clauses.push("resolved = 1");
@@ -267,7 +292,7 @@ export function createPageThread(
   checkCommentBody(body);
   const checkedAuthor = checkAuthor(author);
   return writeTransaction(db, () => {
-    const pageId = addressedPageId(db, page);
+    const pageId = livePageId(db, page);
     const row = db
       .query<{ id: number }, [number, number, number]>(
         `INSERT INTO page_thread (page_id, resolved, created, updated)
@@ -297,10 +322,7 @@ export function replyToPageThread(
   const checkedAuthor = checkAuthor(author);
   if (!isThreadId(id)) throw threadNotFound(id);
   return writeTransaction(db, () => {
-    const existing = db
-      .query<{ id: number }, [number]>("SELECT id FROM page_thread WHERE id = ?")
-      .get(id);
-    if (existing === null) throw threadNotFound(id);
+    checkPageLive(db, threadPageId(db, id));
     db.run("INSERT INTO page_comment (thread_id, author, body, created) VALUES (?, ?, ?, ?)", [
       id,
       checkedAuthor,
@@ -321,11 +343,12 @@ export function setPageThreadResolved(
   if (!isThreadId(id)) throw threadNotFound(id);
   return writeTransaction(db, () => {
     const existing = db
-      .query<{ id: number; resolved: number }, [number]>(
-        "SELECT id, resolved FROM page_thread WHERE id = ?",
+      .query<{ id: number; resolved: number; pageId: number }, [number]>(
+        "SELECT id, resolved, page_id AS pageId FROM page_thread WHERE id = ?",
       )
       .get(id);
     if (existing === null) throw threadNotFound(id);
+    checkPageLive(db, existing.pageId);
     const next = resolved ? 1 : 0;
     if (existing.resolved !== next) {
       db.run("UPDATE page_thread SET resolved = ?, updated = max(?, updated + 1) WHERE id = ?", [
@@ -342,6 +365,7 @@ export function deletePageThread(db: Database, id: number): PageThreadDeletion {
   if (!isThreadId(id)) throw threadNotFound(id);
   return writeTransaction(db, () => {
     const deleted = readThread(db, id);
+    checkPageLive(db, deleted.pageId);
     db.run("DELETE FROM page_thread WHERE id = ?", [id]);
     return { deleted };
   });

@@ -10,12 +10,13 @@ import { setProjectSetting } from "../../../src/service/settings.ts";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
+import { MARK_WIDTH } from "../../../src/tui/widgets/rows.tsx";
 import { mountApp } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
 import { cliJson } from "../tickets/helpers.tsx";
-import { columnOf, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 type Mount = Parameters<typeof mountApp>[0];
 
@@ -80,11 +81,28 @@ export function pageNamed(app: AppStore, name: string): PageSummary {
   return found;
 }
 
-/** What `hacopa folder list --json` and `hacopa page list --json` say, as the state would hold it. */
+/**
+ * What `hacopa folder list --json` and `hacopa page list --json` say, archived ones included, as the
+ * state would hold it.
+ */
 export async function cliDocs(loaded: LoadedApp): Promise<{ folders: unknown; pages: unknown }> {
-  const folders = await cliJson(loaded, ["folder", "list"]);
-  const pages = await cliJson(loaded, ["page", "list"]);
+  const folders = await cliJson(loaded, ["folder", "list", "--include-archived"]);
+  const pages = await cliJson(loaded, ["page", "list", "--include-archived"]);
   return { folders, pages };
+}
+
+/** The tree's rows, each its indent and its name, read from the tree's box after the cursor's mark. */
+export function treeRows(frame: string): string[] {
+  const all = lines(frame);
+  const top = all.findIndex((line) => line.includes("┌─Pages"));
+  const rows: string[] = [];
+  for (const line of all.slice(top + 1)) {
+    const inside = /^ │(.*?)│/.exec(line)?.[1];
+    if (inside === undefined || line.includes("└")) break;
+    const text = inside.slice(MARK_WIDTH).trimEnd();
+    if (text !== "") rows.push(text);
+  }
+  return rows;
 }
 
 /** The folders and pages the app state holds. */

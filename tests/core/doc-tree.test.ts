@@ -14,7 +14,13 @@ import type { PageSummary } from "../../src/core/page.ts";
 const TIME = "2026-01-01T00:00:00.000Z";
 
 function folders(...paths: string[]): FolderRecord[] {
-  return paths.map((path, index) => ({ id: index + 1, name: leafName(path), path, pages: 0 }));
+  return paths.map((path, index) => ({
+    id: index + 1,
+    name: leafName(path),
+    path,
+    pages: 0,
+    archived: false,
+  }));
 }
 
 function pages(...entries: [name: string, folder: string | null][]): PageSummary[] {
@@ -25,6 +31,7 @@ function pages(...entries: [name: string, folder: string | null][]): PageSummary
     created: TIME,
     updated: TIME,
     etag: `e${index}`,
+    archived: false,
   }));
 }
 

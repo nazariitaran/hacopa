@@ -6,6 +6,7 @@ import {
   listPages,
   movePage,
   renamePage,
+  setPageArchived,
   writePageBody,
 } from "../service/pages.ts";
 import { idArg, refId } from "./refs.ts";
@@ -15,7 +16,10 @@ function where(folder: string | null): string {
   return folder === null ? "at the top level" : `in ${folder}`;
 }
 
-/** One line per page in tree order: its id, its folder's path, its name and when it last changed. */
+/**
+ * One line per page in tree order: its id, its folder's path, its name, when it last changed and,
+ * for an archived page, `archived`.
+ */
 export function pageListText(pages: readonly PageSummary[]): string {
   if (pages.length === 0) return "no pages";
   const idWidth = Math.max(...pages.map((p) => String(p.id).length));
@@ -25,7 +29,7 @@ export function pageListText(pages: readonly PageSummary[]): string {
   return pages
     .map(
       (p, n) =>
-        `${String(p.id).padStart(idWidth)}  ${folders[n]?.padEnd(folderWidth)}  ${p.name.padEnd(nameWidth)}  ${p.updated}`,
+        `${String(p.id).padStart(idWidth)}  ${folders[n]?.padEnd(folderWidth)}  ${p.name.padEnd(nameWidth)}  ${p.updated}${p.archived ? "  archived" : ""}`,
     )
     .join("\n");
 }
@@ -40,7 +44,11 @@ export function checkNewPageName(line: CallLine, arg: string): void {
 }
 
 export async function pageList(call: Call): Promise<CommandOutput> {
-  const pages = await listPages(call.resolvedProject(), call.string("folder"));
+  const pages = await listPages(
+    call.resolvedProject(),
+    call.string("folder"),
+    call.boolean("include-archived"),
+  );
   return { value: pages, text: pageListText(pages) };
 }
 
@@ -87,6 +95,24 @@ export async function pageMove(call: Call): Promise<CommandOutput> {
   );
   const to = page.folder === null ? "to the top level" : `to ${page.folder}`;
   return { value: page, text: `moved page ${page.name} ${to}` };
+}
+
+export async function pageArchive(call: Call): Promise<CommandOutput> {
+  const page = await setPageArchived(
+    call.resolvedProject(),
+    idArg(call, "page archive", "page"),
+    true,
+  );
+  return { value: page, text: `archived page ${page.name}` };
+}
+
+export async function pageUnarchive(call: Call): Promise<CommandOutput> {
+  const page = await setPageArchived(
+    call.resolvedProject(),
+    idArg(call, "page unarchive", "page"),
+    false,
+  );
+  return { value: page, text: `unarchived page ${page.name}` };
 }
 
 export async function pageDelete(call: Call): Promise<CommandOutput> {

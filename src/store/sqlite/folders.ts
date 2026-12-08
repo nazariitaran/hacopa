@@ -3,12 +3,14 @@ import { HacopaError } from "../../core/errors.ts";
 import {
   checkFolderName,
   type FolderAddress,
+  type FolderArchive,
   type FolderDeletion,
   type FolderNode,
   type FolderRecord,
   type FolderTarget,
   FolderTree,
   folderNameTaken,
+  inArchivedFolder,
   PATH_SEPARATOR,
   parseFolderPath,
 } from "../../core/folder.ts";
@@ -17,17 +19,25 @@ import { writeTransaction } from "./database.ts";
 export function readFolderTree(db: Database): FolderTree {
   return new FolderTree(
     db
-      .query<FolderNode, []>("SELECT id, parent_id AS parentId, name FROM folder")
+      .query<{ id: number; parentId: number | null; name: string; archived: number }, []>(
+        "SELECT id, parent_id AS parentId, name, archived FROM folder",
+      )
       .all()
-      .map((row) => ({ id: row.id, parentId: row.parentId, name: row.name })),
+      .map((row) => ({
+        id: row.id,
+        parentId: row.parentId,
+        name: row.name,
+        archived: row.archived === 1,
+      })),
   );
 }
 
-function pageCounts(db: Database): Map<number, number> {
+/** The pages directly in each folder; without `includeArchived`, only the live ones. */
+function pageCounts(db: Database, includeArchived = true): Map<number, number> {
   const rows = db
     .query<{ folderId: number; n: number }, []>(
       `SELECT folder_id AS folderId, count(*) AS n FROM page
-       WHERE folder_id IS NOT NULL GROUP BY folder_id`,
+       WHERE folder_id IS NOT NULL${includeArchived ? "" : " AND archived = 0"} GROUP BY folder_id`,
     )
     .all();
   return new Map(rows.map((row) => [row.folderId, row.n]));
@@ -39,6 +49,7 @@ function recordOf(tree: FolderTree, node: FolderNode, counts: Map<number, number
     name: node.name,
     path: tree.path(node.id),
     pages: counts.get(node.id) ?? 0,
+    archived: node.archived,
   };
 }
 
@@ -62,7 +73,9 @@ function checkNameFree(
   except?: number,
 ): void {
   const holder = tree.child(parentId, name);
-  if (holder !== undefined && holder.id !== except) throw folderNameTaken(tree.path(holder.id));
+  if (holder !== undefined && holder.id !== except) {
+    throw folderNameTaken(tree.path(holder.id), holder.archived);
+  }
 }
 
 function isUniqueFolderViolation(error: unknown): boolean {
@@ -84,12 +97,15 @@ function writeName<T>(db: Database, path: () => string, work: () => T): T {
   }
 }
 
-/** Every folder in tree order. */
-export function listFolders(db: Database): FolderRecord[] {
+/** Every folder in tree order; without `includeArchived`, the live ones with their live pages. */
+export function listFolders(db: Database, includeArchived = false): FolderRecord[] {
   return db.transaction(() => {
     const tree = readFolderTree(db);
-    const counts = pageCounts(db);
-    return tree.below(null).map((node) => recordOf(tree, node, counts));
+    const counts = pageCounts(db, includeArchived);
+    return tree
+      .below(null)
+      .filter((node) => includeArchived || !node.archived)
+      .map((node) => recordOf(tree, node, counts));
   })();
 }
 
@@ -120,13 +136,14 @@ export function createFolder(db: Database, path: string): FolderRecord {
           parentId = existing.id;
           continue;
         }
+        if (!created) tree.checkLive(parentId);
         const row = insert.get(parentId, name);
         if (row === null) throw new HacopaError("unexpected", "a new folder got no id");
         parentId = row.id;
         created = true;
       }
       if (parentId === null) throw new HacopaError("unexpected", "a folder path had no names");
-      if (!created) throw folderNameTaken(tree.path(parentId));
+      if (!created) throw folderNameTaken(tree.path(parentId), tree.get(parentId)?.archived);
       return readFolder(db, parentId);
     },
   );
@@ -142,6 +159,7 @@ export function renameFolder(db: Database, folder: FolderAddress, newName: strin
     () => {
       const tree = readFolderTree(db);
       const node = tree.addressed(folder);
+      tree.checkLive(node.id);
       path = pathIn(tree, node.parentId, newName);
       if (node.name !== newName) {
         checkNameFree(tree, node.parentId, newName, node.id);
@@ -166,6 +184,8 @@ export function moveFolder(
       const tree = readFolderTree(db);
       const node = tree.addressed(folder);
       const parentId = tree.target(target);
+      tree.checkLive(node.id);
+      tree.checkLive(parentId);
       tree.checkMove(node.id, parentId);
       path = pathIn(tree, parentId, node.name);
       if (node.parentId !== parentId) {
@@ -198,6 +218,44 @@ export function deleteFolder(db: Database, folder: FolderAddress): FolderDeletio
       deleted,
       folders: folders.map((f) => tree.path(f.id)),
       pages: tree.orderPages(pages, node.id).map((page) => page.name),
+    };
+  });
+}
+
+/** The ids of the folder bound first and of every folder below it. */
+const SUBTREE = `WITH RECURSIVE subtree(id) AS (
+  SELECT ? UNION ALL SELECT folder.id FROM folder JOIN subtree ON folder.parent_id = subtree.id
+)`;
+
+/**
+ * Archives or unarchives the folder with every folder and page below it. A folder in an archived
+ * folder cannot be unarchived on its own. Etags and times stay, as a move leaves them.
+ */
+export function setFolderArchived(
+  db: Database,
+  folder: FolderAddress,
+  archived: boolean,
+): FolderArchive {
+  return writeTransaction(db, () => {
+    const tree = readFolderTree(db);
+    const node = tree.addressed(folder);
+    const parent = node.parentId === null ? undefined : tree.get(node.parentId);
+    if (!archived && parent?.archived === true) {
+      throw inArchivedFolder(`folder "${tree.path(node.id)}"`, parent.id, tree.path(parent.id));
+    }
+    const flag = archived ? 1 : 0;
+    db.run(`${SUBTREE} UPDATE folder SET archived = ? WHERE id IN subtree`, [node.id, flag]);
+    db.run(`${SUBTREE} UPDATE page SET archived = ? WHERE folder_id IN subtree`, [node.id, flag]);
+    const pages = db
+      .query<{ folderId: number; name: string }, [number]>(
+        `${SUBTREE} SELECT folder_id AS folderId, name FROM page WHERE folder_id IN subtree`,
+      )
+      .all(node.id);
+    const after = readFolderTree(db);
+    return {
+      folder: recordOf(after, after.addressed(node.id), pageCounts(db)),
+      folders: after.below(node.id).map((f) => after.path(f.id)),
+      pages: after.orderPages(pages, node.id).map((page) => page.name),
     };
   });
 }

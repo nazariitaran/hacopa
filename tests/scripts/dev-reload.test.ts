@@ -19,6 +19,7 @@ import {
   listFolders,
   moveFolder,
   renameFolder,
+  setFolderArchived,
   setFoldersCollapsed,
 } from "../../src/service/folders.ts";
 import type { ProjectHandle } from "../../src/service/handle.ts";
@@ -35,6 +36,7 @@ import {
   movePage,
   readAllPages,
   renamePage,
+  setPageArchived,
   writePageBody,
 } from "../../src/service/pages.ts";
 import {
@@ -218,7 +220,7 @@ async function withHandle(home: string, use: (project: ProjectHandle) => Promise
 async function pagesOf(home: string): Promise<unknown> {
   let found: unknown;
   await withHandle(home, async (project) => {
-    found = [await listFolders(project), await readAllPages(project)];
+    found = [await listFolders(project, true), await readAllPages(project, true)];
   });
   return found;
 }
@@ -281,14 +283,21 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(8);
+    expect(data.version).toBe(9);
     expect(data.folders).toContainEqual({
       id: 4,
       parentId: null,
       name: "Journal",
       collapsed: true,
+      archived: false,
     });
-    expect(data.folders).toContainEqual({ id: 2, parentId: 1, name: "Setup", collapsed: false });
+    expect(data.folders).toContainEqual({
+      id: 2,
+      parentId: 1,
+      name: "Setup",
+      collapsed: false,
+      archived: false,
+    });
     expect(data.sequences).toEqual({
       status: 7,
       ticket: 4,
@@ -466,8 +475,21 @@ describe("dev-reload", () => {
   });
 
   /** The built project's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7): Promise<string> {
-    const v8 = await Bun.file(builtDump).json();
+  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7 | 8): Promise<string> {
+    const v9 = await Bun.file(builtDump).json();
+    const unarchived = (rows: Record<string, unknown>[]) =>
+      rows.map(({ archived: _, ...row }) => row);
+    const v8 = {
+      ...v9,
+      version: 8,
+      folders: unarchived(v9.folders),
+      pages: unarchived(v9.pages),
+    };
+    if (version === 8) {
+      const file = join(workFolder(), "v8.json");
+      await Bun.write(file, JSON.stringify(v8));
+      return file;
+    }
     const v7 = {
       ...v8,
       version: 7,
@@ -658,6 +680,49 @@ describe("dev-reload", () => {
     expect(await collapsedOf(target)).toEqual([]);
   });
 
+  test("load takes a format 8 dump written before archiving, with every folder and page live", async () => {
+    const v8File = await olderDump(8);
+    const target = freshHome();
+    const loaded = reload(["load", v8File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await pagesOf(target)).toEqual(await pagesOf(built.home));
+    expect(await collapsedOf(target)).toEqual([1, 4]);
+  });
+
+  test("a dump keeps the archived folders and pages", async () => {
+    const source = await newProject();
+    await withHandle(source.home, async (project) => {
+      await createFolder(project, "Old/Inner");
+      await createFolder(project, "Live");
+      await createPage(project, { name: "Retired", folder: "Old/Inner", body: "x" });
+      await createPage(project, { name: "Shelved", folder: "Live" });
+      await createPage(project, { name: "Current", folder: "Live" });
+      await setFolderArchived(project, "Old", true);
+      await setPageArchived(project, "Shelved", true);
+    });
+    const file = join(workFolder(), "archived.json");
+    expect(reload(["dump", file], source.home, source.cwd)).toMatchObject({ exitCode: 0 });
+    const target = freshHome();
+    expect(reload(["load", file], target, workFolder())).toMatchObject({
+      exitCode: 0,
+      stderr: "",
+    });
+    const pages = await pagesOf(source.home);
+    expect(await pagesOf(target)).toEqual(pages);
+    expect(pages).toMatchObject([
+      [
+        { path: "Live", archived: false },
+        { path: "Old", archived: true },
+        { path: "Old/Inner", archived: true },
+      ],
+      [
+        { name: "Current", archived: false },
+        { name: "Shelved", archived: true },
+        { name: "Retired", archived: true },
+      ],
+    ]);
+  });
+
   test("load --name gives the loaded project another name", async () => {
     const source = built;
     const file = builtDump;
@@ -734,6 +799,19 @@ describe("dev-reload", () => {
         "pages 1 and 2",
       ],
       ["a page name starting with #", (d) => (d.pages[0].name = "#1"), "page 1:"],
+      [
+        "a live folder in an archived folder",
+        (d) => (d.folders[0].archived = true),
+        "folder 2 is live in the archived folder 1",
+      ],
+      [
+        "a live page in an archived folder",
+        (d) => {
+          d.folders[0].archived = true;
+          d.folders[1].archived = true;
+        },
+        "page 1 is live in the archived folder 2",
+      ],
       [
         "a page in a folder the dump lacks",
         (d) => (d.pages[0].folderId = 99),

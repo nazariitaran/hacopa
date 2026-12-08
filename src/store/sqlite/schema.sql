@@ -96,7 +96,9 @@ CREATE TABLE folder (
   parent_id INTEGER REFERENCES folder (id) ON DELETE CASCADE,
   name      TEXT NOT NULL,
   -- 1 when the Docs tree shows the folder closed.
-  collapsed INTEGER NOT NULL DEFAULT 0
+  collapsed INTEGER NOT NULL DEFAULT 0,
+  -- 1 when archived. Archiving or unarchiving a folder writes every folder and page below it too.
+  archived  INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 -- A name is unique among its siblings. A unique index counts NULLs as distinct, so the top level,
@@ -116,7 +118,9 @@ CREATE TABLE page (
   created   INTEGER NOT NULL,
   updated   INTEGER NOT NULL,
   -- Changes with every body write and rename, so a stale write can be refused.
-  etag      TEXT NOT NULL
+  etag      TEXT NOT NULL,
+  -- 1 when archived.
+  archived  INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE INDEX page_folder ON page (folder_id);

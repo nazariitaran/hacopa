@@ -46,8 +46,10 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     const page = await getPage(project, await refId(project, "page", ref));
     targets = [{ name: page.name, body: page.body }];
   } else {
-    const all = await readAllPages(project);
-    allPages = all;
+    const includeArchived = call.boolean("include-archived");
+    const all = await readAllPages(project, includeArchived);
+    // A link to an archived page is no broken link, so only a list that holds them resolves links.
+    if (includeArchived) allPages = all;
     targets = all.map((page) => ({ name: page.name, body: page.body }));
   }
 
@@ -83,7 +85,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   const plans = needPlans
     ? await (await import("../service/plans.ts")).listPlans(project)
     : undefined;
-  const pages = needPages ? (allPages ?? (await listPages(project))) : undefined;
+  const pages = needPages ? (allPages ?? (await listPages(project, undefined, true))) : undefined;
   let tickets: readonly (number | { readonly id: number })[] | undefined;
   if (ticketIds.size > 0) {
     const ticketService = await import("../service/tickets.ts");

@@ -48,7 +48,13 @@ export function folderContract(factory: StoreFactory): void {
             ["Notes", 1],
             ["Über", 0],
           ]);
-          expect(folders[2]).toEqual({ id: 2, name: "Setup", path: "Guide/Setup", pages: 1 });
+          expect(folders[2]).toEqual({
+            id: 2,
+            name: "Setup",
+            path: "Guide/Setup",
+            pages: 1,
+            archived: false,
+          });
         });
       });
     });
@@ -61,12 +67,14 @@ export function folderContract(factory: StoreFactory): void {
             name: "Guide",
             path: "Guide",
             pages: 0,
+            archived: false,
           });
           expect(await store.createFolder("guide/Setup/Linux")).toEqual({
             id: 3,
             name: "Linux",
             path: "Guide/Setup/Linux",
             pages: 0,
+            archived: false,
           });
           expect(await paths(store)).toEqual(["Guide", "Guide/Setup", "Guide/Setup/Linux"]);
         });
@@ -157,7 +165,7 @@ export function folderContract(factory: StoreFactory): void {
       test("by id, and by path with each name ignoring case", async () => {
         await withNewStore(factory, async (store) => {
           await tree(store);
-          const setup = { id: 2, name: "Setup", path: "Guide/Setup", pages: 1 };
+          const setup = { id: 2, name: "Setup", path: "Guide/Setup", pages: 1, archived: false };
           expect(await store.getFolder(2)).toEqual(setup);
           expect(await store.getFolder("GUIDE/setup")).toEqual(setup);
         });
@@ -192,6 +200,7 @@ export function folderContract(factory: StoreFactory): void {
             name: "Manual",
             path: "Manual",
             pages: 0,
+            archived: false,
           });
           expect(await paths(store)).toEqual([
             "Manual",
@@ -250,6 +259,7 @@ export function folderContract(factory: StoreFactory): void {
             name: "Setup",
             path: "Notes/Setup",
             pages: 1,
+            archived: false,
           });
           expect(await paths(store)).toEqual([
             "Guide",
@@ -345,7 +355,7 @@ export function folderContract(factory: StoreFactory): void {
             await store.createPage({ name: name ?? "", folder: folder ?? "" }, NOW);
           }
           expect(await store.deleteFolder("guide")).toEqual({
-            deleted: { id: 1, name: "Guide", path: "Guide", pages: 1 },
+            deleted: { id: 1, name: "Guide", path: "Guide", pages: 1, archived: false },
             folders: ["Guide/Setup", "Guide/Usage"],
             pages: ["Install", "Linux", "Advanced", "basics", "Overview"],
           });

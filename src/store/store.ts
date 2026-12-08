@@ -7,7 +7,13 @@ import type {
   TicketComment,
   TicketCommentDeletion,
 } from "../core/comment.ts";
-import type { FolderAddress, FolderDeletion, FolderRecord, FolderTarget } from "../core/folder.ts";
+import type {
+  FolderAddress,
+  FolderArchive,
+  FolderDeletion,
+  FolderRecord,
+  FolderTarget,
+} from "../core/folder.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
@@ -208,8 +214,14 @@ export interface Store {
   // addressed page or folder that does not exist is `not-found`; a place that does not exist is
   // `validation` with the rule `unknown-folder`; a taken name is `name-taken`.
 
-  /** Every folder in tree order: each folder before the folders in it, siblings sorted by name. */
-  listFolders(): Promise<FolderRecord[]>;
+  // An archived page or folder can be read and deleted; any other write to it, to a page comment
+  // thread on it, or into an archived folder is `archived`.
+
+  /**
+   * Every folder in tree order: each folder before the folders in it, siblings sorted by name.
+   * Without `includeArchived`, the live folders, each counting only its live pages.
+   */
+  listFolders(includeArchived?: boolean): Promise<FolderRecord[]>;
   getFolder(folder: FolderAddress): Promise<FolderRecord>;
   /** Creates every folder of the path that does not exist yet; a path that exists is `name-taken`. */
   createFolder(path: string): Promise<FolderRecord>;
@@ -222,6 +234,11 @@ export interface Store {
   moveFolder(folder: FolderAddress, target: FolderTarget): Promise<FolderRecord>;
   /** Deletes the folder, the folders below it and every page in them, and returns what went. */
   deleteFolder(folder: FolderAddress): Promise<FolderDeletion>;
+  /**
+   * Archives or unarchives the folder with every folder and page below it. Unarchiving a folder
+   * whose parent is archived is `archived`. Etags and times stay.
+   */
+  setFolderArchived(folder: FolderAddress, archived: boolean): Promise<FolderArchive>;
   /** The ids of the folders the Docs tree shows closed. */
   listCollapsedFolders(): Promise<number[]>;
   /** Marks the folders closed or open in the Docs tree; an id no folder has is skipped. */
@@ -229,11 +246,12 @@ export interface Store {
 
   /**
    * The pages without their bodies, in tree order: in each folder the pages of its folders first,
-   * then its own, sorted by name. With `folder`, only those in that folder and below it.
+   * then its own, sorted by name. With `folder`, only those in that folder and below it. Without
+   * `includeArchived`, only the live pages.
    */
-  listPages(folder?: FolderTarget): Promise<PageSummary[]>;
-  /** Every page with its body, in tree order, read at one moment. */
-  readAllPages(): Promise<PageRecord[]>;
+  listPages(folder?: FolderTarget, includeArchived?: boolean): Promise<PageSummary[]>;
+  /** Every page with its body, in tree order, read at one moment; archived ones on request. */
+  readAllPages(includeArchived?: boolean): Promise<PageRecord[]>;
   getPage(page: PageAddress): Promise<PageRecord>;
   /** Created and updated at `now`, at the top level unless it names a folder. */
   createPage(page: NewPage, now: number): Promise<PageRecord>;
@@ -255,6 +273,11 @@ export interface Store {
   renamePage(page: PageAddress, newName: string, now: number): Promise<PageRecord>;
   /** Writes only the page's folder: its etag and `updated` stay. */
   movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord>;
+  /**
+   * Archives or unarchives the page alone. Unarchiving a page whose folder is archived is
+   * `archived`. Its etag and `updated` stay.
+   */
+  setPageArchived(page: PageAddress, archived: boolean): Promise<PageRecord>;
   deletePage(page: PageAddress): Promise<PageDeletion>;
 
   // Page comment threads and ticket comments.

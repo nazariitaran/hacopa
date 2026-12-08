@@ -42,7 +42,10 @@ export async function refCandidates(
     }
     case "page": {
       const { listPages } = await import("../service/pages.ts");
-      return (await listPages(project)).map((page) => ({ id: page.id, name: pagePath(page) }));
+      return (await listPages(project, undefined, true)).map((page) => ({
+        id: page.id,
+        name: pagePath(page),
+      }));
     }
     case "plan": {
       const { listPlans } = await import("../service/plans.ts");

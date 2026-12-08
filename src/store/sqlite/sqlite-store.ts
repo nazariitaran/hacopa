@@ -12,6 +12,7 @@ import type {
 import { HacopaError } from "../../core/errors.ts";
 import type {
   FolderAddress,
+  FolderArchive,
   FolderDeletion,
   FolderRecord,
   FolderTarget,
@@ -106,6 +107,7 @@ import {
   listFolders,
   moveFolder,
   renameFolder,
+  setFolderArchived,
   setFoldersCollapsed,
 } from "./folders.ts";
 import {
@@ -124,6 +126,7 @@ import {
   movePage,
   readAllPages,
   renamePage,
+  setPageArchived,
   writePageBody,
 } from "./pages.ts";
 import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "./plans.ts";
@@ -398,8 +401,8 @@ export class SqliteStore implements Store {
     return deletePlan(this.#db, id);
   }
 
-  async listFolders(): Promise<FolderRecord[]> {
-    return listFolders(this.#db);
+  async listFolders(includeArchived?: boolean): Promise<FolderRecord[]> {
+    return listFolders(this.#db, includeArchived);
   }
 
   async getFolder(folder: FolderAddress): Promise<FolderRecord> {
@@ -422,6 +425,10 @@ export class SqliteStore implements Store {
     return deleteFolder(this.#db, folder);
   }
 
+  async setFolderArchived(folder: FolderAddress, archived: boolean): Promise<FolderArchive> {
+    return setFolderArchived(this.#db, folder, archived);
+  }
+
   async listCollapsedFolders(): Promise<number[]> {
     return listCollapsedFolders(this.#db);
   }
@@ -430,12 +437,12 @@ export class SqliteStore implements Store {
     setFoldersCollapsed(this.#db, ids, collapsed);
   }
 
-  async listPages(folder?: FolderTarget): Promise<PageSummary[]> {
-    return listPages(this.#db, folder);
+  async listPages(folder?: FolderTarget, includeArchived?: boolean): Promise<PageSummary[]> {
+    return listPages(this.#db, folder, includeArchived);
   }
 
-  async readAllPages(): Promise<PageRecord[]> {
-    return readAllPages(this.#db);
+  async readAllPages(includeArchived?: boolean): Promise<PageRecord[]> {
+    return readAllPages(this.#db, includeArchived);
   }
 
   async getPage(page: PageAddress): Promise<PageRecord> {
@@ -462,6 +469,10 @@ export class SqliteStore implements Store {
 
   async movePage(page: PageAddress, folder: FolderTarget): Promise<PageRecord> {
     return movePage(this.#db, page, folder);
+  }
+
+  async setPageArchived(page: PageAddress, archived: boolean): Promise<PageRecord> {
+    return setPageArchived(this.#db, page, archived);
   }
 
   async deletePage(page: PageAddress): Promise<PageDeletion> {

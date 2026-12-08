@@ -1,4 +1,5 @@
 import type { PlainScreenKind, ScreenKind } from "../state/app-state.ts";
+import { liveOpenThreads } from "../state/docs.ts";
 import type { RefreshChanges } from "../state/refresh-changes.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { cut, lineWidth, oneLine } from "../widgets/cut.ts";
@@ -59,9 +60,8 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const lit = state === undefined ? undefined : litTab(state, screens)?.kind;
   const pushed = state === undefined ? undefined : pushedScreen(state, screens);
   const changed = state === undefined ? new Set<ScreenKind>() : changedPages(state.refreshChanges);
-  const counts = state?.project?.openThreadCounts;
-  const openThreads =
-    counts === undefined ? 0 : Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const project = state?.project ?? null;
+  const openThreads = project === null ? 0 : liveOpenThreads(project);
   const kinds =
     name === undefined
       ? []

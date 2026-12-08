@@ -164,6 +164,20 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   folder touches no page row. An empty body is stored as NULL.
 - Deleting a folder deletes the folders and pages below it through `ON DELETE CASCADE`. The delete
   reads what will go, in the same transaction, to return it.
+- `page.archived` and `folder.archived` are 1 for an archived row. Archiving or unarchiving a folder
+  writes the flag on it and on every folder and page below it in one transaction (a recursive CTE),
+  so the column always says what the row is and no reader works it out from the folders above.
+  Archiving a page writes it alone. An archived folder holds only archived rows; a live folder may
+  hold archived pages. Archiving touches no etag or `updated`, as a move does not.
+- An archived row can be read and deleted and nothing else. Every other write checks the flag in its
+  own transaction and fails with `archived`: a body write, rename or move of an archived page or
+  folder, a create or move into an archived folder, and a comment thread's create, reply, resolve,
+  reopen or delete on an archived page. Unarchiving a row whose folder is archived fails the same
+  way, naming the folder. Archived rows keep their names, so a `name-taken` they cause says
+  `archived` in its message and details.
+- `listFolders`, `listPages`, `readAllPages` and `listPageThreads` without a page leave archived rows
+  out unless asked; a folder's page count then counts only live pages. Lookups by id, name or path
+  see every row, so a link to an archived page resolves.
 - `folder.collapsed` is 1 when the TUI's Docs tree shows the folder closed. It is interface state,
   kept on the folder's row so it cannot outlive the folder; `FolderRecord` and the CLI leave it out,
   and `listCollapsedFolders()` and `setFoldersCollapsed()` read and write it.

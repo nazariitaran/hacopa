@@ -6,6 +6,7 @@ export const ERROR_CODES = [
   "project-exists",
   "validation",
   "conflict",
+  "archived",
   "schema-version",
   "unexpected",
 ] as const;

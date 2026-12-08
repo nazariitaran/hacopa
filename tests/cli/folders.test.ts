@@ -37,7 +37,13 @@ describe("the JSON contract", () => {
   test("create, list, rename, move and delete", async () => {
     const place = await newProject();
     const created = ok(await run(["folder", "create", "guides/setup", "--json"], place));
-    expect(created).toEqual({ id: 2, name: "setup", pages: 0, path: "guides/setup" });
+    expect(created).toEqual({
+      id: 2,
+      name: "setup",
+      pages: 0,
+      path: "guides/setup",
+      archived: false,
+    });
     expect(ok(await run(["folder", "create", "Guides/usage", "--json"], place))).toMatchObject({
       path: "guides/usage",
     });
@@ -181,7 +187,13 @@ describe("human-readable output", () => {
     const json = await run(["folder", "list", "--json"], place);
     expect(json.stdout).not.toContain("\x1b");
     expect(json.stdout).toContain("Evil\\u001b]52;c;SGVsbG8=\\u0007 folder");
-    expect(ok(json)).toContainEqual({ id: 4, name, path: `guides/${name}`, pages: 0 });
+    expect(ok(json)).toContainEqual({
+      id: 4,
+      name,
+      path: `guides/${name}`,
+      pages: 0,
+      archived: false,
+    });
     const deleted = await run(["folder", "delete", "4"], place);
     expect(deleted.stdout).toBe(
       "deleted folder guides/Evil folder\nno folder went with it\nno page went with it\n",

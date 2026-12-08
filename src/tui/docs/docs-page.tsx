@@ -12,9 +12,12 @@ import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
 import {
+  DOCS_VIEWS,
   type DocsPageState,
+  type DocsView,
   docMatches,
   docRows,
+  docsView,
   folderOf,
   isFiltering,
   pageOf,
@@ -31,6 +34,7 @@ import { MAX_READER_WIDTH } from "../widgets/markdown/reader-model.ts";
 import type { RowKey } from "../widgets/rows.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { ScrollText } from "../widgets/scroll-text.tsx";
+import type { Tab } from "../widgets/tabs.tsx";
 import { Tree, type TreeNode } from "../widgets/tree.tsx";
 import {
   DOCS_FILTER_LAYER,
@@ -41,6 +45,12 @@ import {
 } from "./commands.ts";
 import { count } from "./doc-actions.ts";
 import { PageView } from "./page-view.tsx";
+
+/** The Docs page's views, as tabs in the header. */
+export const DOCS_TABS: readonly Tab[] = DOCS_VIEWS.map((view) => ({
+  key: view,
+  label: view === "live" ? "Live" : "Archived",
+}));
 
 /** Below this width the tree fills the page, and a page opens on a screen of its own. */
 export const NARROW_BELOW = 72;
@@ -70,6 +80,13 @@ interface DocNode extends TreeNode {
 
 const NONE_CLOSED: ReadonlySet<number> = new Set();
 
+/** What the archived view says with nothing in it; nothing is made there. */
+const ARCHIVED_HINT = {
+  short: "Nothing archived",
+  long: "Nothing archived",
+  folder: "Nothing archived in it",
+} as const;
+
 /** The rows the tree shows now, read from the state at the moment a key runs. */
 function shownNow(app: AppStore): readonly DocTreeRow[] {
   const { project, docsPage } = app.getState();
@@ -85,6 +102,7 @@ function nodeOf(
   icons: Icons,
   closed: ReadonlySet<number>,
   changedPages: ReadonlySet<number>,
+  muted: boolean,
 ): DocNode {
   if (row.kind === "folder") {
     const isClosed = closed.has(row.folder.id);
@@ -94,6 +112,8 @@ function nodeOf(
       icon: isClosed ? icons.folder : icons.folderOpen,
       iconColour: "iconFolder",
       label: row.folder.name,
+      // A live folder in the archived view only places the archived rows it holds.
+      ...(muted && !row.folder.archived ? { muted: true } : {}),
       ...(isClosed && row.openThreadCount > 0 ? { badge: threadBadge(row.openThreadCount) } : {}),
     };
   }
@@ -233,20 +253,26 @@ function Docs(props: {
   useCommandLayer(DOCS_FILTER_LAYER, { target: filterBox, within: true, active });
   useAvailabilityReport(`${narrow} ${shownPart}`);
 
-  const { folders, pages, openThreadCounts } = project;
-  const { query } = page;
+  const { openThreadCounts } = project;
+  const { query, view } = page;
+  const all = project;
+  const { folders, pages } = docsView(all, view);
   const filtering = isFiltering(query);
   // While a filter is on, every folder it shows is open.
   const closed = filtering ? NONE_CLOSED : page.closed;
   // The tree hides what a closed folder holds itself, so it is given every row the filter keeps.
   const rows = useMemo(
     () =>
-      shownDocRowsWithCounts({ folders, pages }, { query, closed: NONE_CLOSED }, openThreadCounts),
-    [folders, pages, openThreadCounts, query],
+      shownDocRowsWithCounts(
+        { folders: all.folders, pages: all.pages },
+        { view, query, closed: NONE_CLOSED },
+        openThreadCounts,
+      ),
+    [all.folders, all.pages, openThreadCounts, view, query],
   );
   const nodes = useMemo(
-    () => rows.map((row) => nodeOf(row, icons, closed, changedPages)),
-    [rows, icons, closed, changedPages],
+    () => rows.map((row) => nodeOf(row, icons, closed, changedPages, view === "archived")),
+    [rows, icons, closed, changedPages, view],
   );
   const open = useMemo(
     () =>
@@ -257,9 +283,12 @@ function Docs(props: {
       ),
     [folders, closed],
   );
-  const matched = filtering ? (docMatches(project, query)?.pages.size ?? 0) : pages.length;
+  const matched = filtering
+    ? (docMatches({ folders, pages }, query)?.pages.size ?? 0)
+    : pages.length;
   const noMatch = filtering && rows.length === 0 && folders.length + pages.length > 0;
-  const hint = useCreateHint();
+  const createHint = useCreateHint();
+  const hint = view === "archived" ? ARCHIVED_HINT : createHint;
 
   const treeWidth = treeWidthFor(width);
   // The outer shell adds a 1-cell gutter on each side.
@@ -317,6 +346,7 @@ function Docs(props: {
               app={app}
               project={project}
               selected={page.selected}
+              view={view}
               hint={hint}
               noMatch={noMatch}
               availableWidth={Math.max(0, width - treeWidth)}
@@ -341,6 +371,7 @@ function Beside(props: {
   app: AppStore;
   project: ProjectState;
   selected: DocSelection | null;
+  view: DocsView;
   hint: ReturnType<typeof useCreateHint>;
   /** The filter shows no row of a project that has some. */
   noMatch: boolean;
@@ -355,6 +386,7 @@ function Beside(props: {
     app,
     project,
     selected,
+    view,
     hint,
     noMatch,
     availableWidth,
@@ -382,7 +414,8 @@ function Beside(props: {
   }
   const folder = selected?.kind === "folder" ? folderOf(project, selected.id) : undefined;
   if (folder !== undefined) {
-    const row = docRows(project).find(
+    const shown = docsView(project, view);
+    const row = docRows(shown).find(
       (each) => each.kind === "folder" && each.folder.id === folder.id,
     );
     const empty = row?.kind !== "folder" || row.folderCount + row.pageCount === 0;
@@ -390,7 +423,7 @@ function Beside(props: {
     const text = empty
       ? hint.folder
       : `${count(row.folderCount, "folder")} and ${count(row.pageCount, "page")}${
-          project.pages.length === 0 ? `\n\n${hint.long}` : ""
+          view === "live" && shown.pages.length === 0 ? `\n\n${hint.long}` : ""
         }`;
     return (
       <ScrollText

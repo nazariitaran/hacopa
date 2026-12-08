@@ -1,10 +1,16 @@
-import { checkFolderName, type FolderRecord, parseFolderPath } from "../core/folder.ts";
+import {
+  checkFolderName,
+  type FolderArchive,
+  type FolderRecord,
+  parseFolderPath,
+} from "../core/folder.ts";
 import {
   createFolder,
   deleteFolder,
   listFolders,
   moveFolder,
   renameFolder,
+  setFolderArchived,
 } from "../service/folders.ts";
 import { idArg } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
@@ -13,7 +19,10 @@ function counted(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** One line per folder in tree order: its path and how many pages are directly in it. */
+/**
+ * One line per folder in tree order: its path, how many pages are directly in it and, for an
+ * archived folder, `archived`.
+ */
 export function folderListText(folders: readonly FolderRecord[]): string {
   if (folders.length === 0) return "no folders";
   const width = Math.max(...folders.map((f) => f.path.length));
@@ -21,7 +30,7 @@ export function folderListText(folders: readonly FolderRecord[]): string {
   return folders
     .map(
       (f) =>
-        `${String(f.id).padStart(idWidth)}  ${f.path.padEnd(width)}  ${counted(f.pages, "page", "pages")}`,
+        `${String(f.id).padStart(idWidth)}  ${f.path.padEnd(width)}  ${counted(f.pages, "page", "pages")}${f.archived ? "  archived" : ""}`,
     )
     .join("\n");
 }
@@ -48,7 +57,7 @@ function went(items: readonly string[], one: string, many: string): string {
 }
 
 export async function folderList(call: Call): Promise<CommandOutput> {
-  const folders = await listFolders(call.resolvedProject());
+  const folders = await listFolders(call.resolvedProject(), call.boolean("include-archived"));
   return { value: folders, text: folderListText(folders) };
 }
 
@@ -73,6 +82,32 @@ export async function folderMove(call: Call): Promise<CommandOutput> {
     call.string("folder") ?? "",
   );
   return { value: folder, text: `moved the folder: its path is ${folder.path}` };
+}
+
+function archiveText(verb: string, archive: FolderArchive): string {
+  return [
+    `${verb} folder ${archive.folder.path}`,
+    went(archive.folders, "folder", "folders"),
+    went(archive.pages, "page", "pages"),
+  ].join("\n");
+}
+
+export async function folderArchive(call: Call): Promise<CommandOutput> {
+  const archive = await setFolderArchived(
+    call.resolvedProject(),
+    idArg(call, "folder archive", "folder"),
+    true,
+  );
+  return { value: archive, text: archiveText("archived", archive) };
+}
+
+export async function folderUnarchive(call: Call): Promise<CommandOutput> {
+  const archive = await setFolderArchived(
+    call.resolvedProject(),
+    idArg(call, "folder unarchive", "folder"),
+    false,
+  );
+  return { value: archive, text: archiveText("unarchived", archive) };
 }
 
 export async function folderDelete(call: Call): Promise<CommandOutput> {

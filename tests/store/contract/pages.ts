@@ -46,9 +46,10 @@ export function pageContract(factory: StoreFactory): void {
             created: iso(NOW),
             updated: iso(NOW),
             etag: page.etag,
+            archived: false,
           });
           expect(new Set(Object.keys(page))).toEqual(
-            new Set(["id", "name", "folder", "body", "created", "updated", "etag"]),
+            new Set(["id", "name", "folder", "body", "created", "updated", "etag", "archived"]),
           );
           expect(isEtag(page.etag)).toBe(true);
         });
@@ -248,7 +249,7 @@ export function pageContract(factory: StoreFactory): void {
           const { body: _, ...summary } = await store.getPage("Install");
           expect(first).toEqual(summary);
           expect(new Set(Object.keys(first ?? {}))).toEqual(
-            new Set(["id", "name", "folder", "created", "updated", "etag"]),
+            new Set(["id", "name", "folder", "created", "updated", "etag", "archived"]),
           );
         });
       });

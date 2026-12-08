@@ -28,7 +28,7 @@ describe("the Docs page's footer", () => {
     const loaded = await docsProject();
     const { setup } = await mountDocs(mount, loaded, { width: 80 });
     expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(
-      "n New  ⇧n Folder  / Filter  tab Next",
+      "n New  ⇧n Folder  / Filter  tab Next  [] View",
     );
   });
 
@@ -37,7 +37,7 @@ describe("the Docs page's footer", () => {
     const { setup, tab } = await mountDocs(mount, loaded, { width: 120 });
     await tab();
     expect(pageHints(footerOf(setup.captureCharFrame()))).toBe(
-      "↑↓ Move  n New  ⇧n Folder  e Edit  r Rename  m Move  v Select  del Delete  tab Next",
+      "↑↓ Move  n New  ⇧n Folder  e Edit  r Rename  m Move  v Select  del Delete  tab Next  a Archive",
     );
   });
 

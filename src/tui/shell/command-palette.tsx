@@ -55,7 +55,9 @@ function projectEntries(project: AppState["project"]): Entry[] {
       id: ticket.id,
       name: ticket.title,
     })),
-    ...project.pages.map((page) => ({ kind: "page" as const, id: page.id, name: page.name })),
+    ...project.pages
+      .filter((page) => !page.archived)
+      .map((page) => ({ kind: "page" as const, id: page.id, name: page.name })),
     ...project.milestones.map((milestone) => ({
       kind: "milestone" as const,
       id: milestone.id,

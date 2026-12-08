@@ -65,6 +65,7 @@ import {
   listFolders,
   moveFolder,
   renameFolder,
+  setFolderArchived,
   setFoldersCollapsed,
 } from "../../service/folders.ts";
 import {
@@ -82,6 +83,7 @@ import {
   movePage,
   readAllPages,
   renamePage,
+  setPageArchived,
   writePageBody,
 } from "../../service/pages.ts";
 import { createPlan, deletePlan, listPlans, updatePlan } from "../../service/plans.ts";
@@ -119,8 +121,10 @@ import {
   DOCS_PAGE_START,
   type DocsData,
   type DocsPageState,
+  type DocsView,
   docsPageAfter,
   docsPageFiltered,
+  docsPageOn,
   docsPageSelecting,
   isFiltering,
   pageOf,
@@ -516,6 +520,8 @@ export interface AppActions {
    * filter gone, the folders that hold the selection open.
    */
   filterDocs(query: string): void;
+  /** Shows the live or the archived folders and pages; the selection stays while that view shows it. */
+  showDocsView(view: DocsView): void;
   /**
    * Opens or closes a folder; a selection that closing hides moves to the folder. Does nothing
    * while a filter is on.
@@ -549,6 +555,11 @@ export interface AppActions {
   deletePage(id: number): Promise<PageDeletion | undefined>;
   /** Deletes the folder with the folders and pages below it. */
   deleteFolder(id: number): Promise<FolderDeletion | undefined>;
+  /**
+   * Archives or unarchives a page alone, or a folder with every folder and page below it. The row
+   * leaves the view on show, which hands the selection on.
+   */
+  setDocArchived(row: DocSelection, archived: boolean): Promise<void>;
 
   // The page editor. Its save resolves to the saved page, or to a `conflict` refusal, which the
   // editor asks about; any other failure is the notice and resolves to undefined. A page deleted
@@ -793,6 +804,15 @@ interface LinkCount {
   failure?: { readonly error: unknown; readonly handle: ProjectHandle };
 }
 
+/** Every page's threads, those of archived pages included, which the Inbox then leaves out. */
+const ALL_THREADS = { status: "all", includeArchived: true } as const;
+
+/** The threads the Inbox lists: those on the live pages. */
+function liveThreads(data: DocsData, threads: readonly PageThread[]): readonly PageThread[] {
+  const archived = new Set(data.pages.filter((page) => page.archived).map((page) => page.id));
+  return archived.size === 0 ? threads : threads.filter((thread) => !archived.has(thread.pageId));
+}
+
 /**
  * A docs write that can change pages' paths (a page's or a folder's rename or move), with the links
  * it left pointing nowhere counted against the paths the store holds just before it, not the
@@ -804,11 +824,11 @@ function pathChange<T>(
   counted: LinkCount,
 ): (handle: ProjectHandle) => Promise<{ value: T; broken: number }> {
   return async (handle) => {
-    const before = await listPages(handle);
+    const before = await listPages(handle, undefined, true);
     const value = await write(handle);
     let broken = 0;
     try {
-      const lost = lostPaths(before, await listPages(handle));
+      const lost = lostPaths(before, await listPages(handle, undefined, true));
       if (lost.size > 0) broken = brokenLinks(await readAllPages(handle), lost);
     } catch (error) {
       counted.failure = { error, handle };
@@ -1175,9 +1195,9 @@ export function createAppStore(options: {
       listTickets(handle),
       listMilestones(handle),
       listPlans(handle),
-      listFolders(handle),
+      listFolders(handle, true),
       listCollapsedFolders(handle),
-      listPages(handle),
+      listPages(handle, undefined, true),
       countOpenPageThreads(handle),
     ]);
     const name = projectName(handle, settings);
@@ -1211,16 +1231,16 @@ export function createAppStore(options: {
    */
   function withInboxThreads(
     project: ProjectState,
-    inboxThreads: readonly PageThread[],
+    allThreads: readonly PageThread[],
   ): ProjectState {
     const pageThreads = new Map<number, readonly PageThread[]>();
     for (const id of project.pageThreads.keys()) {
       pageThreads.set(
         id,
-        inboxThreads.filter((thread) => thread.pageId === id),
+        allThreads.filter((thread) => thread.pageId === id),
       );
     }
-    return { ...project, pageThreads, inboxThreads };
+    return { ...project, pageThreads, inboxThreads: liveThreads(project, allThreads) };
   }
 
   /** Reads every page's threads through the service in its turn, while the Inbox is on show. */
@@ -1230,11 +1250,11 @@ export function createAppStore(options: {
       if (project === null || !inboxOnShow()) return;
       try {
         await checkProjectSchema(project.handle);
-        const inboxThreads = await listPageThreads(project.handle, { status: "all" });
+        const allThreads = await listPageThreads(project.handle, ALL_THREADS);
         const current = state.project;
         if (current?.handle !== project.handle || !inboxOnShow()) return;
-        knownThreads = threadCommentMap(inboxThreads);
-        set({ project: withInboxThreads(current, inboxThreads) });
+        knownThreads = threadCommentMap(allThreads);
+        set({ project: withInboxThreads(current, allThreads) });
       } catch (error) {
         fail(error, project.handle);
       }
@@ -1369,7 +1389,7 @@ export function createAppStore(options: {
   }> {
     const [base, allThreads, lastIds] = await Promise.all([
       read(handle),
-      listPageThreads(handle, { status: "all" }),
+      listPageThreads(handle, ALL_THREADS),
       lastTicketCommentIds(handle),
     ]);
     const loaded = await withBodies(base, withProject(base).docsPage.selected, allThreads);
@@ -1423,7 +1443,10 @@ export function createAppStore(options: {
    * close with the deleted-page notice. False when the read finds the page still there.
    */
   async function readPagesAway(handle: ProjectHandle, id: number): Promise<boolean> {
-    const [folders, pages] = await Promise.all([listFolders(handle), listPages(handle)]);
+    const [folders, pages] = await Promise.all([
+      listFolders(handle, true),
+      listPages(handle, undefined, true),
+    ]);
     const current = state.project;
     if (current?.handle !== handle || pageOf({ folders, pages }, id) !== undefined) return false;
     set(withProject({ ...current, folders, pages }));
@@ -1450,8 +1473,8 @@ export function createAppStore(options: {
     await checkProjectSchema(handle);
     const result = await work(handle);
     const [folders, pages, openThreadCounts] = await Promise.all([
-      listFolders(handle),
-      listPages(handle),
+      listFolders(handle, true),
+      listPages(handle, undefined, true),
       countOpenPageThreads(handle),
     ]);
     const current = state.project;
@@ -1463,14 +1486,15 @@ export function createAppStore(options: {
         ? await listPageThreads(handle, { page: body.id, status: "all" })
         : undefined;
     // A body's write moves its anchors and a delete takes threads with it.
-    const inboxThreads =
+    const allThreads =
       state.project?.inboxThreads !== undefined && inboxOnShow()
-        ? await listPageThreads(handle, { status: "all" })
+        ? await listPageThreads(handle, ALL_THREADS)
         : undefined;
     const latest = state.project;
     if (latest?.handle !== handle) return result;
     if (refreshedThreads !== undefined) mergePageThreads(refreshedThreads);
-    if (inboxThreads !== undefined) knownThreads = threadCommentMap(inboxThreads);
+    if (allThreads !== undefined) knownThreads = threadCommentMap(allThreads);
+    const inboxThreads = allThreads === undefined ? undefined : liveThreads(data, allThreads);
     const written =
       body === undefined
         ? latest.bodies
@@ -2570,6 +2594,19 @@ export function createAppStore(options: {
       const shown = next.selected;
       if (shown?.kind === "page" && !sameSelection(shown, page.selected)) void showBody(shown.id);
     },
+    showDocsView(view) {
+      const project = state.project;
+      const page = state.docsPage;
+      if (page.view === view) return;
+      if (project === null) {
+        set({ docsPage: { ...page, view } });
+        return;
+      }
+      const next = docsPageOn(project, page, view);
+      set({ docsPage: next });
+      const shown = next.selected;
+      if (shown?.kind === "page" && !sameSelection(shown, page.selected)) void showBody(shown.id);
+    },
     setFolderOpen(id, open) {
       const project = state.project;
       const page = state.docsPage;
@@ -2778,6 +2815,16 @@ export function createAppStore(options: {
       return docsWrite(
         (handle) => deleteFolder(handle, id),
         (_, deletion) => ({ notice: folderDeletionNotice(deletion) }),
+      );
+    },
+    async setDocArchived(row, archived) {
+      const verb = archived ? "archived" : "unarchived";
+      await docsWrite(
+        async (handle) =>
+          row.kind === "page"
+            ? (await setPageArchived(handle, row.id, archived)).name
+            : (await setFolderArchived(handle, row.id, archived)).folder.path,
+        (_, name) => ({ notice: `${row.kind} "${name}" ${verb}` }),
       );
     },
 

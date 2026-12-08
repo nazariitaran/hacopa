@@ -10,6 +10,7 @@ test("the code strings are pinned", () => {
     "project-exists",
     "validation",
     "conflict",
+    "archived",
     "schema-version",
     "unexpected",
   ]);
@@ -25,6 +26,7 @@ test("usage exits 2 and every other code exits 1", () => {
     "project-exists": 1,
     validation: 1,
     conflict: 1,
+    archived: 1,
     "schema-version": 1,
     unexpected: 1,
   });

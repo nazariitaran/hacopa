@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { PageThreadReanchor } from "../../core/comment.ts";
 import { HacopaError } from "../../core/errors.ts";
-import type { FolderTarget, FolderTree } from "../../core/folder.ts";
+import { type FolderTarget, type FolderTree, inArchivedFolder } from "../../core/folder.ts";
 import {
   checkPageName,
   isPageId,
@@ -10,6 +10,7 @@ import {
   type PageDeletion,
   type PageRecord,
   type PageSummary,
+  pageArchived,
   pageConflict,
   pageNameTaken,
   pageNotFound,
@@ -28,13 +29,14 @@ interface PageRow {
   created: number;
   updated: number;
   etag: string;
+  archived: number;
 }
 
 interface BodyRow extends PageRow {
   body: string | null;
 }
 
-const COLUMNS = "id, folder_id AS folderId, name, created, updated, etag";
+const COLUMNS = "id, folder_id AS folderId, name, created, updated, etag, archived";
 
 function summaryOf(tree: FolderTree, row: PageRow): PageSummary {
   return {
@@ -44,6 +46,7 @@ function summaryOf(tree: FolderTree, row: PageRow): PageSummary {
     created: isoTime(row.created),
     updated: isoTime(row.updated),
     etag: row.etag,
+    archived: row.archived === 1,
   };
 }
 
@@ -56,6 +59,7 @@ function recordOf(tree: FolderTree, row: BodyRow): PageRecord {
     created: isoTime(row.created),
     updated: isoTime(row.updated),
     etag: row.etag,
+    archived: row.archived === 1,
   };
 }
 
@@ -71,6 +75,13 @@ function addressedRow(db: Database, page: PageAddress): PageRow {
   return row;
 }
 
+/** The page's row, refused when the page is archived. */
+function liveRow(db: Database, page: PageAddress): PageRow {
+  const row = addressedRow(db, page);
+  if (row.archived === 1) throw pageArchived(row.id);
+  return row;
+}
+
 function readPage(db: Database, id: number): PageRecord {
   const row = db.query<BodyRow, [number]>(`SELECT ${COLUMNS}, body FROM page WHERE id = ?`).get(id);
   if (row === null) throw pageNotFound(id);
@@ -79,7 +90,7 @@ function readPage(db: Database, id: number): PageRecord {
 
 function checkNameFree(db: Database, name: string, except?: number): void {
   const holder = pageNamed(db, name, except);
-  if (holder !== undefined) throw pageNameTaken(holder.name);
+  if (holder !== undefined) throw pageNameTaken(holder.name, holder.archived === 1);
 }
 
 function checkIfEtag(ifEtag: string | undefined): void {
@@ -107,21 +118,36 @@ function writeName<T>(db: Database, name: string, work: () => T): T {
   }
 }
 
-/** The pages in tree order, without their bodies; with `folder`, those in it and below it. */
-export function listPages(db: Database, folder?: FolderTarget): PageSummary[] {
+function archivedClause(includeArchived: boolean): string {
+  return includeArchived ? "" : " WHERE archived = 0";
+}
+
+/**
+ * The pages in tree order, without their bodies; with `folder`, those in it and below it. Without
+ * `includeArchived`, only the live ones.
+ */
+export function listPages(
+  db: Database,
+  folder?: FolderTarget,
+  includeArchived = false,
+): PageSummary[] {
   return db.transaction(() => {
     const tree = readFolderTree(db);
     const root = folder === undefined ? null : tree.target(folder);
-    const rows = db.query<PageRow, []>(`SELECT ${COLUMNS} FROM page`).all();
+    const rows = db
+      .query<PageRow, []>(`SELECT ${COLUMNS} FROM page${archivedClause(includeArchived)}`)
+      .all();
     return tree.orderPages(rows, root).map((row) => summaryOf(tree, row));
   })();
 }
 
-/** Every page with its body, in tree order, read at one moment. */
-export function readAllPages(db: Database): PageRecord[] {
+/** Every page with its body, in tree order, read at one moment; the archived ones only on request. */
+export function readAllPages(db: Database, includeArchived = false): PageRecord[] {
   return db.transaction(() => {
     const tree = readFolderTree(db);
-    const rows = db.query<BodyRow, []>(`SELECT ${COLUMNS}, body FROM page`).all();
+    const rows = db
+      .query<BodyRow, []>(`SELECT ${COLUMNS}, body FROM page${archivedClause(includeArchived)}`)
+      .all();
     return tree.orderPages(rows).map((row) => recordOf(tree, row));
   })();
 }
@@ -138,7 +164,9 @@ export function createPage(
 ): PageRecord {
   checkPageName(page.name);
   return writeName(db, page.name, () => {
-    const folderId = readFolderTree(db).target(page.folder ?? "");
+    const tree = readFolderTree(db);
+    const folderId = tree.target(page.folder ?? "");
+    tree.checkLive(folderId);
     checkNameFree(db, page.name);
     const row = db
       .query<{ id: number }, [number | null, string, string | null, number, number, string]>(
@@ -167,7 +195,7 @@ export function writePageBody(
 ): PageRecord {
   checkIfEtag(ifEtag);
   return writeTransaction(db, () => {
-    const current = addressedRow(db, page);
+    const current = liveRow(db, page);
     const expected = ifEtag ?? current.etag;
     if (current.etag !== expected) throw pageConflict(current.id, expected, current.etag);
     if (reanchor !== undefined) reanchorPageThreads(db, current.id, reanchor);
@@ -191,7 +219,7 @@ export function renamePage(
 ): PageRecord {
   checkPageName(newName);
   return writeName(db, newName, () => {
-    const current = addressedRow(db, page);
+    const current = liveRow(db, page);
     if (current.name !== newName) {
       checkNameFree(db, newName, current.id);
       db.run("UPDATE page SET name = ?, etag = ?, updated = max(?, updated + 1) WHERE id = ?", [
@@ -208,10 +236,33 @@ export function renamePage(
 /** Writes only the folder, so the etag and `updated` stay, as a ticket's rank move does. */
 export function movePage(db: Database, page: PageAddress, folder: FolderTarget): PageRecord {
   return writeTransaction(db, () => {
-    const current = addressedRow(db, page);
-    const folderId = readFolderTree(db).target(folder);
+    const current = liveRow(db, page);
+    const tree = readFolderTree(db);
+    const folderId = tree.target(folder);
+    tree.checkLive(folderId);
     if (current.folderId !== folderId) {
       db.run("UPDATE page SET folder_id = ? WHERE id = ?", [folderId, current.id]);
+    }
+    return readPage(db, current.id);
+  });
+}
+
+/**
+ * Archives or unarchives the page alone. A page in an archived folder cannot be unarchived on its
+ * own. Its etag and `updated` stay, as a move leaves them.
+ */
+export function setPageArchived(db: Database, page: PageAddress, archived: boolean): PageRecord {
+  return writeTransaction(db, () => {
+    const current = addressedRow(db, page);
+    if (!archived && current.folderId !== null) {
+      const tree = readFolderTree(db);
+      if (tree.get(current.folderId)?.archived === true) {
+        throw inArchivedFolder(`page ${current.id}`, current.folderId, tree.path(current.folderId));
+      }
+    }
+    const flag = archived ? 1 : 0;
+    if (current.archived !== flag) {
+      db.run("UPDATE page SET archived = ? WHERE id = ?", [flag, current.id]);
     }
     return readPage(db, current.id);
   });

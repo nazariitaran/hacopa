@@ -72,6 +72,10 @@ const PAGE_REF: ArgSpec = {
 const FOLDER_ID: ArgSpec = { name: "id", summary: "the folder's id" };
 const THREAD_ARG: ArgSpec = { name: "id", summary: "the thread's id" };
 
+function includeArchived(what: string): FlagSpec {
+  return { name: "include-archived", kind: "boolean", summary: `include archived ${what}` };
+}
+
 const AUTHOR_FLAG: FlagSpec = {
   name: "author",
   kind: "string",
@@ -574,6 +578,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         value: "path",
         summary: "keep the pages in this folder and the folders below it",
       },
+      includeArchived("pages"),
     ],
     run: async (call) => (await import("./pages.ts")).pageList(call),
   },
@@ -659,6 +664,22 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./pages.ts")).pageMove(call),
   },
   {
+    name: "page archive",
+    summary: "archive a page: it can then be read and deleted, and nothing else",
+    needsProject: true,
+    args: [PAGE_ID],
+    check: async (line) => (await import("./pages.ts")).checkPageId(line, "page archive"),
+    run: async (call) => (await import("./pages.ts")).pageArchive(call),
+  },
+  {
+    name: "page unarchive",
+    summary: "unarchive a page; one in an archived folder comes back with its folder only",
+    needsProject: true,
+    args: [PAGE_ID],
+    check: async (line) => (await import("./pages.ts")).checkPageId(line, "page unarchive"),
+    run: async (call) => (await import("./pages.ts")).pageUnarchive(call),
+  },
+  {
     name: "page delete",
     summary: "delete a page",
     needsProject: true,
@@ -684,6 +705,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         summary: "a body to check without saving",
         body: true,
       },
+      includeArchived("pages when checking every page"),
     ],
     check: async (line) => (await import("./page-check.ts")).checkPageCheck(line),
     run: async (call) => (await import("./page-check.ts")).pageCheck(call),
@@ -697,6 +719,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "folder list",
     summary: "list the folders in tree order, with how many pages are directly in each",
     needsProject: true,
+    flags: [includeArchived("folders and pages")],
     run: async (call) => (await import("./folders.ts")).folderList(call),
   },
   {
@@ -725,6 +748,22 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./folders.ts")).folderMove(call),
   },
   {
+    name: "folder archive",
+    summary: "archive a folder with every folder and page below it",
+    needsProject: true,
+    args: [FOLDER_ID],
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder archive"),
+    run: async (call) => (await import("./folders.ts")).folderArchive(call),
+  },
+  {
+    name: "folder unarchive",
+    summary: "unarchive a folder with every folder and page below it",
+    needsProject: true,
+    args: [FOLDER_ID],
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder unarchive"),
+    run: async (call) => (await import("./folders.ts")).folderUnarchive(call),
+  },
+  {
     name: "folder delete",
     summary: "delete a folder, the folders below it and every page in them",
     needsProject: true,
@@ -744,6 +783,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         value: "status",
         summary: "open, resolved or all; open by default",
       },
+      includeArchived("pages' threads"),
     ],
     run: async (call) => (await import("./comments.ts")).commentList(call),
   },

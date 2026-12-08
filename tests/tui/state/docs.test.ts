@@ -3,13 +3,17 @@ import { leafName } from "../../../src/core/doc-tree.ts";
 import type { FolderRecord } from "../../../src/core/folder.ts";
 import type { PageSummary } from "../../../src/core/page.ts";
 import {
+  canUnarchive,
   type DocsData,
   type DocsPageState,
   docMatches,
   docsPageAfter,
   docsPageFiltered,
+  docsPageOn,
   docsPageSelecting,
+  docsView,
   folderAt,
+  liveOpenThreads,
   revealing,
   shownDocRows,
   startSelection,
@@ -24,6 +28,7 @@ function data(paths: readonly string[], pages: readonly [string, string | null][
     name: leafName(path),
     path,
     pages: 0,
+    archived: false,
   }));
   const summaries: PageSummary[] = pages.map(([name, folder], index) => ({
     id: index + 1,
@@ -32,6 +37,7 @@ function data(paths: readonly string[], pages: readonly [string, string | null][
     created: TIME,
     updated: TIME,
     etag: `e${index}`,
+    archived: false,
   }));
   return { folders, pages: summaries };
 }
@@ -55,7 +61,7 @@ function state(
   closed: number[] = [],
   query = "",
 ): DocsPageState {
-  return { query, selected, closed: new Set(closed) };
+  return { view: "live", query, selected, closed: new Set(closed) };
 }
 
 describe("the Docs page's selection", () => {
@@ -168,5 +174,99 @@ describe("the Docs page's filter", () => {
     expect(docsPageSelecting(SAMPLE, page, { kind: "folder", id: 2 })).toEqual(
       state({ kind: "folder", id: 2 }, [2], "deep"),
     );
+  });
+});
+
+describe("the Docs page's views", () => {
+  /**
+   * Folders 1 Old, 2 Old/Inner, 3 Live, 4 Live/Sub; pages 1 Retired in Old/Inner, 2 Note in Old,
+   * 3 Current in Live, 4 Shelved in Live/Sub, 5 Top at the top level. Old with all it holds and
+   * Shelved are archived.
+   */
+  function archivedData(): DocsData {
+    const base = data(
+      ["Old/Inner", "Live/Sub"],
+      [
+        ["Retired", "Old/Inner"],
+        ["Note", "Old"],
+        ["Current", "Live"],
+        ["Shelved", "Live/Sub"],
+        ["Top", null],
+      ],
+    );
+    const folders = [
+      { ...(base.folders[0] as FolderRecord), id: 1, path: "Old", name: "Old" },
+      { ...(base.folders[0] as FolderRecord), id: 2, path: "Old/Inner", name: "Inner" },
+      { ...(base.folders[1] as FolderRecord), id: 3, path: "Live", name: "Live" },
+      { ...(base.folders[1] as FolderRecord), id: 4, path: "Live/Sub", name: "Sub" },
+    ].map((folder) => ({ ...folder, archived: folder.path.startsWith("Old") }));
+    const pages = base.pages.map((page) => ({
+      ...page,
+      archived: page.folder?.startsWith("Old") === true || page.name === "Shelved",
+    }));
+    return { folders, pages };
+  }
+
+  function names(rows: ReturnType<typeof shownDocRows>): string[] {
+    return rows.map((row) => (row.kind === "folder" ? row.folder.path : row.page.name));
+  }
+
+  test("live lists the live rows; archived lists the archived ones with the folders that hold them", () => {
+    const all = archivedData();
+    const page = (view: "live" | "archived") => ({ view, query: "", closed: new Set<number>() });
+    expect(names(shownDocRows(all, page("live")))).toEqual(["Live", "Live/Sub", "Current", "Top"]);
+    expect(names(shownDocRows(all, page("archived")))).toEqual([
+      "Live",
+      "Live/Sub",
+      "Shelved",
+      "Old",
+      "Old/Inner",
+      "Retired",
+      "Note",
+    ]);
+    expect(docsView(all, "archived")).toBe(docsView(all, "archived"));
+  });
+
+  test("a view switch keeps a selection the view shows, else starts on its first page", () => {
+    const all = archivedData();
+    const live: DocsPageState = { ...state({ kind: "folder", id: 3 }), view: "live" };
+    expect(docsPageOn(all, live, "archived")).toMatchObject({
+      view: "archived",
+      selected: { kind: "folder", id: 3 },
+    });
+    const onPage: DocsPageState = { ...state({ kind: "page", id: 3 }), view: "live" };
+    expect(docsPageOn(all, onPage, "archived")).toMatchObject({
+      view: "archived",
+      selected: { kind: "page", id: 4 },
+    });
+    expect(docsPageOn(all, onPage, "live")).toBe(onPage);
+  });
+
+  test("selecting a row turns the view to the one that shows it", () => {
+    const all = archivedData();
+    const live: DocsPageState = { ...state({ kind: "page", id: 3 }), view: "live" };
+    expect(docsPageSelecting(all, live, { kind: "page", id: 1 })).toMatchObject({
+      view: "archived",
+      selected: { kind: "page", id: 1 },
+    });
+    const archived: DocsPageState = { ...live, view: "archived" };
+    expect(docsPageSelecting(all, archived, { kind: "page", id: 5 }).view).toBe("live");
+    expect(docsPageSelecting(all, archived, { kind: "folder", id: 3 }).view).toBe("archived");
+  });
+
+  test("an archived row comes back on its own only when its folder is live", () => {
+    const all = archivedData();
+    expect(canUnarchive(all, { kind: "folder", id: 1 })).toBe(true);
+    expect(canUnarchive(all, { kind: "folder", id: 2 })).toBe(false);
+    expect(canUnarchive(all, { kind: "page", id: 1 })).toBe(false);
+    expect(canUnarchive(all, { kind: "page", id: 4 })).toBe(true);
+    expect(canUnarchive(all, { kind: "page", id: 3 })).toBe(false);
+  });
+
+  test("the Inbox counts the open threads of live pages only", () => {
+    const all = archivedData();
+    expect(
+      liveOpenThreads({ pages: all.pages, openThreadCounts: { 1: 2, 3: 1, 4: 5, 5: 1 } }),
+    ).toBe(2);
   });
 });

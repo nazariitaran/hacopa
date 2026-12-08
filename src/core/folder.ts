@@ -8,8 +8,10 @@ export interface FolderRecord {
   readonly name: string;
   /** The folder names from the top level down, separated by `/`. */
   readonly path: string;
-  /** The number of pages directly in the folder. */
+  /** The number of pages directly in the folder, among those the listing includes. */
   readonly pages: number;
+  /** An archived folder holds only archived folders and pages, and only its deletion is allowed. */
+  readonly archived: boolean;
 }
 
 /** What deleting a folder did: the paths of the folders and the names of the pages it took along. */
@@ -19,11 +21,19 @@ export interface FolderDeletion {
   readonly pages: readonly string[];
 }
 
+/** What archiving or unarchiving a folder wrote: the folder, and what it took along. */
+export interface FolderArchive {
+  readonly folder: FolderRecord;
+  readonly folders: readonly string[];
+  readonly pages: readonly string[];
+}
+
 /** A folder's row: its parent is null at the top level. */
 export interface FolderNode {
   readonly id: number;
   readonly parentId: number | null;
   readonly name: string;
+  readonly archived: boolean;
 }
 
 /** A folder's id, or its path with each name compared ignoring case. */
@@ -69,8 +79,28 @@ export function unknownFolder(folder: FolderTarget): HacopaError {
       });
 }
 
-export function folderNameTaken(path: string): HacopaError {
-  return new HacopaError("name-taken", `a folder already has the path "${path}"`, { path });
+/** An archived holder is named as such: the Docs page's live tab does not show it. */
+export function folderNameTaken(path: string, archived = false): HacopaError {
+  return archived
+    ? new HacopaError("name-taken", `an archived folder already has the path "${path}"`, {
+        path,
+        archived,
+      })
+    : new HacopaError("name-taken", `a folder already has the path "${path}"`, { path });
+}
+
+/** A write to an archived folder, or into one, other than its deletion. */
+export function folderArchived(id: number, path: string): HacopaError {
+  return new HacopaError("archived", `folder "${path}" is archived`, { id, path });
+}
+
+/** Unarchiving a page or a folder whose folder is archived: the folder is unarchived instead. */
+export function inArchivedFolder(what: string, folderId: number, path: string): HacopaError {
+  return new HacopaError(
+    "archived",
+    `${what} is in the archived folder "${path}"; unarchive that folder instead`,
+    { folderId, path },
+  );
 }
 
 export function folderCycle(): HacopaError {
@@ -199,6 +229,13 @@ export class FolderTree {
     };
     visit(root);
     return order;
+  }
+
+  /** Refuses a write into the folder `id` when it is archived; null, the top level, is live. */
+  checkLive(id: number | null): void {
+    if (id === null) return;
+    const node = this.get(id);
+    if (node?.archived === true) throw folderArchived(id, this.path(id));
   }
 
   /** Refuses to move `id` into itself or into a folder below it. */

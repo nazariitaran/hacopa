@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { createLogger } from "../../../src/log/logger.ts";
-import { createPage } from "../../../src/service/pages.ts";
+import { createPage, setPageArchived } from "../../../src/service/pages.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { availableCommands } from "../../../src/tui/commands/available.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
@@ -91,6 +91,16 @@ describe("the command palette", () => {
     expect(await rowsFor("beta")).toEqual(["› Beta  milestone"]);
     expect(await rowsFor("launch")).toEqual(["› Launch  plan"]);
     expect(await rowsFor("zzz")).toEqual(["Nothing matches"]);
+  });
+
+  test("an archived page is not found", async () => {
+    const { loaded, setup, pressEscape } = await mountThings();
+    await setPageArchived(loaded.handle, "Guide", true);
+    await loaded.app.actions.refresh();
+    await openPalette(setup);
+    const frame = await step(setup, () => setup.mockInput.typeText("guide"));
+    expect(boxRows(frame, "Commands").slice(1)).toEqual(["Nothing matches"]);
+    await pressEscape();
   });
 
   test("enter on a ticket opens its detail over the page that was under the palette", async () => {

@@ -34,6 +34,17 @@ Only release blockers land after Friday.
 
 [Writing pages](../../writing/markdown/) shows each of them with how the TUI draws it, and the [page syntax](../../cli/page-syntax/) reference lists every block and attribute; `hacopa syntax` prints the same.
 
+## Archiving
+
+A page or a folder you no longer work on can be archived rather than deleted. Archiving a folder archives everything in it, and unarchiving it brings everything back. An archived page can be read, with its comments, and deleted, and nothing else: it cannot be edited, renamed, moved or commented on. It keeps its name, and links to it still work.
+
+On the Docs page, `a` archives the selected page or folder, `shift+a` unarchives it, and `[` and `]` switch between the Live and Archived views. In the CLI, `page archive`, `folder archive` and their `unarchive` twins do the same, and `page list`, `folder list`, `page check` and `comment list` leave archived pages out unless given `--include-archived`.
+
+```sh
+hacopa folder archive 3
+hacopa page list --include-archived
+```
+
 ## Checking a page
 
 `hacopa page check` finds links to pages or tickets that do not exist, malformed or unknown blocks, unknown statuses, milestones or plans in a block, and diagrams that do not parse. It checks one page, every page, or a body on stdin before it is saved, so an agent can check what it wrote:

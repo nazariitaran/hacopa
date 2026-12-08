@@ -61,6 +61,7 @@ describe("the JSON contract", () => {
       created: "<time>",
       updated: "<time>",
       etag: "<etag>",
+      archived: false,
     });
     const empty = ok(await run(["page", "create", "Notes", "--json"], place));
     expect(empty).toMatchObject({ id: 2, name: "Notes", folder: null, body: null });

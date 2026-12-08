@@ -108,9 +108,9 @@ export async function rename(app: AppStore, row: DocSelection): Promise<void> {
 }
 
 /**
- * Asks for the folder to move the row to: the top level first, then every folder in tree order, the
- * one that holds it marked. A folder cannot move into itself or below it, so its own subtree is left
- * out.
+ * Asks for the folder to move the row to: the top level first, then every live folder in tree
+ * order, the one that holds it marked. A folder cannot move into itself or below it, so its own
+ * subtree is left out.
  */
 export async function moveToFolder(app: AppStore, row: DocSelection): Promise<void> {
   const project = app.getState().project;
@@ -124,7 +124,7 @@ export async function moveToFolder(app: AppStore, row: DocSelection): Promise<vo
     project.folders.find((folder) => folder.path === currentPath)?.id.toString() ?? TOP_LEVEL;
   const mark = (value: string, label: string) => (value === current ? `${label} (current)` : label);
   const folders = project.folders.filter(
-    (folder) => moving === undefined || !isWithin(folder.path, moving.path),
+    (folder) => !folder.archived && (moving === undefined || !isWithin(folder.path, moving.path)),
   );
   const chosen = await choose(app, {
     title: row.kind === "page" ? "Move page" : "Move folder",
@@ -175,4 +175,13 @@ export async function deleteWithConfirm(app: AppStore, row: DocSelection): Promi
   if (!sure) return;
   if (row.kind === "page") await app.actions.deletePage(row.id);
   else await app.actions.deleteFolder(row.id);
+}
+
+/** Archives the row or brings it back; a folder takes every folder and page below it along. */
+export async function setArchived(
+  app: AppStore,
+  row: DocSelection,
+  archived: boolean,
+): Promise<void> {
+  await app.actions.setDocArchived(row, archived);
 }

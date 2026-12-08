@@ -4,12 +4,12 @@ import { catchHacopaError } from "../hacopa-error.ts";
 
 // 1 Guide, 2 Guide/Setup, 3 Guide/Setup/Linux, 4 Guide/apps, 5 Notes, 6 Notes/Setup
 const TREE = new FolderTree([
-  { id: 5, parentId: null, name: "Notes" },
-  { id: 3, parentId: 2, name: "Linux" },
-  { id: 1, parentId: null, name: "Guide" },
-  { id: 2, parentId: 1, name: "Setup" },
-  { id: 4, parentId: 1, name: "apps" },
-  { id: 6, parentId: 5, name: "Setup" },
+  { id: 5, parentId: null, name: "Notes", archived: false },
+  { id: 3, parentId: 2, name: "Linux", archived: false },
+  { id: 1, parentId: null, name: "Guide", archived: false },
+  { id: 2, parentId: 1, name: "Setup", archived: false },
+  { id: 4, parentId: 1, name: "apps", archived: false },
+  { id: 6, parentId: 5, name: "Setup", archived: false },
 ]);
 
 describe("a folder path", () => {

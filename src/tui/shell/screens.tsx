@@ -4,7 +4,7 @@ import { DIAGRAM_LAYER, DIAGRAM_SOURCE_LAYER } from "../diagrams/diagram-command
 import { DiagramScreen } from "../diagrams/diagram-screen.tsx";
 import { DiagramSourceScreen } from "../diagrams/source-screen.tsx";
 import { DocScreen } from "../docs/doc-screen.tsx";
-import { DocsPage } from "../docs/docs-page.tsx";
+import { DOCS_TABS, DocsPage } from "../docs/docs-page.tsx";
 import { DOC_EDITOR_LAYER } from "../docs/editor-commands.ts";
 import { PageEditorScreen } from "../docs/page-editor.tsx";
 import { SyntaxScreen } from "../docs/syntax-screen.tsx";
@@ -20,6 +20,7 @@ import { PlansPage } from "../plans/plans-page.tsx";
 import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { StartPage } from "../start/start-page.tsx";
 import type { AppState, AppStore, ScreenKind } from "../state/app-state.ts";
+import { isDocsView } from "../state/docs.ts";
 import { isInboxFilter } from "../state/inbox.ts";
 import { isTicketView, TICKET_VIEWS } from "../state/tickets.ts";
 import { TicketDetail } from "../tickets/ticket-detail.tsx";
@@ -65,6 +66,13 @@ export const APP_SCREENS: ScreenSet = {
     title: "Docs",
     layer: "page:docs",
     tab: true,
+    views: {
+      tabs: DOCS_TABS,
+      selected: (state) => state.docsPage.view,
+      select(app, key) {
+        if (isDocsView(key)) app.actions.showDocsView(key);
+      },
+    },
     Component: DocsPage,
   },
   tickets: {

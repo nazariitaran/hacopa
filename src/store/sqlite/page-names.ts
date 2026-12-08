@@ -4,6 +4,7 @@ import { foldName, sameName } from "../../core/names.ts";
 interface PageName {
   id: number;
   name: string;
+  archived: number;
 }
 
 function isAscii(text: string): boolean {
@@ -24,7 +25,9 @@ export function pageNamed(db: Database, name: string, except?: number): PageName
   if (isAscii(folded)) {
     const found = match(
       db
-        .query<PageName, [string]>("SELECT id, name FROM page WHERE name = ? COLLATE NOCASE")
+        .query<PageName, [string]>(
+          "SELECT id, name, archived FROM page WHERE name = ? COLLATE NOCASE",
+        )
         .all(folded),
     );
     if (found !== undefined) return found;
@@ -33,7 +36,7 @@ export function pageNamed(db: Database, name: string, except?: number): PageName
   return match(
     db
       .query<PageName, []>(
-        "SELECT id, name FROM page WHERE length(name) <> length(CAST(name AS BLOB))",
+        "SELECT id, name, archived FROM page WHERE length(name) <> length(CAST(name AS BLOB))",
       )
       .all(),
   );

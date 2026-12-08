@@ -42,6 +42,8 @@ export interface PageSummary {
   readonly created: string;
   readonly updated: string;
   readonly etag: string;
+  /** An archived page can be read and deleted, and nothing else. */
+  readonly archived: boolean;
 }
 
 /** A page as services and front ends see it. */
@@ -54,6 +56,7 @@ export interface PageRecord {
   readonly created: string;
   readonly updated: string;
   readonly etag: string;
+  readonly archived: boolean;
 }
 
 export interface NewPage {
@@ -82,8 +85,19 @@ export function pageNotFound(page: PageAddress): HacopaError {
     : new HacopaError("not-found", `no page is named "${page}"`, { name: page });
 }
 
-export function pageNameTaken(name: string): HacopaError {
-  return new HacopaError("name-taken", `a page is already named "${name}"`, { name });
+/** An archived holder is named as such: the Docs page's live tab does not show it. */
+export function pageNameTaken(name: string, archived = false): HacopaError {
+  return archived
+    ? new HacopaError("name-taken", `an archived page is already named "${name}"`, {
+        name,
+        archived,
+      })
+    : new HacopaError("name-taken", `a page is already named "${name}"`, { name });
+}
+
+/** A write to an archived page other than its deletion, its comments' included. */
+export function pageArchived(id: number): HacopaError {
+  return new HacopaError("archived", `page ${id} is archived`, { id });
 }
 
 export function pageConflict(id: number, ifEtag: string, etag: string): HacopaError {

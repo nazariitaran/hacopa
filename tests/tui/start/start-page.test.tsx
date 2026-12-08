@@ -77,7 +77,9 @@ async function registered(home: string, name: string) {
 
 /** The header of a project open on the Docs page: its name and the page tabs. */
 function headerFor(name: string): RegExp {
-  return new RegExp(`^ ${name} {2}│ {2}Docs {3}Tickets {3}Milestones {3}Plans {3}Inbox +$`);
+  return new RegExp(
+    `^ ${name} {2}│ {2}Docs {3}Tickets {3}Milestones {3}Plans {3}Inbox +Live {3}Archived $`,
+  );
 }
 
 /** The top of the board's first column. */
