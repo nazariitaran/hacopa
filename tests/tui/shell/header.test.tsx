@@ -8,7 +8,7 @@ import { cellColours, columnOf, lines } from "../widgets/helpers.tsx";
 const mount = mountPerTest();
 afterEach(closeHandles);
 
-const PAGES = ["Tickets", "Docs", "Milestones", "Plans", "Inbox"];
+const PAGES = ["Docs", "Tickets", "Milestones", "Plans", "Inbox"];
 
 async function opened(width: number) {
   const loaded = await ticketsProject([{ title: "Draw the board", status: "To do" }]);
@@ -30,7 +30,7 @@ describe("the header", () => {
   test("names the project once and lists the pages in order, with no frame around the app", async () => {
     const { setup } = await opened(120);
     const [header, rule] = lines(setup.captureCharFrame());
-    expect(header).toStartWith(" demo  │  Tickets   Docs   Milestones   Plans   Inbox");
+    expect(header).toStartWith(" demo  │  Docs   Tickets   Milestones   Plans   Inbox");
     expect(header?.indexOf("demo")).toBe(header?.lastIndexOf("demo"));
     expect(rule).toMatch(/^[─━]+$/);
     expect(setup.captureCharFrame()).not.toContain("┌─hacopa");
@@ -77,14 +77,14 @@ describe("the header", () => {
   test("in a terminal too narrow for the wide gaps they close up, so the name and every view fit", async () => {
     const { setup } = await opened(76);
     const header = lines(setup.captureCharFrame())[0] ?? "";
-    expect(header).toStartWith(" demo │ Tickets  Docs  Milestones  Plans  Inbox");
+    expect(header).toStartWith(" demo │ Docs  Tickets  Milestones  Plans  Inbox");
     expect(header).toEndWith("Board  Table  Backlog");
   });
 
   test("where even the close gaps leave no room for the views, they go and the name stays whole", async () => {
     const { setup } = await opened(60);
     const header = lines(setup.captureCharFrame())[0] ?? "";
-    expect(header).toStartWith(" demo  │  Tickets   Docs   Milestones   Plans   Inbox");
+    expect(header).toStartWith(" demo  │  Docs   Tickets   Milestones   Plans   Inbox");
     expect(header).not.toContain("Board");
   });
 

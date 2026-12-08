@@ -198,7 +198,7 @@ describe("refresh", () => {
           kitty,
           actions: [
             {
-              after: [...ready(kitty), "Backlog"],
+              after: [...ready(kitty), "Pages"],
               run: async (session) => {
                 await untilQuiet(session);
                 from = session.outputLength();
@@ -219,7 +219,7 @@ describe("refresh", () => {
         );
         const shown = cellsWritten(run.output.slice(0, from), 80);
         const footer = Array.from({ length: 80 }, (_, col) => shown.get(`24,${col + 1}`)).join("");
-        expect(rows[0]).toStartWith(" demo  │  Tickets");
+        expect(rows[0]).toStartWith(" demo  │  Docs");
         expect(rows[1]).toMatch(/^─+━+─+$/);
         expect(footer).toMatch(/^ \S/);
         expect(rows[23]).toBe(footer);
@@ -583,7 +583,7 @@ describe("an open command", () => {
         ],
       });
       expect(run.exitCode).toBe(0);
-      expect(stripSequences(run.output.slice(escaped))).toContain("No tickets");
+      expect(stripSequences(run.output.slice(escaped))).toContain("Pages");
       expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 0 }]);
     },
     TIMEOUT,
@@ -624,7 +624,7 @@ describe("the plan view", () => {
         cwd,
         actions: [
           {
-            after: [...ready(false), "Board"],
+            after: [...ready(false), "Pages"],
             delay: 50,
             run: async (session) => {
               const write = async (data: string) => {
@@ -658,7 +658,7 @@ describe("the plan view", () => {
       // At 120 columns every cell is written again, and the plan fits with its largest cards.
       const after = rowsWritten(run.output.slice(opened, resized), 120, 30);
       const rows = after.split("\n");
-      expect(rows[0]).toMatch(/^ demo +│ +Tickets .* ‹ Launch $/);
+      expect(rows[0]).toMatch(/^ demo +│ +Docs .* ‹ Launch $/);
       expect(rows[1]).toMatch(/^─+━+─+$/);
       expect(rows[1]?.indexOf("━")).toBe((rows[0]?.indexOf("Plans") ?? 0) - 1);
       expect(after).toContain("▌ Root");
@@ -684,13 +684,13 @@ describe("start-up", () => {
       git(cwd, "commit", "--quiet", "--allow-empty", "--message", "first");
       await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });
       const before = dataFiles(home);
-      const quitOnBoard: PtyOptions["actions"] = [
-        { after: [...ready(true), "Board"], delay: 50, run: (s) => s.write(CTRL_C) },
+      const quitOnDocs: PtyOptions["actions"] = [
+        { after: [...ready(true), "Pages"], delay: 50, run: (s) => s.write(CTRL_C) },
       ];
       for (const round of [1, 2]) {
-        const run = await runTui({ kitty: true, home, cwd, actions: quitOnBoard });
+        const run = await runTui({ kitty: true, home, cwd, actions: quitOnDocs });
         expect([round, run.exitCode]).toEqual([round, 0]);
-        expect(stripSequences(run.output)).toContain("Board");
+        expect(stripSequences(run.output)).toContain("Pages");
         expect(dataFiles(home)).toEqual(before);
         expect(git(cwd, "status", "--porcelain")).toBe("");
       }

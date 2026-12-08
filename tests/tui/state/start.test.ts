@@ -95,7 +95,7 @@ describe("the start page's state", () => {
     app.actions.showStart();
     expect(await app.actions.createProject("fresh")).toBeUndefined();
     expect(app.getState().project?.name).toBe("fresh");
-    expect(screenKinds({ app })).toEqual(["tickets"]);
+    expect(screenKinds({ app })).toEqual(["docs"]);
   });
 
   test("a link to a project that is gone shows the error as the notice and opens nothing", async () => {

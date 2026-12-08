@@ -9,13 +9,13 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 
 | Page | Key | What it shows |
 | --- | --- | --- |
-| Tickets | `shift+t` | the board, table and backlog views (`[`, `]`), a ticket's detail and its form |
 | Docs | `shift+d` | the folder tree of pages and the page reader, with comment threads beside it |
-| Inbox | `shift+i` | every open comment thread of the project |
+| Tickets | `shift+t` | the board, table and backlog views (`[`, `]`), a ticket's detail and its form |
 | Milestones | `shift+m` | the milestones in order, with their dates and progress |
 | Plans | `shift+p` | each plan's dependency graph, with tracing |
+| Inbox | `shift+i` | every open comment thread of the project |
 
-The project setting `startupPage` (`board` or `docs`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
+The project setting `startupPage` (`docs` or `board`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
 
 ![The ticket board](../../../../../assets/readme/board.png)
 

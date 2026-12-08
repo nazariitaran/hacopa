@@ -65,7 +65,7 @@ const USER_DEFAULTS = [
 
 const PROJECT_DEFAULTS = [
   setting("project", "name", "demo", false),
-  setting("project", "startupPage", "board", true),
+  setting("project", "startupPage", "docs", true),
   setting("project", "theme", null, true),
   setting("project", "hideDoneAfterDays", null, true),
 ];
@@ -140,7 +140,7 @@ describe("settings get --json", () => {
     const place = await withProject();
     expect(await call(place, "settings", "get", "startupPage")).toEqual({
       exitCode: 0,
-      stdout: setting("project", "startupPage", "board", true),
+      stdout: setting("project", "startupPage", "docs", true),
     });
   });
 
@@ -256,7 +256,7 @@ describe("settings set --json", () => {
 
   test("an empty value removes the project's theme, startup page and Done hiding", async () => {
     const place = await withProject();
-    await run(["settings", "set", "startupPage", "docs"], place);
+    await run(["settings", "set", "startupPage", "board"], place);
     await run(["settings", "set", "theme", "light", "--scope", "project"], place);
     await run(["settings", "set", "hideDoneAfterDays", "30"], place);
     expect((await call(place, "settings", "set", "hideDoneAfterDays", "")).stdout).toEqual(
@@ -266,7 +266,7 @@ describe("settings set --json", () => {
       (await call(place, "settings", "set", "theme", "", "--scope", "project")).stdout,
     ).toEqual(setting("project", "theme", null, true));
     expect((await call(place, "settings", "set", "startupPage", "")).stdout).toEqual(
-      setting("project", "startupPage", "board", true),
+      setting("project", "startupPage", "docs", true),
     );
     expect(await projectSettings(place)).toEqual(PROJECT_DEFAULTS);
   });
@@ -378,18 +378,18 @@ describe("plain text", () => {
       ["user", "name", "(not set)"],
       ["user", "agentIntegration", "false (default)"],
       ["project", "name", "demo"],
-      ["project", "startupPage", "board (default)"],
+      ["project", "startupPage", "docs (default)"],
       ["project", "theme", "(not set)"],
       ["project", "hideDoneAfterDays", "(not set)"],
     ]);
     const columns = (line: string) => [...line.matchAll(/(?<= {2})\S/g)].map((m) => m.index);
     expect(new Set(lines.map((line) => JSON.stringify(columns(line)))).size).toBe(1);
-    expect((await run(["settings", "get", "startupPage"], place)).stdout).toBe("board\n");
+    expect((await run(["settings", "get", "startupPage"], place)).stdout).toBe("docs\n");
     expect((await run(["settings", "get", "name", "--scope", "user"], place)).stdout).toBe(
       "(not set)\n",
     );
-    const set = await run(["settings", "set", "startupPage", "docs"], place);
-    expect(set.stdout.trimEnd().split(/ {2,}/)).toEqual(["project", "startupPage", "docs"]);
+    const set = await run(["settings", "set", "startupPage", "board"], place);
+    expect(set.stdout.trimEnd().split(/ {2,}/)).toEqual(["project", "startupPage", "board"]);
   });
 });
 

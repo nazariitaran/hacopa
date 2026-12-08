@@ -75,11 +75,9 @@ async function registered(home: string, name: string) {
   return project;
 }
 
-/** The header of a project open on the Tickets page: its name, the page tabs and the views. */
+/** The header of a project open on the Docs page: its name and the page tabs. */
 function headerFor(name: string): RegExp {
-  return new RegExp(
-    `^ ${name} {2}│ {2}Tickets {3}Docs {3}Milestones {3}Plans {3}Inbox +Board {3}Table {3}Backlog $`,
-  );
+  return new RegExp(`^ ${name} {2}│ {2}Docs {3}Tickets {3}Milestones {3}Plans {3}Inbox +$`);
 }
 
 /** The top of the board's first column. */
@@ -95,29 +93,28 @@ function nothingCreated(home: string): void {
 }
 
 describe("in a registered folder", () => {
-  test("the frame shows the project's name and the Tickets page on Board", async () => {
+  test("the frame shows the project's name and the Docs page", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
     await createProject({ cwd, env: { HACOPA_HOME: home }, name: "demo" });
     const { frame } = await start(cwd, home);
     const lines = (await frame()).split("\n");
     expect(lines[0]).toMatch(headerFor("demo"));
-    expect(pageArea(lines.join("\n"))).toContain(BOARD);
+    expect(pageArea(lines.join("\n"))).toContain("Docs");
   });
 
-  test("with the startup page set to docs, it shows the Docs placeholder", async () => {
+  test("with the startup page set to board, it shows the Tickets page on Board", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
     const env = { HACOPA_HOME: home };
     const { project } = await createProject({ cwd, env, name: "demo" });
     const handle = await openProject(project, env);
-    await setProjectSetting(handle, { key: "startupPage", value: "docs" }, env);
+    await setProjectSetting(handle, { key: "startupPage", value: "board" }, env);
     await handle.close();
     const { frame, app } = await start(cwd, home);
     const shown = await frame();
-    expect(screenKinds({ app })).toEqual(["docs"]);
-    expect(pageArea(shown)).toContain("Docs");
-    expect(pageArea(shown)).not.toContain(BOARD);
+    expect(screenKinds({ app })).toEqual(["tickets"]);
+    expect(pageArea(shown)).toContain(BOARD);
   });
 
   test("--project opens the named project from a folder that opens none", async () => {
@@ -154,7 +151,7 @@ describe("the start page", () => {
     nothingCreated(home);
   });
 
-  test("create: enter creates the project under the default name, and the shell opens on Board", async () => {
+  test("create: enter creates the project under the default name, and the shell opens on Docs", async () => {
     const home = freshHome();
     const cwd = workFolder("repo");
     const name = defaultNameFor(cwd);
@@ -164,7 +161,7 @@ describe("the start page", () => {
     expect(registryOf(home).projects).toMatchObject([{ name, folders: [realpathSync(cwd)] }]);
     expect(resolveProject({ cwd, env: { HACOPA_HOME: home } }).name).toBe(name);
     expect(shown.split("\n")[0]).toContain(name.slice(0, 20));
-    expect(pageArea(shown)).toContain(BOARD);
+    expect(pageArea(shown)).toContain("Docs");
     expect(shown).not.toContain("Create a project here");
   });
 
@@ -255,7 +252,7 @@ describe("the start page", () => {
       realpathSync(cwd),
     );
     expect(shown.split("\n")[0]).toMatch(headerFor("beta"));
-    expect(pageArea(shown)).toContain(BOARD);
+    expect(pageArea(shown)).toContain("Docs");
   });
 
   test("link: tab moves from the list to the Link button, which links the project under the cursor", async () => {

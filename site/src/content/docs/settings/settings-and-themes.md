@@ -22,7 +22,7 @@ An empty value puts a setting back to its default. `--scope` is needed for a key
 | `editingKeys` | user | `platform` (default), `mac` or `pc` |
 | `name` | user | your name, the default author of comments |
 | `name` | project | the project's name |
-| `startupPage` | project | `board` (default) or `docs` |
+| `startupPage` | project | `docs` (default) or `board` |
 | `hideDoneAfterDays` | project | days from 1 to 9999; the TUI hides Done tickets unchanged for longer from the Tickets page and the ticket pickers; unset by default, which hides none |
 
 The Settings screen of the TUI (`,`) changes the same settings.

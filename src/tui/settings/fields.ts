@@ -77,7 +77,7 @@ const EDITING_KEY_OPTIONS = options<EditingKeys>({
   mac: "mac",
   pc: "pc",
 });
-const STARTUP_PAGE_OPTIONS = options<StartupPage>({ board: "Board", docs: "Docs" });
+const STARTUP_PAGE_OPTIONS = options<StartupPage>({ docs: "Docs", board: "Board" });
 
 function settingOf(project: ProjectState, key: string): string | undefined {
   const value = project.settings.find((entry) => entry.key === key)?.value;

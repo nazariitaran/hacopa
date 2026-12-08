@@ -151,6 +151,9 @@ describe("the Tickets page", () => {
   test("the startup page board opens it on the Board view, its views as tabs", async () => {
     const loaded = await ticketsProject(MIXED);
     const { fixture, log } = loaded;
+    expect(
+      await loaded.app.actions.setProjectSetting({ key: "startupPage", value: "board" }),
+    ).toBeUndefined();
     const app = createAppStore({ log, env: fixture.env });
     try {
       expect(await app.actions.open({ id: fixture.id, name: fixture.name, folders: [] })).toBe(

@@ -858,7 +858,7 @@ describe("the project's sections", () => {
         loaded.app
           .getState()
           .project?.settings.some(
-            (entry) => entry.key === "startupPage" && entry.value === "docs",
+            (entry) => entry.key === "startupPage" && entry.value === "board",
           ) === true,
     );
 
@@ -871,7 +871,7 @@ describe("the project's sections", () => {
     expect(JSON.parse(result.stdout)).toEqual({
       scope: "project",
       key: "startupPage",
-      value: "docs",
+      value: "board",
       isDefault: false,
     });
   });

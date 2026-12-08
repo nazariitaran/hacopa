@@ -180,7 +180,7 @@ describe("project settings", () => {
     expect(projectSettingEntry({ name: "demo" }, "startupPage")).toEqual({
       scope: "project",
       key: "startupPage",
-      value: "board",
+      value: "docs",
       isDefault: true,
     });
     expect(projectSettingEntry({ name: "demo" }, "theme").value).toBeNull();

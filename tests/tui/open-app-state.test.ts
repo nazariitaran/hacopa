@@ -70,17 +70,17 @@ describe("the app state at start-up", () => {
     expect(connectionsOpen(path)).toBe(false);
   });
 
-  test("opens on the Tickets page, or on Docs when the startup page is docs", async () => {
+  test("opens on the Docs page, or on Tickets when the startup page is board", async () => {
     const { cwd, env, log } = await place();
-    const board = await opened({ cwd, env }, log);
-    expect(screenKinds({ app: board })).toEqual(["tickets"]);
-    const handle = board.getState().project?.handle;
-    if (handle === undefined) throw new Error("the project did not load");
-    await setProjectSetting(handle, { key: "startupPage", value: "docs" }, env);
-    await handle.close();
     const docs = await opened({ cwd, env }, log);
     expect(screenKinds({ app: docs })).toEqual(["docs"]);
-    await docs.getState().project?.handle.close();
+    const handle = docs.getState().project?.handle;
+    if (handle === undefined) throw new Error("the project did not load");
+    await setProjectSetting(handle, { key: "startupPage", value: "board" }, env);
+    await handle.close();
+    const board = await opened({ cwd, env }, log);
+    expect(screenKinds({ app: board })).toEqual(["tickets"]);
+    await board.getState().project?.handle.close();
   });
 
   test("--project opens the named project from any folder, ignoring case", async () => {
@@ -192,12 +192,12 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
   test("a ticket's detail over the startup page, with the ticket selected below it", async () => {
     const app = await openedOn({ kind: "ticket", id: 2 });
     expect(app.getState().screens).toMatchObject([
-      { kind: "tickets" },
+      { kind: "docs" },
       { kind: "ticket", ticketId: 2 },
     ]);
     expect(app.getState().ticketsPage.selected).toBe(2);
     app.actions.popScreen();
-    expect(screenKinds({ app: app })).toEqual(["tickets"]);
+    expect(screenKinds({ app: app })).toEqual(["docs"]);
     await closeAfterReads(app);
   });
 
@@ -211,7 +211,7 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
   test("a ticket by its title, a page by its id or its path", async () => {
     const ticket = await openedOn({ kind: "ticket", name: "write HELP" });
     expect(ticket.getState().screens).toMatchObject([
-      { kind: "tickets" },
+      { kind: "docs" },
       { kind: "ticket", ticketId: 2 },
     ]);
     await closeAfterReads(ticket);
@@ -220,24 +220,18 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
       { kind: "page", name: "GUIDES/nested" },
     ] as const) {
       const app = await openedOn(open);
-      expect(app.getState().screens).toMatchObject([
-        { kind: "tickets" },
-        { kind: "doc", pageId: 3 },
-      ]);
+      expect(app.getState().screens).toMatchObject([{ kind: "docs" }, { kind: "doc", pageId: 3 }]);
       await closeAfterReads(app);
     }
   });
 
   test("a plan's screen and a milestone's screen", async () => {
     const plan = await openedOn({ kind: "plan", name: "ROLLOUT" });
-    expect(plan.getState().screens).toMatchObject([
-      { kind: "tickets" },
-      { kind: "plan", planId: 1 },
-    ]);
+    expect(plan.getState().screens).toMatchObject([{ kind: "docs" }, { kind: "plan", planId: 1 }]);
     await closeAfterReads(plan);
     const milestone = await openedOn({ kind: "milestone", name: "beta" });
     expect(milestone.getState().screens).toMatchObject([
-      { kind: "tickets" },
+      { kind: "docs" },
       { kind: "milestone", milestoneId: 1 },
     ]);
     await closeAfterReads(milestone);
@@ -245,18 +239,18 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
 
   test("a target the project does not have leaves the startup page with the notice", async () => {
     const ticket = await openedOn({ kind: "ticket", id: 9 });
-    expect(screenKinds({ app: ticket })).toEqual(["tickets"]);
+    expect(screenKinds({ app: ticket })).toEqual(["docs"]);
     expect(ticket.getState()).toMatchObject({
       notice: "ticket 9 does not exist",
       noticeKind: "error",
     });
     await closeAfterReads(ticket);
     const plan = await openedOn({ kind: "plan", name: "Nope" });
-    expect(screenKinds({ app: plan })).toEqual(["tickets"]);
+    expect(screenKinds({ app: plan })).toEqual(["docs"]);
     expect(plan.getState().notice).toBe('no plan is named "Nope"; the plans: Rollout');
     await closeAfterReads(plan);
     const page = await openedOn({ kind: "page", name: "Nested" });
-    expect(screenKinds({ app: page })).toEqual(["tickets"]);
+    expect(screenKinds({ app: page })).toEqual(["docs"]);
     expect(page.getState().notice).toBe(
       'no page is at "Nested"; a page of that name is at "guides/Nested"',
     );

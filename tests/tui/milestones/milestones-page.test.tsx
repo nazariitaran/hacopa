@@ -129,7 +129,7 @@ describe("the Milestones page", () => {
   test("is the header's third tab, and shows No milestones in a project with none", async () => {
     const loaded = await ticketsProject([{ title: "One", status: "To do" }]);
     const { frame, press, screens } = await mountMilestones(loaded);
-    expect(lineWith(frame, "Tickets")).toMatch(/Docs +Milestones +Plans/);
+    expect(lineWith(frame, "Tickets")).toMatch(/Docs +Tickets +Milestones +Plans/);
     expect(screens()).toEqual(["milestones"]);
     expect(frame).toContain("No milestones");
     const footer = footerOf(frame);

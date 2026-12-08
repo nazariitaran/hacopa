@@ -117,11 +117,11 @@ describe("the header", () => {
     });
     const page = setup.captureCharFrame();
     const ticketsAt = lines(page)[0]?.indexOf("Tickets") ?? -1;
-    expect(lines(page)[0]).toStartWith(" demo  │  Tickets");
+    expect(lines(page)[0]).toStartWith(" demo  │  Docs   Tickets");
     expect(lines(page)[0]).toEndWith("Board   Table   Backlog");
     expect(markColumn(page)).toBe(ticketsAt - 1);
     const detail = await enter();
-    expect(lines(detail)[0]).toStartWith(" demo  │  Tickets");
+    expect(lines(detail)[0]).toStartWith(" demo  │  Docs   Tickets");
     expect(lines(detail)[0]).toEndWith("Inbox");
     expect(markColumn(detail)).toBe(ticketsAt - 1);
     const lit = { fg: DARK.colours.text, bg: DARK.colours.background };

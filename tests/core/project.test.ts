@@ -20,10 +20,10 @@ test("the default name is the folder's name with every character outside [A-Za-z
   expect(defaultProjectName("/")).toBe("project");
 });
 
-test("the startup page is board or docs, and board by default", () => {
+test("the startup page is board or docs, and docs by default", () => {
   expect(["board", "docs"].map(isStartupPage)).toEqual([true, true]);
   expect(["tickets", "Board", ""].map(isStartupPage)).toEqual([false, false, false]);
-  expect(DEFAULT_STARTUP_PAGE).toBe("board");
+  expect(DEFAULT_STARTUP_PAGE).toBe("docs");
 });
 
 test("Done tickets hide after a whole number of days from 1 to the most", () => {

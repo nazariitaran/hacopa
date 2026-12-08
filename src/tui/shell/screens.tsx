@@ -61,6 +61,12 @@ export function isOverlay(definition: ScreenDefinition): boolean {
 }
 
 export const APP_SCREENS: ScreenSet = {
+  docs: {
+    title: "Docs",
+    layer: "page:docs",
+    tab: true,
+    Component: DocsPage,
+  },
   tickets: {
     title: "Tickets",
     layer: "page:tickets",
@@ -73,12 +79,6 @@ export const APP_SCREENS: ScreenSet = {
       },
     },
     Component: TicketsPage,
-  },
-  docs: {
-    title: "Docs",
-    layer: "page:docs",
-    tab: true,
-    Component: DocsPage,
   },
   milestones: {
     title: "Milestones",

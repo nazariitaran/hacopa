@@ -25,7 +25,7 @@ import {
   pageNotFound,
 } from "../../core/page.ts";
 import type { NewPlan, PlanChange, PlanDeletion, PlanRecord } from "../../core/plan/record.ts";
-import { hideDoneBefore } from "../../core/project.ts";
+import { DEFAULT_STARTUP_PAGE, hideDoneBefore } from "../../core/project.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -736,7 +736,8 @@ function openCandidates(project: ProjectState, target: OpenTarget): readonly Ope
 
 /** The page the project setting `startupPage` names: `board` is on the Tickets page. */
 function startupPage(project: ProjectState): PlainScreenKind {
-  const page = project.settings.find((entry) => entry.key === "startupPage")?.value;
+  const page =
+    project.settings.find((entry) => entry.key === "startupPage")?.value ?? DEFAULT_STARTUP_PAGE;
   return page === "docs" ? "docs" : "tickets";
 }
 
