@@ -303,7 +303,7 @@ describe("the plan view", () => {
     await step(setup, () => setup.mockMouse.release(next.x, next.y));
     expect(selected(loaded)).toBeNull();
     // A click on the gap between cards selects nothing.
-    await step(setup, () => setup.mockMouse.click(lower.x, lower.y + 2));
+    await step(setup, () => setup.mockMouse.click(lower.x, lower.y + 3));
     expect(selected(loaded)).toBeNull();
     const clicked = await step(setup, () => setup.mockMouse.click(next.x, next.y));
     expect(selected(loaded)).toBe(4);
@@ -635,11 +635,11 @@ describe("refresh", () => {
     const page = await openPlan(loaded);
     const { setup } = page;
     const bottom = await step(setup, async () => {
-      for (let i = 0; i < 100; i++) await setup.mockMouse.scroll(20, 10, "down");
+      for (let i = 0; i < 250; i++) await setup.mockMouse.scroll(20, 10, "down");
     });
     expect(bottom).toContain("#42 ");
     expect(bottom).not.toContain("#13 ");
-    // 12 loose tickets stay: 13 rows of cards, nine more than the view shows.
+    // 12 loose tickets stay: 13 rows of cards, more than the view shows.
     const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
     await runElsewhere(loaded, [
       "plan",
@@ -650,11 +650,11 @@ describe("refresh", () => {
     ]);
     const frame = await page.refresh();
     expect(frame).toContain("#42 ");
-    const at = rowOf(frame, "▌ ▷ #35 ");
+    const at = rowOf(frame, "▌ ▷ #40 ");
     await step(setup, () =>
-      setup.mockMouse.click(columnOf(lineWith(frame, "▌ ▷ #35 "), "▌ ▷ #35 ") + 2, at),
+      setup.mockMouse.click(columnOf(lineWith(frame, "▌ ▷ #40 "), "▌ ▷ #40 ") + 2, at),
     );
-    expect(selected(loaded)).toBe(35);
+    expect(selected(loaded)).toBe(40);
     const panned = await step(setup, () => setup.mockInput.pressArrow("up", { shift: true }));
     expect(panOf(frame, panned)).toEqual({ right: 0, down: -4 });
   });

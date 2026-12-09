@@ -32,6 +32,72 @@ const EDGE_TOKENS: { readonly [K in EdgeStyle]: ColourToken } = {
   [EdgeStyle.unblocks]: "planUnblocks",
 };
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Each grapheme of the text with the cells it takes, as `textCells` counts them. */
+function cellsOf(text: string): Array<readonly [string, number]> {
+  const out: Array<readonly [string, number]> = [];
+  for (const { segment } of graphemes.segment(text)) {
+    const width = Math.min(2, Bun.stringWidth(segment));
+    if (width > 0) out.push([segment, width]);
+  }
+  return out;
+}
+
+/**
+ * The text over two lines of `width` cells: whole words where they fit, a word wider than a line
+ * broken between graphemes, and the second line cut to end in `…` when more is left.
+ */
+function twoLines(text: string, width: number): [string, string] {
+  const lines: string[] = [];
+  let line = "";
+  let used = 0;
+  const breakLine = (): boolean => {
+    lines.push(line);
+    line = "";
+    used = 0;
+    return lines.length === 2;
+  };
+  let more = false;
+  words: for (const word of text.split(/\s+/)) {
+    if (word === "") continue;
+    const cells = cellsOf(word);
+    const w = cells.reduce((sum, [, cw]) => sum + cw, 0);
+    if (used > 0 && used + 1 + w <= width) {
+      line += ` ${word}`;
+      used += 1 + w;
+      continue;
+    }
+    // A word no line holds starts where it is, so it wastes no line.
+    if (used > 0 && w > width && used + 2 < width) {
+      line += " ";
+      used += 1;
+    } else if (used > 0 && breakLine()) {
+      more = true;
+      break;
+    }
+    for (const [segment, cw] of cells) {
+      if (used + cw > width && breakLine()) {
+        more = true;
+        break words;
+      }
+      line += segment;
+      used += cw;
+    }
+  }
+  if (used > 0) lines.push(line);
+  const [first = "", second = ""] = lines;
+  if (!more) return [first, second];
+  let cut = "";
+  let cutUsed = 0;
+  for (const [segment, cw] of cellsOf(second)) {
+    if (cutUsed + cw > width - 1) break;
+    cut += segment;
+    cutUsed += cw;
+  }
+  return [first, `${cut.trimEnd()}…`];
+}
+
 /**
  * The visible part of the plan as cells. The lane names do not scroll: they are drawn last, over
  * the cards and edges that pass under them, with overflow cues where the graph continues sideways.
@@ -127,9 +193,15 @@ export function planPicture(options: PictureOptions): CellPicture {
       draft.write(label, x + 1, y, nodeW - 1, title, card, bold);
     } else if (density === "compact") {
       draft.put(x + 2, y, markChar, mark, card);
-      draft.write(`${label} ${plainLine(ticket.title)}`, x + 4, y, nodeW - 5, title, card, bold);
+      const lines = twoLines(`${label} ${plainLine(ticket.title)}`, nodeW - 5);
+      lines.forEach((line, row) => {
+        draft.write(line, x + 4, y + row, nodeW - 5, title, card, bold);
+      });
     } else {
-      draft.write(plainLine(ticket.title), x + 2, y, nodeW - 3, title, card, bold);
+      const lines = twoLines(plainLine(ticket.title), nodeW - 3);
+      lines.forEach((line, row) => {
+        draft.write(line, x + 2, y + row, nodeW - 3, title, card, bold);
+      });
       const meta = [
         label,
         ticket.assignee === null ? "" : `@${plainLine(ticket.assignee)}`,
@@ -137,8 +209,8 @@ export function planPicture(options: PictureOptions): CellPicture {
       ]
         .filter((part) => part !== "")
         .join(" · ");
-      draft.put(x + 2, y + 1, markChar, mark, card);
-      draft.write(meta, x + 4, y + 1, nodeW - 5, dim ? "planFaded" : "mutedText", card);
+      draft.put(x + 2, y + 2, markChar, mark, card);
+      draft.write(meta, x + 4, y + 2, nodeW - 5, dim ? "planFaded" : "mutedText", card);
     }
   }
 

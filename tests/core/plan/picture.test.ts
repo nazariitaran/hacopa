@@ -70,7 +70,7 @@ describe("painting", () => {
   const graph = layoutPlan({ tickets: PLAN_BIG, outside: new Map(), lanes: LANE_KINDS.assignee });
   const idOf = (title: string) => PLAN_BIG.find((ticket) => ticket.title === title)?.id ?? 0;
 
-  test("normal shows titles and readiness; compact one line per card; mini only labels", () => {
+  test("normal shows titles and readiness; compact the label and title; mini only labels", () => {
     const normal = pictureText(paint(graph, { density: "normal" }));
     expect(normal).toContain("Auth service");
     expect(normal).toContain("● #11 · @ana · done");
@@ -119,8 +119,11 @@ describe("frames", () => {
     ).toMatchInlineSnapshot(`
       "                                                                                   
       ▌ ● #1 Design the API   ─┬──▶▌ ◐ #2 Build the API    ─┬──▶▌ ⊘ #4 Ship it           
+      ▌                        │   ▌                        │   ▌                        
+                               │                            │                            
                                │                            │                            
       ╎ ⊘ #9 Vendor SDK       ─┴──▶▌ ⊘ #3 Build the UI     ─╯                            
+      ╎                            ▌                                                     
                                                                                          "
     `);
   });
@@ -397,6 +400,75 @@ describe("stored text", () => {
     expect(normal).toContain("@ana");
   });
 
+  test("normal and compact wrap a long title over two lines, ending in … when more is left", () => {
+    const graph = layoutPlan({
+      tickets: [
+        planTicket(1, {
+          title: "Move the importer onto the new queue and drop the old cron job entirely",
+        }),
+      ],
+      outside: new Map(),
+      lanes: LANE_KINDS.none,
+    });
+    const rows = (density: Density) =>
+      pictureText(paint(graph, { density }))
+        .split("\n")
+        .map((row) => row.trimEnd());
+    expect(rows("normal").slice(1, 4)).toEqual([
+      "▌ Move the importer onto",
+      "▌ the new queue and drop…",
+      "▌ ▷ #1 · ready",
+    ]);
+    expect(rows("compact").slice(1, 3)).toEqual(["▌ ▷ #1 Move the", "▌   importer onto the…"]);
+  });
+
+  test("a title that fills two lines exactly ends in no …", () => {
+    const graph = layoutPlan({
+      tickets: [planTicket(1, { title: "Exactly two lines of text here that fit fine" })],
+      outside: new Map(),
+      lanes: LANE_KINDS.none,
+    });
+    const rows = pictureText(paint(graph, { density: "normal" })).split("\n");
+    expect(rows.slice(1, 3).map((row) => row.trimEnd())).toEqual([
+      "▌ Exactly two lines of text",
+      "▌ here that fit fine",
+    ]);
+  });
+
+  test("a word wider than a line breaks between graphemes and carries on to the second line", () => {
+    const rows = (title: string, density: Density) =>
+      pictureText(
+        paint(
+          layoutPlan({
+            tickets: [planTicket(1, { title })],
+            outside: new Map(),
+            lanes: LANE_KINDS.none,
+          }),
+          { density },
+        ),
+      )
+        .split("\n")
+        .slice(1, 3)
+        .map((row) => row.trimEnd());
+    expect(rows("RefactorAuthenticationMiddlewareAndTokenRefresh", "normal")).toEqual([
+      "▌ RefactorAuthenticationMid",
+      "▌ dlewareAndTokenRefresh",
+    ]);
+    expect(rows("漢字のタイトルはとても長いです", "compact")).toEqual([
+      "▌ ▷ #1 漢字のタイトルは",
+      "▌   とても長いです",
+    ]);
+    // The cut ends in one … however the wide graphemes fall, and a … in the title is kept as text.
+    expect(rows("A x漢字のタイトルはとても長いです foo", "compact")).toEqual([
+      "▌ ▷ #1 A x漢字のタイト",
+      "▌   ルはとても長いです…",
+    ]);
+    expect(rows("Ends … with an ellipsis already in the middle", "normal")).toEqual([
+      "▌ Ends … with an ellipsis",
+      "▌ already in the middle",
+    ]);
+  });
+
   test("a title's line breaks and tabs are spaces", () => {
     const graph = layoutPlan({
       tickets: [planTicket(1, { title: "one\ntwo\tthree" })],
@@ -408,7 +480,11 @@ describe("stored text", () => {
 
   test("a wide title is cut on a grapheme, and a wide grapheme cut by the view's edge is a blank", () => {
     const graph = layoutPlan({
-      tickets: [planTicket(1, { title: "漢字のタイトルはとても長いです 👩‍💻" })],
+      tickets: [
+        planTicket(1, {
+          title: "漢字のタイトルはとても長いです 漢字のタイトルはとても長いです 👩‍💻",
+        }),
+      ],
       outside: new Map(),
       lanes: LANE_KINDS.none,
     });
@@ -416,9 +492,12 @@ describe("stored text", () => {
     const { x, y } = find(picture, "漢");
     expect(pictureCell(picture, x, y).char).toBe("漢");
     expect(pictureCell(picture, x + 1, y).char).toBe("");
-    const row = pictureText(picture).split("\n")[y] ?? "";
-    expect(Bun.stringWidth(row)).toBe(picture.width);
-    expect(row).toContain("…");
+    for (const row of pictureText(picture)
+      .split("\n")
+      .slice(y, y + 2)) {
+      expect(Bun.stringWidth(row)).toBe(picture.width);
+    }
+    expect(pictureText(picture).split("\n")[y + 1]).toContain("…");
 
     for (let left = 0; left < 6; left++) {
       const view = paint(graph, { density: "normal", width: 12, height: 3, left });

@@ -26,8 +26,8 @@ export interface DensityMetrics {
 // rowGap, padTop and padBottom stay at 1 or more: tracks travel along gap rows, and a selected
 // card draws its top and bottom focus hairlines in the rows above and below it.
 export const DENSITY_METRICS: { readonly [K in Density]: DensityMetrics } = {
-  normal: { nodeW: 28, nodeH: 2, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 6 },
-  compact: { nodeW: 24, nodeH: 1, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 5 },
+  normal: { nodeW: 28, nodeH: 3, rowGap: 2, padTop: 1, padBottom: 1, labelW: 13, minGutter: 6 },
+  compact: { nodeW: 24, nodeH: 2, rowGap: 2, padTop: 1, padBottom: 1, labelW: 13, minGutter: 5 },
   mini: { nodeW: 5, nodeH: 1, rowGap: 1, padTop: 1, padBottom: 1, labelW: 13, minGutter: 4 },
 };
 

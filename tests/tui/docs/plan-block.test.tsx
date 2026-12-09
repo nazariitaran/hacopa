@@ -94,7 +94,7 @@ describe("the plan block in a page", () => {
     const page = pageNamed(loaded.app, "Roadmap");
     await step(docs.setup, () => loaded.app.actions.pushDoc(page.id));
     const frame = await until(docs.setup, () => docs.setup.captureCharFrame().includes("▌"));
-    // Too narrow for two-line cards: the compact cards fit on one line each, or the mini ones.
+    // Too narrow for the normal cards with their meta line: the compact cards fit, or the mini ones.
     expect(frame).not.toContain("· done");
     expect(frame).toContain("#4");
     for (const line of lines(frame)) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(60);
