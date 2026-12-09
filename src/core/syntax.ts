@@ -46,6 +46,7 @@ export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   java: "java",
   lua: "lua",
   php: "php",
+  sql: "sql",
   diff: "diff",
   patch: "diff",
 };

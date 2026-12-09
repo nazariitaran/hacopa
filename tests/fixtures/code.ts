@@ -17,6 +17,7 @@ const LINES: Record<CodeFiletype, string> = {
   csharp: 'public string Greet(int n) => $"Hi {n}\\n" + @"C:\\""dir"""; // note\n',
   java: 'public final String run(int n) { return System.out.format("%d\\n", n); }\n',
   lua: "local function add(a, b) return table.insert(items, a + b) or nil end -- note\n",
+  sql: "SELECT u.id, count(*) FROM users u WHERE u.name = 'it''s' AND u.n > $1; -- note\n",
   diff: "@@ -1,2 +1,2 @@ run\n-old line\n+new line\n context\n\\ No newline at end of file\n",
   php: '<?php $msg = "hi $id\\n"; $this->send($msg, 42, TRUE); ?> // note\n',
 };

@@ -44,6 +44,7 @@ The names a fence can give, in any case:
 | Java | `java` |
 | Lua | `lua` |
 | PHP | `php` |
+| SQL | `sql` |
 | Zig | `zig` |
 | Markdown | `md`, `markdown` |
 | Diff | `diff`, `patch` |
