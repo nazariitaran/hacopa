@@ -207,7 +207,11 @@ test("the caps can be raised and lowered", () => {
     [2, 1],
   ]);
   expect(result.next).toBe(2);
-  expect(search("w", many(), { perItem: 10, limit: 100 }).shownHits).toBe(12);
+  expect(result.pastPerItem).toBe(8);
+  expect(result.mostHits).toBe(5);
+  const every = search("w", many(), { perItem: 10, limit: 100 });
+  expect(every.shownHits).toBe(12);
+  expect(every.pastPerItem).toBe(0);
 });
 
 test("the offset skips hits in result order after the per-item cap", () => {

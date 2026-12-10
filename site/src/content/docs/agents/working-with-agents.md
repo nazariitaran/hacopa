@@ -55,6 +55,15 @@ The flag is optional: a write without it always goes through, so a person can ch
 
 A command that changes or deletes a ticket, milestone, plan, page or folder takes its id. `show`, `open`, `export`, `plan trace` and `page check` also take a name, ignoring case: a ticket's title, a page's path, a plan's or milestone's name. Flags that name another thing, such as `--milestone` or `--folder`, take its name.
 
+## Finding things
+
+`hacopa search` reads tickets, pages and comments in one call and returns the matching lines grouped by item, with the headings above each hit; an item holding any of the words matches. It shows 3 hits per item and 20 in all: `cut` says what was left out, and `next` gives the `--offset` and `--per-item` that read on. `page show` and `ticket show` take `--lines` to read the part around a hit, numbered as search numbers them:
+
+```sh
+hacopa search linux support --json
+hacopa page show "guides/Install" --lines 40-80 --json
+```
+
 ## The working loop
 
 List what is unstarted, pick a ticket whose dependencies are complete, start it, do the work, finish it:

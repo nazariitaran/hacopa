@@ -48,6 +48,10 @@ Threads anchored to a quote in a page. They follow the text when the page is edi
 
 ![A page with a comment thread open beside it](assets/readme/comments.png)
 
+### Search
+
+`hacopa search` finds every line in tickets, pages and comments that mentions any of your words, in one call, with the headings above each hit. It caps what it shows, says what it left out and how to read on, and `page show` and `ticket show` take `--lines` to read just the part around a hit.
+
 ### Milestones and plans
 
 A milestone is a named, ordered package of tickets with an optional date and progress.

@@ -32,7 +32,7 @@ interface Found {
   readonly total: { items: number; hits: number };
   readonly shown: { items: number; hits: number; offset: number };
   readonly cut?: Record<string, { items: number; hits: number }>;
-  readonly next?: { offset: number };
+  readonly next?: { offset?: number; perItem?: number };
   readonly results: Item[];
 }
 
@@ -252,15 +252,17 @@ describe("caps and reading on", () => {
     const first = await search("linux", "--per-item", "1", "--limit", "2");
     expect(first.shown).toEqual({ items: 2, hits: 2, offset: 0 });
     expect(first.total).toEqual({ items: 6, hits: 9 });
-    expect(first.next).toEqual({ offset: 2 });
+    expect(first.next).toEqual({ offset: 2, perItem: 3 });
     expect(Object.values(first.cut ?? {}).reduce((sum, kind) => sum + kind.hits, 0)).toBe(7);
     const second = await search("linux", "--per-item", "1", "--limit", "2", "--offset", "2");
     expect(second.shown.offset).toBe(2);
     expect(keys(second)).not.toContain(keys(first)[0]);
-    expect(second.next).toEqual({ offset: 4 });
+    expect(second.next).toEqual({ offset: 4, perItem: 3 });
     const last = await search("linux", "--per-item", "1", "--offset", "5");
     expect(last.results).toHaveLength(1);
-    expect(last).not.toHaveProperty("next");
+    expect(last.next).toEqual({ perItem: 3 });
+    const every = await search("linux", "--per-item", "3", "--offset", "5");
+    expect(every).not.toHaveProperty("next");
     const past = await search("linux", "--offset", "99");
     expect(past.results).toEqual([]);
     expect(past.cut).toBeDefined();
@@ -277,7 +279,9 @@ describe("caps and reading on", () => {
     expect(found.results[0]?.hits).toBe(5);
     expect(found.results[0]?.matches).toHaveLength(3);
     expect(found.shown.hits).toBe(20);
-    expect(found.next).toEqual({ offset: 20 });
+    expect(found.next).toEqual({ offset: 20, perItem: 5 });
+    const text = (await run(["search", "capword"], own)).stdout;
+    expect(text).toContain("--offset 20 for more\n--per-item 5 for the 16 hits past 3 per item\n");
   });
 
   test("--paragraph shows each paragraph once, with its lines", async () => {

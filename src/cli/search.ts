@@ -1,4 +1,4 @@
-import { SEARCH_KINDS, type SearchHit, type SearchKind } from "../core/search.ts";
+import { SEARCH_DEFAULTS, SEARCH_KINDS, type SearchHit, type SearchKind } from "../core/search.ts";
 import type { SearchScope } from "../core/search-rows.ts";
 import {
   type ProjectSearchOptions,
@@ -156,6 +156,19 @@ function matchText(match: MatchOut): string[] {
   return [head, ...match.text.split("\n").map((text) => `    ${text}`)];
 }
 
+function perItemOf(options: ProjectSearchOptions): number {
+  return options.perItem ?? SEARCH_DEFAULTS.perItem;
+}
+
+/** How to read on: the offset of the next hits, and the per-item cap that shows every hit. */
+function nextOf(result: ProjectSearchResult): { offset?: number; perItem?: number } | undefined {
+  if (result.next === null && result.pastPerItem === 0) return undefined;
+  return {
+    ...(result.next === null ? {} : { offset: result.next }),
+    ...(result.pastPerItem === 0 ? {} : { perItem: result.mostHits }),
+  };
+}
+
 const READ_MORE =
   "read more: page show <id> --lines a-b, ticket show <id> --lines a-b, comment show <thread>, ticket comment list <ticket>";
 
@@ -172,13 +185,14 @@ export async function search(call: Call): Promise<CommandOutput> {
     matches: matchesOf(match.hits),
   }));
   const cut = cutOf(result);
+  const next = nextOf(result);
   const value = {
     query,
     terms: result.terms.map((term, index) => ({ term, items: result.termItems[index] ?? 0 })),
     total: { items: result.items, hits: result.hits },
     shown: { items: results.length, hits: result.shownHits, offset: result.offset },
     ...(Object.keys(cut).length === 0 ? {} : { cut }),
-    ...(result.next === null ? {} : { next: { offset: result.next } }),
+    ...(next === undefined ? {} : { next }),
     results,
   };
 
@@ -204,6 +218,11 @@ export async function search(call: Call): Promise<CommandOutput> {
   });
   if (left.length > 0) lines.push(`left out: ${left.join("; ")}`);
   if (result.next !== null) lines.push(`--offset ${result.next} for more`);
+  if (result.pastPerItem > 0) {
+    lines.push(
+      `--per-item ${result.mostHits} for the ${plural(result.pastPerItem, "hit")} past ${perItemOf(options)} per item`,
+    );
+  }
   lines.push(READ_MORE);
   return { value, text: lines.join("\n") };
 }

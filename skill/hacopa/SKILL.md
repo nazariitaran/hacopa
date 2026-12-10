@@ -513,8 +513,9 @@ result is `{kind, id, title, hits, matches: [{line, trail?, text}]}` with where 
 page comment's `thread`, `page`, `pagePath` and `resolved` (no `title`). `line` counts from 1 in
 the body, as `--lines` does, and is `null` for a hit in a title; `trail` lists the headings above
 it. A search shows 3 hits per item and 20 in all (`--per-item`, `--limit`): `total` counts every
-item and hit, `cut` says per kind what was left out, and `next.offset` is the `--offset` that reads
-on. `--paragraph` shows the paragraph around each hit, with its `from` and `to` lines. Narrow with
+item and hit, `cut` says per kind what was left out, `next.offset` is the `--offset` that reads
+on, and `next.perItem` the `--per-item` that shows every hit of every item. `--paragraph` shows
+the paragraph around each hit, with its `from` and `to` lines. Narrow with
 `--in tickets|pages|comments`, `--folder <path>` (the pages there and below, with their threads)
 or `--status <name>` (the tickets in it, with their comments); `--folder` and `--status` do not
 mix, nor `--in tickets` with `--folder` or `--in pages` with `--status`. Archived pages and their

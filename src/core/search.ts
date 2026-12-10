@@ -81,6 +81,10 @@ export interface SearchResult<M = undefined> {
   shownHits: number;
   /** The offset that shows the next hits, or null when this page holds the last of them. */
   next: number | null;
+  /** Hits past the per-item cap, which no offset reaches. */
+  pastPerItem: number;
+  /** The most hits one item holds. */
+  mostHits: number;
   byKind: Record<SearchKind, SearchKindCount>;
   matches: SearchMatch<M>[];
 }
@@ -286,12 +290,14 @@ export function createSearch<M = undefined>(
     let room = settings.limit;
     let capped = 0;
     let hits = 0;
+    let mostHits = 0;
     for (const { order: _order, ...match } of ordered) {
       const count = byKind[match.kind];
       count.items += 1;
       count.hits += match.hitCount;
       hits += match.hitCount;
       capped += match.hits.length;
+      mostHits = Math.max(mostHits, match.hitCount);
       const skipped = Math.min(skip, match.hits.length);
       skip -= skipped;
       const shown = match.hits.slice(skipped, skipped + room);
@@ -311,6 +317,8 @@ export function createSearch<M = undefined>(
       offset: settings.offset,
       shownHits,
       next: end < capped ? end : null,
+      pastPerItem: hits - capped,
+      mostHits,
       byKind,
       matches,
     };
