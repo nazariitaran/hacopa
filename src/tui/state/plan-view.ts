@@ -1,4 +1,5 @@
 import type { MilestoneRecord } from "../../core/milestone.ts";
+import { filterWithout, planHolds, quoteFilterText } from "../../core/plan/filter.ts";
 import {
   type CellGeometry,
   cardAt,
@@ -11,12 +12,7 @@ import {
 } from "../../core/plan/geometry.ts";
 import { LANE_KINDS, type LaneChoice } from "../../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph, planInput } from "../../core/plan/layout.ts";
-import {
-  type PlanChange,
-  type PlanFilters,
-  type PlanRecord,
-  planMembership,
-} from "../../core/plan/record.ts";
+import type { PlanChange, PlanRecord } from "../../core/plan/record.ts";
 import { type PlanRoutes, routeEdges } from "../../core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
 import type { TicketRecord } from "../../core/ticket.ts";
@@ -49,7 +45,11 @@ export interface ViewSize {
 }
 
 /** What a plan view lays out: a stored plan, or the plan of a milestone that nothing stores. */
-export type PlanShape = PlanFilters & { readonly lanes: LaneChoice };
+export interface PlanShape {
+  /** The filter's text, or null for none. */
+  readonly filter: string | null;
+  readonly lanes: LaneChoice;
+}
 
 const graphs = new WeakMap<readonly TicketRecord[], WeakMap<PlanShape, PlanGraph>>();
 const milestonePlans = new WeakMap<MilestoneRecord, PlanShape>();
@@ -62,11 +62,7 @@ const traces = new WeakMap<PlanGraph, Map<number, PlanTrace>>();
 export function milestonePlan(milestone: MilestoneRecord): PlanShape {
   let plan = milestonePlans.get(milestone);
   if (plan === undefined) {
-    plan = {
-      include: { tickets: [], milestones: [milestone.name] },
-      exclude: { tickets: [], milestones: [] },
-      lanes: "none",
-    };
+    plan = { filter: `milestone = ${quoteFilterText(milestone.name)}`, lanes: "none" };
     milestonePlans.set(milestone, plan);
   }
   return plan;
@@ -81,7 +77,7 @@ export function planGraphOf(tickets: readonly TicketRecord[], plan: PlanShape): 
   }
   let graph = byPlan.get(plan);
   if (graph === undefined) {
-    graph = layoutPlan(planInput(plan, tickets, LANE_KINDS[plan.lanes]));
+    graph = layoutPlan(planInput(planHolds(plan.filter), tickets, LANE_KINDS[plan.lanes]));
     byPlan.set(plan, graph);
   }
   return graph;
@@ -342,37 +338,10 @@ export function cardUnder(
   return cardAt(geometry, x + left, y + top);
 }
 
-/**
- * The one write that takes the ticket out of the plan: its id leaves the include list, and joins the
- * exclude list only when the plan would still hold it.
- */
-export function removalChange(
-  plan: PlanRecord,
-  ticket: Pick<TicketRecord, "id" | "milestone">,
-): PlanChange {
-  const included = plan.include.tickets.includes(ticket.id);
-  const include = {
-    ...plan.include,
-    tickets: plan.include.tickets.filter((id) => id !== ticket.id),
-  };
-  const held = planMembership({ include, exclude: plan.exclude })(ticket);
-  return {
-    ...(included ? { include: { tickets: include.tickets } } : {}),
-    ...(held ? { exclude: { tickets: [...plan.exclude.tickets, ticket.id] } } : {}),
-  };
+/** The one write that takes the ticket out of the plan: its filter excludes the ticket's id. */
+export function removalChange(plan: Pick<PlanRecord, "filter">, ticket: number): PlanChange {
+  return { filter: filterWithout(plan.filter, ticket) };
 }
-
-/**
- * Whether taking the ticket out would leave a plan that includes no ticket and no milestone, which
- * holds every ticket: the view refuses it.
- */
-export function removesLastInclude(plan: PlanRecord, ticket: number): boolean {
-  const { tickets, milestones } = plan.include;
-  return milestones.length === 0 && tickets.length > 0 && tickets.every((id) => id === ticket);
-}
-
-export const LAST_INCLUDE_NOTICE =
-  "cannot remove the last included ticket; edit or delete the plan";
 
 /** The card that takes the selection when this one leaves: the next in layout order, else the one before. */
 export function cardAfter(graph: PlanGraph, card: number): number | null {

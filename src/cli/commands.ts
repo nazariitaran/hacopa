@@ -39,28 +39,10 @@ const PLAN_FLAGS: readonly FlagSpec[] = [
     summary: "none, one lane; or assignee, a lane per assignee",
   },
   {
-    name: "include",
+    name: "filter",
     kind: "string",
-    value: "ids",
-    summary: 'the ticket ids it holds whatever their milestone, as in 2,3; "" clears them',
-  },
-  {
-    name: "exclude",
-    kind: "string",
-    value: "ids",
-    summary: 'the ticket ids it leaves out, as in 2,3; "" clears them',
-  },
-  {
-    name: "include-milestone",
-    kind: "strings",
-    value: "name",
-    summary: 'a milestone whose tickets it holds; "" alone clears the list',
-  },
-  {
-    name: "exclude-milestone",
-    kind: "strings",
-    value: "name",
-    summary: 'a milestone whose tickets it leaves out; "" alone clears the list',
+    value: "query",
+    summary: 'the tickets it holds, as in milestone = "Beta"; "" holds every ticket',
   },
 ];
 
@@ -514,7 +496,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "plan create",
-    summary: "create a plan; with no include filter it holds every ticket",
+    summary: "create a plan; with no filter it holds every ticket",
     needsProject: true,
     args: [PLAN_ARG],
     flags: [
@@ -526,7 +508,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: "plan update",
-    summary: "change the description or the lanes, or replace the lists named; the others stay",
+    summary: "change the description, the lanes or the filter; the others stay",
     needsProject: true,
     args: [PLAN_ID],
     flags: [

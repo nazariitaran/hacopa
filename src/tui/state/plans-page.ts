@@ -1,10 +1,7 @@
-import { dependencySet } from "../../core/dependencies.ts";
-import type { MilestoneRecord } from "../../core/milestone.ts";
-import { foldName } from "../../core/names.ts";
+import { storedFilter } from "../../core/plan/filter.ts";
 import type { LaneChoice } from "../../core/plan/lanes.ts";
-import type { NewPlan, PlanChange, PlanFilter, PlanRecord } from "../../core/plan/record.ts";
+import type { NewPlan, PlanChange, PlanRecord } from "../../core/plan/record.ts";
 import { keptFilter } from "./filter.ts";
-import { idsText } from "./ticket-form.ts";
 
 // Pure selectors and the plan form's rules, for the Plans page.
 
@@ -26,70 +23,25 @@ export const PLANS_PAGE_START: PlansPageState = { query: "", selected: null, ind
 export const filterPlans: (plans: readonly PlanRecord[], query: string) => readonly PlanRecord[] =
   keptFilter((plan) => [plan.name]);
 
-/** The plan form's values, its milestones and tickets kept by id. */
+/** The plan form's values, as typed. */
 export interface PlanFields {
   readonly name: string;
-  /** As typed; empty is none. */
+  /** Empty is none. */
   readonly description: string;
   readonly lanes: LaneChoice;
-  readonly includeMilestones: readonly number[];
-  readonly excludeMilestones: readonly number[];
-  readonly includeTickets: readonly number[];
-  readonly excludeTickets: readonly number[];
+  /** Blank is none. */
+  readonly filter: string;
 }
 
-export type PlanFieldKey =
-  | "name"
-  | "includeMilestones"
-  | "excludeMilestones"
-  | "includeTickets"
-  | "excludeTickets";
+export type PlanFieldKey = "name" | "filter";
 
-/** The form's values for a plan, or for a new one, over the project's milestones. */
-export function planFields(
-  plan: PlanRecord | undefined,
-  milestones: readonly MilestoneRecord[],
-): PlanFields {
-  const included = new Set(plan?.include.milestones.map(foldName));
-  const excluded = new Set(plan?.exclude.milestones.map(foldName));
-  const includeMilestones: number[] = [];
-  const excludeMilestones: number[] = [];
-  for (const milestone of milestones) {
-    const name = foldName(milestone.name);
-    if (included.has(name)) includeMilestones.push(milestone.id);
-    else if (excluded.has(name)) excludeMilestones.push(milestone.id);
-  }
+/** The form's values for a plan, or for a new one. */
+export function planFields(plan: PlanRecord | undefined): PlanFields {
   return {
     name: plan?.name ?? "",
     description: plan?.description ?? "",
     lanes: plan?.lanes ?? "none",
-    includeMilestones: dependencySet(includeMilestones),
-    excludeMilestones: dependencySet(excludeMilestones),
-    includeTickets: dependencySet(plan?.include.tickets ?? []),
-    excludeTickets: dependencySet(plan?.exclude.tickets ?? []),
-  };
-}
-
-/** The lists the form's values give, the milestones named as `milestones` holds them, in order. */
-function filtersOf(
-  fields: PlanFields,
-  milestones: readonly MilestoneRecord[],
-): { include: PlanFilter; exclude: PlanFilter } {
-  const named = (ids: readonly number[]) => {
-    const picked = new Set(ids);
-    return milestones
-      .filter((milestone) => picked.has(milestone.id))
-      .map((milestone) => milestone.name);
-  };
-  return {
-    include: {
-      tickets: dependencySet(fields.includeTickets),
-      milestones: named(fields.includeMilestones),
-    },
-    exclude: {
-      tickets: dependencySet(fields.excludeTickets),
-      milestones: named(fields.excludeMilestones),
-    },
+    filter: plan?.filter ?? "",
   };
 }
 
@@ -97,48 +49,24 @@ function storedText(text: string): string | null {
   return text === "" ? null : text;
 }
 
-export function newPlanOf(fields: PlanFields, milestones: readonly MilestoneRecord[]): NewPlan {
+export function newPlanOf(fields: PlanFields): NewPlan {
   return {
     name: fields.name,
     description: storedText(fields.description),
     lanes: fields.lanes,
-    ...filtersOf(fields, milestones),
+    filter: storedFilter(fields.filter),
   };
-}
-
-function sameNames(a: readonly string[], b: readonly string[]): boolean {
-  const folded = new Set(a.map(foldName));
-  return a.length === b.length && b.every((name) => folded.has(foldName(name)));
-}
-
-function sameIds(a: readonly number[], b: readonly number[]): boolean {
-  return idsText(a) === idsText(b);
 }
 
 /** Only what differs from the plan; an empty change when nothing does. */
-export function planChangeOf(
-  plan: PlanRecord,
-  fields: PlanFields,
-  milestones: readonly MilestoneRecord[],
-): PlanChange {
-  const lists = filtersOf(fields, milestones);
-  const side = (given: PlanFilter, stored: PlanFilter): Partial<PlanFilter> | undefined => {
-    const tickets = sameIds(given.tickets, stored.tickets) ? {} : { tickets: given.tickets };
-    const named = sameNames(given.milestones, stored.milestones)
-      ? {}
-      : { milestones: given.milestones };
-    const change = { ...tickets, ...named };
-    return Object.keys(change).length === 0 ? undefined : change;
-  };
-  const include = side(lists.include, plan.include);
-  const exclude = side(lists.exclude, plan.exclude);
+export function planChangeOf(plan: PlanRecord, fields: PlanFields): PlanChange {
   const description = storedText(fields.description);
+  const filter = storedFilter(fields.filter);
   return {
     ...(fields.name === plan.name ? {} : { name: fields.name }),
     ...(description === plan.description ? {} : { description }),
     ...(fields.lanes === plan.lanes ? {} : { lanes: fields.lanes }),
-    ...(include === undefined ? {} : { include }),
-    ...(exclude === undefined ? {} : { exclude }),
+    ...(filter === plan.filter ? {} : { filter }),
   };
 }
 
@@ -146,23 +74,14 @@ export function isEmptyPlanChange(change: PlanChange): boolean {
   return Object.keys(change).length === 0;
 }
 
-/**
- * The field a refusal of a plan write is about: the name, or the picker that holds the unknown id
- * or the overlap. A refusal no field shows, as an unknown milestone, is undefined.
- */
-export function refusedPlanField(
-  error: { readonly code: string; readonly details: Readonly<Record<string, unknown>> },
-  fields: PlanFields,
-): PlanFieldKey | undefined {
+/** The field a refusal of a plan write is about; one no field shows is undefined. */
+export function refusedPlanField(error: {
+  readonly code: string;
+  readonly details: Readonly<Record<string, unknown>>;
+}): PlanFieldKey | undefined {
   if (error.code === "name-taken") return "name";
-  const { rule, id, tickets, milestones } = error.details;
+  const { rule } = error.details;
   if (rule === "plan-name") return "name";
-  if (rule === "unknown-ticket" && typeof id === "number") {
-    return fields.includeTickets.includes(id) ? "includeTickets" : "excludeTickets";
-  }
-  if (rule === "plan-overlap") {
-    if (Array.isArray(tickets) && tickets.length > 0) return "excludeTickets";
-    if (Array.isArray(milestones) && milestones.length > 0) return "excludeMilestones";
-  }
+  if (rule === "plan-filter") return "filter";
   return undefined;
 }

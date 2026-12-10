@@ -544,7 +544,6 @@ export function ticketContract(factory: StoreFactory): void {
           expect(await store.deleteTicket(2, NOW)).toEqual({
             deleted: ticket,
             changedTicketIds: [],
-            changedPlanIds: [],
           });
           expect((await rejectionOf(store.getTicket(2))).code).toBe("not-found");
           expect(await ids(store)).toEqual([1]);

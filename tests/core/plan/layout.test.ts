@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HacopaError } from "../../../src/core/errors.ts";
+import { planHolds } from "../../../src/core/plan/filter.ts";
 import { cellGeometry, neighbourOf } from "../../../src/core/plan/geometry.ts";
 import {
   compareLaneNames,
@@ -8,15 +9,9 @@ import {
   type PlanTicket,
 } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph, planInput } from "../../../src/core/plan/layout.ts";
-import type { PlanFilters } from "../../../src/core/plan/record.ts";
 import { planText } from "../../../src/core/plan/text.ts";
 import { traceOf } from "../../../src/core/plan/trace.ts";
 import { planTicket } from "../../fixtures/plans.ts";
-
-const NO_FILTERS: PlanFilters = {
-  include: { tickets: [], milestones: [] },
-  exclude: { tickets: [], milestones: [] },
-};
 
 function lay(tickets: readonly PlanTicket[], lanes: LaneKind = LANE_KINDS.assignee): PlanGraph {
   return layoutPlan({ tickets, outside: new Map(), lanes });
@@ -204,7 +199,7 @@ describe("outside cards", () => {
     planTicket(4, { title: "Also in", assignee: "cy", milestone: "M", category: "complete" }),
     planTicket(5, { title: "Waits for the plan", assignee: "ana", dependsOn: [4] }),
   ];
-  const filters: PlanFilters = { ...NO_FILTERS, include: { tickets: [], milestones: ["m"] } };
+  const filters = planHolds('milestone = "m"');
   const graph = layoutPlan(planInput(filters, project, LANE_KINDS.assignee));
   const node = (id: number) => graph.nodes.get(id);
 

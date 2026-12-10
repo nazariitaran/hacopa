@@ -76,7 +76,7 @@ async function richProject(): Promise<Place> {
   );
   ok(
     await run(
-      ["plan", "create", "Release", "--lanes", "assignee", "--include", "1,2", "--json"],
+      ["plan", "create", "Release", "--lanes", "assignee", "--filter", "id in (1, 2)", "--json"],
       place,
     ),
   );

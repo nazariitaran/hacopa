@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rgbToHex } from "@opentui/core";
+import { ICONS } from "../../../src/core/icons.ts";
 import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
 import type { NewTicket } from "../../../src/core/ticket.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
-import { LAST_INCLUDE_NOTICE, shownCard } from "../../../src/tui/state/plan-view.ts";
+import { shownCard } from "../../../src/tui/state/plan-view.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, type LoadedApp, screenKinds } from "../state/helpers.ts";
 import { cliJson, idArg, mountTickets, runElsewhere, ticketsProject } from "../tickets/helpers.tsx";
-import { columnOf, focusConfirm, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
+import { coloursOf, columnOf, focusConfirm, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -251,7 +252,7 @@ describe("the plan view", () => {
         { title: longTitle, status: "Done" },
         { title: "Downstream", status: "To do", dependsOn: [1] },
       ],
-      { name: "Launch", include: { tickets: [2] } },
+      { name: "Launch", filter: "id = 2" },
     );
     const { arrow } = await openPlan(loaded, { width: 80, height: 24 });
     const frame = await arrow("right");
@@ -446,9 +447,21 @@ describe("the plan view", () => {
   });
 });
 
+/** DIAMOND, every ticket in Alpha, with a plan Launch of `filter`. */
+async function alphaProject(filter: string, milestones = ["Alpha"]) {
+  const loaded = await ticketsProject(
+    DIAMOND.map((ticket) => ({ ...ticket, milestone: "Alpha" })),
+    [],
+    milestones,
+  );
+  await createPlan(loaded.handle, { name: "Launch", filter });
+  await loaded.app.actions.refresh();
+  return loaded;
+}
+
 describe("removing a ticket", () => {
-  test("of one included by id drops it from the include list, after asking", async () => {
-    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [1, 2, 3] } });
+  test("of one named by id writes a filter that excludes it, after asking", async () => {
+    const loaded = await planProject(DIAMOND, { name: "Launch", filter: "id in (1, 2, 3)" });
     const before = storedPlan(loaded);
     const page = await openPlan(loaded);
     await page.arrow("right");
@@ -462,24 +475,56 @@ describe("removing a ticket", () => {
     await page.enter();
     const frame = await page.wait(() => storedPlan(loaded)?.etag !== before?.etag);
     expect(page.screens()).toEqual(["plans", "plan"]);
-    expect(storedPlan(loaded)).toMatchObject({
-      include: { tickets: [1, 2] },
-      exclude: { tickets: [] },
-    });
+    expect(storedPlan(loaded)).toMatchObject({ filter: "id in (1, 2, 3) and id != 3", tickets: 2 });
     expect(loaded.app.getState().notice).toBe('#3 removed from plan "Launch"');
     expect(frame).not.toContain("Lower");
     // The next card in layout order takes the selection.
     expect(selected(loaded)).toBe(2);
-    expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [1, 2] } });
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({
+      filter: "id in (1, 2, 3) and id != 3",
+    });
   });
 
-  test("of one in by its milestone adds it to the exclude list", async () => {
-    const loaded = await ticketsProject(
-      DIAMOND.map((ticket) => ({ ...ticket, milestone: "Alpha" })),
-      [],
-      ["Alpha"],
-    );
-    await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
+  test("of one in by its milestone adds its exclusion to the filter", async () => {
+    const loaded = await alphaProject('milestone = "Alpha"');
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("right");
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(4);
+    await page.press("x");
+    await focusConfirm(page.setup);
+    await page.enter();
+    const filter = 'milestone = "Alpha" and id != 4';
+    const frame = await page.wait(() => storedPlan(loaded)?.filter === filter);
+    expect(frame).not.toContain("Next");
+    // Next was the last card: the one before it takes the selection.
+    expect(selected(loaded)).toBe(3);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ filter });
+  });
+
+  test("of one in a plan with no filter writes one that excludes it", async () => {
+    const loaded = await planProject(DIAMOND);
+    const page = await openPlan(loaded);
+    await page.arrow("right");
+    await page.arrow("right");
+    await page.arrow("right");
+    expect(selected(loaded)).toBe(4);
+    await page.press("x");
+    await focusConfirm(page.setup);
+    await page.enter();
+    const frame = await page.wait(() => storedPlan(loaded)?.filter === "id != 4");
+    expect(frame).not.toContain("Next");
+    expect(storedPlan(loaded)?.tickets).toBe(3);
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ filter: "id != 4" });
+  });
+
+  test("of one in a plan whose filter names a deleted milestone removes it, the milestone still named", async () => {
+    const loaded = await alphaProject('milestone = "Alpha" or milestone = "Beta"', [
+      "Alpha",
+      "Beta",
+    ]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Beta")]);
     await loaded.app.actions.refresh();
     const page = await openPlan(loaded);
     await page.arrow("right");
@@ -489,15 +534,15 @@ describe("removing a ticket", () => {
     await page.press("x");
     await focusConfirm(page.setup);
     await page.enter();
-    const frame = await page.wait(() => storedPlan(loaded)?.exclude.tickets.length === 1);
-    expect(storedPlan(loaded)).toMatchObject({
-      include: { tickets: [], milestones: ["Alpha"] },
-      exclude: { tickets: [4], milestones: [] },
-    });
+    const filter = '(milestone = "Alpha" or milestone = "Beta") and id != 4';
+    const frame = await page.wait(() => storedPlan(loaded)?.filter === filter);
+    expect(loaded.app.getState().notice).toBe('#4 removed from plan "Launch"');
     expect(frame).not.toContain("Next");
-    // Next was the last card: the one before it takes the selection.
-    expect(selected(loaded)).toBe(3);
-    expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [4] } });
+    expect(storedPlan(loaded)).toMatchObject({
+      missing: [{ field: "milestone", value: "Beta" }],
+      tickets: 3,
+    });
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ filter });
   });
 
   test("escape in the question removes nothing", async () => {
@@ -529,28 +574,22 @@ describe("removing a ticket", () => {
     expect(loaded.app.getState().notice).toBe(
       'plan "Launch" changed elsewhere and was read again; nothing was removed',
     );
-    expect(storedPlan(loaded)).toMatchObject({ exclude: { tickets: [] } });
+    expect(storedPlan(loaded)).toMatchObject({ filter: null });
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(nameLine(frame)).toContain(" Renamed ");
     expect(selected(loaded)).toBe(2);
-    expect(await cliPlan(loaded, "Renamed")).toMatchObject({ exclude: { tickets: [] } });
+    expect(await cliPlan(loaded, "Renamed")).toMatchObject({ filter: null });
   });
 
   test("a ticket deleted elsewhere is read away, and the notice says so", async () => {
-    const loaded = await ticketsProject(
-      DIAMOND.map((ticket) => ({ ...ticket, milestone: "Alpha" })),
-      [],
-      ["Alpha"],
-    );
-    await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
-    await loaded.app.actions.refresh();
+    const loaded = await alphaProject('milestone = "Alpha"');
     const page = await openPlan(loaded);
     await page.arrow("right");
     await page.arrow("right");
     await page.arrow("right");
     expect(selected(loaded)).toBe(4);
     await page.press("x");
-    // The plan's lists do not name #4, so the delete leaves its etag as the view drew it.
+    // A ticket's delete leaves the plan's etag as the view drew it.
     await runElsewhere(loaded, ["ticket", "delete", "4"]);
     await focusConfirm(page.setup);
     await page.enter();
@@ -561,28 +600,28 @@ describe("removing a ticket", () => {
     expect(page.screens()).toEqual(["plans", "plan"]);
     expect(frame).not.toContain("Next");
     expect(selected(loaded)).toBe(1);
-    expect(await cliPlan(loaded, "Launch")).toMatchObject({ exclude: { tickets: [] } });
+    expect(await cliPlan(loaded, "Launch")).toMatchObject({ filter: 'milestone = "Alpha"' });
   });
 
-  test("the last ticket a plan includes is not removed, and the full notice fits at 80 columns", async () => {
-    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2] } });
-    const before = storedPlan(loaded);
-    const page = await openPlan(loaded, { width: 80, height: 24 });
+  test("the last ticket a plan names by id is removed, and the plan then holds none", async () => {
+    const loaded = await planProject(DIAMOND, { name: "Launch", filter: "id = 2" });
+    const page = await openPlan(loaded);
     await page.arrow("right");
     await page.arrow("right");
     expect(selected(loaded)).toBe(2);
-    const frame = await page.press("x");
-    expect(page.screens()).toEqual(["plans", "plan"]);
-    expect(loaded.app.getState().notice).toBe(LAST_INCLUDE_NOTICE);
-    expect(frame).toContain(LAST_INCLUDE_NOTICE);
-    expect(loaded.app.getState().noticeKind).toBe("error");
-    expect(storedPlan(loaded)).toEqual(before);
-    expect(await cliPlan(loaded, "Launch")).toMatchObject({ include: { tickets: [2] } });
+    await page.press("x");
+    await focusConfirm(page.setup);
+    await page.enter();
+    const frame = await page.wait(() => storedPlan(loaded)?.tickets === 0);
+    expect(storedPlan(loaded)?.filter).toBe("id = 2 and id != 2");
+    expect(loaded.app.getState().notice).toBe('#2 removed from plan "Launch"');
+    expect(frame).not.toContain("Upper");
+    expect(selected(loaded)).toBeNull();
   });
 
   test("an outside card can be selected and traced, and x on it does nothing", async () => {
     // Upper and Next are the plan; Root, which Upper waits for, is drawn outside it.
-    const loaded = await planProject(DIAMOND, { name: "Launch", include: { tickets: [2, 4] } });
+    const loaded = await planProject(DIAMOND, { name: "Launch", filter: "id in (2, 4)" });
     const page = await openPlan(loaded);
     const frame = await page.arrow("right");
     expect(selected(loaded)).toBe(1);
@@ -609,8 +648,8 @@ describe("refresh", () => {
       "plan",
       "update",
       await idArg(loaded, "plan", "Launch"),
-      "--exclude",
-      "3",
+      "--filter",
+      "id != 3",
     ]);
     await runElsewhere(loaded, ["ticket", "update", "2", "--status", "Done"]);
     const frame = await page.refresh();
@@ -640,13 +679,13 @@ describe("refresh", () => {
     expect(bottom).toContain("#42 ");
     expect(bottom).not.toContain("#13 ");
     // 12 loose tickets stay: 13 rows of cards, more than the view shows.
-    const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(",");
+    const loose = Array.from({ length: 18 }, (_, i) => i + 13).join(", ");
     await runElsewhere(loaded, [
       "plan",
       "update",
       await idArg(loaded, "plan", "Launch"),
-      "--exclude",
-      loose,
+      "--filter",
+      `id not in (${loose})`,
     ]);
     const frame = await page.refresh();
     expect(frame).toContain("#42 ");
@@ -670,11 +709,65 @@ describe("refresh", () => {
       "plan",
       "update",
       await idArg(loaded, "plan", "Launch"),
-      "--exclude",
-      "4",
+      "--filter",
+      "id != 4",
     ]);
     const frame = await page.refresh();
     expect(selected(loaded)).toBe(1);
     expect(about(frame)).toBe("#1 Root · depends on 0 · blocks 2");
+  });
+});
+
+describe("a filter that names what the project lacks", () => {
+  const notice = 'the filter names what does not exist: milestone "Beta", ticket 4';
+
+  test("puts a warning between the plan's name and the legend, naming each missing reference", async () => {
+    const loaded = await alphaProject('milestone in ("Alpha", "Beta") or id = 4', [
+      "Alpha",
+      "Beta",
+    ]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Beta")]);
+    await runElsewhere(loaded, ["ticket", "delete", "4"]);
+    await loaded.app.actions.refresh();
+    const { frame, setup } = await openPlan(loaded, { width: 140, height: 24 });
+    const line = nameLine(frame);
+    const warning = `${ICONS.unicode.warning} ${notice}`;
+    expect(line).toContain(warning);
+    expect(columnOf(line, "Launch")).toBeLessThan(columnOf(line, warning));
+    expect(columnOf(line, warning)).toBeLessThan(columnOf(line, "● done"));
+    for (const cell of coloursOf(setup, warning, "● done · ")) {
+      if (cell.char !== " ") expect(cell.fg).toBe(DARK.colours.warning);
+    }
+  });
+
+  test("shows the warning once a milestone it names is deleted in the app", async () => {
+    const loaded = await alphaProject('milestone = "Beta" or id = 1', ["Alpha", "Beta"]);
+    const page = await openPlan(loaded, { width: 140, height: 24 });
+    expect(nameLine(page.frame)).not.toContain("does not exist");
+    const beta = loaded.app.getState().project?.milestones.find((each) => each.name === "Beta");
+    const frame = await step(page.setup, () => loaded.app.actions.deleteMilestone(beta?.id ?? -1));
+    expect(nameLine(frame)).toContain('the filter names what does not exist: milestone "Beta"');
+  });
+
+  test("a warning too long for the line is cut, the name and the legend kept whole", async () => {
+    const loaded = await alphaProject('milestone in ("Alpha", "Beta") or id = 4', [
+      "Alpha",
+      "Beta",
+    ]);
+    await runElsewhere(loaded, ["milestone", "delete", await idArg(loaded, "milestone", "Beta")]);
+    await loaded.app.actions.refresh();
+    const { frame } = await openPlan(loaded, { width: 80, height: 24 });
+    const line = nameLine(frame);
+    expect(line).toContain(" Launch ");
+    expect(line).toContain(`${ICONS.unicode.warning} the filter`);
+    expect(line).toContain("…");
+    expect(line).toContain("● done · ◐ in progress · ▷ ready · ⊘ blocked");
+  });
+
+  test("shows no warning when the project has all it names", async () => {
+    const loaded = await alphaProject('milestone = "Alpha" or id = 4');
+    const { frame } = await openPlan(loaded);
+    expect(nameLine(frame)).not.toContain("does not exist");
+    expect(nameLine(frame)).not.toContain(ICONS.unicode.warning);
   });
 });

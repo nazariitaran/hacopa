@@ -45,7 +45,6 @@ import {
 } from "../../core/ticket.ts";
 import { deleteUnusedTags, writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
-import { editPlansListing } from "./plan-links.ts";
 import { readStatuses } from "./status-rows.ts";
 import { readTags } from "./tags.ts";
 
@@ -504,8 +503,7 @@ export function updateTicket(
 
 /**
  * Deletes the ticket. Each ticket whose `dependsOn` named it loses that dependency, which is an edit,
- * so it gets a new etag and update time. Each plan whose lists named it gets a new etag and loses it
- * from them first, since that key has no cascade.
+ * so it gets a new etag and update time. A plan filter that names it keeps naming it.
  */
 export function deleteTicket(
   db: Database,
@@ -522,12 +520,11 @@ export function deleteTicket(
          WHERE d.depends_on_id = ? AND d.ticket_id <> ? ORDER BY t.id`,
       )
       .all(id, id);
-    const changedPlanIds = editPlansListing(db, "ticket", id, true, random);
     db.run("DELETE FROM ticket WHERE id = ?", [id]);
     const edit = db.query("UPDATE ticket SET etag = ?, updated = max(?, updated + 1) WHERE id = ?");
     for (const ticket of dependents) edit.run(newEtag(ticket.etag, random), now, ticket.id);
     deleteUnusedTags(db);
-    return { deleted, changedTicketIds: dependents.map((t) => t.id), changedPlanIds };
+    return { deleted, changedTicketIds: dependents.map((t) => t.id) };
   });
 }
 

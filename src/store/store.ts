@@ -113,8 +113,8 @@ export interface Store {
   ): Promise<TicketRecord>;
   /**
    * Deletes the ticket, and every tag that no ticket uses any more. Each ticket whose `dependsOn`
-   * named it gets a new etag and is updated at `now`, as an update sets the time. Each plan whose
-   * lists named it loses it from them and gets a new etag.
+   * named it gets a new etag and is updated at `now`, as an update sets the time. A plan filter that
+   * names it is left as it is.
    */
   deleteTicket(id: number, now: number): Promise<TicketDeletion>;
 
@@ -130,7 +130,8 @@ export interface Store {
   /**
    * Renames the tag `name` addresses, ignoring case, looked up in the write's transaction. A name
    * another tag has, ignoring case, is refused with `name-taken`. Every ticket that has the tag gets
-   * a new etag and is updated at `now`. A new name equal to the current one changes nothing.
+   * a new etag and is updated at `now`, and every plan whose filter names it has its filter
+   * rewritten to the new name and a new etag. A new name equal to the current one changes nothing.
    */
   renameTag(name: string, newName: string, now: number): Promise<TagRename>;
   /**
@@ -160,7 +161,8 @@ export interface Store {
    * when given, so a milestone with another etag fails with `conflict`, else the one read in the
    * transaction. A change that leaves the fields as stored writes nothing, but still checks
    * `ifEtag`. A new name is an edit of every ticket in the milestone: each gets a new etag and is
-   * updated at `now`; and every plan whose lists name it gets a new etag. An empty or null date or
+   * updated at `now`; and every plan whose filter names it has its filter rewritten to the new name
+   * and gets a new etag. An empty or null date or
    * description clears it; a date or description change touches no ticket and no plan.
    */
   updateMilestone(
@@ -179,18 +181,17 @@ export interface Store {
     anchor: number | string,
   ): Promise<MilestoneRecord[]>;
   /**
-   * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, takes
-   * it out of the lists of every plan that names it, each getting a new etag, and deletes it, in one
-   * transaction.
+   * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, and
+   * deletes it, in one transaction. A plan filter that names it is left as it is.
    */
   deleteMilestone(id: number, now: number): Promise<MilestoneDeletion>;
 
   // Plans. A plan is addressed by id and looked up in the write's own transaction, as are the
-  // tickets and milestones its lists name. An addressed plan that does not exist is `not-found`; a
-  // taken name is `name-taken`; a list naming no ticket is `validation` with the rule
-  // `unknown-ticket`, one naming no milestone `unknown-milestone`, and a ticket or milestone both
-  // included and excluded once the write is applied `plan-overlap`. Each record carries the counts
-  // of the tickets the plan holds.
+  // ticket ids, titles and milestones a filter it is given names (`checkFilterReferences`). An
+  // addressed plan that does not exist is `not-found`; a taken name is `name-taken`; a filter that
+  // does not parse, or names what the project lacks, is `validation` with the rule `plan-filter`.
+  // Each record carries the counts of the tickets the plan holds and what its filter names that the
+  // project lacks.
 
   /** Every plan, sorted by name ignoring case. */
   listPlans(): Promise<PlanRecord[]>;
@@ -198,12 +199,12 @@ export interface Store {
   getPlan(id: number): Promise<PlanContents>;
   createPlan(plan: NewPlan): Promise<PlanRecord>;
   /**
-   * Sets what `change` gives in one transaction: a list given replaces that list, and the others
-   * stay. A change of the name, the description, the lanes or a list gives the plan a new etag, in
+   * Sets what `change` gives in one transaction, and the rest stays. A change of the name, the
+   * description, the lanes or the filter gives the plan a new etag, in
    * one statement that checks the etag the change was based on: `ifEtag` when given, so a plan with
    * another etag fails with `conflict` before any other rule, else the one read in the transaction.
    * A change that leaves the plan as stored writes nothing, but still checks `ifEtag`. An empty or
-   * null description is none.
+   * null description is none, and a blank or null filter.
    */
   updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
   deletePlan(id: number): Promise<PlanDeletion>;

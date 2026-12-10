@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { act } from "react";
+import { quoteFilterText } from "../../../src/core/plan/filter.ts";
 import { listMilestones } from "../../../src/service/milestones.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
@@ -28,16 +29,15 @@ test("with 50 plans over 4,000 tickets, the Plans page draws and moves its curso
   const loaded = await loadedApp(
     TICKETS,
     async (handle) => {
-      const milestones = (await listMilestones(handle)).map((milestone) => milestone.name);
+      const milestones = (await listMilestones(handle)).map((milestone) =>
+        quoteFilterText(milestone.name),
+      );
       for (let n = 0; n < PLANS; n++) {
+        const named = milestones.slice(n % MILESTONES, (n % MILESTONES) + 2).join(", ");
         await createPlan(handle, {
           name: `Plan ${n + 1}`,
           lanes: n % 2 === 0 ? "none" : "assignee",
-          include: {
-            milestones: milestones.slice(n % MILESTONES, (n % MILESTONES) + 2),
-            tickets: [n + 1, n + 101],
-          },
-          exclude: { tickets: [n + 201] },
+          filter: `(milestone in (${named}) or id in (${n + 1}, ${n + 101})) and id != ${n + 201}`,
         });
       }
     },

@@ -44,6 +44,7 @@ describe("the JSON contract", () => {
       previousName: "cli",
       tag: { name: "tools", tickets: 2 },
       changedTicketIds: [1, 3],
+      changedPlanIds: [],
     });
     expect(await tagsById(place)).toEqual({ 1: ["tools"], 2: ["tui"], 3: ["docs", "tools"] });
     const after = await tickets(place);
@@ -73,13 +74,13 @@ describe("human-readable output", () => {
       "cli   2 tickets\ndocs  1 ticket\ntui   1 ticket\n",
     );
     expect((await run(["tag", "rename", "CLI", "tools"], place)).stdout).toBe(
-      "renamed tag cli to tools\n2 tickets changed: 1, 3\n",
+      "renamed tag cli to tools\n2 tickets changed: 1, 3\nno plan changed\n",
     );
     expect((await run(["tag", "rename", "TOOLS", "tools"], place)).stdout).toBe(
       "tag tools already has that name: no change\n",
     );
     expect((await run(["tag", "rename", "tools", "Tools"], place)).stdout).toBe(
-      "renamed tag tools to Tools\n2 tickets changed: 1, 3\n",
+      "renamed tag tools to Tools\n2 tickets changed: 1, 3\nno plan changed\n",
     );
     expect((await run(["tag", "delete", "TUI"], place)).stdout).toBe(
       "deleted tag tui\n1 ticket changed: 2\n",
@@ -130,5 +131,25 @@ describe("tag names", () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).not.toContain("ZZMARKER");
     }
+  });
+});
+
+describe("the plans a tag rename rewrites", () => {
+  test("are listed, and their filters name the tag by its new name", async () => {
+    const place = await tagged();
+    ok(
+      await run(
+        ["plan", "create", "Tagged", "--filter", 'tag in ("CLI", "docs")', "--json"],
+        place,
+      ),
+    );
+    ok(await run(["plan", "create", "Other", "--filter", 'tag = "tui"', "--json"], place));
+    expect((await run(["tag", "rename", "cli", "tools"], place)).stdout).toBe(
+      "renamed tag cli to tools\n2 tickets changed: 1, 3\n1 plan changed: 1\n",
+    );
+    expect(ok(await run(["plan", "list", "--json"], place))).toMatchObject([
+      { name: "Other", filter: 'tag = "tui"' },
+      { name: "Tagged", filter: 'tag in ("tools", "docs")', tickets: 2 },
+    ]);
   });
 });

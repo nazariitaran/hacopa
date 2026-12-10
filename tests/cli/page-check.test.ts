@@ -25,7 +25,7 @@ async function projectWithFixture(): Promise<Place> {
   const place = await newProject();
   ok(await run(["ticket", "create", "--title", "Release", "--json"], place));
   ok(await run(["milestone", "create", "Beta", "--json"], place));
-  ok(await run(["plan", "create", "Launch", "--include", "1", "--json"], place));
+  ok(await run(["plan", "create", "Launch", "--filter", "id = 1", "--json"], place));
   ok(await run(["page", "create", "Setup", "--body", "-", "--json"], place, "# Setup\n\nReady.\n"));
   return place;
 }

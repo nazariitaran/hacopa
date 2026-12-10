@@ -1,5 +1,6 @@
 import type { TagRecord } from "../core/tag.ts";
 import { deleteTag, listTags, renameTag } from "../service/tags.ts";
+import { changedPlansText } from "./output.ts";
 import type { Call, CommandOutput } from "./registry.ts";
 
 function tickets(count: number): string {
@@ -29,7 +30,7 @@ export async function tagRename(call: Call): Promise<CommandOutput> {
   const text =
     rename.previousName === rename.tag.name
       ? `tag ${rename.tag.name} already has that name: no change`
-      : `renamed tag ${rename.previousName} to ${rename.tag.name}\n${changed(rename.changedTicketIds)}`;
+      : `renamed tag ${rename.previousName} to ${rename.tag.name}\n${changed(rename.changedTicketIds)}\n${changedPlansText(rename.changedPlanIds)}`;
   return { value: rename, text };
 }
 

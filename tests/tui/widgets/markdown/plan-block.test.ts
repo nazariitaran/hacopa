@@ -34,8 +34,8 @@ function plan(id: number, name: string, tickets: readonly number[]): PlanRecord 
     name,
     description: null,
     lanes: "none",
-    include: { tickets, milestones: [] },
-    exclude: { tickets: [], milestones: [] },
+    filter: `id in (${tickets.join(", ")})`,
+    missing: [],
     tickets: tickets.length,
     complete: 0,
     etag: "AAAAAA",
@@ -49,7 +49,7 @@ const CHAIN = plan(
   Array.from({ length: 14 }, (_, i) => 6 + i),
 );
 // Its one ticket is excluded, so it holds none.
-const EMPTY: PlanRecord = { ...plan(2, "Empty", [5]), exclude: { tickets: [5], milestones: [] } };
+const EMPTY: PlanRecord = { ...plan(2, "Empty", [5]), filter: "id = 5 and id != 5", tickets: 0 };
 
 function dataFor(opened: string[] = [], plans = [LAUNCH, EMPTY, CHAIN]): Partial<ReaderData> {
   const project = projectState({ tickets: TICKETS, plans });

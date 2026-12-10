@@ -492,7 +492,7 @@ export function milestoneContract(factory: StoreFactory): void {
           const before = await planned(store);
           const listing = await store.createPlan({
             name: "P",
-            include: { milestones: ["Alpha"] },
+            filter: 'milestone = "Alpha"',
           });
           const alpha = await idOf(store, "Alpha");
           const seen = [(await store.getMilestone(alpha)).etag];
@@ -798,7 +798,6 @@ export function milestoneContract(factory: StoreFactory): void {
               etag: "",
             },
             changedTicketIds: [1, 3],
-            changedPlanIds: [],
           });
           expect(await milestonesById(store)).toEqual({ 1: null, 2: "Beta", 3: null, 4: null });
           expect(await positions(store)).toEqual([

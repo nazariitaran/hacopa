@@ -36,7 +36,7 @@ function planProject(
   return loadedApp(0, async (handle) => {
     const ids: number[] = [];
     for (const ticket of tickets) ids.push((await createTicket(handle, ticket)).id);
-    await createPlan(handle, { name: "Launch", include: { tickets: ids } });
+    await createPlan(handle, { name: "Launch", filter: `id in (${ids.join(", ")})` });
     for (const ticket of descriptions) await createTicket(handle, ticket);
     for (const page of pages)
       await createPage(handle, { name: page.name, folder: "", body: page.body });

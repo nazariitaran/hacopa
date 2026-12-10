@@ -1,6 +1,7 @@
 import type { MouseEvent } from "@opentui/core";
 import { useMemo, useRef } from "react";
 import { READINESS_ICONS } from "../../core/icons.ts";
+import { missingText } from "../../core/plan/filter.ts";
 import type { Direction } from "../../core/plan/geometry.ts";
 import { cardLabel } from "../../core/plan/geometry.ts";
 import { planPicture } from "../../core/plan/picture.ts";
@@ -40,6 +41,9 @@ const LEGEND_LABELS: { readonly [K in Readiness]: string } = {
   ready: "ready",
   blocked: "blocked",
 };
+
+/** The least width the plan's name keeps beside the warning of a missing reference. */
+const NAME_MIN = 20;
 
 const SCROLL_DIRECTIONS = new Set<string>(["up", "down", "left", "right"]);
 
@@ -144,6 +148,8 @@ export function PlanScreen() {
             : [`depends on ${trace.needs.length}`, `blocks ${trace.unblocks.length}`]),
         ].join(" · ");
   const suffix = tail === "" ? "" : ` · ${tail}`;
+  const missingNotice = missingText(shown.plan?.missing ?? []);
+  const missing = missingNotice === "" ? "" : `  ${icons.warning} ${missingNotice}`;
 
   return (
     <box flexDirection="column" flexGrow={1} flexBasis={0}>
@@ -155,9 +161,14 @@ export function PlanScreen() {
         paddingRight={1}
         overflow="hidden"
       >
-        <Line bold grow fg={colours.accent}>
+        <Line bold grow minWidth={Math.min(lineWidth(shown.name), NAME_MIN)} fg={colours.accent}>
           {shown.name}
         </Line>
+        {missing === "" ? null : (
+          <Line width={lineWidth(missing)} shrink fg={colours.warning}>
+            {missing}
+          </Line>
+        )}
         <Legend />
       </box>
       <box

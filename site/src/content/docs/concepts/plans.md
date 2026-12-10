@@ -11,21 +11,25 @@ A plan is a saved set of tickets drawn as their dependency graph, left to right:
 
 ## What a plan holds
 
-A plan includes and excludes tickets by id and by milestone. The first rule that applies to a ticket decides:
+A plan's filter picks its tickets. It compares a ticket's `milestone`, `title`, `id`, `tag` and `assignee` with `=`, `!=`, `in (…)` and `not in (…)`, and joins comparisons with `and` and `or`; `and` binds tighter than `or`, and parentheses group. Names and titles go in double quotes and match ignoring case.
 
-1. its id is excluded: out;
-2. its id is included: in;
-3. its milestone is excluded: out;
-4. its milestone is included: in;
-5. otherwise it is in only when the plan includes nothing.
+```text
+milestone in ("Launch", "Beta") and tag != "docs"
+(assignee = "ada" or tag = "urgent") and id not in (12, 40)
+milestone = none or tag = none
+```
 
-So a plan with no include holds every ticket, and an id adds a ticket from elsewhere or keeps one out.
+`none` is the empty value: `milestone = none` holds the tickets in no milestone, `assignee = none` the unassigned ones and `tag = none` those with no tags. `!=` is plain negation, so `milestone != "Beta"` holds the tickets in no milestone as well. A ticket has several tags: `tag = "ui"` holds the tickets that have it, `tag != "ui"` those that lack it.
+
+A plan with no filter holds every ticket.
 
 ```sh
-hacopa plan create Rollout --include-milestone Launch --include 3 --exclude 7
+hacopa plan create Rollout --filter 'milestone = "Launch" and id != 7 or id = 3'
 hacopa plan update 1 --lanes assignee
 hacopa plan show Rollout
 ```
+
+On save, a filter that names a ticket id, a title or a milestone the project lacks is refused, with the line and column. A tag or an assignee need not exist yet. Renaming a milestone or a tag rewrites the filters that name it. Deleting a ticket or a milestone leaves the filters as they are: the plan then warns that its filter names something that does not exist.
 
 ## Readiness
 

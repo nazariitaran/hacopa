@@ -456,8 +456,8 @@ describe("dynamic blocks (::)", () => {
       name: "Launch",
       description: null,
       lanes: "assignee",
-      include: { tickets: [2, 3, 4], milestones: [] },
-      exclude: { tickets: [], milestones: [] },
+      filter: "id in (2, 3, 4)",
+      missing: [],
       tickets: 3,
       complete: 0,
       etag: "p11111",
@@ -482,14 +482,14 @@ describe("dynamic blocks (::)", () => {
     const flatPlan: PlanRecord = {
       ...plan,
       lanes: "none",
-      include: { tickets: [1, 2], milestones: [] },
+      filter: "id in (1, 2)",
     };
     const flatMd = exportMarkdown("::plan name=launch", { tickets: TICKETS, plans: [flatPlan] });
     expect(flatMd).not.toContain("subgraph");
     expect(flatMd).toContain("t1 --> t2");
 
     // Empty plan.
-    const emptyPlan: PlanRecord = { ...plan, include: { tickets: [999], milestones: [] } };
+    const emptyPlan: PlanRecord = { ...plan, filter: "id = 999" };
     expect(exportMarkdown("::plan name=launch", { tickets: TICKETS, plans: [emptyPlan] })).toBe(
       "**Launch**\n\n*The plan holds no tickets.*",
     );

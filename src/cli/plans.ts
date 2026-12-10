@@ -1,7 +1,8 @@
+import { missingText, referencesText } from "../core/plan/filter.ts";
 import { cardLabel } from "../core/plan/geometry.ts";
 import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph } from "../core/plan/layout.ts";
-import type { PlanChange, PlanFilter, PlanRecord } from "../core/plan/record.ts";
+import type { PlanChange, PlanRecord } from "../core/plan/record.ts";
 import { planText } from "../core/plan/text.ts";
 import { type PlanTrace, traceOf } from "../core/plan/trace.ts";
 import {
@@ -29,70 +30,19 @@ function lanesFlag(line: CallLine, command: string): LaneChoice | undefined {
   });
 }
 
-function badIds(flag: string, command: string): never {
-  throw usageError(`--${flag} takes ticket ids separated by commas, as in 2,3`, path(command), {
-    flag: `--${flag}`,
-  });
-}
-
-/** `--include` and `--exclude`: ticket ids separated by commas, as `--depends-on` takes them. */
-function idsFlag(line: CallLine, flag: string, command: string): number[] | undefined {
-  const value = line.string(flag);
-  if (value === undefined) return undefined;
-  if (value === "") return [];
-  return value.split(",").map((item) => parsedId(item) ?? badIds(flag, command));
-}
-
-/** A repeatable flag of one milestone name each; `""` alone clears the list. */
-function milestonesFlag(line: CallLine, flag: string, command: string): string[] | undefined {
-  const names = line.strings(flag);
-  if (names.length === 0) return undefined;
-  if (!names.includes("")) return [...names];
-  if (names.length === 1) return [];
-  throw usageError(
-    `--${flag} "" clears the list, so it cannot stand beside a milestone name`,
-    path(command),
-    { flag: `--${flag}` },
-  );
-}
-
-function side(
-  line: CallLine,
-  ids: string,
-  milestones: string,
-  command: string,
-): Partial<PlanFilter> | undefined {
-  const tickets = idsFlag(line, ids, command);
-  const names = milestonesFlag(line, milestones, command);
-  if (tickets === undefined && names === undefined) return undefined;
-  return {
-    ...(tickets === undefined ? {} : { tickets }),
-    ...(names === undefined ? {} : { milestones: names }),
-  };
-}
-
 /** What the flags set; a flag left out leaves its part as it is. */
 function planChange(line: CallLine, command: string): PlanChange {
   const lanes = lanesFlag(line, command);
   const description = line.string("description");
-  const include = side(line, "include", "include-milestone", command);
-  const exclude = side(line, "exclude", "exclude-milestone", command);
+  const filter = line.string("filter");
   return {
     ...(description === undefined ? {} : { description }),
     ...(lanes === undefined ? {} : { lanes }),
-    ...(include === undefined ? {} : { include }),
-    ...(exclude === undefined ? {} : { exclude }),
+    ...(filter === undefined ? {} : { filter }),
   };
 }
 
-const CHANGE_FLAGS = [
-  "--description",
-  "--lanes",
-  "--include",
-  "--exclude",
-  "--include-milestone",
-  "--exclude-milestone",
-];
+const CHANGE_FLAGS = ["--description", "--lanes", "--filter"];
 
 export function checkPlanCreate(line: CallLine): void {
   planChange(line, "plan create");
@@ -127,10 +77,9 @@ export function checkPlanTrace(line: CallLine): void {
   ticketArg(line);
 }
 
-function filterText(filter: PlanFilter): string {
-  const tickets = filter.tickets.length === 0 ? "-" : filter.tickets.map(cardLabel).join(", ");
-  const milestones = filter.milestones.length === 0 ? "-" : filter.milestones.join(", ");
-  return `tickets ${tickets}; milestones ${milestones}`;
+/** The filter's lines, each after the first indented under the first. */
+function filterLines(filter: string | null): string {
+  return filter === null ? "none: every ticket" : filter.trim().split("\n").join("\n          ");
 }
 
 function progress(plan: PlanRecord): string {
@@ -161,10 +110,10 @@ export function planRecordText(plan: PlanRecord): string {
     `plan      ${plan.name}`,
     `id        ${plan.id}`,
     `lanes     ${plan.lanes}`,
-    `include   ${filterText(plan.include)}`,
-    `exclude   ${filterText(plan.exclude)}`,
+    `filter    ${filterLines(plan.filter)}`,
     `tickets   ${plan.tickets}, ${plan.complete} complete`,
     `etag      ${plan.etag}`,
+    ...(plan.missing.length === 0 ? [] : [`missing   ${referencesText(plan.missing)}`]),
   ].join("\n");
   return plan.description === null ? fields : `${fields}\n\n${plan.description}`;
 }
@@ -198,7 +147,8 @@ export async function planList(call: Call): Promise<CommandOutput> {
 
 export async function planShow(call: Call): Promise<CommandOutput> {
   const { plan, graph } = await shownGraph(call);
-  const grid = planText(graph);
+  const missing = missingText(plan.missing);
+  const grid = missing === "" ? planText(graph) : `${missing}\n\n${planText(graph)}`;
   const text = plan.description === null ? grid : `${grid.trimEnd()}\n\n${plan.description}`;
   return { value: { ...plan, layout: graph.layout }, text };
 }

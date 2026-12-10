@@ -56,7 +56,7 @@ async function planned(): Promise<Place> {
   const place = await tracked();
   ok(
     await run(
-      ["plan", "create", "Launch", "--include-milestone", "alpha", "--include", "5", "--json"],
+      ["plan", "create", "Launch", "--filter", 'milestone = "alpha" or id = 5', "--json"],
       place,
     ),
   );
@@ -67,25 +67,21 @@ async function planned(): Promise<Place> {
 describe("the JSON contract", () => {
   test("list sorts the plans by name ignoring case, each with its counts", async () => {
     const place = await planned();
-    ok(await run(["plan", "create", "backlog", "--include", "6", "--json"], place));
+    ok(await run(["plan", "create", "backlog", "--filter", "id = 6", "--json"], place));
     expect(await plans(place)).toMatchObject([
-      { id: 3, name: "backlog", include: { tickets: [6] }, tickets: 1, complete: 0 },
-      { id: 2, name: "Everything", tickets: 6, complete: 1 },
-      { id: 1, name: "Launch", include: { milestones: ["Alpha"], tickets: [5] }, tickets: 4 },
+      { id: 3, name: "backlog", filter: "id = 6", tickets: 1, complete: 0 },
+      { id: 2, name: "Everything", filter: null, tickets: 6, complete: 1 },
+      { id: 1, name: "Launch", filter: 'milestone = "alpha" or id = 5', tickets: 4 },
     ]);
     expect(await plans(await newProject())).toEqual([]);
   });
 
-  test("create sets the lanes and the four lists; a list left out is empty", async () => {
+  test("create sets the lanes and the filter; with none, or a blank one, it holds every ticket", async () => {
     const place = await tracked();
+    const filter = 'milestone in ("BETA", "Alpha")\n  and id != 2\n  or id = 3';
     const created = ok(
       await run(
-        [
-          ...["plan", "create", "Launch", "--lanes", "assignee"],
-          ...["--include", "5,3", "--exclude", "2"],
-          ...["--include-milestone", "BETA", "--include-milestone", "Alpha"],
-          "--json",
-        ],
+        ["plan", "create", "Launch", "--lanes", "assignee", "--filter", filter, "--json"],
         place,
       ),
     );
@@ -94,27 +90,16 @@ describe("the JSON contract", () => {
       name: "Launch",
       description: null,
       lanes: "assignee",
-      include: { tickets: [3, 5], milestones: ["Alpha", "Beta"] },
-      exclude: { tickets: [2], milestones: [] },
+      filter,
+      missing: [],
       tickets: 5,
       complete: 1,
       etag: "<etag>",
     });
     const bare = ok(await run(["plan", "create", "All", "--json"], place));
-    expect(bare).toMatchObject({
-      lanes: "none",
-      include: { tickets: [], milestones: [] },
-      exclude: { tickets: [], milestones: [] },
-      tickets: 6,
-      complete: 1,
-    });
-    const cleared = ok(
-      await run(
-        ["plan", "create", "None", "--include", "", "--include-milestone", "", "--json"],
-        place,
-      ),
-    );
-    expect(cleared).toMatchObject({ include: { tickets: [], milestones: [] }, tickets: 6 });
+    expect(bare).toMatchObject({ lanes: "none", filter: null, tickets: 6, complete: 1 });
+    const cleared = ok(await run(["plan", "create", "None", "--filter", " ", "--json"], place));
+    expect(cleared).toMatchObject({ filter: null, tickets: 6 });
   });
 
   test("show with lanes off: one lane, and the outside card in it", async () => {
@@ -162,7 +147,14 @@ describe("the JSON contract", () => {
     const place = await planned();
     ok(
       await run(
-        ["plan", "create", "Empty", "--include-milestone", "Beta", "--exclude", "5,6", "--json"],
+        [
+          "plan",
+          "create",
+          "Empty",
+          "--filter",
+          'milestone = "Beta" and id not in (5, 6)',
+          "--json",
+        ],
         place,
       ),
     );
@@ -173,33 +165,28 @@ describe("the JSON contract", () => {
     });
   });
 
-  test("update replaces the lists it names and keeps the others, with a new etag", async () => {
+  test("update replaces the filter and keeps the rest, with a new etag", async () => {
     const place = await planned();
     const loaded = await shown(place, "Launch");
     const updated = ok(
       await run(
         [
-          ...["plan", "update", "1", "--exclude", "2", "--include", ""],
-          ...["--exclude-milestone", "Beta", "--if-match", loaded.etag, "--json"],
+          ...["plan", "update", "1", "--filter", 'milestone = "Alpha" and id != 2'],
+          ...["--if-match", loaded.etag, "--json"],
         ],
         place,
       ),
     ) as Plan;
     expect(updated).toMatchObject({
-      include: { tickets: [], milestones: ["Alpha"] },
-      exclude: { tickets: [2], milestones: ["Beta"] },
+      filter: 'milestone = "Alpha" and id != 2',
+      lanes: "none",
       tickets: 2,
     });
     expect(updated.etag).not.toBe(loaded.etag);
-    const cleared = ok(
-      await run(["plan", "update", "1", "--exclude-milestone", "", "--json"], place),
-    );
-    expect(cleared).toMatchObject({
-      include: { tickets: [], milestones: ["Alpha"] },
-      exclude: { tickets: [2], milestones: [] },
-    });
     const same = ok(await run(["plan", "update", "1", "--lanes", "none", "--json"], place));
-    expect(same).toEqual(cleared);
+    expect(same).toEqual(updated);
+    const cleared = ok(await run(["plan", "update", "1", "--filter", "", "--json"], place));
+    expect(cleared).toMatchObject({ filter: null, tickets: 6 });
   });
 
   test('create and update take --description, from stdin with -; update with "" clears it', async () => {
@@ -238,7 +225,7 @@ describe("the JSON contract", () => {
     ) as { plan: Plan };
     expect(rename).toMatchObject({
       previousName: "Launch",
-      plan: { id: 1, name: "Ship", include: { milestones: ["Alpha"], tickets: [5] } },
+      plan: { id: 1, name: "Ship", filter: 'milestone = "alpha" or id = 5' },
     });
     expect(rename.plan.etag).not.toBe(loaded.etag);
     const same = ok(await run(["plan", "rename", "1", "Ship", "--json"], place));
@@ -294,7 +281,7 @@ describe("the JSON contract", () => {
     expect(await plans(place)).toEqual(before);
   });
 
-  test("a refused list says which tickets and milestones", async () => {
+  test("a refused filter says where, and which ticket or milestone", async () => {
     const place = await planned();
     const details = async (argv: string[]) =>
       (
@@ -302,27 +289,36 @@ describe("the JSON contract", () => {
           error: { details: unknown };
         }
       ).error.details;
+    expect(await details(["plan", "update", "1", "--filter", "id = 1 or"])).toEqual({
+      rule: "plan-filter",
+      line: 1,
+      column: 10,
+    });
+    expect(await details(["plan", "create", "New", "--filter", "id in (2, 99)"])).toEqual({
+      rule: "plan-filter",
+      line: 1,
+      column: 11,
+      field: "id",
+      value: 99,
+    });
     expect(
-      await details([
-        ...["plan", "update", "1", "--exclude", "5,1"],
-        ...["--exclude-milestone", "alpha", "--include", "1,5"],
-      ]),
-    ).toEqual({ rule: "plan-overlap", tickets: [1, 5], milestones: ["Alpha"] });
-    expect(await details(["plan", "update", "1", "--exclude", "5"])).toEqual({
-      rule: "plan-overlap",
-      tickets: [5],
-      milestones: [],
-    });
-    expect(await details(["plan", "create", "New", "--include", "2,99"])).toEqual({
-      rule: "unknown-ticket",
-      id: 99,
-    });
-    expect(await details(["plan", "create", "New", "--exclude-milestone", "Nope"])).toEqual({
-      rule: "unknown-milestone",
-      name: "Nope",
-      milestones: ["Alpha", "Beta"],
-    });
+      await details(["plan", "create", "New", "--filter", 'tag = "x" or\nmilestone = "Nope"']),
+    ).toEqual({ rule: "plan-filter", line: 2, column: 13, field: "milestone", value: "Nope" });
     expect(await details(["plan", "trace", "Launch", "6"])).toEqual({ rule: "not-in-plan", id: 6 });
+  });
+
+  test("a plan whose filter names a deleted ticket or milestone lists them as missing", async () => {
+    const place = await planned();
+    ok(await run(["ticket", "delete", "5", "--json"], place));
+    ok(await run(["milestone", "delete", "1", "--json"], place));
+    expect(await shown(place, "Launch")).toMatchObject({
+      filter: 'milestone = "alpha" or id = 5',
+      missing: [
+        { field: "milestone", value: "alpha" },
+        { field: "id", value: 5 },
+      ],
+      tickets: 0,
+    });
   });
 });
 
@@ -331,44 +327,47 @@ describe("human-readable output", () => {
     const place = await tracked();
     expect((await run(["plan", "list"], place)).stdout).toBe("no plans\n");
     expect(
-      (
-        await run(
-          ["plan", "create", "Launch", "--include-milestone", "Alpha", "--include", "5"],
-          place,
-        )
-      ).stdout,
+      (await run(["plan", "create", "Launch", "--filter", 'milestone = "Alpha" or id = 5'], place))
+        .stdout,
     ).toMatchInlineSnapshot(`
       "created plan 1: Launch, holding 4 tickets
       "
     `);
     expect(
-      (await run(["plan", "create", "one", "--include", "6"], place)).stdout,
+      (await run(["plan", "create", "one", "--filter", "id = 6"], place)).stdout,
     ).toMatchInlineSnapshot(`
       "created plan 2: one, holding 1 ticket
       "
     `);
     expect(
       stableText(
-        (await run(["plan", "update", "1", "--lanes", "assignee", "--exclude", "2"], place)).stdout,
+        (
+          await run(
+            [
+              ...["plan", "update", "1", "--lanes", "assignee"],
+              ...["--filter", '(milestone = "Alpha" or id = 5)\n  and id != 2'],
+            ],
+            place,
+          )
+        ).stdout,
       ),
     ).toMatchInlineSnapshot(`
       "plan      Launch
       id        1
       lanes     assignee
-      include   tickets #5; milestones Alpha
-      exclude   tickets #2; milestones -
+      filter    (milestone = "Alpha" or id = 5)
+                  and id != 2
       tickets   3, 1 complete
       etag      <etag>
       "
     `);
     expect(
-      stableText((await run(["plan", "update", "2", "--include", ""], place)).stdout),
+      stableText((await run(["plan", "update", "2", "--filter", ""], place)).stdout),
     ).toMatchInlineSnapshot(`
       "plan      one
       id        2
       lanes     none
-      include   tickets -; milestones -
-      exclude   tickets -; milestones -
+      filter    none: every ticket
       tickets   6, 1 complete
       etag      <etag>
       "
@@ -381,8 +380,7 @@ describe("human-readable output", () => {
       "plan      one
       id        2
       lanes     none
-      include   tickets -; milestones -
-      exclude   tickets -; milestones -
+      filter    none: every ticket
       tickets   6, 1 complete
       etag      <etag>
 
@@ -458,7 +456,14 @@ describe("human-readable output", () => {
     `);
     ok(
       await run(
-        ["plan", "create", "Empty", "--include-milestone", "Beta", "--exclude", "5,6", "--json"],
+        [
+          "plan",
+          "create",
+          "Empty",
+          "--filter",
+          'milestone = "Beta" and id not in (5, 6)',
+          "--json",
+        ],
         place,
       ),
     );
@@ -556,38 +561,6 @@ const ERROR_ROWS: readonly Row[] = [
     flag: "--lanes",
     place: "none",
   },
-  {
-    name: "create: --include not ids",
-    argv: () => ["plan", "create", "New", "--include", "1,x"],
-    code: "usage",
-    flag: "--include",
-  },
-  {
-    name: "update: --exclude with a space",
-    argv: () => ["plan", "update", "1", "--exclude", "1, 2"],
-    code: "usage",
-    flag: "--exclude",
-  },
-  {
-    name: 'create: "" beside a milestone name',
-    argv: () => [
-      "plan",
-      "create",
-      "New",
-      "--include-milestone",
-      "Alpha",
-      "--include-milestone",
-      "",
-    ],
-    code: "usage",
-    flag: "--include-milestone",
-  },
-  {
-    name: 'update: "" beside a milestone name',
-    argv: () => ["plan", "update", "1", "--exclude-milestone", "", "--exclude-milestone", "Beta"],
-    code: "usage",
-    flag: "--exclude-milestone",
-  },
   { name: "update: no change", argv: () => ["plan", "update", "1"], code: "usage" },
   {
     name: "update: --if-match alone is no change",
@@ -650,54 +623,34 @@ const ERROR_ROWS: readonly Row[] = [
     code: "name-taken",
   },
   {
-    name: "create: an unknown ticket",
-    argv: () => ["plan", "create", "New", "--include", "1,99"],
+    name: "create: a filter that does not parse",
+    argv: () => ["plan", "create", "New", "--filter", "status = 1"],
     code: "validation",
-    rule: "unknown-ticket",
+    rule: "plan-filter",
   },
   {
-    name: "update: an unknown ticket",
-    argv: () => ["plan", "update", "1", "--exclude", "99"],
+    name: "update: a filter that does not parse",
+    argv: () => ["plan", "update", "1", "--filter", "id = 1 and"],
     code: "validation",
-    rule: "unknown-ticket",
+    rule: "plan-filter",
   },
   {
-    name: "create: an unknown milestone",
-    argv: () => ["plan", "create", "New", "--include-milestone", "Nope"],
+    name: "create: a filter naming an unknown ticket",
+    argv: () => ["plan", "create", "New", "--filter", "id in (1, 99)"],
     code: "validation",
-    rule: "unknown-milestone",
+    rule: "plan-filter",
   },
   {
-    name: "update: an unknown milestone",
-    argv: () => [
-      "plan",
-      "update",
-      "1",
-      "--exclude-milestone",
-      "Beta",
-      "--exclude-milestone",
-      "Nope",
-    ],
+    name: "update: a filter naming an unknown milestone",
+    argv: () => ["plan", "update", "1", "--filter", 'milestone in ("Beta", "Nope")'],
     code: "validation",
-    rule: "unknown-milestone",
+    rule: "plan-filter",
   },
   {
-    name: "create: a ticket both included and excluded",
-    argv: () => ["plan", "create", "New", "--include", "1", "--exclude", "1"],
+    name: "update: a filter naming an unknown title",
+    argv: () => ["plan", "update", "1", "--filter", 'title = "Nope"'],
     code: "validation",
-    rule: "plan-overlap",
-  },
-  {
-    name: "update: a milestone both included and excluded",
-    argv: () => ["plan", "update", "1", "--exclude-milestone", "ALPHA"],
-    code: "validation",
-    rule: "plan-overlap",
-  },
-  {
-    name: "update: a new list overlapping a kept one",
-    argv: () => ["plan", "update", "1", "--exclude", "5"],
-    code: "validation",
-    rule: "plan-overlap",
+    rule: "plan-filter",
   },
   {
     name: "trace: a ticket not in the plan",
@@ -729,8 +682,8 @@ const ERROR_ROWS: readonly Row[] = [
     code: "conflict",
   },
   {
-    name: "update: another etag, with an overlap",
-    argv: (etag) => ["plan", "update", "1", "--exclude", "5", "--if-match", otherEtag(etag)],
+    name: "update: another etag, with a filter naming an unknown ticket",
+    argv: (etag) => ["plan", "update", "1", "--filter", "id = 99", "--if-match", otherEtag(etag)],
     code: "conflict",
   },
   {

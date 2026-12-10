@@ -78,25 +78,23 @@ describe("the JSON contract", () => {
     expect(ok(await run(["ticket", "delete", "2", "--json"], place))).toMatchObject({
       deleted: { id: 2, title: "Second", assignee: "ada", tags: ["b"] },
       changedTicketIds: [],
-      changedPlanIds: [],
     });
   });
 
-  test("delete lists the plans whose lists named the ticket", async () => {
+  test("delete leaves the plans whose filters name the ticket as they were", async () => {
     const place = await newProject();
     for (const title of ["First", "Second"]) {
       ok(await run(["ticket", "create", "--title", title, "--json"], place));
     }
     await withHandle(place, async (project) => {
-      await createPlan(project, { name: "Includes", include: { tickets: [1, 2] } });
-      await createPlan(project, { name: "Other", include: { tickets: [2] } });
-      await createPlan(project, { name: "Excludes", exclude: { tickets: [1] } });
+      await createPlan(project, { name: "Includes", filter: "id in (1, 2)" });
     });
+    const before = ok(await run(["plan", "list", "--json"], place));
     const deletion = ok(await run(["ticket", "delete", "1", "--json"], place));
-    expect(deletion).toMatchObject({ changedPlanIds: [1, 3] });
-    expect((await run(["ticket", "delete", "2"], place)).stdout).toBe(
-      "deleted ticket 2: Second\nno ticket lost a dependency\n2 plans changed: 1, 2\n",
-    );
+    expect(deletion).not.toHaveProperty("changedPlanIds");
+    expect(ok(await run(["plan", "list", "--json"], place))).toEqual([
+      { ...(before as object[])[0], missing: [{ field: "id", value: 1 }], tickets: 1 },
+    ]);
   });
 
   test("an empty list is an empty array", async () => {
@@ -458,10 +456,10 @@ describe("human-readable output", () => {
     expect(updated.stdout).toContain("assignee  -\n");
     expect(updated.stdout).toContain("depends   1\n");
     expect((await run(["ticket", "delete", "1"], place)).stdout).toBe(
-      "deleted ticket 1: First\n2 tickets lost a dependency: 2, 3\nno plan changed\n",
+      "deleted ticket 1: First\n2 tickets lost a dependency: 2, 3\n",
     );
     expect((await run(["ticket", "delete", "2"], place)).stdout).toBe(
-      "deleted ticket 2: Second\nno ticket lost a dependency\nno plan changed\n",
+      "deleted ticket 2: Second\nno ticket lost a dependency\n",
     );
   });
 
@@ -493,10 +491,10 @@ describe("human-readable output", () => {
     ok(await run(["ticket", "create", "--title", "Third", "--depends-on", "2", "--json"], place));
     ok(await run(["ticket", "create", "--title", "Fourth", "--depends-on", "2", "--json"], place));
     expect((await run(["ticket", "delete", "1"], place)).stdout).toBe(
-      "deleted ticket 1: First\n1 ticket lost a dependency: 2\nno plan changed\n",
+      "deleted ticket 1: First\n1 ticket lost a dependency: 2\n",
     );
     expect((await run(["ticket", "delete", "2"], place)).stdout).toBe(
-      "deleted ticket 2: Second\n2 tickets lost a dependency: 3, 4\nno plan changed\n",
+      "deleted ticket 2: Second\n2 tickets lost a dependency: 3, 4\n",
     );
   });
 
@@ -524,9 +522,7 @@ describe("human-readable output", () => {
     expect(json.stdout).toContain("\\u001b]52");
     expect((ok(json) as { title: string }).title).toBe(title);
     const deleted = await run(["ticket", "delete", "1"], place);
-    expect(deleted.stdout).toBe(
-      "deleted ticket 1: Evil title\nno ticket lost a dependency\nno plan changed\n",
-    );
+    expect(deleted.stdout).toBe("deleted ticket 1: Evil title\nno ticket lost a dependency\n");
   });
 });
 

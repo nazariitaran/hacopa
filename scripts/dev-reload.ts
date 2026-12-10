@@ -4,9 +4,10 @@
 // pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
 // (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
 // (before plans), format 6 (before milestone and plan descriptions), format 7 (before closed
-// folders) and format 8 (before archiving) dumps, filling the absent tables as empty, the absent
-// descriptions as null, every folder as open, every folder and page as live, and giving each
-// milestone of a format 4 dump a new etag.
+// folders), format 8 (before archiving) and format 9 (before plan filters) dumps, filling the absent
+// tables as empty, the absent descriptions as null, every folder as open, every folder and page as
+// live, giving each milestone of a format 4 dump a new etag, and turning each plan's include and
+// exclude lists into the filter that holds the same tickets.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -42,6 +43,7 @@ import { isProjectId } from "../src/core/ids.ts";
 import { checkMilestoneName, isMilestoneDate } from "../src/core/milestone.ts";
 import { sameName } from "../src/core/names.ts";
 import { checkPageName } from "../src/core/page.ts";
+import { parseFilter, quoteFilterText, storedFilter } from "../src/core/plan/filter.ts";
 import { isLaneChoice } from "../src/core/plan/lanes.ts";
 import { checkPlanName } from "../src/core/plan/record.ts";
 import { checkProjectName } from "../src/core/project.ts";
@@ -56,13 +58,13 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 9;
+export const DUMP_VERSION = 10;
 
 /**
  * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
  * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
- * plans, format 6 no milestone or plan descriptions, format 7 no closed folders, and format 8 no
- * archived folders or pages.
+ * plans, format 6 no milestone or plan descriptions, format 7 no closed folders, format 8 no
+ * archived folders or pages, and format 9 keeps a plan's tickets in include and exclude lists.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
@@ -72,6 +74,7 @@ const FIFTH_VERSION = 5;
 const SIXTH_VERSION = 6;
 const SEVENTH_VERSION = 7;
 const EIGHTH_VERSION = 8;
+const NINTH_VERSION = 9;
 const VERSIONS = [
   FIRST_VERSION,
   SECOND_VERSION,
@@ -81,6 +84,7 @@ const VERSIONS = [
   SIXTH_VERSION,
   SEVENTH_VERSION,
   EIGHTH_VERSION,
+  NINTH_VERSION,
   DUMP_VERSION,
 ];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
@@ -125,20 +129,20 @@ export interface DumpMilestone {
   readonly etag: string;
 }
 
-/** One side of a plan's lists: ticket ids and milestone ids, each in id order. */
-export interface DumpPlanSide {
-  readonly tickets: readonly number[];
-  readonly milestones: readonly number[];
-}
-
 export interface DumpPlan {
   readonly id: number;
   readonly name: string;
   readonly description: string | null;
   readonly lanes: string;
+  /** The filter's text, or null for none. */
+  readonly filter: string | null;
   readonly etag: string;
-  readonly include: DumpPlanSide;
-  readonly exclude: DumpPlanSide;
+}
+
+/** One side of a format 9 plan's lists: ticket ids and milestone ids, each in id order. */
+interface ListSide {
+  readonly tickets: readonly number[];
+  readonly milestones: readonly number[];
 }
 
 export interface DumpTicket {
@@ -340,47 +344,16 @@ function readDump(db: Database): Omit<Dump, "version"> {
       dependsOn: dependsOn.get(row.id) ?? [],
     }));
 
-  type Side = { tickets: number[]; milestones: number[] };
-  const sides = new Map<number, { include: Side; exclude: Side }>();
-  const sideOf = (plan: number, included: number): Side => {
-    let found = sides.get(plan);
-    if (found === undefined) {
-      found = {
-        include: { tickets: [], milestones: [] },
-        exclude: { tickets: [], milestones: [] },
-      };
-      sides.set(plan, found);
-    }
-    return found[included === 1 ? "include" : "exclude"];
-  };
-  for (const row of db
-    .query<{ plan_id: number; ticket_id: number; included: number }, []>(
-      "SELECT plan_id, ticket_id, included FROM plan_ticket ORDER BY plan_id, ticket_id",
-    )
-    .all()) {
-    sideOf(row.plan_id, row.included).tickets.push(row.ticket_id);
-  }
-  for (const row of db
-    .query<{ plan_id: number; milestone_id: number; included: number }, []>(
-      "SELECT plan_id, milestone_id, included FROM plan_milestone ORDER BY plan_id, milestone_id",
-    )
-    .all()) {
-    sideOf(row.plan_id, row.included).milestones.push(row.milestone_id);
-  }
   const plans: DumpPlan[] = db
-    .query<
-      { id: number; name: string; description: string | null; lanes: string; etag: string },
-      []
-    >("SELECT id, name, description, lanes, etag FROM plan ORDER BY id")
+    .query<DumpPlan, []>("SELECT id, name, description, lanes, filter, etag FROM plan ORDER BY id")
     .all()
     .map((row) => ({
       id: row.id,
       name: row.name,
       description: row.description,
       lanes: row.lanes,
+      filter: row.filter,
       etag: row.etag,
-      include: sides.get(row.id)?.include ?? { tickets: [], milestones: [] },
-      exclude: sides.get(row.id)?.exclude ?? { tickets: [], milestones: [] },
     }));
 
   const folders = db
@@ -668,7 +641,7 @@ export function parseDump(value: unknown): Dump {
       parentId: isIdOrNull,
       name: isText,
       ...(version >= EIGHTH_VERSION ? { collapsed: isBool } : {}),
-      ...(version >= DUMP_VERSION ? { archived: isBool } : {}),
+      ...(version >= NINTH_VERSION ? { archived: isBool } : {}),
     });
     checkList(value.pages, "pages", {
       id: isId,
@@ -678,7 +651,7 @@ export function parseDump(value: unknown): Dump {
       created: isInt,
       updated: isInt,
       etag: isText,
-      ...(version >= DUMP_VERSION ? { archived: isBool } : {}),
+      ...(version >= NINTH_VERSION ? { archived: isBool } : {}),
     });
   }
   if (version >= THIRD_VERSION) {
@@ -734,8 +707,9 @@ export function parseDump(value: unknown): Dump {
       ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
       lanes: isText,
       etag: isText,
-      include: isPlanSide,
-      exclude: isPlanSide,
+      ...(version >= DUMP_VERSION
+        ? { filter: isTextOrNull }
+        : { include: isPlanSide, exclude: isPlanSide }),
     });
   }
   const data = upgraded(value, version) as unknown as Dump;
@@ -797,22 +771,80 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       folders: (data.folders as Record<string, unknown>[]).map((f) => ({ ...f, collapsed: false })),
     };
   }
-  if (version < DUMP_VERSION) {
+  if (version < NINTH_VERSION) {
     const live = (rows: unknown) =>
       (rows as Record<string, unknown>[]).map((row) => ({ ...row, archived: false }));
     data = { ...data, folders: live(data.folders), pages: live(data.pages) };
+  }
+  if (version < DUMP_VERSION) {
+    const names = new Map(
+      (data.milestones as { id: number; name: string }[]).map((m) => [m.id, m.name]),
+    );
+    data = {
+      ...data,
+      plans: (data.plans as Record<string, unknown>[]).map(({ include, exclude, ...plan }) => ({
+        ...plan,
+        filter: listsFilter(plan.id as number, include as ListSide, exclude as ListSide, names),
+      })),
+    };
   }
   return { ...data, version: DUMP_VERSION };
 }
 
 /**
- * Plan names are unique ignoring case beyond ASCII only in code, as are the lane choices; a list
- * that names a ticket or milestone twice, or in both lists, breaks the link tables' keys.
+ * The filter that holds what a format 9 plan's lists held: a ticket whose id is excluded is out, one
+ * whose id is included in; else one whose milestone is excluded is out, one whose milestone is
+ * included in, and any other in only when the plan includes nothing.
  */
+export function listsFilter(
+  plan: number,
+  include: ListSide,
+  exclude: ListSide,
+  milestoneNames: ReadonlyMap<number, string>,
+): string | null {
+  // The store kept each ticket and milestone in one list at most, which the rule below relies on.
+  for (const [what, listed] of [
+    ["ticket", [...include.tickets, ...exclude.tickets]],
+    ["milestone", [...include.milestones, ...exclude.milestones]],
+  ] as const) {
+    const seen = new Set<number>();
+    for (const id of listed) {
+      if (seen.has(id)) throw invalid(`plan ${plan} lists ${what} ${id} twice`);
+      seen.add(id);
+    }
+  }
+  const named = (ids: readonly number[]) =>
+    ids.map((id) => {
+      const name = milestoneNames.get(id);
+      if (name === undefined)
+        throw invalid(`plan ${plan} lists milestone ${id}, which the dump lacks`);
+      return quoteFilterText(name);
+    });
+  const compare = (field: string, values: readonly string[], negated: boolean) =>
+    values.length === 1
+      ? `${field} ${negated ? "!=" : "="} ${values[0]}`
+      : `${field} ${negated ? "not in" : "in"} (${values.join(", ")})`;
+  const ids = (list: readonly number[]) => list.map(String);
+  named(exclude.milestones);
+  const parts: string[] = [];
+  if (include.tickets.length > 0) parts.push(compare("id", ids(include.tickets), false));
+  if (include.milestones.length > 0) {
+    parts.push(compare("milestone", named(include.milestones), false));
+  }
+  let held: string | null;
+  if (parts.length > 0) held = parts.join(" or ");
+  else if (exclude.milestones.length > 0) {
+    held = compare("milestone", named(exclude.milestones), true);
+  } else held = null;
+  if (exclude.tickets.length === 0) return held;
+  const out = compare("id", ids(exclude.tickets), true);
+  if (held === null) return out;
+  return `${out} and ${parts.length > 1 ? `(${held})` : held}`;
+}
+
+/** Plan names are unique ignoring case beyond ASCII only in code, as are the lane and filter rules. */
 function checkPlans(data: Dump): void {
   checkUniqueIds(data.plans, "plan");
-  const ticketIds = new Set(data.tickets.map((t) => t.id));
-  const milestoneIds = new Set(data.milestones.map((m) => m.id));
   const kept: DumpPlan[] = [];
   for (const plan of data.plans) {
     const problem = nameError(() => checkPlanName(plan.name));
@@ -824,20 +856,12 @@ function checkPlans(data: Dump): void {
     if (plan.description === "") {
       throw invalid(`plan ${plan.id} has an empty description rather than null`);
     }
-    if (!isEtag(plan.etag)) throw invalid(`plan ${plan.id} has a malformed etag`);
-    for (const [what, known, listed] of [
-      ["ticket", ticketIds, [...plan.include.tickets, ...plan.exclude.tickets]],
-      ["milestone", milestoneIds, [...plan.include.milestones, ...plan.exclude.milestones]],
-    ] as const) {
-      const seen = new Set<number>();
-      for (const id of listed) {
-        if (!known.has(id)) {
-          throw invalid(`plan ${plan.id} lists ${what} ${id}, which the dump lacks`);
-        }
-        if (seen.has(id)) throw invalid(`plan ${plan.id} lists ${what} ${id} twice`);
-        seen.add(id);
-      }
+    if (plan.filter !== null && storedFilter(plan.filter) === null) {
+      throw invalid(`plan ${plan.id} has a blank filter rather than null`);
     }
+    const filterProblem = nameError(() => parseFilter(plan.filter ?? ""));
+    if (filterProblem !== undefined) throw invalid(`plan ${plan.id}: ${filterProblem}`);
+    if (!isEtag(plan.etag)) throw invalid(`plan ${plan.id} has a malformed etag`);
   }
 }
 
@@ -1100,24 +1124,9 @@ function writeRows(db: Database, data: Dump): void {
     for (const id of t.dependsOn) dependency.run(t.id, id);
   }
   const plan = db.query(
-    "INSERT INTO plan (id, name, description, lanes, etag) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO plan (id, name, description, lanes, filter, etag) VALUES (?, ?, ?, ?, ?, ?)",
   );
-  const planTicket = db.query(
-    "INSERT INTO plan_ticket (plan_id, ticket_id, included) VALUES (?, ?, ?)",
-  );
-  const planMilestone = db.query(
-    "INSERT INTO plan_milestone (plan_id, milestone_id, included) VALUES (?, ?, ?)",
-  );
-  for (const p of data.plans) {
-    plan.run(p.id, p.name, p.description, p.lanes, p.etag);
-    for (const [side, included] of [
-      [p.include, 1],
-      [p.exclude, 0],
-    ] as const) {
-      for (const id of side.tickets) planTicket.run(p.id, id, included);
-      for (const id of side.milestones) planMilestone.run(p.id, id, included);
-    }
-  }
+  for (const p of data.plans) plan.run(p.id, p.name, p.description, p.lanes, p.filter, p.etag);
   const folder = db.query(
     "INSERT INTO folder (id, parent_id, name, collapsed, archived) VALUES (?, ?, ?, ?, ?)",
   );

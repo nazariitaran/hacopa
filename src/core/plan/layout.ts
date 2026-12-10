@@ -1,6 +1,5 @@
 import type { LaneKind, PlanLane, PlanTicket } from "./lanes.ts";
 import { type Readiness, readinessOf } from "./readiness.ts";
-import { type PlanFilters, planMembership } from "./record.ts";
 
 /** A card: a ticket of the plan, or an outside ticket one of them depends on directly. */
 export interface PlanNode {
@@ -60,15 +59,14 @@ export interface PlanInput {
 const NO_IDS: readonly number[] = [];
 
 /**
- * What a plan draws, from every ticket of the project in rank order: the tickets it holds and the
- * outside tickets they depend on directly.
+ * What a plan draws, from every ticket of the project in rank order: the tickets `holds` takes and
+ * the outside tickets they depend on directly.
  */
 export function planInput<T extends PlanTicket>(
-  filters: PlanFilters,
+  holds: (ticket: T) => boolean,
   projectTickets: readonly T[],
   lanes: LaneKind,
 ): PlanInput & { readonly tickets: readonly T[] } {
-  const holds = planMembership(filters);
   const byId = new Map(projectTickets.map((ticket) => [ticket.id, ticket]));
   const members = new Set<number>();
   for (const ticket of projectTickets) if (holds(ticket)) members.add(ticket.id);

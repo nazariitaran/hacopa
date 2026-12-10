@@ -10,6 +10,7 @@ import {
   renamePlan,
   updatePlan,
 } from "../../src/service/plans.ts";
+import { renameTag } from "../../src/service/tags.ts";
 import { createTicket, deleteTicket, updateTicket } from "../../src/service/tickets.ts";
 import { rejectionOf } from "../store/contract/helpers.ts";
 import { withProject } from "./project.ts";
@@ -22,19 +23,19 @@ describe("the plan service", () => {
       await createTicket(project, { title: "Second", assignee: "ada" });
       const created = await createPlan(project, {
         name: "Launch",
-        include: { milestones: ["alpha"] },
+        filter: 'milestone = "alpha"',
       });
       expect(created).toMatchObject({ name: "Launch", lanes: "none", tickets: 1, complete: 0 });
 
       const updated = await updatePlan(
         project,
         created.id,
-        { lanes: "assignee", include: { tickets: [2] } },
+        { lanes: "assignee", filter: 'milestone = "alpha" or id = 2' },
         created.etag,
       );
       expect(updated).toMatchObject({
         lanes: "assignee",
-        include: { tickets: [2], milestones: ["Alpha"] },
+        filter: 'milestone = "alpha" or id = 2',
         tickets: 2,
       });
       const stale = await rejectionOf(
@@ -61,7 +62,7 @@ describe("the plan service", () => {
       const created = await createPlan(project, {
         name: "P",
         lanes: "assignee",
-        include: { milestones: ["Alpha"] },
+        filter: 'milestone = "Alpha"',
       });
       const { plan, tickets, outside } = await getPlan(project, created.id);
       const graph = layoutPlan({ tickets, outside, lanes: LANE_KINDS[plan.lanes] });
@@ -80,16 +81,23 @@ describe("the plan service", () => {
     });
   });
 
-  test("ticket and milestone writes list the plans they changed", async () => {
+  test("milestone and tag renames list the plans whose filters they rewrote", async () => {
     await withProject(async (project) => {
       const alpha = await createMilestone(project, "Alpha");
-      await createTicket(project, { title: "T", milestone: "Alpha" });
-      await createPlan(project, { name: "By id", include: { tickets: [1] } });
-      await createPlan(project, { name: "By milestone", exclude: { milestones: ["Alpha"] } });
+      await createTicket(project, { title: "T", milestone: "Alpha", tags: ["ui"] });
+      await createPlan(project, { name: "By id", filter: "id = 1" });
+      await createPlan(project, { name: "By milestone", filter: 'milestone != "Alpha"' });
+      await createPlan(project, { name: "By tag", filter: 'tag = "UI"' });
       await updateTicket(project, 1, { status: "Done" });
       expect((await renameMilestone(project, alpha.id, "Beta")).changedPlanIds).toEqual([2]);
-      expect((await deleteMilestone(project, alpha.id)).changedPlanIds).toEqual([2]);
-      expect((await deleteTicket(project, 1)).changedPlanIds).toEqual([1]);
+      expect((await renameTag(project, "ui", "front")).changedPlanIds).toEqual([3]);
+      await deleteMilestone(project, alpha.id);
+      await deleteTicket(project, 1);
+      expect((await listPlans(project)).map((p) => [p.name, p.filter, p.missing])).toEqual([
+        ["By id", "id = 1", [{ field: "id", value: 1 }]],
+        ["By milestone", 'milestone != "Beta"', [{ field: "milestone", value: "Beta" }]],
+        ["By tag", 'tag = "front"', []],
+      ]);
     });
   });
 });

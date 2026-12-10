@@ -52,12 +52,10 @@ export function milestoneText(milestone: MilestoneRecord): string {
   return milestone.description === null ? fields : `${fields}\n\n${milestone.description}`;
 }
 
-function changed(ticketIds: readonly number[], planIds: readonly number[]): string {
-  const changedTickets =
-    ticketIds.length === 0
-      ? "no ticket changed"
-      : `${tickets(ticketIds.length)} changed: ${ticketIds.join(", ")}`;
-  return `${changedTickets}\n${changedPlansText(planIds)}`;
+function changedTickets(ticketIds: readonly number[]): string {
+  return ticketIds.length === 0
+    ? "no ticket changed"
+    : `${tickets(ticketIds.length)} changed: ${ticketIds.join(", ")}`;
 }
 
 function shownList(milestones: MilestoneRecord[]): CommandOutput {
@@ -98,7 +96,7 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
   const text =
     rename.previousName === rename.milestone.name
       ? `milestone ${rename.milestone.name} already has that name: no change`
-      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changed(rename.changedTicketIds, rename.changedPlanIds)}`;
+      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changedTickets(rename.changedTicketIds)}\n${changedPlansText(rename.changedPlanIds)}`;
   return { value: rename, text };
 }
 
@@ -166,6 +164,6 @@ export async function milestoneDelete(call: Call): Promise<CommandOutput> {
   );
   return {
     value: deletion,
-    text: `deleted milestone ${deletion.deleted.name}\n${changed(deletion.changedTicketIds, deletion.changedPlanIds)}`,
+    text: `deleted milestone ${deletion.deleted.name}\n${changedTickets(deletion.changedTicketIds)}`,
   };
 }

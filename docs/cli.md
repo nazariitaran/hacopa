@@ -105,10 +105,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `src/cli/plans.ts` only parses flags and formats output. Membership, the layout, the trace and the
   text grid come from `src/core/plan/` over what `getPlan` returns, so `plan show`'s `layout` and
   the TUI's picture agree, and no plan command loads OpenTUI (`tests/cli/import-closure.test.ts`).
-- The filter flags are parsed in the spec's `check`, so a malformed one is `usage` even where no
-  project opens: `--lanes` outside `LANE_CHOICES`; an id list that `--depends-on` would refuse; a
-  milestone flag given `""` beside a name (`""` alone clears the list). A flag left out is left out
-  of the `PlanChange`, so the store keeps that list; `[]` replaces it with none.
+- `--lanes` outside `LANE_CHOICES` is `usage` in the spec's `check`. `--filter` goes to the store as
+  written, which parses it, so a filter that does not parse is `validation` with the rule
+  `plan-filter`, not `usage`. A flag left out is left out of the `PlanChange`; `--filter ""` clears
+  the filter.
 - `plan update` with no change flag is `usage`; `--if-match` alone is not a change.
 - `plan trace` lays the plan out and traces it. An id the layout does not draw is `not-in-plan`,
   unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
@@ -124,8 +124,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `src/cli/refs.ts`. Digits are an id; anything else is a name, which for a ticket is its title and
   for a page its path. The shell drops the quotes a name is written in, so they cannot tell an id
   from a name; `"…"` kept inside the argument forces a name.
-- A flag or argument that names another thing (`--milestone`, `--folder`, `--before`,
-  `--include-milestone`, a comment's page) takes a name, never an id: a milestone named after a year
+- A flag or argument that names another thing (`--milestone`, `--folder`, `--before`, a comment's
+  page) takes a name, never an id: a milestone named after a year
   would read as one. A page is named by its path there too (`pageIdAt()` in `src/cli/refs.ts`).
   Statuses and tags have only names.
 - A ticket's title is content, so the refusal of a title never repeats it.

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { load, parseDump } from "../../scripts/dev-reload.ts";
+import { listsFilter, load, parseDump } from "../../scripts/dev-reload.ts";
+import { planHolds } from "../../src/core/plan/filter.ts";
 import {
   addTicketComment,
   createPageThread,
@@ -177,12 +178,11 @@ async function build(place: Place): Promise<void> {
       name: "Launch",
       description: "Ship it.\n\n- then rest",
       lanes: "assignee",
-      include: { tickets: [3], milestones: ["Alpha", "über"] },
-      exclude: { tickets: [2] },
+      filter: 'id != 2 and (id = 3 or milestone in ("Alpha", "Über"))',
     });
-    const gone = await createPlan(project, { name: "Gone", include: { tickets: [1] } });
-    const rest = await createPlan(project, { name: "Rest", exclude: { milestones: ["Beta 2"] } });
-    await updatePlan(project, rest.id, { include: { tickets: [1] } });
+    const gone = await createPlan(project, { name: "Gone", filter: "id = 1" });
+    const rest = await createPlan(project, { name: "Rest", filter: 'milestone != "Beta 2"' });
+    await updatePlan(project, rest.id, { filter: "id = 1" });
     await renamePlan(project, rest.id, "Ärger");
     await deletePlan(project, gone.id);
   });
@@ -283,7 +283,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(9);
+    expect(data.version).toBe(10);
     expect(data.folders).toContainEqual({
       id: 4,
       parentId: null,
@@ -317,18 +317,16 @@ describe("dev-reload", () => {
         name: "Launch",
         description: "Ship it.\n\n- then rest",
         lanes: "assignee",
+        filter: 'id != 2 and (id = 3 or milestone in ("Alpha", "Über"))',
         etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
-        include: { tickets: [3], milestones: [1, 4] },
-        exclude: { tickets: [2], milestones: [] },
       },
       {
         id: 3,
         name: "Ärger",
         description: null,
         lanes: "none",
+        filter: "id = 1",
         etag: expect.stringMatching(/^[A-Za-z0-9]{6}$/),
-        include: { tickets: [1], milestones: [] },
-        exclude: { tickets: [], milestones: [2] },
       },
     ]);
 
@@ -366,12 +364,12 @@ describe("dev-reload", () => {
     expect(plans).toMatchObject([
       {
         name: "Launch",
-        include: { tickets: [3], milestones: ["Über", "Alpha"] },
-        exclude: { tickets: [2], milestones: [] },
+        filter: 'id != 2 and (id = 3 or milestone in ("Alpha", "Über"))',
+        missing: [],
         tickets: 2,
         complete: 1,
       },
-      { name: "Ärger", exclude: { tickets: [], milestones: ["Beta 2"] }, tickets: 1 },
+      { name: "Ärger", filter: "id = 1", tickets: 1 },
     ]);
 
     // The removed ids stay used: the next status, ticket, folder, page and comments get the same ids in both.
@@ -475,8 +473,29 @@ describe("dev-reload", () => {
   });
 
   /** The built project's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7 | 8): Promise<string> {
-    const v9 = await Bun.file(builtDump).json();
+  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Promise<string> {
+    const v10 = await Bun.file(builtDump).json();
+    // The lists that hold what the built plans' filters hold.
+    const lists: Record<number, Record<string, unknown>> = {
+      1: {
+        include: { tickets: [3], milestones: [1, 4] },
+        exclude: { tickets: [2], milestones: [] },
+      },
+      3: { include: { tickets: [1], milestones: [] }, exclude: { tickets: [], milestones: [2] } },
+    };
+    const v9 = {
+      ...v10,
+      version: 9,
+      plans: v10.plans.map(({ filter: _, ...plan }: Record<string, unknown>) => ({
+        ...plan,
+        ...lists[plan.id as number],
+      })),
+    };
+    if (version === 9) {
+      const file = join(workFolder(), "v9.json");
+      await Bun.write(file, JSON.stringify(v9));
+      return file;
+    }
     const unarchived = (rows: Record<string, unknown>[]) =>
       rows.map(({ archived: _, ...row }) => row);
     const v8 = {
@@ -678,6 +697,24 @@ describe("dev-reload", () => {
     expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
     expect(await pagesOf(target)).toEqual(await pagesOf(source.home));
     expect(await collapsedOf(target)).toEqual([]);
+  });
+
+  test("load takes a format 9 dump written before plan filters, each plan's lists as the filter that holds the same tickets", async () => {
+    const v9File = await olderDump(9);
+    const target = freshHome();
+    const loaded = reload(["load", v9File], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await plansOf(target)).toEqual(await plansOf(built.home));
+  });
+
+  test("load refuses a format 9 dump whose page is archived other than true or false", async () => {
+    const v9 = await Bun.file(await olderDump(9)).json();
+    v9.pages[0].archived = "false";
+    const file = join(workFolder(), "v9-bad.json");
+    await Bun.write(file, JSON.stringify(v9));
+    const refused = reload(["load", file], freshHome(), workFolder());
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain("pages[0].archived");
   });
 
   test("load takes a format 8 dump written before archiving, with every folder and page live", async () => {
@@ -901,30 +938,16 @@ describe("dev-reload", () => {
       ["plan lanes of an unknown kind", (d) => (d.plans[0].lanes = "status"), "plan 1 has lanes"],
       ["a malformed plan etag", (d) => (d.plans[0].etag = ""), "plan 1 has a malformed etag"],
       [
-        "a plan listing a ticket the dump lacks",
-        (d) => (d.plans[0].exclude.tickets = [99]),
-        "plan 1 lists ticket 99",
+        "a plan filter that does not parse",
+        (d) => (d.plans[0].filter = "id = 1 or"),
+        "plan 1: plan filter, line 1, column 10",
       ],
       [
-        "a plan listing a milestone the dump lacks",
-        (d) => (d.plans[1].include.milestones = [99]),
-        "plan 3 lists milestone 99",
+        "a blank plan filter rather than null",
+        (d) => (d.plans[0].filter = "  "),
+        "plan 1 has a blank filter rather than null",
       ],
-      [
-        "a plan including and excluding one ticket",
-        (d) => (d.plans[0].exclude.tickets = [2, 3]),
-        "plan 1 lists ticket 3 twice",
-      ],
-      [
-        "a plan listing a milestone twice",
-        (d) => (d.plans[1].exclude.milestones = [2, 2]),
-        "plan 3 lists milestone 2 twice",
-      ],
-      [
-        "plan lists that are not lists of ids",
-        (d) => (d.plans[0].include = { tickets: [3] }),
-        "plans[0].include",
-      ],
+      ["a plan filter that is not text", (d) => (d.plans[0].filter = 1), "plans[0].filter"],
       [
         "a ticket comment with an empty author string",
         (d) => (d.ticketComments[0].author = ""),
@@ -986,5 +1009,79 @@ describe("dev-reload", () => {
     expect(noDatabase.stderr).toContain('project "demo" has no database at');
 
     expect(await Bun.file(file).exists()).toBe(false);
+  });
+});
+
+describe("a format 9 plan's lists as a filter", () => {
+  const names = new Map([
+    [1, "Alpha"],
+    [2, 'Say "hi"'],
+  ]);
+  const side = (tickets: number[] = [], milestones: number[] = []) => ({ tickets, milestones });
+  /** Tickets 1 to 3 in Alpha, 4 and 5 in the other milestone, 6 in none. */
+  const tickets = [1, 2, 3, 4, 5, 6].map((id) => ({
+    id,
+    title: `T${id}`,
+    milestone: id <= 3 ? "Alpha" : id <= 5 ? 'Say "hi"' : null,
+    assignee: null,
+    tags: [],
+  }));
+  /** What the lists held: an excluded id, an included id, an excluded milestone, an included one. */
+  function heldByLists(include: ReturnType<typeof side>, exclude: ReturnType<typeof side>) {
+    const includesNothing = include.tickets.length === 0 && include.milestones.length === 0;
+    const milestoneId = (name: string | null) =>
+      [...names].find(([, each]) => each === name)?.[0] ?? null;
+    return tickets
+      .filter((ticket) => {
+        if (exclude.tickets.includes(ticket.id)) return false;
+        if (include.tickets.includes(ticket.id)) return true;
+        const milestone = milestoneId(ticket.milestone);
+        if (milestone !== null && exclude.milestones.includes(milestone)) return false;
+        if (milestone !== null && include.milestones.includes(milestone)) return true;
+        return includesNothing;
+      })
+      .map((ticket) => ticket.id);
+  }
+
+  const cases: [ReturnType<typeof side>, ReturnType<typeof side>, string | null][] = [
+    [side(), side(), null],
+    [side(), side([2]), "id != 2"],
+    [side(), side([2, 6], [1]), 'id not in (2, 6) and milestone != "Alpha"'],
+    [side([4]), side(), "id = 4"],
+    [side([], [1, 2]), side([3]), 'id != 3 and milestone in ("Alpha", "Say \\"hi\\"")'],
+    [side([4, 6], [1]), side([2]), 'id != 2 and (id in (4, 6) or milestone = "Alpha")'],
+    [side([4], [1]), side([], [2]), 'id = 4 or milestone = "Alpha"'],
+  ];
+  for (const [include, exclude, expected] of cases) {
+    test(JSON.stringify({ include, exclude }), () => {
+      const filter = listsFilter(1, include, exclude, names);
+      expect(filter).toBe(expected);
+      const holds = planHolds(filter);
+      expect(tickets.filter(holds).map((ticket) => ticket.id)).toEqual(
+        heldByLists(include, exclude),
+      );
+    });
+  }
+
+  test("a milestone the dump lacks is refused, in either list", () => {
+    for (const [include, exclude] of [
+      [side([], [9]), side()],
+      [side([1]), side([], [9])],
+    ] as const) {
+      const error = catchHacopaError(() => listsFilter(3, include, exclude, names));
+      expect(error.message).toContain("plan 3 lists milestone 9, which the dump lacks");
+    }
+  });
+
+  test("a ticket or milestone in both lists, or twice in one, is refused", () => {
+    const cases: [ReturnType<typeof side>, ReturnType<typeof side>, string][] = [
+      [side([1, 2]), side([2]), "plan 3 lists ticket 2 twice"],
+      [side([], [1]), side([], [1]), "plan 3 lists milestone 1 twice"],
+      [side([], [2, 2]), side(), "plan 3 lists milestone 2 twice"],
+    ];
+    for (const [include, exclude, message] of cases) {
+      const error = catchHacopaError(() => listsFilter(3, include, exclude, names));
+      expect(error.message).toContain(message);
+    }
   });
 });

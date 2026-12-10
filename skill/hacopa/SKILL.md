@@ -94,8 +94,8 @@ hacopa ticket update 3 --remove-dep 2 --json
 ```
 
 A refused cycle's `details.path` is the shortest one, from the ticket and back: `[1, 3, 1]` here.
-Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `changedTicketIds`,
-and out of every plan's lists (see Plans).
+Deleting a ticket takes it out of every `dependsOn` and lists those tickets in `changedTicketIds`;
+a plan filter that names it keeps naming it (see Plans).
 
 ## Milestones
 
@@ -141,11 +141,11 @@ hacopa milestone list --json
 A rename, a description or a date change gives the milestone a new etag; a move does not.
 `milestone rename`, `milestone describe` and `milestone date` take `--if-match` as `ticket update` does: `conflict` means the milestone changed
 since you loaded it. `milestone rename` returns `{milestone, previousName, changedTicketIds,
-changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds, changedPlanIds}`. Both change
-the `milestone` of every ticket in the milestone: each gets a new etag and `updated`,
-`changedTicketIds` lists them, and an update with an etag loaded before is `conflict`. A delete
-clears the milestone from its tickets, and both change the plans that name it, listed in
-`changedPlanIds` (see Plans). `::ticket-list`, `::ticket-table` and `::progress` take
+changedPlanIds}` and `milestone delete` `{deleted, changedTicketIds}`. Both change the `milestone`
+of every ticket in the milestone: each gets a new etag and `updated`, `changedTicketIds` lists them,
+and an update with an etag loaded before is `conflict`. A delete clears the milestone from its
+tickets; a rename also rewrites the plan filters that name it, listed in `changedPlanIds` (see
+Plans). `::ticket-list`, `::ticket-table` and `::progress` take
 `milestone=<name>` (see `hacopa syntax`).
 
 ```sh
@@ -162,19 +162,22 @@ hacopa ticket show 3 --json | jq .milestone
 
 ## Plans
 
-A plan is `{id, name, description, lanes, include: {tickets, milestones}, exclude: {tickets,
-milestones}, tickets, complete, etag}`: a saved set of tickets drawn as their dependency graph. Ticket ids are in
-id order, milestone names in milestone order; `tickets` counts what it holds, `complete` those in a
-`complete` status. The first rule that applies to a ticket decides: its id is excluded, out; its id
-is included, in; its milestone is excluded, out; its milestone is included, in; otherwise it is in
-only when the plan includes no ticket and no milestone. So a plan with no include holds every
-ticket, an id adds a ticket from elsewhere or keeps one out, and statuses filter nothing.
-`--include` and `--exclude` take ids as `--depends-on` does; `--include-milestone` and
-`--exclude-milestone` take one name each (ignoring case) and repeat. Each flag replaces its whole
-list and leaves the others; `""` alone clears one. A name follows the milestone name rules (rule
-`plan-name`); `plan list` sorts by name ignoring case. `--lanes assignee` gives a lane per assignee,
-`--lanes none` (the default) one lane. `description` is markdown or `null`, set with `--description`
-on `plan create` and `plan update` (`-` reads stdin, `""` clears it).
+A plan is `{id, name, description, lanes, filter, missing, tickets, complete, etag}`: a saved set of
+tickets drawn as their dependency graph. `filter` is the query that picks its tickets, as written,
+or `null` for every ticket; `tickets` counts what it holds, `complete` those in a `complete` status.
+A filter compares the fields `milestone`, `title`, `id`, `tag` and `assignee` with `=`, `!=`,
+`in (…)` and `not in (…)`, joined by `and` and `or`, with parentheses to group; `and` binds tighter
+than `or`, and keywords ignore case. Names and titles are in double quotes (`\"` and `\\` escape) and
+match ignoring case; ids are bare numbers. `none` is the empty value: `milestone = none`,
+`assignee = none`, `tag = none` (no tags). `!=` is plain negation, so `milestone != "Beta"` holds
+the tickets in no milestone too. `tag` is a set: `=` has it, `!=` lacks it, `in` has any, `not in`
+none. Statuses filter nothing. A filter that does not parse, or names an `id`, `title` or
+`milestone` the project lacks, is `validation` with the rule `plan-filter` and `details.line` and
+`details.column` (and `field` for a missing one, with `value` unless it is a title); a `tag` or `assignee` need not exist.
+`--filter` on `plan create` and `plan update` sets it, `""` clears it. A name follows the milestone
+name rules (rule `plan-name`); `plan list` sorts by name ignoring case. `--lanes assignee` gives a
+lane per assignee, `--lanes none` (the default) one lane. `description` is markdown or `null`, set
+with `--description` on `plan create` and `plan update` (`-` reads stdin, `""` clears it).
 
 ```sh
 hacopa milestone create Launch --json
@@ -182,21 +185,20 @@ hacopa ticket update 4 --depends-on 2 --json
 hacopa ticket create --title "Write docs" --milestone Launch --assignee ada --depends-on 4 --json
 hacopa ticket create --title "Ship" --milestone Launch --depends-on 3,5 --json
 hacopa ticket create --title "Announce" --milestone Launch --depends-on 6 --json
-hacopa plan create Rollout --include-milestone launch --include 3 --exclude 7 --json
+hacopa plan create Rollout --filter 'milestone = "launch" and id != 7 or id = 3' --json
 hacopa plan create All --json | jq .tickets
-hacopa plan create rollout --json                          # exits 1, code: name-taken
-hacopa plan create " " --json                              # exits 1, code: validation, rule: plan-name
-hacopa plan create Other --include 3 --exclude 3 --json    # exits 1, code: validation, rule: plan-overlap
-hacopa plan create Other --include 99 --json               # exits 1, code: validation, rule: unknown-ticket
-hacopa plan create Other --include-milestone Nope --json   # exits 1, code: validation, rule: unknown-milestone
+hacopa plan create rollout --json                                   # exits 1, code: name-taken
+hacopa plan create " " --json                                       # exits 1, code: validation, rule: plan-name
+hacopa plan create Other --filter 'status = "Done"' --json          # exits 1, code: validation, rule: plan-filter
+hacopa plan create Other --filter 'id in (3, 99)' --json            # exits 1, code: validation, rule: plan-filter
+hacopa plan create Other --filter 'milestone = "Nope"' --json       # exits 1, code: validation, rule: plan-filter
+hacopa plan create Untagged --filter 'tag = none and assignee != "ada"' --json | jq .tickets
 hacopa plan update 1 --lanes assignee --json
 hacopa plan update 1 --description "Launch, minus the announcement." --json | jq .description
-hacopa plan update 1 --json                                # exits 2, code: usage
+hacopa plan update 1 --json                                         # exits 2, code: usage
 ```
 
-Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan-overlap` is one ticket or
-milestone both included and excluded once the write applies (`details.tickets`,
-`details.milestones`). `plan show` adds `layout`: `{lanes, steps, nodes, problems}`, `steps` the
+Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan show` adds `layout`: `{lanes, steps, nodes, problems}`, `steps` the
 number of steps (columns). `lanes` is `[{key, name}]` in order: assignees ignoring case, then
 `{key: "assignee", name: null}` for none; with lanes off, one `{key: null, name: null}`. A node is
 `{ticket, lane, step, slot, readiness, outside}`: `ticket` the id, `lane` an index into `lanes`,
@@ -233,22 +235,24 @@ not draw is `not-in-plan`; an id no ticket has is `not-found`.
 A plan's etag works as a ticket's: every write that changes what its record shows gives it a new
 one. `plan update` and `plan rename` take `--if-match`; on `conflict`, show the plan again, check
 your change still makes sense, retry with the new etag. Writes address a plan by id, so a rename
-elsewhere does not lose it; a show by the old name is `not-found`. `ticket delete` takes the
-ticket out of every plan's lists, `milestone delete` the milestone, and `milestone rename` renames
-it there (the lists hold ids); each gives those plans a new etag and lists them in `changedPlanIds`.
-A status change gives none: the counts are not part of the record. A delete that takes a plan's last
-include leaves it holding every ticket; check `include` after one. Below, Rollout ends holding
-only 3. In jq, `include` is a keyword: write `.include`, never `{include}`.
+elsewhere does not lose it; a show by the old name is `not-found`. `milestone rename` and
+`tag rename` rewrite the filters that name the old name, give those plans a new etag and list them
+in `changedPlanIds`. `ticket delete` and `milestone delete` change no plan: the filter keeps naming
+what is gone, and `missing` lists it (`[{field, value}]`, `field` one of `id`, `title`,
+`milestone`), as does `plan show` without `--json`. A new filter may keep naming what the one it
+replaces named. A status change gives no new etag: the counts are not part of the record. Below,
+Rollout ends holding only 3.
 
 ```sh
+hacopa ticket delete 7 --json | jq -c .changedTicketIds
 loaded=$(hacopa plan show Rollout --json | jq -r .etag)
-hacopa ticket delete 7 --json | jq -c .changedPlanIds
+hacopa plan update 1 --description "Launch first." --json | jq .description
 hacopa plan update 1 --lanes none --if-match "$loaded" --json  # exits 1, code: conflict
-loaded=$(hacopa plan show 1 --json | jq -r .etag)
-hacopa plan update 1 --lanes none --if-match "$loaded" --json | jq -c .exclude
 hacopa milestone rename 3 "Launch 1" --json | jq -c .changedPlanIds
-hacopa milestone delete 3 --json | jq -c .changedPlanIds
-hacopa plan show Rollout --json | jq -c '[.tickets, .include]'
+hacopa plan show Rollout --json | jq .filter
+hacopa milestone delete 3 --json | jq -c .changedTicketIds
+hacopa plan show Rollout --json | jq -c '[.tickets, .missing]'
+hacopa plan update 1 --filter 'milestone = "Launch 1" or id = 3' --json | jq .tickets
 ```
 
 The block `::plan name=<plan>` draws a plan in a page (see `hacopa syntax`); the name matches
@@ -282,7 +286,7 @@ hacopa status rename Review "In review" --json
 hacopa status default "To do" --json
 hacopa status remove "In review" --move-to "In progress" --json
 hacopa tag list --json
-hacopa tag rename docs documentation --json
+hacopa tag rename docs documentation --json | jq -c .changedPlanIds
 hacopa tag rename cli documentation --json      # exits 1, code: name-taken
 hacopa tag delete documentation --json
 hacopa ticket delete 2 --json

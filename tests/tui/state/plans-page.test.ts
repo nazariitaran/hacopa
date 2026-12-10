@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type ErrorDetails, HacopaError } from "../../../src/core/errors.ts";
-import type { MilestoneRecord } from "../../../src/core/milestone.ts";
 import type { PlanRecord } from "../../../src/core/plan/record.ts";
 import { createPlan, listPlans } from "../../../src/service/plans.ts";
 import {
@@ -15,107 +14,76 @@ import { closeHandles } from "./helpers.ts";
 
 afterEach(closeHandles);
 
-const MILESTONES = [
-  { id: 7, name: "Alpha" },
-  { id: 3, name: "Beta" },
-  { id: 9, name: "Gamma" },
-] as MilestoneRecord[];
-
 const PLAN = {
   id: 1,
   name: "Launch",
   description: null,
   lanes: "none",
-  include: { tickets: [12, 4], milestones: ["alpha"] },
-  exclude: { tickets: [], milestones: ["Gamma"] },
+  filter: 'milestone = "Alpha" or id in (4, 12)',
+  missing: [],
   tickets: 0,
   complete: 0,
   etag: "AAAAAA",
 } as PlanRecord;
 
 describe("the form's values", () => {
-  test("show a plan's lists, its milestones by id and ignoring case, and empty lists for a new plan", () => {
-    const fields = planFields(PLAN, MILESTONES);
-    expect(fields).toEqual({
+  test("show a plan's filter as written, and a blank one for a new plan and a plan with none", () => {
+    expect(planFields(PLAN)).toEqual({
       name: "Launch",
       description: "",
       lanes: "none",
-      includeMilestones: [7],
-      excludeMilestones: [9],
-      includeTickets: [4, 12],
-      excludeTickets: [],
+      filter: 'milestone = "Alpha" or id in (4, 12)',
     });
-    expect(planFields(undefined, MILESTONES)).toEqual({
-      name: "",
-      description: "",
-      lanes: "none",
-      includeMilestones: [],
-      excludeMilestones: [],
-      includeTickets: [],
-      excludeTickets: [],
-    });
+    const blank: PlanFields = { name: "", description: "", lanes: "none", filter: "" };
+    expect(planFields(undefined)).toEqual(blank);
+    expect(planFields({ ...PLAN, name: "", filter: null })).toEqual(blank);
   });
 
-  test("give a new plan its milestones in milestone order", () => {
+  test("give a new plan its filter as typed, and a blank one as none", () => {
     const fields: PlanFields = {
       name: "New",
       description: "Why\n",
       lanes: "assignee",
-      includeMilestones: [9, 7],
-      excludeMilestones: [3],
-      includeTickets: [2],
-      excludeTickets: [],
+      filter: 'tag = "ui"',
     };
-    expect(newPlanOf(fields, MILESTONES)).toEqual({
+    expect(newPlanOf(fields)).toEqual({
       name: "New",
       description: "Why\n",
       lanes: "assignee",
-      include: { tickets: [2], milestones: ["Alpha", "Gamma"] },
-      exclude: { tickets: [], milestones: ["Beta"] },
+      filter: 'tag = "ui"',
     });
+    expect(newPlanOf({ ...fields, filter: "  \n " }).filter).toBeNull();
   });
 
-  test("change only what differs; the same names in another case are no change", () => {
-    const fields = planFields(PLAN, MILESTONES);
-    expect(planChangeOf(PLAN, fields, MILESTONES)).toEqual({});
-    expect(
-      planChangeOf(PLAN, { ...fields, lanes: "assignee", excludeTickets: [5] }, MILESTONES),
-    ).toEqual({
+  test("change only what differs", () => {
+    const fields = planFields(PLAN);
+    expect(planChangeOf(PLAN, fields)).toEqual({});
+    expect(planChangeOf(PLAN, { ...fields, lanes: "assignee", filter: "id = 5" })).toEqual({
       lanes: "assignee",
-      exclude: { tickets: [5] },
+      filter: "id = 5",
     });
-    expect(planChangeOf(PLAN, { ...fields, includeMilestones: [7, 3] }, MILESTONES)).toEqual({
-      include: { milestones: ["Alpha", "Beta"] },
-    });
-    expect(planChangeOf(PLAN, { ...fields, description: "Why" }, MILESTONES)).toEqual({
+    expect(planChangeOf(PLAN, { ...fields, filter: " " })).toEqual({ filter: null });
+    expect(planChangeOf({ ...PLAN, filter: null }, { ...fields, filter: "" })).toEqual({});
+    expect(planChangeOf(PLAN, { ...fields, description: "Why" })).toEqual({
       description: "Why",
     });
     const described = { ...PLAN, description: "Why" };
-    expect(planChangeOf(described, { ...fields, description: "Why" }, MILESTONES)).toEqual({});
-    expect(planChangeOf(described, { ...fields, description: "" }, MILESTONES)).toEqual({
+    expect(planChangeOf(described, { ...fields, description: "Why" })).toEqual({});
+    expect(planChangeOf(described, { ...fields, description: "" })).toEqual({
       description: null,
     });
   });
 
   test("a refusal goes under the field it is about", () => {
-    const fields: PlanFields = {
-      ...planFields(PLAN, MILESTONES),
-      includeTickets: [4, 12, 99],
-      excludeTickets: [12],
-    };
     const refused = (code: string, details: ErrorDetails) =>
-      refusedPlanField(new HacopaError(code as "validation", "no", details), fields);
+      refusedPlanField(new HacopaError(code as "validation", "no", details));
     expect(refused("name-taken", {})).toBe("name");
     expect(refused("validation", { rule: "plan-name" })).toBe("name");
-    expect(refused("validation", { rule: "unknown-ticket", id: 99 })).toBe("includeTickets");
-    expect(refused("validation", { rule: "unknown-ticket", id: 98 })).toBe("excludeTickets");
-    expect(refused("validation", { rule: "plan-overlap", tickets: [12], milestones: [] })).toBe(
-      "excludeTickets",
-    );
+    expect(refused("validation", { rule: "plan-filter", line: 1, column: 3 })).toBe("filter");
     expect(
-      refused("validation", { rule: "plan-overlap", tickets: [], milestones: ["Alpha"] }),
-    ).toBe("excludeMilestones");
-    expect(refused("validation", { rule: "unknown-milestone" })).toBeUndefined();
+      refused("validation", { rule: "plan-filter", line: 1, column: 1, field: "id", value: 9 }),
+    ).toBe("filter");
+    expect(refused("validation", { rule: "plan-lanes" })).toBeUndefined();
   });
 });
 
@@ -129,7 +97,7 @@ describe("the state's plans", () => {
       [],
       ["Alpha", "Beta"],
     );
-    await createPlan(loaded.handle, { name: "Launch", include: { milestones: ["Alpha"] } });
+    await createPlan(loaded.handle, { name: "Launch", filter: 'milestone = "Alpha"' });
     await createPlan(loaded.handle, { name: "All" });
     await loaded.app.actions.refresh();
     return loaded;
@@ -146,7 +114,7 @@ describe("the state's plans", () => {
     ]);
   });
 
-  test("follow a ticket write, a milestone rename and a milestone move", async () => {
+  test("follow a ticket write and a milestone rename", async () => {
     const loaded = await project();
     const { app } = loaded;
     const [one = -1, two = -1] = loaded.ids;
@@ -157,15 +125,8 @@ describe("the state's plans", () => {
 
     const alpha = app.getState().project?.milestones[0];
     await app.actions.editMilestone(alpha?.id ?? -1, { name: "First" }, alpha?.etag ?? "");
-    expect(held(loaded)[1]?.include.milestones).toEqual(["First"]);
-
-    const beta = app.getState().project?.milestones[1];
-    await createPlan(loaded.handle, { name: "Both", include: { milestones: ["First", "Beta"] } });
-    await app.actions.moveMilestoneBy(beta?.id ?? -1, -1);
-    expect(held(loaded).find((plan) => plan.name === "Both")?.include.milestones).toEqual([
-      "Beta",
-      "First",
-    ]);
+    expect(held(loaded)[1]?.filter).toBe('milestone = "First"');
+    expect(held(loaded)[1]?.tickets).toBe(2);
     expect(await listPlans(loaded.handle)).toEqual([...held(loaded)]);
   });
 
@@ -179,17 +140,21 @@ describe("the state's plans", () => {
     expect(await listPlans(loaded.handle)).toEqual([...held(loaded)]);
   });
 
-  test("lose a deleted ticket and a deleted milestone from their lists", async () => {
+  test("keep their filter and name what it lacks when a ticket or a milestone is deleted", async () => {
     const loaded = await project();
     const { app } = loaded;
     const [one = -1] = loaded.ids;
-    await createPlan(loaded.handle, { name: "Picked", include: { tickets: [one] } });
+    await createPlan(loaded.handle, { name: "Picked", filter: `id = ${one}` });
     await app.actions.refresh();
     await app.actions.deleteTicket(one);
-    expect(held(loaded).find((plan) => plan.name === "Picked")?.include.tickets).toEqual([]);
+    const picked = held(loaded).find((plan) => plan.name === "Picked");
+    expect(picked?.filter).toBe(`id = ${one}`);
+    expect(picked?.missing).toEqual([{ field: "id", value: one }]);
     const alpha = app.getState().project?.milestones[0];
     await app.actions.deleteMilestone(alpha?.id ?? -1);
-    expect(held(loaded).find((plan) => plan.name === "Launch")?.include.milestones).toEqual([]);
+    const launch = held(loaded).find((plan) => plan.name === "Launch");
+    expect(launch?.filter).toBe('milestone = "Alpha"');
+    expect(launch?.missing).toEqual([{ field: "milestone", value: "Alpha" }]);
     expect(await listPlans(loaded.handle)).toEqual([...held(loaded)]);
   });
 });

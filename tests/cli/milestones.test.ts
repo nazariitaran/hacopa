@@ -244,8 +244,8 @@ describe("the JSON contract", () => {
     expect(deletion).toMatchObject({
       deleted: { id: 1, name: "Alpha", tickets: 2, complete: 1 },
       changedTicketIds: [1, 3],
-      changedPlanIds: [],
     });
+    expect(deletion).not.toHaveProperty("changedPlanIds");
     const after = await tickets(place);
     expect(after.map((t) => t.milestone)).toEqual([null, "Beta", null]);
     const unchanged = (t: Ticket) => ({ ...t, milestone: null, etag: "", updated: "" });
@@ -257,18 +257,18 @@ describe("the JSON contract", () => {
   });
 });
 
-describe("the plans a milestone write changes", () => {
+describe("the plans a milestone rename rewrites", () => {
   async function withPlans(): Promise<Place> {
     const place = await planned();
     await withHandle(place, async (project) => {
-      await createPlan(project, { name: "Includes", include: { milestones: ["Alpha", "Beta"] } });
-      await createPlan(project, { name: "Other", include: { milestones: ["Beta"] } });
-      await createPlan(project, { name: "Excludes", exclude: { milestones: ["Alpha"] } });
+      await createPlan(project, { name: "Includes", filter: 'milestone in ("Alpha", "Beta")' });
+      await createPlan(project, { name: "Other", filter: 'milestone = "Beta"' });
+      await createPlan(project, { name: "Excludes", filter: 'milestone != "alpha"' });
     });
     return place;
   }
 
-  test("rename and delete list them in JSON", async () => {
+  test("rename lists them in JSON; delete leaves every plan as it was", async () => {
     const place = await withPlans();
     const rename = ok(await run(["milestone", "rename", "1", "Launch", "--json"], place));
     expect(rename).toMatchObject({
@@ -277,21 +277,26 @@ describe("the plans a milestone write changes", () => {
       changedTicketIds: [1, 3],
       changedPlanIds: [1, 3],
     });
-    const deletion = ok(await run(["milestone", "delete", "2", "--json"], place));
-    expect(deletion).toMatchObject({
-      deleted: { id: 2, name: "Beta" },
-      changedTicketIds: [2],
-      changedPlanIds: [1, 2],
-    });
+    const before = ok(await run(["plan", "list", "--json"], place));
+    ok(await run(["milestone", "delete", "2", "--json"], place));
+    const after = ok(await run(["plan", "list", "--json"], place)) as { etag: string }[];
+    expect(after.map((plan) => plan.etag)).toEqual(
+      (before as { etag: string }[]).map((plan) => plan.etag),
+    );
+    expect(after).toMatchObject([
+      { name: "Excludes", filter: 'milestone != "Launch"', missing: [] },
+      { name: "Includes", missing: [{ field: "milestone", value: "Beta" }] },
+      { name: "Other", missing: [{ field: "milestone", value: "Beta" }] },
+    ]);
   });
 
-  test("rename and delete list them in text", async () => {
+  test("rename lists them in text", async () => {
     const place = await withPlans();
     expect((await run(["milestone", "rename", "1", "Launch"], place)).stdout).toBe(
       "renamed milestone Alpha to Launch\n2 tickets changed: 1, 3\n2 plans changed: 1, 3\n",
     );
     expect((await run(["milestone", "delete", "2"], place)).stdout).toBe(
-      "deleted milestone Beta\n1 ticket changed: 2\n2 plans changed: 1, 2\n",
+      "deleted milestone Beta\n1 ticket changed: 2\n",
     );
   });
 });
@@ -402,7 +407,6 @@ describe("human-readable output", () => {
     expect((await run(["milestone", "delete", "2"], place)).stdout).toMatchInlineSnapshot(`
       "deleted milestone Beta
       1 ticket changed: 2
-      no plan changed
       "
     `);
     expect((await run(["milestone", "list"], await newProject())).stdout).toBe("no milestones\n");

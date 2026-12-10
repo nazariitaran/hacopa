@@ -22,7 +22,7 @@ beforeAll(async () => {
   const place = { home, cwd: REPO };
   for (const argv of [
     ["milestone", "create", "Launch"],
-    ["plan", "create", "Ship", "--include-milestone", "Launch", "--include", "1,2"],
+    ["plan", "create", "Ship", "--filter", 'milestone = "Launch" or id in (1, 2)'],
     ["folder", "create", "guides"],
     ["page", "create", "Install", "--folder", "guides", "--body", "# Install"],
     ["page", "create", "Commented", "--body", "# Guide\n\nCheck the config.\n"],

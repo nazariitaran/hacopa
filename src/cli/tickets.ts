@@ -9,7 +9,6 @@ import {
   updateTicket,
 } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
-import { changedPlansText } from "./output.ts";
 import { idArg, parsedId, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
@@ -208,7 +207,7 @@ export async function ticketDelete(call: Call): Promise<CommandOutput> {
       : `${changed.length} ${changed.length === 1 ? "ticket" : "tickets"} lost a dependency: ${changed.join(", ")}`;
   return {
     value: result,
-    text: `deleted ticket ${result.deleted.id}: ${result.deleted.title}\n${lost}\n${changedPlansText(result.changedPlanIds)}`,
+    text: `deleted ticket ${result.deleted.id}: ${result.deleted.title}\n${lost}`,
   };
 }
 

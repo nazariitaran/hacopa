@@ -30,16 +30,17 @@
 //   plans <project id> <name> <count> <offset> <kept ticket> <first doomed ticket>
 //         <doomed tickets> <doomed milestones>
 //                                after "go": create the plans "<name> <n>" for n below <count>,
-//                                each including <kept ticket> and the milestone Kept and naming
-//                                one doomed ticket and one doomed milestone ("Doomed <n>") in each
-//                                list, chosen by <offset> + n; a list item refused as unknown is
-//                                dropped and the create tried again. Then turn each plan's lanes
+//                                each filter holding <kept ticket> and the milestone Kept, one
+//                                doomed ticket and one doomed milestone ("Doomed <n>"), and
+//                                leaving out another doomed ticket, chosen by <offset> + n; a value
+//                                refused as unknown is dropped and the create tried again. Then
+//                                turn each plan's lanes
 //                                on against the etag its create gave, and again against the one
 //                                read after each conflict. Reply
 //                                "ok <conflicts>"
 //   delete-doomed <project id> <first doomed ticket> <doomed tickets> <doomed milestones>
 //                                after "go": delete the doomed tickets and milestones in turn,
-//                                reply "ok <plans changed>"
+//                                reply "ok <deleted>"
 //
 // A failure replies "error <code> <message>".
 
@@ -316,12 +317,29 @@ async function writeMilestones(
   reply("ok");
 }
 
-function refusedItem(error: unknown): { id?: number; name?: string } | undefined {
+/** The ticket id or milestone name a refused filter names that the project lacks. */
+function refusedItem(error: unknown): { id: number } | { name: string } | undefined {
   if (!(error instanceof HacopaError) || error.code !== "validation") return undefined;
-  const { rule, id, name } = error.details;
-  if (rule === "unknown-ticket" && typeof id === "number") return { id };
-  if (rule === "unknown-milestone" && typeof name === "string") return { name };
+  const { rule, field, value } = error.details;
+  if (rule !== "plan-filter") return undefined;
+  if (field === "id" && typeof value === "number") return { id: value };
+  if (field === "milestone" && typeof value === "string") return { name: value };
   return undefined;
+}
+
+/** `(id in (…) or milestone in (…)) and id not in (…)`, leaving out what is empty. */
+function planFilter(include: number[], milestones: string[], exclude: number[]): string {
+  const held = [
+    ...(include.length === 0 ? [] : [`id in (${include.join(", ")})`]),
+    ...(milestones.length === 0
+      ? []
+      : [`milestone in (${milestones.map((m) => JSON.stringify(m)).join(", ")})`]),
+  ];
+  const parts = [
+    ...(held.length === 0 ? [] : [`(${held.join(" or ")})`]),
+    ...(exclude.length === 0 ? [] : [`id not in (${exclude.join(", ")})`]),
+  ];
+  return parts.join(" and ");
 }
 
 async function writePlans(id: string, args: readonly number[], name: string): Promise<void> {
@@ -334,27 +352,24 @@ async function writePlans(id: string, args: readonly number[], name: string): Pr
   const created: { id: number; etag: string }[] = [];
   for (let n = 0; n < count; n++) {
     const seed = offset + n;
-    let tickets = { include: [kept, doomedTicket(seed)], exclude: [doomedTicket(seed + 1)] };
-    let named = { include: ["Kept", doomedMilestone(seed)], exclude: [doomedMilestone(seed + 1)] };
+    let include = [kept, doomedTicket(seed)];
+    let exclude = [doomedTicket(seed + 1)];
+    let named = ["Kept", doomedMilestone(seed)];
     for (;;) {
       try {
         const plan = await createPlan(project, {
           name: `${name} ${n}`,
-          include: { tickets: tickets.include, milestones: named.include },
-          exclude: { tickets: tickets.exclude, milestones: named.exclude },
+          filter: planFilter(include, named, exclude),
         });
         created.push({ id: plan.id, etag: plan.etag });
         break;
       } catch (error) {
         const item = refusedItem(error);
         if (item === undefined) throw error;
-        const keep = (each: number) => each !== item.id;
-        const keepName = (each: string) => each !== item.name;
-        tickets = { include: tickets.include.filter(keep), exclude: tickets.exclude.filter(keep) };
-        named = {
-          include: named.include.filter(keepName),
-          exclude: named.exclude.filter(keepName),
-        };
+        if ("id" in item) {
+          include = include.filter((each) => each !== item.id);
+          exclude = exclude.filter((each) => each !== item.id);
+        } else named = named.filter((each) => each !== item.name);
       }
     }
   }
@@ -382,17 +397,20 @@ async function deleteDoomed(id: string, args: readonly number[]): Promise<void> 
   const milestoneIds = new Map((await listMilestones(project)).map((m) => [m.name, m.id]));
   reply("ready");
   await nextLine();
-  let changed = 0;
+  let deleted = 0;
   for (let n = 0; n < Math.max(doomed, milestones); n++) {
-    if (n < doomed) changed += (await deleteTicket(project, firstDoomed + n)).changedPlanIds.length;
+    if (n < doomed) {
+      await deleteTicket(project, firstDoomed + n);
+      deleted++;
+    }
     if (n < milestones) {
-      const doomedId = milestoneIds.get(`Doomed ${n}`) ?? 0;
-      changed += (await deleteMilestone(project, doomedId)).changedPlanIds.length;
+      await deleteMilestone(project, milestoneIds.get(`Doomed ${n}`) ?? 0);
+      deleted++;
     }
     await Bun.sleep(2);
   }
   await project.close();
-  reply(`ok ${changed}`);
+  reply(`ok ${deleted}`);
 }
 
 const [role, path = "", ...args] = process.argv.slice(2);

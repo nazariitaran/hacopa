@@ -36,10 +36,10 @@ async function project(
   const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
   const launch = await createPlan(loaded.handle, {
     name: "Launch",
-    include: { milestones: ["Alpha"] },
+    filter: 'milestone = "Alpha"',
     description: described.plan ?? null,
   });
-  await createPlan(loaded.handle, { name: "Bare", include: { milestones: ["Beta"] } });
+  await createPlan(loaded.handle, { name: "Bare", filter: 'milestone = "Beta"' });
   if (described.milestone !== undefined) {
     const alpha = await idOf(loaded.handle, "milestone", "Alpha");
     await setMilestoneDescription(loaded.handle, alpha, described.milestone);

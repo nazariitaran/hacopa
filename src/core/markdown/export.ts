@@ -9,6 +9,7 @@ import type { TicketComment } from "../comment.ts";
 import { ICONS, READINESS_ICONS } from "../icons.ts";
 import type { MilestoneRecord } from "../milestone.ts";
 import { foldName } from "../names.ts";
+import { planHolds } from "../plan/filter.ts";
 import { LANE_KINDS } from "../plan/lanes.ts";
 import { layoutPlan, planInput } from "../plan/layout.ts";
 import type { PlanRecord } from "../plan/record.ts";
@@ -747,7 +748,7 @@ function renderPlan(attrs: Record<string, string>, ctx: ExportContext): string {
   if (plan === undefined) {
     return `> [!WARNING]\n> Plan "${oneLine(name)}" does not exist.`;
   }
-  const graph = layoutPlan(planInput(plan, ctx.tickets, LANE_KINDS[plan.lanes]));
+  const graph = layoutPlan(planInput(planHolds(plan.filter), ctx.tickets, LANE_KINDS[plan.lanes]));
   if (graph.layout.nodes.length === 0) {
     return `**${oneLine(plan.name)}**\n\n*The plan holds no tickets.*`;
   }

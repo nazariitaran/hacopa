@@ -19,6 +19,7 @@ describe("the tag service", () => {
         tag: { name: "tools", tickets: 2 },
         previousName: "cli",
         changedTicketIds: [1, 2],
+        changedPlanIds: [],
       });
       const renamed = await getTicket(project, 1);
       expect(renamed.tags).toEqual(["docs", "tools"]);

@@ -118,32 +118,37 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 ## Plans
 
 - A plan is a row of `plan` (`AUTOINCREMENT`, so a deleted id is never given again). Its `lanes` is
-  a lane kind's name, checked by `checkPlanLanes` in `src/core/plan/record.ts`. Its four lists are
-  rows of `plan_ticket` and `plan_milestone`, `included` 1 for an include list and 0 for an exclude
-  list. They hold ids, so a milestone rename shows in the plan. The key is the plan and the ticket
-  or milestone, so a row cannot stand in both lists: the overlap rule (`checkPlanOverlap`) is in
-  code, and the key backs it up.
-- The link rows cascade on the plan key only. A ticket delete and a milestone delete first call
-  `editPlansListing` in `src/store/sqlite/plan-links.ts`, which gives every plan whose lists name
-  the row a new etag and deletes its link rows, in the same transaction, before the row itself is
-  deleted; a delete that skipped it fails on the foreign key. A milestone rename calls it too,
-  keeping the rows. Their results list those plans in `changedPlanIds`.
+  a lane kind's name, checked by `checkPlanLanes` in `src/core/plan/record.ts`. Its `filter` is the
+  query as the user wrote it, or `NULL` for none, which holds every ticket; a blank one is stored
+  as `NULL` (`storedFilter`). The language, its parser, its evaluator and the rewrites are in
+  `src/core/plan/filter.ts`. A stored filter always parses: a write parses it before it opens its
+  transaction, and one that does not is `validation` with the rule `plan-filter`, `line` and
+  `column`.
+- The filter names tickets, titles, milestones, tags and assignees by value, with no link rows, so
+  a ticket or milestone delete leaves every plan as it is. A record's `missing` lists the ids,
+  titles and milestones its filter names that the project lacks, worked out on each read; tags and
+  assignees are never missing. A write that gives a filter looks up, in its own transaction, every
+  id, title and milestone it names (`checkFilterReferences`): one the project lacks is refused,
+  with `field` and, but for a title, which is ticket content, `value`, unless the filter it replaces named it too, so a plan whose filter
+  names something deleted since can still be edited.
+- A milestone rename and a tag rename call `renameInPlanFilters` in `src/store/sqlite/plan-links.ts`
+  in their transaction: every filter value of that field that names the old name, ignoring case, is
+  replaced by the new name, quoted, and the rest of the text stays as written. Each plan changed
+  gets a new etag, and the rename lists them in `changedPlanIds`.
 - A plan's etag works as a milestone's: `createPlan` gives one, and `updatePlan`, the one write of
-  the name, the description, the lanes and the lists, gives a new one in the `UPDATE` that checks
+  the name, the description, the lanes and the filter, gives a new one in the `UPDATE` that checks
   the etag the caller loaded (`WHERE id = ? AND etag = ?`), else the one read in the transaction.
-  The caller's etag is checked before every rule that reads the database (a taken name, an unknown
-  ticket or milestone, an overlap), so a stale write is always `conflict`. A write that leaves the
-  plan as stored writes nothing but still checks the caller's etag.
+  The caller's etag is checked before every rule that reads the database (a taken name, a filter
+  naming what the project lacks), so a stale write is always `conflict`. A write that leaves the
+  plan as stored writes nothing but still checks the caller's etag; a filter is the same when its
+  text is.
 - The etag follows what the record shows, not the counts: a ticket's status change, a ticket edit,
-  a move, and a milestone date change or move leave it.
-- An update replaces each list it gives and keeps the others; the overlap is judged on the lists
-  after the write. Every ticket id and milestone name a write gives is looked up in its own write
-  transaction (`unknown-ticket`, `unknown-milestone`).
-- The `tickets` and `complete` counts are what `planMembership` holds, read in the same transaction
-  as the plans; nothing stores them. `planProgress` counts them from the tickets counted by
-  milestone and category and the tickets the lists name, so listing plans reads every ticket once,
-  not once per plan. `getPlan` reads every ticket once and returns what `planInput` keeps of them,
-  so the plan, its tickets and its outside cards are of one moment.
+  a move, a delete, and a milestone date change or move leave it.
+- The `tickets` and `complete` counts and `missing` are worked out in the same transaction as the
+  plans; nothing stores them. Listing plans reads every ticket once, its fields folded once, and
+  tests each plan's filter on them in code: SQL cannot fold names as `foldName` does. `getPlan`
+  reads every ticket once and returns what `planInput` keeps of them, so the plan, its tickets and
+  its outside cards are of one moment.
 
 ## Pages and folders
 

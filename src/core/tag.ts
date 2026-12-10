@@ -13,6 +13,8 @@ export interface TagRename {
   /** The name the tag had, as stored. */
   readonly previousName: string;
   readonly changedTicketIds: readonly number[];
+  /** The plans whose filter named the tag, rewritten to name it by its new name. */
+  readonly changedPlanIds: readonly number[];
 }
 
 /** What deleting a tag did: the tickets that had it, by id, no longer do. */

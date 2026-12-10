@@ -48,7 +48,7 @@ describe("syntax reference and page checker in the TUI", () => {
           milestone: "Beta",
         });
       }
-      await createPlan(handle, { name: "Release", include: { milestones: ["Beta"] } });
+      await createPlan(handle, { name: "Release", filter: 'milestone = "Beta"' });
       await createPage(handle, { name: "Setup", folder: "", body: "# Setup\n" });
       await createFolder(handle, "guides");
       await createPage(handle, { name: "Install", folder: "guides", body: "# Install\n" });

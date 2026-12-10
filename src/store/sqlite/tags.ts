@@ -10,6 +10,7 @@ import {
 } from "../../core/tag.ts";
 import { newEtag, type RandomBytes } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
+import { renameInPlanFilters } from "./plan-links.ts";
 
 export interface TagRow {
   id: number;
@@ -75,7 +76,10 @@ export function listTags(db: Database): TagRecord[] {
     .sort((a, b) => compareNames(a.name, b.name));
 }
 
-/** A rename is one row; a new name equal to the current one writes nothing. */
+/**
+ * A rename is one row, and rewrites the plan filters that name the tag; a new name equal to the
+ * current one writes nothing.
+ */
 export function renameTag(
   db: Database,
   name: string,
@@ -88,16 +92,23 @@ export function renameTag(
     return writeTransaction(db, () => {
       const tag = addressedTag(db, name);
       if (tag.name === newName) {
-        return { tag: tagRecord(db, tag), previousName: tag.name, changedTicketIds: [] };
+        return {
+          tag: tagRecord(db, tag),
+          previousName: tag.name,
+          changedTicketIds: [],
+          changedPlanIds: [],
+        };
       }
       const holder = readTags(db).find((t) => t.id !== tag.id && sameName(t.name, newName));
       if (holder !== undefined) throw tagNameTaken(holder.name);
       db.run("UPDATE tag SET name = ? WHERE id = ?", [newName, tag.id]);
       const changedTicketIds = editTaggedTickets(db, tag.id, now, random);
+      const changedPlanIds = renameInPlanFilters(db, "tag", tag.name, newName, random);
       return {
         tag: tagRecord(db, { id: tag.id, name: newName }),
         previousName: tag.name,
         changedTicketIds,
+        changedPlanIds,
       };
     });
   } catch (error) {

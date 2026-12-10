@@ -365,7 +365,7 @@ describe("several processes at once", () => {
       for (const worker of everyone) worker.send("go");
       const replies = await Promise.all(writers.map((w) => w.receive()));
       for (const line of replies) expect(line).toMatch(/^ok \d+$/);
-      expect(await deleter.receive()).toMatch(/^ok [1-9]\d*$/);
+      expect(await deleter.receive()).toBe(`ok ${doomed + doomedMilestones}`);
       expect(await Promise.all(everyone.map((w) => w.exited()))).toEqual(
         Array(PROCESSES + 1).fill(0),
       );
@@ -379,19 +379,20 @@ describe("several processes at once", () => {
         Array.from({ length: count }, (_, n) => `w${w} ${n}`),
       );
       expect(plans.map((p) => p.name).sort()).toEqual([...expected].sort());
+      const doomedIds = new Set(Array.from({ length: doomed }, (_, n) => firstDoomed + n));
       for (const plan of plans) {
         const writer = Number(plan.name.slice(1, plan.name.indexOf(" ")));
-        expect({
-          name: plan.name,
-          lanes: plan.lanes,
-          include: plan.include,
-          exclude: plan.exclude,
-        }).toEqual({
+        const held = (await store.getPlan(plan.id)).tickets.map((t) => t.id);
+        expect({ name: plan.name, lanes: plan.lanes, held }).toEqual({
           name: plan.name,
           lanes: "assignee",
-          include: { tickets: [writer + 1], milestones: ["Kept"] },
-          exclude: { tickets: [], milestones: [] },
+          held: [writer + 1],
         });
+        expect(plan.filter).toContain('"Kept"');
+        for (const missing of plan.missing) {
+          if (missing.field === "id") expect(doomedIds.has(missing.value)).toBe(true);
+          else expect(`${missing.field} ${missing.value}`).toMatch(/^milestone Doomed \d+$/);
+        }
       }
     } finally {
       await store.close();

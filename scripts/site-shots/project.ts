@@ -163,8 +163,8 @@ export function makeSampleProject(cwd: string, home: string, pages: readonly Sam
     "plan",
     "create",
     "Beta launch",
-    "--include-milestone",
-    "Public beta",
+    "--filter",
+    'milestone = "Public beta"',
     "--lanes",
     "assignee",
   ]);

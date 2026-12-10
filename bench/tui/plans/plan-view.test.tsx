@@ -46,7 +46,11 @@ test("a 1,000-ticket plan over 4,000 tickets draws its first frame, and moves to
       db.close();
     }
     const ids = Array.from({ length: PLANNED }, (_, i) => i + 1);
-    await createPlan(handle, { name: "Big", lanes: "assignee", include: { tickets: ids } });
+    await createPlan(handle, {
+      name: "Big",
+      lanes: "assignee",
+      filter: `id in (${ids.join(", ")})`,
+    });
   });
   const { app } = loaded;
   const plan = app.getState().project?.plans[0];

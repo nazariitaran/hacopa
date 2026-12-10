@@ -337,30 +337,6 @@ describe("the schema", () => {
         "INSERT INTO plan (name, lanes, etag) VALUES ('ROADMAP', 'none', 'aB3dE9')",
       ],
       [
-        "a plan lists a ticket once",
-        "UNIQUE",
-        ["INSERT INTO plan_ticket VALUES (1, 1, 1)"],
-        "INSERT INTO plan_ticket VALUES (1, 1, 0)",
-      ],
-      [
-        "a ticket that a plan lists cannot be deleted",
-        "FOREIGN KEY",
-        ["INSERT INTO plan_ticket VALUES (1, 1, 1)"],
-        "DELETE FROM ticket",
-      ],
-      [
-        "a plan lists a milestone once",
-        "UNIQUE",
-        ["INSERT INTO plan_milestone VALUES (1, 1, 1)"],
-        "INSERT INTO plan_milestone VALUES (1, 1, 0)",
-      ],
-      [
-        "a milestone that a plan lists cannot be deleted",
-        "FOREIGN KEY",
-        ["INSERT INTO plan_milestone VALUES (1, 1, 1)"],
-        "DELETE FROM milestone",
-      ],
-      [
         "top-level folder names are unique ignoring case",
         "UNIQUE",
         [],

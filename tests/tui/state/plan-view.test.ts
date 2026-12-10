@@ -12,7 +12,6 @@ import {
   planGraphOf,
   planViewStart,
   removalChange,
-  removesLastInclude,
   sized,
   traceShown,
   wheeled,
@@ -24,8 +23,8 @@ function plan(fields: Partial<PlanRecord> = {}): PlanRecord {
     name: "P",
     description: null,
     lanes: "none",
-    include: { tickets: [], milestones: [] },
-    exclude: { tickets: [], milestones: [] },
+    filter: null,
+    missing: [],
     tickets: 0,
     complete: 0,
     etag: "abcdef",
@@ -52,45 +51,30 @@ function ticket(id: number, fields: Partial<TicketRecord> = {}): TicketRecord {
 }
 
 describe("taking a ticket out of a plan", () => {
-  test("one included by id leaves the include list only", () => {
-    const change = removalChange(plan({ include: { tickets: [1, 2], milestones: [] } }), ticket(2));
-    expect(change).toEqual({ include: { tickets: [1] } });
+  test("a plan with no filter gets one that excludes the ticket", () => {
+    expect(removalChange(plan(), 3)).toEqual({ filter: "id != 3" });
   });
 
-  test("one in by its milestone joins the exclude list", () => {
-    const filters = plan({
-      include: { tickets: [], milestones: ["Alpha"] },
-      exclude: { tickets: [7], milestones: [] },
+  test("a filter gets the ticket's exclusion added, an `or` in parentheses", () => {
+    expect(removalChange(plan({ filter: 'milestone = "Alpha"' }), 2)).toEqual({
+      filter: 'milestone = "Alpha" and id != 2',
     });
-    expect(removalChange(filters, ticket(2, { milestone: "alpha" }))).toEqual({
-      exclude: { tickets: [7, 2] },
+    expect(removalChange(plan({ filter: "id = 1 or id = 2" }), 2)).toEqual({
+      filter: "(id = 1 or id = 2) and id != 2",
     });
   });
 
-  test("one included by id and by its milestone leaves the one list and joins the other", () => {
-    const filters = plan({ include: { tickets: [2], milestones: ["Alpha"] } });
-    expect(removalChange(filters, ticket(2, { milestone: "Alpha" }))).toEqual({
-      include: { tickets: [] },
-      exclude: { tickets: [2] },
+  test("a last exclusion by id takes the ticket's id", () => {
+    expect(removalChange(plan({ filter: 'milestone = "Alpha" and id != 7' }), 2)).toEqual({
+      filter: 'milestone = "Alpha" and id not in (7, 2)',
+    });
+    expect(removalChange(plan({ filter: "id not in (7, 8)" }), 2)).toEqual({
+      filter: "id not in (7, 8, 2)",
     });
   });
 
-  test("in a plan with no filters, it joins the exclude list", () => {
-    expect(removalChange(plan(), ticket(3))).toEqual({ exclude: { tickets: [3] } });
-  });
-
-  test("the last ticket a plan includes, with no milestone included, is refused", () => {
-    const one = plan({ include: { tickets: [3], milestones: [] } });
-    expect(removesLastInclude(one, 3)).toBe(true);
-    expect(removesLastInclude(one, 4)).toBe(false);
-    expect(removesLastInclude(plan({ include: { tickets: [3, 4], milestones: [] } }), 3)).toBe(
-      false,
-    );
-    expect(removesLastInclude(plan({ include: { tickets: [3], milestones: ["Alpha"] } }), 3)).toBe(
-      false,
-    );
-    // A plan that includes nothing holds every ticket already; taking one out excludes it.
-    expect(removesLastInclude(plan(), 3)).toBe(false);
+  test("the last ticket a plan names by id can be taken out", () => {
+    expect(removalChange(plan({ filter: "id = 3" }), 3)).toEqual({ filter: "id = 3 and id != 3" });
   });
 });
 

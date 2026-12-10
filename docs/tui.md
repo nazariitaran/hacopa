@@ -465,16 +465,15 @@ the keys; this file holds the mechanics behind them.
 
 ## The Plans page
 
-- A plan's counts follow the tickets and its lists name milestones, so the plans are read wherever
-  the milestones are: on open, on refresh, in `withMilestones()` after every ticket write, and after
-  every milestone write, a move included, since a plan lists its milestones in milestone order.
+- A plan's counts and `missing` follow the tickets and the milestones its filter names, and a
+  milestone rename rewrites filters, so the plans are read wherever the milestones are: on open, on
+  refresh, in `withMilestones()` after every ticket write, and after every milestone write.
 - A plan action writes by the plan's id, as a milestone action does. One deleted elsewhere is read
-  away before its failure is the notice; an
-  unknown milestone reads the milestones again, so the form's selects show them as they are.
-- The plan form holds its included and excluded milestones by milestone id in two multiselect
-  pickers and reads the state's milestones as it draws, so a rename elsewhere keeps the choice and
-  a delete drops it with the next read. A save names the milestones as the state holds them when
-  it is sent, so after Reload or Overwrite it sends the names `readPlan()` read.
+  away before its failure is the notice; a filter refused for naming what the project lacks reads
+  the tickets, the milestones and the plans again, so the state shows them as they are.
+- The plan form's filter is a text area of `FILTER_ROWS` rows, sent as typed; a `plan-filter`
+  refusal shows under it. After Overwrite the form sends its own filter text, so a milestone it
+  names that was renamed elsewhere since is refused, and the user sees the new name on the plan.
 
 ## The plan view
 
@@ -483,10 +482,10 @@ the keys; this file holds the mechanics behind them.
   screen's `planView`, changed only by `setPlanView()`. A command computes the next one with the
   pure moves of `src/tui/state/plan-view.ts` from the state as it runs.
 - `pushMilestonePlan(id)` opens a plan screen with a `milestoneId` and no `planId`: the plan of
-  that milestone's tickets, which nothing stores. `milestonePlan()` makes its filters once per
-  milestone record, so the layout is kept as a stored plan's is; the screen closes with its
-  milestone, and offers no edit or remove, which need a stored plan. Its `d` shows the milestone's
-  description, as the milestone screen's does.
+  that milestone's tickets, which nothing stores. `milestonePlan()` makes its filter, naming the
+  milestone, once per milestone record, so the layout is kept as a stored plan's is; the screen
+  closes with its milestone, and offers no edit or remove, which need a stored plan. Its `d` shows
+  the milestone's description, as the milestone screen's does.
 - The screen reads no plan contents of its own: `planGraphOf()` lays the plan out with
   `planInput()` over the state's tickets, which is what `getPlan` reads, so every read that puts
   the tickets or the plans into the state draws the plan again.
@@ -501,10 +500,12 @@ the keys; this file holds the mechanics behind them.
   pan start from the pan as drawn. A `null` density is the one that fits that size.
 - The wheel sums each event's part of a cell and pans by the whole cells of the sum; no timer
   gathers a burst.
-- `x` writes one plan update against the etag of the record the view drew; a `conflict`, or an
-  `unknown-ticket` refusal (the ticket was deleted elsewhere), reads the tickets, the milestones and
-  the plans again and writes nothing. It refuses, with a notice, the last ticket a plan includes
-  when it includes no milestone: the plan would include nothing, and so hold every ticket.
+- `x` writes one plan update against the etag of the record the view drew, its filter rewritten by
+  `filterWithout()` to leave the ticket out; a `conflict`, or a `plan-filter` refusal naming the id
+  (the ticket was deleted elsewhere), reads the tickets, the milestones and the plans again and
+  writes nothing.
+- The header shows, between the plan's name and the legend, the warning `missingText()` gives for a
+  stored plan whose filter names what the project lacks; the name keeps `NAME_MIN` columns.
 
 ## The diagram view
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ErrorDetails } from "../../../src/core/errors.ts";
 import type { LaneChoice } from "../../../src/core/plan/lanes.ts";
-import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
+import type { NewPlan, PlanChange, PlanRecord } from "../../../src/core/plan/record.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
@@ -11,38 +11,31 @@ const NOW = Date.UTC(2026, 10, 26, 9, 30);
 const LATER = NOW + 60_000;
 /** One blank name and one with a control character; `tests/core` tries every rule. */
 const BAD_NAMES = ["  ", "Esc\u001b[31m"];
-const NO_LISTS = {
-  include: { tickets: [], milestones: [] },
-  exclude: { tickets: [], milestones: [] },
-};
 
 function create(store: Store, ticket: Partial<NewTicket> = {}): Promise<TicketRecord> {
   return store.createTicket({ title: "A ticket", ...ticket }, NOW);
 }
 
 /**
- * Alpha, Beta and Gamma. Ticket 1 is in Alpha and Done, 2 in Beta waiting for 5, 3 in Alpha waiting
- * for 2, 4 in none waiting for 1, and 5 in none. Gives the milestones' ids.
+ * Alpha, Beta and Gamma. Ticket 1 is in Alpha and Done, tagged ui and assigned to ada; 2 in Beta
+ * waiting for 5, tagged api; 3 in Alpha waiting for 2, titled "Ship it"; 4 in none waiting for 1,
+ * tagged ui and api; and 5 in none. Gives the milestones' ids.
  */
 async function seeded(store: Store): Promise<{ alpha: number; beta: number; gamma: number }> {
   const alpha = await store.createMilestone("Alpha");
   const beta = await store.createMilestone("Beta");
   const gamma = await store.createMilestone("Gamma");
-  await create(store, { milestone: "Alpha", status: "Done" });
-  await create(store, { milestone: "Beta" });
-  await create(store, { milestone: "Alpha", dependsOn: [2] });
-  await create(store, { dependsOn: [1] });
+  await create(store, { milestone: "Alpha", status: "Done", tags: ["ui"], assignee: "ada" });
+  await create(store, { milestone: "Beta", tags: ["api"] });
+  await create(store, { milestone: "Alpha", dependsOn: [2], title: "Ship it" });
+  await create(store, { dependsOn: [1], tags: ["ui", "api"] });
   await create(store);
   await store.updateTicket(2, { dependsOn: [5] }, NOW);
   return { alpha: alpha.id, beta: beta.id, gamma: gamma.id };
 }
 
-function plan(store: Store, name: string, lists: Omit<NewPlan, "name"> = {}): Promise<PlanRecord> {
-  return store.createPlan({ name, ...lists });
-}
-
-async function ticketEtags(store: Store): Promise<Record<number, string>> {
-  return Object.fromEntries((await store.listTickets()).map((t) => [t.id, t.etag]));
+function plan(store: Store, name: string, fields: Omit<NewPlan, "name"> = {}): Promise<PlanRecord> {
+  return store.createPlan({ name, ...fields });
 }
 
 async function planEtags(store: Store): Promise<Record<number, string>> {
@@ -56,8 +49,8 @@ function changed(before: Record<number, string>, after: Record<number, string>):
     .filter((id) => before[id] !== after[id]);
 }
 
-function lists(record: PlanRecord): Pick<PlanRecord, "include" | "exclude"> {
-  return { include: record.include, exclude: record.exclude };
+async function filters(store: Store): Promise<[string, string | null][]> {
+  return (await store.listPlans()).map((p) => [p.name, p.filter]);
 }
 
 export function planContract(factory: StoreFactory): void {
@@ -69,7 +62,7 @@ export function planContract(factory: StoreFactory): void {
         });
       });
 
-      test("a new plan has lanes off and no lists, and holds every ticket", async () => {
+      test("a new plan has lanes off and no filter, and holds every ticket", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
           const created = await plan(store, "All");
@@ -78,58 +71,51 @@ export function planContract(factory: StoreFactory): void {
             name: "All",
             description: null,
             lanes: "none",
-            ...NO_LISTS,
+            filter: null,
+            missing: [],
             tickets: 5,
             complete: 1,
             etag: created.etag,
           });
           expect(created.etag).toMatch(/^[A-Za-z0-9]{6}$/);
-          expect(new Set(Object.keys(created))).toEqual(
-            new Set([
-              "id",
-              "name",
-              "description",
-              "lanes",
-              "include",
-              "exclude",
-              "tickets",
-              "complete",
-              "etag",
-            ]),
-          );
+          expect(Object.keys(created)).toEqual([
+            "id",
+            "name",
+            "description",
+            "lanes",
+            "filter",
+            "missing",
+            "tickets",
+            "complete",
+            "etag",
+          ]);
           expect(JSON.parse(JSON.stringify(created))).toEqual(created);
           expect(await store.listPlans()).toEqual([created]);
           expect((await store.getPlan(created.id)).plan).toEqual(created);
         });
       });
 
-      test("each list round-trips, ids in id order and milestones in milestone order, once each", async () => {
+      test("the filter round-trips as written; a blank one is none", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const created = await plan(store, "Mixed", {
-            lanes: "assignee",
-            include: { tickets: [5, 4, 5], milestones: ["gamma", "ALPHA", "alpha"] },
-            exclude: { tickets: [3], milestones: ["Beta"] },
-          });
-          const expected = {
-            include: { tickets: [4, 5], milestones: ["Alpha", "Gamma"] },
-            exclude: { tickets: [3], milestones: ["Beta"] },
-          };
-          expect(lists(created)).toEqual(expected);
-          expect(created).toMatchObject({ lanes: "assignee", tickets: 3, complete: 1 });
+          const written = '  milestone in ("alpha",  "BETA")\n  and tag != "ui"\n';
+          const created = await plan(store, "Mixed", { lanes: "assignee", filter: written });
+          expect(created).toMatchObject({ filter: written, lanes: "assignee", tickets: 2 });
           await withOpenedStore(factory, (await store.getProject()).id, async (again) => {
             expect(await again.listPlans()).toEqual([created]);
           });
+          expect((await plan(store, "Blank", { filter: " \n " })).filter).toBeNull();
+          expect((await plan(store, "Null", { filter: null })).filter).toBeNull();
         });
       });
 
       test("lists the plans by name ignoring case, each with its counts", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          await plan(store, "beta", { include: { milestones: ["Beta"] } });
-          await plan(store, "Alpha", { include: { milestones: ["Alpha"] } });
-          await plan(store, "Ärger", { include: { tickets: [4, 5] } });
-          await plan(store, "gamma", { include: { milestones: ["Gamma"] } });
+          await plan(store, "beta", { filter: 'milestone = "Beta"' });
+          await plan(store, "Alpha", { filter: 'milestone = "Alpha"' });
+          await plan(store, "Ärger", { filter: "id in (4, 5)" });
+          await plan(store, "gamma", { filter: 'milestone = "Gamma"' });
           const listed = await store.listPlans();
           expect(listed.map((p) => [p.name, p.tickets, p.complete])).toEqual([
             ["Alpha", 2, 1],
@@ -143,46 +129,43 @@ export function planContract(factory: StoreFactory): void {
       test("the counts follow a status change, which gives no plan a new etag", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const created = await plan(store, "Alpha", { include: { milestones: ["Alpha"] } });
+          const created = await plan(store, "Alpha", { filter: 'milestone = "Alpha"' });
           await store.updateTicket(3, { status: "Done" }, LATER);
           expect(await store.listPlans()).toEqual([{ ...created, complete: 2 }]);
         });
       });
 
-      test("the listed counts are those of the tickets each plan holds", async () => {
+      test("the listed counts are those of the tickets each plan's filter holds", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
           await store.updateTicket(5, { status: "Done" }, NOW);
-          const all = await plan(store, "All");
-          const notAlpha = await plan(store, "Not alpha", {
-            exclude: { tickets: [4], milestones: ["alpha"] },
-          });
-          const picked = await plan(store, "Picked", { include: { tickets: [1, 4] } });
-          const mixed = await plan(store, "Mixed", {
-            include: { tickets: [3, 5], milestones: ["Beta"] },
-            exclude: { tickets: [2], milestones: ["Alpha"] },
-          });
-          const empty = await plan(store, "Empty", { include: { milestones: ["Gamma"] } });
+          const cases: [string, string | null, number, number][] = [
+            ["All", null, 5, 2],
+            ["Empty", 'milestone = "Gamma"', 0, 0],
+            ["Grouped", '(milestone = "Beta" or id = 3) and tag != "api"', 1, 0],
+            ["No milestone", "milestone = none", 2, 1],
+            ["Not alpha", 'milestone != "alpha" and id != 4', 2, 1],
+            ["Picked", "id in (1, 4)", 2, 1],
+            ["Tagged", 'tag = "UI" or assignee = "Ada"', 2, 1],
+            ["Titled", 'title = "ship IT" or tag not in ("ui", none)', 2, 0],
+            ["Untagged", "tag = none", 2, 1],
+          ];
+          for (const [name, filter] of cases) await plan(store, name, { filter });
           const counts = (record: PlanRecord) => [record.name, record.tickets, record.complete];
-          const held = [];
-          for (const { id } of [all, empty, mixed, notAlpha, picked]) {
-            held.push(counts((await store.getPlan(id)).plan));
+          const listed = await store.listPlans();
+          expect(listed.map(counts)).toEqual(
+            cases.map(([name, , tickets, complete]) => [name, tickets, complete]),
+          );
+          for (const record of listed) {
+            expect(counts((await store.getPlan(record.id)).plan)).toEqual(counts(record));
           }
-          expect(held).toEqual([
-            ["All", 5, 2],
-            ["Empty", 0, 0],
-            ["Mixed", 2, 1],
-            ["Not alpha", 2, 1],
-            ["Picked", 2, 1],
-          ]);
-          expect((await store.listPlans()).map(counts)).toEqual(held);
         });
       });
 
       test("get gives the plan's tickets and their outside dependencies in rank order", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const created = await plan(store, "Alpha", { include: { milestones: ["Alpha"] } });
+          const created = await plan(store, "Alpha", { filter: 'milestone = "Alpha"' });
           await store.moveTicket(3, "top");
           const got = await store.getPlan(created.id);
           expect(got.plan).toMatchObject({ name: "Alpha", tickets: 2, complete: 1 });
@@ -197,7 +180,7 @@ export function planContract(factory: StoreFactory): void {
       test("an empty plan draws nothing", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const created = await plan(store, "Gamma", { include: { milestones: ["Gamma"] } });
+          const created = await plan(store, "Gamma", { filter: 'milestone = "Gamma"' });
           const got = await store.getPlan(created.id);
           expect([got.tickets, [...got.outside], got.plan.tickets]).toEqual([[], [], 0]);
         });
@@ -279,92 +262,62 @@ export function planContract(factory: StoreFactory): void {
     });
 
     describe("updating", () => {
-      test("a list given replaces that list and leaves the others", async () => {
+      test("a filter given replaces the filter and leaves the rest; blank or null clears it", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const { id } = await plan(store, "Full", {
-            include: { tickets: [4], milestones: ["Alpha"] },
-            exclude: { tickets: [3], milestones: ["Beta"] },
+          const { id } = await plan(store, "P", {
+            filter: 'milestone = "Alpha"',
+            description: "Why",
           });
-          let updated = (await store.updatePlan(id, { include: { tickets: [5, 2] } })).plan;
-          expect(lists(updated)).toEqual({
-            include: { tickets: [2, 5], milestones: ["Alpha"] },
-            exclude: { tickets: [3], milestones: ["Beta"] },
-          });
-          updated = (await store.updatePlan(id, { exclude: { milestones: [] } })).plan;
-          expect(lists(updated)).toEqual({
-            include: { tickets: [2, 5], milestones: ["Alpha"] },
-            exclude: { tickets: [3], milestones: [] },
-          });
+          let updated = (await store.updatePlan(id, { filter: "id in (2, 5)" })).plan;
+          expect([updated.filter, updated.description, updated.tickets]).toEqual([
+            "id in (2, 5)",
+            "Why",
+            2,
+          ]);
           updated = (await store.updatePlan(id, { lanes: "assignee" })).plan;
-          expect(updated.lanes).toBe("assignee");
-          expect(lists(updated)).toEqual({
-            include: { tickets: [2, 5], milestones: ["Alpha"] },
-            exclude: { tickets: [3], milestones: [] },
-          });
-          updated = (
-            await store.updatePlan(id, {
-              include: { tickets: [], milestones: ["Gamma"] },
-              exclude: { tickets: [] },
-            })
-          ).plan;
-          expect(lists(updated)).toEqual({
-            include: { tickets: [], milestones: ["Gamma"] },
-            exclude: { tickets: [], milestones: [] },
-          });
-          expect((await store.listPlans())[0]).toEqual(updated);
-        });
-      });
-
-      test("a ticket can move from one list to the other in one write", async () => {
-        await withNewStore(factory, async (store) => {
-          await seeded(store);
-          const { id } = await plan(store, "Swap", {
-            include: { tickets: [1] },
-            exclude: { milestones: ["Beta"] },
-          });
-          const swapped = await store.updatePlan(id, {
-            include: { tickets: [], milestones: ["Beta"] },
-            exclude: { tickets: [1], milestones: [] },
-          });
-          expect(lists(swapped.plan)).toEqual({
-            include: { tickets: [], milestones: ["Beta"] },
-            exclude: { tickets: [1], milestones: [] },
-          });
+          expect([updated.filter, updated.lanes]).toEqual(["id in (2, 5)", "assignee"]);
+          updated = (await store.updatePlan(id, { filter: "  " })).plan;
+          expect([updated.filter, updated.tickets]).toEqual([null, 5]);
+          await store.updatePlan(id, { filter: "id = 1" });
+          expect((await store.updatePlan(id, { filter: null })).plan.filter).toBeNull();
+          expect((await store.listPlans())[0]?.filter).toBeNull();
         });
       });
 
       test("each change gives a new etag, and one that changes nothing gives none", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          let current = await plan(store, "Q", { include: { tickets: [1, 2] } });
-          for (const change of [
-            { lanes: "assignee" as const },
-            { include: { tickets: [1] } },
-            { include: { milestones: ["Alpha"] } },
-            { exclude: { tickets: [3] } },
-            { exclude: { milestones: ["Beta"] } },
+          let current = await plan(store, "Q", { filter: "id in (1, 2)" });
+          const changes: PlanChange[] = [
+            { lanes: "assignee" },
+            { filter: "id = 1" },
+            { filter: "id  =  1" },
+            { filter: null },
+            { filter: 'milestone = "Alpha"' },
             { description: "Why" },
             { description: "" },
             { description: "Again" },
             { name: "P" },
-          ]) {
+          ];
+          for (const change of changes) {
             const { plan: updated } = await store.updatePlan(current.id, change);
             expect(updated.etag).not.toBe(current.etag);
             current = updated;
           }
           const before = (await store.getPlan(current.id)).plan;
           expect(before).toEqual(current);
-          for (const change of [
+          const same: PlanChange[] = [
             {},
             { lanes: before.lanes },
-            { include: { tickets: [1, 1] } },
-            { include: { milestones: ["ALPHA"] } },
-            { exclude: { tickets: [3], milestones: ["beta"] } },
+            { filter: 'milestone = "Alpha"' },
             { description: "Again" },
-          ]) {
-            const same = await store.updatePlan(current.id, change, before.etag);
-            expect(same).toEqual({ plan: before, previousName: "P" });
+          ];
+          for (const change of same) {
+            expect(await store.updatePlan(current.id, change, before.etag)).toEqual({
+              plan: before,
+              previousName: "P",
+            });
           }
         });
       });
@@ -383,19 +336,18 @@ export function planContract(factory: StoreFactory): void {
         });
       });
 
-      test("a stale etag is refused before any other rule, with nothing written", async () => {
+      test("a stale etag is refused before any rule the write looks up, with nothing written", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const loaded = await plan(store, "Mine", { include: { tickets: [1] } });
+          const loaded = await plan(store, "Mine", { filter: "id = 1" });
           await plan(store, "Taken");
           const { plan: current } = await store.updatePlan(loaded.id, { lanes: "assignee" });
           for (const [change, other] of [
             [{ lanes: "none" }, "a lane change"],
             [{}, "no change at all"],
             [{ name: "Taken" }, "a taken name"],
-            [{ include: { tickets: [99] } }, "an unknown ticket"],
-            [{ include: { milestones: ["Nope"] } }, "an unknown milestone"],
-            [{ exclude: { tickets: [1] } }, "an overlap"],
+            [{ filter: "id = 99" }, "an unknown ticket"],
+            [{ filter: 'milestone = "Nope"' }, "an unknown milestone"],
           ] as const) {
             const error = await rejectionOf(store.updatePlan(loaded.id, change, loaded.etag));
             expect({ other, code: error.code, details: error.details }).toEqual({
@@ -431,82 +383,77 @@ export function planContract(factory: StoreFactory): void {
       });
     });
 
-    describe("refusing a list", () => {
-      test("an unknown ticket, an unknown milestone and an overlap on create write nothing", async () => {
+    describe("refusing a filter", () => {
+      test("one that does not parse, or names an id, a title or a milestone the project lacks, writes nothing", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const cases: [Omit<NewPlan, "name">, ErrorDetails][] = [
-            [{ include: { tickets: [1, 9] } }, { rule: "unknown-ticket", id: 9 }],
-            [{ exclude: { tickets: [0] } }, { rule: "unknown-ticket", id: 0 }],
+          const kept = await plan(store, "Kept", { filter: "id = 1" });
+          const cases: [string, ErrorDetails][] = [
+            ['milestone = "Alpha" or', { rule: "plan-filter", line: 1, column: 23 }],
+            ["id in (1,\n 9)", { rule: "plan-filter", line: 2, column: 2, field: "id", value: 9 }],
             [
-              { exclude: { milestones: ["Alpha", "Nope"] } },
-              { rule: "unknown-milestone", name: "Nope", milestones: ["Alpha", "Beta", "Gamma"] },
+              'milestone in ("alpha", "Nope")',
+              { rule: "plan-filter", line: 1, column: 24, field: "milestone", value: "Nope" },
             ],
-            [
-              { include: { tickets: [1, 2] }, exclude: { tickets: [2] } },
-              { rule: "plan-overlap", tickets: [2], milestones: [] },
-            ],
-            [
-              { include: { milestones: ["alpha"] }, exclude: { milestones: ["ALPHA"] } },
-              { rule: "plan-overlap", tickets: [], milestones: ["Alpha"] },
-            ],
+            ['title = "Ship"', { rule: "plan-filter", line: 1, column: 9, field: "title" }],
           ];
-          for (const [lists, details] of cases) {
-            const error = await rejectionOf(plan(store, "New", lists));
-            expect([error.code, error.details]).toEqual(["validation", details]);
+          for (const [filter, details] of cases) {
+            for (const call of [
+              () => plan(store, "New", { filter }),
+              () => store.updatePlan(kept.id, { filter }, kept.etag),
+            ]) {
+              const error = await rejectionOf(call());
+              expect([error.code, error.details]).toEqual(["validation", details]);
+            }
           }
-          expect(await store.listPlans()).toEqual([]);
-          expect((await plan(store, "New")).id).toBe(1);
+          expect(await store.listPlans()).toEqual([kept]);
+          expect((await plan(store, "New")).id).toBe(2);
         });
       });
 
-      test("an overlap between a new list and a kept one is refused, as are unknown names, with nothing written", async () => {
+      test("a tag or an assignee need not exist", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          const created = await plan(store, "Kept", {
-            include: { tickets: [1], milestones: ["Alpha"] },
-            exclude: { tickets: [4], milestones: ["Beta"] },
+          const created = await plan(store, "P", {
+            filter: 'tag = "later" or assignee = "nobody"',
           });
-          const cases: [Parameters<Store["updatePlan"]>[1], ErrorDetails][] = [
-            [{ exclude: { tickets: [1] } }, { rule: "plan-overlap", tickets: [1], milestones: [] }],
-            [
-              { include: { tickets: [4, 5] } },
-              { rule: "plan-overlap", tickets: [4], milestones: [] },
-            ],
-            [
-              { exclude: { milestones: ["alpha"] } },
-              { rule: "plan-overlap", tickets: [], milestones: ["Alpha"] },
-            ],
-            [
-              { include: { milestones: ["Beta", "Gamma"] } },
-              { rule: "plan-overlap", tickets: [], milestones: ["Beta"] },
-            ],
-            [{ include: { tickets: [7] } }, { rule: "unknown-ticket", id: 7 }],
-            [
-              { exclude: { milestones: ["Delta"] } },
-              { rule: "unknown-milestone", name: "Delta", milestones: ["Alpha", "Beta", "Gamma"] },
-            ],
-          ];
-          for (const [change, details] of cases) {
-            const error = await rejectionOf(store.updatePlan(created.id, change, created.etag));
-            expect([error.code, error.details]).toEqual(["validation", details]);
-          }
-          expect(await store.listPlans()).toEqual([created]);
+          expect([created.tickets, created.missing]).toEqual([0, []]);
         });
       });
 
-      test("a list looks its tickets and milestones up when it is written", async () => {
+      test("what the filter names is looked up when it is written", async () => {
         await withNewStore(factory, async (store) => {
           const { gamma } = await seeded(store);
           const { id } = await plan(store, "P");
           await store.deleteTicket(5, LATER);
           await store.deleteMilestone(gamma, LATER);
-          const ticket = await rejectionOf(store.updatePlan(id, { include: { tickets: [5] } }));
-          expect(ticket.details).toEqual({ rule: "unknown-ticket", id: 5 });
+          const ticket = await rejectionOf(store.updatePlan(id, { filter: "id = 5" }));
+          expect(ticket.details).toMatchObject({ rule: "plan-filter", field: "id", value: 5 });
           const milestone = await rejectionOf(
-            store.updatePlan(id, { include: { milestones: ["Gamma"] } }),
+            store.updatePlan(id, { filter: 'milestone = "Gamma"' }),
           );
-          expect(milestone.details).toMatchObject({ rule: "unknown-milestone", name: "Gamma" });
+          expect(milestone.details).toMatchObject({ field: "milestone", value: "Gamma" });
+        });
+      });
+
+      test("what the replaced filter named may stay missing, but nothing new may be", async () => {
+        await withNewStore(factory, async (store) => {
+          const { gamma } = await seeded(store);
+          const { id } = await plan(store, "P", { filter: 'milestone = "Gamma" or id = 5' });
+          await store.deleteTicket(5, LATER);
+          await store.deleteMilestone(gamma, LATER);
+          const kept = await store.updatePlan(id, {
+            filter: 'milestone = "gamma" or id = 5 or id = 1',
+          });
+          expect(kept.plan.missing).toEqual([
+            { field: "milestone", value: "gamma" },
+            { field: "id", value: 5 },
+          ]);
+          expect((await store.updatePlan(id, { lanes: "assignee" })).plan.lanes).toBe("assignee");
+          const added = await rejectionOf(
+            store.updatePlan(id, { filter: 'milestone = "gamma" or id = 5 or id = 6' }),
+          );
+          expect(added.details).toMatchObject({ field: "id", value: 6 });
         });
       });
     });
@@ -514,132 +461,124 @@ export function planContract(factory: StoreFactory): void {
     describe("deleting a plan", () => {
       test("returns it as it was and frees its name; a deleted id is never given again", async () => {
         await withNewStore(factory, async (store) => {
-          const { beta } = await seeded(store);
+          await seeded(store);
           await plan(store, "First");
-          const second = await plan(store, "Second", {
-            include: { tickets: [1], milestones: ["Beta"] },
-          });
+          const second = await plan(store, "Second", { filter: 'id = 1 or milestone = "Beta"' });
           expect(await store.deletePlan(second.id)).toEqual({ deleted: second });
           expect((await store.listPlans()).map((p) => p.name)).toEqual(["First"]);
           expect((await plan(store, "Third")).id).toBe(3);
           const again = await plan(store, "second");
-          expect([again.id, lists(again)]).toEqual([4, NO_LISTS]);
-          expect((await store.deleteTicket(1, LATER)).changedPlanIds).toEqual([]);
-          expect((await store.deleteMilestone(beta, LATER)).changedPlanIds).toEqual([]);
+          expect([again.id, again.filter]).toEqual([4, null]);
         });
       });
     });
 
-    describe("ticket and milestone writes", () => {
-      test("deleting a ticket takes it out of every plan's lists and gives those plans, and only them, new etags", async () => {
+    describe("ticket, milestone and tag writes", () => {
+      test("deleting a ticket or a milestone a filter names leaves every plan as it was, the names missing", async () => {
         await withNewStore(factory, async (store) => {
-          await seeded(store);
-          await plan(store, "Includes", { include: { tickets: [4, 5] } });
-          await plan(store, "Excludes", { exclude: { tickets: [4] } });
-          await plan(store, "Other", { include: { tickets: [5] } });
-          await plan(store, "Unlisted");
-          const plansBefore = await planEtags(store);
-          const { 4: _, ...ticketsBefore } = await ticketEtags(store);
-          const deletion = await store.deleteTicket(4, LATER);
-          expect([deletion.changedTicketIds, deletion.changedPlanIds]).toEqual([[], [1, 2]]);
-          expect(changed(plansBefore, await planEtags(store))).toEqual([1, 2]);
-          expect(await ticketEtags(store)).toEqual(ticketsBefore);
-          const five = { ...NO_LISTS, include: { tickets: [5], milestones: [] } };
-          expect((await store.listPlans()).map((p) => [p.name, lists(p), p.tickets])).toEqual([
-            ["Excludes", NO_LISTS, 4],
-            ["Includes", five, 1],
-            ["Other", five, 1],
-            ["Unlisted", NO_LISTS, 4],
-          ]);
-          const dependedOn = await store.deleteTicket(5, LATER);
-          expect([dependedOn.changedTicketIds, dependedOn.changedPlanIds]).toEqual([[2], [1, 3]]);
-        });
-      });
-
-      test("deleting a ticket a plan holds through a milestone changes no plan's etag", async () => {
-        await withNewStore(factory, async (store) => {
-          await seeded(store);
-          const created = await plan(store, "Alpha", { include: { milestones: ["Alpha"] } });
-          const deletion = await store.deleteTicket(3, LATER);
-          expect([deletion.changedTicketIds, deletion.changedPlanIds]).toEqual([[], []]);
-          expect(await store.listPlans()).toEqual([{ ...created, tickets: 1 }]);
-        });
-      });
-
-      test("deleting a milestone takes it out of every plan's lists and gives those plans, and only them, new etags", async () => {
-        await withNewStore(factory, async (store) => {
-          const milestones = await seeded(store);
-          const includesPlan = await plan(store, "Includes", {
-            include: { milestones: ["Gamma", "Alpha"] },
+          const { gamma, alpha } = await seeded(store);
+          await plan(store, "Named", {
+            filter: 'id in (4, 5) or milestone in ("Gamma", "Alpha")',
           });
-          await plan(store, "Other", { include: { milestones: ["Beta"] } });
-          await plan(store, "Excludes", { exclude: { milestones: ["gamma"] } });
-          const plansBefore = await planEtags(store);
-          const ticketsBefore = await ticketEtags(store);
-          const deletion = await store.deleteMilestone(milestones.gamma, LATER);
-          expect([deletion.changedTicketIds, deletion.changedPlanIds]).toEqual([[], [1, 3]]);
-          expect(changed(plansBefore, await planEtags(store))).toEqual([1, 3]);
-          expect(await ticketEtags(store)).toEqual(ticketsBefore);
-          expect((await store.listPlans()).map((p) => [p.name, lists(p)])).toEqual([
-            ["Excludes", NO_LISTS],
-            ["Includes", { ...NO_LISTS, include: { tickets: [], milestones: ["Alpha"] } }],
-            ["Other", { ...NO_LISTS, include: { tickets: [], milestones: ["Beta"] } }],
+          await plan(store, "Other", { filter: 'milestone = "Beta"' });
+          const before = await planEtags(store);
+          await store.deleteTicket(4, LATER);
+          await store.deleteMilestone(gamma, LATER);
+          await store.deleteMilestone(alpha, LATER);
+          expect(await planEtags(store)).toEqual(before);
+          const listed = await store.listPlans();
+          expect(listed.map((p) => [p.name, p.missing, p.tickets])).toEqual([
+            [
+              "Named",
+              [
+                { field: "id", value: 4 },
+                { field: "milestone", value: "Gamma" },
+                { field: "milestone", value: "Alpha" },
+              ],
+              1,
+            ],
+            ["Other", [], 1],
           ]);
-
-          const middle = await planEtags(store);
-          const alpha = await store.deleteMilestone(milestones.alpha, LATER);
-          expect([alpha.changedTicketIds, alpha.changedPlanIds]).toEqual([[1, 3], [1]]);
-          expect(changed(middle, await planEtags(store))).toEqual([1]);
-          const includes = (await store.getPlan(includesPlan.id)).plan;
-          expect([lists(includes), includes.tickets]).toEqual([NO_LISTS, 5]);
+          const named = listed[0] as PlanRecord;
+          expect((await store.getPlan(named.id)).plan).toEqual(named);
         });
       });
 
-      test("a milestone rename shows in the plans that list it and gives them, and only them, new etags", async () => {
+      test("a title no ticket has any more is missing", async () => {
+        await withNewStore(factory, async (store) => {
+          await seeded(store);
+          const { id } = await plan(store, "P", { filter: 'title = "ship it"' });
+          await store.updateTicket(3, { title: "Shipped" }, LATER);
+          expect((await store.getPlan(id)).plan).toMatchObject({
+            filter: 'title = "ship it"',
+            missing: [{ field: "title", value: "ship it" }],
+            tickets: 0,
+          });
+        });
+      });
+
+      test("a milestone rename rewrites the filters that name it and gives them, and only them, new etags", async () => {
         await withNewStore(factory, async (store) => {
           const { alpha, gamma } = await seeded(store);
           const includes = await plan(store, "Includes", {
-            include: { milestones: ["Alpha", "Beta"] },
+            filter: 'milestone in ("Alpha", "Beta")\n  or tag = "alpha"',
           });
-          await plan(store, "Excludes", { exclude: { milestones: ["alpha"] } });
-          await plan(store, "Other", { include: { milestones: ["Gamma"] } });
+          await plan(store, "Excludes", { filter: 'milestone != "alpha"' });
+          await plan(store, "Other", { filter: 'milestone = "Gamma"' });
           const before = await planEtags(store);
-          const renamed = await store.updateMilestone(alpha, { name: "First" }, LATER);
+          const renamed = await store.updateMilestone(alpha, { name: 'First "one"' }, LATER);
           expect([renamed.changedTicketIds, renamed.changedPlanIds]).toEqual([
             [1, 3],
             [1, 2],
           ]);
           expect(changed(before, await planEtags(store))).toEqual([1, 2]);
-          expect((await store.listPlans()).map((p) => [p.name, lists(p)])).toEqual([
-            ["Excludes", { ...NO_LISTS, exclude: { tickets: [], milestones: ["First"] } }],
-            ["Includes", { ...NO_LISTS, include: { tickets: [], milestones: ["First", "Beta"] } }],
-            ["Other", { ...NO_LISTS, include: { tickets: [], milestones: ["Gamma"] } }],
+          expect(await filters(store)).toEqual([
+            ["Excludes", 'milestone != "First \\"one\\""'],
+            ["Includes", 'milestone in ("First \\"one\\"", "Beta")\n  or tag = "alpha"'],
+            ["Other", 'milestone = "Gamma"'],
           ]);
+          expect((await store.getPlan(includes.id)).plan).toMatchObject({
+            tickets: 3,
+            missing: [],
+          });
           const cased = await planEtags(store);
           expect(
-            (await store.updateMilestone(alpha, { name: "FIRST" }, LATER)).changedPlanIds,
+            (await store.updateMilestone(alpha, { name: 'FIRST "ONE"' }, LATER)).changedPlanIds,
           ).toEqual([1, 2]);
           expect(changed(cased, await planEtags(store))).toEqual([1, 2]);
           const kept = await planEtags(store);
           expect(
-            (await store.updateMilestone(alpha, { name: "FIRST" }, LATER)).changedPlanIds,
+            (await store.updateMilestone(alpha, { name: 'FIRST "ONE"' }, LATER)).changedPlanIds,
           ).toEqual([]);
           expect(
             (await store.updateMilestone(alpha, { date: "2027-01-31" }, LATER)).changedPlanIds,
           ).toEqual([]);
-          await store.moveMilestone(gamma, "before", "FIRST");
+          await store.moveMilestone(gamma, "before", 'FIRST "ONE"');
           expect(await planEtags(store)).toEqual(kept);
-          expect((await store.getPlan(includes.id)).plan.include.milestones).toEqual([
-            "FIRST",
-            "Beta",
+        });
+      });
+
+      test("a tag rename rewrites the filters that name it and gives them, and only them, new etags", async () => {
+        await withNewStore(factory, async (store) => {
+          await seeded(store);
+          await plan(store, "Tagged", { filter: 'tag in ("UI", "api") and assignee != "ui"' });
+          await plan(store, "Other", { filter: 'tag = "api"' });
+          const before = await planEtags(store);
+          const renamed = await store.renameTag("ui", "frontend", LATER);
+          expect(renamed.changedPlanIds).toEqual([1]);
+          expect(changed(before, await planEtags(store))).toEqual([1]);
+          expect(await filters(store)).toEqual([
+            ["Other", 'tag = "api"'],
+            ["Tagged", 'tag in ("frontend", "api") and assignee != "ui"'],
           ]);
+          expect((await store.renameTag("frontend", "frontend", LATER)).changedPlanIds).toEqual([]);
         });
       });
 
       test("a ticket edit, a move and a dependency change give no plan a new etag", async () => {
         await withNewStore(factory, async (store) => {
           await seeded(store);
-          await plan(store, "Listed", { include: { tickets: [1, 2] } });
+          await plan(store, "Listed", { filter: 'id in (1, 2) or title = "Ship it"' });
           const before = await planEtags(store);
           await store.updateTicket(1, { title: "Renamed", assignee: "ada" }, LATER);
           await store.updateTicket(2, { dependsOn: [] }, LATER);

@@ -139,13 +139,7 @@ import {
   ticketCount,
 } from "./milestones-page.ts";
 import { brokenLinks, lostPaths } from "./page-links.ts";
-import {
-  LAST_INCLUDE_NOTICE,
-  type PlanViewState,
-  planViewStart,
-  removalChange,
-  removesLastInclude,
-} from "./plan-view.ts";
+import { type PlanViewState, planViewStart, removalChange } from "./plan-view.ts";
 import { filterPlans, PLANS_PAGE_START, type PlansPageState } from "./plans-page.ts";
 import {
   diffRefresh,
@@ -665,9 +659,7 @@ export interface AppActions {
   /**
    * Takes the ticket out of the plan in one write against the etag of `plan`, the record the view
    * loaded. When the plan changed elsewhere or the ticket was deleted elsewhere, the tickets, the
-   * milestones and the plans are read again and the notice says so. The last ticket a plan
-   * includes, with no milestone included, is refused with a notice: without it the plan would hold
-   * every ticket.
+   * milestones and the plans are read again and the notice says so.
    */
   removeFromPlan(plan: PlanRecord, ticketId: number): Promise<PlanRecord | undefined>;
 }
@@ -2043,8 +2035,8 @@ export function createAppStore(options: {
 
   /**
    * A plan write that, when its plan is gone (deleted elsewhere), reads the plans again before the
-   * failure becomes the notice, so the page drops it; an unknown milestone or ticket reads the
-   * tickets, milestones and plans again, so the form shows them as they are.
+   * failure becomes the notice, so the page drops it; a filter naming what the project lacks reads
+   * the tickets, milestones and plans again, so the state shows them as they are.
    */
   function planWork<T>(
     work: (handle: ProjectHandle) => Promise<T>,
@@ -2058,10 +2050,7 @@ export function createAppStore(options: {
           const plans = await listPlans(handle);
           const current = state.project;
           if (current?.handle === handle) set(withProject({ ...current, plans }));
-        } else if (
-          error.details.rule === "unknown-milestone" ||
-          error.details.rule === "unknown-ticket"
-        ) {
+        } else if (error.details.rule === "plan-filter" && error.details.field !== undefined) {
           const [tickets, milestones, plans] = await Promise.all([
             listTickets(handle),
             listMilestones(handle),
@@ -3304,18 +3293,13 @@ export function createAppStore(options: {
           set({ notice: readOnlyNotice, noticeKind: "error" });
           return undefined;
         }
-        if (removesLastInclude(plan, ticketId)) {
-          set({ notice: LAST_INCLUDE_NOTICE, noticeKind: "error" });
-          return undefined;
-        }
         const { handle } = project;
         try {
           await checkProjectSchema(handle);
-          const ticket = project.tickets.find((each) => each.id === ticketId);
-          if (ticket === undefined) throw ticketNotFound(ticketId);
+          if (!project.tickets.some((each) => each.id === ticketId)) throw ticketNotFound(ticketId);
           await planWork((held) =>
             onHeldPlan(plan.id, () =>
-              updatePlan(held, plan.id, removalChange(plan, ticket), plan.etag),
+              updatePlan(held, plan.id, removalChange(plan, ticketId), plan.etag),
             ),
           )(handle);
           const plans = await listPlans(handle);
@@ -3330,7 +3314,10 @@ export function createAppStore(options: {
           return plans.find((each) => each.id === plan.id);
         } catch (error) {
           // The view acts on a ticket of the state, so an unknown one was deleted elsewhere.
-          const deleted = error instanceof HacopaError && error.details.rule === "unknown-ticket";
+          const deleted =
+            error instanceof HacopaError &&
+            error.details.rule === "plan-filter" &&
+            error.details.field === "id";
           if (!(error instanceof HacopaError) || (error.code !== "conflict" && !deleted)) {
             fail(error, handle);
             return undefined;

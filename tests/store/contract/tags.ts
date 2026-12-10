@@ -60,6 +60,7 @@ export function tagContract(factory: StoreFactory): void {
             tag: { name: "tools", tickets: 2 },
             previousName: "cli",
             changedTicketIds: [1, 3],
+            changedPlanIds: [],
           });
           expect(await tagsById(store)).toEqual({
             1: ["tools"],
@@ -122,6 +123,7 @@ export function tagContract(factory: StoreFactory): void {
             tag: { name: "CLI", tickets: 2 },
             previousName: "cli",
             changedTicketIds: [1, 3],
+            changedPlanIds: [],
           });
           expect((await store.getTicket(1)).tags).toEqual(["CLI"]);
         });
@@ -135,6 +137,7 @@ export function tagContract(factory: StoreFactory): void {
             tag: { name: "cli", tickets: 2 },
             previousName: "cli",
             changedTicketIds: [],
+            changedPlanIds: [],
           });
           expect(await store.getTicket(1)).toEqual(first as TicketRecord);
         });

@@ -13,14 +13,12 @@ import {
   cardAfter,
   clearTrace,
   fitted,
-  LAST_INCLUDE_NOTICE,
   milestonePlan,
   moveCard,
   type PlanViewState,
   panned,
   panStep,
   planGraphOf,
-  removesLastInclude,
   selectCard,
   shownCard,
   zoomed,
@@ -152,10 +150,6 @@ async function removeWithConfirm(
   shown: ShownPlan & { readonly plan: PlanRecord; readonly card: number },
 ): Promise<void> {
   const { app, plan, graph, card, screen } = shown;
-  if (removesLastInclude(plan, card)) {
-    app.actions.showNotice(LAST_INCLUDE_NOTICE, "error");
-    return;
-  }
   const title = graph.tickets.get(card)?.title ?? "";
   const sure = await confirm(app, {
     title: "Remove from plan",
