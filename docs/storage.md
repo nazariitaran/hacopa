@@ -216,6 +216,13 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   keeps its first read time, and marking takes no thread's `updated` forward. Items on archived
   pages are left out of the list, as their threads are; marking them is not refused.
 
+## Search rows
+
+- `visitSearchRows` reads the text of tickets, pages and comments with `iterate()` inside one read
+  transaction and hands each row to a synchronous visitor, so memory holds one row, not the
+  project. Never `.all()` over text here, and never an async iterator: it would hold the
+  transaction open across awaits.
+
 ## Schema version
 
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in

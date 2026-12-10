@@ -10,6 +10,7 @@ import { pageContract } from "./pages.ts";
 import { planContract } from "./plans.ts";
 import { projectContract } from "./project.ts";
 import { rankContract } from "./rank.ts";
+import { searchContract } from "./search.ts";
 import { settingsContract } from "./settings.ts";
 import { statusContract } from "./statuses.ts";
 import { tagContract } from "./tags.ts";
@@ -40,5 +41,6 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     commentContract(factory);
     archiveContract(factory);
     inboxContract(factory);
+    searchContract(factory);
   });
 }

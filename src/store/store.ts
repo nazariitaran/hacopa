@@ -33,6 +33,7 @@ import type {
 } from "../core/plan/record.ts";
 import type { StartupPage } from "../core/project.ts";
 import type { TicketPlace } from "../core/rank.ts";
+import type { SearchRow, SearchRowFilter } from "../core/search-rows.ts";
 import type { StoredProjectSettings } from "../core/settings.ts";
 import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
 import type { TagDeletion, TagRecord, TagRename } from "../core/tag.ts";
@@ -329,6 +330,15 @@ export interface Store {
   countTicketComments(ticketId: number): Promise<number>;
   /** The highest comment id of each ticket that has a comment, by ticket id. */
   lastTicketCommentIds(): Promise<Record<number, number>>;
+
+  /**
+   * Calls `visit` with each ticket, page, ticket comment and page comment that `filter` keeps,
+   * one row at a time inside one read transaction: tickets, then pages, then ticket comments, then
+   * page comments, each kind by id. `visit` runs inside the transaction and must not wait on
+   * anything; a throw from it ends the read and rejects the promise. Every page thread is read,
+   * resolved or not. An unknown folder or status fails as `listPages` and `listTickets` do.
+   */
+  visitSearchRows(filter: SearchRowFilter, visit: (row: SearchRow) => void): Promise<void>;
 
   // The Inbox: comments flagged for the user. Deleting a comment deletes its item.
 

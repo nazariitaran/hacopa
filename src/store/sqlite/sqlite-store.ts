@@ -49,6 +49,7 @@ import {
   type StartupPage,
 } from "../../core/project.ts";
 import type { TicketPlace } from "../../core/rank.ts";
+import type { SearchRow, SearchRowFilter } from "../../core/search-rows.ts";
 import type { StoredProjectSettings } from "../../core/settings.ts";
 import {
   addressedStatus,
@@ -132,6 +133,7 @@ import {
   writePageBody,
 } from "./pages.ts";
 import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "./plans.ts";
+import { visitSearchRows } from "./search.ts";
 import { readStatuses } from "./status-rows.ts";
 import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
@@ -311,6 +313,10 @@ export class SqliteStore implements Store {
 
   async getTicket(id: number): Promise<TicketRecord> {
     return getTicket(this.#db, id);
+  }
+
+  async visitSearchRows(filter: SearchRowFilter, visit: (row: SearchRow) => void): Promise<void> {
+    visitSearchRows(this.#db, filter, visit);
   }
 
   async listTickets(filter?: TicketFilter): Promise<TicketRecord[]> {
