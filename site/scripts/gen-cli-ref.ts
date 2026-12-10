@@ -37,6 +37,7 @@ interface Arg {
   summary: string;
   optional?: boolean;
   body?: boolean;
+  rest?: boolean;
 }
 interface CommandHelp {
   command: string;
@@ -84,7 +85,7 @@ function commandSection(c: CommandHelp): string {
     lines.push("| Argument | |", "| --- | --- |");
     for (const a of c.args)
       lines.push(
-        `| ${code(`<${a.name}>`)}${a.optional ? " (optional)" : ""} | ${cell(a.summary)}${a.body ? " (`-` reads stdin)" : ""} |`,
+        `| ${code(`<${a.name}>${a.rest ? "..." : ""}`)}${a.optional ? " (optional)" : ""} | ${cell(a.summary)}${a.body ? " (`-` reads stdin)" : ""} |`,
       );
     lines.push("");
   }

@@ -133,7 +133,6 @@ import {
   writePageBody,
 } from "./pages.ts";
 import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "./plans.ts";
-import { visitSearchRows } from "./search.ts";
 import { readStatuses } from "./status-rows.ts";
 import { deleteTag, listTags, renameTag } from "./tags.ts";
 import {
@@ -316,7 +315,8 @@ export class SqliteStore implements Store {
   }
 
   async visitSearchRows(filter: SearchRowFilter, visit: (row: SearchRow) => void): Promise<void> {
-    visitSearchRows(this.#db, filter, visit);
+    // Loaded here so that only `hacopa search` reads the module.
+    (await import("./search.ts")).visitSearchRows(this.#db, filter, visit);
   }
 
   async listTickets(filter?: TicketFilter): Promise<TicketRecord[]> {

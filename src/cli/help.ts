@@ -33,8 +33,13 @@ function flagSummary(flag: FlagSpec): string {
   return notes.length === 0 ? flag.summary : `${flag.summary} (${notes.join(", ")})`;
 }
 
-function argForm(arg: { readonly name: string; readonly optional?: boolean }): string {
-  return arg.optional ? `[<${arg.name}>]` : `<${arg.name}>`;
+function argForm(arg: {
+  readonly name: string;
+  readonly optional?: boolean;
+  readonly rest?: boolean;
+}): string {
+  const form = `<${arg.name}>${arg.rest ? "..." : ""}`;
+  return arg.optional ? `[${form}]` : form;
 }
 
 function argSummary(arg: ArgSpec): string {
@@ -104,6 +109,7 @@ function commandHelp(command: CommandHelpSpec): CommandOutput {
         summary: arg.summary,
         ...(arg.optional ? { optional: true } : {}),
         ...(arg.body ? { body: true } : {}),
+        ...(arg.rest ? { rest: true } : {}),
       })),
       flags: flags.map(flagJson),
       globalFlags: GLOBAL_FLAGS.map(flagJson),

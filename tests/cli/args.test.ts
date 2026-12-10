@@ -263,4 +263,37 @@ describe("completeness", () => {
       ]),
     ).toThrow(/required argument "req" follows an optional one/);
   });
+  test("a rest argument takes the remaining words, joined with a space", () => {
+    const restRegistry = createRegistry([
+      {
+        name: "find",
+        summary: "find",
+        args: [
+          { name: "where", summary: "where" },
+          { name: "words", summary: "words", rest: true },
+        ],
+        flags: [{ name: "all", kind: "boolean", summary: "all" }],
+        run: () => ({ value: {} }),
+      },
+    ]);
+    const parse = (...argv: string[]) => parseLine(argv, restRegistry);
+    expect(parse("find", "here", "a", "--all", "b c").args).toEqual(["here", "a b c"]);
+    expect(parse("find", "here", "one").args).toEqual(["here", "one"]);
+    expect(parse("find", "here", "a", "--", "--all").args).toEqual(["here", "a --all"]);
+    expect(checkComplete(parse("find", "here", "a", "b")).name).toBe("find");
+    expect(usageOf(() => checkComplete(parse("find", "here"))).details).toEqual({
+      argument: "words",
+    });
+    for (const args of [
+      [
+        { name: "words", summary: "words", rest: true },
+        { name: "last", summary: "last" },
+      ],
+      [{ name: "words", summary: "words", rest: true, body: true }],
+    ]) {
+      expect(() =>
+        createRegistry([{ name: "bad", summary: "bad", args, run: () => ({ value: {} }) }]),
+      ).toThrow(/only the last argument, and not a body, can take the rest/);
+    }
+  });
 });

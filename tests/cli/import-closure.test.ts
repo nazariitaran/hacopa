@@ -199,6 +199,38 @@ describe("the CLI does not load the markdown parser", () => {
   });
 });
 
+const SEARCH = [
+  "src/cli/search.ts",
+  "src/service/search.ts",
+  "src/core/search.ts",
+  "src/core/search-rows.ts",
+  "src/store/sqlite/search.ts",
+].map((path) => join(REPO, path));
+const searchModules = (modules: string[]) => modules.filter((path) => SEARCH.includes(path));
+
+describe("only hacopa search loads the search modules", () => {
+  test.each<[string[]]>([
+    [["--version"]],
+    [["ticket", "list"]],
+    [["ticket", "show", "1"]],
+    [["page", "list"]],
+    [["page", "show", "guides/Install", "--lines", "1"]],
+  ])("hacopa %p", async (line) => {
+    const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
+    expect(searchModules(modules)).toEqual([]);
+  });
+
+  test("hacopa search loads them, and no parser, diagrams or highlighting", async () => {
+    const modules = await loadedModules([MAIN, "search", "install", "--project", fixture.name]);
+    for (const path of SEARCH.filter((path) => !path.endsWith("search-rows.ts"))) {
+      expect(modules).toContain(path);
+    }
+    expect(parserModules(modules)).toEqual([]);
+    expect(diagramModules(modules)).toEqual([]);
+    expect(highlightingModules(modules)).toEqual([]);
+  });
+});
+
 describe("the TUI's syntax tokenizers", () => {
   test("the recorder sees syntax-highlight.ts in a process that loads the reader model", async () => {
     const modules = await loadedModules([join(REPO, "src/tui/widgets/markdown/reader-model.ts")]);

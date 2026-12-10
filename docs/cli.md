@@ -121,6 +121,22 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   unless no ticket has that id: then it is `not-found`, as `ticket show` reports it. The plan is
   read first, so a missing plan is reported before a missing ticket.
 
+## Search
+
+- `search` is the only importer of `src/cli/search.ts`, which reaches `src/service/search.ts` and
+  `src/core/search.ts`; no other command loads them (`tests/cli/import-closure.test.ts`). Its
+  `check` imports the same module, so a malformed call fails before the project opens.
+- The query is a `rest` argument (`ArgSpec.rest`): the words after the command path, flags taken
+  out, joined with one space; after `--` a word may start with a dash. Only the last argument may
+  be `rest`, and not a body.
+- In `check`: `--per-item` and `--limit` take a whole number from 1, `--offset` from 0, `--in` one
+  of its kinds; `--folder` with `--status`, `--in tickets` with `--folder` and `--in pages` with
+  `--status` are `usage` with `details.flags` naming both. A blank query is `validation`, rule
+  `search-query`, from the service; an unknown folder or status fails in the store, as `page list`
+  and `ticket list` do.
+- Rows reach the matcher one at a time through `visitSearchRows` (see "Search rows" in
+  `docs/storage.md`); lines are numbered by `bodyLines()`, as `--lines` numbers them.
+
 ## Addressing
 
 - A command that changes or deletes a ticket, milestone, plan, page or folder takes its id; the

@@ -24,6 +24,8 @@ export interface ArgSpec {
   readonly optional?: boolean;
   /** Given `-`, the argument's value is all of stdin. */
   readonly body?: boolean;
+  /** The last argument may take the rest of the line: its words, joined with a space. */
+  readonly rest?: boolean;
 }
 
 export interface CommandOutput {
@@ -154,9 +156,13 @@ function check(commands: readonly CommandSpec[]): void {
     }
     const args = new Set<string>();
     let sawOptional = false;
-    for (const arg of command.args ?? []) {
+    const specs = command.args ?? [];
+    for (const [index, arg] of specs.entries()) {
       if (args.has(arg.name))
         throw new Error(`${where}: the argument "${arg.name}" is listed twice`);
+      if (arg.rest && (index !== specs.length - 1 || arg.body)) {
+        throw new Error(`${where}: only the last argument, and not a body, can take the rest`);
+      }
       if (arg.optional) sawOptional = true;
       else if (sawOptional) {
         throw new Error(`${where}: required argument "${arg.name}" follows an optional one`);

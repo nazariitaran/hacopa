@@ -141,6 +141,10 @@ export function parseLine(argv: readonly string[], registry: Registry): ParsedLi
   if (builtIn !== undefined && path.length === 0 && globals.has("help")) {
     return { path: [builtIn], command, args, flags, globals: globalsOf(globals, undefined) };
   }
+  const specs = command?.args ?? [];
+  if (specs[specs.length - 1]?.rest === true && args.length > specs.length) {
+    args.splice(specs.length - 1, Infinity, args.slice(specs.length - 1).join(" "));
+  }
   const [extra] = args;
   if (builtIn === "version" && extra !== undefined) {
     throw usageError(`unexpected argument "${extra}"`, [builtIn], { argument: extra });

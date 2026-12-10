@@ -904,4 +904,54 @@ export const COMMANDS: readonly CommandSpec[] = [
     needsProject: async (call) => (await import("./settings.ts")).setNeedsProject(call),
     run: async (call) => (await import("./settings.ts")).settingsSet(call),
   },
+  {
+    name: "search",
+    summary: "find the lines of tickets, pages and comments that hold any word of the query",
+    needsProject: true,
+    args: [
+      {
+        name: "query",
+        summary: "the words; an item holding any of them matches, ignoring case",
+        rest: true,
+      },
+    ],
+    flags: [
+      {
+        name: "in",
+        kind: "string",
+        value: "kind",
+        summary: "only tickets, pages or comments",
+      },
+      {
+        name: "folder",
+        kind: "string",
+        value: "path",
+        summary: "only the pages in this folder and the folders below it, with their comments",
+      },
+      {
+        name: "status",
+        kind: "string",
+        value: "name",
+        summary: "only the tickets in this status, with their comments",
+      },
+      includeArchived("pages and folders, and their comments"),
+      {
+        name: "per-item",
+        kind: "string",
+        value: "n",
+        summary: "hits shown per item; 3 by default",
+      },
+      { name: "limit", kind: "string", value: "n", summary: "hits shown in all; 20 by default" },
+      { name: "offset", kind: "string", value: "n", summary: "hits to skip, to read on" },
+      {
+        name: "paragraph",
+        kind: "boolean",
+        summary: "show the paragraph around each hit instead of its line",
+      },
+    ],
+    check: async (line) => {
+      (await import("./search.ts")).searchOptions(line);
+    },
+    run: async (call) => (await import("./search.ts")).search(call),
+  },
 ];

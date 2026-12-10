@@ -503,6 +503,41 @@ hacopa page open "Nope" --project demo --json  # exits 1, code: not-found
 
 Then tell the user, for example: open it with `hacopa page open "guides/Notes" --project demo`.
 
+## Searching
+
+`hacopa search <words>` finds the lines of tickets (title and description), pages (path and body)
+and ticket and page comments that hold any of the words, ignoring case; diacritics count (`cafe`
+does not find `café`). Write the words without quotes; items holding every word come first. Each
+result is `{kind, id, title, hits, matches: [{line, trail?, text}]}` with where it lives: a ticket's
+`status`, a page's `folder`, a ticket comment's `ticket`, `ticketTitle` and `status` (no `title`), a
+page comment's `thread`, `page`, `pagePath` and `resolved` (no `title`). `line` counts from 1 in
+the body, as `--lines` does, and is `null` for a hit in a title; `trail` lists the headings above
+it. A search shows 3 hits per item and 20 in all (`--per-item`, `--limit`): `total` counts every
+item and hit, `cut` says per kind what was left out, and `next.offset` is the `--offset` that reads
+on. `--paragraph` shows the paragraph around each hit, with its `from` and `to` lines. Narrow with
+`--in tickets|pages|comments`, `--folder <path>` (the pages there and below, with their threads)
+or `--status <name>` (the tickets in it, with their comments); `--folder` and `--status` do not
+mix, nor `--in tickets` with `--folder` or `--in pages` with `--status`. Archived pages and their
+threads are left out unless `--include-archived`. No match is an empty `results`, not an error.
+Read more around a hit with `page show <ref> --lines a-b` or `ticket show <ref> --lines a-b`, a
+thread with `comment show <thread>`, a ticket's comments with `ticket comment list <ticket>`.
+
+```sh
+hacopa folder create ports --json
+printf '# Ports\n\n## Linux\nShip a deb for Linux.\nAnd an rpm.\n\n## Windows\nLater.\n' | hacopa page create Ports --folder ports --body - --json
+hacopa search linux --json
+hacopa search linux windows --in pages --json | jq '{total, terms}'
+hacopa search linux --folder ports --paragraph --json
+hacopa search linux --per-item 1 --limit 1 --json | jq '{shown, cut, next}'
+hacopa search linux --per-item 1 --limit 1 --offset 1 --json
+hacopa search linux --in comments --json
+hacopa search help --status Done --include-archived --json
+hacopa search nothing-like-this --json
+hacopa search linux --folder ports --status Done --json  # exits 2, code: usage
+hacopa search " " --json  # exits 1, code: validation, rule: search-query
+hacopa page show ports/ports --lines 3-5 --json
+```
+
 ## Help and version
 
 `hacopa help <command>` gives a command's or a group's arguments and flags, as `--help` after it
