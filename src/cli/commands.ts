@@ -85,6 +85,15 @@ const SCOPE_FLAG: FlagSpec = {
   summary: "user or project; needed for a key that both scopes have",
 };
 
+function linesFlagSpec(what: string): FlagSpec {
+  return {
+    name: "lines",
+    kind: "string",
+    value: "range",
+    summary: `show only these lines of the ${what}, numbered from 1: N-M, N- or N`,
+  };
+}
+
 const OUTPUT_FLAG: FlagSpec = {
   name: "output",
   kind: "string",
@@ -156,6 +165,10 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "show a ticket",
     needsProject: true,
     args: [{ name: "ref", summary: "the ticket's id, or its title in double quotes" }],
+    flags: [linesFlagSpec("description")],
+    check: async (line) => {
+      (await import("./lines.ts")).linesFlag(line, "ticket show");
+    },
     run: async (call) => (await import("./tickets.ts")).ticketShow(call),
   },
   {
@@ -576,6 +589,10 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "show a page with its body",
     needsProject: true,
     args: [PAGE_REF],
+    flags: [linesFlagSpec("body")],
+    check: async (line) => {
+      (await import("./lines.ts")).linesFlag(line, "page show");
+    },
     run: async (call) => (await import("./pages.ts")).pageShow(call),
   },
   {

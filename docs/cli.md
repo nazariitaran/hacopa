@@ -89,6 +89,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   folders and their threads out unless `--include-archived`. A lookup by path (`refCandidates`,
   `pageIdAt`) and the pages `page check` resolves links against include the archived ones, so a read
   of one archived page works and a link to one is not broken.
+- `--lines` on `page show` and `ticket show` numbers the body's lines with `bodyLines()` in
+  `src/core/body-lines.ts`, which search uses too, so a line a search reports is the line `--lines`
+  shows. A malformed range is `usage` in the spec's `check`; a range past the end is clamped, and a
+  start past the end is `validation`, rule `line-range`, once the item is read.
 - `--inbox` on `comment create`, `comment reply` and `ticket comment add` flags the comment in the
   same write, and the result keeps its shape. The CLI only lists items (`inbox list`): marking one
   read or unread is the user's, in the TUI, so no command does it.

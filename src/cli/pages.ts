@@ -1,3 +1,4 @@
+import { sliceLines } from "../core/line-range.ts";
 import { checkPageName, type PageSummary } from "../core/page.ts";
 import {
   createPage,
@@ -9,6 +10,7 @@ import {
   setPageArchived,
   writePageBody,
 } from "../service/pages.ts";
+import { linesFlag, sliceText } from "./lines.ts";
 import { idArg, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
@@ -55,7 +57,14 @@ export async function pageList(call: Call): Promise<CommandOutput> {
 export async function pageShow(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
   const page = await getPage(project, await refId(project, "page", call.arg("ref")));
-  return { value: page, text: page.body ?? "" };
+  const range = linesFlag(call, "page show");
+  if (range === undefined) return { value: page, text: page.body ?? "" };
+  const slice = sliceLines(page.body, range, "body");
+  const { from, to, total } = slice;
+  return {
+    value: { ...page, body: slice.text, lines: { from, to, total } },
+    text: sliceText(slice),
+  };
 }
 
 export async function pageCreate(call: Call): Promise<CommandOutput> {

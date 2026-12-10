@@ -282,6 +282,27 @@ type Row = ErrorRow<"none">;
 const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 
 const ERROR_ROWS: readonly Row[] = [
+  ...["0", "0-3", "80-40", "abc", "3-x", ""].map(
+    (range): Row => ({
+      name: `show: --lines ${JSON.stringify(range)}, before any project opens`,
+      argv: () => ["page", "show", "Home", "--lines", range],
+      code: "usage",
+      flag: "--lines",
+      place: "none",
+    }),
+  ),
+  {
+    name: "show: --lines starting past the end",
+    argv: () => ["page", "show", "Home", "--lines", "2-"],
+    code: "validation",
+    rule: "line-range",
+  },
+  {
+    name: "show: --lines of a page with no body",
+    argv: () => ["page", "show", "1", "--lines", "1"],
+    code: "validation",
+    rule: "line-range",
+  },
   { name: "show: no such page", argv: () => ["page", "show", "Nope"], code: "not-found" },
   { name: "show: no such id", argv: () => ["page", "show", "9"], code: "not-found" },
   {
@@ -423,6 +444,65 @@ const ERROR_ROWS: readonly Row[] = [
     code: "conflict",
   },
 ];
+
+describe("a line range", () => {
+  const body = "# Install\n\nRun it.\n\n## Linux\n\nUse the script.\n";
+
+  async function withBody(): Promise<Place> {
+    const place = await newProject();
+    ok(await run(["page", "create", "Install", "--body", "-", "--json"], place, body));
+    return place;
+  }
+
+  test("JSON holds those lines of the body and says which, of how many", async () => {
+    const place = await withBody();
+    const whole = await showPage(place, "1");
+    const shown = ok(await run(["page", "show", "1", "--lines", "5-7", "--json"], place));
+    expect(shown).toEqual({
+      ...whole,
+      body: "## Linux\n\nUse the script.",
+      lines: { from: 5, to: 7, total: 7 },
+    });
+    expect(ok(await run(["page", "show", "1", "--lines", "3", "--json"], place))).toMatchObject({
+      body: "Run it.",
+      lines: { from: 3, to: 3, total: 7 },
+    });
+    expect(ok(await run(["page", "show", "1", "--lines", "6-", "--json"], place))).toMatchObject({
+      body: "\nUse the script.",
+      lines: { from: 6, to: 7, total: 7 },
+    });
+    expect(whole).not.toHaveProperty("lines");
+  });
+
+  test("text says which lines, then shows them", async () => {
+    const place = await withBody();
+    expect((await run(["page", "show", "Install", "--lines", "3-5"], place)).stdout).toBe(
+      "lines 3-5 of 7\nRun it.\n\n## Linux\n",
+    );
+    expect((await run(["page", "show", "Install", "--lines", "3-4"], place)).stdout).toBe(
+      "lines 3-4 of 7\nRun it.\n\n",
+    );
+    expect((await run(["page", "show", "Install", "--lines", "4"], place)).stdout).toBe(
+      "lines 4-4 of 7\n\n",
+    );
+  });
+
+  test("a range past the end stops at the last line", async () => {
+    const place = await withBody();
+    expect(ok(await run(["page", "show", "1", "--lines", "7-400", "--json"], place))).toMatchObject(
+      { body: "Use the script.", lines: { from: 7, to: 7, total: 7 } },
+    );
+  });
+
+  test("a start past the end fails with the body's line count", async () => {
+    const place = await withBody();
+    const result = await run(["page", "show", "1", "--lines", "8-9", "--json"], place);
+    expect(result.exitCode).toBe(1);
+    expect(oneDocument(result.stderr)).toMatchObject({
+      error: { code: "validation", details: { rule: "line-range", total: 7 } },
+    });
+  });
+});
 
 describe("every error path", () => {
   let project: Place;

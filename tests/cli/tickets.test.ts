@@ -531,6 +531,21 @@ type Row = ErrorRow<"none">;
 const otherEtag = (etag: string) => (etag === "AAAAAA" ? "BBBBBB" : "AAAAAA");
 
 const ERROR_ROWS: readonly Row[] = [
+  ...["0", "0-3", "80-40", "abc", "3-x", ""].map(
+    (range): Row => ({
+      name: `show: --lines ${JSON.stringify(range)}, before any project opens`,
+      argv: () => ["ticket", "show", "1", "--lines", range],
+      code: "usage",
+      flag: "--lines",
+      place: "none",
+    }),
+  ),
+  {
+    name: "show: --lines of a ticket with no description",
+    argv: () => ["ticket", "show", "1", "--lines", "1-2"],
+    code: "validation",
+    rule: "line-range",
+  },
   // Command-specific check() usage rules
   {
     name: "show: no ticket has that title",
@@ -894,6 +909,63 @@ const ERROR_ROWS: readonly Row[] = [
     code: "conflict",
   },
 ];
+
+describe("a line range", () => {
+  async function withDescription(): Promise<Place> {
+    const place = await newProject();
+    ok(
+      await run(
+        ["ticket", "create", "--title", "Ranges", "--description", "-", "--json"],
+        place,
+        "first\nsecond\nthird\nfourth",
+      ),
+    );
+    return place;
+  }
+
+  test("JSON holds those lines of the description and says which, of how many", async () => {
+    const place = await withDescription();
+    const whole = ok(await run(["ticket", "show", "1", "--json"], place));
+    expect(ok(await run(["ticket", "show", "1", "--lines", "2-3", "--json"], place))).toEqual({
+      ...(whole as object),
+      description: "second\nthird",
+      lines: { from: 2, to: 3, total: 4 },
+    });
+    expect(ok(await run(["ticket", "show", "1", "--lines", "4", "--json"], place))).toMatchObject({
+      description: "fourth",
+      lines: { from: 4, to: 4, total: 4 },
+    });
+    expect(ok(await run(["ticket", "show", "1", "--lines", "3-", "--json"], place))).toMatchObject({
+      description: "third\nfourth",
+      lines: { from: 3, to: 4, total: 4 },
+    });
+    expect(whole).not.toHaveProperty("lines");
+  });
+
+  test("text keeps the fields, then says which lines and shows them", async () => {
+    const place = await withDescription();
+    const text = (await run(["ticket", "show", "1", "--lines", "2-3"], place)).stdout;
+    expect(text).toStartWith("ticket 1: Ranges\nstatus ");
+    expect(text).toEndWith("\n\nlines 2-3 of 4\nsecond\nthird\n");
+    expect(text).not.toContain("first");
+  });
+
+  test("a range past the end stops at the last line", async () => {
+    const place = await withDescription();
+    expect(
+      ok(await run(["ticket", "show", "1", "--lines", "3-99", "--json"], place)),
+    ).toMatchObject({ description: "third\nfourth", lines: { from: 3, to: 4, total: 4 } });
+  });
+
+  test("a start past the end fails with the description's line count", async () => {
+    const place = await withDescription();
+    const result = await run(["ticket", "show", "1", "--lines", "5", "--json"], place);
+    expect(result.exitCode).toBe(1);
+    expect(oneDocument(result.stderr)).toMatchObject({
+      error: { code: "validation", details: { rule: "line-range", total: 4 } },
+    });
+  });
+});
 
 describe("every error path", () => {
   let project: Place;

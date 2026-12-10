@@ -1,3 +1,4 @@
+import { sliceLines } from "../core/line-range.ts";
 import type { TicketPlace } from "../core/rank.ts";
 import type { NewTicket, TicketChange, TicketRecord } from "../core/ticket.ts";
 import {
@@ -9,6 +10,7 @@ import {
   updateTicket,
 } from "../service/tickets.ts";
 import { usageError } from "./args.ts";
+import { linesFlag, sliceText } from "./lines.ts";
 import { idArg, parsedId, refId } from "./refs.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
 
@@ -130,7 +132,16 @@ export async function ticketShow(call: Call): Promise<CommandOutput> {
   const ticket = await getTicket(project, id);
   const { countTicketComments } = await import("../service/comments.ts");
   const commentCount = await countTicketComments(project, id);
-  return { value: { ...ticket, commentCount }, text: ticketText(ticket, commentCount) };
+  const range = linesFlag(call, "ticket show");
+  if (range === undefined) {
+    return { value: { ...ticket, commentCount }, text: ticketText(ticket, commentCount) };
+  }
+  const slice = sliceLines(ticket.description, range, "description");
+  const { from, to, total } = slice;
+  return {
+    value: { ...ticket, description: slice.text, commentCount, lines: { from, to, total } },
+    text: `${ticketText({ ...ticket, description: null }, commentCount)}\n\n${sliceText(slice)}`,
+  };
 }
 
 export async function ticketList(call: Call): Promise<CommandOutput> {

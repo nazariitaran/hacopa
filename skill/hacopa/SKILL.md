@@ -53,6 +53,8 @@ printf 'One page per command, with examples.' | hacopa ticket update 2 --descrip
 hacopa ticket move 3 --top --json
 hacopa ticket show 99 --json    # exits 1, code: not-found
 hacopa ticket show "write help" --json
+hacopa ticket show 1 --lines 2 --json
+hacopa ticket show 1 --lines 3- --json  # exits 1, code: validation, rule: line-range
 hacopa ticket export 1 --json
 hacopa ticket update "Write help" --title "Write the help" --json  # exits 2, code: usage
 ```
@@ -64,6 +66,10 @@ comments to portable GFM, transforming `:::` blocks, evaluating `::` blocks and 
 links (`--json` returns `{id, title, markdown}` plus `path` with `--output`; an unwritable output
 path fails with `validation`, rule `output-path`). Updates change named fields; `""` clears `--description`, `--assignee`, `--milestone`
 or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
+`show --lines <range>` on a ticket or page prints only those lines of its description or body,
+numbered from 1: `40-80`, `40-` (to the end) or `40`; `--json` gives the same object with only
+those lines in `description` or `body`, plus `lines: {from, to, total}`. A range past the end stops
+at the last line; one that starts past it is `validation`, rule `line-range`, with `details.total`.
 
 ## The working loop
 
@@ -317,6 +323,7 @@ printf 'See [[Missing]].\n' | hacopa page check --body - --json  # exits 1, code
 printf '```mermaid\nflowchart TD\n  A --> B\n```\n' | hacopa page check --body - --json
 printf '```mermaid\nflowchart TD\n  A ?? B\n```\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 printf '# Install\n\nSee [[guides/setup/Next]].\n' | hacopa page create Install --folder guides --body - --json
+hacopa page show guides/install --lines 3 --json
 hacopa page list --folder guides --json
 hacopa page check guides/install --json  # exits 1, code: validation, rule: page-problems
 hacopa page show Install --json  # exits 1, code: not-found
