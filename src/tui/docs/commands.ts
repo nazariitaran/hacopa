@@ -255,6 +255,19 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
     },
   },
   {
+    id: "docs.open-full",
+    title: "Open on a screen of its own",
+    layer: DOCS_LAYER,
+    keys: ["f"],
+    footer: { title: "Full" },
+    ...onRow(
+      async (app, row) => {
+        app.actions.pushDoc(row.id);
+      },
+      (_app, row) => row.kind === "page",
+    ),
+  },
+  {
     id: "docs.switch-part",
     title: "Switch between the tree and the page",
     layer: DOCS_LAYER,

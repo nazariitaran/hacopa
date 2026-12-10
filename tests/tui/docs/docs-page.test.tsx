@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";
-import { mountApp } from "../commands/harness.tsx";
+import { footerOf, mountApp } from "../commands/harness.tsx";
 import { cursorLine, until } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, databaseHash, type LoadedApp, screenKinds } from "../state/helpers.ts";
@@ -634,6 +634,50 @@ describe("the narrow layout", () => {
     const frame = await refresh();
     expect(screenKinds({ app })).toEqual(["docs"]);
     expect(frame).toContain('page "Inner" was deleted');
+  });
+});
+
+describe("the full screen", () => {
+  test("f opens the selected page on a screen of its own from the tree and from the page beside it", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, pressEscape, tab, setup } = await mountDocs(mount, loaded);
+    await step(setup, () =>
+      app.actions.selectDoc({ kind: "page", id: pageNamed(app, "Setup").id }),
+    );
+    const opened = await press("f");
+    expect(screenKinds({ app })).toEqual(["docs", "doc"]);
+    expect(opened).toContain("┌─Setup");
+    expect(opened).not.toContain("┌─Pages");
+    await pressEscape();
+    expect(screenKinds({ app })).toEqual(["docs"]);
+    const besideFocused = await tab();
+    expect(footerOf(besideFocused)).not.toContain("enter Open");
+    const again = await press("f");
+    expect(screenKinds({ app })).toEqual(["docs", "doc"]);
+    expect(again).toContain("┌─Setup");
+    expect(again).not.toContain("┌─Pages");
+  });
+
+  test("f in the filter is a letter of the query", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, type } = await mountDocs(mount, loaded);
+    await press("/");
+    await type("f");
+    expect(screenKinds({ app })).toEqual(["docs"]);
+    expect(app.getState().docsPage.query).toBe("f");
+  });
+
+  test("f on a folder does nothing", async () => {
+    const loaded = await docsProject(GUIDES);
+    const { app } = loaded;
+    const { press, setup } = await mountDocs(mount, loaded);
+    await step(setup, () =>
+      app.actions.selectDoc({ kind: "folder", id: folderNamed(app, "Guides").id }),
+    );
+    await press("f");
+    expect(screenKinds({ app })).toEqual(["docs"]);
   });
 });
 
