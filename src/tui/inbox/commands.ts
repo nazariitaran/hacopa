@@ -1,4 +1,4 @@
-import type { ThreadStatusFilter } from "../../core/comment.ts";
+import type { InboxAbout, InboxStatusFilter } from "../../core/inbox.ts";
 import {
   type FilterControl,
   filterCommandNames,
@@ -17,9 +17,14 @@ export const INBOX_FILTER_LAYER = "field:inbox-filter" satisfies LayerId;
 
 /** What the Inbox's commands do; false when there was nothing to do. */
 export interface InboxControl extends FilterControl {
-  /** The thread under the cursor as the state holds it now, or none. */
-  cursorThread():
-    | { readonly id: number; readonly pageId: number; readonly index: number }
+  /** The item under the cursor as the state holds it now, or none. */
+  cursorItem():
+    | {
+        readonly id: number;
+        readonly about: InboxAbout;
+        readonly read: boolean;
+        readonly index: number;
+      }
     | undefined;
   nextSort(): boolean;
   reverseSort(): boolean;
@@ -33,7 +38,7 @@ function withProject(context: CommandContext): AppStore | undefined {
   return app === undefined || app.getState().project === null ? undefined : app;
 }
 
-function showFilter(filter: (now: ThreadStatusFilter) => ThreadStatusFilter) {
+function showFilter(filter: (now: InboxStatusFilter) => InboxStatusFilter) {
   return (context: CommandContext): boolean => {
     const app = withProject(context);
     if (app === undefined) return false;
@@ -59,7 +64,7 @@ function has(check: (control: InboxControl) => boolean) {
 
 export const INBOX_COMMANDS: readonly CommandSpec[] = [
   ...filterCommands({
-    names: filterCommandNames("inbox", ["thread", "threads"]),
+    names: filterCommandNames("inbox", ["item", "items"]),
     listLayer: INBOX_TABLE_LAYER,
     filterLayer: INBOX_FILTER_LAYER,
     controls: INBOXES,
@@ -99,17 +104,71 @@ export const INBOX_COMMANDS: readonly CommandSpec[] = [
   },
   {
     id: "inbox.open",
-    title: "Open thread",
+    title: "Open comment",
     layer: INBOX_LAYER,
     keys: ["return"],
     footer: { title: "Open", order: 5 },
-    available: (context) => INBOXES.nearest(context.renderer)?.cursorThread() !== undefined,
+    available: (context) => INBOXES.nearest(context.renderer)?.cursorItem() !== undefined,
     run(context) {
       const app = withProject(context);
-      const thread = INBOXES.nearest(context.renderer)?.cursorThread();
-      if (app === undefined || thread === undefined) return false;
-      app.actions.selectInboxThread(thread.id, thread.index);
-      app.actions.pushDoc(thread.pageId, { threadId: thread.id });
+      const item = INBOXES.nearest(context.renderer)?.cursorItem();
+      if (app === undefined || item === undefined) return false;
+      app.actions.selectInboxItem(item.id, item.index);
+      if (holds(app, item.about)) {
+        openAbout(app, item.about);
+        return;
+      }
+      // An agent may have flagged a comment on a ticket or page made since the state was read.
+      void app.actions.refresh().then(() => {
+        if (holds(app, item.about)) openAbout(app, item.about);
+        else app.actions.showNotice(`${aboutName(item.about)} no longer exists`, "error");
+      });
     },
   },
+  {
+    id: "inbox.mark-read",
+    title: "Mark read",
+    layer: INBOX_TABLE_LAYER,
+    keys: ["r"],
+    footer: { title: "Read" },
+    available: (context) => INBOXES.nearest(context.renderer)?.cursorItem()?.read === false,
+    run: markCursor(true),
+  },
+  {
+    id: "inbox.mark-unread",
+    title: "Mark unread",
+    layer: INBOX_TABLE_LAYER,
+    keys: ["u"],
+    footer: { title: "Unread" },
+    available: (context) => INBOXES.nearest(context.renderer)?.cursorItem()?.read === true,
+    run: markCursor(false),
+  },
 ];
+
+function holds(app: AppStore, about: InboxAbout): boolean {
+  const project = app.getState().project;
+  if (project === null) return false;
+  return about.kind === "page-thread"
+    ? project.pages.some((page) => page.id === about.pageId)
+    : project.tickets.some((ticket) => ticket.id === about.ticketId);
+}
+
+function aboutName(about: InboxAbout): string {
+  return about.kind === "page-thread" ? `page "${about.pageName}"` : `#${about.ticketId}`;
+}
+
+function openAbout(app: AppStore, about: InboxAbout): void {
+  if (about.kind === "page-thread") app.actions.pushDoc(about.pageId, { threadId: about.threadId });
+  else app.actions.pushTicket(about.ticketId);
+}
+
+function markCursor(read: boolean) {
+  return (context: CommandContext): boolean | undefined => {
+    const app = withProject(context);
+    const item = INBOXES.nearest(context.renderer)?.cursorItem();
+    if (app === undefined || item === undefined || item.read === read) return false;
+    app.actions.selectInboxItem(item.id, item.index);
+    void app.actions.markInbox({ item: item.id }, read);
+    return undefined;
+  };
+}

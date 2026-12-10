@@ -10,6 +10,7 @@ import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
+import type { InboxItem, InboxMarkTarget } from "../../core/inbox.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
 import type { MilestoneChange, MilestoneDeletion, MilestoneRecord } from "../../core/milestone.ts";
 import {
@@ -68,6 +69,7 @@ import {
   setFolderArchived,
   setFoldersCollapsed,
 } from "../../service/folders.ts";
+import { listInboxItems, markInboxItems } from "../../service/inbox.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -131,7 +133,7 @@ import {
   shownRow,
 } from "./docs.ts";
 import { revealRow } from "./filter.ts";
-import { INBOX_PAGE_START, type InboxPageState, type InboxSort } from "./inbox.ts";
+import { hasUnread, INBOX_PAGE_START, type InboxPageState, type InboxSort } from "./inbox.ts";
 import {
   filterMilestones,
   MILESTONES_PAGE_START,
@@ -299,10 +301,10 @@ export interface ProjectState {
   /** Threads of the pages on show, by page id, read when each is shown and on refresh. */
   readonly pageThreads: ReadonlyMap<number, readonly PageThread[]>;
   /**
-   * Every page's threads, read when the Inbox is shown, after a docs write and on refresh while it
-   * is on the stack; undefined until then.
+   * Every inbox item but those on archived pages, newest first: read on open, refresh, when the
+   * Inbox is shown, after a docs write and after a mark; a delete drops the items it took.
    */
-  readonly inboxThreads: readonly PageThread[] | undefined;
+  readonly inboxItems: readonly InboxItem[];
   /** Comments of the tickets whose details are on show, by ticket id, read on open and refresh. */
   readonly ticketComments: ReadonlyMap<number, readonly TicketComment[]>;
 }
@@ -400,7 +402,7 @@ export interface AppActions {
    * state, and the screens over it close; any other stack gives way to a new page.
    */
   showPage(kind: PlainScreenKind): void;
-  /** Shows the Inbox's threads of the status given; the selection stays. */
+  /** Shows the Inbox's items of the status given; the selection stays. */
   filterInbox(filter: InboxPageState["filter"]): void;
   /**
    * Keeps the Inbox's rows that hold every word of `query`. The selection stays; while the filter
@@ -409,8 +411,15 @@ export interface AppActions {
   queryInbox(query: string): void;
   /** `null` is the latest change first. */
   sortInbox(sort: InboxSort | null): void;
-  /** Selects the thread on the Inbox's row `index`. */
-  selectInboxThread(id: number, index: number): void;
+  /** Selects the item on the Inbox's row `index`. */
+  selectInboxItem(id: number, index: number): void;
+  /** Marks the target's items read or unread, and reads the items again. */
+  markInbox(target: InboxMarkTarget, read: boolean): Promise<void>;
+  /**
+   * Marks the thread's or ticket's unread items read, now that the user sees its comments. Writes
+   * nothing when the state holds none, and nothing while read-only, with no notice.
+   */
+  readInbox(target: { readonly thread: number } | { readonly ticket: number }): void;
   showNotice(text: string, kind?: NoticeKind): void;
   /** Shows the view on the Tickets page; the selection stays. */
   showTicketsView(view: TicketView): void;
@@ -796,14 +805,8 @@ interface LinkCount {
   failure?: { readonly error: unknown; readonly handle: ProjectHandle };
 }
 
-/** Every page's threads, those of archived pages included, which the Inbox then leaves out. */
+/** Every page's threads, those of archived pages included. */
 const ALL_THREADS = { status: "all", includeArchived: true } as const;
-
-/** The threads the Inbox lists: those on the live pages. */
-function liveThreads(data: DocsData, threads: readonly PageThread[]): readonly PageThread[] {
-  const archived = new Set(data.pages.filter((page) => page.archived).map((page) => page.id));
-  return archived.size === 0 ? threads : threads.filter((thread) => !archived.has(thread.pageId));
-}
 
 /**
  * A docs write that can change pages' paths (a page's or a folder's rename or move), with the links
@@ -1181,6 +1184,7 @@ export function createAppStore(options: {
       collapsedFolders,
       pages,
       openThreadCounts,
+      inboxItems,
     ] = await Promise.all([
       listProjectSettings(handle),
       listStatuses(handle),
@@ -1191,6 +1195,7 @@ export function createAppStore(options: {
       listCollapsedFolders(handle),
       listPages(handle, undefined, true),
       countOpenPageThreads(handle),
+      listInboxItems(handle),
     ]);
     const name = projectName(handle, settings);
     return {
@@ -1208,49 +1213,32 @@ export function createAppStore(options: {
       bodies: new Map(),
       openThreadCounts,
       pageThreads: new Map(),
-      inboxThreads: undefined,
+      inboxItems,
       ticketComments: new Map(),
     };
   }
 
-  function inboxOnShow(): boolean {
-    return state.screens.some((screen) => screen.kind === "inbox");
-  }
-
-  /**
-   * The project with every page's threads in the Inbox and, from the same read, on the pages on
-   * show, so a page opened from the Inbox holds the thread it was opened on.
-   */
-  function withInboxThreads(
-    project: ProjectState,
-    allThreads: readonly PageThread[],
-  ): ProjectState {
-    const pageThreads = new Map<number, readonly PageThread[]>();
-    for (const id of project.pageThreads.keys()) {
-      pageThreads.set(
-        id,
-        allThreads.filter((thread) => thread.pageId === id),
-      );
-    }
-    return { ...project, pageThreads, inboxThreads: liveThreads(project, allThreads) };
-  }
-
-  /** Reads every page's threads through the service in its turn, while the Inbox is on show. */
+  /** Reads the inbox items again in their turn, so what an agent flagged since shows. */
   function showInbox(): Promise<void> {
     return queued(async () => {
       const project = state.project;
-      if (project === null || !inboxOnShow()) return;
+      if (project === null) return;
       try {
         await checkProjectSchema(project.handle);
-        const allThreads = await listPageThreads(project.handle, ALL_THREADS);
+        const inboxItems = await listInboxItems(project.handle);
         const current = state.project;
-        if (current?.handle !== project.handle || !inboxOnShow()) return;
-        knownThreads = threadCommentMap(allThreads);
-        set({ project: withInboxThreads(current, allThreads) });
+        if (current?.handle !== project.handle) return;
+        set({ project: { ...current, inboxItems } });
       } catch (error) {
         fail(error, project.handle);
       }
     });
+  }
+
+  /** The project without the items `gone` picks out, which a delete took with it. */
+  function withoutItems(project: ProjectState, gone: (item: InboxItem) => boolean): ProjectState {
+    const inboxItems = project.inboxItems.filter((item) => !gone(item));
+    return inboxItems.length === project.inboxItems.length ? project : { ...project, inboxItems };
   }
 
   /** The tickets whose details are on show on the screen stack. */
@@ -1385,11 +1373,7 @@ export function createAppStore(options: {
       lastTicketCommentIds(handle),
     ]);
     const loaded = await withBodies(base, withProject(base).docsPage.selected, allThreads);
-    const withComments = await withTicketComments(loaded);
-    const project =
-      state.project?.handle === withComments.handle && inboxOnShow()
-        ? withInboxThreads(withComments, allThreads)
-        : withComments;
+    const project = await withTicketComments(loaded);
     // A comment written after the ids were read but before the lists were is held, so known.
     const lastTicketComments = withHeldComments(lastIds, project.ticketComments);
     return { project, allThreads, lastTicketComments };
@@ -1435,13 +1419,14 @@ export function createAppStore(options: {
    * close with the deleted-page notice. False when the read finds the page still there.
    */
   async function readPagesAway(handle: ProjectHandle, id: number): Promise<boolean> {
-    const [folders, pages] = await Promise.all([
+    const [folders, pages, inboxItems] = await Promise.all([
       listFolders(handle, true),
       listPages(handle, undefined, true),
+      listInboxItems(handle),
     ]);
     const current = state.project;
     if (current?.handle !== handle || pageOf({ folders, pages }, id) !== undefined) return false;
-    set(withProject({ ...current, folders, pages }));
+    set(withProject({ ...current, folders, pages, inboxItems }));
     return true;
   }
 
@@ -1464,10 +1449,12 @@ export function createAppStore(options: {
   ): Promise<T> {
     await checkProjectSchema(handle);
     const result = await work(handle);
-    const [folders, pages, openThreadCounts] = await Promise.all([
+    // A delete takes items with it, and an archive hides them, so the items are read again.
+    const [folders, pages, openThreadCounts, inboxItems] = await Promise.all([
       listFolders(handle, true),
       listPages(handle, undefined, true),
       countOpenPageThreads(handle),
+      listInboxItems(handle),
     ]);
     const current = state.project;
     if (current?.handle !== handle) return result;
@@ -1477,16 +1464,9 @@ export function createAppStore(options: {
       body !== undefined && pageOf(data, body.id) !== undefined
         ? await listPageThreads(handle, { page: body.id, status: "all" })
         : undefined;
-    // A body's write moves its anchors and a delete takes threads with it.
-    const allThreads =
-      state.project?.inboxThreads !== undefined && inboxOnShow()
-        ? await listPageThreads(handle, ALL_THREADS)
-        : undefined;
     const latest = state.project;
     if (latest?.handle !== handle) return result;
     if (refreshedThreads !== undefined) mergePageThreads(refreshedThreads);
-    if (allThreads !== undefined) knownThreads = threadCommentMap(allThreads);
-    const inboxThreads = allThreads === undefined ? undefined : liveThreads(data, allThreads);
     const written =
       body === undefined
         ? latest.bodies
@@ -1502,7 +1482,7 @@ export function createAppStore(options: {
       openThreadCounts,
       bodies: written,
       pageThreads: writtenThreads,
-      inboxThreads: inboxThreads ?? (inboxOnShow() ? latest.inboxThreads : undefined),
+      inboxItems,
     };
     const patch = withProject(next);
     const docsPage =
@@ -1589,30 +1569,30 @@ export function createAppStore(options: {
     });
   }
 
-  /** The project with `thread` in place of the one of its id, on its page and in the Inbox. */
+  /** The project with `thread` in place of the one of its id on its page. */
   function withThread(project: ProjectState, thread: PageThread): ProjectState {
-    const replace = (list: readonly PageThread[]) =>
-      list.map((each) => (each.id === thread.id ? thread : each));
     const list = project.pageThreads.get(thread.pageId);
-    const pageThreads =
-      list === undefined
-        ? project.pageThreads
-        : new Map([...project.pageThreads, [thread.pageId, replace(list)]]);
-    const inbox = project.inboxThreads;
+    if (list === undefined) return project;
+    const replaced = list.map((each) => (each.id === thread.id ? thread : each));
     return {
       ...project,
-      pageThreads,
-      inboxThreads: inbox === undefined ? undefined : replace(inbox),
+      pageThreads: new Map([...project.pageThreads, [thread.pageId, replaced]]),
     };
   }
 
   /** The project without the thread of `id`, on its page and in the Inbox. */
   function withoutThread(project: ProjectState, id: number): ProjectState {
-    const keep = (list: readonly PageThread[]) => list.filter((each) => each.id !== id);
     const pageThreads = new Map<number, readonly PageThread[]>();
-    for (const [pageId, list] of project.pageThreads) pageThreads.set(pageId, keep(list));
-    const inbox = project.inboxThreads;
-    return { ...project, pageThreads, inboxThreads: inbox === undefined ? undefined : keep(inbox) };
+    for (const [pageId, list] of project.pageThreads) {
+      pageThreads.set(
+        pageId,
+        list.filter((each) => each.id !== id),
+      );
+    }
+    return withoutItems(
+      { ...project, pageThreads },
+      (item) => item.about.kind === "page-thread" && item.about.threadId === id,
+    );
   }
 
   /**
@@ -2199,6 +2179,7 @@ export function createAppStore(options: {
               lastTicketCommentIds: beforeLastComments,
               ticketComments: before.ticketComments,
               threadComments: beforeThreads,
+              inboxItems: before.inboxItems,
             },
             {
               tickets: project.tickets,
@@ -2206,6 +2187,7 @@ export function createAppStore(options: {
               lastTicketCommentIds: lastTicketComments,
               ticketComments: project.ticketComments,
               threadComments: afterThreads,
+              inboxItems: project.inboxItems,
             },
           );
           knownThreads = afterThreads;
@@ -2300,14 +2282,7 @@ export function createAppStore(options: {
       const [bottom] = state.screens;
       if (bottom?.kind !== kind) set(closingTo([screen(kind)]));
       else if (state.screens.length > 1) set(closingTo([bottom]));
-      if (kind === "inbox") {
-        // A list kept from an earlier visit may predate writes made since; it is read again.
-        const project = state.project;
-        if (bottom?.kind !== "inbox" && project !== null && project.inboxThreads !== undefined) {
-          set({ project: { ...project, inboxThreads: undefined } });
-        }
-        void showInbox();
-      }
+      if (kind === "inbox") void showInbox();
     },
     filterInbox(filter) {
       if (state.inboxPage.filter !== filter) set({ inboxPage: { ...state.inboxPage, filter } });
@@ -2320,11 +2295,56 @@ export function createAppStore(options: {
     sortInbox(sort) {
       set({ inboxPage: { ...state.inboxPage, sort } });
     },
-    selectInboxThread(id, index) {
+    selectInboxItem(id, index) {
       const page = state.inboxPage;
       if (page.selected !== id || page.index !== index) {
         set({ inboxPage: { ...page, selected: id, index } });
       }
+    },
+    async markInbox(target, read) {
+      await write(
+        async (handle) => {
+          try {
+            await markInboxItems(handle, target, read);
+          } catch (error) {
+            // An item deleted elsewhere leaves the state before its failure is the notice.
+            if (error instanceof HacopaError && error.code === "not-found") {
+              const inboxItems = await listInboxItems(handle);
+              const current = state.project;
+              if (current?.handle === handle) set({ project: { ...current, inboxItems } });
+            }
+            throw error;
+          }
+          return listInboxItems(handle);
+        },
+        (project, inboxItems) => ({ ...project, inboxItems }),
+      );
+    },
+    readInbox(target) {
+      const project = state.project;
+      if (project === null || readOnlyNotice !== null) return;
+      if (!hasUnread(project.inboxItems, target)) return;
+      void queued(async () => {
+        // A write queued before may have turned the state read-only or read the items already.
+        const current = state.project;
+        if (
+          current?.handle !== project.handle ||
+          readOnlyNotice !== null ||
+          !hasUnread(current.inboxItems, target)
+        ) {
+          return;
+        }
+        const handle = current.handle;
+        try {
+          await checkProjectSchema(handle);
+          await markInboxItems(handle, target, true);
+          const inboxItems = await listInboxItems(handle);
+          const current = state.project;
+          if (current?.handle === handle) set({ project: { ...current, inboxItems } });
+        } catch (error) {
+          fail(error, handle);
+        }
+      });
     },
     showNotice(text, kind = "info") {
       set({ notice: text, noticeKind: kind });
@@ -2614,7 +2634,23 @@ export function createAppStore(options: {
         pageId: id,
         ...(options?.threadId === undefined ? {} : { threadId: options.threadId }),
       };
-      set({ screens: [...state.screens, top] });
+      // A held list without the thread to open predates it: the view would drop the thread before
+      // the page's read brings it, so the list goes until then.
+      const project = state.project;
+      const held = project?.pageThreads.get(id);
+      const threadId = options?.threadId;
+      if (
+        project !== null &&
+        held !== undefined &&
+        threadId !== undefined &&
+        !held.some((thread) => thread.id === threadId)
+      ) {
+        const pageThreads = new Map(project.pageThreads);
+        pageThreads.delete(id);
+        set({ screens: [...state.screens, top], project: { ...project, pageThreads } });
+      } else {
+        set({ screens: [...state.screens, top] });
+      }
       void showBody(id);
       return top;
     },
@@ -2639,13 +2675,7 @@ export function createAppStore(options: {
             list === undefined
               ? project.pageThreads
               : new Map([...project.pageThreads, [pageId, [...list, thread]]]);
-          const inbox = project.inboxThreads;
-          return {
-            ...project,
-            pageThreads,
-            inboxThreads: inbox === undefined ? undefined : [...inbox, thread],
-            openThreadCounts,
-          };
+          return { ...project, pageThreads, openThreadCounts };
         },
       );
       return result?.thread;
@@ -2989,7 +3019,10 @@ export function createAppStore(options: {
         (project, { tickets }) => {
           const ticketComments = new Map(project.ticketComments);
           ticketComments.delete(id);
-          return { ...project, tickets, ticketComments };
+          return withoutItems(
+            { ...project, tickets, ticketComments },
+            (item) => item.about.kind === "ticket-comment" && item.about.ticketId === id,
+          );
         },
         (project, { deletion }) => ({
           ...selectionPatch(project, id),
@@ -3024,7 +3057,11 @@ export function createAppStore(options: {
               list.filter((comment) => comment.id !== deletion.deleted.id),
             );
           }
-          return { ...project, ticketComments };
+          return withoutItems(
+            { ...project, ticketComments },
+            (item) =>
+              item.about.kind === "ticket-comment" && item.about.commentId === deletion.deleted.id,
+          );
         },
         () => ({ notice: "comment deleted", noticeKind: "info" }),
       );

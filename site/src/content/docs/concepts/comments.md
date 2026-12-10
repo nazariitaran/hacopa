@@ -21,7 +21,7 @@ When the page is edited, a thread follows its text: it stays where it was if the
 
 ![A page with a comment thread open beside it](../../../../../assets/readme/comments.png)
 
-The Inbox page of the TUI lists every open thread of the project. `hacopa comment list` gives the same from the CLI, the most recently updated first, and `--page` limits it to one page.
+`hacopa comment list` lists the open threads, the most recently updated first, and `--page` limits it to one page.
 
 ## Comments on tickets
 
@@ -33,3 +33,14 @@ hacopa ticket comment list 12
 ```
 
 Comments are not edited: delete one and add it again. A comment's author is the user setting `name`, or `--author`.
+
+## The Inbox
+
+An agent that needs you, to ask a question, flag a decision or hand over something to look at, adds `--inbox` to `comment create`, `comment reply` or `ticket comment add`. The comment stays where it was written and also shows in the Inbox page of the TUI, which lists such comments newest first, with the unread count on its tab. Comments you write never reach it.
+
+```sh
+hacopa ticket comment add 12 --body "Keep --dry-run or rename it?" --author Claude --inbox
+hacopa inbox list --status all
+```
+
+An item is read once you see its comment: the thread open on its page, or the ticket's detail. In the Inbox, `enter` opens it, and `r` and `u` mark it read or unread. Only you mark items; `hacopa inbox list` lets an agent see whether you have read what it flagged.

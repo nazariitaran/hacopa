@@ -28,8 +28,9 @@ export function createPageThread(
   anchors: readonly PageThreadAnchor[],
   body: string,
   author: string | null = null,
+  inbox = false,
 ): Promise<PageThread> {
-  return storeOf(project).createPageThread(page, anchors, body, author, Date.now());
+  return storeOf(project).createPageThread(page, anchors, body, author, Date.now(), inbox);
 }
 
 export function replyToPageThread(
@@ -37,8 +38,9 @@ export function replyToPageThread(
   id: number,
   body: string,
   author: string | null = null,
+  inbox = false,
 ): Promise<PageThread> {
-  return storeOf(project).replyToPageThread(id, body, author, Date.now());
+  return storeOf(project).replyToPageThread(id, body, author, Date.now(), inbox);
 }
 
 export function resolvePageThread(project: ProjectHandle, id: number): Promise<PageThread> {
@@ -77,8 +79,9 @@ export function addTicketComment(
   ticketId: number,
   body: string,
   author: string | null = null,
+  inbox = false,
 ): Promise<TicketComment> {
-  return storeOf(project).addTicketComment(ticketId, body, author, Date.now());
+  return storeOf(project).addTicketComment(ticketId, body, author, Date.now(), inbox);
 }
 
 export function deleteTicketComment(

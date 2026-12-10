@@ -1,6 +1,6 @@
 ---
 name: hacopa
-description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags, milestones or dependencies, write, check, export or organise project pages and folders, or comment on pages and tickets.
+description: Track this repository's tickets and docs with the hacopa CLI. Use it whenever the user mentions hacopa or asks to track, list, create, pick up, start, finish or plan tickets, set statuses, tags, milestones or dependencies, write, check, export or organise project pages and folders, or comment on pages and tickets, flagging comments for the user's Inbox.
 ---
 
 # hacopa
@@ -409,6 +409,30 @@ hacopa ticket comment add 1 --body "Covered in the parser tests." --author ada -
 hacopa ticket comment list 1 --json
 hacopa ticket show 1 --json | jq .commentCount
 hacopa ticket comment delete 1 --json
+```
+
+## The Inbox
+
+When you need the user, to ask a question, flag a decision, say you are blocked or hand over
+something to look at, add `--inbox` to `comment create`, `comment reply` or `ticket comment add`:
+the comment shows in the user's Inbox in the TUI. Never flag progress notes; a noisy Inbox gets
+ignored. Sign every comment you write with `--author <your name>`: without it the author is the
+user's `name` setting, and your comment reads as theirs. The command's result keeps its shape.
+
+Only the user marks an item read, by reading it in the TUI. `inbox list` lists items newest first,
+unread unless `--status read` or `all`: `{id, author, body, about, read, created}`, `author` and
+`body` the comment's, `read` a time or `null`, and `about` `{kind: "page-thread", threadId,
+commentId, pageId, pageName}` or `{kind: "ticket-comment", ticketId, commentId}`. Check it before
+asking again. The user answers in the thread or on the ticket, and nothing tells you: read it again
+with `comment show` or `ticket comment list`. Deleting a comment deletes its item, and items on
+archived pages are left out.
+
+```sh
+hacopa ticket comment add 1 --body "Keep --dry-run or rename it --plan?" --author Claude --inbox --json
+printf 'Is `~/.config/app.toml` the only place it reads?\n' | hacopa comment reply 1 --body - --author Claude --inbox --json
+hacopa inbox list --json | jq '[.[] | {id, kind: .about.kind}]'
+hacopa inbox list --status read --json
+hacopa inbox list --status new --json  # exits 1, code: validation, rule: unknown-inbox-status
 ```
 
 ## Archiving

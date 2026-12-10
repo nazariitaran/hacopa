@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TicketRecord } from "../../core/ticket.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
@@ -8,6 +8,7 @@ import { confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, ProjectState } from "../state/app-state.ts";
+import { hasUnread } from "../state/inbox.ts";
 import { rankPositions } from "../state/tickets.ts";
 import type { Step } from "../widgets/commands.ts";
 import { useControl, useLatest } from "../widgets/controls.ts";
@@ -136,6 +137,14 @@ function Detail(props: {
     [tickets, ticket.id],
   );
   const comments = project.ticketComments.get(ticket.id) ?? [];
+  // The ticket's comments are on show, so the user has read the ones flagged for them.
+  const unread =
+    isTop &&
+    project.ticketComments.has(ticket.id) &&
+    hasUnread(project.inboxItems, { ticket: ticket.id });
+  useEffect(() => {
+    if (unread) app.actions.readInbox({ ticket: ticket.id });
+  }, [app, unread, ticket.id]);
   const parts = focusableParts(dependencies.length, blocked.length, comments.length, composing);
   // A section that loses every row cannot hold focus, and does not take it back when one returns.
   if (!parts.includes(part)) setPart("description");

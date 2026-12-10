@@ -206,6 +206,15 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   anchors worked out ahead are stored only for the same threads with the same anchors, and
   otherwise the threads read are re-anchored in that transaction. Unchanged threads are not
   rewritten, and `page_thread.updated` is not touched by re-anchoring.
+- `inbox_item` flags one comment for the user: exactly one of `page_comment_id` and
+  `ticket_comment_id` is set, a rule `checkInboxTarget()` in `src/core/inbox.ts` checks on read, not
+  the schema. Both are `UNIQUE` and cascade, so deleting a comment, thread, ticket or page deletes
+  its items. An item holds no author or body: `listInboxItems` reads the comment's. The item is
+  inserted in the comment's own write transaction, and its id is the only one an item is addressed
+  by, since page and ticket comment ids are separate sequences.
+- `read` is a time or NULL. `markInboxItems` changes only the items it turns over, so a read item
+  keeps its first read time, and marking takes no thread's `updated` forward. Items on archived
+  pages are left out of the list, as their threads are; marking them is not refused.
 
 ## Schema version
 

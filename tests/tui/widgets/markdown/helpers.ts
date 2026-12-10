@@ -50,7 +50,7 @@ export function projectState(parts: Partial<ProjectState> = {}): ProjectState {
     bodies: new Map(),
     openThreadCounts: {},
     pageThreads: new Map(),
-    inboxThreads: undefined,
+    inboxItems: [],
     ticketComments: new Map(),
     ...parts,
   };

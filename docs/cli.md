@@ -89,6 +89,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   folders and their threads out unless `--include-archived`. A lookup by path (`refCandidates`,
   `pageIdAt`) and the pages `page check` resolves links against include the archived ones, so a read
   of one archived page works and a link to one is not broken.
+- `--inbox` on `comment create`, `comment reply` and `ticket comment add` flags the comment in the
+  same write, and the result keeps its shape. The CLI only lists items (`inbox list`): marking one
+  read or unread is the user's, in the TUI, so no command does it.
 - Each command has concise JSON and human-readable output checks in its test file, using semantic
   assertions rather than repeated full-record snapshots or raw JSON key-order snapshots. Each
   command's error table covers its command-specific error paths (`tests/cli/project-calls.ts` holds

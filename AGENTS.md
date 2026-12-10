@@ -134,8 +134,8 @@ before handing the work over.
 - TUI: every action is a command in `APP_COMMANDS`, and a command id never changes. Key handlers
   read the app state when they run, never from a React closure. Stored content reaches the screen
   only through the widget kit. Nothing about the interface is written to disk but the Docs tree's
-  closed folders, a column of each folder's row; nothing refreshes on its own: no polling, timer or
-  file watcher.
+  closed folders, a column of each folder's row. Viewing writes nothing but an inbox item's read
+  time, when its comment is shown. Nothing refreshes on its own: no polling, timer or file watcher.
 - Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
   `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
   `web-tree-sitter`, never calls `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()`

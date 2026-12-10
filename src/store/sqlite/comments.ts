@@ -21,6 +21,7 @@ import { HacopaError } from "../../core/errors.ts";
 import { isPageId, type PageAddress, pageArchived, pageNotFound } from "../../core/page.ts";
 import { isoTime, isTicketId, ticketNotFound } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
+import { flagPageComment, flagTicketComment } from "./inbox.ts";
 import { pageNamed } from "./page-names.ts";
 
 interface ThreadRow {
@@ -223,6 +224,23 @@ function insertAnchors(db: Database, threadId: number, anchors: readonly PageThr
   });
 }
 
+function insertPageComment(
+  db: Database,
+  threadId: number,
+  body: string,
+  author: string | null,
+  now: number,
+  inbox: boolean,
+): void {
+  const row = db
+    .query<{ id: number }, [number, string | null, string, number]>(
+      "INSERT INTO page_comment (thread_id, author, body, created) VALUES (?, ?, ?, ?) RETURNING id",
+    )
+    .get(threadId, author, body, now);
+  if (row === null) throw new HacopaError("unexpected", "a new page comment got no id");
+  if (inbox) flagPageComment(db, row.id, now);
+}
+
 /**
  * Re-anchors all threads on `pageId` inside the caller's write transaction. Only threads whose
  * object reference changed in `reanchor`'s output have their anchor rows rewritten; `page_thread`
@@ -287,6 +305,7 @@ export function createPageThread(
   body: string,
   author: string | null,
   now: number,
+  inbox = false,
 ): PageThread {
   checkThreadAnchors(anchors);
   checkCommentBody(body);
@@ -301,12 +320,7 @@ export function createPageThread(
       .get(pageId, now, now);
     if (row === null) throw new HacopaError("unexpected", "a new page thread got no id");
     insertAnchors(db, row.id, anchors);
-    db.run("INSERT INTO page_comment (thread_id, author, body, created) VALUES (?, ?, ?, ?)", [
-      row.id,
-      checkedAuthor,
-      body,
-      now,
-    ]);
+    insertPageComment(db, row.id, body, checkedAuthor, now, inbox);
     return readThread(db, row.id);
   });
 }
@@ -317,18 +331,14 @@ export function replyToPageThread(
   body: string,
   author: string | null,
   now: number,
+  inbox = false,
 ): PageThread {
   checkCommentBody(body);
   const checkedAuthor = checkAuthor(author);
   if (!isThreadId(id)) throw threadNotFound(id);
   return writeTransaction(db, () => {
     checkPageLive(db, threadPageId(db, id));
-    db.run("INSERT INTO page_comment (thread_id, author, body, created) VALUES (?, ?, ?, ?)", [
-      id,
-      checkedAuthor,
-      body,
-      now,
-    ]);
+    insertPageComment(db, id, body, checkedAuthor, now, inbox);
     db.run("UPDATE page_thread SET updated = max(?, updated + 1) WHERE id = ?", [now, id]);
     return readThread(db, id);
   });
@@ -400,6 +410,7 @@ export function addTicketComment(
   body: string,
   author: string | null,
   now: number,
+  inbox = false,
 ): TicketComment {
   checkCommentBody(body);
   const checkedAuthor = checkAuthor(author);
@@ -413,6 +424,7 @@ export function addTicketComment(
       )
       .get(ticketId, checkedAuthor, body, now);
     if (row === null) throw new HacopaError("unexpected", "a new ticket comment got no id");
+    if (inbox) flagTicketComment(db, row.id, now);
     return toTicketComment(row);
   });
 }

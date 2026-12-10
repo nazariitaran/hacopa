@@ -1,5 +1,5 @@
 import type { PlainScreenKind, ScreenKind } from "../state/app-state.ts";
-import { liveOpenThreads } from "../state/docs.ts";
+import { unreadCount } from "../state/inbox.ts";
 import type { RefreshChanges } from "../state/refresh-changes.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { cut, lineWidth, oneLine } from "../widgets/cut.ts";
@@ -39,7 +39,7 @@ function changedPages(changes: RefreshChanges): ReadonlySet<ScreenKind> {
   const pages = new Set<ScreenKind>();
   if (changes.tickets.size > 0 || changes.ticketComments.size > 0) pages.add("tickets");
   if (changes.pages.size > 0) pages.add("docs");
-  if (changes.threads.size > 0) pages.add("inbox");
+  if (changes.inboxItems.size > 0) pages.add("inbox");
   return pages;
 }
 
@@ -61,7 +61,7 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const pushed = state === undefined ? undefined : pushedScreen(state, screens);
   const changed = state === undefined ? new Set<ScreenKind>() : changedPages(state.refreshChanges);
   const project = state?.project ?? null;
-  const openThreads = project === null ? 0 : liveOpenThreads(project);
+  const unread = project === null ? 0 : unreadCount(project.inboxItems);
   const kinds =
     name === undefined
       ? []
@@ -100,7 +100,7 @@ export function Header({ screens }: { screens: ScreenSet }) {
     const tabs = kinds.map((kind) => ({
       kind,
       title: screens[kind].title,
-      count: kind === "inbox" && openThreads > 0 ? ` ${openThreads}` : "",
+      count: kind === "inbox" && unread > 0 ? ` ${unread}` : "",
       mark: changed.has(kind) ? icons.changed : "",
     }));
     const pushedLabel = pushed !== undefined;

@@ -13,7 +13,6 @@ import {
   docsPageSelecting,
   docsView,
   folderAt,
-  liveOpenThreads,
   revealing,
   shownDocRows,
   startSelection,
@@ -298,12 +297,5 @@ describe("the Docs page's views", () => {
     expect(canUnarchive(all, { kind: "page", id: 1 })).toBe(true);
     expect(canUnarchive(all, { kind: "page", id: 4 })).toBe(true);
     expect(canUnarchive(all, { kind: "page", id: 3 })).toBe(false);
-  });
-
-  test("the Inbox counts the open threads of live pages only", () => {
-    const all = archivedData();
-    expect(
-      liveOpenThreads({ pages: all.pages, openThreadCounts: { 1: 2, 3: 1, 4: 5, 5: 1 } }),
-    ).toBe(2);
   });
 });

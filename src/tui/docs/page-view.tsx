@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { comparePageThreads, type PageThread, type PageThreadAnchor } from "../../core/comment.ts";
 import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import type { ParsedPage } from "../../core/markdown/segments.ts";
@@ -11,6 +11,7 @@ import { confirm } from "../shell/dialogs.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, PageBody, ProjectState } from "../state/app-state.ts";
 import { problemsOf } from "../state/doc-editor.ts";
+import { hasUnread } from "../state/inbox.ts";
 import { useDescriptionData } from "../tickets/description-data.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type FocusProps, useControl, useLatest } from "../widgets/controls.ts";
@@ -65,6 +66,8 @@ export function PageView(
     readonly availableWidth?: number | undefined;
     /** Page thread comment ids added on the last manual refresh. */
     readonly changedThreadComments?: ReadonlySet<number> | undefined;
+    /** True while its screen is on top, so the user sees it; only then does a thread read its items. */
+    readonly onTop: boolean;
   },
 ) {
   const {
@@ -76,6 +79,7 @@ export function PageView(
     standalone = false,
     availableWidth: givenWidth,
     changedThreadComments,
+    onTop,
     focused = false,
     onFocusRequest,
     active,
@@ -137,6 +141,13 @@ export function PageView(
   }
 
   const panelOpen = activeThread !== undefined || composer !== null;
+  // The thread is on show in the panel, so the user has read the comments flagged for them.
+  const shownThread = activeThread?.id;
+  const unread =
+    onTop && shownThread !== undefined && hasUnread(project.inboxItems, { thread: shownThread });
+  useEffect(() => {
+    if (unread && shownThread !== undefined) app.actions.readInbox({ thread: shownThread });
+  }, [app, unread, shownThread]);
   if (!panelOpen && subFocus === "panel") setSubFocus("reader");
 
   // A key that brings focus into the page lands on its first part, or on its last with `shift`.

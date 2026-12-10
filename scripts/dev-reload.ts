@@ -4,10 +4,10 @@
 // pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
 // (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
 // (before plans), format 6 (before milestone and plan descriptions), format 7 (before closed
-// folders), format 8 (before archiving) and format 9 (before plan filters) dumps, filling the absent
-// tables as empty, the absent descriptions as null, every folder as open, every folder and page as
-// live, giving each milestone of a format 4 dump a new etag, and turning each plan's include and
-// exclude lists into the filter that holds the same tickets.
+// folders), format 8 (before archiving), format 9 (before plan filters) and format 10 (before the
+// Inbox) dumps, filling the absent tables as empty, the absent descriptions as null, every folder as
+// open, every folder and page as live, giving each milestone of a format 4 dump a new etag, and
+// turning each plan's include and exclude lists into the filter that holds the same tickets.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -40,6 +40,7 @@ import { checkDependencies } from "../src/core/dependencies.ts";
 import { HacopaError } from "../src/core/errors.ts";
 import { checkFolderName, FolderTree } from "../src/core/folder.ts";
 import { isProjectId } from "../src/core/ids.ts";
+import { checkInboxTarget } from "../src/core/inbox.ts";
 import { checkMilestoneName, isMilestoneDate } from "../src/core/milestone.ts";
 import { sameName } from "../src/core/names.ts";
 import { checkPageName } from "../src/core/page.ts";
@@ -58,13 +59,14 @@ import { openDatabaseFile, SETTING, writeTransaction } from "../src/store/sqlite
 import { createProjectDatabase } from "../src/store/sqlite/sqlite-store.ts";
 import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
-export const DUMP_VERSION = 10;
+export const DUMP_VERSION = 11;
 
 /**
  * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
  * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
  * plans, format 6 no milestone or plan descriptions, format 7 no closed folders, format 8 no
- * archived folders or pages, and format 9 keeps a plan's tickets in include and exclude lists.
+ * archived folders or pages, format 9 keeps a plan's tickets in include and exclude lists, and
+ * format 10 has no inbox items.
  */
 const FIRST_VERSION = 1;
 const SECOND_VERSION = 2;
@@ -75,6 +77,7 @@ const SIXTH_VERSION = 6;
 const SEVENTH_VERSION = 7;
 const EIGHTH_VERSION = 8;
 const NINTH_VERSION = 9;
+const TENTH_VERSION = 10;
 const VERSIONS = [
   FIRST_VERSION,
   SECOND_VERSION,
@@ -85,6 +88,7 @@ const VERSIONS = [
   SEVENTH_VERSION,
   EIGHTH_VERSION,
   NINTH_VERSION,
+  TENTH_VERSION,
   DUMP_VERSION,
 ];
 const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
@@ -96,7 +100,8 @@ const THIRD_SEQUENCES = [
   "ticket_comment",
 ] as const;
 const FOURTH_SEQUENCES = [...THIRD_SEQUENCES, "milestone"] as const;
-const SEQUENCES = [...FOURTH_SEQUENCES, "plan"] as const;
+const FIFTH_SEQUENCES = [...FOURTH_SEQUENCES, "plan"] as const;
+const SEQUENCES = [...FIFTH_SEQUENCES, "inbox_item"] as const;
 type Sequence = (typeof SEQUENCES)[number];
 
 const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
@@ -105,8 +110,11 @@ const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
   [THIRD_VERSION]: THIRD_SEQUENCES,
   [FOURTH_VERSION]: FOURTH_SEQUENCES,
   [FIFTH_VERSION]: FOURTH_SEQUENCES,
-  [SIXTH_VERSION]: SEQUENCES,
-  [SEVENTH_VERSION]: SEQUENCES,
+  [SIXTH_VERSION]: FIFTH_SEQUENCES,
+  [SEVENTH_VERSION]: FIFTH_SEQUENCES,
+  [EIGHTH_VERSION]: FIFTH_SEQUENCES,
+  [NINTH_VERSION]: FIFTH_SEQUENCES,
+  [TENTH_VERSION]: FIFTH_SEQUENCES,
   [DUMP_VERSION]: SEQUENCES,
 };
 
@@ -209,6 +217,14 @@ export interface DumpTicketComment {
   readonly created: number;
 }
 
+export interface DumpInboxItem {
+  readonly id: number;
+  readonly pageCommentId: number | null;
+  readonly ticketCommentId: number | null;
+  readonly read: number | null;
+  readonly created: number;
+}
+
 export interface Dump {
   readonly version: number;
   readonly project: { readonly id: string; readonly name: string };
@@ -225,6 +241,7 @@ export interface Dump {
   readonly pages: readonly DumpPage[];
   readonly pageThreads: readonly DumpPageThread[];
   readonly ticketComments: readonly DumpTicketComment[];
+  readonly inboxItems: readonly DumpInboxItem[];
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -260,6 +277,7 @@ function readDump(db: Database): Omit<Dump, "version"> {
     ticket_comment: 0,
     milestone: 0,
     plan: 0,
+    inbox_item: 0,
   };
   for (const row of db
     .query<{ name: string; seq: number }, []>("SELECT name, seq FROM sqlite_sequence")
@@ -476,6 +494,21 @@ function readDump(db: Database): Omit<Dump, "version"> {
       created: row.created,
     }));
 
+  const inboxItems = db
+    .query<DumpInboxItem, []>(
+      `SELECT id, page_comment_id AS pageCommentId, ticket_comment_id AS ticketCommentId, read,
+              created
+       FROM inbox_item ORDER BY id`,
+    )
+    .all()
+    .map((row) => ({
+      id: row.id,
+      pageCommentId: row.pageCommentId,
+      ticketCommentId: row.ticketCommentId,
+      read: row.read,
+      created: row.created,
+    }));
+
   return {
     project: { id, name },
     settings,
@@ -489,6 +522,7 @@ function readDump(db: Database): Omit<Dump, "version"> {
     pages,
     pageThreads,
     ticketComments,
+    inboxItems,
   };
 }
 
@@ -574,6 +608,7 @@ const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
 const isFlag = (v: unknown) => typeof v === "boolean";
 const isIds = (v: unknown) => Array.isArray(v) && v.every(isId);
 const isIdOrNull = (v: unknown) => v === null || isId(v);
+const isIntOrNull = (v: unknown) => v === null || isInt(v);
 const isPlanSide = (v: unknown) => isObject(v) && isIds(v.tickets) && isIds(v.milestones);
 
 function checkList(value: unknown, what: string, fields: Record<string, (v: unknown) => boolean>) {
@@ -707,9 +742,18 @@ export function parseDump(value: unknown): Dump {
       ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
       lanes: isText,
       etag: isText,
-      ...(version >= DUMP_VERSION
+      ...(version >= TENTH_VERSION
         ? { filter: isTextOrNull }
         : { include: isPlanSide, exclude: isPlanSide }),
+    });
+  }
+  if (version >= DUMP_VERSION) {
+    checkList(value.inboxItems, "inboxItems", {
+      id: isId,
+      pageCommentId: isIdOrNull,
+      ticketCommentId: isIdOrNull,
+      read: isIntOrNull,
+      created: isInt,
     });
   }
   const data = upgraded(value, version) as unknown as Dump;
@@ -719,6 +763,7 @@ export function parseDump(value: unknown): Dump {
   checkFolders(data.folders);
   checkPages(data.pages, data.folders);
   checkComments(data);
+  checkInboxItems(data);
   return data;
 }
 
@@ -776,7 +821,7 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
       (rows as Record<string, unknown>[]).map((row) => ({ ...row, archived: false }));
     data = { ...data, folders: live(data.folders), pages: live(data.pages) };
   }
-  if (version < DUMP_VERSION) {
+  if (version < TENTH_VERSION) {
     const names = new Map(
       (data.milestones as { id: number; name: string }[]).map((m) => [m.id, m.name]),
     );
@@ -787,6 +832,9 @@ function upgraded(value: Record<string, unknown>, version: number): Record<strin
         filter: listsFilter(plan.id as number, include as ListSide, exclude as ListSide, names),
       })),
     };
+  }
+  if (version < DUMP_VERSION) {
+    data = { ...data, sequences: { ...sequences(), inbox_item: 0 }, inboxItems: [] };
   }
   return { ...data, version: DUMP_VERSION };
 }
@@ -1071,6 +1119,31 @@ function checkComments(data: Dump): void {
   }
 }
 
+function checkInboxItems(data: Dump): void {
+  checkUniqueIds(data.inboxItems, "inbox item");
+  const pageCommentIds = new Set(data.pageThreads.flatMap((t) => t.comments.map((c) => c.id)));
+  const ticketCommentIds = new Set(data.ticketComments.map((c) => c.id));
+  const flagged = new Set<string>();
+  for (const item of data.inboxItems) {
+    const targetProblem = nameError(() =>
+      checkInboxTarget(item.pageCommentId, item.ticketCommentId),
+    );
+    if (targetProblem !== undefined) throw invalid(`inbox item ${item.id}: ${targetProblem}`);
+    const [kind, commentId, known] =
+      item.pageCommentId !== null
+        ? ["page", item.pageCommentId, pageCommentIds]
+        : ["ticket", item.ticketCommentId ?? 0, ticketCommentIds];
+    if (!known.has(commentId)) {
+      throw invalid(
+        `inbox item ${item.id} is on ${kind} comment ${commentId}, which the dump lacks`,
+      );
+    }
+    const key = `${kind} ${commentId}`;
+    if (flagged.has(key)) throw invalid(`${kind} comment ${commentId} has two inbox items`);
+    flagged.add(key);
+  }
+}
+
 function writeRows(db: Database, data: Dump): void {
   // The new database starts with the default statuses; the dump's replace them.
   db.run("DELETE FROM status");
@@ -1185,6 +1258,13 @@ function writeRows(db: Database, data: Dump): void {
   );
   for (const comment of data.ticketComments) {
     ticketComment.run(comment.id, comment.ticketId, comment.author, comment.body, comment.created);
+  }
+  const inboxItem = db.query(
+    `INSERT INTO inbox_item (id, page_comment_id, ticket_comment_id, read, created)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const item of data.inboxItems) {
+    inboxItem.run(item.id, item.pageCommentId, item.ticketCommentId, item.read, item.created);
   }
   const sequence = db.query("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)");
   for (const name of SEQUENCES) {

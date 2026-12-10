@@ -185,7 +185,7 @@ describe("archiving on the Docs page", () => {
     });
   });
 
-  test("the Inbox counter leaves out the threads of archived pages", async () => {
+  test("the Inbox counter leaves out the items on archived pages", async () => {
     const loaded = await docsProject(GUIDES);
     const { app, setup } = await mountDocs(mount, loaded, { width: 120 });
     for (const page of ["Top", "Guides/Setup"]) {
@@ -197,6 +197,7 @@ describe("archiving on the Docs page", () => {
         page === "Top" ? "The top page" : "How to set up",
         "--body",
         "Check",
+        "--inbox",
       ]);
     }
     act(() => {
@@ -215,7 +216,7 @@ describe("archiving on the Docs page", () => {
     expect(after.split("\n")[0]).toContain("Inbox 1");
   });
 
-  test("an archived page keeps its threads through a refresh and a visit to the Inbox, which lists none of them", async () => {
+  test("an archived page keeps its threads through a refresh and a visit to the Inbox", async () => {
     const loaded = await docsProject(GUIDES);
     const { app, setup, click, press } = await mountDocs(mount, loaded, { width: 120 });
     for (const [page, quote] of [
@@ -243,10 +244,7 @@ describe("archiving on the Docs page", () => {
     expect(threadsOfTop()).toBe(1);
 
     act(() => app.actions.showPage("inbox"));
-    await until(setup, () => app.getState().project?.inboxThreads !== undefined);
-    expect(app.getState().project?.inboxThreads?.map((thread) => thread.pageId)).toEqual([
-      pageNamed(app, "Setup").id,
-    ]);
+    await step(setup);
     act(() => app.actions.showPage("docs"));
     await step(setup);
     expect(threadsOfTop()).toBe(1);

@@ -20,6 +20,8 @@ export interface RefreshChanges {
   readonly threadComments: ReadonlySet<number>;
   /** Ticket comment ids that were added since before the last refresh. */
   readonly ticketComments: ReadonlySet<number>;
+  /** Inbox item ids that are new. */
+  readonly inboxItems: ReadonlySet<number>;
   /**
    * The new comments of tickets whose comments were not held at the refresh, by ticket id;
    * turned into `ticketComments` ids when those comments are read.
@@ -36,6 +38,7 @@ export interface RefreshSnapshot {
   readonly ticketComments: ReadonlyMap<number, readonly TicketComment[]>;
   /** Known comment ids per page thread id across the project. */
   readonly threadComments: ReadonlyMap<number, ReadonlySet<number>>;
+  readonly inboxItems: readonly { readonly id: number }[];
 }
 
 export const EMPTY_REFRESH_CHANGES: RefreshChanges = {
@@ -44,6 +47,7 @@ export const EMPTY_REFRESH_CHANGES: RefreshChanges = {
   threads: new Set(),
   threadComments: new Set(),
   ticketComments: new Set(),
+  inboxItems: new Set(),
   pendingTicketComments: new Map(),
 };
 
@@ -132,7 +136,13 @@ export function diffRefresh(before: RefreshSnapshot, after: RefreshSnapshot): Re
     }
   }
 
+  const knownItems = new Set(before.inboxItems.map((item) => item.id));
+  const inboxItems = new Set(
+    after.inboxItems.filter((item) => !knownItems.has(item.id)).map((item) => item.id),
+  );
+
   if (
+    inboxItems.size === 0 &&
     tickets.size === 0 &&
     pages.size === 0 &&
     threads.size === 0 &&
@@ -148,6 +158,7 @@ export function diffRefresh(before: RefreshSnapshot, after: RefreshSnapshot): Re
     threads,
     threadComments,
     ticketComments,
+    inboxItems,
     pendingTicketComments,
   };
 }

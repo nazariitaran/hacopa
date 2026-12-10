@@ -38,7 +38,7 @@ async function twoPages(handle: ProjectHandle): Promise<void> {
   await createPage(handle, { name: "Untouched doc", folder: "", body: "Stay the same." });
   const doc = await createPage(handle, { name: "Edited doc", folder: "", body: BODY });
   await createPageThread(handle, doc.id, [anchorFor(BODY, "Alpha")], "Opening note", "Ada");
-  await createPageThread(handle, doc.id, [anchorFor(BODY, "gamma")], "Quiet thread", "Ada");
+  await createPageThread(handle, doc.id, [anchorFor(BODY, "gamma")], "Quiet thread", "Ada", true);
 }
 
 /**
@@ -167,10 +167,10 @@ describe("after ctrl+r, a change made elsewhere is marked", () => {
     expect(lineWith(frame, "Bot")).not.toContain(MARK);
   });
 
-  test("in the Inbox: a thread with a new reply, not a quiet one, though Docs and the Inbox were never shown", async () => {
+  test("in the Inbox: a comment flagged elsewhere, not one it held, though the Inbox was never shown", async () => {
     const project = await mountProject(twoPages);
     const { app, handle, setup } = project;
-    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer");
+    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer", true);
     await project.refresh();
     await step(setup, () => app.actions.showPage("inbox"));
     const frame = await until(setup, () =>
@@ -210,7 +210,7 @@ describe("no mark", () => {
     await updateTicket(handle, 2, { title: "Updated active" });
     await addTicketComment(handle, 3, "Agent note", "Bot");
     await writePageBody(handle, "Edited doc", "Alpha beta gamma delta.");
-    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer");
+    await replyToPageThread(handle, 1, "Newest thread reply", "Reviewer", true);
     await createPageThread(
       handle,
       "Untouched doc",
@@ -224,6 +224,7 @@ describe("no mark", () => {
     expect(changes().pages.size).toBeGreaterThan(0);
     expect(changes().threads.size).toBeGreaterThan(0);
     expect(changes().threadComments.size).toBeGreaterThan(0);
+    expect(changes().inboxItems.size).toBe(1);
     await step(setup, () => app.actions.pushTicket(3));
     const detail = await until(setup, () => setup.captureCharFrame().includes("Agent note"));
     expect(lineWith(detail, "Bot")).toContain(MARK);
@@ -235,6 +236,7 @@ describe("no mark", () => {
     expect(changes().threads.size).toBe(0);
     expect(changes().threadComments.size).toBe(0);
     expect(changes().ticketComments.size).toBe(0);
+    expect(changes().inboxItems.size).toBe(0);
     await step(setup, () => app.actions.showPage("inbox"));
     const inbox = await until(setup, () =>
       setup.captureCharFrame().includes("Newest thread reply"),
@@ -298,7 +300,7 @@ describe("no mark", () => {
     expect(frame).not.toContain(MARK);
   });
 
-  test("for threads a docs write read again while the Inbox was on show", async () => {
+  test("for a thread and an inbox item a docs write read again", async () => {
     const loaded = await loadedApp(0, async (handle) => {
       const doc = await createPage(handle, { name: "Guide", folder: "", body: "Hello world." });
       await createPageThread(handle, doc.id, [anchorFor("Hello world.", "Hello")], "First", "Ada");
@@ -306,15 +308,15 @@ describe("no mark", () => {
     const { app, handle } = loaded;
     const { setup } = await mountApp(mount, { app, renderer: { width: 120, height: 28 } });
     await step(setup, () => app.actions.showPage("inbox"));
-    await until(setup, () => setup.captureCharFrame().includes("First"));
     const guide = app.getState().project?.pages.find((each) => each.name === "Guide");
     if (guide === undefined) throw new Error("missing Guide");
-    await replyToPageThread(handle, 1, "Seen through the write", "Bob");
+    await replyToPageThread(handle, 1, "Seen through the write", "Bob", true);
     await step(setup, () => app.actions.savePageBody(guide.id, "Hello world, again.", guide.etag));
     await until(setup, () => setup.captureCharFrame().includes("Seen through the write"));
 
     await step(setup, () => setup.mockInput.pressKey("r", { ctrl: true }));
     expect(app.getState().refreshChanges.threads.size).toBe(0);
     expect(app.getState().refreshChanges.threadComments.size).toBe(0);
+    expect(app.getState().refreshChanges.inboxItems.size).toBe(0);
   });
 });

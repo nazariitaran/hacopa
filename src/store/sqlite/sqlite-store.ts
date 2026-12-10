@@ -17,6 +17,7 @@ import type {
   FolderRecord,
   FolderTarget,
 } from "../../core/folder.ts";
+import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../../core/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
@@ -110,6 +111,7 @@ import {
   setFolderArchived,
   setFoldersCollapsed,
 } from "./folders.ts";
+import { listInboxItems, markInboxItems } from "./inbox.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -493,8 +495,9 @@ export class SqliteStore implements Store {
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<PageThread> {
-    return createPageThread(this.#db, page, anchors, body, author, now);
+    return createPageThread(this.#db, page, anchors, body, author, now, inbox);
   }
 
   async replyToPageThread(
@@ -502,8 +505,9 @@ export class SqliteStore implements Store {
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<PageThread> {
-    return replyToPageThread(this.#db, id, body, author, now);
+    return replyToPageThread(this.#db, id, body, author, now, inbox);
   }
 
   async setPageThreadResolved(id: number, resolved: boolean, now: number): Promise<PageThread> {
@@ -527,8 +531,9 @@ export class SqliteStore implements Store {
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<TicketComment> {
-    return addTicketComment(this.#db, ticketId, body, author, now);
+    return addTicketComment(this.#db, ticketId, body, author, now, inbox);
   }
 
   async deleteTicketComment(id: number): Promise<TicketCommentDeletion> {
@@ -541,6 +546,14 @@ export class SqliteStore implements Store {
 
   async lastTicketCommentIds(): Promise<Record<number, number>> {
     return lastTicketCommentIds(this.#db);
+  }
+
+  async listInboxItems(status?: InboxStatusFilter): Promise<InboxItem[]> {
+    return listInboxItems(this.#db, status);
+  }
+
+  async markInboxItems(target: InboxMarkTarget, read: boolean, now: number): Promise<number> {
+    return markInboxItems(this.#db, target, read, now);
   }
 
   async setStartingStatus(name: string): Promise<StatusRecord> {

@@ -24,6 +24,7 @@ import {
   setFoldersCollapsed,
 } from "../../src/service/folders.ts";
 import type { ProjectHandle } from "../../src/service/handle.ts";
+import { listInboxItems, markInboxItems } from "../../src/service/inbox.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -152,16 +153,17 @@ async function build(place: Place): Promise<void> {
       "Check heading",
       "Ada",
     );
-    await replyToPageThread(project, t1.id, "Looks right", null);
+    await replyToPageThread(project, t1.id, "Looks right", null, true);
     const t2 = await createPageThread(project, "Install", [anchor1], "Old note", "Bob");
     await resolvePageThread(project, t2.id);
     const t3 = await createPageThread(project, "Install", [anchor1], "Removed", null);
     await deletePageThread(project, t3.id);
 
     await addTicketComment(project, 1, "First note", "Ada");
-    const droppedComment = await addTicketComment(project, 2, "Temporary", null);
+    const droppedComment = await addTicketComment(project, 2, "Temporary", null, true);
     await deleteTicketComment(project, droppedComment.id);
-    await addTicketComment(project, 2, "Kept note", "Bob");
+    await addTicketComment(project, 2, "Kept note", "Bob", true);
+    await markInboxItems(project, { item: 1 }, true);
 
     await createMilestone(project, "Alpha", "2026-12-31", "The **first** cut.");
     const beta = await createMilestone(project, "Beta");
@@ -246,6 +248,14 @@ async function commentsOf(home: string): Promise<unknown> {
   return found;
 }
 
+async function inboxOf(home: string): Promise<unknown> {
+  let found: unknown;
+  await withHandle(home, async (project) => {
+    found = await listInboxItems(project);
+  });
+  return found;
+}
+
 async function listings(home: string, project = "demo"): Promise<string[]> {
   const place = { home, cwd: workFolder() };
   const out: string[] = [];
@@ -283,7 +293,7 @@ describe("dev-reload", () => {
     expect(dumped).toMatchObject({ exitCode: 0, stderr: "" });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     const data = await Bun.file(file).json();
-    expect(data.version).toBe(10);
+    expect(data.version).toBe(11);
     expect(data.folders).toContainEqual({
       id: 4,
       parentId: null,
@@ -309,7 +319,18 @@ describe("dev-reload", () => {
       ticket_comment: 3,
       milestone: 4,
       plan: 3,
+      inbox_item: 3,
     });
+    expect(data.inboxItems).toEqual([
+      {
+        id: 1,
+        pageCommentId: 2,
+        ticketCommentId: null,
+        read: expect.any(Number),
+        created: expect.any(Number),
+      },
+      { id: 3, pageCommentId: null, ticketCommentId: 3, read: null, created: expect.any(Number) },
+    ]);
     for (const milestone of data.milestones) expect(milestone.etag).toMatch(/^[A-Za-z0-9]{6}$/);
     expect(data.plans).toEqual([
       {
@@ -337,6 +358,7 @@ describe("dev-reload", () => {
 
     const before = await listings(source.home);
     expect(await listings(target)).toEqual(before);
+    expect(await inboxOf(target)).toEqual(await inboxOf(source.home));
     expect(before[0]).toContain('"Write help"');
     const pages = await pagesOf(source.home);
     expect(await pagesOf(target)).toEqual(pages);
@@ -473,8 +495,16 @@ describe("dev-reload", () => {
   });
 
   /** The built project's dump, written again as an earlier format without what it lacks. */
-  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Promise<string> {
-    const v10 = await Bun.file(builtDump).json();
+  async function olderDump(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10): Promise<string> {
+    const v11 = await Bun.file(builtDump).json();
+    const { inboxItems: _i, ...v11Rest } = v11;
+    const { inbox_item: _is, ...v10Sequences } = v11.sequences;
+    const v10 = { ...v11Rest, version: 10, sequences: v10Sequences };
+    if (version === 10) {
+      const file = join(workFolder(), "v10.json");
+      await Bun.write(file, JSON.stringify(v10));
+      return file;
+    }
     // The lists that hold what the built plans' filters hold.
     const lists: Record<number, Record<string, unknown>> = {
       1: {
@@ -705,6 +735,38 @@ describe("dev-reload", () => {
     const loaded = reload(["load", v9File], target, workFolder());
     expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
     expect(await plansOf(target)).toEqual(await plansOf(built.home));
+  });
+
+  test("load takes a format 10 dump written before the Inbox, with no inbox items", async () => {
+    const target = freshHome();
+    const loaded = reload(["load", await olderDump(10)], target, workFolder());
+    expect(loaded).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await inboxOf(target)).toEqual([]);
+    expect(await commentsOf(target)).toEqual(await commentsOf(built.home));
+  });
+
+  test.each([
+    ["points at no comment", { pageCommentId: null, ticketCommentId: null }, "inbox item 1"],
+    ["points at two comments", { pageCommentId: 2, ticketCommentId: 3 }, "inbox item 1"],
+    ["points at a missing comment", { pageCommentId: 99 }, "page comment 99, which the dump lacks"],
+  ])("load refuses an inbox item that %s", async (_, change, message) => {
+    const dump = await Bun.file(builtDump).json();
+    Object.assign(dump.inboxItems[0], change);
+    const file = join(workFolder(), "inbox-bad.json");
+    await Bun.write(file, JSON.stringify(dump));
+    const refused = reload(["load", file], freshHome(), workFolder());
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain(message);
+  });
+
+  test("load refuses two inbox items on one comment", async () => {
+    const dump = await Bun.file(builtDump).json();
+    dump.inboxItems.push({ ...dump.inboxItems[0], id: 4 });
+    const file = join(workFolder(), "inbox-twice.json");
+    await Bun.write(file, JSON.stringify(dump));
+    const refused = reload(["load", file], freshHome(), workFolder());
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain("page comment 2 has two inbox items");
   });
 
   test("load refuses a format 9 dump whose page is archived other than true or false", async () => {

@@ -262,6 +262,7 @@ export async function commentCreate(call: Call): Promise<CommandOutput> {
         [match.occurrence.anchor],
         body,
         author,
+        call.boolean("inbox"),
       );
       return { value: thread, text: `created thread ${thread.id} on ${page.name}` };
     }
@@ -271,7 +272,13 @@ export async function commentCreate(call: Call): Promise<CommandOutput> {
 export async function commentReply(call: Call): Promise<CommandOutput> {
   const id = idArg(call, "id", "a thread id", "comment reply");
   const body = call.string("body") ?? "";
-  const thread = await replyToPageThread(call.resolvedProject(), id, body, resolveAuthor(call));
+  const thread = await replyToPageThread(
+    call.resolvedProject(),
+    id,
+    body,
+    resolveAuthor(call),
+    call.boolean("inbox"),
+  );
   return { value: thread, text: `replied to thread ${thread.id}` };
 }
 
@@ -307,6 +314,7 @@ export async function ticketCommentAdd(call: Call): Promise<CommandOutput> {
     ticketId,
     body,
     resolveAuthor(call),
+    call.boolean("inbox"),
   );
   return { value: comment, text: `added comment ${comment.id} to ticket ${comment.ticketId}` };
 }

@@ -83,6 +83,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: { 1: 100 },
       ticketComments: new Map([[1, [ticketComment(100, 1)]]]),
       threadComments: threadCommentMap([thread(20, 10, [200])]),
+      inboxItems: [],
     };
     expect(diffRefresh(before, before)).toBe(EMPTY_REFRESH_CHANGES);
 
@@ -92,6 +93,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: { 1: 100 },
       ticketComments: new Map([[1, [ticketComment(100, 1)]]]),
       threadComments: threadCommentMap([]),
+      inboxItems: [],
     };
     expect(diffRefresh(before, afterDelete)).toBe(EMPTY_REFRESH_CHANGES);
   });
@@ -108,6 +110,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: { 1: 10, 3: 30, 4: 41 },
       ticketComments: new Map([[1, [ticketComment(10, 1)]]]),
       threadComments: new Map(),
+      inboxItems: [],
     };
     const after = {
       tickets: [
@@ -121,6 +124,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: { 1: 11, 3: 32, 4: 41, 5: 50 },
       ticketComments: new Map([[1, [ticketComment(10, 1), ticketComment(11, 1)]]]),
       threadComments: new Map(),
+      inboxItems: [],
     };
 
     const changes = diffRefresh(before, after);
@@ -150,6 +154,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: { 1: 12 },
       ticketComments: new Map([[1, [ticketComment(10, 1), ticketComment(12, 1)]]]),
       threadComments: new Map(),
+      inboxItems: [],
     };
     const after = {
       ...before,
@@ -183,6 +188,7 @@ describe("diffRefresh", () => {
       lastTicketCommentIds: {},
       ticketComments: new Map(),
       threadComments: threadCommentMap([thread(10, 1, [100]), thread(11, 1, [101])]),
+      inboxItems: [],
     };
     const after = {
       tickets: [],
@@ -194,11 +200,28 @@ describe("diffRefresh", () => {
         thread(11, 1, [101, 102]), // new reply
         thread(12, 3, [103]), // new thread
       ]),
+      inboxItems: [],
     };
 
     const changes = diffRefresh(before, after);
     expect([...changes.pages].sort((a, b) => a - b)).toEqual([2, 3]);
     expect([...changes.threads].sort((a, b) => a - b)).toEqual([11, 12]);
     expect([...changes.threadComments].sort((a, b) => a - b)).toEqual([102, 103]);
+  });
+
+  test("marks the inbox items it did not know, and nothing for one gone", () => {
+    const snapshot = (inboxItems: { id: number }[]) => ({
+      tickets: [],
+      pages: [],
+      lastTicketCommentIds: {},
+      ticketComments: new Map(),
+      threadComments: new Map(),
+      inboxItems,
+    });
+    const before = snapshot([{ id: 1 }, { id: 2 }]);
+    expect(diffRefresh(before, snapshot([{ id: 2 }]))).toBe(EMPTY_REFRESH_CHANGES);
+    expect([
+      ...diffRefresh(before, snapshot([{ id: 4 }, { id: 2 }, { id: 3 }])).inboxItems,
+    ]).toEqual([4, 3]);
   });
 });

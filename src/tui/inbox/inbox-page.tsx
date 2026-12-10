@@ -1,15 +1,14 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { isThreadDetached, type PageThread, threadQuote } from "../../core/comment.ts";
+import type { InboxItem } from "../../core/inbox.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
-import { TEXT_REMOVED } from "../docs/thread-panel.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import type { AppState, AppStore } from "../state/app-state.ts";
-import { pageOf } from "../state/docs.ts";
 import {
+  aboutText,
   INBOX_FILTERS,
   type InboxColumn,
   inboxCount,
@@ -32,27 +31,25 @@ import { INBOX_FILTER_LAYER, INBOX_TABLE_LAYER, INBOXES, type InboxControl } fro
 /** The Inbox's filters as the header's view tabs. */
 export const INBOX_TABS: readonly Tab[] = INBOX_FILTERS.map((filter) => ({
   key: filter,
-  label: filter === "open" ? "Open" : filter === "resolved" ? "Resolved" : "All",
+  label: filter === "unread" ? "Unread" : filter === "read" ? "Read" : "All",
 }));
 
 const EMPTY = {
-  open: "No open threads",
-  resolved: "No resolved threads",
-  all: "No threads",
+  unread: "No unread items",
+  read: "No read items",
+  all: "No items",
 } as const;
 
-const UPDATED_WIDTH = 10;
-/** Minimum inbox width to include the anchor quote alongside the latest comment. */
-const QUOTE_MIN_WIDTH = 100;
+const WHEN_WIDTH = 10;
 const SHELL_SIDES = 3;
 
 const NO_PAGES: readonly never[] = [];
 
 type Part = "table" | "filter";
 
-function rowsOf(state: AppState): readonly PageThread[] {
+function rowsOf(state: AppState): readonly InboxItem[] {
   const project = state.project;
-  return inboxShown(project?.inboxThreads ?? [], project?.pages ?? NO_PAGES, state.inboxPage);
+  return inboxShown(project?.inboxItems ?? [], project?.pages ?? NO_PAGES, state.inboxPage);
 }
 
 /** A column's least width: its header with the sort mark beside it, which takes 2 cells. */
@@ -61,50 +58,34 @@ function headerWidth(title: string): number {
 }
 
 /** The columns the Inbox draws now, which the sort key steps through. */
-function shownColumns(app: AppStore, paneWidth: number): readonly InboxColumn[] {
+function shownColumns(app: AppStore): readonly InboxColumn[] {
   const { filter, sort } = app.getState().inboxPage;
   return [
-    "page",
-    "comment",
-    ...(paneWidth >= QUOTE_MIN_WIDTH || sort?.column === "quote" ? (["quote"] as const) : []),
-    "author",
-    "replies",
+    "from",
+    "message",
+    "about",
     ...(filter === "all" || sort?.column === "status" ? (["status"] as const) : []),
-    "updated",
+    "when",
   ];
 }
 
-function latestCommentOf(thread: PageThread) {
-  return thread.comments.at(-1);
-}
-
-/** The first non-blank line of the thread's latest comment, sanitized to one line. */
-function latestLineOf(thread: PageThread): string {
-  const body = latestCommentOf(thread)?.body ?? "";
-  for (const line of body.split(/\r?\n/)) {
+/** The first non-blank line of the comment, sanitized to one line. */
+function firstLineOf(item: InboxItem): string {
+  for (const line of item.body.split(/\r?\n/)) {
     const clean = oneLine(line).trim();
     if (clean !== "") return clean;
   }
-  return oneLine(body).trim();
+  return oneLine(item.body).trim();
 }
 
-function authorOf(thread: PageThread): string {
-  return latestCommentOf(thread)?.author ?? "Anonymous";
-}
-
-function repliesOf(thread: PageThread): number {
-  return Math.max(0, thread.comments.length - 1);
-}
-
-function quoteTextOf(thread: PageThread): string {
-  const quote = threadQuote(thread.anchors);
-  return isThreadDetached(thread) ? `${TEXT_REMOVED} ${quote}` : quote;
+function authorOf(item: InboxItem): string {
+  return item.author ?? "Anonymous";
 }
 
 /**
- * Every page's comment threads, the latest first or in the sort's order, under a tab per status,
- * with a text filter over them. The filters, the sort and the selected thread are the app state's,
- * so a page opened from here, another page or a refresh in between keeps them.
+ * The comments agents flagged for the user, newest first or in the sort's order, under a tab per
+ * read state, with a text filter over them. The filters, the sort and the selected item are the app
+ * state's, so a comment opened from here, another page or a refresh in between keeps them.
  */
 export function InboxPage() {
   const app = useAppStore();
@@ -123,26 +104,28 @@ export function InboxPage() {
   }, []);
 
   const project = state?.project ?? null;
-  const threads = project?.inboxThreads;
+  const items = project?.inboxItems;
   const inboxPage = state?.inboxPage;
-  const filter = inboxPage?.filter ?? "open";
+  const filter = inboxPage?.filter ?? "unread";
   const sort = inboxPage?.sort ?? null;
   const rows = state === undefined ? [] : rowsOf(state);
   const index = state === undefined ? -1 : inboxCursor(rows, state.inboxPage);
-  const cursor = rows[index]?.id;
-  useAvailabilityReport(cursor ?? null);
+  const cursor = rows[index];
+  useAvailabilityReport(cursor === undefined ? null : `${cursor.id} ${cursor.read !== null}`);
 
-  const latest = useLatest({ part, paneWidth });
+  const latest = useLatest({ part });
 
   const control = useMemo(
     (): InboxControl => ({
-      cursorThread() {
+      cursorItem() {
         if (app === undefined) return undefined;
         const now = app.getState();
         const shown = rowsOf(now);
         const index = inboxCursor(shown, now.inboxPage);
-        const thread = shown[index];
-        return thread === undefined ? undefined : { id: thread.id, pageId: thread.pageId, index };
+        const item = shown[index];
+        return item === undefined
+          ? undefined
+          : { id: item.id, about: item.about, read: item.read !== null, index };
       },
       ...filterControl({
         inFilter: () => latest.current.part === "filter",
@@ -160,15 +143,14 @@ export function InboxPage() {
             Math.min(shown.length - 1, inboxCursor(shown, now.inboxPage) + step),
           );
           const next = shown[at];
-          if (next !== undefined) app.actions.selectInboxThread(next.id, at);
+          if (next !== undefined) app.actions.selectInboxItem(next.id, at);
           return true;
         },
       }),
       hasSort: () => app !== undefined && app.getState().inboxPage.sort !== null,
       nextSort() {
         if (app === undefined) return false;
-        const columns = shownColumns(app, latest.current.paneWidth);
-        app.actions.sortInbox(nextInboxSort(app.getState().inboxPage.sort, columns));
+        app.actions.sortInbox(nextInboxSort(app.getState().inboxPage.sort, shownColumns(app)));
         return true;
       },
       reverseSort() {
@@ -184,92 +166,70 @@ export function InboxPage() {
   useCommandLayer(INBOX_TABLE_LAYER, { target: tableBox, within: true, active });
   useCommandLayer(INBOX_FILTER_LAYER, { target: filterBox, within: true, active });
 
-  const showQuote = paneWidth >= QUOTE_MIN_WIDTH || sort?.column === "quote";
   const showStatus = filter === "all" || sort?.column === "status";
-  const pageCap = paneWidth >= 140 ? 36 : paneWidth >= 100 ? 28 : 16;
-  const authorCap = paneWidth >= 100 ? 16 : 12;
-  const quoteCap = paneWidth >= 140 ? 32 : 24;
+  const fromCap = paneWidth >= 100 ? 20 : 12;
+  const aboutCap = paneWidth >= 140 ? 36 : paneWidth >= 100 ? 28 : 16;
+  const pages = project?.pages ?? NO_PAGES;
 
-  const columns = useMemo((): readonly Column<PageThread>[] => {
-    const pageName = (thread: PageThread) =>
-      project === null ? "" : (pageOf(project, thread.pageId)?.name ?? "");
-    const source = rows.length > 0 ? rows : (threads ?? []);
-    let widestPage = headerWidth("Page");
-    let widestAuthor = headerWidth("Author");
-    let widestQuote = headerWidth("Quote");
-    for (const thread of source) {
-      widestPage = Math.max(widestPage, lineWidth(pageName(thread)));
-      widestAuthor = Math.max(widestAuthor, lineWidth(authorOf(thread)));
-      if (showQuote) widestQuote = Math.max(widestQuote, lineWidth(quoteTextOf(thread)));
+  const columns = useMemo((): readonly Column<InboxItem>[] => {
+    const names = new Map(pages.map((page) => [page.id, page.name]));
+    const about = (item: InboxItem) => aboutText(item, names);
+    const source = rows.length > 0 ? rows : (items ?? []);
+    let widestFrom = headerWidth("From");
+    let widestAbout = headerWidth("About");
+    for (const item of source) {
+      widestFrom = Math.max(widestFrom, lineWidth(authorOf(item)));
+      widestAbout = Math.max(widestAbout, lineWidth(about(item)));
     }
-    const list: Column<PageThread>[] = [
+    const unreadTone = (item: InboxItem) => (item.read === null ? undefined : "mutedText");
+    const list: Column<InboxItem>[] = [
       {
-        id: "page",
-        title: "Page",
-        width: Math.min(widestPage, pageCap),
-        shrinkTo: Math.min(widestPage, 10),
-        value: pageName,
+        id: "from",
+        title: "From",
+        width: Math.min(widestFrom, fromCap),
+        shrinkTo: headerWidth("From"),
+        value: authorOf,
+        tone: unreadTone,
       },
       {
-        id: "comment",
-        title: "Comment",
+        id: "message",
+        title: "Message",
         minWidth: 18,
         shrinkTo: 12,
-        value: latestLineOf,
-        tone: (thread) => (!showQuote && isThreadDetached(thread) ? "warning" : undefined),
+        value: firstLineOf,
+        tone: unreadTone,
+      },
+      {
+        id: "about",
+        title: "About",
+        width: Math.min(widestAbout, aboutCap),
+        shrinkTo: Math.min(widestAbout, 10),
+        value: about,
+        tone: () => "mutedText",
       },
     ];
-    if (showQuote) {
-      list.push({
-        id: "quote",
-        title: "Quote",
-        width: Math.min(widestQuote, quoteCap),
-        shrinkTo: Math.min(widestQuote, 12),
-        value: quoteTextOf,
-        tone: (thread) => (isThreadDetached(thread) ? "warning" : "mutedText"),
-      });
-    }
-    list.push(
-      {
-        id: "author",
-        title: "Author",
-        width: Math.min(widestAuthor, authorCap),
-        shrinkTo: headerWidth("Author"),
-        value: authorOf,
-      },
-      {
-        id: "replies",
-        title: "Replies",
-        width: headerWidth("Replies"),
-        align: "right",
-        value: (thread) => String(repliesOf(thread)),
-      },
-    );
     if (showStatus) {
       list.push({
         id: "status",
         title: "Status",
-        width: lineWidth("Resolved"),
-        value: (thread) => (thread.resolved ? "Resolved" : "Open"),
-        tone: (thread) => (thread.resolved ? "mutedText" : undefined),
+        width: headerWidth("Status"),
+        value: (item) => (item.read === null ? "Unread" : "Read"),
+        tone: unreadTone,
       });
     }
     list.push({
-      id: "updated",
-      title: "Updated",
-      width: UPDATED_WIDTH,
-      value: (thread) => shortLocalDate(thread.updated),
+      id: "when",
+      title: "When",
+      width: WHEN_WIDTH,
+      value: (item) => shortLocalDate(item.created),
       tone: () => "mutedText",
     });
     return list;
-  }, [project, threads, rows, showQuote, showStatus, pageCap, authorCap, quoteCap]);
+  }, [pages, items, rows, showStatus, fromCap, aboutCap]);
 
   if (app === undefined || state === undefined || project === null) return null;
   const query = state.inboxPage.query;
-  const all = inboxShown(project.inboxThreads ?? [], project.pages, {
-    ...state.inboxPage,
-    query: "",
-  });
+  const all = inboxShown(project.inboxItems, project.pages, { ...state.inboxPage, query: "" });
   const count = inboxCount(rows.length, all.length);
   return (
     <box ref={box} flexDirection="column" flexGrow={1} flexBasis={0}>
@@ -277,7 +237,7 @@ export function InboxPage() {
         fieldBox={filterBox}
         value={query}
         onChange={(text) => app.actions.queryInbox(text)}
-        placeholder="/ page, comment, quote, author"
+        placeholder="/ from, message, about"
         count={count}
         focused={isTop && part === "filter"}
         onFocusRequest={() => setPart("filter")}
@@ -288,7 +248,7 @@ export function InboxPage() {
         <Table
           title="Inbox"
           rows={rows}
-          rowKey={(thread) => thread.id}
+          rowKey={(item) => item.id}
           columns={columns}
           {...(sort === null ? {} : { sort })}
           onSortRequest={(column) => {
@@ -296,23 +256,16 @@ export function InboxPage() {
               app.actions.sortInbox(sortInboxBy(app.getState().inboxPage.sort, column));
             }
           }}
-          isChanged={(thread) => state.refreshChanges.threads.has(thread.id)}
-          cursor={cursor}
+          isChanged={(item) => state.refreshChanges.inboxItems.has(item.id)}
+          cursor={cursor?.id}
           onCursorChange={(key) => {
             const id = Number(key);
-            app.actions.selectInboxThread(
+            app.actions.selectInboxItem(
               id,
-              rows.findIndex((thread) => thread.id === id),
+              rows.findIndex((item) => item.id === id),
             );
           }}
-          // Blank until the list is read, so no empty message shows before it.
-          empty={
-            threads === undefined
-              ? ""
-              : all.length > 0
-                ? "No thread matches the filter"
-                : EMPTY[filter]
-          }
+          empty={all.length > 0 ? "No item matches the filter" : EMPTY[filter]}
           focused={isTop && part === "table"}
           onFocusRequest={() => setPart("table")}
           active={active}

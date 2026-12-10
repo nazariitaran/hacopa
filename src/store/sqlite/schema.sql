@@ -172,6 +172,18 @@ CREATE TABLE ticket_comment (
 
 CREATE INDEX ticket_comment_ticket ON ticket_comment (ticket_id, id);
 
+-- A comment an agent flagged for the user. Exactly one of page_comment_id and ticket_comment_id is
+-- set; the item shows that comment's author and body. AUTOINCREMENT keeps a deleted item's id from
+-- being given to a new one.
+CREATE TABLE inbox_item (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_comment_id   INTEGER UNIQUE REFERENCES page_comment (id) ON DELETE CASCADE,
+  ticket_comment_id INTEGER UNIQUE REFERENCES ticket_comment (id) ON DELETE CASCADE,
+  -- When the user read it; NULL while it is unread.
+  read              INTEGER,
+  created           INTEGER NOT NULL
+) STRICT;
+
 -- AUTOINCREMENT keeps a deleted plan's id from being given to a new one.
 CREATE TABLE plan (
   id    INTEGER PRIMARY KEY AUTOINCREMENT,

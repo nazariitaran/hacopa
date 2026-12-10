@@ -44,7 +44,7 @@ A folder tree of markdown pages (CommonMark plus GFM tables, task lists and stri
 
 ### Comments
 
-Threads anchored to a quote in a page. They follow the text when the page is edited, and the Inbox lists every open thread. Tickets have plain comment lists.
+Threads anchored to a quote in a page. They follow the text when the page is edited. Tickets have plain comment lists. An agent flags a comment with `--inbox` when it needs you, and the Inbox lists those comments until you have read them.
 
 ![A page with a comment thread open beside it](assets/readme/comments.png)
 

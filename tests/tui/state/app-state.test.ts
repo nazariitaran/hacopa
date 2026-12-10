@@ -52,7 +52,7 @@ describe("the app state", () => {
       ticketsPage: { view: "board", selected: null },
       ticketTable: { sort: null, filter: "" },
       docsPage: { query: "", selected: null, closed: new Set() },
-      inboxPage: { filter: "open", query: "", sort: null, selected: null, index: 0 },
+      inboxPage: { filter: "unread", query: "", sort: null, selected: null, index: 0 },
       milestonesPage: { query: "", selected: null, index: 0, ticket: null, ticketIndex: 0 },
       plansPage: { query: "", selected: null, index: 0 },
       refreshChanges: EMPTY_REFRESH_CHANGES,
@@ -267,20 +267,20 @@ describe("loading another project", () => {
     const { app } = await loadedApp();
     app.actions.filterInbox("all");
     app.actions.queryInbox("ada");
-    app.actions.sortInbox({ column: "author", direction: "ascending" });
-    app.actions.selectInboxThread(7, 3);
+    app.actions.sortInbox({ column: "from", direction: "ascending" });
+    app.actions.selectInboxItem(7, 3);
     await app.actions.refresh();
     expect(app.getState().inboxPage).toEqual({
       filter: "all",
       query: "ada",
-      sort: { column: "author", direction: "ascending" },
+      sort: { column: "from", direction: "ascending" },
       selected: 7,
       index: 3,
     });
     const other = await loadedApp();
     expect(await app.actions.load(other.handle)).toBe(true);
     expect(app.getState().inboxPage).toEqual({
-      filter: "open",
+      filter: "unread",
       query: "",
       sort: null,
       selected: null,

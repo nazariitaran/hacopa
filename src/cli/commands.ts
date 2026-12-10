@@ -65,6 +65,12 @@ const AUTHOR_FLAG: FlagSpec = {
   summary: "who wrote the comment; defaults to user setting name",
 };
 
+const INBOX_FLAG: FlagSpec = {
+  name: "inbox",
+  kind: "boolean",
+  summary: "flag the comment for the user in the Inbox",
+};
+
 const FOLDER_FLAG: FlagSpec = {
   name: "folder",
   kind: "string",
@@ -275,6 +281,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     flags: [
       { name: "body", kind: "string", summary: "the comment body", body: true, required: true },
       AUTHOR_FLAG,
+      INBOX_FLAG,
     ],
     check: async (line) =>
       (await import("./comments.ts")).checkTicketCommentTicketId(line, "ticket comment add"),
@@ -798,6 +805,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
       { name: "body", kind: "string", summary: "the comment body", body: true, required: true },
       AUTHOR_FLAG,
+      INBOX_FLAG,
     ],
     check: async (line) => (await import("./comments.ts")).checkCommentCreate(line),
     run: async (call) => (await import("./comments.ts")).commentCreate(call),
@@ -810,6 +818,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     flags: [
       { name: "body", kind: "string", summary: "the reply body", body: true, required: true },
       AUTHOR_FLAG,
+      INBOX_FLAG,
     ],
     check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment reply"),
     run: async (call) => (await import("./comments.ts")).commentReply(call),
@@ -837,6 +846,20 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [THREAD_ARG],
     check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment delete"),
     run: async (call) => (await import("./comments.ts")).commentDelete(call),
+  },
+  {
+    name: "inbox list",
+    summary: "list the comments flagged for the user, newest first, unread by default",
+    needsProject: true,
+    flags: [
+      {
+        name: "status",
+        kind: "string",
+        value: "status",
+        summary: "unread, read or all; unread by default",
+      },
+    ],
+    run: async (call) => (await import("./inbox.ts")).inboxList(call),
   },
   {
     name: "settings list",

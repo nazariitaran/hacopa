@@ -388,7 +388,7 @@ const GALLERY_TICKET_DATA: Partial<ReaderData> = {
     bodies: new Map(),
     openThreadCounts: {},
     pageThreads: new Map(),
-    inboxThreads: undefined,
+    inboxItems: [],
     ticketComments: new Map(),
   },
 };

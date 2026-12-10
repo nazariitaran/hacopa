@@ -351,6 +351,7 @@ function Docs(props: {
               noMatch={noMatch}
               availableWidth={Math.max(0, width - treeWidth)}
               changedThreadComments={changedThreadComments}
+              onTop={isTop}
               focused={pageFocused}
               entry={entry}
               onFocusRequest={() => {
@@ -377,6 +378,7 @@ function Beside(props: {
   noMatch: boolean;
   availableWidth: number;
   changedThreadComments: ReadonlySet<number>;
+  onTop: boolean;
   focused: boolean;
   entry: Step | undefined;
   onFocusRequest: () => void;
@@ -391,6 +393,7 @@ function Beside(props: {
     noMatch,
     availableWidth,
     changedThreadComments,
+    onTop,
     entry,
     ...focus
   } = props;
@@ -407,6 +410,7 @@ function Beside(props: {
           availableWidth={availableWidth}
           changedThreadComments={changedThreadComments}
           entry={entry}
+          onTop={onTop}
           {...focus}
         />
       );

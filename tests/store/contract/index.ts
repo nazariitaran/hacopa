@@ -4,6 +4,7 @@ import { archiveContract } from "./archive.ts";
 import { commentContract } from "./comments.ts";
 import { dependencyContract } from "./dependencies.ts";
 import { folderContract } from "./folders.ts";
+import { inboxContract } from "./inbox.ts";
 import { milestoneContract } from "./milestones.ts";
 import { pageContract } from "./pages.ts";
 import { planContract } from "./plans.ts";
@@ -38,5 +39,6 @@ export function runStoreContract(provider: string, factory: StoreFactory): void 
     pageContract(factory);
     commentContract(factory);
     archiveContract(factory);
+    inboxContract(factory);
   });
 }

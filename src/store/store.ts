@@ -14,6 +14,7 @@ import type {
   FolderRecord,
   FolderTarget,
 } from "../core/folder.ts";
+import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
@@ -289,13 +290,17 @@ export interface Store {
    */
   listPageThreads(filter?: PageThreadFilter): Promise<PageThread[]>;
   getPageThread(id: number): Promise<PageThread>;
-  /** Creates a thread on `page` with `anchors` and an opening comment at `now`. */
+  /**
+   * Creates a thread on `page` with `anchors` and an opening comment at `now`. With `inbox`, the
+   * comment gets an inbox item in the same transaction; so does the comment of the two writes below.
+   */
   createPageThread(
     page: PageAddress,
     anchors: readonly PageThreadAnchor[],
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<PageThread>;
   /** Appends a reply to the thread and advances its `updated` monotonically. */
   replyToPageThread(
@@ -303,6 +308,7 @@ export interface Store {
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<PageThread>;
   /** Sets the thread's resolved flag; advances `updated` monotonically when the flag changes. */
   setPageThreadResolved(id: number, resolved: boolean, now: number): Promise<PageThread>;
@@ -317,11 +323,22 @@ export interface Store {
     body: string,
     author: string | null,
     now: number,
+    inbox?: boolean,
   ): Promise<TicketComment>;
   deleteTicketComment(id: number): Promise<TicketCommentDeletion>;
   countTicketComments(ticketId: number): Promise<number>;
   /** The highest comment id of each ticket that has a comment, by ticket id. */
   lastTicketCommentIds(): Promise<Record<number, number>>;
+
+  // The Inbox: comments flagged for the user. Deleting a comment deletes its item.
+
+  /** Items newest first, `all` by default, leaving out those on archived pages. */
+  listInboxItems(status?: InboxStatusFilter): Promise<InboxItem[]>;
+  /**
+   * Marks the target's items read at `now`, or unread; an item already so is left as it is. Returns
+   * how many items changed. An item id that does not exist is `not-found`.
+   */
+  markInboxItems(target: InboxMarkTarget, read: boolean, now: number): Promise<number>;
 
   // Project settings. The name is `renameProject`. A setting given `undefined` is removed, so its
   // default applies. A write changes its own row and reads no other.

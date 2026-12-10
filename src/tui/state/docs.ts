@@ -98,18 +98,6 @@ export function docsView(data: DocsData, view: DocsView): DocsData {
   return shown;
 }
 
-/** The open threads the Inbox lists: those on live pages. */
-export function liveOpenThreads(project: {
-  readonly pages: readonly PageSummary[];
-  readonly openThreadCounts: Readonly<Record<number, number>>;
-}): number {
-  let sum = 0;
-  for (const page of project.pages) {
-    if (!page.archived) sum += project.openThreadCounts[page.id] ?? 0;
-  }
-  return sum;
-}
-
 /** Whether the row is archived; a row the data lacks is not. */
 export function isArchivedRow(data: DocsData, selection: DocSelection): boolean {
   const row =

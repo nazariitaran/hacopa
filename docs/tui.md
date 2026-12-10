@@ -442,10 +442,21 @@ the keys; this file holds the mechanics behind them.
 
 ## The Inbox
 
-- One read of every page's threads also replaces the threads of the pages on show, so a page opened
-  from the Inbox never holds an older list without the thread it opens on. The list is dropped when
-  another page replaces the Inbox and read again when it is shown; a docs write reads it again
-  only while it is held.
+- The state holds every inbox item from open on, so the Inbox's tab can count the unread ones. The
+  items are read again on refresh, when the Inbox is shown and after every docs write (a delete
+  takes items with it and an archive hides them); a thread, ticket comment or ticket delete drops
+  its items from the state without a read.
+- An item is read when the TUI shows its comment: the page view with its thread active in the panel,
+  or the ticket's detail with its comments read, either on the screen on top; a covered screen
+  stays mounted and reads nothing. Both call `readInbox()` from an effect, which writes only when
+  the state holds an unread item there, checked again in its turn in the queue, and never while
+  read-only. This is the one write the TUI makes from viewing alone; showing a row in the Inbox
+  reads nothing.
+- `pushDoc()` with a thread drops the page's held threads when they lack it, or the view would
+  drop the thread before the page's read brings it. `inbox.open` refreshes first when the state
+  lacks the item's ticket or page, which an agent may have made since.
+- No CLI command marks an item; agents only flag and list. The TUI writes no flag: a comment
+  written in it never reaches the Inbox.
 
 ## The Milestones page
 

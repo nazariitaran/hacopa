@@ -187,6 +187,8 @@ export const HINT_ORDER: readonly string[] = [
   "Done",
   "Next thread",
   "Resolve",
+  "Read",
+  "Unread",
   "Remove",
   "Clear trace",
   "Clear focus",

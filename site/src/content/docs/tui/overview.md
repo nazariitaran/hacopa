@@ -13,7 +13,7 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 | Tickets | `shift+t` | the board, table and backlog views (`[`, `]`), a ticket's detail and its form |
 | Milestones | `shift+m` | the milestones in order, with their dates and progress |
 | Plans | `shift+p` | each plan's dependency graph, with tracing |
-| Inbox | `shift+i` | every open comment thread of the project |
+| Inbox | `shift+i` | the comments agents flagged for you, in Unread, Read and All views |
 
 The project setting `startupPage` (`docs` or `board`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
 
