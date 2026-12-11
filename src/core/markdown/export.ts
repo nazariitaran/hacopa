@@ -674,7 +674,7 @@ function renderTicketList(attrs: Record<string, string>, ctx: ExportContext): st
   const shown = limit !== undefined && matched.length > limit ? matched.slice(0, limit) : matched;
   const lines = shown.map((ticket) => {
     const box = ticket.category === "complete" ? "x" : " ";
-    const assignee = ticket.assignee === null ? "" : ` @${oneLine(ticket.assignee)}`;
+    const assignee = ticket.assignee === null ? "" : ` ${oneLine(ticket.assignee)}`;
     return `- [${box}] #${ticket.id} ${oneLine(ticket.title)} *(${oneLine(ticket.status)})*${assignee}`;
   });
   if (limit !== undefined && matched.length > limit) {

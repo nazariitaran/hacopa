@@ -266,7 +266,7 @@ export function TicketRail(props: {
         <Field label="" value={`blocked by ${blocked}`} fg={colours.warning} bold />
       )}
       {ticket.milestone === null ? null : <Field label="Milestone" value={ticket.milestone} />}
-      {ticket.assignee === null ? null : <Field label="Assignee" value={`@${ticket.assignee}`} />}
+      {ticket.assignee === null ? null : <Field label="Assignee" value={ticket.assignee} />}
       {ticket.tags.length === 0 ? null : <Field label="Tags" value={ticket.tags.join(", ")} />}
       {tight ? null : (
         <>

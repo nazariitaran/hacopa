@@ -117,7 +117,7 @@ describe("the fields", () => {
     expect(frame).toContain(`#${created.id} Fix the login page`);
     expect(lineWith(frame, "Status")).toContain("◐ In progress");
     expect(lineWith(frame, "Tags")).toContain("Auth, ui");
-    expect(lineWith(frame, "Assignee")).toContain("@ana");
+    expect(lineWith(frame, "Assignee")).toMatch(/Assignee\s+ana/);
     expect(lineWith(frame, "Created")).toContain(localDateTime(created.created));
     expect(lineWith(frame, "Updated")).toContain(localDateTime(created.updated));
     expect(frame).toContain("The form loses the typed name.");

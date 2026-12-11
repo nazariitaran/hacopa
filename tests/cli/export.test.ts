@@ -125,7 +125,7 @@ describe("hacopa page export", () => {
     expect(textRes.stdout).toContain("See #1 Parse flags, #999, and this guide.");
     expect(textRes.stdout).toContain("`██████████░░░░░░░░░░` **1 of 2 done (50%)**");
     expect(textRes.stdout).toContain("## Tasks");
-    expect(textRes.stdout).toContain("- [x] #1 Parse flags *(Done)* @ada");
+    expect(textRes.stdout).toContain("- [x] #1 Parse flags *(Done)* ada");
     expect(textRes.stdout).toContain("## Plan");
     expect(textRes.stdout).toContain("```mermaid");
     expect(textRes.stdout).toContain("t1 --> t2");

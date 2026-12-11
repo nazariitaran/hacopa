@@ -372,14 +372,14 @@ describe("dynamic blocks (::)", () => {
     const all = exportMarkdown("::ticket-list Ignored title", { tickets: TICKETS });
     expect(all).toBe(
       [
-        "- [x] #1 Parse CLI flags *(Done)* @ada",
-        "- [ ] #2 Write | help *(In progress)* @grace",
+        "- [x] #1 Parse CLI flags *(Done)* ada",
+        "- [ ] #2 Write | help *(In progress)* grace",
         "- [ ] #3 Ship release *(To do)*",
       ].join("\n"),
     );
 
     const limited = exportMarkdown("::ticket-list tag=cli limit=1", { tickets: TICKETS });
-    expect(limited).toBe(["- [x] #1 Parse CLI flags *(Done)* @ada", "", "*and 1 more*"].join("\n"));
+    expect(limited).toBe(["- [x] #1 Parse CLI flags *(Done)* ada", "", "*and 1 more*"].join("\n"));
 
     const empty = exportMarkdown('::ticket-list status="Missing"', { tickets: TICKETS });
     expect(empty).toBe("*No tickets*");
