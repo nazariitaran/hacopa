@@ -1,24 +1,38 @@
 // The CLI startup budget: each hacopa call's median against a baseline measured in the same run, in
 // interleaved rounds of fresh processes, on a 4,000-ticket project in a temporary data folder.
-// Usage: bun scripts/bench-cli.ts [rounds]
-import { mkdtempSync, rmSync } from "node:fs";
+// Usage: bun scripts/bench-cli.ts [rounds] [--binary <path>]
+// With --binary, hacopa is that built binary and each baseline is compiled with the release's build
+// flags, so both sides pay the same runtime start-up.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createPage } from "../src/service/pages.ts";
 import { openProject } from "../src/service/projects.ts";
 import { benchPage } from "../tests/fixtures/markdown/bench-page.ts";
 import { buildTicketFixture } from "../tests/fixtures/tickets.ts";
 import { median } from "../tests/tui/pty.ts";
+import { BUILD_FLAGS } from "./build-release.ts";
 
 const REPO = join(import.meta.dir, "..");
-const roundsArgument = process.argv[2] ?? "30";
-if (!/^[1-9][0-9]*$/.test(roundsArgument)) {
-  console.error(
-    "usage: bun scripts/bench-cli.ts [rounds], where rounds is a positive whole number",
-  );
+const USAGE =
+  "usage: bun scripts/bench-cli.ts [rounds] [--binary <path>], where rounds is a positive whole number";
+const args = process.argv.slice(2);
+const binaryAt = args.indexOf("--binary");
+const binaryArgument = binaryAt >= 0 ? args[binaryAt + 1] : undefined;
+if (binaryAt >= 0) {
+  if (binaryArgument === undefined || binaryArgument === "" || binaryArgument.startsWith("-")) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  args.splice(binaryAt, 2);
+}
+const roundsArgument = args[0] ?? "30";
+if (args.length > 1 || !/^[1-9][0-9]*$/.test(roundsArgument)) {
+  console.error(USAGE);
   process.exit(2);
 }
 const ROUNDS = Number(roundsArgument);
+const BINARY = binaryArgument === undefined ? undefined : resolve(binaryArgument);
 const TICKETS = 4000;
 const MILESTONES = 20;
 const BENCH_PAGE_NAME = "Bench";
@@ -155,6 +169,35 @@ function printGaps(budgets: readonly Budget[], stats: Map<Program, Stats>): Budg
   return missed;
 }
 
+type Baseline = "empty" | "list-tickets" | "check-page";
+
+function fromSource(name: Baseline, ...rest: string[]): string[] {
+  return [process.execPath, `scripts/bench-cli/${name}.ts`, ...rest];
+}
+
+/** Each baseline compiled as the release compiles hacopa, in the data folder, which goes at the end. */
+async function compiledBaselines(): Promise<(name: Baseline, ...rest: string[]) => string[]> {
+  const folder = join(home, "baselines");
+  mkdirSync(folder);
+  for (const name of ["empty", "list-tickets", "check-page"] as const) {
+    const entry = join(REPO, "scripts/bench-cli", `${name}.ts`);
+    if (stopping !== undefined) await stopping;
+    const build = Bun.spawn([process.execPath, "build", ...BUILD_FLAGS, entry, "--outfile", name], {
+      cwd: folder,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    running = build;
+    const exitCode = await build.exited;
+    running = undefined;
+    if (stopping !== undefined) await stopping;
+    if (exitCode !== 0) {
+      throw new Error(`compiling ${name}.ts failed: ${await new Response(build.stderr).text()}`);
+    }
+  }
+  return (name, ...rest) => [join(folder, name), ...rest];
+}
+
 let failed: Budget[] = [];
 const started = performance.now();
 try {
@@ -175,57 +218,31 @@ try {
     await project.close();
   }
 
-  const empty: Program = {
-    name: "empty script",
-    argv: [process.execPath, "scripts/bench-cli/empty.ts"],
-  };
+  const baseline = BINARY === undefined ? fromSource : await compiledBaselines();
+  const hacopa = (...rest: string[]) =>
+    BINARY === undefined ? [process.execPath, "src/main.ts", ...rest] : [BINARY, ...rest];
+  const empty: Program = { name: "empty script", argv: baseline("empty") };
   const bare: Program = {
     name: "bare list",
-    argv: [process.execPath, "scripts/bench-cli/list-tickets.ts", fixture.databasePath],
+    argv: baseline("list-tickets", fixture.databasePath),
   };
   const bareCheck: Program = {
     name: "bare page check",
-    argv: [
-      process.execPath,
-      "scripts/bench-cli/check-page.ts",
-      fixture.databasePath,
-      BENCH_PAGE_NAME,
-    ],
+    argv: baseline("check-page", fixture.databasePath, BENCH_PAGE_NAME),
     allowedExits: [0, 1],
   };
-  const version: Program = {
-    name: "hacopa --version",
-    argv: [process.execPath, "src/main.ts", "--version"],
-  };
+  const version: Program = { name: "hacopa --version", argv: hacopa("--version") };
   const list: Program = {
     name: "hacopa ticket list --json",
-    argv: [process.execPath, "src/main.ts", "ticket", "list", "--json", "--project", fixture.name],
+    argv: hacopa("ticket", "list", "--json", "--project", fixture.name),
   };
   const pageShow: Program = {
     name: "hacopa page show --json",
-    argv: [
-      process.execPath,
-      "src/main.ts",
-      "page",
-      "show",
-      BENCH_PAGE_NAME,
-      "--json",
-      "--project",
-      fixture.name,
-    ],
+    argv: hacopa("page", "show", BENCH_PAGE_NAME, "--json", "--project", fixture.name),
   };
   const pageCheck: Program = {
     name: "hacopa page check --json",
-    argv: [
-      process.execPath,
-      "src/main.ts",
-      "page",
-      "check",
-      BENCH_PAGE_NAME,
-      "--json",
-      "--project",
-      fixture.name,
-    ],
+    argv: hacopa("page", "check", BENCH_PAGE_NAME, "--json", "--project", fixture.name),
     allowedExits: [0, 1],
   };
   const budgets: Budget[] = [
@@ -250,7 +267,8 @@ try {
   }
 
   console.log(
-    `CLI startup: bun ${Bun.version}, ${process.platform} ${process.arch}, ${TICKETS} tickets ` +
+    `CLI startup${BINARY === undefined ? "" : ` of ${BINARY}`}: bun ${Bun.version}, ` +
+      `${process.platform} ${process.arch}, ${TICKETS} tickets ` +
       `(${listOut.length} bytes of JSON, the same from both lists), ` +
       `${pageBody.length}-byte bench page, ${ROUNDS} interleaved rounds`,
   );

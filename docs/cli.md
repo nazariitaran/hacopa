@@ -175,6 +175,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `ticket list --json` within 20 ms of the bare list, `page check --json` within 20 ms of the bare
   check and within 8 ms of `page show --json`. A missed budget is measured again; the bench fails
   only when both runs miss.
+- `--binary <path>` holds a built binary to the same budgets. Its baselines are compiled with the
+  release's flags (`BUILD_FLAGS` in `scripts/build-release.ts`), so both sides pay the same runtime
+  start-up; a compiled script starts faster than `bun` running its source.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets change only with the maintainers' agreement.
 - The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `page

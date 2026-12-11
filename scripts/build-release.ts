@@ -25,7 +25,7 @@ export const TARGETS = [
   { target: "bun-darwin-x64", name: "hacopa-darwin-x64", arch: "x64" },
 ] as const;
 
-const BUILD_FLAGS = [
+export const BUILD_FLAGS = [
   "--compile",
   // Identifiers stay, so a logged stack names its functions; splitting and bytecode make the
   // binary start faster than the source does.
