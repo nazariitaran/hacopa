@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S NODE_ENV=production bun --no-env-file
 import { COMMANDS } from "./cli/commands.ts";
 import { runProcess } from "./cli/run.ts";
 import { tuiLine } from "./cli/tui-line.ts";

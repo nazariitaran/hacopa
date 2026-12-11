@@ -7,7 +7,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
 import { createProject, openProject } from "../../src/service/projects.ts";
@@ -70,6 +70,8 @@ async function runTui(options: {
   home?: string;
   cwd?: string;
   args?: string[];
+  /** Runs `src/main.ts` as a program, through its shebang, as `bun link` installs it. */
+  shebang?: boolean;
 }): Promise<TuiRun> {
   const home = options.home ?? newHome();
   options.before?.(home);
@@ -80,7 +82,7 @@ async function runTui(options: {
   }
   env.HACOPA_HOME = home;
   const run = await runPty({
-    argv: [process.execPath, MAIN, ...(options.args ?? [])],
+    argv: [...(options.shebang === true ? [] : [process.execPath]), MAIN, ...(options.args ?? [])],
     env: { ...env, ...options.env },
     cwd,
     kittyReplies: options.kitty,
@@ -378,6 +380,43 @@ describe("React DevTools", () => {
       const consoleText = events(run, "console.output").map((line) => String(line.text));
       expect(consoleText.filter((text) => text.includes("react-devtools-core"))).toEqual([]);
       expect(existsSync(join(REPO, "node_modules/react-devtools-core"))).toBe(false);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("React build", () => {
+  test(
+    "run through its shebang, the TUI runs production React, leaves no performance measures and reads no .env file",
+    async () => {
+      const home = newHome();
+      const report = join(home, "react-build.json");
+      const cwd = await registeredFolder(home);
+      for (const name of [".env", ".env.production", ".env.development"]) {
+        writeFileSync(join(cwd, name), "HACOPA_PROBE_DOTENV=loaded\n");
+      }
+      const run = await runTui({
+        kitty: true,
+        home,
+        cwd,
+        shebang: true,
+        env: {
+          NODE_ENV: "development",
+          PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+          BUN_OPTIONS: `--preload ${join(import.meta.dir, "react-build-probe.ts")}`,
+          HACOPA_PROBE_REPORT: report,
+        },
+        actions: [
+          { after: ready(true), delay: 50, run: (session) => session.write("j".repeat(40)) },
+          { after: ready(true), delay: 400, run: (session) => session.write(CTRL_C) },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      const probe = JSON.parse(readFileSync(report, "utf8"));
+      expect(probe.reactFiles.length).toBeGreaterThan(0);
+      expect(probe.reactFiles.filter((file: string) => file.includes(".development."))).toEqual([]);
+      expect(probe.measures).toBe(0);
+      expect(probe.dotenv).toBeNull();
     },
     TIMEOUT,
   );

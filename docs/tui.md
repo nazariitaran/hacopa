@@ -11,6 +11,16 @@ the keys; this file holds the mechanics behind them.
   open`) with at most `--project`. Any other line, a malformed open command included, and any line
   without a terminal, runs the CLI. It loads `src/tui/main.tsx` with `import()`, so the CLI never
   loads OpenTUI.
+- The TUI runs React's production build: the development build records a `performance` measure on
+  every commit and never clears them. Bun picks the JSX runtime from `NODE_ENV` when it starts, so
+  code cannot switch it later (production React with development JSX crashes on `jsxDEV`). The
+  shebang of `src/main.ts` sets `NODE_ENV=production`, which is how `bun link` runs it; a compiled
+  build needs `--define process.env.NODE_ENV="production"`, since `bun build` defines it as
+  `development`. `bun src/main.ts` and the tests run the development build.
+- The shebang also passes `--no-env-file`: Bun otherwise loads the `.env` files of the working
+  folder, which is the user's project, and one that sets `HACOPA_HOME` would move the data folder.
+- `src/main.ts` removes `DEV` before it loads the TUI: with `DEV=true`, OpenTUI's React binding
+  loads React DevTools, which opens a WebSocket.
 - An open command's target is pushed over the startup page once the project loads
   (`showTarget()`), so `escape` goes to that page. With a target, `no-project` fails the start-up
   like any other lookup failure, instead of opening the start page; a target the project does not
