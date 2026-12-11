@@ -9,6 +9,18 @@ Pages are hacopa's wiki: markdown documents in a tree of folders, shown on the D
 
 ![A docs page with progress bars and live ticket lists](../../../../../assets/readme/docs.png)
 
+## Creating and editing pages
+
+On the Docs page, `n` makes a page in the selected folder, `shift+n` a folder, and `e` opens the selected page in the editor. From the CLI, a page's body comes on stdin, whole:
+
+```sh
+hacopa folder create guides
+printf '# Install\n\nRun the setup first.\n' | hacopa page create Install --folder guides --body -
+printf '# Install\n\nRun the setup, then restart.\n' | hacopa page update 1 --body -
+```
+
+`page update` takes the page's id, which `page create` and `page list --json` give, and replaces the whole body.
+
 ## The markdown
 
 Pages and ticket descriptions are CommonMark with GFM tables, task lists, strikethrough and bare URLs. On top of that, hacopa adds:

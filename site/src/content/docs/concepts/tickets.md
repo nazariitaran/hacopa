@@ -15,12 +15,12 @@ Every status belongs to one of four categories: `backlog`, `unstarted`, `started
 
 | Status | Category | |
 | --- | --- | --- |
-| Backlog | backlog | fixed: it cannot be removed |
+| Backlog | backlog | fixed: it cannot be renamed or removed, and is the only status in its category |
 | To do | unstarted | the starting status of new tickets |
 | In progress | started | |
 | Done | complete | |
 
-Add, rename, reorder and remove statuses with `hacopa status`. Removing a status moves its tickets to Backlog, or to the status `--move-to` names. Filters and blocks can match a category instead of a status, so they keep working when you rename or add statuses, and a plan reads its cards' readiness from the category.
+Add, rename, reorder and remove the other statuses with `hacopa status`, and choose the starting status with `hacopa status default`. Removing a status moves its tickets to Backlog, or to the status `--move-to` names. Filters and blocks can match a category instead of a status, so they keep working when you rename or add statuses, and a plan reads its cards' readiness from the category.
 
 ```sh
 hacopa status add Review --category started

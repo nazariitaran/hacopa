@@ -14,16 +14,21 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `SETTING` in `src/store/sqlite/database.ts`. A key with no row has its default.
 - Services reach a project through the `Store` interface in `src/store/store.ts`;
   `src/store/sqlite/` is the provider behind it. Every method returns a promise
-  (`tests/store/store-types.test.ts` fails the type check otherwise).
-- To add a `Store` method: add it to the interface, implement it in `SqliteStore`, and add its cases to
-  the contract suite in `tests/store/contract/`, which a later provider runs too. Tests of the SQLite
-  provider alone go in `tests/store/sqlite/`.
-- `registry.json` and `settings.json` are replaced with `writeFileAtomically` in
-  `src/store/atomic-file.ts`: a temporary file in the same folder, then a rename.
+  (`tests/store/store-types.ts` fails the type check otherwise).
+- To add a `Store` method: add it to the interface, implement it in `SqliteStore`, and add its cases
+  to the contract suite in `tests/store/contract/` (`runStoreContract`), which every provider runs.
+  Tests of the SQLite provider alone go in `tests/store/sqlite/`.
+- `registry.json`, `settings.json` and a migration's copy of a database are written with
+  `writeFileAtomically` in `src/store/atomic-file.ts`: a temporary file in the same folder, then a
+  rename.
 
 ## The data folder
 
+- It holds `registry.json`, `settings.json`, the `logs/` folder and `projects/<id>/`, each project's
+  folder with its `project.db`. A registry write holds `registry.lock` (`lockRegistry()` in
+  `src/store/registry.ts`) from its first read to the write.
 - Every path in it comes from a builder in `src/store/paths.ts`, which refuses one that leaves it.
+  A migration's copy and `registry.lock` are named next to a path that went through that check.
 
 ## Writes and concurrency
 
@@ -32,9 +37,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   when other processes write at the same time. Under that lock it checks the version stamp first, so
   a write after another hacopa changed the file fails with `schema-version` and writes nothing. Only
   the creation of a database, whose stamp is 0 until that transaction sets it, skips the check.
-- Opening checks the version before anything writes, so a refused database is left unchanged. Then it
-  turns on WAL and foreign keys. The open is retried on `SQLITE_BUSY`, because several processes
-  switching a brand-new file to WAL at once get it, and the busy timeout does not cover that.
+- Opening checks the version before anything writes, so a refused database is left unchanged. Then
+  it turns on WAL, migrates an older database ("Schema version") and turns on foreign keys. The open
+  is retried on `SQLITE_BUSY`, because several processes switching a brand-new file to WAL at once
+  get it, and the busy timeout does not cover that.
 - A new database gets `auto_vacuum = INCREMENTAL` before the switch to WAL, which writes the first
   page and so fixes the mode. `writeTransaction` ends by keeping 256 free pages for later writes and
   giving the rest back, at most 2,048 a write, so one large delete does not stall its write; the next writes
@@ -233,14 +239,16 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   version up, in the same commit. Released databases reach every user's machine through upgrades, so
   a step is never edited once released; a mistake is fixed by another step.
 - `tests/fixtures/databases/` holds a database from every released version, made by that release
-  with rows in every table, and `RELEASED` in `tests/store/sqlite/migrations.test.ts` lists them. The
-  test opens each and compares the result with a fresh database's columns, keys, indexes and
-  triggers, so a change to `schema.sql` without its step fails. A release that raises the version
-  adds its file and row; a file there never changes.
+  with rows in every table, and `RELEASED` in `tests/store/sqlite/migrations.test.ts` lists them.
+  The test opens each and compares the result with a fresh database's columns, keys, indexes, table
+  options (`STRICT`, `WITHOUT ROWID`, `AUTOINCREMENT`) and triggers, so a change to `schema.sql`
+  without its step fails. A release that raises the version adds its file and row; a file there
+  never changes.
 - Opening an older database migrates it under the write lock, in one transaction: a copy of the
   file first, next to it (`project-v<version>-<time>.db`, rollback-journal mode, so it opens alone),
   then each later step with foreign keys off and the stamp after each, then `foreign_key_check`.
-  A failure rolls every step back, keeps the copy and fails with `unexpected`, naming the copy. The
+  A failure rolls every step back and keeps the copy; an unexpected error fails with `unexpected`,
+  naming the copy. The
   copy is kept after a success too. Processes that open the database at once migrate it once: each
   reads the stamp again under the lock.
 - A step runs inside that transaction, so it cannot change `foreign_keys` or `journal_mode` or run

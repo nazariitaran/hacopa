@@ -1,7 +1,8 @@
 # hacopa
 
-A terminal project tracker: a CLI for people and agents, and a TUI. The design is in
-`docs/v0.1-approach.md` and the work plan in `docs/v0.1-plan.md`.
+A terminal project tracker: a CLI for people and agents, and a TUI. The maintainers track its work
+in hacopa itself; the hacopa skill (`skill/hacopa/SKILL.md`) says how an agent uses the CLI. The CLI
+(`--json`, bodies on stdin, stable error codes) is the agents' interface; there is no MCP server.
 
 `AGENTS.md` holds only what an agent would break without being told: the stack, the commands, the
 layer rules and the hard invariants. How a feature looks and behaves is the code's and its tests'
@@ -32,11 +33,10 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `cd site && bun install --frozen-lockfile && bun --bun run build` | builds the docs site into `site/dist`: generates its colours and the CLI reference from this checkout, runs Astro, then fails on a link to a page, file or anchor the site lacks; `bun --bun run dev` serves it with reload; outside `bun run check` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
-| `bun scripts/check-tracking.ts [--project <name>]` | compares the project's tickets (the working directory's by default) with the task table in `docs/v0.1-plan.md` section 3; outside `bun run check` |
 | `bun scripts/fuzz-markdown.ts [rounds]` | the full differential fuzz of the markdown parser against commonmark.js and micromark, `rounds` CommonMark pages per seed (100,000 by default); exits 1 on a difference the deviation list does not explain; outside `bun run check` |
 | `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
-| `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, milestones, tickets, order, dependencies, plans, folders, pages and comments to a JSON file of mode `0600`; run it with the build that made the database |
-| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, milestone, id, rank, etag, dependency, plan, folder, page or comment rules; takes dumps of format 1 (before folders and pages), format 2 (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5 (before plans), format 6 (before descriptions), format 7 (before closed folders), format 8 (before archiving) and format 9 (before plan filters) with the absent tables empty, the absent descriptions null, every folder open, every folder and page live, new milestone etags and each plan's lists turned into the filter that holds the same tickets |
+| `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, milestones, tickets, order, dependencies, plans, folders, pages, comments and inbox items to a JSON file of mode `0600`; run it with the build that made the database |
+| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, milestone, id, rank, etag, dependency, plan, folder, page, comment or inbox item rules; takes dumps of format 1 (before folders and pages), format 2 (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5 (before plans), format 6 (before descriptions), format 7 (before closed folders), format 8 (before archiving), format 9 (before plan filters) and format 10 (before the Inbox) with the absent tables empty, the absent descriptions null, every folder open, every folder and page live, new milestone etags and each plan's lists turned into the filter that holds the same tickets |
 | `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; with `docs-code` the project starts on the Docs page, whose first page holds a TypeScript block, and the time to that block is shown too; outside `bun run check` |
 | `bun scripts/bench-search.ts <dump> [runs]` | the median time and peak resident memory of fresh `hacopa search --json` processes for a rare word, a common word and two words, at 1x, 10x and 100x a project dumped with `dev-reload.ts dump`, beside a bare SQL and JavaScript scan of the same database; builds the copies in a temporary data folder and has no budget; outside `bun run check` |
 | `bun scripts/site-shots.tsx [shot...]` | retakes the screenshots of the site's Writing pages section into `assets/site/`, all or those named, from a sample project in a temporary data folder; needs macOS, Google Chrome and FiraCode Nerd Font Mono; outside `bun run check` |
@@ -91,16 +91,18 @@ before handing the work over.
 
 ## Other folders
 
-- `tests/` mirrors `src/`. A test there holds no time budget: one that guards against quadratic
-  work uses an input large enough to run past the test's timeout.
-- `bench/` holds the speed budgets, as `bun test` files outside the test root that `bunfig.toml` sets,
-  so `bun run test` skips them. Each budget is a median, measured by the helpers of
-  `bench/budget.ts`.
+- `tests/` mirrors `src/`, plus `tests/scripts/`, `tests/skill/` and `tests/fixtures/`. A test there
+  holds no time budget: one that guards against quadratic work uses an input large enough to run
+  past the test's timeout.
+- `bench/` holds the speed budgets, as `bun test` files outside the test root that `bunfig.toml`
+  sets, so `bun run test` skips them. Each budget is a median, measured by the helpers of
+  `bench/budget.ts`. A missed budget is fixed in the code: every budget, here, in the CLI startup
+  bench and in `scripts/bench-tui-start.ts`, changes only with the maintainers' agreement.
 - `scripts/` holds development scripts.
 - `skill/hacopa/SKILL.md` is the hand-written hacopa skill. `.claude/skills/hacopa` links to its
   folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the lines of its
   `sh` blocks in order under one `bash`, against one fresh project in an empty working folder: a
-  line exits 0 unless a trailing `# exits <n>, code: <code>[, rule: <rule>]` states otherwise. It
+  line exits 0 unless a trailing `# exits <n>[, code: <code>][, rule: <rule>]` states otherwise. It
   also checks that every shipped command runs in an example and every error code is a row of its
   table with its exit code, so a new command or code changes the skill.
 - `site/` is the docs site (Astro Starlight), with its own `package.json` and `bun.lock` and the
@@ -108,8 +110,6 @@ before handing the work over.
   (`src/content/docs/cli/`) are generated at build time and gitignored. Lint and the type check
   cover its scripts; the tests do not, and `bun run check` does not build it.
   `.github/workflows/site.yml` deploys it to GitHub Pages and is commented out.
-- `spikes/` holds experiments with their own `package.json`. They are outside `bun run check`, the
-  type check, lint and the tests.
 
 ## Data folder
 
@@ -141,9 +141,9 @@ before handing the work over.
   time, when its comment is shown. Nothing refreshes on its own: no polling, timer or file watcher.
 - Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
   `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
-  `web-tree-sitter`, never calls `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()`
-  or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a client it makes OpenTUI's
-  default Tree-sitter client, which writes to `~/.local/share/opentui`.
+  `web-tree-sitter`, never creates a `TreeSitterClient`, never calls `getTreeSitterClient()`,
+  `addFiletypeParser()` or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a
+  client it makes OpenTUI's default Tree-sitter client, which writes to `~/.local/share/opentui`.
 - After an OpenTUI bump, recheck the rows of `docs/opentui-notes.md`, as its top says.
 
 ## Where to read more
@@ -153,12 +153,11 @@ Read the file before you change the area. Its sections refer to each other by na
 | Area | File |
 | --- | --- |
 | CLI commands, flags, output, project lookup, the logger, the startup budget | `docs/cli.md` |
-| Database, schema version and migrations, ids, etags, rank, tags, dependencies, the registry, the data folder | `docs/storage.md` |
+| Database, schema version and migrations, ids, etags, rank, tags, dependencies, the data folder and the registry | `docs/storage.md` |
 | User and project settings, themes, icons | `docs/settings-and-themes.md` |
 | What OpenTUI 0.9.9 does and how hacopa runs it | `docs/opentui.md`, `docs/opentui-notes.md` |
-| TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page, the Docs page, the Inbox, the Milestones page, the reader | `docs/tui.md` |
+| TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page, the Docs page, the Inbox, the Milestones page, the Plans page, the plan view, the diagram view, the reader | `docs/tui.md` |
 | Writing TUI tests: renderers, keys, the pty, the harnesses | `docs/tui-tests.md` |
 | The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | Mermaid diagrams: the fence index, problems and notes, the limits and why | `docs/diagrams.md` |
 | The docs site: running it, what the build generates, writing pages, deploying | `docs/site.md` |
-| The design and the work plan | `docs/v0.1-approach.md`, `docs/v0.1-plan.md` |

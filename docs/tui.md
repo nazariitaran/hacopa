@@ -25,19 +25,20 @@ the keys; this file holds the mechanics behind them.
   (`showTarget()`), so `escape` goes to that page. With a target, `no-project` fails the start-up
   like any other lookup failure, instead of opening the start page; a target the project does not
   have becomes the notice.
-- Before it touches the terminal, `runTui()` looks the project up (`lookUpProject()`). `no-project`
-  is no failure: the app opens on the start page. Any other failure writes one `hacopa: <message>`
-  line to stderr and exits with `exitCodeOf()`, before any byte reaches the terminal. A data folder
-  that cannot be resolved stops it the same way.
-- The order after that: create the logger (front end `tui`), send `console.*` to the log, install
+- `runTui()` first creates the logger (front end `tui`); a data folder that cannot be resolved
+  writes one stderr line and exits 1. Before it touches the terminal, it looks the project up
+  (`lookUpProject()`). `no-project` is no failure: the app opens on the start page. Any other
+  failure writes one `hacopa: <message>` line to stderr and exits with `exitCodeOf()`, before any
+  byte reaches the terminal.
+- The order after that: send `console.*` to the log, install
   the signal and error handlers, write the title save and `\e[?1049h`, then create the renderer. If
   the renderer fails to start, or `destroy()` or `renderer.closed` fails, hacopa leaves the
   alternate screen and pops the title itself. An ending that comes while the renderer starts waits
   for it and destroys it at once. `startLook(env)` reads the user's theme and icons before anything
   is written, so the renderer is created with that theme's background.
 - The tree, outermost first: the error boundary, `KeymapProvider`, `LookProvider`,
-  `AppSlotProvider`, `CommandsProvider`, `EditingKeysProvider`, `SelectionClipboard`, the root
-  frame.
+  `AppSlotProvider`, `CommandsProvider`, `EditingKeysProvider`, and inside it `SelectionClipboard`
+  beside the root frame.
 - Every way out ends in one place, after `renderer.closed`: it closes the project and the clipboard,
   restores the title, writes `tui.exit` and exits. Quit exits 0, a signal `128 + n`, and a
   crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
@@ -48,8 +49,8 @@ the keys; this file holds the mechanics behind them.
 
 - Every action is a command in `APP_COMMANDS` (`src/tui/commands/app-commands.ts`): an id, a title,
   a layer, its default keys and a `run` handler. A handler returns `false` when it had nothing to
-  do, so the key goes on to the next binding that matches it. Add your own entries and change no
-  one else's. An id is what `keyBindings` names, so it never changes.
+  do, so the key goes on to the next binding that matches it. A new action adds an entry; an
+  existing entry's id never changes, since it is what `keyBindings` names.
 - `createCommandRegistry()` refuses a command with no title, an id that is not dotted, no layer, an
   id given twice, a default that is not one key, and two commands of one layer sharing a default key.
 - A layer is `global`, `stack`, `page:<name>`, `overlay:<name>` or `field:<name>`; priority, highest
@@ -70,8 +71,8 @@ the keys; this file holds the mechanics behind them.
   it takes the key from the field. Which arrows walk a screen's parts follows its layout: `up` and
   `down` for parts stacked in a column, `left` and `right` for panes side by side. An arrow
   command is `available` only where it would move, so help lists the lower one that gets the key.
-- `mod+<letter>` is also bound to `ctrl+<letter>` (`registerModBindings`), since without the Kitty
-  keyboard protocol `cmd+r` arrives as a plain `r`.
+- `mod+<letter>` is also bound to `ctrl+<letter>` (`withCtrlPartners()` in `registry.ts`), since
+  without the Kitty keyboard protocol `cmd+r` arrives as a plain `r`.
 - `ctrl+c` copies while there is a selection (`selection.copy`, which returns `false` when empty)
   and quits otherwise; in a focused field it never quits. In a dialog or a form, `ctrl+c` is the
   only key that quits; the palette's Quit still does.
@@ -106,11 +107,10 @@ the keys; this file holds the mechanics behind them.
   in a select and in a palette that chooses one item, Done in a palette that picks several, and a
   button's own label on a button; `esc` is Back on a pushed screen, Cancel in a dialog, a form or
   an editor, and Close on an overlay; `tab` and `shift+tab` that move focus are Next and Previous.
-  Keys show through `formatKey()`, `formatKeys()` for a list of key strings.
+  Keys show through `formatKey()` (`key-format.ts`), and a list of key strings, a user's included,
+  through `formatKeys()` (`key-hint.ts`), which drops the `cmd+` keys the footer drops.
 - A `footer.order` given as a function is read with the command context on each footer draw, so
   what it reads must notify the footer as an `available` check's does.
-- A user's key strings are shown by `formatKeys()` in `src/tui/commands/key-hint.ts`, which drops
-  the `cmd+` keys the footer drops.
 
 ## Widget kit
 
@@ -122,8 +122,9 @@ the keys; this file holds the mechanics behind them.
   Both strip escape sequences from every string with `core/sanitize`.
 - Widths are display cells from `Bun.stringWidth`, and a cut never splits a grapheme. OpenTUI drops a
   box title wider than the box less 4 cells; `fitTitle` shortens it to fit.
-- The kit's own Core renderables (`renderables.ts`, registered with `extend()` on import: `kit-line`,
-  `kit-box`) cut their text again on every layout in `onResize`, so a resize needs no React state.
+- The kit's own Core renderables (`renderables.ts`, registered with `extend()` on import:
+  `kit-line`, `kit-box`) cut their text again on every layout in `onResize`, so a resize needs no
+  React state. `kit-scroll-bar` is OpenTUI's scroll bar registered under that name.
 - The caller owns the state: the cursor, focus, values, a table's sort, a tree's open nodes. The
   widgets take `FocusProps` (`focused`, `onFocusRequest`, `active`); a click asks for focus and never
   relies on the renderer's, which runs with `autoFocus: false`. Each widget ties its actions to the
@@ -141,8 +142,8 @@ the keys; this file holds the mechanics behind them.
   runs past the tree's right edge. As with the select's list, the box that holds the tree raises
   itself with `zIndex`, or what is beside the tree draws over it.
 - `Select`'s list is an absolute box with the `surface` background and `zIndex`. `zIndex` orders a
-  box among its siblings only (row W3), so the select raises itself while open, and a box that holds
-  it raises itself too (the form raises its focused field).
+  box among its siblings only (row W3 of `docs/opentui-notes.md`), so the select raises itself while
+  open, and a box that holds it raises itself too (the form raises its focused field).
 - The open list fits inside every box that clips the select (any box whose `overflow` is not
   `visible`, and the screen): `roomAround()` measures the rows above and below on the last frame's
   layout. No event tells a box that it moved (row W5 of `docs/opentui-notes.md`), so the list's
@@ -182,9 +183,10 @@ the keys; this file holds the mechanics behind them.
 - `TextArea` is given a value through `setText()` only when it differs from its text, and reports
   only a change of it.
 - `TextEditor` holds its own text: it is given the text it opens with, and its text is read only on
-  save and close, so a key costs the same on the 1 MB page as on a short one. Nothing reads it on
-  each key. A text area shows escape sequences as plain characters (row W4), so an editor's text is
-  never stripped: it saves what it was given.
+  save and close, so a key costs the same on a 1 MB page (the budget in
+  `bench/tui/docs/editor.test.tsx`) as on a short one. Nothing reads it on each key. A text area
+  shows escape sequences as plain characters (row W4 of `docs/opentui-notes.md`), so an editor's
+  text is never stripped: it saves what it was given.
 - `Canvas` (`canvas.tsx`, element `kit-canvas`) copies a `CellPicture` from `src/core/picture.ts`
   into a frame buffer, its tokens resolved in the theme. It copies characters as they are, so a picture
   strips escape sequences from stored text where it is made, as `planPicture()` does. Once laid
@@ -294,8 +296,9 @@ the keys; this file holds the mechanics behind them.
   `views` in its `ScreenSet` entry; the page draws no tab row of its own.
 - Every page with a list draws `FilterBar` over it, and builds its commands with `filterCommands()`
   and its control with `filterControl()` (`src/tui/commands/filter-commands.ts`): `/` and `escape`
-  in a `within` layer on the list's box, `escape`, `up` and `down` in one on the field's box. The
-  Tickets page's and the Inbox's command ids predate the helper and are kept as they were.
+  in a `within` layer on the list's box, `escape`, `up` and `down` in one on the field's box.
+  Command ids come from `filterCommandNames(prefix, noun)`; the Tickets page names its own
+  (`ticket-table.*`), which never change either.
 - A write that selects a record the page's filter hides (a new, renamed or moved milestone, plan,
   page or folder, a page opened as a target) clears the filter, so the selection is always in sight.
 - A screen pushed over a page keeps the tab of the nearest page under it marked, and the header
@@ -374,10 +377,9 @@ the keys; this file holds the mechanics behind them.
   description's first or last stop on screen according to the key's step, as `docs.switch-part`
   does. With the description alone the key goes nowhere.
 - Ticket comments are read through `service/comments.ts` when `pushTicket()` opens a detail and
-  again on `refresh()`. Comment bodies are rendered read-only via `layoutPage()` inside
-  `MarkdownLines` (no nested `<Reader>`). `c` opens an inline composer (`field:ticket-comment-composer`,
-  `mod+s` to post, `escape` to cancel without closing the detail); `delete`/`backspace` in the
-  focused Comments section (`field:ticket-comments`) confirms and deletes the focused comment.
+  again on `refresh()`. Comment bodies are laid out read-only with `layoutPage()` and drawn
+  as `MarkdownLine` rows (no nested `<Reader>`). The composer is the field layer
+  `field:ticket-comment-composer`, and the Comments section's keys are `field:ticket-comments`.
 
 ## The Docs page
 
@@ -532,7 +534,8 @@ the keys; this file holds the mechanics behind them.
 
 - `pushDiagram(pageId, index)` opens a page's diagram from anywhere, and `openDiagram(index)` of
   `usePageData()` opens one of the reader's page. A diagram is named by its index among the page's
-  mermaid fences ("The fence index"), so the screen holds the page and the index, never the source.
+  mermaid fences ("The fence index" in `docs/diagrams.md`), so the screen holds the page and the
+  index, never the source.
 - The screen reads its page's body from the state: its `pageId` puts the page on show, so the body
   is read as it opens when the state lacks it, and on every refresh; a read that finds the page
   gone reads the folders and pages again, so the screen closes. Every change that puts the
@@ -550,11 +553,11 @@ the keys; this file holds the mechanics behind them.
   and routes nothing; a painter that calls `diagramOf()` itself loses this. The edge grid is the
   window's, made by `diagramPicture()` on each paint.
 - The pan is kept inside `sceneBounds()` at the size last drawn, which reaches `diagramView` from
-  the painter; each paint also clamps the stored pan, as the plan view's does. `top` pans the rows
-  under a sequence diagram's participants, so a focused participant comes into sight sideways only.
-  Panned down, the row under them is a divider, and edges where the scene continues draw overflow
-  cues (`diagramCues()`): `focusUnder()` finds nothing on a cue or divider, and a focus brought
-  into sight lands clear of them.
+  the painter; each paint also clamps the stored pan, as the plan view's does. `diagramView.top`
+  pans the rows under a sequence diagram's participants, so a focused participant comes into sight
+  sideways only. Panned down, the row under them is a divider, and edges where the scene continues
+  draw overflow cues (`diagramCues()`): `focusUnder()` finds nothing on a cue or divider, and a
+  focus brought into sight lands clear of them.
 - A sequence diagram (`navigation: "messages"`) walks its messages with `up` and `down` and its
   participants with `left` and `right`. From a focused edge, an arrow goes to its end that way.
 - A mind map's collapsed nodes are `diagramView.collapsed`, by node id, so they last while the
@@ -604,7 +607,7 @@ the keys; this file holds the mechanics behind them.
   anchored in it sets.
 - The markdown the layout draws itself takes stops through `MARKDOWN_STOPS` (`views.ts`), one hook a
   kind: `task` gives a task item's stop its actions, or none for no stop; the stop covers the box
-  and the item's text. A task that adds a kind adds its hook there.
+  and the item's text. A new kind of stop adds its hook there.
 - `link` gives a wiki link's colour, the text it draws after its own (a ticket's title, which belongs
   to no segment) and its stop's actions. The layout gives each link token a style object of its own
   and finds the link's cells on the block's finished lines by that object, so a link that wraps, or

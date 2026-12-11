@@ -20,9 +20,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - A write that takes the day's file to 25 MiB renames it `YYYY-MM-DD.1.jsonl`, replacing the one
   moved aside before, and prunes the folder; the next line starts a new file. So a day keeps at most
   50 MiB, its newest lines.
-- `prune()` deletes days older than 14 days, then the oldest days while the folder is over 50 MiB,
-  never today's files. It does work only if this process created a day's file. The caller runs it
-  after its output is written.
+- `prune()` keeps the last 14 days, today included, then deletes the oldest days while the folder is
+  over 50 MiB, never today's files. It does work only if this process created a day's file. The
+  caller runs it after its output is written.
 - The level comes from the environment variable `HACOPA_LOG_LEVEL` (`error`, `warn`, `info` or
   `debug`; info when unset or empty), in the CLI and the TUI; no setting holds it. Any other value is
   a `validation` error with the rule `log-level`: it fails a CLI command, and the TUI does not start.
@@ -47,11 +47,12 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `run` loads its module with `import()`, so a call loads only the command it runs and
   `hacopa --version` stays cheap.
 - A command that works on a project sets `needsProject: true` in its spec, or a function of the
-  call's arguments and flags when only some calls need one. The runner calls it before anything
-  else, so it may throw a usage or validation error. The runner then resolves the project before
-  stdin is read, calls `call.log.setProject(id)`, opens it, and closes it after the handler returns
-  or throws. The handler gets the `ProjectHandle` from `call.resolvedProject()` and calls service
-  functions with it; only service touches the store. No project fails the call with `no-project`.
+  call's arguments and flags when only some calls need one. The runner calls it after the spec's
+  `check` and before the project opens, so it may throw a usage or validation error. The runner then
+  resolves the project before stdin is read, sets it on the call's logger (`setProject`), opens it,
+  and closes it after the handler returns or throws. The handler gets the `ProjectHandle` from
+  `call.resolvedProject()` and calls service functions with it; only service touches the store. No
+  project fails the call with `no-project`.
 - A spec's optional `check` gets the call's arguments and flags after the generic argument and flag
   checks and before `needsProject`, project lookup and stdin, so a malformed argument is `usage` even
   where no project opens. A body flag still holds `-` there.
@@ -85,10 +86,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   dependency or move target, is `validation`. A page name or folder path no page or folder could
   have is one that does not exist, not a rule broken; only a new name is checked against the name
   rules, in the spec's `check`, so a bad one fails before the project opens or stdin is read.
-- `page list`, `folder list`, `page check` over every page and `comment list` leave archived pages,
-  folders and their threads out unless `--include-archived`. A lookup by path (`refCandidates`,
-  `pageIdAt`) and the pages `page check` resolves links against include the archived ones, so a read
-  of one archived page works and a link to one is not broken.
+- `page list`, `folder list`, `page check` over every page, `comment list` and `search` leave
+  archived pages, folders and their threads out unless `--include-archived`. A lookup by path
+  (`refCandidates`, `pageIdAt`) and the pages `page check` resolves links against include the
+  archived ones, so a read of one archived page works and a link to one is not broken.
 - `--lines` on `page show` and `ticket show` numbers the body's lines with `bodyLines()` in
   `src/core/body-lines.ts`, which search uses too, so a line a search reports is the line `--lines`
   shows. A malformed range is `usage` in the spec's `check`; a range past the end is clamped, and a
@@ -147,11 +148,13 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `src/cli/refs.ts`. Digits are an id; anything else is a name, which for a ticket is its title and
   for a page its path. The shell drops the quotes a name is written in, so they cannot tell an id
   from a name; `"…"` kept inside the argument forces a name.
-- A flag or argument that names another thing (`--milestone`, `--folder`, `--before`, a comment's
-  page) takes a name, never an id: a milestone named after a year
-  would read as one. A page is named by its path there too (`pageIdAt()` in `src/cli/refs.ts`).
-  Statuses and tags have only names.
-- A ticket's title is content, so the refusal of a title never repeats it.
+- A flag or argument that names a milestone, folder, status or page (`--milestone`, `--folder`,
+  `status move --before`, a comment's page) takes its name, never an id: a milestone named after a
+  year would read as one. A flag that names a ticket (`--depends-on`, `--add-dep`, `ticket move
+  --before`) takes its id. A page is named by its path there too (`pageIdAt()` in
+  `src/cli/refs.ts`). Statuses and tags have only names.
+- An error message names ids and the things hacopa defines, never content: the refusal of a title
+  or a quote never repeats it.
 
 ## Open commands
 
@@ -173,7 +176,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   check and within 8 ms of `page show --json`. A missed budget is measured again; the bench fails
   only when both runs miss.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
-  where it is used. The budgets are the user's to change.
+  where it is used. The budgets change only with the maintainers' agreement.
 - The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `page
   export`, `ticket export`, `comment create` (and `page update` on a page that already has threads)
   load it, with `import()`. `tests/cli/import-closure.test.ts` records the modules each call loads:

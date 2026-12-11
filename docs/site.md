@@ -44,8 +44,8 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 
 ## Checks
 
-- `bun run check` covers the site's scripts with lint and the type check, and `check-pins` runs over `site/` too. It does not build the site; build it after a change to `site/`, to help text, to `hacopa syntax`, to error codes or to themes.
-- The site's dependencies follow the root's rules (exact versions, empty `trustedDependencies`, `packageManager` `bun@1.4.4`, no `ws`).
+- `bun run check` covers the site's scripts with lint and the type check, and `check-pins` runs over `site/` too. It does not build the site; build it after a change to `site/`, to help text, to `hacopa syntax`, to error codes or the skill's error table, or to themes.
+- The site's dependencies follow the root's rules (exact versions, empty `trustedDependencies`, `packageManager` `bun@1.4.4`, no `ws` or `react-devtools-core`).
 
 ## Deploying
 

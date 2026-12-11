@@ -21,7 +21,7 @@ hacopa is a terminal app built for one developer and the coding agents working n
 Everything stays on your machine, in `~/.hacopa`. There is no account, no server and no network access, and nothing is written to your repository.
 
 :::caution[Pre-release]
-v0.1 is in progress. Commands and screens may still change.
+hacopa is not released yet. Commands and screens may still change.
 :::
 
 ## Why

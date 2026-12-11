@@ -2,7 +2,8 @@
 
 The markdown hacopa's parser reads, for developers. Source: `src/core/markdown/` (`scan`, `blocks`,
 `inline`, `segments`). Rules are CommonMark 0.31.2 unless a line says otherwise. Every "in" item is
-checked by the tests in `tests/core/markdown/` and by `scripts/fuzz-markdown.ts`.
+checked by the tests in `tests/core/markdown/`; the CommonMark and GFM items are also fuzzed against
+commonmark.js and micromark (`scripts/fuzz-markdown.ts`, and a short run in `fuzz.test.ts`).
 
 ## The parser's output
 
@@ -104,7 +105,7 @@ left over are the title.
 Each problem carries its 1-based line, a rule and a message. `parsePage()` gives the parser's;
 `checkBlocks()` (`block-check.ts`) gives what the block specs, `BLOCK_SPECS` in `block-specs.ts`,
 refuse in a parsed page; `checkPage()` (`page-check.ts`) runs both and adds project-aware status,
-milestone, plan and wiki-link checks: an attribute spec's `refersTo` names what in the project its
+milestone, plan and wiki-link checks and the problems of Mermaid fences (`docs/diagrams.md`): an attribute spec's `refersTo` names what in the project its
 value must name. The reader draws what it can of a refused block.
 
 | Rule | When |
@@ -124,6 +125,8 @@ value must name. The reader draws what it can of a refused block.
 | `unknown-plan` | a `::plan` block's `name` naming a plan the project does not have |
 | `unknown-page` | a `[[path]]` wiki link where the project has no page; the message names the path of a page whose name is the link's last part |
 | `unknown-ticket` | a `[[#id]]` wiki link naming a ticket the project does not have |
+| `diagram-syntax` | a line of a drawn Mermaid kind the diagram parser does not read |
+| `diagram-too-large` | a Mermaid fence over a limit of `DIAGRAM_LIMITS` |
 
 ## Deviations from the specs
 

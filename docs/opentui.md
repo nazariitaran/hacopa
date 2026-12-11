@@ -1,7 +1,5 @@
 # OpenTUI
 
-Sections refer to each other by name; they may be in a sibling file of `docs/`.
-
 `docs/opentui-notes.md` holds what OpenTUI 0.9.9 does and the rule hacopa follows for it, and what to
 recheck after an OpenTUI bump.
 
@@ -10,9 +8,9 @@ recheck after an OpenTUI bump.
 - hacopa enters the alternate screen itself before it creates the renderer: OpenTUI writes its
   terminal queries before it switches, and Terminal.app shows them as text on the main screen.
 - OpenTUI does not end the app on an uncaught error. hacopa's root error boundary and its
-  `uncaughtException` and `unhandledRejection` handlers call `renderer.destroy()`, await
-  `renderer.closed`, log the stack and exit 1. On SIGINT, SIGTERM and SIGHUP OpenTUI restores the
-  terminal itself; hacopa exits with `128 + n`.
+  `uncaughtException` and `unhandledRejection` handlers log the stack, call `renderer.destroy()`,
+  await `renderer.closed`, print one line pointing at the log and exit 1. On SIGINT, SIGTERM and
+  SIGHUP OpenTUI restores the terminal itself; hacopa exits with `128 + n`.
 - OpenTUI empties the terminal title on exit: hacopa saves the title on the terminal's title stack
   before the renderer starts and restores it after exit.
 - `console.*` and the keymap's `warning` and `error` events go to the log.

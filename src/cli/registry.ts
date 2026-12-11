@@ -73,8 +73,8 @@ export interface CommandSpec {
   readonly check?: (line: CallLine) => void | Promise<void>;
   /**
    * The runner finds and opens the call's project before `run`, and fails with `no-project`. A
-   * function decides from the call's arguments and flags; it is called before anything else runs,
-   * so it may throw a usage or validation error.
+   * function decides from the call's arguments and flags; it is called after `check` and before the
+   * project opens, so it may throw a usage or validation error.
    */
   readonly needsProject?: boolean | ((line: CallLine) => boolean | Promise<boolean>);
   readonly run: (call: Call) => CommandOutput | Promise<CommandOutput>;

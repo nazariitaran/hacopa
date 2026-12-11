@@ -10,7 +10,7 @@ Everything stays on your machine, in `~/.hacopa`. There is no account, no server
 
 <sub>Bottom: an agent finishes #8, asks the plan which ticket is ready, and starts #15. Top: after `ctrl+r`, the TUI marks what changed with a dot.</sub>
 
-> **Status: pre-release (v0.1 in progress).** Things may change in the near future.
+> **Status: pre-release.** Things may change before the first release.
 
 ## Why
 
@@ -46,7 +46,7 @@ Pages and folders you are done with can be archived, and `page export` and `tick
 
 ### Comments
 
-Threads anchored to a quote in a page. They follow the text when the page is edited. Tickets have plain comment lists. An agent flags a comment with `--inbox` when it needs you, and the Inbox lists those comments until you have read them.
+Threads anchored to a quote in a page. They follow the text when the page is edited. Tickets have plain comment lists. An agent flags a comment with `--inbox` when it needs you, and the Inbox shows those comments, the unread ones by default.
 
 ![A page with a comment thread open beside it](assets/readme/comments.png)
 
@@ -170,7 +170,7 @@ bun src/main.ts          # run from the checkout
 bun run check            # pins, lint, type check, tests, speed budgets
 ```
 
-[`AGENTS.md`](AGENTS.md) has the layer rules and invariants, and [`docs/`](docs) the design and the mechanics of each area. hacopa tracks its own build in hacopa.
+[`AGENTS.md`](AGENTS.md) has the layer rules and invariants, and [`docs/`](docs) the mechanics of each area. hacopa tracks its own build in hacopa.
 
 ## Licence
 

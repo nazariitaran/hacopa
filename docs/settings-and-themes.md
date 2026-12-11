@@ -21,7 +21,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - Renaming a project takes the registry lock, checks the name against the registry, writes the
   database, then the registry. A stop between the two leaves the old name in the registry, which
   still opens the project, and the next rename writes both. The project's folder never moves.
-- Nothing about the interface is stored: no other key, no remembered view.
+- No setting stores interface state. The only interface state on disk is the Docs tree's closed
+  folders, a column of each folder's row.
 
 ## Themes and icons
 

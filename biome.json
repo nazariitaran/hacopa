@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!spikes", "!**/*.md"]
+    "includes": ["**", "!**/*.md"]
   },
   "formatter": {
     "enabled": true,

@@ -42,7 +42,7 @@ or, in `~/.hacopa/settings.json`:
 }
 ```
 
-Each key is one key with its modifiers: `ctrl+q`, `shift+t`, `escape`. A binding with an unknown id, a string that is not one key, or a key another command of the same screen already has is dropped, and that command keeps its defaults.
+Each key is one key with its modifiers: `ctrl+q`, `shift+t`, `escape`. Write the command key as `super+`, or `mod+` for command on macOS and ctrl elsewhere; `cmd+`, which the Settings screen can show on macOS, is not read. A binding with an unknown id, a string that is not one key, or a key another command of the same screen already has is dropped, and that command keeps its defaults.
 
 ## Editing keys
 
