@@ -10,7 +10,7 @@ export interface SamplePage {
 }
 
 /** Runs hacopa in the folder with the data folder given; a failure ends the script. */
-export function hacopa(cwd: string, home: string, args: readonly string[], stdin?: string): void {
+export function hacopa(cwd: string, home: string, args: readonly string[], stdin?: string): string {
   const run = Bun.spawnSync(["bun", MAIN, ...args, "--json"], {
     cwd,
     env: { ...process.env, HACOPA_HOME: home, NO_COLOR: "1" },
@@ -19,6 +19,7 @@ export function hacopa(cwd: string, home: string, args: readonly string[], stdin
   if (run.exitCode !== 0) {
     throw new Error(`hacopa ${args.join(" ")} failed: ${run.stderr.toString()}`);
   }
+  return run.stdout.toString();
 }
 
 interface SampleTicket {
