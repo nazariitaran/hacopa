@@ -8,7 +8,7 @@ Settings come in two scopes. User settings are yours, in `~/.hacopa/settings.jso
 ```sh
 hacopa settings list
 hacopa settings set theme catppuccin-mocha --scope user
-hacopa settings set startupPage docs
+hacopa settings set startupPage board
 hacopa settings set theme "" --scope project
 ```
 

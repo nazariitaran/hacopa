@@ -45,6 +45,14 @@ hacopa folder archive 3
 hacopa page list --include-archived
 ```
 
+## Exporting
+
+`hacopa page export` writes a page as standard markdown, for a place that does not know hacopa's blocks. `:::` blocks become plain markdown, `::` blocks are filled with the project's data as it is now, a plan becomes a Mermaid flowchart and `[[wiki links]]` are resolved. It prints the result, or writes it to the file `--output` names.
+
+```sh
+hacopa page export guides/Install --output install.md
+```
+
 ## Checking a page
 
 `hacopa page check` finds links to pages or tickets that do not exist, malformed or unknown blocks, unknown statuses, milestones or plans in a block, and diagrams that do not parse. It checks one page, every page, or a body on stdin before it is saved, so an agent can check what it wrote:

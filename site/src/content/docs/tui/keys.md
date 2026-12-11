@@ -11,7 +11,8 @@ A few keys to start with:
 | --- | --- |
 | `?` | help: every key that works on the current screen |
 | `ctrl+k` (`cmd+k`) | command palette |
-| `shift+t` `shift+d` `shift+i` `shift+m` `shift+p` | go to Tickets, Docs, Inbox, Milestones, Plans |
+| `shift+d` `shift+t` `shift+m` `shift+p` `shift+i` | go to Docs, Tickets, Milestones, Plans, Inbox |
+| `/` | filter the list on screen |
 | `ctrl+r` (`cmd+r`) | refresh, to see what an agent changed |
 | `,` | settings |
 | `escape` | back |

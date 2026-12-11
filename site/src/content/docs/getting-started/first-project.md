@@ -30,7 +30,7 @@ Run `hacopa` with no command in the same folder:
 hacopa
 ```
 
-It opens on the ticket board. Press `?` for every key that works on the current screen, `ctrl+k` (`cmd+k` on macOS) for the command palette, and `q` to quit. [The TUI](../../tui/overview/) walks through its pages.
+It opens on the Docs page, and `shift+t` goes to your tickets. Press `?` for every key that works on the current screen, `ctrl+k` (`cmd+k` on macOS) for the command palette, and `q` to quit. [The TUI](../../tui/overview/) walks through its pages.
 
 From any other folder, name the project:
 

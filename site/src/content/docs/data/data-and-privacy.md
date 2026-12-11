@@ -24,4 +24,4 @@ The diagnostic log holds what happened, never what you wrote: its fields are num
 
 ## The TUI
 
-Nothing about the interface is written to disk: no remembered view, no cache. The TUI does not poll or watch files; it shows outside changes when you press refresh.
+The only thing about the interface hacopa writes to disk is which folders of the Docs tree you closed, kept with the project: no remembered view, no cache. The TUI does not poll or watch files; it shows outside changes when you press refresh.

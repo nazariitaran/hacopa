@@ -1,6 +1,6 @@
 ---
 title: Pages of the TUI
-description: "Tickets, Docs, Inbox, Milestones and Plans."
+description: "Docs, Tickets, Milestones, Plans and Inbox."
 sidebar:
   order: 1
 ---
@@ -18,6 +18,10 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 The project setting `startupPage` (`docs` or `board`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
 
 ![The ticket board](../../../../../assets/readme/board.png)
+
+## Filtering and full screen
+
+`/` filters the list on any of the five pages. `escape` leaves the filter field and keeps the filter; `escape` again clears it. On the Docs page, `f` opens the selected page on a screen of its own.
 
 ## Refreshing
 

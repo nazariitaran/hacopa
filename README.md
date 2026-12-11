@@ -8,7 +8,7 @@ Everything stays on your machine, in `~/.hacopa`. There is no account, no server
 
 ![An agent works through the CLI in the bottom pane; the TUI above shows its changes](assets/readme/hero.png)
 
-<sub>Bottom: an agent finishes #8, asks the plan which ticket is ready, and starts #15. Top: after `ctrl+r`, the TUI marks what changed with a star.</sub>
+<sub>Bottom: an agent finishes #8, asks the plan which ticket is ready, and starts #15. Top: after `ctrl+r`, the TUI marks what changed with a dot.</sub>
 
 > **Status: pre-release (v0.1 in progress).** Things may change in the near future.
 
@@ -38,7 +38,9 @@ A ticket's description is markdown. The detail shows what it depends on, what it
 
 ### Docs
 
-A folder tree of markdown pages (CommonMark plus GFM tables, task lists and strikethrough), `[[wiki links]]` to pages and tickets, highlighted code blocks, and `:::` blocks for tabs, callouts, columns, checklists, live ticket lists and tables, progress bars and plans. `hacopa page check` finds broken links and blocks, so an agent can check what it wrote.
+A folder tree of markdown pages (CommonMark plus GFM tables, task lists and strikethrough), `[[wiki links]]` to pages and tickets, highlighted code blocks, Mermaid diagrams (flowchart, state, sequence, ER, C4 and mind map), `:::` blocks for tabs, callouts, details and columns, and `::` blocks for live ticket lists and tables, progress bars and plans. `hacopa page check` finds broken links and blocks, so an agent can check what it wrote.
+
+Pages and folders you are done with can be archived, and `page export` and `ticket export` write a page or a ticket out as standard markdown.
 
 ![A docs page with progress bars and live ticket lists](assets/readme/docs.png)
 
@@ -94,13 +96,14 @@ Run `hacopa` with no command to open the TUI. Run `hacopa help` for every comman
 
 ## The TUI
 
-The TUI has five pages: Tickets, Docs, Inbox, Milestones and Plans. A few keys to start with:
+The TUI has five pages: Docs, Tickets, Milestones, Plans and Inbox. It opens on Docs. A few keys to start with:
 
 | Key | Action |
 | --- | --- |
 | `?` | help: every key that works on the current screen |
 | `ctrl+k` (`cmd+k`) | command palette; type to find a command, ticket, page, milestone or plan |
-| `shift+t` `shift+d` `shift+i` `shift+m` `shift+p` | go to Tickets, Docs, Inbox, Milestones, Plans |
+| `shift+d` `shift+t` `shift+m` `shift+p` `shift+i` | go to Docs, Tickets, Milestones, Plans, Inbox |
+| `/` | filter the list on screen |
 | `ctrl+r` (`cmd+r`) | refresh, to see what an agent changed |
 | `escape` | back |
 | `q` | quit |
@@ -145,7 +148,7 @@ Set `HACOPA_HOME` to use another folder. A project is found from the working dir
 ```sh
 hacopa settings list
 hacopa settings set theme catppuccin-mocha --scope user
-hacopa settings set startupPage docs
+hacopa settings set startupPage board
 ```
 
 Themes: `catppuccin-frappe`, `catppuccin-latte`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark` (default), `dracula`, `github-dark`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `high-contrast-dark`, `high-contrast-light`, `light`, `monokai`, `nord`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`, `solarized-light`, `tokyo-night` and `tokyo-night-day`. Every theme passes WCAG contrast checks in the tests. A project can set its own theme over yours.

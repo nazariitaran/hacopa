@@ -40,4 +40,6 @@ Tags come and go with tickets: there is no list of tags to manage beyond renamin
 
 A ticket carries a plain list of comments, where people and agents talk; see [comments](../comments/). Every change to a ticket's fields gives it a new etag, which lets an agent update it without overwriting a change it has not seen; see [working with agents](../../agents/working-with-agents/).
 
+`hacopa ticket export 12` writes a ticket as standard markdown, with its metadata, description and comments; `--output` writes it to a file.
+
 ![A ticket's detail with a description, dependencies and comments](../../../../../assets/readme/ticket.png)
