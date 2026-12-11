@@ -18,6 +18,7 @@ import { setProjectSetting } from "../../src/service/settings.ts";
 import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
+import { BASELINE_VERSION } from "../../src/store/sqlite/migrations.ts";
 import { lookUpProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
 import type { AppStore } from "../../src/tui/state/app-state.ts";
 import { freshHome, workFolder } from "../workspace.ts";
@@ -111,9 +112,9 @@ describe("the app state at start-up", () => {
     });
   });
 
-  test("an older database shows the error's message", async () => {
+  test("a database below the baseline shows the error's message", async () => {
     const { cwd, env, log, path } = await place();
-    stampDatabase(path, SCHEMA_VERSION - 1);
+    stampDatabase(path, BASELINE_VERSION - 1);
     const app = await opened({ cwd, env }, log);
     expect(app.getState().project).toBeNull();
     expect(app.getState().notice).toContain("recreate the project");

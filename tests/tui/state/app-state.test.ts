@@ -11,6 +11,7 @@ import { listStatuses } from "../../../src/service/statuses.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
 import { listUserSettings } from "../../../src/service/user-settings.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
+import { BASELINE_VERSION } from "../../../src/store/sqlite/migrations.ts";
 import {
   createAppStore,
   NO_PROJECT_NOTICE,
@@ -311,10 +312,10 @@ describe("loading another project", () => {
   });
 });
 
-describe("an older database", () => {
+describe("a database stamped below the baseline", () => {
   test("turns the state read-only with the error's own message", async () => {
     const { app, fixture } = await loadedApp();
-    stampDatabase(fixture.databasePath, SCHEMA_VERSION - 1);
+    stampDatabase(fixture.databasePath, BASELINE_VERSION - 1);
     await app.actions.refresh();
     expect(app.getState().readOnly).toBe(true);
     expect(app.getState().notice).toContain("recreate the project");

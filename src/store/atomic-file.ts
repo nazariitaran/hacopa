@@ -5,12 +5,12 @@ import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } fro
  * Writes `<path>.<pid>.<random hex>.tmp` and renames it over `path`, so a reader sees the old file or
  * the new one, never part of one. A writer killed before the rename leaves its temporary file.
  */
-export function writeFileAtomically(path: string, text: string): void {
+export function writeFileAtomically(path: string, data: string | Uint8Array): void {
   const temp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
   try {
     const fd = openSync(temp, "wx");
     try {
-      writeFileSync(fd, text);
+      writeFileSync(fd, data);
       fsyncSync(fd);
     } finally {
       closeSync(fd);

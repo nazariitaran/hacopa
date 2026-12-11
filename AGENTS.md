@@ -124,8 +124,9 @@ before handing the work over.
 - Storage: every write goes through `writeTransaction` (`BEGIN IMMEDIATE`). A write that names a
   thing (a status, a move target) looks it up inside its own transaction. Names match with
   `sameName` and `foldName` from `src/core/names.ts`, never with SQLite's `NOCASE`. The schema keeps
-  structure only; value rules live in `src/core`. A change to `schema.sql` that reaches `main`
-  raises `SCHEMA_VERSION`; there are no migrations until go-live.
+  structure only; value rules live in `src/core`. A change to `schema.sql` comes with the step in
+  `MIGRATIONS` (`src/store/sqlite/migrations.ts`) that makes it to an existing database, which
+  raises `SCHEMA_VERSION`. A released step and a file in `tests/fixtures/databases/` never change.
 - A write that changes a ticket's fields gives it a new etag, and an update checks the etag in the
   `UPDATE` itself. A reorder changes neither the etag nor `updated`.
 - CLI: a handler never writes to stdout or stderr; it returns `{ value, text? }` or throws a
@@ -152,7 +153,7 @@ Read the file before you change the area. Its sections refer to each other by na
 | Area | File |
 | --- | --- |
 | CLI commands, flags, output, project lookup, the logger, the startup budget | `docs/cli.md` |
-| Database, ids, etags, rank, tags, dependencies, the registry, the data folder | `docs/storage.md` |
+| Database, schema version and migrations, ids, etags, rank, tags, dependencies, the registry, the data folder | `docs/storage.md` |
 | User and project settings, themes, icons | `docs/settings-and-themes.md` |
 | What OpenTUI 0.9.9 does and how hacopa runs it | `docs/opentui.md`, `docs/opentui-notes.md` |
 | TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page, the Docs page, the Inbox, the Milestones page, the reader | `docs/tui.md` |

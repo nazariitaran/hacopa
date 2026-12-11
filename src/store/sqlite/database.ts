@@ -1,11 +1,14 @@
 import { Database } from "bun:sqlite";
 import { HacopaError } from "../../core/errors.ts";
 import { DEFAULT_STATUSES } from "../../core/status.ts";
+import { writeFileAtomically } from "../atomic-file.ts";
+import { migrationCopyPath } from "../paths.ts";
 import type { ProjectRecord } from "../store.ts";
+import { BASELINE_VERSION, latestVersion, MIGRATIONS, type Migration } from "./migrations.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
-/** Raised by every change to `schema.sql`. */
-export const SCHEMA_VERSION = 11;
+/** The version this hacopa reads and writes: the baseline's, raised by each migration. */
+export const SCHEMA_VERSION = latestVersion(MIGRATIONS);
 
 const BUSY_TIMEOUT_MS = 5000;
 const OPEN_DEADLINE_MS = 10_000;
@@ -25,21 +28,91 @@ export function userVersion(db: Database): number {
   return row?.user_version ?? 0;
 }
 
-export function checkSchemaVersion(found: number): void {
-  if (found === SCHEMA_VERSION) return;
-  const versions = `the project database has schema version ${found} and this hacopa reads version ${SCHEMA_VERSION}`;
-  const message =
-    found > SCHEMA_VERSION
-      ? `${versions}; upgrade hacopa to open it`
-      : `${versions}; recreate the project to open it with this hacopa`;
-  throw new HacopaError("schema-version", message, { found, expected: SCHEMA_VERSION });
+/**
+ * Fails with `schema-version` unless `found` is `expected`. An older stamp met after the open, as
+ * from a copy put back, is updated by opening the database again.
+ */
+export function checkSchemaVersion(found: number, expected = SCHEMA_VERSION): void {
+  if (found === expected) return;
+  const versions = `the project database has schema version ${found} and this hacopa reads version ${expected}`;
+  let advice: string;
+  if (found > expected) advice = "upgrade hacopa to open it, or restart it if it was upgraded";
+  else if (found >= BASELINE_VERSION) advice = "restart hacopa to update it";
+  else advice = "recreate the project to open it with this hacopa";
+  throw new HacopaError("schema-version", `${versions}; ${advice}`, { found, expected });
 }
 
 /**
- * Opens the file and turns on WAL and foreign keys. The version is checked before anything is
- * written, so a refused database is left as it was.
+ * The database's bytes as one file. The header's format bytes change from WAL to the rollback
+ * journal, so the copy opens without a `-wal` file beside it, read-only too.
  */
-async function connect(path: string, create: boolean): Promise<Database> {
+function standaloneImage(db: Database): Uint8Array {
+  const image = db.serialize();
+  image[18] = 1;
+  image[19] = 1;
+  return image;
+}
+
+function canMigrate(found: number, target: number): boolean {
+  return found >= BASELINE_VERSION && found < target;
+}
+
+/**
+ * Brings an older database up to the last version of `migrations`, under the write lock and in one
+ * transaction: a copy of the file as it is, then each step and its version stamp. A failure rolls
+ * every step back and keeps the copy. When another process has migrated it first, nothing happens.
+ */
+export function migrateDatabase(
+  db: Database,
+  path: string,
+  migrations: readonly Migration[] = MIGRATIONS,
+  now: number = Date.now(),
+): void {
+  const target = latestVersion(migrations);
+  let found = 0;
+  let copy: string | undefined;
+  const foreignKeys = db.query<{ foreign_keys: number }, []>("PRAGMA foreign_keys").get();
+  // A step may rebuild a table, which needs foreign keys off; the check before the commit stands in.
+  db.run("PRAGMA foreign_keys = OFF");
+  try {
+    db.transaction(() => {
+      found = userVersion(db);
+      if (found === target) return;
+      if (!canMigrate(found, target)) checkSchemaVersion(found, target);
+      const copyPath = migrationCopyPath(path, found, now);
+      writeFileAtomically(copyPath, standaloneImage(db));
+      copy = copyPath;
+      for (const step of migrations) {
+        if (step.version <= found) continue;
+        step.migrate(db);
+        db.run(`PRAGMA user_version = ${step.version}`);
+      }
+      if (db.query("PRAGMA foreign_key_check").all().length > 0) {
+        throw new Error("a migration left a reference to a missing row");
+      }
+    }).immediate();
+  } catch (error) {
+    if (copy === undefined || error instanceof HacopaError) throw error;
+    throw new HacopaError(
+      "unexpected",
+      `the project database could not be updated from schema version ${found} to ${target}; it is unchanged, and ${copy} is a copy of it`,
+      { found, expected: target },
+    );
+  } finally {
+    if (foreignKeys?.foreign_keys === 1) db.run("PRAGMA foreign_keys = ON");
+  }
+}
+
+/**
+ * Opens the file, turns on WAL, migrates an older database and turns on foreign keys. The version
+ * is checked before anything is written, so a refused database is left as it was.
+ */
+async function connect(
+  path: string,
+  create: boolean,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<Database> {
+  const target = latestVersion(migrations);
   const deadline = Date.now() + OPEN_DEADLINE_MS;
   for (;;) {
     let db: Database | undefined;
@@ -47,7 +120,8 @@ async function connect(path: string, create: boolean): Promise<Database> {
       db = new Database(path, { create, readwrite: true, strict: true });
       db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
       const found = userVersion(db);
-      if (!(create && found === 0)) checkSchemaVersion(found);
+      const older = canMigrate(found, target);
+      if (!(create && found === 0) && !older) checkSchemaVersion(found, target);
       // Only a file with no page written yet takes it, and the switch to WAL writes the first page.
       if (create) db.run("PRAGMA auto_vacuum = INCREMENTAL");
       // Several processes switching a brand-new file to WAL at once get SQLITE_BUSY, and the busy
@@ -56,6 +130,7 @@ async function connect(path: string, create: boolean): Promise<Database> {
       if (mode?.journal_mode !== "wal") {
         throw new HacopaError("unexpected", "the project database could not switch to WAL mode");
       }
+      if (older) migrateDatabase(db, path, migrations);
       db.run("PRAGMA foreign_keys = ON");
       return db;
     } catch (error) {
@@ -118,9 +193,12 @@ export const SETTING = {
   hideDoneAfterDays: "hide-done-after-days",
 } as const;
 
-/** Opens an existing project database. */
-export function openDatabaseFile(path: string): Promise<Database> {
-  return connect(path, false);
+/** Opens an existing project database, migrating it when it is older. */
+export function openDatabaseFile(
+  path: string,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<Database> {
+  return connect(path, false, migrations);
 }
 
 /**

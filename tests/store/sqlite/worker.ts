@@ -2,6 +2,8 @@
 // the test can start every process's work at the same moment.
 //
 //   create                       for each id read from stdin: create that project, reply "ok"
+//   migrate                      for each database path read from stdin: open it with one test
+//                                migration that adds the column ticket.estimate, reply "ok"
 //   write <path> <name> <count>  after "go": insert <count> tickets, one write each, reply "ok"
 //   read <path>                  after "go": read in a loop until "stop", reply "ok <reads>"
 //   rename <path> <from> <to> <ms>
@@ -71,6 +73,7 @@ import {
 } from "../../../src/service/tickets.ts";
 import { dataFolder } from "../../../src/store/paths.ts";
 import { openDatabaseFile, writeTransaction } from "../../../src/store/sqlite/database.ts";
+import { BASELINE_VERSION } from "../../../src/store/sqlite/migrations.ts";
 import {
   createProjectDatabase,
   openProjectDatabase,
@@ -413,9 +416,28 @@ async function deleteDoomed(id: string, args: readonly number[]): Promise<void> 
   reply(`ok ${deleted}`);
 }
 
+async function migrate(): Promise<void> {
+  const steps = [
+    {
+      version: BASELINE_VERSION + 1,
+      migrate: (db: Database) => db.run("ALTER TABLE ticket ADD COLUMN estimate INTEGER"),
+    },
+  ];
+  for (let path = await nextLine(); path !== undefined; path = await nextLine()) {
+    if (path === "") continue;
+    try {
+      (await openDatabaseFile(path, steps)).close();
+      reply("ok");
+    } catch (error) {
+      reply(describe(error));
+    }
+  }
+}
+
 const [role, path = "", ...args] = process.argv.slice(2);
 try {
   if (role === "create") await create();
+  else if (role === "migrate") await migrate();
   else if (role === "create-tickets") {
     await createTickets(path, args[0] ?? "", Number(args[1] ?? 0));
   } else if (role === "list-tickets") await listInLoop(path);

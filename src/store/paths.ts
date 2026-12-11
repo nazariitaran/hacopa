@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { HacopaError } from "../core/errors.ts";
 import { isProjectId } from "../core/ids.ts";
 
@@ -51,4 +51,10 @@ export function projectFolder(id: string, env: Env = process.env): string {
 
 export function projectDatabasePath(id: string, env: Env = process.env): string {
   return inside(projectFolder(id, env), "project.db");
+}
+
+/** The copy a migration makes of the database, next to it, named by its version and the time. */
+export function migrationCopyPath(databasePath: string, version: number, time: number): string {
+  const stamp = new Date(time).toISOString().replaceAll(":", "-");
+  return join(dirname(databasePath), `project-v${version}-${stamp}.db`);
 }

@@ -1,8 +1,10 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
+import { BASELINE_VERSION } from "../../../src/store/sqlite/migrations.ts";
 import {
   createProjectDatabase,
   openProjectDatabase,
@@ -110,6 +112,30 @@ describe("several processes at once", () => {
       expect(schemaOf(projectDatabasePath(id))).toEqual(expected);
     }
     expect(await Promise.all(creators.map((creator) => creator.exited()))).toEqual(
+      Array(PROCESSES).fill(0),
+    );
+  }, 60_000);
+
+  test(`${PROCESSES} processes open the same older database: one migrates it and makes one copy, for 20 rounds`, async () => {
+    const base = process.env.HACOPA_HOME;
+    if (base === undefined) throw new Error("tests/preload.ts sets HACOPA_HOME");
+    const openers = Array.from({ length: PROCESSES }, () => start(["migrate"]));
+    for (let round = 0; round < 20; round++) {
+      const folder = mkdtempSync(join(base, "migrate-"));
+      const path = join(folder, "project.db");
+      copyFileSync(join(import.meta.dir, "../../fixtures/databases/project-v1.db"), path);
+      for (const opener of openers) opener.send(path);
+      const replies = await Promise.all(openers.map((opener) => opener.receive()));
+      expect({ round, replies }).toEqual({ round, replies: Array(PROCESSES).fill("ok") });
+      const db = new Database(path, { readonly: true });
+      const version = db.query("PRAGMA user_version").get();
+      const columns = db.query<{ name: string }, []>("PRAGMA table_info(ticket)").all();
+      db.close();
+      expect(version).toEqual({ user_version: BASELINE_VERSION + 1 });
+      expect(columns.filter((column) => column.name === "estimate")).toHaveLength(1);
+      expect(readdirSync(folder).filter((name) => name.startsWith("project-v"))).toHaveLength(1);
+    }
+    expect(await Promise.all(openers.map((opener) => opener.exited()))).toEqual(
       Array(PROCESSES).fill(0),
     );
   }, 60_000);

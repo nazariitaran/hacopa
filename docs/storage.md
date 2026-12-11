@@ -226,11 +226,28 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 ## Schema version
 
 - The version stamp is `PRAGMA user_version`, and the code's copy is `SCHEMA_VERSION` in
-  `src/store/sqlite/database.ts`. Every change to `schema.sql` that reaches `main` raises it. Until
-  go-live there are no migrations: a database with another version is refused with
-  `schema-version`, and its data is recreated.
-- hacopa tracks its own build in the project `hacopa`. To recreate it after a schema change: `dump`
-  with the old build, move `~/.hacopa` aside, `load` with the new build, run
-  `hacopa init --link hacopa` in the repository and copy `settings.json` back.
+  `src/store/sqlite/database.ts`: `BASELINE_VERSION`, the first release's schema, raised by each
+  step of `MIGRATIONS` in `src/store/sqlite/migrations.ts`. `schema.sql` is the current schema,
+  which a new database gets whole.
+- A change to `schema.sql` adds the step that makes the same change to an existing database, one
+  version up, in the same commit. Released databases reach every user's machine through upgrades, so
+  a step is never edited once released; a mistake is fixed by another step.
+- `tests/fixtures/databases/` holds a database from every released version, made by that release
+  with rows in every table, and `RELEASED` in `tests/store/sqlite/migrations.test.ts` lists them. The
+  test opens each and compares the result with a fresh database's columns, keys, indexes and
+  triggers, so a change to `schema.sql` without its step fails. A release that raises the version
+  adds its file and row; a file there never changes.
+- Opening an older database migrates it under the write lock, in one transaction: a copy of the
+  file first, next to it (`project-v<version>-<time>.db`, rollback-journal mode, so it opens alone),
+  then each later step with foreign keys off and the stamp after each, then `foreign_key_check`.
+  A failure rolls every step back, keeps the copy and fails with `unexpected`, naming the copy. The
+  copy is kept after a success too. Processes that open the database at once migrate it once: each
+  reads the stamp again under the lock.
+- A step runs inside that transaction, so it cannot change `foreign_keys` or `journal_mode` or run
+  `VACUUM`. A table rebuild creates the new table, copies the rows, drops the old one and renames
+  the new one.
+- A database newer than `SCHEMA_VERSION` is refused with `schema-version` and a message to upgrade
+  hacopa; one stamped below the baseline (0 is a file whose creation has not committed) with a
+  message to recreate the project.
 - `checkProjectSchema()` in `src/service/schema.ts` reads the open connection's stamp and fails with
   `schema-version` when another hacopa has changed it. It reads nothing else.

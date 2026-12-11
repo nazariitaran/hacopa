@@ -10,6 +10,7 @@ import {
   SCHEMA_VERSION,
   writeTransaction,
 } from "../../../src/store/sqlite/database.ts";
+import { BASELINE_VERSION } from "../../../src/store/sqlite/migrations.ts";
 import {
   createProjectDatabase,
   openProjectDatabase,
@@ -171,9 +172,9 @@ describe("opening a project database", () => {
     expect(hashOf(path)).toBe(hash);
   });
 
-  test("an older database is refused with a message to recreate it, and left unchanged", async () => {
+  test("a database below the baseline is refused with a message to recreate it, and left unchanged", async () => {
     const { id, path } = await createdDatabase();
-    const older = SCHEMA_VERSION - 1;
+    const older = BASELINE_VERSION - 1;
     stamp(path, older);
     const hash = hashOf(path);
 
@@ -200,7 +201,7 @@ describe("opening a project database", () => {
     const path = projectDatabasePath(project.id);
     try {
       await store.checkSchemaVersion();
-      for (const found of [SCHEMA_VERSION + 1, SCHEMA_VERSION - 1]) {
+      for (const found of [SCHEMA_VERSION + 1, BASELINE_VERSION - 1]) {
         const other = new Database(path);
         other.run(`PRAGMA user_version = ${found}`);
         other.close();
