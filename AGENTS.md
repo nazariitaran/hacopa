@@ -30,6 +30,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun run test` | `bun test` over `tests/` on 6 workers |
 | `bun run bench` | `scripts/bench.ts [part of a path]`: the speed budgets in `bench/`, each file alone in its own `bun test`, one after another; a file that fails runs once more and fails only if it fails again |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds]`: the CLI startup budget, in `docs/cli.md` |
+| `bun scripts/build-release.ts <out-folder>` | builds the macOS release files into an empty folder: the arm64 and x64 binaries, signed ad hoc, each packed with the LICENSE as `hacopa-darwin-<arch>.tar.gz`, and `SHA256SUMS` for the archives; installs both targets' OpenTUI packages into `node_modules` first; fails unless a binary bundles React's production build and, on its own architecture, prints the `package.json` version; macOS only; outside `bun run check` |
 | `cd site && bun install --frozen-lockfile && bun --bun run build` | builds the docs site into `site/dist`: generates its colours and the CLI reference from this checkout, runs Astro, then fails on a link to a page, file or anchor the site lacks; `bun --bun run dev` serves it with reload; outside `bun run check` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
