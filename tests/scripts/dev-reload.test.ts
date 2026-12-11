@@ -456,6 +456,20 @@ describe("dev-reload", () => {
     expect(refused.stderr).toStartWith("dev-reload: the dump file is not valid: its version is 0");
   });
 
+  test.each([
+    ["points at no comment", { pageCommentId: null, ticketCommentId: null }, "inbox item 1"],
+    ["points at two comments", { pageCommentId: 2, ticketCommentId: 3 }, "inbox item 1"],
+    ["points at a missing comment", { pageCommentId: 99 }, "page comment 99, which the dump lacks"],
+  ])("load refuses an inbox item that %s", async (_, change, message) => {
+    const dump = await Bun.file(builtDump).json();
+    Object.assign(dump.inboxItems[0], change);
+    const file = join(workFolder(), "inbox-bad.json");
+    await Bun.write(file, JSON.stringify(dump));
+    const refused = reload(["load", file], freshHome(), workFolder());
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain(message);
+  });
+
   test("load refuses two inbox items on one comment", async () => {
     const dump = await Bun.file(builtDump).json();
     dump.inboxItems.push({ ...dump.inboxItems[0], id: 4 });
