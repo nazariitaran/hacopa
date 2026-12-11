@@ -1,13 +1,7 @@
-// Recreates a project's data across a schema change: `dump` runs with the build that made the
-// database, `load` with the new one. Both read and write the rows with SQL, keeping every id, rank,
-// etag and time, so the new database lists the same tickets, statuses, milestones, plans, folders,
-// pages and comments byte for byte. `load` also takes format 1 (before folders and pages), format 2
-// (before comments), format 3 (before milestones), format 4 (before milestone etags), format 5
-// (before plans), format 6 (before milestone and plan descriptions), format 7 (before closed
-// folders), format 8 (before archiving), format 9 (before plan filters) and format 10 (before the
-// Inbox) dumps, filling the absent tables as empty, the absent descriptions as null, every folder as
-// open, every folder and page as live, giving each milestone of a format 4 dump a new etag, and
-// turning each plan's include and exclude lists into the filter that holds the same tickets.
+// Copies a project's data to a JSON file and back: `dump` writes every row of a project with SQL,
+// keeping every id, rank, etag and time, and `load` creates a project from such a file, so the new
+// database lists the same tickets, statuses, milestones, plans, folders, pages and comments byte for
+// byte. A dump holds the schema of the build that wrote it, and `load` takes only that format.
 //
 // Usage:
 //   bun scripts/dev-reload.ts dump <file> [--project <name>]
@@ -44,14 +38,14 @@ import { checkInboxTarget } from "../src/core/inbox.ts";
 import { checkMilestoneName, isMilestoneDate } from "../src/core/milestone.ts";
 import { sameName } from "../src/core/names.ts";
 import { checkPageName } from "../src/core/page.ts";
-import { parseFilter, quoteFilterText, storedFilter } from "../src/core/plan/filter.ts";
+import { parseFilter, storedFilter } from "../src/core/plan/filter.ts";
 import { isLaneChoice } from "../src/core/plan/lanes.ts";
 import { checkPlanName } from "../src/core/plan/record.ts";
 import { checkProjectName } from "../src/core/project.ts";
 import { rankParts } from "../src/core/rank.ts";
 import { sanitize } from "../src/core/sanitize.ts";
 import { isStatusCategory } from "../src/core/status.ts";
-import { isEtag, newEtag } from "../src/core/ticket.ts";
+import { isEtag } from "../src/core/ticket.ts";
 import { resolveProject } from "../src/service/projects.ts";
 import { projectDatabasePath, projectFolder } from "../src/store/paths.ts";
 import { lockRegistry, projectById, projectByName, withProject } from "../src/store/registry.ts";
@@ -61,62 +55,20 @@ import { readStatuses } from "../src/store/sqlite/status-rows.ts";
 
 export const DUMP_VERSION = 11;
 
-/**
- * Format 1 has no folders, pages, comments, milestones or plans, format 2 no comments, milestones
- * or plans, format 3 no milestones or plans, format 4 no milestone etags or plans, format 5 no
- * plans, format 6 no milestone or plan descriptions, format 7 no closed folders, format 8 no
- * archived folders or pages, format 9 keeps a plan's tickets in include and exclude lists, and
- * format 10 has no inbox items.
- */
-const FIRST_VERSION = 1;
-const SECOND_VERSION = 2;
-const THIRD_VERSION = 3;
-const FOURTH_VERSION = 4;
-const FIFTH_VERSION = 5;
-const SIXTH_VERSION = 6;
-const SEVENTH_VERSION = 7;
-const EIGHTH_VERSION = 8;
-const NINTH_VERSION = 9;
-const TENTH_VERSION = 10;
-const VERSIONS = [
-  FIRST_VERSION,
-  SECOND_VERSION,
-  THIRD_VERSION,
-  FOURTH_VERSION,
-  FIFTH_VERSION,
-  SIXTH_VERSION,
-  SEVENTH_VERSION,
-  EIGHTH_VERSION,
-  NINTH_VERSION,
-  TENTH_VERSION,
-  DUMP_VERSION,
-];
-const FIRST_SEQUENCES = ["status", "ticket", "tag"] as const;
-const SECOND_SEQUENCES = [...FIRST_SEQUENCES, "folder", "page"] as const;
-const THIRD_SEQUENCES = [
-  ...SECOND_SEQUENCES,
+const SEQUENCES = [
+  "status",
+  "ticket",
+  "tag",
+  "folder",
+  "page",
   "page_thread",
   "page_comment",
   "ticket_comment",
+  "milestone",
+  "plan",
+  "inbox_item",
 ] as const;
-const FOURTH_SEQUENCES = [...THIRD_SEQUENCES, "milestone"] as const;
-const FIFTH_SEQUENCES = [...FOURTH_SEQUENCES, "plan"] as const;
-const SEQUENCES = [...FIFTH_SEQUENCES, "inbox_item"] as const;
 type Sequence = (typeof SEQUENCES)[number];
-
-const SEQUENCES_OF: Readonly<Record<number, readonly Sequence[]>> = {
-  [FIRST_VERSION]: FIRST_SEQUENCES,
-  [SECOND_VERSION]: SECOND_SEQUENCES,
-  [THIRD_VERSION]: THIRD_SEQUENCES,
-  [FOURTH_VERSION]: FOURTH_SEQUENCES,
-  [FIFTH_VERSION]: FOURTH_SEQUENCES,
-  [SIXTH_VERSION]: FIFTH_SEQUENCES,
-  [SEVENTH_VERSION]: FIFTH_SEQUENCES,
-  [EIGHTH_VERSION]: FIFTH_SEQUENCES,
-  [NINTH_VERSION]: FIFTH_SEQUENCES,
-  [TENTH_VERSION]: FIFTH_SEQUENCES,
-  [DUMP_VERSION]: SEQUENCES,
-};
 
 export interface DumpStatus {
   readonly id: number;
@@ -145,12 +97,6 @@ export interface DumpPlan {
   /** The filter's text, or null for none. */
   readonly filter: string | null;
   readonly etag: string;
-}
-
-/** One side of a format 9 plan's lists: ticket ids and milestone ids, each in id order. */
-interface ListSide {
-  readonly tickets: readonly number[];
-  readonly milestones: readonly number[];
 }
 
 export interface DumpTicket {
@@ -609,7 +555,6 @@ const isFlag = (v: unknown) => typeof v === "boolean";
 const isIds = (v: unknown) => Array.isArray(v) && v.every(isId);
 const isIdOrNull = (v: unknown) => v === null || isId(v);
 const isIntOrNull = (v: unknown) => v === null || isInt(v);
-const isPlanSide = (v: unknown) => isObject(v) && isIds(v.tickets) && isIds(v.milestones);
 
 function checkList(value: unknown, what: string, fields: Record<string, (v: unknown) => boolean>) {
   if (!Array.isArray(value)) throw invalid(`${what} is not a list`);
@@ -625,13 +570,9 @@ function checkList(value: unknown, what: string, fields: Record<string, (v: unkn
 export function parseDump(value: unknown): Dump {
   if (!isObject(value)) throw invalid("it is not an object");
   const version = value.version;
-  if (typeof version !== "number" || !VERSIONS.includes(version)) {
-    throw invalid(
-      `its version is ${JSON.stringify(version)}; this script reads ` +
-        `${VERSIONS.slice(0, -1).join(", ")} and ${DUMP_VERSION}`,
-    );
+  if (version !== DUMP_VERSION) {
+    throw invalid(`its version is ${JSON.stringify(version)}; this script reads ${DUMP_VERSION}`);
   }
-  const sequenceNames = SEQUENCES_OF[version] ?? SEQUENCES;
   const project = value.project;
   if (!isObject(project) || !isText(project.id) || !isText(project.name)) {
     throw invalid("project is not an object with an id and a name");
@@ -643,9 +584,9 @@ export function parseDump(value: unknown): Dump {
   }
   if (
     !isObject(sequences) ||
-    !sequenceNames.every((name) => isInt(sequences[name]) && (sequences[name] as number) >= 0)
+    !SEQUENCES.every((name) => isInt(sequences[name]) && (sequences[name] as number) >= 0)
   ) {
-    throw invalid(`sequences does not hold a number for each of ${sequenceNames.join(", ")}`);
+    throw invalid(`sequences does not hold a number for each of ${SEQUENCES.join(", ")}`);
   }
   checkList(value.statuses, "statuses", {
     id: isId,
@@ -668,95 +609,83 @@ export function parseDump(value: unknown): Dump {
     etag: isText,
     tagIds: isIds,
     dependsOn: isIds,
-    ...(version >= FOURTH_VERSION ? { milestoneId: isIdOrNull } : {}),
+    milestoneId: isIdOrNull,
   });
-  if (version >= SECOND_VERSION) {
-    checkList(value.folders, "folders", {
-      id: isId,
-      parentId: isIdOrNull,
-      name: isText,
-      ...(version >= EIGHTH_VERSION ? { collapsed: isBool } : {}),
-      ...(version >= NINTH_VERSION ? { archived: isBool } : {}),
+  checkList(value.folders, "folders", {
+    id: isId,
+    parentId: isIdOrNull,
+    name: isText,
+    collapsed: isBool,
+    archived: isBool,
+  });
+  checkList(value.pages, "pages", {
+    id: isId,
+    folderId: isIdOrNull,
+    name: isText,
+    body: isTextOrNull,
+    created: isInt,
+    updated: isInt,
+    etag: isText,
+    archived: isBool,
+  });
+  checkList(value.pageThreads, "pageThreads", {
+    id: isId,
+    pageId: isId,
+    resolved: isFlag,
+    created: isInt,
+    updated: isInt,
+    anchors: Array.isArray,
+    comments: Array.isArray,
+  });
+  const threads = value.pageThreads as Record<string, unknown>[];
+  threads.forEach((thread, n) => {
+    checkList(thread.anchors, `pageThreads[${n}].anchors`, {
+      segmentKey: isText,
+      start: isInt,
+      end: isInt,
+      quote: isText,
+      prefix: isText,
+      suffix: isText,
+      detached: isFlag,
     });
-    checkList(value.pages, "pages", {
+    checkList(thread.comments, `pageThreads[${n}].comments`, {
       id: isId,
-      folderId: isIdOrNull,
-      name: isText,
-      body: isTextOrNull,
-      created: isInt,
-      updated: isInt,
-      etag: isText,
-      ...(version >= NINTH_VERSION ? { archived: isBool } : {}),
-    });
-  }
-  if (version >= THIRD_VERSION) {
-    checkList(value.pageThreads, "pageThreads", {
-      id: isId,
-      pageId: isId,
-      resolved: isFlag,
-      created: isInt,
-      updated: isInt,
-      anchors: Array.isArray,
-      comments: Array.isArray,
-    });
-    const threads = value.pageThreads as Record<string, unknown>[];
-    threads.forEach((thread, n) => {
-      checkList(thread.anchors, `pageThreads[${n}].anchors`, {
-        segmentKey: isText,
-        start: isInt,
-        end: isInt,
-        quote: isText,
-        prefix: isText,
-        suffix: isText,
-        detached: isFlag,
-      });
-      checkList(thread.comments, `pageThreads[${n}].comments`, {
-        id: isId,
-        author: isTextOrNull,
-        body: isText,
-        created: isInt,
-      });
-    });
-    checkList(value.ticketComments, "ticketComments", {
-      id: isId,
-      ticketId: isId,
       author: isTextOrNull,
       body: isText,
       created: isInt,
     });
-  }
-  if (version >= FOURTH_VERSION) {
-    checkList(value.milestones, "milestones", {
-      id: isId,
-      name: isText,
-      position: isInt,
-      date: isTextOrNull,
-      ...(version >= FIFTH_VERSION ? { etag: isText } : {}),
-      ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
-    });
-  }
-  if (version >= SIXTH_VERSION) {
-    checkList(value.plans, "plans", {
-      id: isId,
-      name: isText,
-      ...(version >= SEVENTH_VERSION ? { description: isTextOrNull } : {}),
-      lanes: isText,
-      etag: isText,
-      ...(version >= TENTH_VERSION
-        ? { filter: isTextOrNull }
-        : { include: isPlanSide, exclude: isPlanSide }),
-    });
-  }
-  if (version >= DUMP_VERSION) {
-    checkList(value.inboxItems, "inboxItems", {
-      id: isId,
-      pageCommentId: isIdOrNull,
-      ticketCommentId: isIdOrNull,
-      read: isIntOrNull,
-      created: isInt,
-    });
-  }
-  const data = upgraded(value, version) as unknown as Dump;
+  });
+  checkList(value.ticketComments, "ticketComments", {
+    id: isId,
+    ticketId: isId,
+    author: isTextOrNull,
+    body: isText,
+    created: isInt,
+  });
+  checkList(value.milestones, "milestones", {
+    id: isId,
+    name: isText,
+    position: isInt,
+    date: isTextOrNull,
+    etag: isText,
+    description: isTextOrNull,
+  });
+  checkList(value.plans, "plans", {
+    id: isId,
+    name: isText,
+    description: isTextOrNull,
+    lanes: isText,
+    etag: isText,
+    filter: isTextOrNull,
+  });
+  checkList(value.inboxItems, "inboxItems", {
+    id: isId,
+    pageCommentId: isIdOrNull,
+    ticketCommentId: isIdOrNull,
+    read: isIntOrNull,
+    created: isInt,
+  });
+  const data = value as unknown as Dump;
   checkMilestones(data);
   checkPlans(data);
   checkRows(data);
@@ -765,129 +694,6 @@ export function parseDump(value: unknown): Dump {
   checkComments(data);
   checkInboxItems(data);
   return data;
-}
-
-/** A dump of an earlier format as the current one, with the tables it lacks empty. */
-function upgraded(value: Record<string, unknown>, version: number): Record<string, unknown> {
-  let data = value;
-  const sequences = () => data.sequences as Record<string, number>;
-  if (version < SECOND_VERSION) {
-    data = { ...data, sequences: { ...sequences(), folder: 0, page: 0 }, folders: [], pages: [] };
-  }
-  if (version < THIRD_VERSION) {
-    data = {
-      ...data,
-      sequences: { ...sequences(), page_thread: 0, page_comment: 0, ticket_comment: 0 },
-      pageThreads: [],
-      ticketComments: [],
-    };
-  }
-  if (version < FOURTH_VERSION) {
-    data = {
-      ...data,
-      sequences: { ...sequences(), milestone: 0 },
-      milestones: [],
-      tickets: (data.tickets as Record<string, unknown>[]).map((t) => ({
-        ...t,
-        milestoneId: null,
-      })),
-    };
-  }
-  if (version < FIFTH_VERSION) {
-    data = {
-      ...data,
-      milestones: (data.milestones as Record<string, unknown>[]).map((m) => ({
-        ...m,
-        etag: newEtag(),
-      })),
-    };
-  }
-  if (version < SIXTH_VERSION) {
-    data = { ...data, sequences: { ...sequences(), plan: 0 }, plans: [] };
-  }
-  if (version < SEVENTH_VERSION) {
-    const described = (rows: unknown) =>
-      (rows as Record<string, unknown>[]).map((row) => ({ ...row, description: null }));
-    data = { ...data, milestones: described(data.milestones), plans: described(data.plans) };
-  }
-  if (version < EIGHTH_VERSION) {
-    data = {
-      ...data,
-      folders: (data.folders as Record<string, unknown>[]).map((f) => ({ ...f, collapsed: false })),
-    };
-  }
-  if (version < NINTH_VERSION) {
-    const live = (rows: unknown) =>
-      (rows as Record<string, unknown>[]).map((row) => ({ ...row, archived: false }));
-    data = { ...data, folders: live(data.folders), pages: live(data.pages) };
-  }
-  if (version < TENTH_VERSION) {
-    const names = new Map(
-      (data.milestones as { id: number; name: string }[]).map((m) => [m.id, m.name]),
-    );
-    data = {
-      ...data,
-      plans: (data.plans as Record<string, unknown>[]).map(({ include, exclude, ...plan }) => ({
-        ...plan,
-        filter: listsFilter(plan.id as number, include as ListSide, exclude as ListSide, names),
-      })),
-    };
-  }
-  if (version < DUMP_VERSION) {
-    data = { ...data, sequences: { ...sequences(), inbox_item: 0 }, inboxItems: [] };
-  }
-  return { ...data, version: DUMP_VERSION };
-}
-
-/**
- * The filter that holds what a format 9 plan's lists held: a ticket whose id is excluded is out, one
- * whose id is included in; else one whose milestone is excluded is out, one whose milestone is
- * included in, and any other in only when the plan includes nothing.
- */
-export function listsFilter(
-  plan: number,
-  include: ListSide,
-  exclude: ListSide,
-  milestoneNames: ReadonlyMap<number, string>,
-): string | null {
-  // The store kept each ticket and milestone in one list at most, which the rule below relies on.
-  for (const [what, listed] of [
-    ["ticket", [...include.tickets, ...exclude.tickets]],
-    ["milestone", [...include.milestones, ...exclude.milestones]],
-  ] as const) {
-    const seen = new Set<number>();
-    for (const id of listed) {
-      if (seen.has(id)) throw invalid(`plan ${plan} lists ${what} ${id} twice`);
-      seen.add(id);
-    }
-  }
-  const named = (ids: readonly number[]) =>
-    ids.map((id) => {
-      const name = milestoneNames.get(id);
-      if (name === undefined)
-        throw invalid(`plan ${plan} lists milestone ${id}, which the dump lacks`);
-      return quoteFilterText(name);
-    });
-  const compare = (field: string, values: readonly string[], negated: boolean) =>
-    values.length === 1
-      ? `${field} ${negated ? "!=" : "="} ${values[0]}`
-      : `${field} ${negated ? "not in" : "in"} (${values.join(", ")})`;
-  const ids = (list: readonly number[]) => list.map(String);
-  named(exclude.milestones);
-  const parts: string[] = [];
-  if (include.tickets.length > 0) parts.push(compare("id", ids(include.tickets), false));
-  if (include.milestones.length > 0) {
-    parts.push(compare("milestone", named(include.milestones), false));
-  }
-  let held: string | null;
-  if (parts.length > 0) held = parts.join(" or ");
-  else if (exclude.milestones.length > 0) {
-    held = compare("milestone", named(exclude.milestones), true);
-  } else held = null;
-  if (exclude.tickets.length === 0) return held;
-  const out = compare("id", ids(exclude.tickets), true);
-  if (held === null) return out;
-  return `${out} and ${parts.length > 1 ? `(${held})` : held}`;
 }
 
 /** Plan names are unique ignoring case beyond ASCII only in code, as are the lane and filter rules. */
