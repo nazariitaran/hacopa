@@ -19,7 +19,7 @@ import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { mountApp } from "../commands/harness.tsx";
-import { CURSOR, until } from "../frame.ts";
+import { until } from "../frame.ts";
 import { type Mounted, step } from "../render.ts";
 import { type LoadedApp, loadedApp } from "../state/helpers.ts";
 import { columnOf, focusedButton, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
@@ -241,23 +241,6 @@ export function parkedCell(
     }
   }
   return null;
-}
-
-/**
- * The row whose cursor mark stands right before `text`, from 0, or -1: for a frame where more than
- * one list draws a cursor, as a help box over a screen does.
- */
-export function markedRowOf(frame: string, text: string): number {
-  return lines(frame).findIndex((line) => {
-    const at = line.indexOf(CURSOR);
-    return (
-      at >= 0 &&
-      line
-        .slice(at + CURSOR.length)
-        .trimStart()
-        .startsWith(text)
-    );
-  });
 }
 
 /** Presses `tab` until the button labelled `label`, brackets included, has focus. */

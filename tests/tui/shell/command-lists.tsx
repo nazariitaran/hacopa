@@ -170,6 +170,49 @@ export function boxRows(frame: string, title: string): string[] {
   return rows.filter((row) => row !== "");
 }
 
+/**
+ * The help box's rows as `boxRows` gives them, in reading order: a row of sections after another,
+ * parted by a blank line, and in each one column after another. Columns are parted by three or more
+ * cells that every line leaves blank; a key and its title are parted by two.
+ */
+export function helpBoxRows(frame: string): string[] {
+  const all = lines(frame);
+  const top = all.findIndex((line) => line.includes("┌─Help"));
+  if (top < 0) return [];
+  const left = all[top]?.indexOf("┌─Help") ?? 0;
+  const right = all[top]?.indexOf("┐", left) ?? 0;
+  const inside: string[] = [];
+  for (const line of all.slice(top + 1)) {
+    if (line[left] === "└") break;
+    // The last cell before the border is the scrollbar's.
+    inside.push(line.slice(left + 1, right - 1));
+  }
+  const columns: [number, number][] = [];
+  for (let x = 0; x < right - left - 2; x++) {
+    if (inside.every((line) => (line[x] ?? " ") === " ")) continue;
+    const last = columns.at(-1);
+    if (last !== undefined && x - last[1] <= 2) last[1] = x + 1;
+    else columns.push([x, x + 1]);
+  }
+  const blocks: string[][] = [[]];
+  for (const line of inside) {
+    if (line.trim() === "") blocks.push([]);
+    else blocks.at(-1)?.push(line);
+  }
+  return blocks.flatMap((block) =>
+    columns.flatMap(([from, to]) =>
+      block
+        .map((line) =>
+          line
+            .slice(from, to)
+            .trim()
+            .replace(/\s{2,}/g, "  "),
+        )
+        .filter((row) => row !== ""),
+    ),
+  );
+}
+
 /** The app's own screens with the settings over the Tickets page, focus on its sidebar. */
 async function mountSettings(mount: ReturnType<typeof mountPerTest>) {
   const clock = new ManualClock();

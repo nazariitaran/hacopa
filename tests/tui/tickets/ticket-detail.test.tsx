@@ -8,6 +8,7 @@ import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { createDocs, type DocsSpec, pageNamed } from "../docs/helpers.tsx";
 import { type Mounted, mountPerTest, step } from "../render.ts";
+import { helpBoxRows } from "../shell/command-lists.tsx";
 import {
   closeHandles,
   databaseHash,
@@ -24,7 +25,6 @@ import {
   strayColours,
 } from "../widgets/helpers.tsx";
 import {
-  markedRowOf,
   mountTickets,
   runElsewhere,
   selectedId,
@@ -504,8 +504,9 @@ describe("commands", () => {
     const { press, pressTab, pressEscape } = await openDetail(loaded, 3, 60);
     let help = await press("?");
     // The focused description's row keys come first, under their own heading.
-    expect(markedRowOf(help, "Rows")).toBeGreaterThan(0);
-    expect(markedRowOf(help, "Rows")).toBeLessThan(rowOf(help, "  Ticket  "));
+    const rowsFirst = (frame: string) => helpBoxRows(frame)[0];
+    expect(rowsFirst(help)).toBe("Rows");
+    expect(helpBoxRows(help)).toContain("Ticket");
     expect(lineWith(help, "pgdn")).toContain("Page down");
     expect(help).toContain("Ticket");
     for (const title of ["Next part", "Edit", "Change status"]) expect(help).toContain(title);
@@ -516,8 +517,7 @@ describe("commands", () => {
     await pressTab();
     help = await press("?");
     expect(help).toContain("Open dependency");
-    expect(markedRowOf(help, "Rows")).toBeGreaterThan(0);
-    expect(markedRowOf(help, "Rows")).toBeLessThan(rowOf(help, "Open dependency"));
+    expect(rowsFirst(help)).toBe("Rows");
   });
 
   test("with no dependencies or blocked tickets, help leaves out the next part and opening a dependency", async () => {

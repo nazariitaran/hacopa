@@ -1,85 +1,75 @@
-import { useMemo, useState } from "react";
-import { type AvailableCommand, byLayer } from "../commands/available.ts";
-import { useColours } from "../theme.tsx";
-import { lineWidth } from "../widgets/cut.ts";
-import { List } from "../widgets/list.tsx";
-import type { RowKey } from "../widgets/rows.tsx";
-import { Line } from "../widgets/text.tsx";
+import { useMemo } from "react";
+import { type AvailableCommand, byLayer, layerTitle } from "../commands/available.ts";
+import type { LayerId } from "../commands/registry.ts";
+import { type GridSection, SectionGrid } from "../widgets/section-grid.tsx";
 import { useAppStore } from "./app-slot.tsx";
 import { commandListOf } from "./command-lists.ts";
 import { useScreen } from "./screen-place.tsx";
 
-export const HELP_WIDTH = 60;
-
-type HelpRow =
-  | { readonly key: string; readonly heading: string }
-  | { readonly key: string; readonly keys: string; readonly title: string };
+/**
+ * Layers shown under another's heading: a page's filter and table keys are the page's to its user,
+ * and Back is as general as Quit.
+ */
+const SHOWN_UNDER: Partial<Record<LayerId, LayerId>> = {
+  stack: "global",
+  "field:ticket-view": "page:tickets",
+  "field:ticket-table": "page:tickets",
+  "field:docs-tree": "page:docs",
+  "field:inbox-table": "page:inbox",
+  "field:milestones-table": "page:milestones",
+  "field:plans-table": "page:plans",
+  "field:settings-keys": "page:settings",
+};
 
 /**
- * A heading per layer, the top layer first, then its commands with every key that runs each. A
- * command whose every key a higher layer took is left out: no key runs it from here, and the palette
- * still lists it.
+ * A section per heading, the top layer first, then its commands with every key that runs each, and
+ * the general ones apart. A command with no key is left out, as is one whose every key a higher
+ * layer took; the palette still lists both.
  */
-export function helpRows(commands: readonly AvailableCommand[]): HelpRow[] {
-  return byLayer(commands.filter((command) => !command.keysTaken)).flatMap((group) => [
-    { key: `layer ${group.layer}`, heading: group.title },
-    ...group.commands.map(({ spec, keys }) => ({
-      key: spec.id,
-      // A command with no key runs from the palette.
-      keys: keys.length === 0 ? "palette" : keys.join(", "),
-      title: spec.title,
-    })),
-  ]);
+export function helpSections(commands: readonly AvailableCommand[]) {
+  const keyed = commands.filter((command) => !command.keysTaken && command.keys.length > 0);
+  const merged = new Map<LayerId, AvailableCommand[]>();
+  for (const group of byLayer(keyed)) {
+    const under = SHOWN_UNDER[group.layer] ?? group.layer;
+    const held = merged.get(under) ?? [];
+    // Deleted first, so a heading takes the place of the lowest layer under it.
+    merged.delete(under);
+    merged.set(under, [...held, ...group.commands]);
+  }
+  const sections = [...merged].map(
+    ([layer, list]): GridSection => ({
+      key: layer,
+      title: layerTitle(layer),
+      rows: list.map(({ spec, keys }) => ({
+        key: spec.id,
+        label: keys.join(", "),
+        text: spec.title,
+      })),
+    }),
+  );
+  return {
+    sections: sections.filter((section) => section.key !== "global"),
+    general: sections.find((section) => section.key === "global"),
+  };
 }
 
-/** The `help` screen: the keys that worked when it opened, grouped by layer. */
+/** The `help` screen: the keys that worked when it opened, under headings. */
 export function HelpScreen() {
   const app = useAppStore();
-  const colours = useColours();
   const { screen, isTop, active } = useScreen();
   const commands = app === undefined ? undefined : commandListOf(app, screen.id);
-  const rows = useMemo(() => helpRows(commands ?? []), [commands]);
-  const keyWidth = useMemo(
-    () => Math.max(0, ...rows.map((row) => ("keys" in row ? lineWidth(row.keys) : 0))),
-    [rows],
-  );
-  const [cursor, setCursor] = useState<RowKey | undefined>(undefined);
+  const { sections, general } = useMemo(() => helpSections(commands ?? []), [commands]);
   if (commands === undefined) return null;
   return (
     <box width="100%" height="100%" alignItems="center" justifyContent="center">
-      <box
-        width={HELP_WIDTH}
-        maxWidth="100%"
-        height={Math.max(1, rows.length) + 2}
-        maxHeight="100%"
-        backgroundColor={colours.surface}
-        flexDirection="column"
-      >
-        <List
-          title="Help"
-          empty="No keys"
-          items={rows}
-          itemKey={(row) => row.key}
-          cursor={cursor}
-          onCursorChange={setCursor}
-          focused={isTop}
-          active={active}
-          renderItem={(row) =>
-            "heading" in row ? (
-              <Line grow bold fg={colours.accent}>
-                {row.heading}
-              </Line>
-            ) : (
-              <>
-                <Line width={keyWidth + 2} fg={colours.mutedText}>
-                  {row.keys}
-                </Line>
-                <Line grow>{row.title}</Line>
-              </>
-            )
-          }
-        />
-      </box>
+      <SectionGrid
+        title="Help"
+        empty="No keys"
+        sections={sections}
+        wide={general}
+        focused={isTop}
+        active={active}
+      />
     </box>
   );
 }

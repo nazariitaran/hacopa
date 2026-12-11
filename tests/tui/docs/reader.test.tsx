@@ -3,7 +3,7 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
-import { boxRows } from "../shell/command-lists.tsx";
+import { helpBoxRows } from "../shell/command-lists.tsx";
 import { closeHandles, loadedApp, screenKinds } from "../state/helpers.ts";
 import { cliJson, idArg, runElsewhere } from "../tickets/helpers.tsx";
 import { cellColours, columnOf, lines, rowOf, thumbOf } from "../widgets/helpers.tsx";
@@ -201,9 +201,9 @@ describe("focus between the tree and the reader's stops", () => {
   test("help lists the switch with the key that does it from where it opened, or leaves it out", async () => {
     const loaded = await docsProject(PAGES);
     const { setup, tab, press, click } = await mountDocs(mount, loaded, { height: 50 });
-    const SWITCH = "Switch between the tree and the page";
+    const SWITCH = "Switch tree and page";
     const help = async () => {
-      const rows = boxRows(await press("?"), "Help");
+      const rows = helpBoxRows(await press("?"));
       await press("?");
       return rows.filter((row) => row.endsWith(SWITCH));
     };

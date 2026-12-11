@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { type RefObject, useLayoutEffect, useMemo, useRef } from "react";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
 import { ROWS_LAYER, type RowMove, type RowsControl, registerRows } from "./commands.ts";
@@ -26,6 +26,27 @@ function scroll(box: ScrollBoxRenderable, to: RowMove): boolean {
   return box.scrollTop !== was;
 }
 
+/** The row keys (`field:rows`) scroll `body` while `target` has focus. */
+export function useScrollKeys(
+  target: RefObject<KitBoxRenderable | null>,
+  body: RefObject<ScrollBoxRenderable | null>,
+  active: FocusProps["active"],
+): void {
+  const control = useMemo<RowsControl>(
+    () => ({
+      move: (to) => body.current !== null && scroll(body.current, to),
+      open: () => false,
+      close: () => false,
+    }),
+    [body],
+  );
+  useLayoutEffect(() => {
+    const box = target.current;
+    return box === null ? undefined : registerRows(box, control);
+  }, [target, control]);
+  useCommandLayer(ROWS_LAYER, { target, ...(active === undefined ? {} : { active }) });
+}
+
 /**
  * Wrapped text that scrolls: the row keys (`field:rows`) scroll it while it has focus, and the wheel
  * scrolls it under the pointer. OpenTUI's scrollbox holds the scroll position, so a covered screen
@@ -37,20 +58,7 @@ export function ScrollText(props: ScrollTextProps) {
   const target = useRef<KitBoxRenderable | null>(null);
   const body = useRef<ScrollBoxRenderable | null>(null);
   const latest = useLatest(props);
-
-  const control = useMemo<RowsControl>(
-    () => ({
-      move: (to) => body.current !== null && scroll(body.current, to),
-      open: () => false,
-      close: () => false,
-    }),
-    [],
-  );
-  useLayoutEffect(() => {
-    const box = target.current;
-    return box === null ? undefined : registerRows(box, control);
-  }, [control]);
-  useCommandLayer(ROWS_LAYER, { target, ...(active === undefined ? {} : { active }) });
+  useScrollKeys(target, body, active);
 
   const track = useMemo(
     () => ({

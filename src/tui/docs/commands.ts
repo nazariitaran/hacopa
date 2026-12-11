@@ -269,7 +269,7 @@ export const DOCS_COMMANDS: readonly CommandSpec[] = [
   },
   {
     id: "docs.switch-part",
-    title: "Switch between the tree and the page",
+    title: "Switch tree and page",
     layer: DOCS_LAYER,
     keys: ["tab", "shift+tab"],
     footer: { title: "Next", order: 7 },

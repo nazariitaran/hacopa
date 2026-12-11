@@ -19,6 +19,7 @@ import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
 import { columnOf, lines, lineWith, rowOf } from "../widgets/helpers.tsx";
 import {
   boxRows,
+  helpBoxRows,
   listedKeys,
   mountPages,
   mountStatusList,
@@ -346,7 +347,7 @@ describe("the command palette", () => {
       await step(setup, () => setup.mockInput.typeText("help"));
       const frame = await step(setup, () => setup.mockInput.pressEnter());
       expect(screenKinds(harness)).toEqual([page, "help"]);
-      const rows = boxRows(frame, "Help");
+      const rows = helpBoxRows(frame);
       expect(rows).toContain(page === "tickets" ? "m  Mark" : "g  Go elsewhere");
       expect(rows).toContain("q, ctrl+c  Quit");
       expect(rows).toContain("ctrl+k  Commands");
@@ -393,8 +394,8 @@ describe("over the start page", () => {
     const help = registry.commands.find((spec) => spec.id === "help.open");
     const frame = await step(setup, () => help?.run(runContext(harness)));
     expect(screenKinds(harness)).toEqual(["start", "help"]);
-    const rows = boxRows(frame, "Help");
-    expect(rows.slice(0, 2)).toEqual(["› Form", "tab  Next field"]);
+    const rows = helpBoxRows(frame);
+    expect(rows.slice(0, 2)).toEqual(["Form", "tab  Next field"]);
     expect(rows.some((row) => /\b(Copy|Cut|Paste)$/.test(row))).toBe(false);
   });
 
@@ -408,7 +409,7 @@ describe("over the start page", () => {
     expect(palette).toContain("Next part  tab");
     expect(palette.some((row) => /Tickets|Milestones|Plans|Docs|Inbox/.test(row))).toBe(false);
     await harness.pressEscape();
-    const help = boxRows(await step(setup, () => setup.mockInput.pressKey("?")), "Help");
+    const help = helpBoxRows(await step(setup, () => setup.mockInput.pressKey("?")));
     expect(screenKinds(harness)).toEqual(["start", "help"]);
     expect(help.some((row) => /Tickets|Docs/.test(row))).toBe(false);
     expect(help).toContain("ctrl+k  Commands");

@@ -12,7 +12,7 @@ import { shownTicket } from "../../../src/tui/tickets/shown.ts";
 import { TICKET_VIEW_DEFINITIONS, TicketsPageOf } from "../../../src/tui/tickets/tickets-page.tsx";
 import type { TicketViewProps } from "../../../src/tui/tickets/view.ts";
 import { type Mounted, mountPerTest, step, wheelBurst } from "../render.ts";
-import { boxRows } from "../shell/command-lists.tsx";
+import { boxRows, helpBoxRows } from "../shell/command-lists.tsx";
 import { closeHandles, type LoadedApp } from "../state/helpers.ts";
 import {
   charAt,
@@ -1091,9 +1091,9 @@ describe("the board in help and the palette", () => {
       width: 120,
       height: 60,
     });
-    const help = boxRows(await press("?"), "Help");
+    const help = helpBoxRows(await press("?"));
     expect(help.slice(0, 9)).toEqual([
-      "› Board",
+      "Board",
       "↑  Card up",
       "↓  Card down",
       "←  Column left",
