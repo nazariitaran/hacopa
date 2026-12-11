@@ -1,12 +1,13 @@
 // Proves a built hacopa binary works: the CLI and the TUI, in a temporary data folder and working
 // folder, never the real ones. It stops at the first step that fails and names it.
 // Usage: bun scripts/smoke-binary.ts <binary>
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// It also runs compiled, on a machine with no Bun: the version it expects is built in.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import pkg from "../package.json" with { type: "json" };
 import { runPty } from "../tests/tui/pty.ts";
 
-const REPO = join(import.meta.dir, "..");
 // The rule under the header is drawn in one piece, so it marks the first frame.
 const FIRST_FRAME = "─".repeat(8);
 const TICKET = "Smoke ticket";
@@ -39,7 +40,7 @@ async function main(argv: readonly string[]): Promise<void> {
     process.exit(2);
   }
   const binary = resolve(argv[0] as string);
-  const version = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")).version as string;
+  const version = pkg.version;
 
   const root = mkdtempSync(join(tmpdir(), "hacopa-smoke-"));
   const home = join(root, "data");
