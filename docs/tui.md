@@ -219,6 +219,9 @@ the keys; this file holds the mechanics behind them.
 - `field.paste` reads the clipboard and hands the text to the field's `handlePaste()`, so an input
   drops the newlines; if the field lost focus while the read ran, the text goes nowhere. On a
   remote session, or when the read fails, the notice says to use the terminal's paste key.
+- On Linux with no usable host clipboard (no display, or no Wayland or X11 client library, as in a
+  Docker sandbox), OpenTUI's host service reports `unsupported`: a copy still goes by OSC 52, and
+  `field.paste` gets the failed-read notice.
 - `SelectionClipboard` copies a mouse selection on release. OpenTUI reports a selection only when it
   ends, not when a click or `clearSelection()` clears it, so the `page:selection` layer's matcher
   checks on each frame whether there is selected text.

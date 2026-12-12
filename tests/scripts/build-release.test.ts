@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bundlesProductionReact, sha256sums } from "../../scripts/build-release.ts";
+import {
+  BUILD_FLAGS,
+  bundlesProductionReact,
+  sha256sums,
+  TARGETS,
+} from "../../scripts/build-release.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/build-release.ts");
 
@@ -43,6 +48,20 @@ describe("build-release", () => {
     ]) {
       expect(bundlesProductionReact(bytes(`Minified React error ${development}`))).toBe(false);
     }
+  });
+
+  test("it builds macOS and Linux for arm64 and x64, and leaves the musl libraries out", () => {
+    expect(TARGETS.map(({ target, name }) => [target, name])).toEqual([
+      ["bun-darwin-arm64", "hacopa-darwin-arm64"],
+      ["bun-darwin-x64", "hacopa-darwin-x64"],
+      ["bun-linux-arm64", "hacopa-linux-arm64"],
+      ["bun-linux-x64", "hacopa-linux-x64"],
+    ]);
+    const externals = BUILD_FLAGS.flatMap((flag, at) =>
+      flag === "--external" ? [BUILD_FLAGS[at + 1]] : [],
+    );
+    expect(externals).toContain("@opentui/core-linux-arm64-musl");
+    expect(externals).toContain("@opentui/core-linux-x64-musl");
   });
 
   test("it takes exactly one out folder", () => {

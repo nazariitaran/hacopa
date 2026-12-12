@@ -1,8 +1,8 @@
-// Builds the macOS release files into an empty folder: `hacopa-darwin-arm64.tar.gz` and
-// `hacopa-darwin-x64.tar.gz`, each holding the binary and the LICENSE, `SHA256SUMS` for the two
-// archives, and the two bare binaries, which the release workflow attests.
+// Builds the release files into an empty folder: `hacopa-<os>-<arch>.tar.gz` for macOS and Linux
+// (glibc), arm64 and x64, each holding the binary and the LICENSE, `SHA256SUMS` for the four
+// archives, and the four bare binaries, which the release workflow attests.
 // Usage: bun scripts/build-release.ts <out-folder>
-// Runs only on macOS, which `codesign` needs. It installs the OpenTUI packages of both macOS targets
+// Runs only on macOS, which `codesign` needs. It installs the OpenTUI packages of the four targets
 // into this checkout's node_modules, from the lockfile, then builds this checkout's source.
 import {
   copyFileSync,
@@ -21,8 +21,10 @@ import { join, resolve } from "node:path";
 const REPO = join(import.meta.dir, "..");
 
 export const TARGETS = [
-  { target: "bun-darwin-arm64", name: "hacopa-darwin-arm64", arch: "arm64" },
-  { target: "bun-darwin-x64", name: "hacopa-darwin-x64", arch: "x64" },
+  { target: "bun-darwin-arm64", name: "hacopa-darwin-arm64", os: "darwin", arch: "arm64" },
+  { target: "bun-darwin-x64", name: "hacopa-darwin-x64", os: "darwin", arch: "x64" },
+  { target: "bun-linux-arm64", name: "hacopa-linux-arm64", os: "linux", arch: "arm64" },
+  { target: "bun-linux-x64", name: "hacopa-linux-x64", os: "linux", arch: "x64" },
 ] as const;
 
 export const BUILD_FLAGS = [
@@ -49,6 +51,11 @@ export const BUILD_FLAGS = [
   // OpenTUI imports Tree-sitter lazily; hacopa never installs it.
   "--external",
   "web-tree-sitter",
+  // On Linux OpenTUI imports its musl library only when OPENTUI_LIBC is musl; the release is glibc.
+  "--external",
+  "@opentui/core-linux-arm64-musl",
+  "--external",
+  "@opentui/core-linux-x64-musl",
 ];
 
 /**
@@ -100,7 +107,7 @@ function say(line: string): void {
 
 /** Builds, checks and packs one target into `staged`; returns its archive's name. */
 function buildTarget(
-  { target, name, arch }: (typeof TARGETS)[number],
+  { target, name, os, arch }: (typeof TARGETS)[number],
   scratch: string,
   staged: string,
   version: string,
@@ -114,12 +121,14 @@ function buildTarget(
   if (!bundlesProductionReact(readFileSync(binary))) {
     throw new BuildError(`${name} bundles a development build of React`);
   }
-  // Apple silicon runs only a signed binary, and the payload appended to Bun's runtime breaks
-  // the cross-compiled runtime's own signature, so both are signed again, ad hoc.
-  run(["codesign", "--remove-signature", binary]);
-  run(["codesign", "--force", "--sign", "-", "--identifier", "hacopa", binary]);
-  run(["codesign", "--verify", "--strict", binary]);
-  if (arch === process.arch) {
+  if (os === "darwin") {
+    // Apple silicon runs only a signed binary, and the payload appended to Bun's runtime breaks
+    // the cross-compiled runtime's own signature, so each macOS binary is signed again, ad hoc.
+    run(["codesign", "--remove-signature", binary]);
+    run(["codesign", "--force", "--sign", "-", "--identifier", "hacopa", binary]);
+    run(["codesign", "--verify", "--strict", binary]);
+  }
+  if (os === process.platform && arch === process.arch) {
     // Even --version opens the log folder, so the run gets a data folder of its own.
     const env = { ...process.env, HACOPA_HOME: mkdtempSync(join(scratch, "home-")) };
     const shown = run([binary, "--version"], { cwd: scratch, env }).trim();
@@ -127,7 +136,7 @@ function buildTarget(
       throw new BuildError(`${name} --version prints ${shown}, package.json says ${version}`);
     }
   } else {
-    say(`  ${name} is not run here: this host is ${process.arch}`);
+    say(`  ${name} is not run here: this host is ${process.platform}-${process.arch}`);
   }
   const pack = mkdtempSync(join(scratch, "pack-"));
   copyFileSync(binary, join(pack, "hacopa"));
@@ -172,11 +181,19 @@ function main(argv: readonly string[]): void {
   mkdirSync(out, { recursive: true });
   const version = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")).version as string;
 
-  say("installing the OpenTUI packages of both macOS targets");
-  run(["bun", "install", "--frozen-lockfile", "--os=darwin", "--cpu=*"]);
+  say("installing the OpenTUI packages of the macOS and Linux targets");
+  run([
+    "bun",
+    "install",
+    "--frozen-lockfile",
+    "--os=darwin",
+    "--os=linux",
+    "--cpu=*",
+    "--libc=glibc",
+  ]);
 
   // Each `bun build --compile` leaves a copy of the runtime in its working folder, and the files
-  // reach the out folder only once both targets passed every check.
+  // reach the out folder only once every target passed every check.
   const scratch = mkdtempSync(join(tmpdir(), "hacopa-build-"));
   try {
     const staged = join(scratch, "out");
@@ -190,7 +207,7 @@ function main(argv: readonly string[]): void {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  say(`hacopa ${version} for macOS in ${out}:`);
+  say(`hacopa ${version} for macOS and Linux in ${out}:`);
   for (const name of readdirSync(out).sort()) say(`  ${name}`);
 }
 
