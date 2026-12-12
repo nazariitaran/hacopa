@@ -1,17 +1,24 @@
 // Prints `Formula/hacopa.rb` for the tap `nazariitaran/homebrew-tap`, from a release's version and
-// its SHA256SUMS.
+// its SHA256SUMS. The formula installs the macOS and the Linux archives.
 // Usage: bun scripts/render-formula.ts <version> <SHA256SUMS> [--base-url <url>]
 // The archives' URLs name the release's tag, never `latest`, since each SHA-256 pins one file.
 // `--base-url` replaces the release's download folder, as a local tap's `file://` test does.
 import { readFileSync } from "node:fs";
 
 const REPOSITORY = "https://github.com/nazariitaran/hacopa";
-const ARCHIVES = { arm: "hacopa-darwin-arm64.tar.gz", intel: "hacopa-darwin-x64.tar.gz" } as const;
+const ARCHIVES = {
+  macArm: "hacopa-darwin-arm64.tar.gz",
+  macIntel: "hacopa-darwin-x64.tar.gz",
+  linuxArm: "hacopa-linux-arm64.tar.gz",
+  linuxIntel: "hacopa-linux-x64.tar.gz",
+} as const;
+
+type Sums = Record<keyof typeof ARCHIVES, string>;
 
 export class FormulaError extends Error {}
 
 /** The SHA-256 of each archive the formula needs, read from a `shasum -a 256` listing. */
-export function archiveSums(listing: string): Record<keyof typeof ARCHIVES, string> {
+export function archiveSums(listing: string): Sums {
   const sums = new Map<string, string>();
   for (const line of listing.split(/\r?\n/)) {
     if (line.trim() === "") continue;
@@ -26,7 +33,12 @@ export function archiveSums(listing: string): Record<keyof typeof ARCHIVES, stri
     if (sum === undefined) throw new FormulaError(`SHA256SUMS has no line for ${name}`);
     return sum;
   };
-  return { arm: sumOf(ARCHIVES.arm), intel: sumOf(ARCHIVES.intel) };
+  return {
+    macArm: sumOf(ARCHIVES.macArm),
+    macIntel: sumOf(ARCHIVES.macIntel),
+    linuxArm: sumOf(ARCHIVES.linuxArm),
+    linuxIntel: sumOf(ARCHIVES.linuxIntel),
+  };
 }
 
 /** The folder a base URL names, as a URL ending in a slash; http, https and file only. */
@@ -47,11 +59,7 @@ function folderUrl(base: string): URL {
   return url;
 }
 
-export function renderFormula(options: {
-  version: string;
-  sums: Record<keyof typeof ARCHIVES, string>;
-  baseUrl?: string;
-}): string {
+export function renderFormula(options: { version: string; sums: Sums; baseUrl?: string }): string {
   const { version, sums } = options;
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
     throw new FormulaError(`the version ${version} is not major.minor.patch`);
@@ -61,21 +69,33 @@ export function renderFormula(options: {
   // Homebrew reads the version from the release's URL and calls a version line redundant there;
   // another base URL need not carry it.
   const versionLine = options.baseUrl === undefined ? "" : `  version "${version}"\n`;
+  // The macOS requirement sits inside `on_macos`: at the top level Homebrew refuses Linux with it.
   return `class Hacopa < Formula
   desc "Terminal project tracker for people and their coding agents"
   homepage "${REPOSITORY}"
 ${versionLine}  license "MIT"
 
-  depends_on macos: :ventura
-
   on_macos do
+    depends_on macos: :ventura
+
     on_arm do
-      url "${urlOf(ARCHIVES.arm)}"
-      sha256 "${sums.arm}"
+      url "${urlOf(ARCHIVES.macArm)}"
+      sha256 "${sums.macArm}"
     end
     on_intel do
-      url "${urlOf(ARCHIVES.intel)}"
-      sha256 "${sums.intel}"
+      url "${urlOf(ARCHIVES.macIntel)}"
+      sha256 "${sums.macIntel}"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "${urlOf(ARCHIVES.linuxArm)}"
+      sha256 "${sums.linuxArm}"
+    end
+    on_intel do
+      url "${urlOf(ARCHIVES.linuxIntel)}"
+      sha256 "${sums.linuxIntel}"
     end
   end
 

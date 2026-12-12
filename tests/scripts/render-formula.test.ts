@@ -6,7 +6,11 @@ import { archiveSums, FormulaError, renderFormula } from "../../scripts/render-f
 const SCRIPT = join(import.meta.dir, "../../scripts/render-formula.ts");
 const ARM = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const INTEL = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const SUMS = `${ARM}  hacopa-darwin-arm64.tar.gz\n${INTEL}  hacopa-darwin-x64.tar.gz\n`;
+const LINUX_ARM = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+const LINUX_INTEL = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+const LINUX_SUMS = `${LINUX_ARM}  hacopa-linux-arm64.tar.gz\n${LINUX_INTEL}  hacopa-linux-x64.tar.gz\n`;
+const SUMS = `${ARM}  hacopa-darwin-arm64.tar.gz\n${INTEL}  hacopa-darwin-x64.tar.gz\n${LINUX_SUMS}`;
+const ALL = { macArm: ARM, macIntel: INTEL, linuxArm: LINUX_ARM, linuxIntel: LINUX_INTEL };
 
 function sumsFile(text: string): string {
   const folder = mkdtempSync(join(process.env.HACOPA_HOME ?? "", "render-formula-"));
@@ -35,9 +39,9 @@ describe("render-formula", () => {
   homepage "https://github.com/nazariitaran/hacopa"
   license "MIT"
 
-  depends_on macos: :ventura
-
   on_macos do
+    depends_on macos: :ventura
+
     on_arm do
       url "https://github.com/nazariitaran/hacopa/releases/download/v1.2.3/hacopa-darwin-arm64.tar.gz"
       sha256 "${ARM}"
@@ -45,6 +49,17 @@ describe("render-formula", () => {
     on_intel do
       url "https://github.com/nazariitaran/hacopa/releases/download/v1.2.3/hacopa-darwin-x64.tar.gz"
       sha256 "${INTEL}"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "https://github.com/nazariitaran/hacopa/releases/download/v1.2.3/hacopa-linux-arm64.tar.gz"
+      sha256 "${LINUX_ARM}"
+    end
+    on_intel do
+      url "https://github.com/nazariitaran/hacopa/releases/download/v1.2.3/hacopa-linux-x64.tar.gz"
+      sha256 "${LINUX_INTEL}"
     end
   end
 
@@ -81,6 +96,8 @@ end
     );
     expect(run.stdout).toContain('url "file:///tmp/build/hacopa-darwin-arm64.tar.gz"');
     expect(run.stdout).toContain('url "file:///tmp/build/hacopa-darwin-x64.tar.gz"');
+    expect(run.stdout).toContain('url "file:///tmp/build/hacopa-linux-arm64.tar.gz"');
+    expect(run.stdout).toContain('url "file:///tmp/build/hacopa-linux-x64.tar.gz"');
     const sums = archiveSums(SUMS);
     for (const baseUrl of [
       "file:///tmp/build/",
@@ -107,23 +124,26 @@ end
   test("SHA256SUMS takes shasum's binary marker and other files, and refuses a missing archive or a bad line", () => {
     expect(
       archiveSums(
-        `${ARM} *hacopa-darwin-arm64.tar.gz\n${INTEL}  hacopa-darwin-x64.tar.gz\n${ARM}  other\n`,
+        `${ARM} *hacopa-darwin-arm64.tar.gz\n${INTEL}  hacopa-darwin-x64.tar.gz\n${LINUX_SUMS}${ARM}  other\n`,
       ),
-    ).toEqual({
-      arm: ARM,
-      intel: INTEL,
-    });
-    expect(() => archiveSums(`${ARM}  hacopa-darwin-arm64.tar.gz\n`)).toThrow(
+    ).toEqual(ALL);
+    expect(() => archiveSums(`${ARM}  hacopa-darwin-arm64.tar.gz\n${LINUX_SUMS}`)).toThrow(
       new FormulaError("SHA256SUMS has no line for hacopa-darwin-x64.tar.gz"),
     );
+    expect(() =>
+      archiveSums(`${ARM}  hacopa-darwin-arm64.tar.gz\n${INTEL}  hacopa-darwin-x64.tar.gz\n`),
+    ).toThrow(new FormulaError("SHA256SUMS has no line for hacopa-linux-arm64.tar.gz"));
+    expect(() => archiveSums(SUMS.replace(/^.*linux-x64.*\n/m, ""))).toThrow(
+      new FormulaError("SHA256SUMS has no line for hacopa-linux-x64.tar.gz"),
+    );
     expect(() => archiveSums(`${SUMS}not a sum\n`)).toThrow(FormulaError);
-    expect(() => archiveSums(`${INTEL}  hacopa-darwin-x64.tar.gz\n`)).toThrow(
+    expect(() => archiveSums(`${INTEL}  hacopa-darwin-x64.tar.gz\n${LINUX_SUMS}`)).toThrow(
       new FormulaError("SHA256SUMS has no line for hacopa-darwin-arm64.tar.gz"),
     );
     expect(() => archiveSums(`${SUMS}${ARM}  hacopa-darwin-x64.tar.gz\n`)).toThrow(
       new FormulaError("SHA256SUMS lists hacopa-darwin-x64.tar.gz twice"),
     );
-    expect(archiveSums(SUMS.replaceAll("\n", "\r\n"))).toEqual({ arm: ARM, intel: INTEL });
+    expect(archiveSums(SUMS.replaceAll("\n", "\r\n"))).toEqual(ALL);
   });
 
   test("it refuses a SHA256SUMS missing an archive, a version that is not major.minor.patch, and bad arguments", () => {
