@@ -36,7 +36,7 @@ Tickets come in the project's rank order, as `hacopa ticket list` lists them. A 
 ::ticket-list milestone=MVP
 ```
 
-![A ticket list of the MVP milestone](../../../../../assets/site/ticket-list.png)
+![A ticket list of the MVP milestone](../../../../../../assets/site/ticket-list.png)
 
 `enter` or a click on a ticket opens its detail; `escape` comes back to the page.
 
@@ -52,7 +52,7 @@ Tickets come in the project's rank order, as `hacopa ticket list` lists them. A 
 ::ticket-table milestone="Public beta" columns=id,title,status,assignee sort=status
 ```
 
-![A ticket table sorted by status](../../../../../assets/site/ticket-table.png)
+![A ticket table sorted by status](../../../../../../assets/site/ticket-table.png)
 
 With a row focused, `o` sorts by the next column, past the last back to rank order, and `shift+o` reverses the sort. `enter` or a click on a row opens the ticket. Columns that do not fit the page's width shrink, widest first, and cut their text with `…`.
 
@@ -70,16 +70,16 @@ With a row focused, `o` sorts by the next column, past the last back to rank ord
 ::progress tag=alerts
 ```
 
-![Two progress bars](../../../../../assets/site/progress.png)
+![Two progress bars](../../../../../../assets/site/progress.png)
 
 ## Plan
 
-`::plan` draws a [plan](../../concepts/plans/)'s dependency graph, with its lanes, at the page's width; a plan wider than the page is cut at its right edge. `name` names the plan, ignoring case, and is required.
+`::plan` draws a [plan](../../plans/)'s dependency graph, with its lanes, at the page's width; a plan wider than the page is cut at its right edge. `name` names the plan, ignoring case, and is required.
 
 ```hacopa
 ::plan name="Beta launch"
 ```
 
-![The Beta launch plan, with a lane per assignee](../../../../../assets/site/plan.png)
+![The Beta launch plan, with a lane per assignee](../../../../../../assets/site/plan.png)
 
 `enter` or a click on the plan's name opens it in the plan view, where it can be panned and traced.

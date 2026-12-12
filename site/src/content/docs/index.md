@@ -3,7 +3,7 @@ title: hacopa
 description: "A terminal project tracker for one developer and the coding agents working next to them."
 template: splash
 hero:
-  tagline: "Human<>Agent Control Panel. A place for you and your agents to organise your work."
+  tagline: '<span class="hacopa-human">Human</span><span class="hacopa-bridge">&lt;&gt;</span><span class="hacopa-agent">Agent</span> Control Panel. A place for you and your agents to organise your work.'
   image:
     file: ../../../../assets/readme/hero.png
     alt: "An agent works through the CLI in the bottom pane; the TUI above shows its changes"
@@ -11,8 +11,8 @@ hero:
     - text: Install
       link: getting-started/install/
       icon: right-arrow
-    - text: Working with agents
-      link: agents/working-with-agents/
+    - text: CLI reference
+      link: cli/
       variant: minimal
 ---
 

@@ -1,6 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="220 135 560 560">
   <title>hacopa</title>
-  <rect width="32" height="32" rx="6" fill="#16181d" />
-  <path d="M7 10l6 6-6 6" fill="none" stroke="#5fb0de" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M16 22h9" stroke="#d9dde4" stroke-width="3" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="l" x1="0" y1="221" x2="0" y2="609" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00E5FF"/><stop offset=".4" stop-color="#00B4D8"/><stop offset="1" stop-color="#0080B0"/>
+    </linearGradient>
+    <linearGradient id="r" x1="0" y1="221" x2="0" y2="609" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00E676"/><stop offset=".45" stop-color="#00B853"/><stop offset="1" stop-color="#009640"/>
+    </linearGradient>
+    <linearGradient id="b" x1="410" y1="0" x2="590" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00B4D8"/><stop offset=".5" stop-color="#FF9E00"/><stop offset="1" stop-color="#00B853"/>
+    </linearGradient>
+  </defs>
+  <rect x="220" y="135" width="560" height="560" rx="120" fill="#0b1019"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M410 415h180" stroke="url(#b)" stroke-width="40"/>
+    <path d="M420 245 270 415l150 170Z" stroke="url(#l)" stroke-width="48"/>
+    <path d="M580 245l150 170-150 170Z" stroke="url(#r)" stroke-width="48"/>
+  </g>
 </svg>

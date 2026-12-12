@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="240 215 520 400" width="520" height="400">
+  <title>hacopa</title>
+  <defs>
+    <linearGradient id="l" x1="0" y1="221" x2="0" y2="609" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00A6C7"/><stop offset=".4" stop-color="#0088AD"/><stop offset="1" stop-color="#006A92"/>
+    </linearGradient>
+    <linearGradient id="r" x1="0" y1="221" x2="0" y2="609" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00B35A"/><stop offset=".45" stop-color="#00984A"/><stop offset="1" stop-color="#007A3A"/>
+    </linearGradient>
+    <linearGradient id="b" x1="410" y1="0" x2="590" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0088AD"/><stop offset=".5" stop-color="#E08600"/><stop offset="1" stop-color="#00984A"/>
+    </linearGradient>
+    <mask id="m" maskUnits="userSpaceOnUse" x="240" y="215" width="520" height="400">
+      <rect x="240" y="215" width="520" height="400" fill="#fff"/>
+      <circle cx="420" cy="415" r="14"/>
+      <circle cx="580" cy="415" r="14"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" mask="url(#m)">
+    <path d="M448 415h104" stroke="url(#b)" stroke-width="26" stroke-linecap="butt"/>
+    <path d="M420 235 260 415l160 180Z" stroke="url(#l)" stroke-width="28"/>
+    <path d="M420 310 320 415l100 105" stroke="url(#l)" stroke-width="16"/>
+    <path d="M580 235l160 180-160 180Z" stroke="url(#r)" stroke-width="28"/>
+    <path d="M580 310l100 105-100 105" stroke="url(#r)" stroke-width="16"/>
+    <circle cx="420" cy="415" r="23" stroke="#0088AD" stroke-width="18"/>
+    <circle cx="580" cy="415" r="23" stroke="#00984A" stroke-width="18"/>
+  </g>
+</svg>

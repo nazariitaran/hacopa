@@ -37,7 +37,7 @@ Only release blockers land after Friday.
 :::
 ```
 
-![Four callouts, one of each tone](../../../../../assets/site/callouts.png)
+![Four callouts, one of each tone](../../../../../../assets/site/callouts.png)
 
 ## Tabs
 
@@ -69,7 +69,7 @@ docker run -d -v beacon:/data beacon/beacon
 
 The first tab shows when the page opens. With the tab row focused (`tab` reaches it), `left` and `right` switch tabs; a click on a label does too.
 
-![Tabs with the second tab shown](../../../../../assets/site/tabs.png)
+![Tabs with the second tab shown](../../../../../../assets/site/tabs.png)
 
 ## Details
 
@@ -85,7 +85,7 @@ On start, the runner deletes results older than `retentionDays`.
 :::
 ```
 
-![A closed and an open expander](../../../../../assets/site/details.png)
+![A closed and an open expander](../../../../../../assets/site/details.png)
 
 ## Columns
 
@@ -109,6 +109,6 @@ On start, the runner deletes results older than `retentionDays`.
 :::
 ```
 
-![Two columns of lists](../../../../../assets/site/columns.png)
+![Two columns of lists](../../../../../../assets/site/columns.png)
 
 The tab shown and the expanders opened last while the page stays on screen; they are not saved.

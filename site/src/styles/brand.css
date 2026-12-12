@@ -1,0 +1,26 @@
+/* The logo's colours (assets/brand/): cyan for the human side, green for the agent side, amber for
+   the bridge between them. The only colour literals of the site's own styles; the TUI's colours come
+   from src/theme/. The plain hues are for glows and lines; the -text ones pass 4.5:1 as text, over the glow too. */
+
+:root {
+  --hacopa-brand-cyan: #1cd0f0;
+  --hacopa-brand-green: #1ee082;
+  --hacopa-brand-amber: #ffae2b;
+  --hacopa-brand-cursor: #6ef3ec;
+
+  --hacopa-brand-cyan-text: var(--hacopa-brand-cyan);
+  --hacopa-brand-green-text: var(--hacopa-brand-green);
+  --hacopa-brand-amber-text: var(--hacopa-brand-amber);
+
+  --hacopa-glow: 1;
+}
+
+:root[data-theme="light"] {
+  --hacopa-brand-cursor: #00909f;
+
+  --hacopa-brand-cyan-text: #007191;
+  --hacopa-brand-green-text: #00733a;
+  --hacopa-brand-amber-text: #9c5700;
+
+  --hacopa-glow: 0.7;
+}

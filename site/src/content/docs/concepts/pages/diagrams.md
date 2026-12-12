@@ -23,7 +23,7 @@ flowchart LR
 ```
 ````
 
-![A flowchart drawn top to bottom](../../../../../assets/site/flowchart.png)
+![A flowchart drawn top to bottom](../../../../../../assets/site/flowchart.png)
 
 ## Sequence diagrams
 
@@ -45,7 +45,7 @@ sequenceDiagram
 ```
 ````
 
-![A sequence diagram with a loop and a note](../../../../../assets/site/sequence.png)
+![A sequence diagram with a loop and a note](../../../../../../assets/site/sequence.png)
 
 ## State diagrams
 
@@ -62,7 +62,7 @@ stateDiagram-v2
 ```
 ````
 
-![A state diagram](../../../../../assets/site/state.png)
+![A state diagram](../../../../../../assets/site/state.png)
 
 ## Entity relationship diagrams
 
@@ -86,7 +86,7 @@ erDiagram
 ```
 ````
 
-![An ER diagram of three entities](../../../../../assets/site/er.png)
+![An ER diagram of three entities](../../../../../../assets/site/er.png)
 
 ## C4 diagrams
 
@@ -104,7 +104,7 @@ C4Context
 ```
 ````
 
-![A C4 context diagram](../../../../../assets/site/c4.png)
+![A C4 context diagram](../../../../../../assets/site/c4.png)
 
 ## Mind maps
 
@@ -131,13 +131,13 @@ mindmap
 ```
 ````
 
-![A mind map with its branches on both sides of the root](../../../../../assets/site/mindmap.png)
+![A mind map with its branches on both sides of the root](../../../../../../assets/site/mindmap.png)
 
 ## The diagram view
 
 `enter` or a click on a diagram's caption opens it on a screen of its own, in full detail. The focused box and its edges are highlighted, and the line under the caption names it and where its edges go.
 
-![The flowchart in the diagram view](../../../../../assets/site/diagram-view.png)
+![The flowchart in the diagram view](../../../../../../assets/site/diagram-view.png)
 
 | Key | Action |
 | --- | --- |
@@ -162,10 +162,10 @@ Flowcharts, state, C4 and ER diagrams have levels of detail, named at the right 
 
 A click focuses a box or an edge. In a mind map, a collapsed node shows how many nodes it hides, such as `+3`; a click on that marker, or on the focused node, expands or collapses it. The collapsed nodes last while the view is open.
 
-![A mind map in the diagram view, with one branch open and the others collapsed](../../../../../assets/site/mindmap-view.png)
+![A mind map in the diagram view, with one branch open and the others collapsed](../../../../../../assets/site/mindmap-view.png)
 
 ## What is not drawn
 
 Every kind reads `%%` comments, front matter with a `title`, and `accTitle` and `accDescr` lines. Styling lines are skipped where the kind allows them, such as a flowchart's `classDef`, `style` and `click` lines or a C4 diagram's `Update...` calls; elsewhere they are problems.
 
-A line of a drawn kind that hacopa does not read is a problem: the TUI lists it under the diagram, and `hacopa page check` reports it as `diagram-syntax`. A diagram over a limit (120 nodes, 200 edges, 40 participants, 300 mind map nodes and so on) shows as code and is reported as `diagram-too-large`. The [page syntax](../../cli/page-syntax/#diagrams) reference lists what each kind reads, line by line, and every limit.
+A line of a drawn kind that hacopa does not read is a problem: the TUI lists it under the diagram, and `hacopa page check` reports it as `diagram-syntax`. A diagram over a limit (120 nodes, 200 edges, 40 participants, 300 mind map nodes and so on) shows as code and is reported as `diagram-too-large`. The [page syntax](../../../cli/page-syntax/#diagrams) reference lists what each kind reads, line by line, and every limit.

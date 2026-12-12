@@ -1,8 +1,6 @@
 ---
 title: Projects and folders
 description: "How a folder, or a git worktree of it, finds its project."
-sidebar:
-  order: 1
 ---
 
 A project holds tickets, statuses, tags, milestones, plans, pages, folders of pages and comments. Each project is one SQLite database in the data folder, `~/.hacopa`; nothing is kept in your repository.
@@ -19,10 +17,4 @@ A subfolder of a registered folder finds nothing; run hacopa from the folder its
 
 ## Registering folders
 
-```sh
-hacopa init --name my-app        # a new project for this folder
-hacopa init --link my-app        # attach this folder to an existing project
-hacopa project list
-```
-
-`hacopa init` at the root of a git worktree registers the main checkout, so every worktree, and every agent working in one, lands in the same project.
+[`hacopa init`](../../cli/init/) registers the working directory for a new project, or links it to an existing one. Run at the root of a git worktree, it registers the main checkout, so every worktree, and every agent working in one, lands in the same project.

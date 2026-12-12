@@ -60,13 +60,29 @@ const commands = top.commands.map(
 const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
 const code = (text: string) => `\`${text}\``;
 
-function flagCell(flag: Flag): string {
+// Flags whose value is a language of its own, explained on a hand-written page: `<command> --<flag>`
+// to the link, relative to the command group's page.
+const FLAG_REFERENCES: Record<string, { text: string; link: string }> = {
+  "plan create --filter": { text: "filter syntax", link: "../../concepts/plans/#the-filter" },
+  "plan update --filter": { text: "filter syntax", link: "../../concepts/plans/#the-filter" },
+};
+
+for (const key of Object.keys(FLAG_REFERENCES)) {
+  const [command, flag] = key.split(" --");
+  if (!commands.some((c) => c.command === command && c.flags.some((f) => f.name === flag)))
+    throw new Error(`FLAG_REFERENCES names ${key}, which hacopa help does not list`);
+}
+
+function flagCell(command: string, flag: Flag): string {
   const value =
     flag.kind === "boolean" ? "" : flag.value === "-" ? " -" : ` <${flag.value ?? "value"}>`;
   const repeat = flag.kind === "strings" ? " (repeatable)" : "";
-  const notes = [flag.required ? "required" : "", flag.body ? "`-` reads stdin" : ""].filter(
-    Boolean,
-  );
+  const reference = FLAG_REFERENCES[`${command} --${flag.name}`];
+  const notes = [
+    flag.required ? "required" : "",
+    flag.body ? "`-` reads stdin" : "",
+    reference ? `see the [${reference.text}](${reference.link})` : "",
+  ].filter(Boolean);
   return `| ${code(`--${flag.name}${value}`)}${repeat} | ${cell(flag.summary)}${notes.length ? ` (${notes.join(", ")})` : ""} |`;
 }
 
@@ -90,7 +106,12 @@ function commandSection(c: CommandHelp): string {
     lines.push("");
   }
   if (c.flags.length) {
-    lines.push("| Flag | |", "| --- | --- |", ...c.flags.map(flagCell), "");
+    lines.push(
+      "| Flag | |",
+      "| --- | --- |",
+      ...c.flags.map((flag) => flagCell(c.command, flag)),
+      "",
+    );
   }
   return lines.join("\n");
 }
@@ -128,7 +149,7 @@ const index = [
   "",
   "| Flag | |",
   "| --- | --- |",
-  ...top.globalFlags.map(flagCell),
+  ...top.globalFlags.map((flag) => flagCell("", flag)),
   "",
   "## Commands",
   "",

@@ -78,31 +78,49 @@ export default defineConfig({
     starlight({
       title: "hacopa",
       disable404Route: true,
+      logo: {
+        dark: "../assets/brand/hacopa-mark.svg",
+        light: "../assets/brand/hacopa-mark-light.svg",
+        alt: "",
+      },
       description:
         "A terminal project tracker for one developer and the coding agents next to them.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/nazariitaran/hacopa" }],
       customCss: [
         "@fontsource-variable/fira-code/wght.css",
         "./src/theme/hacopa.css",
+        "./src/styles/brand.css",
         "./src/styles/site.css",
       ],
       components: { Hero: "./src/components/Hero.astro" },
       expressiveCode: {
         themes: [codeTheme("code-dark"), codeTheme("code-light")],
+        // Flat, like the rest of the site: frames are split from the page by their border.
+        styleOverrides: { frames: { frameBoxShadowCssValue: "none" } },
         shiki: { langs: [JSON.parse(read("./src/grammar/hacopa.tmLanguage.json"))] },
       },
       sidebar: [
         { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
-        { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
-        { label: "Writing pages", items: [{ autogenerate: { directory: "writing" } }] },
-        { label: "The TUI", items: [{ autogenerate: { directory: "tui" } }] },
-        "agents/working-with-agents",
+        {
+          label: "Concepts",
+          items: [
+            "concepts/projects",
+            "concepts/tickets",
+            {
+              label: "Pages and blocks",
+              collapsed: true,
+              items: [{ autogenerate: { directory: "concepts/pages" } }],
+            },
+            "concepts/comments",
+            "concepts/milestones",
+            "concepts/plans",
+          ],
+        },
         {
           label: "CLI reference",
           collapsed: true,
           items: [{ autogenerate: { directory: "cli" } }],
         },
-        "settings/settings-and-themes",
         "data/data-and-privacy",
       ],
     }),

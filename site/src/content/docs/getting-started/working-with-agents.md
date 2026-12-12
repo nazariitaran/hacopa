@@ -2,7 +2,7 @@
 title: Working with agents
 description: "The CLI contract for agents: JSON output, exit codes, etags and the skill."
 sidebar:
-  order: 1
+  order: 2
 ---
 
 The CLI is a contract for agents. What an agent can do through it, you can see and do in the TUI.

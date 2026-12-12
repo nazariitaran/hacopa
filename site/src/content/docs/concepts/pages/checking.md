@@ -21,23 +21,13 @@ Freeze on Friday.
 :::
 ```
 
-![A page with three problems](../../../../../assets/site/problems.png)
+![A page with three problems](../../../../../../assets/site/problems.png)
 
 Saving a page in the editor says how many problems it has, and so does renaming or moving a page or a folder that leaves links pointing nowhere.
 
 ## With the CLI
 
-`hacopa page check` checks one page by its path, every page of the project, or a body on stdin before it is saved. It exits 1 with the code `validation` when it finds a problem, and `--json` lists each one with its page, line, rule and message, so an agent can check what it wrote before it saves:
-
-```sh
-printf 'See [[Install guide]].\n' | hacopa page check --body - --json
-hacopa page check guides/Install
-hacopa page check
-```
-
-```json
-{"error":{"code":"validation","message":"1 problem, first at line 1 (unknown-page): no page is at \"Install guide\"","details":{"rule":"page-problems","problems":[{"page":null,"line":1,"rule":"unknown-page","message":"no page is at \"Install guide\""}]}}}
-```
+`hacopa page check` checks one page, every page of the project, or a body before it is saved, so an agent can check what it wrote before it saves. It fails with the code `validation` when it finds a problem, and lists each one with its page, line, rule and message; see the [page commands](../../../cli/page/).
 
 ## Rules
 
@@ -61,4 +51,4 @@ hacopa page check
 | `unknown-page` | a `[[path]]` link to no page |
 | `unknown-ticket` | a `[[#id]]` link to no ticket |
 
-The [page syntax](../../cli/page-syntax/#checker-rules) reference has an example of each mistake.
+The [page syntax](../../../cli/page-syntax/#checker-rules) reference has an example of each mistake.

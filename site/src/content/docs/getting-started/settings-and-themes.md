@@ -1,6 +1,8 @@
 ---
 title: Settings and themes
 description: "User and project settings, themes and icons."
+sidebar:
+  order: 6
 ---
 
 Settings come in two scopes. User settings are yours, in `~/.hacopa/settings.json`; project settings are stored in the project and override yours where both have the key.
@@ -18,7 +20,7 @@ An empty value puts a setting back to its default. `--scope` is needed for a key
 | --- | --- | --- |
 | `theme` | user, project | a theme name; `hacopa` by default |
 | `icons` | user | `nerd-font` (default) or `unicode` |
-| `keyBindings` | user | command ids to keys; see [rebinding keys](../../tui/keys/#rebinding-keys) |
+| `keyBindings` | user | command ids to keys; see [rebinding keys](../keys/#rebinding-keys) |
 | `editingKeys` | user | `platform` (default), `mac` or `pc` |
 | `name` | user | your name, the default author of comments |
 | `name` | project | the project's name |

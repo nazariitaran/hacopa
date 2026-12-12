@@ -2,7 +2,7 @@
 title: Pages of the TUI
 description: "Docs, Tickets, Milestones, Plans and Inbox."
 sidebar:
-  order: 1
+  order: 4
 ---
 
 Run `hacopa` with no command, or with only `--project <name>`, in a terminal to open the TUI. It has five pages, each a key away:
@@ -29,9 +29,4 @@ The TUI never refreshes on its own: no polling, no timers, no file watching. Pre
 
 ## Opening a given screen
 
-`hacopa ticket open`, `page open`, `milestone open` and `plan open` start the TUI on that thing; `escape` goes on to the startup page. An agent can hand you such a line after it changes something:
-
-```sh
-hacopa ticket open 12 --project my-app
-hacopa page open "guides/Install" --project my-app
-```
+A ticket, a page, a milestone or a plan can be opened straight from the shell with its `open` command, such as `hacopa ticket open 12`; `escape` goes on to the startup page. An agent can hand you such a line after it changes something.

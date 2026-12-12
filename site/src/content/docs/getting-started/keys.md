@@ -2,7 +2,7 @@
 title: Keys, palette and rebinding
 description: "The keys to start with, the command palette, and changing any key."
 sidebar:
-  order: 2
+  order: 5
 ---
 
 A few keys to start with:
@@ -28,13 +28,7 @@ The palette finds commands, tickets, pages, milestones and plans as you type. Ev
 
 Each command has an id that never changes, such as `app.quit` or `app.refresh`. The Settings screen lists every command with its id and keys, and a filter that matches a name, an id or a key.
 
-The user setting `keyBindings` maps command ids to the keys you want. A command you name loses its default keys; the others keep theirs.
-
-```sh
-hacopa settings set keyBindings '{"app.quit": ["ctrl+q"]}' --scope user
-```
-
-or, in `~/.hacopa/settings.json`:
+The user setting `keyBindings` maps command ids to the keys you want. A command you name loses its default keys; the others keep theirs. Set it in `~/.hacopa/settings.json`, or with [`hacopa settings`](../settings-and-themes/):
 
 ```json
 {

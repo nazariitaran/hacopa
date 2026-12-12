@@ -2,7 +2,7 @@
 title: First project
 description: "Create a project, add tickets and open the TUI."
 sidebar:
-  order: 2
+  order: 3
 ---
 
 In the repository you want to track:
@@ -30,7 +30,7 @@ Run `hacopa` with no command in the same folder:
 hacopa
 ```
 
-It opens on the Docs page, and `shift+t` goes to your tickets. Press `?` for every key that works on the current screen, `ctrl+k` (`cmd+k` on macOS) for the command palette, and `q` to quit. [The TUI](../../tui/overview/) walks through its pages.
+It opens on the Docs page, and `shift+t` goes to your tickets. Press `?` for every key that works on the current screen, `ctrl+k` (`cmd+k` on macOS) for the command palette, and `q` to quit. [The TUI](../tui/) walks through its pages.
 
 From any other folder, name the project:
 

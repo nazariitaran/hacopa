@@ -1,6 +1,6 @@
 /* The site's look on top of src/theme/hacopa.css: the TUI's monospace voice, its selection and its
-   reader's headings, code and tables. Colours come only from the generated variables, so a theme
-   change reaches the site at the next build. Unlayered, so it wins over Starlight's layers. */
+   reader's headings, code and tables. Colours come only from the generated variables and brand.css,
+   so a theme change reaches the site at the next build. Unlayered, so it wins over Starlight's layers. */
 
 :root {
   --sl-font-mono: "Fira Code Variable";
@@ -21,6 +21,36 @@
   accent-color: var(--sl-color-accent);
   caret-color: var(--hacopa-caret);
   scrollbar-color: var(--sl-color-gray-5) transparent;
+
+  /* The logo's two sides lit faintly from above, meeting in amber, over the page colour. */
+  --hacopa-backdrop:
+    radial-gradient(
+      44rem 30rem at 12% -6rem,
+      color-mix(in oklab, var(--hacopa-brand-cyan) calc(14% * var(--hacopa-glow)), transparent),
+      transparent
+    ),
+    radial-gradient(
+      44rem 30rem at 88% -6rem,
+      color-mix(in oklab, var(--hacopa-brand-green) calc(11% * var(--hacopa-glow)), transparent),
+      transparent
+    ),
+    radial-gradient(
+      30rem 14rem at 50% -8rem,
+      color-mix(in oklab, var(--hacopa-brand-amber) calc(7% * var(--hacopa-glow)), transparent),
+      transparent
+    ),
+    var(--sl-color-black);
+}
+
+/* Fixed, so the header and sidebar paint the same backdrop as the page and no seam shows where they
+   meet; they stay opaque for the content scrolling under them. */
+body,
+.page > header.header,
+.sidebar-pane,
+mobile-starlight-toc nav {
+  background: var(--hacopa-backdrop);
+  /* Its own declaration: a keyword in the shorthand would fix only the last of the layers. */
+  background-attachment: fixed;
 }
 
 ::selection {
@@ -64,14 +94,22 @@
   color: var(--sl-color-white);
 }
 
-.site-title span::after {
-  content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 0.95em;
-  margin-inline-start: 0.1em;
-  vertical-align: -0.12em;
-  background-color: var(--hacopa-caret);
+.site-title {
+  gap: 0.625rem;
+}
+
+/* The logo's bridge, run under the header. A code frame's title bar is a `.header` too. */
+.page > header.header {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--hacopa-brand-cyan) 45%, transparent) 25%,
+      color-mix(in oklab, var(--hacopa-brand-amber) 45%, transparent) 50%,
+      color-mix(in oklab, var(--hacopa-brand-green) 45%, transparent) 75%,
+      transparent
+    )
+    1;
 }
 
 site-search button[data-open-modal] {

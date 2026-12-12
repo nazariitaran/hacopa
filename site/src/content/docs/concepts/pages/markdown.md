@@ -9,7 +9,7 @@ Pages, ticket descriptions, and milestone and plan descriptions are all written 
 
 The TUI draws it all itself, in the terminal's own cells, so a page looks the same in any terminal. The CLI prints a body as it was written.
 
-![A page on the Docs page, with a callout, a progress bar and two ticket lists in columns](../../../../../assets/site/docs-page.png)
+![A page on the Docs page, with a callout, a progress bar and two ticket lists in columns](../../../../../../assets/site/docs-page.png)
 
 ## What it reads
 
@@ -39,7 +39,7 @@ Beacon **0.4** adds *TLS expiry* checks, drops ~~ping-only~~ hosts and ships `be
 - [ ] Run the soak test
 ```
 
-![The release notes page in the reader](../../../../../assets/site/markdown.png)
+![The release notes page in the reader](../../../../../../assets/site/markdown.png)
 
 - Headings `#` to `######`, and setext headings underlined with `===` or `---`.
 - Emphasis, strong, strikethrough and inline code.
@@ -63,6 +63,6 @@ hacopa does not draw these; they show as plain text:
 
 ## Moving around a page
 
-The reader scrolls with the arrow keys, `pageup` and `pagedown`, and the mouse wheel. Everything on a page you can act on (a link, a task, a tab row, an expander, a ticket in a list, a diagram) is a stop: `tab` and `shift+tab` walk the stops on screen, `enter` acts on the focused one, and a click acts on the one under the mouse. `v` starts selecting text with the keyboard, and `c` comments on the selection; see [comments](../../concepts/comments/).
+The reader scrolls with the arrow keys, `pageup` and `pagedown`, and the mouse wheel. Everything on a page you can act on (a link, a task, a tab row, an expander, a ticket in a list, a diagram) is a stop: `tab` and `shift+tab` walk the stops on screen, `enter` acts on the focused one, and a click acts on the one under the mouse. `v` starts selecting text with the keyboard, and `c` comments on the selection; see [comments](../../comments/).
 
-The [page syntax](../../cli/page-syntax/) reference lists every construct, and `hacopa syntax` prints it. In the TUI, the command palette (`ctrl+k`) opens the same reference as **Syntax reference**.
+The [page syntax](../../../cli/page-syntax/) reference lists every construct, and `hacopa syntax` prints it. In the TUI, the command palette (`ctrl+k`) opens the same reference as **Syntax reference**.

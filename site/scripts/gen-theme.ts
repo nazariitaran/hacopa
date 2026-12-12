@@ -81,6 +81,13 @@ const codeTheme = (t: Theme) => {
       "editor.background": c.surface,
       "editor.foreground": c.text,
       "editor.selectionBackground": c.selection,
+      // A code block's frame: the title bar and tabs in the page's surface and border colours.
+      "titleBar.activeBackground": c.surface,
+      "titleBar.activeForeground": c.mutedText,
+      "titleBar.border": c.border,
+      "editorGroupHeader.tabsBackground": c.background,
+      "tab.activeBackground": c.surface,
+      "tab.activeForeground": c.text,
     },
     tokenColors: [
       rule(["comment", "punctuation.definition.comment"], c.syntaxComment, "italic"),

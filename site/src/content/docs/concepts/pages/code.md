@@ -25,7 +25,7 @@ export async function runCheck(check: Check): Promise<Result> {
 ```
 ````
 
-![A TypeScript block and a diff block in the reader](../../../../../assets/site/code.png)
+![A TypeScript block and a diff block in the reader](../../../../../../assets/site/code.png)
 
 ## Languages
 
@@ -51,6 +51,6 @@ The names a fence can give, in any case:
 
 A diff colours added and removed lines, hunk headers and file headers. A fence of any other language, a fence with no language, and indented code show plain, as does a block longer than 100,000 characters.
 
-Highlighting is built into hacopa: it needs no parser download, writes nothing to disk, and colours the page's first frame. The colours come from the theme; see [settings and themes](../../settings/settings-and-themes/).
+Highlighting is built into hacopa: it needs no parser download, writes nothing to disk, and colours the page's first frame. The colours come from the theme; see [settings and themes](../../../getting-started/settings-and-themes/).
 
 A `mermaid` fence is drawn as a diagram instead; see [diagrams](../diagrams/).

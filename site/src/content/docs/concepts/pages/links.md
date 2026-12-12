@@ -15,7 +15,7 @@ Next up: [[#9]], then [[#10|the timeline]]. A bare #12 stays text.
 A link to a page that is not there: [[Install guide]].
 ```
 
-![Page links, ticket links and a broken link in the reader](../../../../../assets/site/links.png)
+![Page links, ticket links and a broken link in the reader](../../../../../../assets/site/links.png)
 
 ## Links to pages
 

@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hacopa-mark.svg">
+  <img src="assets/brand/hacopa-mark-light.svg" alt="" width="96">
+</picture>
+
 # hacopa
 
 Human<>Agent Control Panel. A place for you and your agents to organise your work.
