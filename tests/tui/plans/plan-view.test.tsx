@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { rgbToHex } from "@opentui/core";
 import { ICONS } from "../../../src/core/icons.ts";
 import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { NewTicket } from "../../../src/core/ticket.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
@@ -159,13 +159,13 @@ describe("the plan view", () => {
     };
     const readyColour = colourAt(columnOf(legendLine, "▷"));
     const blockedColour = colourAt(columnOf(legendLine, "⊘"));
-    expect(readyColour).toBe(DARK.colours.planReady);
-    expect(blockedColour).toBe(DARK.colours.planBlocked);
+    expect(readyColour).toBe(HACOPA.colours.planReady);
+    expect(blockedColour).toBe(HACOPA.colours.planBlocked);
     expect(readyColour).not.toBe(blockedColour);
     expect(frame).not.toContain("step 1");
     expect(selected(loaded)).toBeNull();
     expect(about(frame)).toBe("");
-    expect(cardBackground(setup, "▌ Root")).not.toBe(DARK.colours.planCardSelected);
+    expect(cardBackground(setup, "▌ Root")).not.toBe(HACOPA.colours.planCardSelected);
     expect(traced(frame)).toBe(false);
     expect(footerOf(frame)).toContain("esc Back");
     expect(footerOf(frame)).not.toContain("Open");
@@ -175,7 +175,7 @@ describe("the plan view", () => {
     const selectedFrame = await arrow("right");
     expect(selected(loaded)).toBe(1);
     expect(about(selectedFrame)).toBe("#1 Root · depends on 0 · blocks 3");
-    expect(cardBackground(setup, "▌ Root")).toBe(DARK.colours.planCardSelected);
+    expect(cardBackground(setup, "▌ Root")).toBe(HACOPA.colours.planCardSelected);
     // The traced edges are drawn heavy.
     expect(lineWith(selectedFrame, "▌ Root")).toContain("━┳━━━▶▌ Upper");
 
@@ -288,7 +288,7 @@ describe("the plan view", () => {
     // Lower's edge from Root is lit; the one to Upper is not.
     expect(lineWith(traced, "▌ Root")).toContain("━┓───▶▌ Upper");
     expect(lineWith(traced, "▌ Lower")).toContain("┗━━━▶▌ Lower");
-    expect(cardBackground(setup, "▌ Lower")).toBe(DARK.colours.planCardSelected);
+    expect(cardBackground(setup, "▌ Lower")).toBe(HACOPA.colours.planCardSelected);
   });
 
   test("a click on a card selects and traces it; a press and a release on two cards do not", async () => {
@@ -338,7 +338,7 @@ describe("the plan view", () => {
     expect(selected(loaded)).toBeNull();
     expect(about(cleared)).toBe("");
     expect(traced(cleared)).toBe(false);
-    expect(cardBackground(setup, "▌ Upper")).not.toBe(DARK.colours.planCardSelected);
+    expect(cardBackground(setup, "▌ Upper")).not.toBe(HACOPA.colours.planCardSelected);
     expect(footerOf(cleared)).toContain("esc Back");
     expect(footerOf(cleared)).not.toContain("Open");
     await pressEscape();
@@ -736,7 +736,7 @@ describe("a filter that names what the project lacks", () => {
     expect(columnOf(line, "Launch")).toBeLessThan(columnOf(line, warning));
     expect(columnOf(line, warning)).toBeLessThan(columnOf(line, "● done"));
     for (const cell of coloursOf(setup, warning, "● done · ")) {
-      if (cell.char !== " ") expect(cell.fg).toBe(DARK.colours.warning);
+      if (cell.char !== " ") expect(cell.fg).toBe(HACOPA.colours.warning);
     }
   });
 

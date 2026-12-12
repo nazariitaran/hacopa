@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type CapturedFrame, rgbToHex } from "@opentui/core";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
 import type { CommandSpec } from "../../../src/tui/commands/registry.ts";
 import { footerOf, mountApp } from "../commands/harness.tsx";
@@ -92,19 +92,19 @@ describe("the header", () => {
     const shown = await step(setup, () => app.actions.pushScreen("tickets"));
     const spans = setup.captureSpans();
     expect(colourOf(spans, "Tickets")).toEqual({
-      fg: DARK.colours.text,
-      bg: DARK.colours.background,
+      fg: HACOPA.colours.text,
+      bg: HACOPA.colours.background,
     });
-    expect(colourOf(spans, "Docs")?.fg).toBe(DARK.colours.mutedText);
-    expect(colourOf(spans, "━")?.fg).toBe(DARK.colours.accent);
+    expect(colourOf(spans, "Docs")?.fg).toBe(HACOPA.colours.mutedText);
+    expect(colourOf(spans, "━")?.fg).toBe(HACOPA.colours.accent);
     expect(markColumn(shown)).toBe((shown.split("\n")[0]?.indexOf("Tickets") ?? 0) - 1);
 
     const docsAt = shown.split("\n")[0]?.indexOf("Docs") ?? -1;
     const frame = await step(setup, () => setup.mockMouse.click(docsAt, 0));
     expect(screenKinds({ app })).toEqual(["docs"]);
     expect(frame.split("\n")[3]).toContain("Pages");
-    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.text);
-    expect(colourOf(setup.captureSpans(), "Tickets")?.fg).toBe(DARK.colours.mutedText);
+    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(HACOPA.colours.text);
+    expect(colourOf(setup.captureSpans(), "Tickets")?.fg).toBe(HACOPA.colours.mutedText);
     expect(markColumn(frame)).toBe(docsAt - 1);
   });
 
@@ -124,9 +124,9 @@ describe("the header", () => {
     expect(lines(detail)[0]).toStartWith(" demo  │  Docs   Tickets");
     expect(lines(detail)[0]).toEndWith("Inbox");
     expect(markColumn(detail)).toBe(ticketsAt - 1);
-    const lit = { fg: DARK.colours.text, bg: DARK.colours.background };
+    const lit = { fg: HACOPA.colours.text, bg: HACOPA.colours.background };
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);
-    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(DARK.colours.mutedText);
+    expect(colourOf(setup.captureSpans(), "Docs")?.fg).toBe(HACOPA.colours.mutedText);
     const help = await press("?");
     expect(help).toContain("┌─Help─");
     expect(help).toContain("General");
@@ -219,9 +219,9 @@ describe("the notice line", () => {
   test("draws an error notice in the error colour and any other in the text colour", async () => {
     const { setup, app } = await mountApp(mount);
     await step(setup, () => app.actions.showNotice("it failed", "error"));
-    expect(colourOf(setup.captureSpans(), "it failed")?.fg).toBe(DARK.colours.error);
+    expect(colourOf(setup.captureSpans(), "it failed")?.fg).toBe(HACOPA.colours.error);
     await step(setup, () => app.actions.showNotice("saved"));
-    expect(colourOf(setup.captureSpans(), "saved")?.fg).toBe(DARK.colours.text);
+    expect(colourOf(setup.captureSpans(), "saved")?.fg).toBe(HACOPA.colours.text);
   });
 
   test("strips escape sequences from the notice", async () => {

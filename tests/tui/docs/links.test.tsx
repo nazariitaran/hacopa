@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { STATUS_TOKENS } from "../../../src/core/themes/tokens.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { until } from "../frame.ts";
@@ -57,7 +57,7 @@ describe("page links", () => {
       if (depth > 0) await tab();
       for (let n = 0; n < 16; n++) await arrow("down");
       await tab();
-      expect(cellOf(setup, `${names[depth + 1]} now`)?.bg).toBe(DARK.colours.selection);
+      expect(cellOf(setup, `${names[depth + 1]} now`)?.bg).toBe(HACOPA.colours.selection);
       seen.push(setup.captureCharFrame());
       await enter();
       const top = app.getState().screens.at(-1);
@@ -71,7 +71,7 @@ describe("page links", () => {
     for (const [depth, frame] of [...seen.entries()].reverse()) {
       await pressEscape();
       expect(setup.captureCharFrame()).toBe(frame);
-      expect(cellOf(setup, `${names[depth + 1]} now`)?.bg).toBe(DARK.colours.selection);
+      expect(cellOf(setup, `${names[depth + 1]} now`)?.bg).toBe(HACOPA.colours.selection);
     }
     expect(screenKinds(loaded)).toEqual(["docs"]);
   });
@@ -85,7 +85,7 @@ describe("page links", () => {
     });
     const { app, setup, tab, enter, press, pressEscape } = await mountDocs(mount, loaded);
     const target = pageNamed(app, "Setup").id;
-    expect(cellOf(setup, "setup first")?.fg).toBe(DARK.colours.accent);
+    expect(cellOf(setup, "setup first")?.fg).toBe(HACOPA.colours.accent);
     await tab();
     await enter();
     expect(app.getState().screens.at(-1)).toEqual(
@@ -117,8 +117,8 @@ describe("page links", () => {
     const target = pageNamed(app, "Install").id;
     await arrow("down");
     await until(setup, () => setup.captureCharFrame().includes("Install or"));
-    expect(cellOf(setup, "Install or")?.fg).toBe(DARK.colours.error);
-    expect(cellOf(setup, "the steps")?.fg).toBe(DARK.colours.accent);
+    expect(cellOf(setup, "Install or")?.fg).toBe(HACOPA.colours.error);
+    expect(cellOf(setup, "the steps")?.fg).toBe(HACOPA.colours.accent);
     await tab();
     await enter();
     expect(app.getState().notice).toBe('no page "Install"');
@@ -159,7 +159,7 @@ describe("page links", () => {
       ],
     });
     const { setup, tab, enter, press } = await mountDocs(mount, loaded);
-    const selection = DARK.colours.selection;
+    const selection = HACOPA.colours.selection;
     expect(setup.captureCharFrame()).not.toContain("Inside");
     await tab();
     expect(cellOf(setup, "▸ More")?.bg).toBe(selection);
@@ -190,7 +190,7 @@ describe("page links", () => {
     expect(screenKinds(loaded)).toEqual(["docs"]);
     expect(app.getState().notice).toBe('page "Setup" was deleted');
     expect(frame).toContain('page "Setup" was deleted');
-    expect(cellOf(setup, "Setup first")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "Setup first")?.fg).toBe(HACOPA.colours.error);
     // The stop still has focus; enter says the page is gone.
     await enter();
     expect(app.getState().notice).toBe('no page "Setup"');
@@ -215,9 +215,9 @@ describe("page links", () => {
     await until(setup, () => app.getState().notice !== null);
     expect(app.getState().notice).toBe("page renamed; 2 links point nowhere");
     await arrow("up");
-    expect(cellOf(setup, "the target")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "the target")?.fg).toBe(HACOPA.colours.error);
     await arrow("up");
-    expect(cellOf(setup, "Target.")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "Target.")?.fg).toBe(HACOPA.colours.error);
   });
 });
 
@@ -237,9 +237,9 @@ describe("ticket links", () => {
     expect(setup.captureCharFrame()).toContain("Work on #1 Fix the login and #7 unknown ticket");
     const ticket = app.getState().project?.tickets[0];
     if (ticket === undefined) throw new Error("no ticket");
-    const colour = DARK.colours[STATUS_TOKENS[ticket.category]];
+    const colour = HACOPA.colours[STATUS_TOKENS[ticket.category]];
     expect(cellOf(setup, "Fix the login")?.fg).toBe(colour);
-    expect(cellOf(setup, "#7 unknown ticket")?.fg).toBe(DARK.colours.error);
+    expect(cellOf(setup, "#7 unknown ticket")?.fg).toBe(HACOPA.colours.error);
     await cliJson(loaded, ["ticket", "update", "1", "--title", "Login works"]);
     const frame = await refresh();
     expect(frame).toContain("Work on #1 Login works and #7 unknown ticket");
@@ -250,7 +250,7 @@ describe("ticket links", () => {
     );
     await pressEscape();
     expect(screenKinds(loaded)).toEqual(["docs"]);
-    expect(cellOf(setup, "#1 Login")?.bg).toBe(DARK.colours.selection);
+    expect(cellOf(setup, "#1 Login")?.bg).toBe(HACOPA.colours.selection);
     await tab();
     await enter();
     expect(app.getState().notice).toBe("no ticket #7");
@@ -263,6 +263,6 @@ describe("ticket links", () => {
     expect(screenKinds(loaded)).toEqual(["docs", "doc", "ticket"]);
     await pressEscape();
     expect(screenKinds(loaded)).toEqual(["docs", "doc"]);
-    expect(cellOf(setup, "#1 Login")?.bg).toBe(DARK.colours.selection);
+    expect(cellOf(setup, "#1 Login")?.bg).toBe(HACOPA.colours.selection);
   });
 });

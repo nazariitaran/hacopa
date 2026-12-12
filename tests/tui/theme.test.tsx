@@ -8,6 +8,7 @@ import { COMMANDS } from "../../src/cli/commands.ts";
 import { CATPPUCCIN_LATTE } from "../../src/core/themes/catppuccin-latte.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
 import { GITHUB_DARK } from "../../src/core/themes/github-dark.ts";
+import { HACOPA } from "../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../src/core/themes/light.ts";
 import { MONOKAI } from "../../src/core/themes/monokai.ts";
 import { THEMES } from "../../src/core/themes/registry.ts";
@@ -181,9 +182,9 @@ function tokenColours(theme: Theme, tokens: readonly ColourToken[]): Set<string>
 describe("the first frame", () => {
   afterEach(closeHandles);
 
-  test("with no settings file, the background is the dark theme's", async () => {
+  test("with no settings file, the background is the hacopa theme's", async () => {
     const { setup } = await mountFrame(startLook({ HACOPA_HOME: freshHome() }));
-    expect(backgrounds(setup.captureSpans())).toEqual(new Set([DARK.colours.background]));
+    expect(backgrounds(setup.captureSpans())).toEqual(new Set([HACOPA.colours.background]));
   });
 
   for (const theme of THEMES) {
@@ -277,14 +278,14 @@ describe("which theme the frame is drawn in", () => {
     const { setup } = await mountFrame(startLook(env), { app, width: 80 });
     const notice = lineWith(setup.captureCharFrame(), 'there is no theme "nope"');
     expect(notice).toContain(
-      'there is no theme "nope"; showing dark; the themes: catppuccin-frappe,',
+      'there is no theme "nope"; showing hacopa; the themes: catppuccin-frappe,',
     );
     expect(notice.trimEnd()).toEndWith("…");
     expect(notice.trimEnd()).toHaveLength(79);
     const frame = setup.captureSpans();
-    expect(strayColours(frame, DARK)).toEqual([]);
-    expect(backgrounds(frame)).toEqual(new Set([DARK.colours.background]));
-    expect(textColours(frame)).toContain(DARK.colours.error);
+    expect(strayColours(frame, HACOPA)).toEqual([]);
+    expect(backgrounds(frame)).toEqual(new Set([HACOPA.colours.background]));
+    expect(textColours(frame)).toContain(HACOPA.colours.error);
   });
 });
 

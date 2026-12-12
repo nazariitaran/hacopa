@@ -8,6 +8,7 @@ import { GITHUB_DARK } from "./github-dark.ts";
 import { GITHUB_LIGHT } from "./github-light.ts";
 import { GRUVBOX_DARK } from "./gruvbox-dark.ts";
 import { GRUVBOX_LIGHT } from "./gruvbox-light.ts";
+import { HACOPA } from "./hacopa.ts";
 import { HIGH_CONTRAST_DARK } from "./high-contrast-dark.ts";
 import { HIGH_CONTRAST_LIGHT } from "./high-contrast-light.ts";
 import { LIGHT } from "./light.ts";
@@ -33,6 +34,7 @@ export const THEMES: readonly Theme[] = [
   GITHUB_LIGHT,
   GRUVBOX_DARK,
   GRUVBOX_LIGHT,
+  HACOPA,
   HIGH_CONTRAST_DARK,
   HIGH_CONTRAST_LIGHT,
   LIGHT,

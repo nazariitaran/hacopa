@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { ColourToken } from "../../../src/core/themes/tokens.ts";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
@@ -33,7 +33,7 @@ function colourOf(setup: Mounted, text: string): string | undefined {
 }
 
 /** A token's colour in the dark theme, which the tests draw in. */
-const colour = (token: ColourToken) => DARK.colours[token];
+const colour = (token: ColourToken) => HACOPA.colours[token];
 
 const COLOURED: Record<string, ColourToken> = {
   import: "syntaxKeyword",

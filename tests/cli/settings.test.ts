@@ -55,7 +55,7 @@ function setting(scope: string, key: string, value: unknown, isDefault: boolean)
 }
 
 const USER_DEFAULTS = [
-  setting("user", "theme", "dark", true),
+  setting("user", "theme", "hacopa", true),
   setting("user", "icons", "nerd-font", true),
   setting("user", "keyBindings", {}, true),
   setting("user", "editingKeys", "platform", true),
@@ -371,7 +371,7 @@ describe("plain text", () => {
     await run(["settings", "set", "keyBindings", '{"app.quit":["ctrl+q"]}'], place);
     const lines = (await run(["settings", "list"], place)).stdout.trimEnd().split("\n");
     expect(lines.map((line) => line.split(/ {2,}/))).toEqual([
-      ["user", "theme", "dark (default)"],
+      ["user", "theme", "hacopa (default)"],
       ["user", "icons", "nerd-font (default)"],
       ["user", "keyBindings", '{"app.quit":["ctrl+q"]}'],
       ["user", "editingKeys", "platform (default)"],

@@ -35,7 +35,7 @@ async function withHandle(
 describe("the effective theme", () => {
   test("is the project's theme when it is set, and the user's otherwise", async () => {
     await withHandle(async (handle, env) => {
-      expect(await effectiveTheme(handle, env)).toBe("dark");
+      expect(await effectiveTheme(handle, env)).toBe("hacopa");
       setUserSetting(env, "theme", "light");
       expect(await effectiveTheme(handle, env)).toBe("light");
       await setProjectSetting(handle, { key: "theme", value: "dark" }, env);
@@ -51,7 +51,7 @@ describe("the effective theme", () => {
       expect(() => setUserSetting(env, "theme", "nope")).toThrow(message);
       const change = { key: "theme", value: "nope" } as const;
       await expect(setProjectSetting(handle, change, env)).rejects.toThrow(message);
-      expect(await effectiveTheme(handle, env)).toBe("dark");
+      expect(await effectiveTheme(handle, env)).toBe("hacopa");
     });
   });
 });
@@ -61,12 +61,12 @@ describe("the user settings", () => {
     const home = freshHome();
     const env = { HACOPA_HOME: home };
     expect(userSettingsFile(env)).toBe(join(home, "settings.json"));
-    expect(userSettings(env)).toMatchObject({ theme: "dark", icons: "nerd-font" });
+    expect(userSettings(env)).toMatchObject({ theme: "hacopa", icons: "nerd-font" });
     expect(userEditingKeys(env)).toBe("platform");
     expect(getUserSetting(env, "theme")).toEqual({
       scope: "user",
       key: "theme",
-      value: "dark",
+      value: "hacopa",
       isDefault: true,
     });
     expect(listUserSettings(env).map((entry) => entry.key)).toContain("editingKeys");

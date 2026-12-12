@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import type { PageThreadAnchor } from "../../../../src/core/comment.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../../src/core/themes/hacopa.ts";
 import { APP_COMMANDS } from "../../../../src/tui/commands/app-commands.ts";
 import { useCommandLayer } from "../../../../src/tui/commands/layers.tsx";
 import { Reader, type ReaderProps } from "../../../../src/tui/widgets/markdown/reader.tsx";
@@ -142,7 +143,7 @@ describe("select mode", () => {
     const clock = new ManualClock();
     const popped: string[] = [];
     const { setup } = await mountApp(mount, {
-      renderer: { ...SIZE, clock },
+      renderer: { ...SIZE, backgroundColor: HACOPA.colours.background, clock },
       commands: [
         ...APP_COMMANDS.filter((c) => c.id !== "screen.back"),
         {
@@ -158,12 +159,12 @@ describe("select mode", () => {
     await step(setup);
 
     await step(setup, () => setup.mockInput.pressKey("v"));
-    expect(coloursOf(setup, "A", "Alpha")[0]?.bg).toBe(DARK.colours.caret);
+    expect(coloursOf(setup, "A", "Alpha")[0]?.bg).toBe(HACOPA.colours.caret);
 
     // First escape exits select mode and does NOT pop the screen.
     await step(setup, () => setup.mockInput.pressEscape());
     await step(setup, () => clock.advance(20));
-    expect(coloursOf(setup, "A", "Alpha")[0]?.bg).toBe(DARK.colours.background);
+    expect(coloursOf(setup, "A", "Alpha")[0]?.bg).toBe(HACOPA.colours.background);
     expect(popped).toEqual([]);
 
     // Second escape (now outside select mode) reaches the stack layer.

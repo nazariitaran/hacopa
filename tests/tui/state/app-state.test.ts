@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ICONS } from "../../../src/core/icons.ts";
 import { USER_SETTING_DEFAULTS } from "../../../src/core/settings.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { listProjectSettings, setProjectSetting } from "../../../src/service/settings.ts";
@@ -37,7 +37,7 @@ function emptyApp(home = freshHome()) {
 }
 
 describe("the app state", () => {
-  test("starts with no project, no screen, no notice, writable, the dark theme and Nerd Font icons", () => {
+  test("starts with no project, no screen, no notice, writable, the hacopa theme and Nerd Font icons", () => {
     const home = freshHome();
     expect(emptyApp(home).getState()).toMatchObject({
       project: null,
@@ -45,7 +45,7 @@ describe("the app state", () => {
       notice: null,
       noticeKind: "info",
       readOnly: false,
-      theme: DARK,
+      theme: HACOPA,
       icons: ICONS["nerd-font"],
       start: null,
       user: USER_SETTING_DEFAULTS,

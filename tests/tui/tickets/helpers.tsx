@@ -4,7 +4,7 @@ import { rgbToHex } from "@opentui/core";
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
 import type { StatusCategory } from "../../../src/core/status.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { Theme } from "../../../src/core/themes/tokens.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { ProjectHandle } from "../../../src/service/handle.ts";
@@ -215,7 +215,7 @@ function onCursor(bg: string, theme: Theme): boolean {
  * The id on the board card under the cursor, read from its tint, or null when no card has it. An id
  * is in `mutedText`, which tells it from a tag that is a number.
  */
-export function boardCursor(setup: Mounted, theme: Theme = DARK): number | null {
+export function boardCursor(setup: Mounted, theme: Theme = HACOPA): number | null {
   for (const line of setup.captureSpans().lines) {
     for (const span of line.spans) {
       const id = /^#(\d+)$/.exec(span.text)?.[1];
@@ -229,7 +229,7 @@ export function boardCursor(setup: Mounted, theme: Theme = DARK): number | null 
 /** Where the board's cursor rests on an empty column: its `No tickets` line's row and column. */
 export function parkedCell(
   setup: Mounted,
-  theme: Theme = DARK,
+  theme: Theme = HACOPA,
 ): { row: number; column: number } | null {
   for (const [row, line] of setup.captureSpans().lines.entries()) {
     let column = 0;

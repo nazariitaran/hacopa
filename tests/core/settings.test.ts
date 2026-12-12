@@ -17,11 +17,11 @@ import { THEME_NAMES } from "../../src/core/themes/registry.ts";
 import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the effective theme", () => {
-  test("is the project's theme when it is set, else the user's, else dark", () => {
+  test("is the project's theme when it is set, else the user's, else hacopa", () => {
     expect(effectiveTheme("light", "monokai")).toBe("light");
     expect(effectiveTheme(undefined, "monokai")).toBe("monokai");
-    expect(effectiveTheme(undefined, undefined)).toBe("dark");
-    expect(DEFAULT_THEME).toBe("dark");
+    expect(effectiveTheme(undefined, undefined)).toBe("hacopa");
+    expect(DEFAULT_THEME).toBe("hacopa");
   });
 });
 
@@ -36,7 +36,7 @@ describe("user settings", () => {
       "agentIntegration",
     ]);
     expect(userSettingsOf({})).toEqual({
-      theme: "dark",
+      theme: "hacopa",
       icons: "nerd-font",
       keyBindings: {},
       editingKeys: "platform",
@@ -130,7 +130,7 @@ describe("user settings", () => {
     expect(userSettingEntry({}, "theme")).toEqual({
       scope: "user",
       key: "theme",
-      value: "dark",
+      value: "hacopa",
       isDefault: true,
     });
     expect(userSettingEntry({}, "name")).toEqual({

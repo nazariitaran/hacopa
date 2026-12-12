@@ -1,10 +1,10 @@
 import { HacopaError } from "../errors.ts";
 import { checkName } from "../names.ts";
-import { DARK } from "./dark.ts";
+import { HACOPA } from "./hacopa.ts";
 import { findTheme, THEME_NAMES } from "./registry.ts";
 import type { Theme } from "./tokens.ts";
 
-export const DEFAULT_THEME = DARK.name;
+export const DEFAULT_THEME = HACOPA.name;
 
 /** The one check of a theme name being set, for the user's theme and a project's. */
 export function checkThemeName(name: string): void {
@@ -44,7 +44,7 @@ export function appliedTheme(
 ): AppliedTheme {
   const name = effectiveTheme(projectTheme, userTheme);
   const theme = findTheme(name);
-  return theme === undefined ? { theme: DARK, unknownName: name } : { theme };
+  return theme === undefined ? { theme: HACOPA, unknownName: name } : { theme };
 }
 
 /** The notice for a theme name that no theme has. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { PlanRecord } from "../../../src/core/plan/record.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
 import { footerOf } from "../commands/harness.tsx";
@@ -151,10 +151,10 @@ describe("the Plans page", () => {
       `${"█".repeat(7)}${"░".repeat(13)}`,
     );
     const cells = cellColours(setup.captureSpans(), rowOf(frame, "Launch"));
-    expect(cells[bar]?.fg).toBe(DARK.colours.success);
-    expect(cells[bar + 7]?.fg).toBe(DARK.colours.border);
+    expect(cells[bar]?.fg).toBe(HACOPA.colours.success);
+    expect(cells[bar + 7]?.fg).toBe(HACOPA.colours.border);
     expect(cursorLine(frame)).toContain("Everything");
-    expect(strayColours(setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(setup.captureSpans(), HACOPA)).toEqual([]);
   });
 
   test("the Plans command of the palette opens the page", async () => {

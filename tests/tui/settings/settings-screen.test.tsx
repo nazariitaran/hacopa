@@ -5,8 +5,8 @@ import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
 import { CATPPUCCIN_LATTE } from "../../../src/core/themes/catppuccin-latte.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
-import { DRACULA } from "../../../src/core/themes/dracula.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
+import { HIGH_CONTRAST_DARK } from "../../../src/core/themes/high-contrast-dark.ts";
 import { THEME_NAMES } from "../../../src/core/themes/registry.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { createProject } from "../../../src/service/projects.ts";
@@ -385,28 +385,28 @@ describe("a section's form", () => {
     expect(footerOf(named)).toContain("esc Back");
   });
 
-  test("the global theme offers every theme in the registry, twenty-one in all", async () => {
+  test("the global theme offers every theme in the registry, twenty-two in all", async () => {
     const { app } = await loadedApp();
     const settings = await openSettings(app);
     await settings.open("appearance");
     await settings.enter();
     const offered = await optionsOfOpenSelect(settings);
     expect(offered).toEqual([...THEME_NAMES]);
-    expect(offered).toHaveLength(21);
+    expect(offered).toHaveLength(22);
   });
 
   test("right on the global theme repaints the frame at once, and settings.json holds it", async () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
-    expect(strayColours(settings.setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(settings.setup.captureSpans(), HACOPA)).toEqual([]);
 
     await settings.open("appearance");
     await settings.arrow("right");
-    await settings.until(() => loaded.app.getState().theme === DRACULA);
+    await settings.until(() => loaded.app.getState().theme === HIGH_CONTRAST_DARK);
 
-    expect(strayColours(settings.setup.captureSpans(), DRACULA)).toEqual([]);
-    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", theme: "dracula" });
-    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("dracula");
+    expect(strayColours(settings.setup.captureSpans(), HIGH_CONTRAST_DARK)).toEqual([]);
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", theme: "high-contrast-dark" });
+    expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toContain("high-contrast-dark");
   });
 
   test("a change shows a spinner while saving, then Saved as soon as it lands", async () => {
@@ -427,7 +427,7 @@ describe("a section's form", () => {
     expect(paneOf(spinning, "Theme")).toMatch(/▾\s+\S$/);
     expect(paneOf(spinning, "Theme")).not.toContain("Saved");
     release();
-    await settings.until(() => loaded.app.getState().theme === DRACULA);
+    await settings.until(() => loaded.app.getState().theme === HIGH_CONTRAST_DARK);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
     await settleMarks(settings);
     expect(paneOf(settings.setup.captureCharFrame(), "Theme")).toMatch(/▾\s+✓ Saved$/);
@@ -673,7 +673,7 @@ describe("a section's form", () => {
     const glyphs = cellColours(settings.setup.captureSpans(), row)
       .slice(start, start + message.length)
       .filter((cell) => cell.char !== " ");
-    expect(new Set(glyphs.map((cell) => cell.fg))).toEqual(new Set([DARK.colours.error]));
+    expect(new Set(glyphs.map((cell) => cell.fg))).toEqual(new Set([HACOPA.colours.error]));
     expect(userSettingsFile(loaded)).toEqual({ icons: "unicode" });
     expect(loaded.app.getState().notice).toBeNull();
   });
@@ -836,7 +836,7 @@ describe("the project's sections", () => {
   test("each theme's hint says which applies", async () => {
     const loaded = await loadedApp();
     const settings = await openSettings(loaded.app);
-    expect(settings.frame).toContain("None uses the global theme, dark.");
+    expect(settings.frame).toContain("None uses the global theme, hacopa.");
     await settings.arrow("right");
     await settings.field("Theme");
     await settings.arrow("right");
@@ -970,7 +970,7 @@ describe("the project's sections", () => {
     await settings.enter();
     await settings.press("HOME");
     await settings.enter();
-    await settings.until(() => loaded.app.getState().theme === DARK);
+    await settings.until(() => loaded.app.getState().theme === HACOPA);
     const theme = loaded.app.getState().project?.settings.find((entry) => entry.key === "theme");
     expect(theme?.isDefault).toBe(true);
   });

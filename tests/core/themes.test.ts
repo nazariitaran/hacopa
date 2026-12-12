@@ -3,6 +3,7 @@ import { ICON_NAMES, ICON_SETS, ICONS, NERD_FONT_GLYPHS } from "../../src/core/i
 import { STATUS_CATEGORIES } from "../../src/core/status.ts";
 import { checkContrast, contrastRatio, measureContrast } from "../../src/core/themes/contrast.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
+import { HACOPA } from "../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../src/core/themes/light.ts";
 import {
   appliedTheme,
@@ -20,7 +21,7 @@ import {
 import { expectHacopaError } from "../hacopa-error.ts";
 
 describe("the theme registry", () => {
-  test("holds twenty-one themes by name, each marked dark or light; dark is the default", () => {
+  test("holds twenty-two themes by name, each marked dark or light; hacopa is the default", () => {
     expect(THEMES.map((theme) => [theme.name, theme.kind])).toEqual([
       ["catppuccin-frappe", "dark"],
       ["catppuccin-latte", "light"],
@@ -32,6 +33,7 @@ describe("the theme registry", () => {
       ["github-light", "light"],
       ["gruvbox-dark", "dark"],
       ["gruvbox-light", "light"],
+      ["hacopa", "dark"],
       ["high-contrast-dark", "dark"],
       ["high-contrast-light", "light"],
       ["light", "light"],
@@ -46,7 +48,7 @@ describe("the theme registry", () => {
     ]);
     expect(findTheme("light")).toBe(LIGHT);
     expect(findTheme("nope")).toBeUndefined();
-    expect(DEFAULT_THEME).toBe("dark");
+    expect(DEFAULT_THEME).toBe("hacopa");
   });
 
   test("a theme name being set is one of the registry's", () => {
@@ -72,11 +74,11 @@ describe("the theme registry", () => {
   test("a project theme wins over the user's, and an unset one falls back to it", () => {
     expect(appliedTheme("light", "dark")).toEqual({ theme: LIGHT });
     expect(appliedTheme(undefined, "light")).toEqual({ theme: LIGHT });
-    expect(appliedTheme(undefined, undefined)).toEqual({ theme: DARK });
+    expect(appliedTheme(undefined, undefined)).toEqual({ theme: HACOPA });
   });
 
   test("a name no theme has gives the default theme and the name", () => {
-    expect(appliedTheme("nope", "light")).toEqual({ theme: DARK, unknownName: "nope" });
+    expect(appliedTheme("nope", "light")).toEqual({ theme: HACOPA, unknownName: "nope" });
   });
 });
 

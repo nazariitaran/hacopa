@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { until } from "../frame.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
@@ -75,15 +75,15 @@ describe("the reader on the Docs page", () => {
     const { app, setup, tab, arrow } = await mountDocs(mount, loaded);
     const stops = { kind: "page" as const, id: pageNamed(app, "A stops").id };
     await tab();
-    expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "▸ One")).toBe(HACOPA.colours.selection);
     await tab();
-    expect(stopBackground(setup, "▸ One")).toBe(DARK.colours.background);
-    expect(stopBackground(setup, "▸ Two")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "▸ One")).toBe(HACOPA.colours.background);
+    expect(stopBackground(setup, "▸ Two")).toBe(HACOPA.colours.selection);
     // Still on the page: the tree has not moved.
     await arrow("down");
     expect(selectedDoc(app)).toEqual(stops);
     await tab();
-    expect(stopBackground(setup, "▸ Two")).toBe(DARK.colours.background);
+    expect(stopBackground(setup, "▸ Two")).toBe(HACOPA.colours.background);
     await arrow("down");
     expect(selectedDoc(app)).toEqual({ kind: "page", id: pageNamed(app, "B next").id });
   });
@@ -119,7 +119,7 @@ describe("the reader on the Docs page", () => {
     expect(rows[0]).toContain("0 of 2 done");
     expect(rows.slice(1, 5)).toEqual(["", "□ Ship it", "", "• plain item"]);
     await tab();
-    expect(stopBackground(setup, "□ Ship it")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "□ Ship it")).toBe(HACOPA.colours.selection);
     // The plain item is no stop: tab passes on, past the task.
     await enter();
     const page = pageNamed(app, "A tasks");
@@ -163,7 +163,7 @@ describe("focus between the tree and the reader's stops", () => {
     "Some text first.\n\n::: details One\n:::\n\n::: details Two\n:::\n\n::: details Three\n:::";
   const PAGES = { pages: [{ name: "A stops", body: STOPS }, { name: "B next" }] };
   const focusedOn = (setup: Mounted, text: string) =>
-    stopBackground(setup, text) === DARK.colours.selection;
+    stopBackground(setup, text) === HACOPA.colours.selection;
 
   test("the tab that moves focus into the page lands on its first stop on screen", async () => {
     const loaded = await docsProject(PAGES);
@@ -319,7 +319,7 @@ describe("ticking a task on the Docs page", () => {
     await arrow("right");
     await tab();
     await tab();
-    expect(stopBackground(mounted.setup, "□ Rehearse")).toBe(DARK.colours.selection);
+    expect(stopBackground(mounted.setup, "□ Rehearse")).toBe(HACOPA.colours.selection);
     return { loaded, ...mounted };
   }
 
@@ -338,7 +338,7 @@ describe("ticking a task on the Docs page", () => {
     expect(after.etag).not.toBe(before.etag);
     expect(readerRows(setup.captureCharFrame())).toContain("│ ▣ Rehearse the rollback");
     // The tab and the stop are where they were.
-    expect(stopBackground(setup, "▣ Rehearse")).toBe(DARK.colours.selection);
+    expect(stopBackground(setup, "▣ Rehearse")).toBe(HACOPA.colours.selection);
   });
 
   test("after another process updates the page, a tick writes nothing and shows its body", async () => {

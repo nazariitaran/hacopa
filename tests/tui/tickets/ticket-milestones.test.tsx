@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { deleteMilestone } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
@@ -264,7 +264,7 @@ describe("the board card", () => {
     const cells = cellColours(setup.captureSpans(), (one ?? 0) + 1).slice(from, from + 7);
     expect(cells.map((cell) => cell.char).join("")).toBe("⚑ Alpha");
     expect(new Set(cells.filter((cell) => cell.char !== " ").map((cell) => cell.fg))).toEqual(
-      new Set([DARK.colours.mutedText]),
+      new Set([HACOPA.colours.mutedText]),
     );
   });
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { TicketTableState } from "../../../src/tui/state/ticket-table.ts";
 import { footerOf } from "../commands/harness.tsx";
@@ -106,7 +106,7 @@ describe("the table view", () => {
     const row = rowOf(frame, "Ticket 3");
     const status = columnOf(lineWith(frame, "Ticket 3"), "In progress");
     const cell = cellColours(setup.captureSpans(), row)[status];
-    expect(cell?.fg).toBe(DARK.colours.statusStarted);
+    expect(cell?.fg).toBe(HACOPA.colours.statusStarted);
   });
 
   test("sort by status, then by updated: the rows are in that order and the header marks the sort", async () => {

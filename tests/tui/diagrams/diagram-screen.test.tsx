@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import * as diagrams from "../../../src/core/diagram/diagram.ts";
 import type { Scene } from "../../../src/core/diagram/scene.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { deletePage, writePageBody } from "../../../src/service/pages.ts";
 import { shownDiagram } from "../../../src/tui/diagrams/diagram-commands.ts";
 import { usePageData } from "../../../src/tui/docs/reader-data.ts";
@@ -209,23 +209,23 @@ describe("the focus", () => {
     const loaded = await diagramsProject();
     const { setup, arrow, frame: start } = await openDiagram(loaded);
     expect(lines(start)[0]).toContain("Flowchart");
-    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.mutedText);
+    expect(glyphColour(setup, "▶", "▶")).toBe(HACOPA.colours.mutedText);
 
     const alpha = await arrow("right");
     expect(focusOf(loaded.app)).toEqual({ box: "a" });
     expect(about(alpha)).toContain("Alpha");
     expect(alpha).toContain(" Alpha ┃");
-    expect(glyphColour(setup, "┃", " Alpha ┃")).toBe(DARK.colours.focus);
+    expect(glyphColour(setup, "┃", " Alpha ┃")).toBe(HACOPA.colours.focus);
     // Both edges out of Alpha in accent, the one out of Beta faded.
-    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.accent);
-    expect(fgAt(setup, "Delta")).toBe(DARK.colours.diagramFaded);
+    expect(glyphColour(setup, "▶", "▶")).toBe(HACOPA.colours.accent);
+    expect(fgAt(setup, "Delta")).toBe(HACOPA.colours.diagramFaded);
 
     const gamma = await arrow("down");
     expect(focusOf(loaded.app)).toEqual({ box: "c" });
     expect(about(gamma)).toContain("Gamma");
     // The edge into Gamma is in warning.
-    expect(glyphColour(setup, "▶", "▶")).toBe(DARK.colours.warning);
-    expect(glyphColour(setup, "┃", " Gamma ┃")).toBe(DARK.colours.focus);
+    expect(glyphColour(setup, "▶", "▶")).toBe(HACOPA.colours.warning);
+    expect(glyphColour(setup, "┃", " Gamma ┃")).toBe(HACOPA.colours.focus);
   });
 
   test("a click focuses the box under it; a press and a release on two boxes do not", async () => {
@@ -357,8 +357,8 @@ describe("the pan", () => {
     expect(start).toContain("⇓");
     expect(start).not.toContain("«");
     expect(start).not.toContain("⇑");
-    expect(glyphColour(setup, "»", "»")).toBe(DARK.colours.accent);
-    expect(glyphColour(setup, "⇓", "⇓")).toBe(DARK.colours.accent);
+    expect(glyphColour(setup, "»", "»")).toBe(HACOPA.colours.accent);
+    expect(glyphColour(setup, "⇓", "⇓")).toBe(HACOPA.colours.accent);
 
     // Panned partway right (by wheel, 2 cols) and down: all four arrows show.
     const y = rowOf(start, "Customer clicks Pay");

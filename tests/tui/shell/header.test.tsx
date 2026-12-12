@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles } from "../state/helpers.ts";
 import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
@@ -42,12 +42,12 @@ describe("the header", () => {
     const { setup, press } = await opened(120);
     const header = lines(setup.captureCharFrame())[0] ?? "";
     const tickets = columnOf(header, "Tickets");
-    const heavy = ruleUnder(setup, DARK.colours.accent);
+    const heavy = ruleUnder(setup, HACOPA.colours.accent);
     expect(heavy[0]).toBe(tickets - 1);
     expect(heavy.at(-1)).toBe(tickets + "Tickets".length);
     await press("D", { shift: true });
     const docs = columnOf(lines(setup.captureCharFrame())[0] ?? "", "Docs");
-    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(docs - 1);
+    expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(docs - 1);
   });
 
   test("the page's views sit at the right, the one on show underlined in the focus colour", async () => {
@@ -55,7 +55,7 @@ describe("the header", () => {
     const header = lines(setup.captureCharFrame())[0] ?? "";
     expect(header).toEndWith("Board   Table   Backlog");
     const board = columnOf(header, "Board");
-    expect(ruleUnder(setup, DARK.colours.focus)).toEqual([
+    expect(ruleUnder(setup, HACOPA.colours.focus)).toEqual([
       board,
       board + 1,
       board + 2,
@@ -64,7 +64,7 @@ describe("the header", () => {
     ]);
     await press("]");
     const table = columnOf(lines(setup.captureCharFrame())[0] ?? "", "Table");
-    expect(ruleUnder(setup, DARK.colours.focus)[0]).toBe(table);
+    expect(ruleUnder(setup, HACOPA.colours.focus)[0]).toBe(table);
   });
 
   test("a click on a view shows it", async () => {
@@ -103,12 +103,12 @@ describe("the header", () => {
     await enter();
     const detail = lines(setup.captureCharFrame())[0] ?? "";
     expect(detail).toEndWith("Inbox");
-    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
+    expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(tickets - 1);
     await press("e");
     const form = lines(setup.captureCharFrame())[0] ?? "";
     expect(form).toEndWith("‹ Edit #1");
     expect(form).not.toContain("Backlog");
-    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
+    expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(tickets - 1);
   });
 
   test("the settings light no tab, and the tab under them lights again once they close", async () => {
@@ -118,9 +118,9 @@ describe("the header", () => {
     const [header, rule] = lines(setup.captureCharFrame());
     expect(header).toEndWith("‹ Settings");
     expect(rule).not.toContain("━");
-    expect(ruleUnder(setup, DARK.colours.accent)).toEqual([]);
+    expect(ruleUnder(setup, HACOPA.colours.accent)).toEqual([]);
     await pressEscape();
-    expect(ruleUnder(setup, DARK.colours.accent)[0]).toBe(tickets - 1);
+    expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(tickets - 1);
   });
 
   test("help over the settings lights no tab either", async () => {

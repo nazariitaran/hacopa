@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useState } from "react";
 import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import {
   editorColours,
   fieldColours,
@@ -178,15 +179,15 @@ describe("both fields", () => {
       const unfocusedRow = rowOf(unfocused.setup.captureCharFrame(), "Type here");
       const unfocusedCells = cellColours(unfocused.setup.captureSpans(), unfocusedRow);
       expect(lineWith(unfocused.setup.captureCharFrame(), "Type here")).toStartWith("│Type here");
-      expect(unfocusedCells[0]?.fg).toBe(DARK.colours.fieldBorder);
-      expect(unfocusedCells[1]?.bg).toBe(DARK.colours.surface);
+      expect(unfocusedCells[0]?.fg).toBe(HACOPA.colours.fieldBorder);
+      expect(unfocusedCells[1]?.bg).toBe(HACOPA.colours.surface);
 
       const focused = await mountField(kind, true);
       const focusedRow = rowOf(focused.setup.captureCharFrame(), "Type here");
       const focusedCells = cellColours(focused.setup.captureSpans(), focusedRow);
       expect(lineWith(focused.setup.captureCharFrame(), "Type here")).toStartWith("┃Type here");
-      expect(focusedCells[0]?.fg).toBe(DARK.colours.focus);
-      expect(focusedCells[1]?.bg).toBe(DARK.colours.selection);
+      expect(focusedCells[0]?.fg).toBe(HACOPA.colours.focus);
+      expect(focusedCells[1]?.bg).toBe(HACOPA.colours.selection);
     });
 
     test(`a click on the left edge bar of an unfocused ${kind} asks for focus once`, async () => {

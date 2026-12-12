@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rgbToHex, TextAttributes } from "@opentui/core";
 import { act } from "react";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createTicket, deleteTicket, moveTicket } from "../../../src/service/tickets.ts";
 import { setUserSetting } from "../../../src/service/user-settings.ts";
@@ -252,17 +252,17 @@ describe("the board's columns", () => {
     const row = rowOf(frame, " To do ");
     const at = (text: string, before = 0) => cellAt(setup, row, columnOf(header, text) - before);
     expect([at("To do", 2)?.fg, at("To do")?.fg]).toEqual([
-      DARK.colours.statusUnstarted,
-      DARK.colours.statusUnstarted,
+      HACOPA.colours.statusUnstarted,
+      HACOPA.colours.statusUnstarted,
     ]);
     expect(at("To do")?.bold).toBe(true);
-    expect(at("In progress")).toMatchObject({ fg: DARK.colours.statusStarted, bold: true });
-    expect(at("Done")?.fg).toBe(DARK.colours.statusComplete);
-    expect(at("3")).toMatchObject({ fg: DARK.colours.mutedText, bold: false });
+    expect(at("In progress")).toMatchObject({ fg: HACOPA.colours.statusStarted, bold: true });
+    expect(at("Done")?.fg).toBe(HACOPA.colours.statusComplete);
+    expect(at("3")).toMatchObject({ fg: HACOPA.colours.mutedText, bold: false });
   });
 
   test("every colour is a token of the theme, dark and light, sideways, with an empty column and without focus", async () => {
-    for (const theme of [DARK, LIGHT]) {
+    for (const theme of [HACOPA, LIGHT]) {
       const loaded = await ticketsProject([
         { title: "Tagged", status: "To do", tags: ["cli"], assignee: "ada" },
         { title: "Started", status: "In progress" },
@@ -314,28 +314,28 @@ describe("the board's columns", () => {
     const row = rowOf(frame, "#1 Fix the parser");
     const line = lines(frame)[row] ?? "";
     expect(cellAt(setup, row, columnOf(line, "#1"))).toMatchObject({
-      fg: DARK.colours.mutedText,
+      fg: HACOPA.colours.mutedText,
       bold: false,
     });
     for (const at of [0, 4, 13]) {
       expect(cellAt(setup, row, columnOf(line, "Fix the parser") + at)).toMatchObject({
-        fg: DARK.colours.text,
+        fg: HACOPA.colours.text,
         bold: true,
       });
     }
     const below = lines(frame)[row + 1] ?? "";
     for (const text of ["#bug", "#cli"]) {
-      expect(cellAt(setup, row + 1, columnOf(below, text))?.fg).toBe(DARK.colours.accent);
+      expect(cellAt(setup, row + 1, columnOf(below, text))?.fg).toBe(HACOPA.colours.accent);
     }
-    expect(cellAt(setup, row + 1, columnOf(below, "@ada"))?.fg).toBe(DARK.colours.focus);
-    expect(DARK.colours.accent).not.toBe(DARK.colours.focus);
+    expect(cellAt(setup, row + 1, columnOf(below, "@ada"))?.fg).toBe(HACOPA.colours.focus);
+    expect(HACOPA.colours.accent).not.toBe(HACOPA.colours.focus);
   });
 
   test("the cursor's card is tinted with a focus border, its column's border is focus, the rest border", async () => {
     const loaded = await ticketsProject(SAMPLE);
     const { arrow, setup } = await mountTickets(mount, loaded, { width: 120 });
     await arrow("down");
-    const { colours } = DARK;
+    const { colours } = HACOPA;
     // Its whole border is focus, though the cards above and below touch it.
     const look = cardLook(setup, 2);
     expect({ border: look.border, background: look.background }).toEqual({
@@ -373,7 +373,7 @@ describe("the board's columns", () => {
     await arrow("down");
     // The status picker takes focus over the board, which stays drawn around it.
     await press("s");
-    const { colours } = DARK;
+    const { colours } = HACOPA;
     expect(cardLook(setup, 2)).toMatchObject({
       border: colours.mutedText,
       background: colours.surface,

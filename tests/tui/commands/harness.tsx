@@ -5,6 +5,8 @@ import type { TestRendererOptions } from "@opentui/core/testing";
 import { KeymapProvider } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { type ReactNode, useMemo } from "react";
+import { ICONS } from "../../../src/core/icons.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
 import { AppProviders, type AppWiring, createAppWiring } from "../../../src/tui/app-wiring.tsx";
 import { APP_COMMANDS } from "../../../src/tui/commands/app-commands.ts";
@@ -26,7 +28,7 @@ import { type AppSlot, AppSlotProvider, createAppSlot } from "../../../src/tui/s
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { type AppStore, createAppStore } from "../../../src/tui/state/app-state.ts";
 import { freshHome } from "../../workspace.ts";
-import { DARK_LOOK, type MemoryClipboard, type Mounted, memoryClipboard, step } from "../render.ts";
+import { type MemoryClipboard, type Mounted, memoryClipboard, step } from "../render.ts";
 
 export interface Harness {
   setup: Mounted;
@@ -144,7 +146,7 @@ export async function mountApp(mount: Mount, options: HarnessOptions = {}): Prom
       env,
       log,
       slot,
-      look: DARK_LOOK,
+      look: { theme: HACOPA, icons: ICONS.unicode },
       clipboard: clipboard.appClipboard,
       quit: () => void ran.push("quit"),
       commands: options.commands,

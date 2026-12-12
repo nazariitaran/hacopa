@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
 import type { MilestoneRecord } from "../../../src/core/milestone.ts";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
   deleteMilestone,
@@ -159,8 +159,8 @@ describe("the Milestones page", () => {
       `${"█".repeat(7)}${"░".repeat(13)}`,
     );
     const cells = cellColours(setup.captureSpans(), rowOf(frame, "Alpha"));
-    expect(cells[bar]?.fg).toBe(DARK.colours.success);
-    expect(cells[bar + 7]?.fg).toBe(DARK.colours.border);
+    expect(cells[bar]?.fg).toBe(HACOPA.colours.success);
+    expect(cells[bar + 7]?.fg).toBe(HACOPA.colours.border);
     expect(cursorLine(frame)).toContain("Alpha");
   });
 
@@ -173,9 +173,9 @@ describe("the Milestones page", () => {
   test("the page and a milestone's screen draw only the theme's colours", async () => {
     const loaded = await project();
     const page = await mountMilestones(loaded);
-    expect(strayColours(page.setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(page.setup.captureSpans(), HACOPA)).toEqual([]);
     await page.enter();
-    expect(strayColours(page.setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(page.setup.captureSpans(), HACOPA)).toEqual([]);
   });
 });
 

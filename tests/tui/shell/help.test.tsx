@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { type Mounted, mountPerTest, step } from "../render.ts";
 import { closeHandles, screenKinds } from "../state/helpers.ts";
 import { mountTickets, spread, ticketsProject } from "../tickets/helpers.tsx";
@@ -207,11 +207,11 @@ describe("help", () => {
   test("it and the palette draw only the theme's colours", async () => {
     const { setup, clock } = await mountPages(mount);
     await openHelp(setup);
-    expect(strayColours(setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(setup.captureSpans(), HACOPA)).toEqual([]);
     setup.mockInput.pressEscape();
     await step(setup, () => clock.advance(20));
     await step(setup, () => setup.mockInput.pressKey("k", { ctrl: true }));
     await step(setup, () => setup.mockInput.typeText("e"));
-    expect(strayColours(setup.captureSpans(), DARK)).toEqual([]);
+    expect(strayColours(setup.captureSpans(), HACOPA)).toEqual([]);
   });
 });

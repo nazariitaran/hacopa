@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ICONS } from "../../../src/core/icons.ts";
 import { DARK } from "../../../src/core/themes/dark.ts";
+import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import { setProjectSetting } from "../../../src/service/settings.ts";
@@ -40,7 +41,7 @@ describe("the theme and icons in the app state", () => {
 
   test("a refresh takes a theme changed in settings.json", async () => {
     const { app, fixture } = await loadedApp(0);
-    expect(app.getState().theme).toBe(DARK);
+    expect(app.getState().theme).toBe(HACOPA);
     setUserSetting(fixture.env, "theme", "light");
     await app.actions.refresh();
     expect(app.getState().theme).toBe(LIGHT);
@@ -50,9 +51,9 @@ describe("the theme and icons in the app state", () => {
     const { app } = await loadedApp(0, (_, env) => {
       writeFileSync(settingsPath(env), UNKNOWN_THEME);
     });
-    expect(app.getState().theme).toBe(DARK);
+    expect(app.getState().theme).toBe(HACOPA);
     expect(app.getState().notice).toBe(
-      'there is no theme "nope"; showing dark; the themes: catppuccin-frappe, catppuccin-latte, catppuccin-macchiato, catppuccin-mocha, dark, dracula, github-dark, github-light, gruvbox-dark, gruvbox-light, high-contrast-dark, high-contrast-light, light, monokai, nord, rose-pine, rose-pine-dawn, solarized-dark, solarized-light, tokyo-night, tokyo-night-day',
+      'there is no theme "nope"; showing hacopa; the themes: catppuccin-frappe, catppuccin-latte, catppuccin-macchiato, catppuccin-mocha, dark, dracula, github-dark, github-light, gruvbox-dark, gruvbox-light, hacopa, high-contrast-dark, high-contrast-light, light, monokai, nord, rose-pine, rose-pine-dawn, solarized-dark, solarized-light, tokyo-night, tokyo-night-day',
     );
     expect(app.getState().noticeKind).toBe("error");
     app.actions.clearNotice();
@@ -91,7 +92,7 @@ describe("the theme and icons in the app state", () => {
     const { app, logText } = await loadedApp(0, (_, env) => {
       writeFileSync(settingsPath(env), BROKEN);
     });
-    expect(app.getState().theme).toBe(DARK);
+    expect(app.getState().theme).toBe(HACOPA);
     expect(app.getState().icons).toBe(ICONS["nerd-font"]);
     expect(app.getState().notice).toContain("settings.json");
     await app.actions.refresh();

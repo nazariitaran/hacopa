@@ -1,6 +1,6 @@
 import type { TestRendererSetup } from "@opentui/core/testing";
 import { ICONS } from "../../src/core/icons.ts";
-import { DARK } from "../../src/core/themes/dark.ts";
+import { HACOPA } from "../../src/core/themes/hacopa.ts";
 import type { Theme } from "../../src/core/themes/tokens.ts";
 import { step } from "./render.ts";
 import { cellColours, lines } from "./widgets/helpers.tsx";
@@ -46,7 +46,7 @@ export async function until(setup: TestRendererSetup, check: () => boolean): Pro
 export function labelFocused(
   setup: TestRendererSetup,
   label: string,
-  theme: Theme = DARK,
+  theme: Theme = HACOPA,
 ): boolean {
   const frame = setup.captureSpans();
   const all = lines(setup.captureCharFrame());
@@ -68,7 +68,7 @@ export async function tabToField(
   label: string,
   options: { shift?: boolean; theme?: Theme } = {},
 ): Promise<string> {
-  const { shift = false, theme = DARK } = options;
+  const { shift = false, theme = HACOPA } = options;
   for (let tries = 0; tries < 20; tries++) {
     if (labelFocused(setup, label, theme)) return setup.captureCharFrame();
     await step(setup, () => setup.mockInput.pressTab({ shift }));
