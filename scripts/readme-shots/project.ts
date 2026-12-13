@@ -138,6 +138,12 @@ Checks sit in a timer wheel keyed by their next run time. The loop wakes for the
 A failed check is retried after 2 s, 4 s and 8 s before it is marked down, so a single dropped packet never pages anyone.
 `;
 
+const MVP = `Checks run, results are stored and alerts go out by email and Slack: enough to replace the cron scripts on our own servers.
+
+- **Done when** every check type has run for a week without a missed result
+- Out of scope: the status page and incidents, both in the public beta
+`;
+
 const PAGES: readonly (readonly [folder: string, name: string, body: string])[] = [
   ["", "Overview", OVERVIEW],
   ["", "Roadmap", "# Roadmap\n\nMVP, then the public beta, then 1.0.\n"],
@@ -200,7 +206,7 @@ export function makeSampleProject(cwd: string, home: string): void {
   run(["init", "--name", "beacon"]);
   run(["status", "add", "In review", "--category", "started"]);
   run(["status", "move", "In review", "--before", "Done"]);
-  run(["milestone", "create", "MVP", "--date", "2027-01-29"]);
+  run(["milestone", "create", "MVP", "--date", "2027-01-29", "--description", "-"], MVP);
   run(["milestone", "create", "Public beta", "--date", "2027-03-31"]);
   run(["milestone", "create", "1.0"]);
   for (const ticket of TICKETS) {
@@ -253,5 +259,24 @@ export function makeSampleProject(cwd: string, home: string): void {
   run(
     ["ticket", "comment", "add", "12", "--author", "claude", "--inbox", "--body", "-"],
     "Should a maintenance window pause the checks, or only the alerts?",
+  );
+  run(
+    ["ticket", "comment", "add", "24", "--author", "claude", "--inbox", "--body", "-"],
+    "Found it: the resolver falls back to IPv4 after 5 s, past the check's timeout. Fix is up for review.",
+  );
+  run(
+    [
+      "comment",
+      "create",
+      "decisions/001 SQLite for results",
+      "--quote",
+      "One file, no server.",
+      "--author",
+      "codex",
+      "--inbox",
+      "--body",
+      "-",
+    ],
+    "At 5,000 checks a minute the load test kept writes under 2 ms. Can we close this decision?",
   );
 }

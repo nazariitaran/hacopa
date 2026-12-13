@@ -1,16 +1,16 @@
 // Takes the docs site's screenshots of pages into assets/site/: a sample project made through the
-// CLI in a temporary data folder, the app drawn on OpenTUI's test renderer in the dark theme, and
+// CLI in a temporary data folder, the app drawn on OpenTUI's test renderer in the hacopa theme, and
 // each frame painted by headless Chrome in FiraCode Nerd Font Mono. macOS only.
 // Usage: bun scripts/site-shots.tsx [shot...]
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TestRendererSetup } from "@opentui/core/testing";
-import { DARK } from "../src/core/themes/dark.ts";
+import { HACOPA } from "../src/core/themes/hacopa.ts";
 import { openSession, type Session } from "./site-shots/capture.tsx";
+import { ownHome } from "./site-shots/home.ts";
 import { PAGES } from "./site-shots/pages.ts";
 import { crop, type Grid, gridOf, paint, trimmed } from "./site-shots/paint.ts";
-import { makeSampleProject } from "./site-shots/project.ts";
+import { hacopa, makeSampleProject } from "./site-shots/project.ts";
 
 type PageKey = keyof typeof PAGES;
 
@@ -83,7 +83,7 @@ const SHOTS: readonly Shot[] = [
 ];
 
 const OUT = join(import.meta.dir, "../assets/site");
-const BACKGROUND = hexToInts(DARK.colours.background);
+const BACKGROUND = hexToInts(HACOPA.colours.background);
 
 function hexToInts(hex: string): number[] {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -169,17 +169,17 @@ if (unknown.length > 0) {
   );
   process.exit(2);
 }
-const home = mkdtempSync(join(tmpdir(), "hacopa-shots-home-"));
-const cwd = mkdtempSync(join(tmpdir(), "hacopa-shots-work-"));
+// A home folder of its own keeps the real agents' skills folders out of the shots, and the data
+// folder inside it shows as ~/.hacopa.
+const userHome = await ownHome();
+const home = join(userHome, ".hacopa");
+const cwd = join(userHome, "beacon");
+mkdirSync(cwd);
 const env = { ...process.env, HACOPA_HOME: home };
 mkdirSync(OUT, { recursive: true });
-try {
-  makeSampleProject(cwd, home, Object.values(PAGES));
-  for (const shot of SHOTS) {
-    if (wanted.length === 0 || wanted.includes(shot.name)) await take(shot, cwd, env);
-  }
-} finally {
-  rmSync(home, { recursive: true, force: true });
-  rmSync(cwd, { recursive: true, force: true });
+makeSampleProject(cwd, home, Object.values(PAGES));
+hacopa(cwd, home, ["settings", "set", "theme", HACOPA.name, "--scope", "user"]);
+for (const shot of SHOTS) {
+  if (wanted.length === 0 || wanted.includes(shot.name)) await take(shot, cwd, env);
 }
 process.exit(0);

@@ -63,6 +63,8 @@ Threads anchored to a quote in a page. They follow the text when the page is edi
 
 A milestone is a named, ordered package of tickets with an optional date and progress.
 
+![A milestone with its tickets and description](assets/readme/milestone.png)
+
 A plan is a saved set of tickets drawn as a dependency graph, left to right, with optional lanes per assignee. Select a ticket to trace what it needs and what it unblocks. Each card shows whether it is done, in progress, ready or blocked, and `hacopa plan show --json` gives an agent the same answer.
 
 ![A plan with lanes per assignee and one ticket traced](assets/readme/plan.png)

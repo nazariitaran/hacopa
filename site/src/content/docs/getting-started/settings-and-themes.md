@@ -29,11 +29,13 @@ An empty value puts a setting back to its default. `--scope` is needed for a key
 
 The Settings screen of the TUI (`,`) changes the same settings.
 
+![The Appearance section of Settings](../../../../../assets/readme/settings.png)
+
 ## Themes
 
 `catppuccin-frappe`, `catppuccin-latte`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark`, `dracula`, `github-dark`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `hacopa` (default), `high-contrast-dark`, `high-contrast-light`, `light`, `monokai`, `nord`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`, `solarized-light`, `tokyo-night` and `tokyo-night-day`.
 
-Every theme passes WCAG contrast checks in hacopa's tests, and the high-contrast themes pass stricter ones. This site takes its colours from the `dark` and `light` themes.
+Every theme passes WCAG contrast checks in hacopa's tests, and the high-contrast themes pass stricter ones. This site takes its colours from the `dark` and `light` themes; its screenshots show `hacopa`.
 
 ## Icons
 

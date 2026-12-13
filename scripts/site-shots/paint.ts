@@ -1,11 +1,12 @@
 // Paints captured cells to a PNG: an HTML canvas page that headless Chrome screenshots.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CapturedFrame } from "@opentui/core";
+import { realHome } from "./home.ts";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const FONT_FOLDERS = [join(homedir(), "Library/Fonts"), "/Library/Fonts"];
+const FONT_FOLDERS = [join(realHome(), "Library/Fonts"), "/Library/Fonts"];
 const FONTS = {
   regular: "FiraCodeNerdFontMono-Regular.ttf",
   bold: "FiraCodeNerdFontMono-Bold.ttf",
@@ -282,7 +283,8 @@ ${PAINTER}
       `--screenshot=${out}`,
       `file://${page}`,
     ],
-    { stdout: "ignore", stderr: "pipe" },
+    // In the shot scripts' temporary home folder Chrome finds no keychain, and macOS asks for one.
+    { stdout: "ignore", stderr: "pipe", env: { ...process.env, HOME: realHome() } },
   );
   try {
     if ((await run.exited) !== 0 || !existsSync(out)) {

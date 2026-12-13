@@ -17,7 +17,33 @@ Run `hacopa` with no command, or with only `--project <name>`, in a terminal to 
 
 The project setting `startupPage` (`docs` or `board`) picks the page it opens on. With `hideDoneAfterDays` set, the Tickets page and the ticket pickers leave out Done tickets unchanged for longer than that many days; a picker still lists one already picked, and the command palette still finds them all. Settings has a screen of its own, on `,`.
 
+## Tickets
+
+The board shows a column per status outside the backlog category; `[` and `]` switch to the table, which `o` sorts, and to the backlog.
+
 ![The ticket board](../../../../../assets/readme/board.png)
+
+![The ticket table](../../../../../assets/readme/table.png)
+
+## Milestones
+
+The Milestones page lists the milestones in their order, each with its date and how many of its tickets are complete. `enter` opens one: its tickets, its description and its progress. `p` opens a plan of its tickets.
+
+![The Milestones page](../../../../../assets/readme/milestones.png)
+
+![A milestone with its tickets and description](../../../../../assets/readme/milestone.png)
+
+## Inbox
+
+The Inbox lists the comments agents flagged for you, newest first, with the unread count on its tab. `enter` opens the page or ticket the comment is on; see [the Inbox](../../concepts/comments/#the-inbox).
+
+![The Inbox with three unread comments](../../../../../assets/readme/inbox.png)
+
+## Settings
+
+`,` opens Settings from any screen: the project's settings and statuses, then yours, for every project: appearance, profile, keys and coding agents. See [settings and themes](../settings-and-themes/).
+
+![The Appearance section of Settings](../../../../../assets/readme/settings.png)
 
 ## Filtering and full screen
 

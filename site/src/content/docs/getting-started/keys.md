@@ -24,6 +24,8 @@ The footer shows the main keys of the current screen, and the mouse works too.
 
 The palette finds commands, tickets, pages, milestones and plans as you type. Every action of the TUI is a named command, so anything you can do with a key you can also find there.
 
+![The command palette finding a plan, a milestone and a ticket](../../../../../assets/readme/palette.png)
+
 ## Rebinding keys
 
 Each command has an id that never changes, such as `app.quit` or `app.refresh`. The Settings screen lists every command with its id and keys, and a filter that matches a name, an id or a key.

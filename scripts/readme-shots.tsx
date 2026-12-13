@@ -3,13 +3,14 @@
 // after they run. They change the project, so every run takes every shot, the hero first. macOS
 // only; needs jq.
 // Usage: bun scripts/readme-shots.tsx
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { DARK } from "../src/core/themes/dark.ts";
+import { HACOPA } from "../src/core/themes/hacopa.ts";
 import { makeSampleProject } from "./readme-shots/project.ts";
 import { openSession, type Session } from "./site-shots/capture.tsx";
+import { ownHome } from "./site-shots/home.ts";
 import { type Cell, type Grid, gridOf, paint } from "./site-shots/paint.ts";
+import { hacopa } from "./site-shots/project.ts";
 
 const MAIN = join(import.meta.dir, "../src/main.ts");
 const OUT = join(import.meta.dir, "../assets/readme");
@@ -19,10 +20,10 @@ function hexToInts(hex: string): number[] {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255, 255];
 }
 
-const BACKGROUND = hexToInts(DARK.colours.background);
-const TEXT = hexToInts(DARK.colours.text);
-const MUTED = hexToInts(DARK.colours.mutedText);
-const BORDER = hexToInts(DARK.colours.border);
+const BACKGROUND = hexToInts(HACOPA.colours.background);
+const TEXT = hexToInts(HACOPA.colours.text);
+const MUTED = hexToInts(HACOPA.colours.mutedText);
+const BORDER = hexToInts(HACOPA.colours.border);
 
 const AGENT_COMMANDS: readonly string[] = [
   "hacopa ticket list --assignee claude --category started",
@@ -94,8 +95,12 @@ async function click(session: Session, text: string): Promise<void> {
   await session.settle();
 }
 
-const home = mkdtempSync(join(tmpdir(), "hacopa-shots-home-"));
-const cwd = mkdtempSync(join(tmpdir(), "hacopa-shots-work-"));
+// A home folder of its own keeps the real agents' skills folders out of the shots, and the data
+// folder inside it shows as ~/.hacopa.
+const userHome = await ownHome();
+const home = join(userHome, ".hacopa");
+const cwd = join(userHome, "beacon");
+mkdirSync(cwd);
 const env = { ...process.env, HACOPA_HOME: home };
 
 async function shot(
@@ -121,65 +126,112 @@ function pageId(session: Session, name: string): number {
 }
 
 mkdirSync(OUT, { recursive: true });
-try {
-  makeSampleProject(cwd, home);
+makeSampleProject(cwd, home);
+hacopa(cwd, home, ["settings", "set", "theme", HACOPA.name, "--scope", "user"]);
+hacopa(cwd, home, ["settings", "set", "name", "maya", "--scope", "user"]);
 
-  await shot("hero", { cols: 128, rows: 28 }, async (session) => {
-    const { app } = session;
-    app.actions.showPage("tickets");
-    app.actions.showTicketsView("table");
-    await session.settle();
-    const lines = runAgent(cwd, env);
-    await app.actions.refresh();
-    app.actions.selectTicket(15);
-    await session.settle();
-    return [...gridOf(session.capture()), ...agentPane(lines, 128)];
-  });
+await shot("hero", { cols: 128, rows: 28 }, async (session) => {
+  const { app } = session;
+  app.actions.showPage("tickets");
+  app.actions.showTicketsView("table");
+  await session.settle();
+  const lines = runAgent(cwd, env);
+  await app.actions.refresh();
+  app.actions.selectTicket(15);
+  await session.settle();
+  return [...gridOf(session.capture()), ...agentPane(lines, 128)];
+});
 
-  await shot("board", { cols: 128, rows: 36 }, async (session) => {
-    session.app.actions.showPage("tickets");
-    session.app.actions.showTicketsView("board");
-    session.app.actions.selectTicket(10);
-    await session.settle();
-    return undefined;
-  });
+await shot("board", { cols: 128, rows: 36 }, async (session) => {
+  session.app.actions.showPage("tickets");
+  session.app.actions.showTicketsView("board");
+  session.app.actions.selectTicket(10);
+  await session.settle();
+  return undefined;
+});
 
-  await shot("ticket", { cols: 128, rows: 36 }, async (session) => {
-    session.app.actions.showPage("tickets");
-    session.app.actions.pushTicket(4);
-    await session.settle();
-    return undefined;
-  });
+await shot("ticket", { cols: 128, rows: 36 }, async (session) => {
+  session.app.actions.showPage("tickets");
+  session.app.actions.pushTicket(4);
+  await session.settle();
+  return undefined;
+});
 
-  await shot("docs", { cols: 128, rows: 44 }, async (session) => {
-    session.app.actions.showPage("docs");
-    session.app.actions.selectDoc({ kind: "page", id: pageId(session, "Overview") });
-    await session.settle();
-    return undefined;
-  });
+await shot("docs", { cols: 128, rows: 44 }, async (session) => {
+  session.app.actions.showPage("docs");
+  session.app.actions.selectDoc({ kind: "page", id: pageId(session, "Overview") });
+  await session.settle();
+  return undefined;
+});
 
-  await shot("comments", { cols: 144, rows: 36 }, async (session) => {
-    session.app.actions.showPage("docs");
-    session.app.actions.selectDoc({ kind: "page", id: pageId(session, "Check runner") });
-    await session.settle();
-    session.setup.mockInput.pressTab();
-    await session.settle();
-    session.setup.mockInput.pressKey("]");
-    await session.settle();
-    return undefined;
-  });
+await shot("comments", { cols: 144, rows: 36 }, async (session) => {
+  session.app.actions.showPage("docs");
+  session.app.actions.selectDoc({ kind: "page", id: pageId(session, "Check runner") });
+  await session.settle();
+  session.setup.mockInput.pressTab();
+  await session.settle();
+  session.setup.mockInput.pressKey("]");
+  await session.settle();
+  return undefined;
+});
 
-  await shot("plan", { cols: 160, rows: 31 }, async (session) => {
-    const plan = session.app.getState().project?.plans[0];
-    if (plan === undefined) throw new Error("no plan");
-    session.app.actions.showPage("plans");
-    session.app.actions.pushPlan(plan.id);
+await shot("plan", { cols: 160, rows: 31 }, async (session) => {
+  const plan = session.app.getState().project?.plans[0];
+  if (plan === undefined) throw new Error("no plan");
+  session.app.actions.showPage("plans");
+  session.app.actions.pushPlan(plan.id);
+  await session.settle();
+  await click(session, "#13 ");
+  return undefined;
+});
+
+await shot("table", { cols: 128, rows: 32 }, async (session) => {
+  session.app.actions.showPage("tickets");
+  session.app.actions.showTicketsView("table");
+  session.app.actions.selectTicket(5);
+  await session.settle();
+  return undefined;
+});
+
+await shot("milestones", { cols: 128, rows: 14 }, async (session) => {
+  session.app.actions.showPage("milestones");
+  await session.settle();
+  return undefined;
+});
+
+await shot("milestone", { cols: 128, rows: 22 }, async (session) => {
+  const milestone = session.app.getState().project?.milestones[0];
+  if (milestone === undefined) throw new Error("no milestone");
+  session.app.actions.showPage("milestones");
+  session.app.actions.pushMilestone(milestone.id);
+  await session.settle();
+  return undefined;
+});
+
+await shot("inbox", { cols: 128, rows: 14 }, async (session) => {
+  session.app.actions.showPage("inbox");
+  await session.settle();
+  return undefined;
+});
+
+await shot("settings", { cols: 128, rows: 26 }, async (session) => {
+  session.app.actions.showPage("tickets");
+  session.app.actions.pushScreen("settings");
+  await session.settle();
+  for (let step = 0; step < 2; step++) {
+    session.setup.mockInput.pressArrow("down");
     await session.settle();
-    await click(session, "#13 ");
-    return undefined;
-  });
-} finally {
-  rmSync(home, { recursive: true, force: true });
-  rmSync(cwd, { recursive: true, force: true });
-}
+  }
+  return undefined;
+});
+
+await shot("palette", { cols: 128, rows: 32 }, async (session) => {
+  session.app.actions.showPage("tickets");
+  await session.settle();
+  session.setup.mockInput.pressKey("k", { ctrl: true });
+  await session.settle();
+  await session.setup.mockInput.typeText("beta");
+  await session.settle();
+  return undefined;
+});
 process.exit(0);
