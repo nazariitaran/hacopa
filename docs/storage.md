@@ -242,20 +242,36 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   with rows in every table, and `RELEASED` in `tests/store/sqlite/migrations.test.ts` lists them.
   The test opens each and compares the result with a fresh database's columns, keys, indexes, table
   options (`STRICT`, `WITHOUT ROWID`, `AUTOINCREMENT`) and triggers, so a change to `schema.sql`
-  without its step fails. A release that raises the version adds its file and row; a file there
-  never changes.
+  without its step fails. A release that raises the version adds its file and row, and the file's
+  import to `RELEASED_DATABASES` in `scripts/smoke-binary.ts`, which opens each with the built
+  binary (a test checks the list against the folder); a file there never changes.
 - Opening an older database migrates it under the write lock, in one transaction: a copy of the
   file first, next to it (`project-v<version>-<time>.db`, rollback-journal mode, so it opens alone),
-  then each later step with foreign keys off and the stamp after each, then `foreign_key_check`.
-  A failure rolls every step back and keeps the copy; an unexpected error fails with `unexpected`,
-  naming the copy. The
-  copy is kept after a success too. Processes that open the database at once migrate it once: each
-  reads the stamp again under the lock.
+  then each later step with foreign keys off, each followed by its stamp, `foreign_key_check` and
+  a check that no foreign key names a missing table (`foreign_key_check` passes such a key while no
+  row uses it). A failure rolls every step back and keeps the copy, and fails with `unexpected`,
+  naming the step and the copy, whatever the step threw; the step's error is its `cause`, whose
+  stack the log keeps. The copy is kept after a success too. Processes that open the database at
+  once migrate it once: each reads the stamp again under the lock.
+- A copy is put back by hand, with every hacopa process stopped: remove `project.db-wal` and
+  `project.db-shm`, then copy the file over `project.db`. SQLite replays a `-wal` left beside a
+  restored file into it, which corrupts it. The site's Data and privacy page tells users the same;
+  hacopa has no restore command.
 - A step runs inside that transaction, so it cannot change `foreign_keys` or `journal_mode` or run
-  `VACUUM`. A table rebuild creates the new table, copies the rows, drops the old one and renames
-  the new one.
+  `VACUUM`. A table rebuild goes through `rebuildTable()` in `src/store/sqlite/rebuild.ts`, never
+  hand-written SQL. Its `CREATE TABLE` names the table, and any reference to itself, by the table's
+  own name. It keeps the table's `sqlite_sequence` value, which dropping the old table would lower
+  to the highest remaining id, so a deleted id is still never given again, and it creates the
+  table's indexes and triggers again unless the step gives their replacements. Bun's SQLite has
+  `legacy_alter_table` on, so a hand-written rename of a `<table>_new` leaves a reference to itself
+  naming `<table>_new`.
 - A database newer than `SCHEMA_VERSION` is refused with `schema-version` and a message to upgrade
   hacopa; one stamped below the baseline (0 is a file whose creation has not committed) with a
   message to recreate the project.
 - `checkProjectSchema()` in `src/service/schema.ts` reads the open connection's stamp and fails with
   `schema-version` when another hacopa has changed it. It reads nothing else.
+- A store call that fails with an SQLite error reads the stamp again and fails with
+  `schema-version` when it is not this hacopa's (`stampChecked()` in
+  `src/store/sqlite/sqlite-store.ts`, around every method of the store the provider returns), so
+  a read that meets a table or column a newer hacopa changed after the open is reported as that.
+  With the stamp unchanged, the SQLite error stays as it is.

@@ -1037,9 +1037,10 @@ export function createAppStore(options: {
   }
 
   function noticeOf(error: unknown): string {
-    return error instanceof HacopaError
-      ? error.message
-      : `an unexpected error stopped the action; see ${log.file()}`;
+    if (!(error instanceof HacopaError)) {
+      return `an unexpected error stopped the action; see ${log.file()}`;
+    }
+    return error.code === "unexpected" ? `${error.message}; see ${log.file()}` : error.message;
   }
 
   /**

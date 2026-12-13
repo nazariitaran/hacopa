@@ -107,6 +107,34 @@ describe("a log line", () => {
     for (const row of rows.slice(1)) expect(row).toMatch(/^\s+at /);
   });
 
+  test("an error's cause follows its frames, name and frames only, and a HacopaError's number details are fields", () => {
+    const folder = tempFolder();
+    const logger = createLogger({ folder, front: "cli", clock });
+    const cause = new RangeError("ZZMARKER inside");
+    const details = {
+      found: 1,
+      expected: 3,
+      step: 2,
+      path: "/ZZMARKER/project.db",
+      pid: -1,
+      time: 0,
+      ratio: Number.NaN,
+    };
+    logger.logError("cli.failed", new HacopaError("unexpected", "ZZMARKER", details, { cause }), {
+      command: commandName("ticket list"),
+    });
+    const [line] = lines(logger.file());
+    expect(readFileSync(logger.file(), "utf8")).not.toContain("ZZMARKER");
+    expect(line).toMatchObject({ code: "unexpected", found: 1, expected: 3, step: 2 });
+    expect(line).not.toHaveProperty("path");
+    expect(line).not.toHaveProperty("ratio");
+    expect(line).toMatchObject({ pid: process.pid, time: clock().toISOString() });
+    const [own, caused] = String(line?.stack).split("\nCaused by: ");
+    expect(own).toStartWith("HacopaError\n    at ");
+    expect(caused).toStartWith("RangeError\n    at ");
+    for (const row of String(caused).split("\n").slice(1)) expect(row).toMatch(/^\s+at /);
+  });
+
   test("any other error keeps its name and frames, never its message", () => {
     const folder = tempFolder();
     const logger = createLogger({ folder, front: "cli", clock });

@@ -1,8 +1,9 @@
-import { Database } from "bun:sqlite";
+import { Database, SQLiteError } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HacopaError } from "../../../src/core/errors.ts";
+import { createLogger } from "../../../src/log/logger.ts";
 import { migrationCopyPath, projectDatabasePath, projectFolder } from "../../../src/store/paths.ts";
 import {
   checkSchemaVersion,
@@ -86,6 +87,8 @@ function rowCounts(db: Database): Record<string, number> {
 }
 
 const normalized = (sql: string | null) => (sql ?? "").replace(/\s+/g, " ").trim();
+const withoutComments = (sql: string | null) =>
+  (sql ?? "").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /**
  * The structure a migrated database must share with a fresh one: each table's columns, keys and
@@ -126,7 +129,7 @@ function shapeOf(db: Database): unknown[] {
       name,
       strict: kind?.strict,
       withoutRowid: kind?.wr,
-      autoincrement: /\bAUTOINCREMENT\b/i.test(object.sql ?? ""),
+      autoincrement: /\bAUTOINCREMENT\b/i.test(withoutComments(object.sql)),
       columns: db.query(`PRAGMA table_xinfo("${name}")`).all(),
       foreignKeys: db.query(`PRAGMA foreign_key_list("${name}")`).all(),
       indexes,
@@ -354,7 +357,13 @@ describe("migrating", () => {
       expect(error).toBeInstanceOf(HacopaError);
       const failure = error as HacopaError;
       expect(failure.code).toBe("unexpected");
-      expect(failure.details).toEqual({ found: BASELINE_VERSION, expected: BASELINE_VERSION + 2 });
+      expect(failure.details).toEqual({
+        found: BASELINE_VERSION,
+        expected: BASELINE_VERSION + 2,
+        step: BASELINE_VERSION + 2,
+      });
+      expect(failure.message).toContain(`the step to version ${BASELINE_VERSION + 2} failed`);
+      expect(failure.cause).toBeInstanceOf(Error);
       const [copy] = copiesIn(folder);
       expect(failure.message).toContain(join(folder, copy as string));
       expect(failure.message).toContain("it is unchanged");
@@ -363,6 +372,62 @@ describe("migrating", () => {
       expect(versionOf(join(folder, copy as string))).toBe(BASELINE_VERSION);
     });
   }
+
+  test("keeps the step's own error as the cause, and the log line names the step and both stacks", async () => {
+    const { folder, path } = releasedDatabase();
+    const missingTable: Migration = {
+      version: BASELINE_VERSION + 2,
+      migrate: (db) => db.run("UPDATE no_such_table SET x = 1"),
+    };
+    let error: unknown;
+    try {
+      (await openDatabaseFile(path, [addColumn, missingTable])).close();
+    } catch (caught) {
+      error = caught;
+    }
+    const failure = error as HacopaError;
+    expect(failure.code).toBe("unexpected");
+    expect(failure.cause).toBeInstanceOf(SQLiteError);
+    expect((failure.cause as SQLiteError).message).toContain("no_such_table");
+
+    const logger = createLogger({ folder: join(folder, "logs"), front: "cli" });
+    logger.logError("cli.unexpected", failure);
+    const text = readFileSync(logger.file(), "utf8");
+    expect(text).not.toContain("no_such_table");
+    expect(text).not.toContain(folder);
+    const line = JSON.parse(text);
+    expect(line).toMatchObject({ code: "unexpected", step: BASELINE_VERSION + 2 });
+    expect(line.stack).toContain("\nCaused by: SQLiteError\n");
+    expect(line.stack).toContain("migrations.test.ts");
+  });
+
+  test("a HacopaError a step throws is reported as the failed migration, with the copy", async () => {
+    const { folder, path } = releasedDatabase();
+    const refused = new HacopaError("validation", "a value is out of range", { rule: "test" });
+    const step: Migration = {
+      version: BASELINE_VERSION + 1,
+      migrate: () => {
+        throw refused;
+      },
+    };
+    let error: unknown;
+    try {
+      (await openDatabaseFile(path, [step])).close();
+    } catch (caught) {
+      error = caught;
+    }
+    const failure = error as HacopaError;
+    expect(failure.code).toBe("unexpected");
+    expect(failure.cause).toBe(refused);
+    expect(failure.details).toEqual({
+      found: BASELINE_VERSION,
+      expected: BASELINE_VERSION + 1,
+      step: BASELINE_VERSION + 1,
+    });
+    const [copy] = copiesIn(folder);
+    expect(failure.message).toContain(join(folder, copy as string));
+    expect(versionOf(path)).toBe(BASELINE_VERSION);
+  });
 
   test("a newer database is refused and gets no copy", async () => {
     const { folder, path } = releasedDatabase();
@@ -392,6 +457,26 @@ describe("migrating", () => {
     expect((error as HacopaError).message).toContain("recreate the project");
     expect(versionOf(path)).toBe(BASELINE_VERSION - 1);
     expect(copiesIn(folder)).toEqual([]);
+  });
+});
+
+describe("the structure compared", () => {
+  test("counts AUTOINCREMENT only outside an SQL comment", () => {
+    const shape = (create: string) => {
+      const db = new Database(":memory:");
+      try {
+        db.run(create);
+        return shapeOf(db);
+      } finally {
+        db.close();
+      }
+    };
+    const plain = shape("CREATE TABLE t (id INTEGER PRIMARY KEY)");
+    expect(shape("CREATE TABLE t (\n  id INTEGER PRIMARY KEY -- no AUTOINCREMENT\n)")).toEqual(
+      plain,
+    );
+    expect(shape("CREATE TABLE t (id INTEGER PRIMARY KEY /* AUTOINCREMENT */)")).toEqual(plain);
+    expect(shape("CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT)")).not.toEqual(plain);
   });
 });
 

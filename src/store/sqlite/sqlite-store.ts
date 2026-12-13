@@ -1,4 +1,4 @@
-import type { Database } from "bun:sqlite";
+import { type Database, SQLiteError } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import type {
   PageThread,
@@ -653,6 +653,44 @@ export class SqliteStore implements Store {
   }
 }
 
+/**
+ * The error a failed call reports. A newer hacopa can change the file after it was opened, and a read
+ * then fails on a table or column it changed; that is `schema-version`, as a write's check under the
+ * lock makes it. An SQLite error with the stamp unchanged stays as it is.
+ */
+function afterStampCheck(db: Database, error: unknown): unknown {
+  if (!(error instanceof SQLiteError)) return error;
+  let found: number;
+  try {
+    found = userVersion(db);
+  } catch {
+    return error;
+  }
+  try {
+    checkSchemaVersion(found);
+  } catch (refusal) {
+    return refusal;
+  }
+  return error;
+}
+
+/** The store, each of whose methods reports a failure through `afterStampCheck()`. */
+function stampChecked(store: SqliteStore, db: Database): Store {
+  return new Proxy(store, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function" || key in Object.prototype) return value;
+      return async (...args: unknown[]) => {
+        try {
+          return await value.apply(target, args);
+        } catch (error) {
+          throw afterStampCheck(db, error);
+        }
+      };
+    },
+  });
+}
+
 function passes(check: () => void): boolean {
   try {
     check();
@@ -679,7 +717,8 @@ export async function createProjectDatabase(
 ): Promise<Store> {
   checkProjectName(project.name);
   mkdirSync(projectFolder(project.id, env), { recursive: true, mode: 0o700 });
-  return new SqliteStore(await createDatabaseFile(projectDatabasePath(project.id, env), project));
+  const db = await createDatabaseFile(projectDatabasePath(project.id, env), project);
+  return stampChecked(new SqliteStore(db), db);
 }
 
 export async function openProjectDatabase(id: string, env: Env = process.env): Promise<Store> {
@@ -687,5 +726,6 @@ export async function openProjectDatabase(id: string, env: Env = process.env): P
   if (!existsSync(path)) {
     throw new HacopaError("not-found", `project ${id} has no database`, { project: id });
   }
-  return new SqliteStore(await openDatabaseFile(path));
+  const db = await openDatabaseFile(path);
+  return stampChecked(new SqliteStore(db), db);
 }

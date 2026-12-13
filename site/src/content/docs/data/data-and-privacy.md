@@ -18,6 +18,18 @@ Everything is in `~/.hacopa`:
 
 Set `HACOPA_HOME` to use another folder. Backing up a project is copying its folder under `projects/`.
 
+## Upgrades
+
+When a newer hacopa opens a project made by an older one, it updates the project's database, and first writes a copy of it as it was beside it: `projects/<id>/project-v<version>-<time>.db`. The copy is kept. If the update fails, the database is left unchanged and the error names the copy.
+
+To put a copy back:
+
+1. Quit every hacopa that may have the project open, the TUI and any command or agent running.
+2. Delete `project.db-wal` and `project.db-shm` from the project's folder, if they are there.
+3. Copy the copy over `project.db`.
+
+Never skip the second step: SQLite replays a `project.db-wal` left beside the file into it, and that corrupts the copy put back. The copy opens in the hacopa version that made it; a newer one updates it again.
+
 ## The log
 
 The diagnostic log holds what happened, never what you wrote: its fields are numbers, booleans and ids, and it never holds ticket, page or comment content or an error message. `hacopa logs` prints it, and `--debug` on any command logs at the debug level and mirrors it to stderr.

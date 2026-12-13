@@ -53,6 +53,22 @@ function standaloneImage(db: Database): Uint8Array {
   return image;
 }
 
+/**
+ * Whether a foreign key names a table the database does not have. `foreign_key_check` passes such a
+ * key while no row uses it, and the first insert that does fails.
+ */
+function hasMissingParentTable(db: Database): boolean {
+  const missing = db
+    .query(
+      `SELECT 1 FROM sqlite_schema s, pragma_foreign_key_list(s.name) f
+       WHERE s.type = 'table'
+         AND NOT EXISTS (SELECT 1 FROM sqlite_schema p WHERE p.type = 'table' AND lower(p.name) = lower(f."table"))
+       LIMIT 1`,
+    )
+    .get();
+  return missing !== null;
+}
+
 function canMigrate(found: number, target: number): boolean {
   return found >= BASELINE_VERSION && found < target;
 }
@@ -71,6 +87,7 @@ export function migrateDatabase(
   const target = latestVersion(migrations);
   let found = 0;
   let copy: string | undefined;
+  let step = 0;
   const foreignKeys = db.query<{ foreign_keys: number }, []>("PRAGMA foreign_keys").get();
   // A step may rebuild a table, which needs foreign keys off; the check before the commit stands in.
   db.run("PRAGMA foreign_keys = OFF");
@@ -82,21 +99,27 @@ export function migrateDatabase(
       const copyPath = migrationCopyPath(path, found, now);
       writeFileAtomically(copyPath, standaloneImage(db));
       copy = copyPath;
-      for (const step of migrations) {
-        if (step.version <= found) continue;
-        step.migrate(db);
-        db.run(`PRAGMA user_version = ${step.version}`);
-      }
-      if (db.query("PRAGMA foreign_key_check").all().length > 0) {
-        throw new Error("a migration left a reference to a missing row");
+      // Each step's result is a released schema, so each is checked, and a failure names its step.
+      for (const migration of migrations) {
+        if (migration.version <= found) continue;
+        step = migration.version;
+        migration.migrate(db);
+        db.run(`PRAGMA user_version = ${step}`);
+        if (db.query("PRAGMA foreign_key_check").all().length > 0) {
+          throw new Error("a migration left a reference to a missing row");
+        }
+        if (hasMissingParentTable(db)) {
+          throw new Error("a migration left a foreign key naming a missing table");
+        }
       }
     }).immediate();
   } catch (error) {
-    if (copy === undefined || error instanceof HacopaError) throw error;
+    if (copy === undefined) throw error;
     throw new HacopaError(
       "unexpected",
-      `the project database could not be updated from schema version ${found} to ${target}; it is unchanged, and ${copy} is a copy of it`,
-      { found, expected: target },
+      `the project database could not be updated from schema version ${found} to ${target}, as the step to version ${step} failed; it is unchanged, and ${copy} is a copy of it`,
+      { found, expected: target, step },
+      { cause: error },
     );
   } finally {
     if (foreignKeys?.foreign_keys === 1) db.run("PRAGMA foreign_keys = ON");

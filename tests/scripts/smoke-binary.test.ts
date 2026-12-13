@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
+import { basename, join } from "node:path";
+import { RELEASED_DATABASES } from "../../scripts/smoke-binary.ts";
 
 const SCRIPT = join(import.meta.dir, "../../scripts/smoke-binary.ts");
 
@@ -22,6 +24,12 @@ describe("smoke-binary", () => {
       expect(run.exitCode).toBe(2);
       expect(run.stderr).toBe("usage: bun scripts/smoke-binary.ts <binary>\n");
     }
+  });
+
+  test("it builds in every file of the released databases' folder", () => {
+    const folder = join(import.meta.dir, "../fixtures/databases");
+    expect(RELEASED_DATABASES.map((released) => released.file)).toEqual(readdirSync(folder).sort());
+    for (const released of RELEASED_DATABASES) expect(basename(released.path)).toBe(released.file);
   });
 
   test("a program that is not hacopa fails the first step, which it names", () => {

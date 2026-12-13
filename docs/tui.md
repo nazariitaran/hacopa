@@ -45,6 +45,11 @@ the keys; this file holds the mechanics behind them.
   restores the title, writes `tui.exit` and exits. Quit exits 0, a signal `128 + n`, and a
   crash (the error boundary, `uncaughtException`, `unhandledRejection`, a renderer that fails to
   start) logs `tui.crash` with the stack, prints one stderr line pointing to the log file and exits 1.
+- The project is opened after the first frame, so a failed migration or a `schema-version` refusal
+  comes after the terminal is taken. Such an open failure (`startFailure()`) ends the TUI the same
+  way: the notice of the open, whole, is the stderr line after the terminal is restored, and it
+  exits 1. The shell never stays up without the project, where the notice line would cut the
+  message, a migration copy's path included, to the screen's width.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only (`src/tui/test-crash.tsx`).
 
 ## Commands and keys

@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
-import { type ErrorCode, HacopaError, redactedStack } from "../core/errors.ts";
+import { type ErrorCode, errorTrace, HacopaError, numberDetails } from "../core/errors.ts";
 import type { ProjectId } from "../core/ids.ts";
 import { LOG_LEVELS as LEVELS, type LogLevel as Level } from "../core/log-levels.ts";
 
@@ -40,7 +40,7 @@ export interface Logger {
   warn(event: EventName, fields?: Fields): void;
   info(event: EventName, fields?: Fields): void;
   debug(event: EventName, fields?: Fields): void;
-  /** Writes the name and stack frames, never the message, and a HacopaError's code. */
+  /** Writes `errorTrace()`, never a message; a HacopaError adds its code and `numberDetails()`. */
   logError(event: EventName, error: unknown, fields?: Fields): void;
   /** Writes captured `console.*` output, the one way other free text enters the log. */
   logConsole(level: Level, text: string): void;
@@ -81,6 +81,9 @@ export function pruneLogs(folder: string, now: Date): void {
     });
   }
 }
+
+/** The fields every line starts with, which an error's details never replace. */
+const BASE_FIELDS = new Set(["time", "level", "pid", "front", "project", "event"]);
 
 export function createLogger(options: LoggerOptions): Logger {
   const { folder, front, mirror, clock = () => new Date() } = options;
@@ -134,8 +137,10 @@ export function createLogger(options: LoggerOptions): Logger {
     debug: (event, fields = {}) => write("debug", event, fields),
     logError(event, error, fields = {}) {
       if (!(error instanceof Error)) return write("error", event, { ...fields, stack: null });
-      const code = error instanceof HacopaError ? { code: error.code } : {};
-      write("error", event, { ...fields, stack: redactedStack(error), ...code });
+      const stack = errorTrace(error);
+      if (!(error instanceof HacopaError)) return write("error", event, { ...fields, stack });
+      const details = Object.entries(numberDetails(error)).filter(([key]) => !BASE_FIELDS.has(key));
+      write("error", event, { ...Object.fromEntries(details), code: error.code, ...fields, stack });
     },
     logConsole: (level, text) => write(level, "console.output", { text }),
     setProject(id) {

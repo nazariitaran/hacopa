@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -12,6 +13,8 @@ import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
 import { createProject, listProjects, openProject } from "../../src/service/projects.ts";
 import { createTicket } from "../../src/service/tickets.ts";
+import { projectDatabasePath } from "../../src/store/paths.ts";
+import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
 import { git, listTree, workFolder } from "../workspace.ts";
 import {
   cellsWritten,
@@ -350,6 +353,30 @@ describe("a crash", () => {
       TIMEOUT,
     );
   }
+});
+
+describe("a project that does not open", () => {
+  test(
+    "restores the terminal, prints the whole message after it and exits 1",
+    async () => {
+      const home = newHome();
+      const cwd = await registeredFolder(home);
+      const [project] = listProjects({ HACOPA_HOME: home });
+      if (project === undefined) throw new Error("the project was created");
+      const db = new Database(projectDatabasePath(project.id, { HACOPA_HOME: home }));
+      db.run(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+      db.close();
+      const run = await runTui({ kitty: true, home, cwd });
+      expect(run.exitCode).toBe(1);
+      expectRestored(run, true);
+      expect(printedAfterExit(run.output)).toEqual([
+        `hacopa: the project database has schema version ${SCHEMA_VERSION + 1} and this hacopa reads version ${SCHEMA_VERSION}; upgrade hacopa to open it, or restart it if it was upgraded`,
+      ]);
+      expect(events(run, "tui.error")).toMatchObject([{ code: "schema-version" }]);
+      expect(events(run, "tui.exit")).toMatchObject([{ exitCode: 1 }]);
+    },
+    TIMEOUT,
+  );
 });
 
 describe("React DevTools", () => {

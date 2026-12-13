@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { Database, SQLiteError } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -193,6 +193,16 @@ describe("opening a project database", () => {
     const hash = hashOf(path);
     expect((await rejectionOf(createProjectDatabase(project))).code).toBe("schema-version");
     expect(hashOf(path)).toBe(hash);
+  });
+
+  test("an opened store keeps the methods every object has", async () => {
+    const store = await createProjectDatabase(newProject());
+    try {
+      expect(store.toString()).toBe("[object Object]");
+      expect(store.constructor.name).toBe("SqliteStore");
+    } finally {
+      await store.close();
+    }
   });
 
   test("an open store sees a stamp another connection writes, and the check reads only that", async () => {
@@ -408,5 +418,56 @@ describe("a write transaction", () => {
     ).toThrow("stop");
     expect(db.query(name).get()).toEqual({ value: "kept" });
     db.close();
+  });
+});
+
+describe("a read after a newer hacopa changed the file", () => {
+  /** What a newer hacopa's migration could do to the file under an open store. */
+  function changeUnder(path: string, version: number): void {
+    const db = new Database(path);
+    db.run("ALTER TABLE ticket RENAME COLUMN assignee TO owner");
+    db.run("ALTER TABLE page_thread RENAME COLUMN resolved TO is_resolved");
+    db.run(`PRAGMA user_version = ${version}`);
+    db.close();
+  }
+
+  test("fails with schema-version instead of the SQLite error", async () => {
+    const { id, path } = await createdDatabase();
+    const store = await openProjectDatabase(id);
+    try {
+      await store.createTicket({ title: "One" }, 1);
+      changeUnder(path, SCHEMA_VERSION + 1);
+      for (const read of [
+        () => store.listTickets(),
+        () => store.getTicket(1),
+        () => store.listPageThreads(),
+      ]) {
+        const error = await rejectionOf(read());
+        expect(error).toBeInstanceOf(HacopaError);
+        expect((error as HacopaError).code).toBe("schema-version");
+        expect((error as HacopaError).details).toEqual({
+          found: SCHEMA_VERSION + 1,
+          expected: SCHEMA_VERSION,
+        });
+      }
+    } finally {
+      await store.close();
+    }
+  });
+
+  test("an SQLite error with the stamp unchanged is the SQLite error", async () => {
+    const { id, path } = await createdDatabase();
+    const store = await openProjectDatabase(id);
+    try {
+      changeUnder(path, SCHEMA_VERSION);
+      const error = await store.listTickets().then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeInstanceOf(SQLiteError);
+      expect((error as Error).message).toContain("assignee");
+    } finally {
+      await store.close();
+    }
   });
 });

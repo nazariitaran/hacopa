@@ -19,7 +19,12 @@ import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
 import { BASELINE_VERSION } from "../../src/store/sqlite/migrations.ts";
-import { findOrCreateProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
+import {
+  findOrCreateProject,
+  openAppState,
+  startFailure,
+  type TuiPlace,
+} from "../../src/tui/main.tsx";
 import type { AppStore } from "../../src/tui/state/app-state.ts";
 import { catchHacopaError } from "../hacopa-error.ts";
 import { freshHome, workFolder } from "../workspace.ts";
@@ -144,6 +149,25 @@ describe("the app state at start-up", () => {
     expect(app.getState().project).toBeNull();
     expect(app.getState().notice).toContain("upgrade hacopa");
     expect(app.getState().readOnly).toBe(false);
+  });
+
+  test("an open that fails is the start-up's failure, with the error's whole message", async () => {
+    const { cwd, env, log, path } = await place();
+    stampDatabase(path, SCHEMA_VERSION + 1);
+    const where = { cwd, env };
+    const project = await findOrCreateProject(where);
+    const app = await openAppState(where, project, log);
+    expect(startFailure(app, project)).toBe(
+      `the project database has schema version ${SCHEMA_VERSION + 1} and this hacopa reads version ${SCHEMA_VERSION}; upgrade hacopa to open it, or restart it if it was upgraded`,
+    );
+  });
+
+  test("an open that loads is no start-up failure", async () => {
+    const { cwd, env, log } = await place();
+    const project = await findOrCreateProject({ cwd, env });
+    const app = await openAppState({ cwd, env }, project, log);
+    expect(startFailure(app, project)).toBeNull();
+    await app.getState().project?.handle.close();
   });
 
   test("an open that fails is logged with the project, and the lines after it name none", async () => {

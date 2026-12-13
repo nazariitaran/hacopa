@@ -29,8 +29,14 @@ export class HacopaError extends Error {
   readonly code: ErrorCode;
   readonly details: ErrorDetails;
 
-  constructor(code: ErrorCode, message: string, details: ErrorDetails = {}) {
-    super(message);
+  /** `cause` is the error this one reports, which the log keeps and the message does not show. */
+  constructor(
+    code: ErrorCode,
+    message: string,
+    details: ErrorDetails = {},
+    options: { readonly cause?: unknown } = {},
+  ) {
+    super(message, options);
     this.code = code;
     this.details = details;
   }
@@ -49,4 +55,19 @@ export function redactedStack(error: Error): string {
   const header = error.message === "" ? error.name : `${error.name}: ${error.message}`;
   const rows = stack.startsWith(header) ? stack.slice(header.length).split("\n") : [];
   return [error.name, ...rows.filter((row) => /^\s+at /.test(row))].join("\n");
+}
+
+/** `redactedStack()`, followed by its cause's, so the root of an error that wraps another is kept. */
+export function errorTrace(error: Error): string {
+  const own = redactedStack(error);
+  return error.cause instanceof Error ? `${own}\nCaused by: ${redactedStack(error.cause)}` : own;
+}
+
+/** The numbers among a HacopaError's details, such as an id or a schema version, never content. */
+export function numberDetails(error: HacopaError): Record<string, number> {
+  const numbers: Record<string, number> = {};
+  for (const [key, value] of Object.entries(error.details)) {
+    if (typeof value === "number" && Number.isFinite(value)) numbers[key] = value;
+  }
+  return numbers;
 }

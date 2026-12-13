@@ -2,11 +2,19 @@
 // folder, never the real ones. It stops at the first step that fails and names it.
 // Usage: bun scripts/smoke-binary.ts <binary>
 // It also runs compiled, on a machine with no Bun: the version it expects is built in.
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { Database } from "bun:sqlite";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
+import { SCHEMA_VERSION } from "../src/store/sqlite/database.ts";
+import projectV1 from "../tests/fixtures/databases/project-v1.db" with { type: "file" };
 import { runPty } from "../tests/tui/pty.ts";
+
+/** Every file of `tests/fixtures/databases/`, built in so a compiled run has them. */
+export const RELEASED_DATABASES: readonly { readonly file: string; readonly path: string }[] = [
+  { file: "project-v1.db", path: projectV1 },
+];
 
 // The rule under the header is drawn in one piece, so it marks the first frame.
 const FIRST_FRAME = "─".repeat(8);
@@ -24,6 +32,50 @@ function check(holds: boolean, what: string, output?: Output): void {
   if (holds) return;
   const shown = output === undefined ? "" : `\n${`${output.stdout}${output.stderr}`.trim()}`;
   throw new StepFailed(`${what}${shown}`);
+}
+
+/**
+ * A data folder holding only a copy of `database`, registered with no folder, so `--project` opens
+ * it; the copy's `user_version` is `stamp` when given.
+ */
+async function dataFolderWith(
+  root: string,
+  database: string,
+  stamp?: number,
+): Promise<{ home: string; name: string; path: string }> {
+  const home = mkdtempSync(join(root, "data-"));
+  const staged = join(home, "staged.db");
+  await Bun.write(staged, Bun.file(database));
+  const db = new Database(staged);
+  let id: string;
+  let name: string;
+  try {
+    const setting = (key: string) =>
+      db.query<{ value: string }, [string]>("SELECT value FROM setting WHERE key = ?").get(key)
+        ?.value ?? "";
+    id = setting("project-id");
+    name = setting("project-name");
+    if (stamp !== undefined) db.run(`PRAGMA user_version = ${stamp}`);
+  } finally {
+    db.close();
+  }
+  const folder = join(home, "projects", id);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const path = join(folder, "project.db");
+  await Bun.write(path, Bun.file(staged));
+  rmSync(staged);
+  const registry = { version: 1, projects: [{ id, name, folders: [] }] };
+  writeFileSync(join(home, "registry.json"), `${JSON.stringify(registry)}\n`);
+  return { home, name, path };
+}
+
+function userVersionOf(path: string): number {
+  const db = new Database(path, { readonly: true });
+  try {
+    return db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version ?? 0;
+  } finally {
+    db.close();
+  }
 }
 
 function json(output: Output, stream: "stdout" | "stderr" = "stdout"): unknown {
@@ -67,10 +119,10 @@ async function main(argv: readonly string[]): Promise<void> {
     HACOPA_HOME: home,
   };
 
-  function cli(args: readonly string[], stdin?: string): Output {
+  function cli(args: readonly string[], stdin?: string, dataHome = home): Output {
     const result = Bun.spawnSync([binary, ...args], {
       cwd: work,
-      env,
+      env: { ...env, HACOPA_HOME: dataHome },
       stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
       stdout: "pipe",
       stderr: "pipe",
@@ -181,6 +233,44 @@ async function main(argv: readonly string[]): Promise<void> {
           (line) => line.event === "cli.call" && line.command === "init",
         );
         check(out.exitCode === 0 && calls.length === 1, "the .env log level was read", out);
+      },
+    ],
+    [
+      "it opens a copy of each released database at this build's schema version",
+      async () => {
+        for (const released of RELEASED_DATABASES) {
+          const copy = await dataFolderWith(root, released.path);
+          const out = cli(
+            ["ticket", "list", "--project", copy.name, "--json"],
+            undefined,
+            copy.home,
+          );
+          const tickets = out.exitCode === 0 ? (json(out) as unknown[]) : [];
+          check(tickets.length > 0, `${released.file} did not open with its tickets`, out);
+          check(
+            userVersionOf(copy.path) === SCHEMA_VERSION,
+            `${released.file} is not at schema version ${SCHEMA_VERSION}`,
+          );
+        }
+      },
+    ],
+    [
+      "it refuses a database newer than itself with schema-version",
+      async () => {
+        const newer = SCHEMA_VERSION + 1;
+        const [released] = RELEASED_DATABASES;
+        if (released === undefined) throw new StepFailed("no released database is built in");
+        const copy = await dataFolderWith(root, released.path, newer);
+        const out = cli(["ticket", "list", "--project", copy.name, "--json"], undefined, copy.home);
+        const error = (json(out, "stderr") as { error?: { code?: string } }).error;
+        check(
+          out.exitCode === 1 && error?.code === "schema-version",
+          "expected schema-version",
+          out,
+        );
+        check(userVersionOf(copy.path) === newer, "the newer database was changed");
+        const files = readdirSync(join(copy.path, ".."));
+        check(!files.some((file) => file.startsWith("project-v")), "the newer database got a copy");
       },
     ],
     [

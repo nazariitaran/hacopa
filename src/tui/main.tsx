@@ -49,7 +49,11 @@ function terminalBackground(colour: string): string {
   return `\x1b]11;rgb:${hex.slice(0, 2)}/${hex.slice(2, 4)}/${hex.slice(4, 6)}\x07`;
 }
 
-type Ending = { kind: "quit" } | { kind: "signal"; signal: SignalName } | { kind: "crash" };
+type Ending =
+  | { kind: "quit" }
+  | { kind: "signal"; signal: SignalName }
+  | { kind: "crash" }
+  | { kind: "failed"; message: string };
 const QUIT: Ending = { kind: "quit" };
 const CRASH: Ending = { kind: "crash" };
 
@@ -61,7 +65,7 @@ function write(fd: 1 | 2, text: string): void {
 
 function endingExitCode(ending: Ending): number {
   if (ending.kind === "signal") return 128 + SIGNAL_NUMBERS[ending.signal];
-  return ending.kind === "crash" ? 1 : 0;
+  return ending.kind === "quit" ? 0 : 1;
 }
 
 function tuiLogger(env: Env): Logger {
@@ -101,6 +105,16 @@ export async function openAppState(
     app.actions.showTarget(place.open);
   }
   return app;
+}
+
+/**
+ * Why the project found at start-up is not open, from the notice of the open that failed; null when
+ * it is open or none was found.
+ */
+export function startFailure(app: AppStore, project: Project | null): string | null {
+  const state = app.getState();
+  if (project === null || state.project !== null) return null;
+  return state.notice ?? "the project could not be opened";
 }
 
 /**
@@ -183,6 +197,8 @@ export async function runTui(
       });
       if (final.kind === "crash") {
         write(2, `hacopa: an unexpected error stopped the app; see ${log.file()}\n`);
+      } else if (final.kind === "failed") {
+        write(2, `hacopa: ${sanitize(final.message)}\n`);
       }
     }
     process.exit(exitCode);
@@ -280,6 +296,9 @@ export async function runTui(
       log.prune();
       openAppState(place, project, log).then(async (opened) => {
         if (ending !== undefined) return closeProject(opened);
+        // The shell has nothing to show without the project, and a notice there is cut to one line.
+        const failure = startFailure(opened, project);
+        if (failure !== null) return end({ kind: "failed", message: failure });
         wiring.attach(opened);
       }, crash);
     });

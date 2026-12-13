@@ -15,7 +15,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   cannot reach the log through a field. Free text enters only through `logError()` (an error's
   stack) and `logConsole()` (captured `console.*` output). `logError()` writes an error's name and
   stack frames (`redactedStack()`), never its message, which can hold a name, a path or an argument
-  value; a `HacopaError` adds its `code`.
+  value, followed by its `cause`'s the same way (`errorTrace()`); a `HacopaError` adds its `code`
+  and the numbers among its details (`numberDetails()`), such as the step a failed migration
+  stopped at.
 - A line that cannot be written is dropped; no log call throws.
 - A write that takes the day's file to 25 MiB renames it `YYYY-MM-DD.1.jsonl`, replacing the one
   moved aside before, and prunes the folder; the next line starts a new file. So a day keeps at most

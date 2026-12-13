@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -234,6 +235,19 @@ describe("a newer database", () => {
     expect(await app.actions.createTicket({ title: "Refused" })).toBeUndefined();
     expect(app.getState().readOnly).toBe(true);
     expect(ticketRows(fixture.databasePath)).toBe(3);
+  });
+
+  test("a refresh after a newer hacopa changed a table ends read-only with the restart notice", async () => {
+    const { app, fixture } = await loadedApp();
+    const db = new Database(fixture.databasePath);
+    db.run("ALTER TABLE page_thread RENAME COLUMN resolved TO is_resolved");
+    db.run("ALTER TABLE ticket RENAME COLUMN assignee TO owner");
+    db.run(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+    db.close();
+
+    expect(await app.actions.refresh()).toBe(false);
+    expect(app.getState().readOnly).toBe(true);
+    expect(app.getState().notice).toBe(RESTART_NOTICE);
   });
 
   test("the log line has the code schema-version", async () => {
