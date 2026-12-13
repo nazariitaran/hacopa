@@ -24,6 +24,9 @@ for (const [key, value] of Object.entries(process.env)) {
   if (value !== undefined && key !== "DEV") env[key] = value;
 }
 env.HACOPA_HOME = home;
+// A home folder with no coding agent in it, so the TUI asks nothing about its skill.
+const user = mkdtempSync(join(tmpdir(), "hacopa-bench-user-"));
+env.HOME = user;
 // hacopa runs in a folder that opens a project, so it starts on its startup page.
 const work = mkdtempSync(join(tmpdir(), "hacopa-bench-work-"));
 const { project } = await createProject({ cwd: work, env: { HACOPA_HOME: home }, name: "bench" });
@@ -120,5 +123,6 @@ try {
 } finally {
   rmSync(home, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
+  rmSync(user, { recursive: true, force: true });
 }
 process.exitCode = met ? 0 : 1;

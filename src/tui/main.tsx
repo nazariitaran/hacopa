@@ -300,6 +300,8 @@ export async function runTui(
         const failure = startFailure(opened, project);
         if (failure !== null) return end({ kind: "failed", message: failure });
         wiring.attach(opened);
+        const { offerAgentSkill } = await import("./settings/agent-offer.ts");
+        await offerAgentSkill(opened);
       }, crash);
     });
     const crashMode = testCrashMode(env);

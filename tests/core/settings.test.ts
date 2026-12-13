@@ -33,7 +33,7 @@ describe("user settings", () => {
       "keyBindings",
       "editingKeys",
       "name",
-      "agentIntegration",
+      "agentSkills",
     ]);
     expect(userSettingsOf({})).toEqual({
       theme: "hacopa",
@@ -41,15 +41,19 @@ describe("user settings", () => {
       keyBindings: {},
       editingKeys: "platform",
       name: undefined,
-      agentIntegration: false,
+      agentSkills: undefined,
     });
     expect(USER_SETTING_DEFAULTS).toEqual(userSettingsOf({}));
   });
 
   test("values from the command line become typed values", () => {
     expect(userSettingFromText("theme", "light")).toBe("light");
-    expect(userSettingFromText("agentIntegration", "true")).toBe(true);
-    expect(userSettingFromText("agentIntegration", "false")).toBe(false);
+    for (const text of ["claude", RESET]) {
+      expectHacopaError(() => userSettingFromText("agentSkills", text), {
+        code: "validation",
+        details: { rule: "agent-skills" },
+      });
+    }
     expect(userSettingFromText("keyBindings", '{"app.quit":["ctrl+q"]}')).toEqual({
       "app.quit": ["ctrl+q"],
     });
@@ -75,7 +79,10 @@ describe("user settings", () => {
       ["editingKeys", "windows", "editing-keys"],
       ["name", "a\nb", "user-name"],
       ["name", 7, "user-name"],
-      ["agentIntegration", "yes", "agent-integration"],
+      ["agentSkills", "claude", "agent-skills"],
+      ["agentSkills", ["claude", "claude"], "agent-skills"],
+      ["agentSkills", [""], "agent-skills"],
+      ["agentSkills", ["nope"], "unknown-agent"],
     ];
     for (const [key, value, rule] of refusals) {
       expectHacopaError(() => withUserSetting(stored, key, value), { code: "validation", rule });
@@ -99,9 +106,9 @@ describe("user settings", () => {
   });
 
   test("the stored file is checked strictly, naming the key at fault", () => {
-    expect(checkStoredUserSettings({ theme: "light", agentIntegration: true })).toEqual({
+    expect(checkStoredUserSettings({ theme: "light", agentSkills: ["claude", "later"] })).toEqual({
       theme: "light",
-      agentIntegration: true,
+      agentSkills: ["claude", "later"],
     });
     expectHacopaError(() => checkStoredUserSettings([]), {
       code: "validation",

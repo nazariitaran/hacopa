@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
@@ -9,6 +9,7 @@ import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { HIGH_CONTRAST_DARK } from "../../../src/core/themes/high-contrast-dark.ts";
 import { THEME_NAMES } from "../../../src/core/themes/registry.ts";
 import { createLogger } from "../../../src/log/logger.ts";
+import { installAgentSkills } from "../../../src/service/agent-skills.ts";
 import { createProject } from "../../../src/service/projects.ts";
 import { listStatuses } from "../../../src/service/statuses.ts";
 import { setUserSetting } from "../../../src/service/user-settings.ts";
@@ -225,6 +226,78 @@ function emptyApp(): AppStore {
   return createAppStore({ log, env });
 }
 
+/** An app with no project, whose home folder holds these agents' folders. */
+function agentsApp(...agentFolders: string[]): { app: AppStore; user: string; home: string } {
+  const home = freshHome();
+  const user = mkdtempSync(join(home, "user-"));
+  for (const folder of agentFolders) mkdirSync(join(user, folder), { recursive: true });
+  const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
+  const env = { HACOPA_HOME: home, HOME: user };
+  setUserSetting(env, "icons", "unicode");
+  return { app: createAppStore({ log, env }), user, home };
+}
+
+describe("the coding agents section", () => {
+  test("with no agent found, it says so and has no form", async () => {
+    const { app } = agentsApp();
+    const settings = await openSettings(app);
+    const frame = await settings.open("agents");
+    expect(frame).toContain("No coding agent was found in your home folder.");
+    expect(inSidebar(settings)).toBe(true);
+  });
+
+  test("a checkbox per agent found installs the skill when ticked and removes it when not", async () => {
+    const { app, user, home } = agentsApp(".claude", ".codex");
+    const settings = await openSettings(app);
+    let frame = await settings.open("agents");
+    expect(frame).toContain("Claude Code");
+    expect(frame).toContain("Codex and others");
+    expect(frame).toContain("□ Installed");
+    expect(frame).not.toContain("Cursor");
+    expect(frame).toContain("/.claude/skills/hacopa");
+    const stub = join(user, ".claude", "skills", "hacopa", "SKILL.md");
+    const stored = () => JSON.parse(readFileSync(join(home, "settings.json"), "utf8")).agentSkills;
+
+    frame = await settings.press(" ");
+    await settings.until(() => existsSync(stub));
+    await settings.until(() => app.getState().agentTargets[0]?.installed === true);
+    expect(stored()).toEqual(["claude"]);
+
+    await settings.press(" ");
+    await settings.until(() => !existsSync(stub));
+    await settings.until(() => app.getState().agentTargets[0]?.installed === false);
+    expect(stored()).toEqual([]);
+  });
+
+  test("a tick keeps what the CLI installed since the screen was drawn", async () => {
+    const { app, user, home } = agentsApp(".claude", ".gemini");
+    const settings = await openSettings(app);
+    await settings.open("agents");
+    installAgentSkills({ HACOPA_HOME: home, HOME: user }, ["gemini"]);
+    await settings.press(" ");
+    await settings.until(() => app.getState().agentTargets[0]?.installed === true);
+    const stored = JSON.parse(readFileSync(join(home, "settings.json"), "utf8")).agentSkills;
+    expect(stored).toEqual(["claude", "gemini"]);
+    expect(existsSync(join(user, ".gemini", "skills", "hacopa", "SKILL.md"))).toBe(true);
+  });
+
+  test("a refused tick shows why and goes back, leaving nothing unsaved", async () => {
+    const { app, user } = agentsApp(".claude");
+    mkdirSync(join(user, ".claude", "skills", "hacopa"), { recursive: true });
+    writeFileSync(join(user, ".claude", "skills", "hacopa", "SKILL.md"), "# Mine\n");
+    const settings = await openSettings(app);
+    await settings.open("agents");
+    await settings.press(" ");
+    const frame = await settings.until(() =>
+      settings.setup.captureCharFrame().includes("the skill was not changed"),
+    );
+    expect(frame).toContain("□ Installed");
+    await settings.pressEscape();
+    await settings.pressEscape();
+    expect(topKind({ app })).toBe("tickets");
+  });
+});
+
 describe("opening the settings", () => {
   test("`,` pushes the settings page over the one on show, and escape goes back", async () => {
     const { app } = await loadedApp();
@@ -249,6 +322,7 @@ describe("opening the settings", () => {
       "Appearance",
       "Profile",
       `Keys ${APP_COMMANDS.length}`,
+      "Coding agents",
     ]);
     expect(sidebarCursor(frame)).toBe("General");
     expect(paneOf(frame, "General")).toStartWith("General ─");
@@ -273,6 +347,7 @@ describe("opening the settings", () => {
       appearance: "Icons",
       profile: "Your name",
       keys: "Editing keys",
+      agents: "No coding agent was found",
     };
     for (const [key, shown] of Object.entries(titles)) {
       const frame = await settings.show(key as SectionKey);

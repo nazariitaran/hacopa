@@ -28,10 +28,11 @@ import {
   type SettingsControl,
 } from "./commands.ts";
 import {
+  agentFields,
   type BindingRow,
   bindingRows,
   filterBindings,
-  GLOBAL_SECTIONS,
+  globalSections,
   isProjectSection,
   PROJECT_SECTIONS,
   projectFields,
@@ -48,7 +49,9 @@ type Part = "nav" | "form" | "filter" | "keys" | "statuses";
 /** The parts of a section, in the order `tab` walks them, the sidebar first. */
 function partsOf(section: Section): readonly Part[] {
   if (section.key === "keys") return ["nav", "form", "filter", "keys"];
-  return section.fields !== undefined ? ["nav", "form"] : ["nav", "statuses"];
+  if (section.fields !== undefined) return ["nav", "form"];
+  // The coding agents' section has no form while no agent is found.
+  return section.key === "statuses" ? ["nav", "statuses"] : ["nav"];
 }
 
 /** The part above or below `from` in the section, which the sidebar beside it is not. */
@@ -61,7 +64,8 @@ function stackedPart(parts: readonly Part[], from: Part, step: Step): Part | und
 /** Where focus lands when it comes into the section from the sidebar. */
 function mainPart(section: Section): Part {
   if (section.key === "keys") return "keys";
-  return section.fields !== undefined ? "form" : "statuses";
+  if (section.fields !== undefined) return "form";
+  return section.key === "statuses" ? "statuses" : "nav";
 }
 
 /** The page's own actions, beside those its commands run. */
@@ -124,10 +128,11 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const { isTop, active } = useScreen();
   const page = useRef<BoxRenderable | null>(null);
   const { project, user } = state;
+  const agentSpecs = agentFields(state.agentTargets, app.actions, shortPath);
 
   const groups: readonly { title: string; sections: readonly Section[] }[] = [
     ...(project === null ? [] : [{ title: "Project", sections: PROJECT_SECTIONS }]),
-    { title: "Global", sections: GLOBAL_SECTIONS },
+    { title: "Global", sections: globalSections(agentSpecs) },
   ];
   const all = groups.flatMap((group) => group.sections);
   const [chosen, setChosen] = useState<SectionKey>(project === null ? "appearance" : "general");
@@ -159,6 +164,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   const specs: readonly SettingField[] = [
     ...userFields(user, project, app.actions),
     ...(project === null ? [] : projectFields(project, user, app.actions)),
+    ...agentSpecs,
   ];
   const fields = (section.fields ?? []).flatMap((key) => {
     const spec = specs.find((each) => each.field.key === key);
@@ -218,7 +224,11 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
           setMark((was) => (was?.id === id ? { key, id, saving: false } : was));
         } else {
           setMark((was) => (was?.id === id ? null : was));
-          if (draftsNow.current[key] === value) setMessages((was) => ({ ...was, [key]: refused }));
+          if (draftsNow.current[key] === value) {
+            setMessages((was) => ({ ...was, [key]: refused }));
+            // A refused tick goes back to what is saved: nothing is left to save.
+            if (spec.field.kind === "checkbox") setDrafts(without(draftsNow.current, key));
+          }
         }
       } catch (error) {
         setMark((was) => (was?.id === id ? null : was));
@@ -244,9 +254,10 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
         const text = String(value);
         setDrafts({ ...draftsNow.current, [key]: text });
         setMessages((was) => without(was, key));
-        // Typing again makes the value unsaved; a select saves at once and marks itself.
+        // Typing again makes the value unsaved; a select or a checkbox saves at once and marks itself.
         setMark((was) => (was?.key === key ? null : was));
-        if (specOf(key)?.field.kind === "select") void save(key, text);
+        const kind = specOf(key)?.field.kind;
+        if (kind === "select" || kind === "checkbox") void save(key, text);
       },
       saveTyped,
       saveAllTyped,
@@ -331,7 +342,10 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   );
 
   const values = Object.fromEntries(
-    fields.map((spec) => [spec.field.key, drafts[spec.field.key] ?? spec.value]),
+    fields.map((spec) => {
+      const value = drafts[spec.field.key] ?? spec.value;
+      return [spec.field.key, spec.field.kind === "checkbox" ? value === "true" : value];
+    }),
   );
   const formFocused = isTop && shownPart === "form";
   // Once the form holds focus, a later return (as from a screen pushed over this one) keeps its field.
@@ -354,7 +368,9 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
 
   const scope = isProjectSection(section.key)
     ? `Only in ${project?.name ?? ""}`
-    : `Every project. Kept in ${shortPath(state.settingsFile)}`;
+    : section.key === "agents"
+      ? "The hacopa skill, in each agent's skills folder"
+      : `Every project. Kept in ${shortPath(state.settingsFile)}`;
 
   // In the keys section the form sits above the key table and takes only its fields' room.
   const formGrows = section.key !== "keys";
@@ -443,6 +459,15 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
           onFocus={(next) => control.focus(next)}
           active={active}
         />
+      </box>
+    );
+  } else if (section.key === "agents" && form === null) {
+    body = (
+      <box flexDirection="column" flexGrow={1} flexBasis={0} paddingTop={1}>
+        <Text fg={colours.mutedText}>
+          No coding agent was found in your home folder. hacopa skill install --agent installs the
+          skill for one anyway.
+        </Text>
       </box>
     );
   } else if (form === null && project !== null) {

@@ -168,6 +168,29 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   "Addressing"), so a new open command goes in `OPEN_COMMANDS` in `src/cli/tui-line.ts`, in
   `COMMANDS` and in `OpenKind`.
 
+## Skill commands
+
+- `skill show [topic]` prints a file of `src/core/skill/` as it is, embedded with a text import in
+  `src/cli/skill.ts`, so no other command loads them. It also rewrites each installed stub that
+  differs from this build's `SKILL.md` (`refreshAgentSkills()`), which is how a release that changes
+  the stub reaches the agents: they run it every session that uses hacopa. A failed rewrite is
+  logged and fails nothing. A stub removed by hand is not written again.
+- The places come from `AGENT_TARGETS` in `src/core/agent-skill.ts`, each agent's documented user
+  folder. A new agent is an entry there, a row of the site's table in
+  `getting-started/working-with-agents.md`, and nothing else.
+- `skill install` and `skill remove` go through `setAgentSkills()` in
+  `src/service/agent-skills.ts`, as the TUI does: it writes or removes the stubs, then stores the
+  ids in the user setting `agentSkills`. A folder that refuses (`skill-folder`), or one that cannot
+  be read, stops it, and the setting then names what was done; a refusal that changed nothing leaves
+  the setting as it was, so an unset one still makes the TUI ask. A place already installed is
+  written again only when the call names it, so a stub removed by hand stays removed. hacopa writes
+  into a folder only when it is missing, empty, or holds a plain-file `SKILL.md` with `STUB_MARK`,
+  and removes only such a `SKILL.md`, then the folder if it is empty; a link is never followed.
+- `settings set agentSkills` is refused (rule `agent-skills`), reset included, since the files would
+  no longer match the setting.
+- `init`'s text ends with a line pointing at `hacopa skill install` until `agentSkills` is set; its
+  JSON is unchanged.
+
 ## CLI startup budget
 
 - `scripts/bench-cli.ts` times fresh `bun` processes on a 4,000-ticket fixture, its tickets spread

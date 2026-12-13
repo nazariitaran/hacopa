@@ -8,6 +8,7 @@ import {
   type UserSettings,
 } from "../../core/settings.ts";
 import { THEME_NAMES } from "../../core/themes/registry.ts";
+import type { AgentSkillTarget } from "../../service/agent-skills.ts";
 import type { CommandRegistry } from "../commands/registry.ts";
 import type { AppActions, ProjectState } from "../state/app-state.ts";
 import type { FormField } from "../widgets/form.tsx";
@@ -25,7 +26,7 @@ export interface SettingField {
 }
 
 /** A part of the settings, one entry of the sidebar. */
-export type SectionKey = "general" | "statuses" | "appearance" | "profile" | "keys";
+export type SectionKey = "general" | "statuses" | "appearance" | "profile" | "keys" | "agents";
 
 export interface Section {
   readonly key: SectionKey;
@@ -53,7 +54,46 @@ export const GLOBAL_SECTIONS: readonly Section[] = [
   { key: "appearance", label: "Appearance", fields: ["user.theme", "user.icons"] },
   { key: "profile", label: "Profile", fields: ["user.name"] },
   { key: "keys", label: "Keys", fields: ["user.editingKeys"] },
+  { key: "agents", label: "Coding agents" },
 ];
+
+/**
+ * The global sections, the coding agents' with a field for each place the skill can go; with none,
+ * it has no form.
+ */
+export function globalSections(agents: readonly SettingField[]): readonly Section[] {
+  return GLOBAL_SECTIONS.map((section) =>
+    section.key === "agents" && agents.length > 0
+      ? { ...section, fields: agents.map((spec) => spec.field.key) }
+      : section,
+  );
+}
+
+/** The places the settings offer: where an agent is found, or where the skill is. */
+export function shownAgentTargets(
+  targets: readonly AgentSkillTarget[],
+): readonly AgentSkillTarget[] {
+  return targets.filter((target) => target.found || target.installed);
+}
+
+/** A checkbox per place the skill can go; ticking one installs it there, unticking removes it. */
+export function agentFields(
+  targets: readonly AgentSkillTarget[],
+  actions: AppActions,
+  shorten: (path: string) => string,
+): SettingField[] {
+  return shownAgentTargets(targets).map((target) => ({
+    field: {
+      kind: "checkbox",
+      key: `agents.${target.agent}`,
+      label: target.name,
+      text: "Installed",
+    },
+    value: String(target.installed),
+    hint: shorten(target.path),
+    save: (value) => actions.setAgentSkill(target.agent, value === "true"),
+  }));
+}
 
 export function isProjectSection(key: SectionKey): boolean {
   return PROJECT_SECTIONS.some((section) => section.key === key);
@@ -85,7 +125,7 @@ function settingOf(project: ProjectState, key: string): string | undefined {
 }
 
 /**
- * The global settings the screen offers. `agentIntegration` is left out, and the key bindings are
+ * The global settings the screen offers. `agentSkills` is the Coding agents section, and the key bindings are
  * listed apart. The editing keys are read once at start.
  */
 export function userFields(

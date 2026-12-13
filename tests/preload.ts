@@ -21,9 +21,17 @@ function isInside(path: string, folder: string): boolean {
   return rel === "" || (!rel.startsWith("..") && !rel.startsWith("/"));
 }
 
+const realHome = canonical(homedir());
 const home = mkdtempSync(join(realpathSync(tmpdir()), "hacopa-test-"));
-afterAll(() => rmSync(home, { recursive: true, force: true }));
+// The coding agents' folders hacopa installs its skill in are under HOME, so a test never reaches
+// the real ones.
+const userHome = mkdtempSync(join(realpathSync(tmpdir()), "hacopa-test-home-"));
+afterAll(() => {
+  rmSync(home, { recursive: true, force: true });
+  rmSync(userHome, { recursive: true, force: true });
+});
 process.env.HACOPA_HOME = home;
+process.env.HOME = userHome;
 
 // A child spawned without `env` gets the environment the run started with, which lacks the
 // HACOPA_HOME set above, so it would use the real data folder.
@@ -54,10 +62,13 @@ afterEach(() => {
   }
 });
 
-const dataFolder = canonical(process.env.HACOPA_HOME ?? join(homedir(), ".hacopa"));
-const realDataFolder = canonical(join(homedir(), ".hacopa"));
+const dataFolder = canonical(process.env.HACOPA_HOME ?? join(realHome, ".hacopa"));
+const realDataFolder = canonical(join(realHome, ".hacopa"));
 if (isInside(dataFolder, realDataFolder)) {
   throw new Error(`refusing to run tests: the data folder ${dataFolder} is the real one`);
+}
+if (canonical(process.env.HOME ?? realHome) === realHome) {
+  throw new Error("refusing to run tests: HOME is the real home folder");
 }
 
 console.error(`HACOPA_HOME=${dataFolder}`);

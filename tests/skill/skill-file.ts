@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const SKILL_PATH = join(import.meta.dir, "../../skill/hacopa/SKILL.md");
+import { SKILL_TOPICS } from "../../src/core/agent-skill.ts";
+
+const SKILL_FOLDER = join(import.meta.dir, "../../src/core/skill");
+/** The stub hacopa installs. */
+export const STUB_PATH = join(SKILL_FOLDER, "SKILL.md");
 export const LINKED_SKILL_PATH = join(import.meta.dir, "../../.claude/skills/hacopa/SKILL.md");
+/** What `hacopa skill show` prints: the core, then each topic, in the order the examples run. */
+export const PARTS = ["core", ...SKILL_TOPICS].map((name) => ({
+  name,
+  path: join(SKILL_FOLDER, `${name}.md`),
+}));
 
 export type CodeBlock = { lang: string; lines: string[] };
 
@@ -15,8 +24,17 @@ export type ShellLine = {
   rule?: string;
 };
 
+export function stubText(): string {
+  return readFileSync(STUB_PATH, "utf8");
+}
+
+export function partText(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
+/** Every part, one after another. */
 export function skillText(): string {
-  return readFileSync(SKILL_PATH, "utf8");
+  return PARTS.map((part) => partText(part.path)).join("\n");
 }
 
 export function frontMatter(text: string): Record<string, string> {

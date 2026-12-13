@@ -53,7 +53,7 @@ describe("settings.json", () => {
     const cases: [string, string][] = [
       ['{"view":"board"}', "view"],
       ['{"icons":"emoji"}', "icons"],
-      ['{"agentIntegration":"yes"}', "agentIntegration"],
+      ['{"agentSkills":"claude"}', "agentSkills"],
       ['{"keyBindings":{"app.quit":"q"}}', "keyBindings"],
     ];
     for (const [text, key] of cases) {

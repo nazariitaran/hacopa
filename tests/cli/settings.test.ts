@@ -60,7 +60,7 @@ const USER_DEFAULTS = [
   setting("user", "keyBindings", {}, true),
   setting("user", "editingKeys", "platform", true),
   setting("user", "name", null, true),
-  setting("user", "agentIntegration", false, true),
+  setting("user", "agentSkills", null, true),
 ];
 
 const PROJECT_DEFAULTS = [
@@ -205,7 +205,6 @@ describe("settings set --json", () => {
       ],
       ["editingKeys", "pc", "pc"],
       ["name", "Ada", "Ada"],
-      ["agentIntegration", "true", true],
     ] as const) {
       expect(await call(place, "settings", "set", key, value, "--scope", "user")).toEqual({
         exitCode: 0,
@@ -218,7 +217,6 @@ describe("settings set --json", () => {
       keyBindings: { "app.quit": ["ctrl+q"], "app.refresh": ["ctrl+r", "f5"] },
       editingKeys: "pc",
       name: "Ada",
-      agentIntegration: true,
     });
   });
 
@@ -312,7 +310,8 @@ describe("settings set --json", () => {
     const rows: [string[], Record<string, unknown>][] = [
       [["icons", "emoji"], { rule: "icon-set", values: ["unicode", "nerd-font"] }],
       [["editingKeys", "windows"], { rule: "editing-keys", values: ["platform", "mac", "pc"] }],
-      [["agentIntegration", "yes"], { rule: "agent-integration" }],
+      [["agentSkills", "claude"], { rule: "agent-skills" }],
+      [["agentSkills", ""], { rule: "agent-skills" }],
       [["keyBindings", "{"], { rule: "key-bindings" }],
       [["keyBindings", '{"app.quit":"ctrl+q"}'], { rule: "key-bindings" }],
       [["theme", " ", "--scope", "user"], { rule: "theme-name", values: THEME_NAMES }],
@@ -376,7 +375,7 @@ describe("plain text", () => {
       ["user", "keyBindings", '{"app.quit":["ctrl+q"]}'],
       ["user", "editingKeys", "platform (default)"],
       ["user", "name", "(not set)"],
-      ["user", "agentIntegration", "false (default)"],
+      ["user", "agentSkills", "(not set)"],
       ["project", "name", "demo"],
       ["project", "startupPage", "docs (default)"],
       ["project", "theme", "(not set)"],

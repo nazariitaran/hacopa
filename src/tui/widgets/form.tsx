@@ -30,7 +30,11 @@ export type FormField =
       readonly placeholder?: string;
       readonly height?: number;
     })
-  | (FieldBase & { readonly kind: "checkbox" })
+  | (FieldBase & {
+      readonly kind: "checkbox";
+      /** Beside the box, where a label placed before the field would say it twice; the label by default. */
+      readonly text?: string;
+    })
   | (FieldBase & {
       readonly kind: "select";
       readonly options: readonly SelectOption[];
@@ -454,7 +458,7 @@ export function Form(props: FormProps) {
         return (
           <Checkbox
             {...common}
-            label={field.label}
+            label={field.text ?? field.label}
             checked={value === true}
             onChange={(next) => change(field.key, next)}
           />

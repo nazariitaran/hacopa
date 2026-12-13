@@ -11,6 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { BUILT_IN_COMMANDS } from "../../src/cli/registry.ts";
+import { isHacopaStub } from "../../src/core/agent-skill.ts";
 import { ERROR_CODES, exitCodeOf } from "../../src/core/errors.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import {
@@ -19,21 +20,47 @@ import {
   frontMatter,
   hacopaCalls,
   LINKED_SKILL_PATH,
+  PARTS,
+  partText,
   type ShellLine,
   shellLines,
   skillText,
+  stubText,
 } from "./skill-file.ts";
 
 const MAIN = join(import.meta.dir, "../../src/main.ts");
 const TEXT = skillText();
 const LINES = shellLines(TEXT);
+const STUB = stubText();
+// An agent's shell cuts a longer output.
+const MOST_CHARACTERS = 30_000;
 
-describe("the skill file", () => {
-  test("has name and description front matter", () => {
-    const fields = frontMatter(TEXT);
+describe("the skill's stub", () => {
+  test("has name and description front matter and sends the agent to skill show", () => {
+    const fields = frontMatter(STUB);
     expect(fields.name).toBe("hacopa");
     expect(fields.description?.length ?? 0).toBeGreaterThan(0);
-    expect(TEXT.endsWith("\n")).toBe(true);
+    expect(isHacopaStub(STUB)).toBe(true);
+    expect(STUB).toContain("run `hacopa skill show`");
+    expect(STUB.endsWith("\n")).toBe(true);
+  });
+
+  test("is what .claude/skills/hacopa holds", () => {
+    expect(readFileSync(LINKED_SKILL_PATH, "utf8")).toBe(STUB);
+  });
+});
+
+describe("the skill's parts", () => {
+  test("each part is a markdown page well under what a shell keeps", () => {
+    for (const part of PARTS) {
+      const text = partText(part.path);
+      expect({ part: part.name, heading: text.startsWith("# hacopa") }).toEqual({
+        part: part.name,
+        heading: true,
+      });
+      expect(text.length).toBeLessThan(MOST_CHARACTERS);
+      expect(text.endsWith("\n")).toBe(true);
+    }
   });
 
   test("puts every hacopa command line in an sh block", () => {
@@ -60,10 +87,6 @@ describe("the skill file", () => {
     expect(Object.fromEntries(rows)).toEqual(
       Object.fromEntries(ERROR_CODES.map((code) => [code, exitCodeOf(code)])),
     );
-  });
-
-  test("is what .claude/skills/hacopa holds", () => {
-    expect(readFileSync(LINKED_SKILL_PATH, "utf8")).toBe(TEXT);
   });
 });
 

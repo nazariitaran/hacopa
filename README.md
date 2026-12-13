@@ -131,11 +131,13 @@ etag=$(hacopa ticket show 1 --json | jq -r .etag)
 hacopa ticket update 1 --status Done --if-match "$etag" --json
 ```
 
-hacopa ships a skill that teaches an agent the whole CLI: [`skill/hacopa/SKILL.md`](skill/hacopa/SKILL.md). Every example in it runs as a test, so it stays in step with the CLI. For Claude Code, link it into your skills folder:
+hacopa ships a skill that teaches an agent the whole CLI. The first time the TUI opens, it offers to install the skill for the coding agents it finds, such as Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and Pi. Settings, under Coding agents, changes that later, and so does the CLI:
 
 ```sh
-ln -s "$PWD/skill/hacopa" ~/.claude/skills/hacopa
+hacopa skill install
 ```
+
+The installed skill is a short stub that tells the agent to run `hacopa skill show`, which prints the instructions from the binary, with topics such as `hacopa skill show plans` for the rest. So the skill always matches the hacopa you have, and an upgrade needs no reinstall. Every example in it runs as a test ([`src/core/skill/`](src/core/skill/)), so it stays in step with the CLI.
 
 After an agent creates or changes something, it can hand you a line such as `hacopa ticket open 12 --project my-app`, which opens the TUI on that ticket.
 

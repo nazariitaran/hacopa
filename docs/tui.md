@@ -50,6 +50,12 @@ the keys; this file holds the mechanics behind them.
   way: the notice of the open, whole, is the stderr line after the terminal is restored, and it
   exits 1. The shell never stays up without the project, where the notice line would cut the
   message, a migration copy's path included, to the screen's width.
+- Once the project is open, `offerAgentSkill()` (`src/tui/settings/agent-offer.ts`) asks whether
+  to install the hacopa skill, while `agentSkills` is unset and an agent is found under `HOME`. Any
+  answer is stored, a cancel as the empty list; quitting with the question open stores nothing, so
+  it is asked again. The settings' Coding agents section changes it later through the same action,
+  `setAgentSkill()`, which goes through `installAgentSkills()` or `removeAgentSkills()`, so it
+  works from the settings file as it is then, not the state the screen drew.
 - `HACOPA_TEST_CRASH=component|timer|promise` is for tests only (`src/tui/test-crash.tsx`).
 
 ## Commands and keys

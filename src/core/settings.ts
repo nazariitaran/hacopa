@@ -1,3 +1,4 @@
+import { checkAgentSkills } from "./agent-skill.ts";
 import { HacopaError, type JsonValue } from "./errors.ts";
 import { ICON_SETS, type IconSet } from "./icons.ts";
 import { checkName } from "./names.ts";
@@ -20,14 +21,17 @@ export type KeyBindings = { readonly [command: string]: readonly string[] };
 export const EDITING_KEYS = ["platform", "mac", "pc"] as const;
 export type EditingKeys = (typeof EDITING_KEYS)[number];
 
-/** The user settings with the defaults filled in. Your name has no default. */
+/**
+ * The user settings with the defaults filled in. Your name has no default, nor `agentSkills`: unset,
+ * the TUI has not asked about the skill yet, and an empty list is the answer no.
+ */
 export interface UserSettings {
   readonly theme: string;
   readonly icons: IconSet;
   readonly keyBindings: KeyBindings;
   readonly editingKeys: EditingKeys;
   readonly name: string | undefined;
-  readonly agentIntegration: boolean;
+  readonly agentSkills: readonly string[] | undefined;
 }
 
 export type UserSettingKey = keyof UserSettings;
@@ -41,7 +45,7 @@ export const USER_SETTING_DEFAULTS: UserSettings = {
   keyBindings: {},
   editingKeys: "platform",
   name: undefined,
-  agentIntegration: false,
+  agentSkills: undefined,
 };
 
 /** What the project database holds: the name always, the others when they are set. */
@@ -137,17 +141,13 @@ function bindingsFromText(value: string): unknown {
   }
 }
 
-function booleanFromText(value: string): unknown {
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return value;
-}
-
-function checkBoolean(value: unknown): boolean {
-  if (typeof value === "boolean") return value;
-  throw new HacopaError("validation", "agentIntegration is true or false", {
-    rule: "agent-integration",
-  });
+/** The skill's files follow `agentSkills`, so only `hacopa skill install` and `remove` change it. */
+function agentSkillsFromText(): unknown {
+  throw new HacopaError(
+    "validation",
+    "agentSkills changes with hacopa skill install and hacopa skill remove",
+    { rule: "agent-skills" },
+  );
 }
 
 const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSettings[K]>> } = {
@@ -163,7 +163,11 @@ const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSetting
     fromText: asText,
     check: text("name", "user-name", (name) => checkName(name, "user name", "user-name")),
   },
-  agentIntegration: { fromText: booleanFromText, check: checkBoolean },
+  agentSkills: {
+    fromText: agentSkillsFromText,
+    check: (value) => checkAgentSkills(value, false),
+    checkNew: (value) => checkAgentSkills(value, true),
+  },
 };
 
 /** In the order `settings.json` and the commands list them. */
@@ -190,6 +194,7 @@ export function scopesOf(key: string): SettingScope[] {
 
 /** The value of a user setting given on the command line; `undefined` for `RESET`. */
 export function userSettingFromText(key: UserSettingKey, text: string): unknown {
+  if (key === "agentSkills") return agentSkillsFromText();
   return text === RESET ? undefined : USER_RULES[key].fromText(text);
 }
 
@@ -241,7 +246,7 @@ export function userSettingsOf(stored: StoredUserSettings): UserSettings {
     keyBindings: stored.keyBindings ?? d.keyBindings,
     editingKeys: stored.editingKeys ?? d.editingKeys,
     name: stored.name ?? d.name,
-    agentIntegration: stored.agentIntegration ?? d.agentIntegration,
+    agentSkills: stored.agentSkills ?? d.agentSkills,
   };
 }
 

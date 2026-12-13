@@ -108,6 +108,11 @@ ${versionLine}  license "MIT"
       hacopa keeps its data in ~/.hacopa, or in the folder HACOPA_HOME names.
       brew uninstall hacopa leaves that folder in place.
 
+      To let your coding agents use hacopa, answer the question the TUI asks
+      the first time it opens, or run:
+        hacopa skill install
+      Before brew uninstall hacopa, hacopa skill remove takes it out again.
+
       Every release file is attested by hacopa's release workflow. To check one:
         gh attestation verify <file> --repo nazariitaran/hacopa
     EOS

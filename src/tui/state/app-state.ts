@@ -46,6 +46,13 @@ import {
 } from "../../core/ticket.ts";
 import type { Logger } from "../../log/logger.ts";
 import {
+  type AgentSkillTarget,
+  agentSkillTargets,
+  installAgentSkills,
+  removeAgentSkills,
+  setAgentSkills,
+} from "../../service/agent-skills.ts";
+import {
   addTicketComment,
   countOpenPageThreads,
   createPageThread,
@@ -329,6 +336,8 @@ export interface AppState {
   readonly start: StartChoices | null;
   /** The user settings the look was read from; the defaults when `settings.json` does not read. */
   readonly user: UserSettings;
+  /** Where the hacopa skill can go for coding agents, read with the user settings. */
+  readonly agentTargets: readonly AgentSkillTarget[];
   /** The full path of `settings.json`. */
   readonly settingsFile: string;
   /** The Tickets page's view and the selected ticket; loading another project starts them afresh. */
@@ -443,6 +452,10 @@ export interface AppActions {
   // the screen shows under its field, or to undefined once the value is saved.
   /** `undefined` removes the key, so its default applies. */
   setUserSetting(key: UserSettingKey, value: unknown): Promise<string | undefined>;
+  /** Installs the skill for these agents and removes it from the others; none is the answer no. */
+  setAgentSkills(ids: readonly string[]): Promise<string | undefined>;
+  /** Installs the skill for one agent, or removes it, beside the others as they are when it runs. */
+  setAgentSkill(agent: string, installed: boolean): Promise<string | undefined>;
   setProjectSetting(change: ProjectSettingChange): Promise<string | undefined>;
   setStartingStatus(name: string): Promise<string | undefined>;
 
@@ -710,7 +723,7 @@ async function closeQuietly(handle: ProjectHandle): Promise<void> {
   } catch {}
 }
 
-type Appearance = Pick<AppState, "theme" | "icons" | "user">;
+type Appearance = Pick<AppState, "theme" | "icons" | "user" | "agentTargets">;
 
 function isNewerSchema(error: HacopaError): boolean {
   const { found, expected } = error.details;
@@ -1053,10 +1066,12 @@ export function createAppStore(options: {
     notice: string | null,
   ): { look: Appearance & { notice: string | null; noticeKind?: NoticeKind }; read: boolean } {
     let user: UserSettings = USER_SETTING_DEFAULTS;
+    let agentTargets: readonly AgentSkillTarget[] = [];
     let failure: unknown;
     let problem: string | null = null;
     try {
       user = userSettings(env);
+      agentTargets = agentSkillTargets(env);
     } catch (error) {
       failure = error;
       problem = noticeOf(error);
@@ -1081,6 +1096,7 @@ export function createAppStore(options: {
       theme: applied.theme,
       icons: ICONS[user.icons],
       user,
+      agentTargets,
       notice,
       ...(noticeKind === undefined ? {} : { noticeKind }),
     };
@@ -1733,6 +1749,19 @@ export function createAppStore(options: {
     }
     log.logError("tui.error", error);
     return noticeOf(error);
+  }
+
+  /** Runs a change of where the skill is installed, then reads the settings again. */
+  function agentSkillsWrite(change: () => unknown): string | undefined {
+    let refused: string | undefined;
+    try {
+      change();
+    } catch (error) {
+      refused = refusal(error);
+    }
+    // A refusal can come after part of the change was made, which the settings then show.
+    set(appearance(state.project, state.notice).look);
+    return refused;
   }
 
   /** `write`, with a refusal given back for the field rather than shown as the notice. */
@@ -2402,6 +2431,17 @@ export function createAppStore(options: {
         set(appearance(state.project, state.notice).look);
         return undefined;
       });
+    },
+    setAgentSkills(ids) {
+      return queued(async () => agentSkillsWrite(() => setAgentSkills(env, ids)));
+    },
+    setAgentSkill(agent, installed) {
+      // The service reads where the skill is when it runs: the CLI may have changed it meanwhile.
+      return queued(async () =>
+        agentSkillsWrite(() =>
+          installed ? installAgentSkills(env, [agent]) : removeAgentSkills(env, [agent]),
+        ),
+      );
     },
     setProjectSetting(change) {
       return settingWrite(

@@ -21,6 +21,10 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - Renaming a project takes the registry lock, checks the name against the registry, writes the
   database, then the registry. A stop between the two leaves the old name in the registry, which
   still opens the project, and the next rename writes both. The project's folder never moves.
+- `agentSkills` lists where the hacopa skill is installed (see "Skill commands" in `docs/cli.md`).
+  Unset means the TUI has not asked about it yet, and an empty list is the answer no. A stored id
+  no target has still reads, so a file written by another version does not stop every command; a
+  new value names known targets only.
 - No setting stores interface state. The only interface state on disk is the Docs tree's closed
   folders, a column of each folder's row.
 

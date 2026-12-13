@@ -1,7 +1,7 @@
 # hacopa
 
 A terminal project tracker: a CLI for people and agents, and a TUI. The maintainers track its work
-in hacopa itself; the hacopa skill (`skill/hacopa/SKILL.md`) says how an agent uses the CLI. The CLI
+in hacopa itself; the hacopa skill (`src/core/skill/`) says how an agent uses the CLI. The CLI
 (`--json`, bodies on stdin, stable error codes) is the agents' interface; there is no MCP server.
 
 `AGENTS.md` holds only what an agent would break without being told: the stack, the commands, the
@@ -102,12 +102,16 @@ before handing the work over.
   `bench/budget.ts`. A missed budget is fixed in the code: every budget, here, in the CLI startup
   bench and in `scripts/bench-tui-start.ts`, changes only with the maintainers' agreement.
 - `scripts/` holds development scripts.
-- `skill/hacopa/SKILL.md` is the hand-written hacopa skill. `.claude/skills/hacopa` links to its
-  folder, so sessions in this repository load it. `tests/skill/skill.test.ts` runs the lines of its
-  `sh` blocks in order under one `bash`, against one fresh project in an empty working folder: a
-  line exits 0 unless a trailing `# exits <n>[, code: <code>][, rule: <rule>]` states otherwise. It
-  also checks that every shipped command runs in an example and every error code is a row of its
-  table with its exit code, so a new command or code changes the skill.
+- `src/core/skill/` is the hand-written hacopa skill: `SKILL.md`, the stub `hacopa skill install`
+  writes, which sends an agent to `hacopa skill show`; `core.md`, what that prints; and a file per
+  topic (`plans.md`, `docs.md`, `admin.md`) that `hacopa skill show <topic>` prints. The binary
+  embeds them. `.claude/skills/hacopa` links to the folder, so sessions in this repository load the
+  stub. `tests/skill/skill.test.ts` runs the lines of the `sh` blocks of the core and the topics, in
+  that order, under one `bash`, against one fresh project in an empty working folder: a line exits
+  0 unless a trailing `# exits <n>[, code: <code>][, rule: <rule>]` states otherwise. It also checks
+  that every shipped command runs in an example and every error code is a row of the core's table
+  with its exit code, so a new command or code changes the skill, and that each file stays under
+  30,000 characters, past which an agent's shell cuts the output.
 - `site/` is the docs site (Astro Starlight), with its own `package.json` and `bun.lock` and the
   same pin rules; the root install does not include it. Its colours (`src/theme/`) and CLI reference
   (`src/content/docs/cli/`) are generated at build time and gitignored. Lint and the type check
@@ -120,6 +124,11 @@ before handing the work over.
 - Tests and development never touch the real `~/.hacopa`. `tests/preload.ts` runs before every test
   run: it sets `HACOPA_HOME` to a new temporary folder and fails the run if the data folder is the
   real one.
+- The coding agents' skills folders are under `HOME` (`agentHome()` in
+  `src/store/agent-skill-files.ts`), which `HACOPA_HOME` does not move. The preload sets `HOME` to a
+  temporary folder too, and an environment given without `HOME` falls back to the process's, so no
+  test writes into the real `~/.claude` or `~/.agents`. A script that starts the TUI sets its own
+  `HOME`, or the TUI asks about the skill when it finds an agent there.
 
 
 ## Invariants
@@ -134,7 +143,7 @@ before handing the work over.
   `UPDATE` itself. A reorder changes neither the etag nor `updated`.
 - CLI: a handler never writes to stdout or stderr; it returns `{ value, text? }` or throws a
   `HacopaError`. Add your own `COMMANDS` entries and change no one else's. A new command or error
-  code changes `skill/hacopa/SKILL.md`, which its test checks.
+  code changes the skill in `src/core/skill/`, which its test checks.
 - Logging: a log field is a number, a boolean, `null` or a typed id, never a string, and no error
   message is ever logged.
 - TUI: every action is a command in `APP_COMMANDS`, and a command id never changes. Key handlers

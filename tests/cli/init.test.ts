@@ -7,6 +7,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { readLog } from "../../src/service/logs.ts";
@@ -93,6 +94,18 @@ describe("hacopa init", () => {
 
   test("prints the project in plain text without --json", async () => {
     const home = freshHome();
+    const folder = realpathSync(workFolder());
+    const result = await run(["init", "--name", "demo"], { home, cwd: folder });
+    const [project] = registryOf(home).projects;
+    expect(result.stdout).toBe(
+      `created project "demo" (${project?.id}) for ${folder}\n` +
+        "let your coding agents use hacopa: hacopa skill install\n",
+    );
+  });
+
+  test("leaves the skill's hint out once the user answered whether to install it", async () => {
+    const home = freshHome();
+    writeFileSync(join(home, "settings.json"), '{"agentSkills":[]}');
     const folder = realpathSync(workFolder());
     const result = await run(["init", "--name", "demo"], { home, cwd: folder });
     const [project] = registryOf(home).projects;

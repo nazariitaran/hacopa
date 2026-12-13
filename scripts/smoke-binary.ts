@@ -3,7 +3,15 @@
 // Usage: bun scripts/smoke-binary.ts <binary>
 // It also runs compiled, on a machine with no Bun: the version it expects is built in.
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -212,6 +220,26 @@ async function main(argv: readonly string[]): Promise<void> {
           out.exitCode === 0 && out.stdout.includes("::ticket-list"),
           "no ::ticket-list in it",
           out,
+        );
+      },
+    ],
+    [
+      "skill show prints the embedded skill, and skill install writes its stub",
+      () => {
+        const shown = cli(["skill", "show", "docs"]);
+        check(
+          shown.exitCode === 0 && shown.stdout.includes("# hacopa: pages"),
+          "no docs topic in it",
+          shown,
+        );
+        const installed = cli(["skill", "install", "--agent", "claude", "--json"]);
+        const stub = join(user, ".claude", "skills", "hacopa", "SKILL.md");
+        check(
+          installed.exitCode === 0 &&
+            existsSync(stub) &&
+            readFileSync(stub, "utf8").includes("hacopa skill show"),
+          "no stub in the agent's folder",
+          installed,
         );
       },
     ],

@@ -2,7 +2,7 @@
 // an error-code page and the page-syntax page.
 // usage: bun scripts/gen-cli-ref.ts <hacopa-checkout> <outDir>
 // Commands and flags come from `hacopa help --json`; error codes and exit codes from src/core/errors.ts;
-// each code's meaning from the table in skill/hacopa/SKILL.md, the only place that explains them.
+// each code's meaning from the table in src/core/skill/core.md, the only place that explains them.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -187,7 +187,7 @@ const { ERROR_CODES, exitCodeOf } = (await import(join(checkout, "src/core/error
   ERROR_CODES: readonly string[];
   exitCodeOf: (code: string) => number;
 };
-const skill = readFileSync(join(checkout, "skill/hacopa/SKILL.md"), "utf8");
+const skill = readFileSync(join(checkout, "src/core/skill/core.md"), "utf8");
 const meanings = new Map<string, { exit: string; meaning: string }>();
 for (const m of skill.matchAll(/^\| `([a-z-]+)` \| (\d) \| (.+) \|$/gm)) {
   meanings.set(m[1] as string, { exit: m[2] as string, meaning: m[3] as string });

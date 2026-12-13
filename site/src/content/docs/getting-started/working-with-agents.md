@@ -9,11 +9,30 @@ The CLI is a contract for agents. What an agent can do through it, you can see a
 
 ## The skill
 
-hacopa ships a skill that teaches an agent the whole CLI: [`skill/hacopa/SKILL.md`](https://github.com/nazariitaran/hacopa/blob/main/skill/hacopa/SKILL.md). Every example in it runs as a test against a fresh project, so it stays in step with the CLI. For Claude Code, link it into your skills folder from the hacopa checkout:
+hacopa ships a skill that teaches an agent the whole CLI. The first time the TUI opens, it offers to install the skill for the coding agents it finds; Settings, under Coding agents, changes that later, and so does the CLI:
 
 ```sh
-ln -s "$PWD/skill/hacopa" ~/.claude/skills/hacopa
+hacopa skill list
+hacopa skill install
+hacopa skill install --agent claude
+hacopa skill remove
 ```
+
+The installed skill is a short stub in each agent's skills folder that tells the agent to run `hacopa skill show`. That prints the core of the instructions from the binary, and `hacopa skill show plans`, `docs` and `admin` print the rest when a task needs them. So the skill always matches the hacopa you have, and an upgrade needs no reinstall. Every example in it runs as a test against a fresh project ([`src/core/skill/`](https://github.com/nazariitaran/hacopa/tree/main/src/core/skill)), so it stays in step with the CLI.
+
+| Agent | Folder |
+| --- | --- |
+| Claude Code | `~/.claude/skills` |
+| Codex, and other agents that read `~/.agents` | `~/.agents/skills` |
+| Cursor | `~/.cursor/skills` |
+| Gemini CLI and Antigravity | `~/.gemini/skills` |
+| GitHub Copilot | `~/.copilot/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Pi | `~/.pi/agent/skills` |
+| Devin Desktop (Windsurf) | `~/.config/devin/skills` |
+| Kiro | `~/.kiro/skills` |
+
+hacopa only ever changes a skill folder it wrote, which its `SKILL.md` marks, so a skill of your own named `hacopa`, or a link there, is left alone.
 
 The rest of this page is the contract the skill teaches, in short.
 
