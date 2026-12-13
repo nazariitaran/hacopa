@@ -15,6 +15,8 @@ export interface FlagSpec {
   readonly required?: boolean;
   /** Given `-`, the flag's value is all of stdin. */
   readonly body?: boolean;
+  /** A one-letter form, as `h` for `-h`; only a global flag has one. */
+  readonly short?: string;
 }
 
 export interface ArgSpec {
@@ -84,7 +86,7 @@ export const GLOBAL_FLAGS = [
   { name: "project", kind: "string", value: "name", summary: "the project to use" },
   { name: "json", kind: "boolean", summary: "print one JSON document" },
   { name: "debug", kind: "boolean", summary: "log at the debug level, mirrored to stderr" },
-  { name: "help", kind: "boolean", summary: "show help" },
+  { name: "help", short: "h", kind: "boolean", summary: "show help" },
   { name: "version", kind: "boolean", summary: "print the version" },
 ] as const satisfies readonly FlagSpec[];
 
@@ -93,21 +95,27 @@ export type CommandHelpSpec = Pick<CommandSpec, "name" | "summary" | "args" | "f
 
 /**
  * Words the parser reads as the global flags: `help [<command>...]` as `--help` and `version` as
- * `--version`, so they skip what the flags skip. No registered command may start with one.
+ * `--version`, so they skip what the flags skip. An alias reads as its command's name. No
+ * registered command may start with a name or an alias.
  */
 export const BUILT_IN_COMMANDS = [
   {
     name: "help",
+    alias: "h",
     summary: "show help for hacopa, a group or a command, as --help does",
     args: [
       { name: "command", summary: "a group or a command, as in ticket create", optional: true },
     ],
   },
   { name: "version", summary: "print the version, as --version does" },
-] as const satisfies readonly CommandHelpSpec[];
+] as const satisfies readonly (CommandHelpSpec & { readonly alias?: string })[];
 
-export function builtInCommand(word: string | undefined): CommandHelpSpec | undefined {
-  return BUILT_IN_COMMANDS.find((command) => command.name === word);
+export type BuiltInCommand = (typeof BUILT_IN_COMMANDS)[number];
+
+export function builtInCommand(word: string | undefined): BuiltInCommand | undefined {
+  return BUILT_IN_COMMANDS.find(
+    (command) => command.name === word || ("alias" in command && command.alias === word),
+  );
 }
 
 export interface Registry {
@@ -145,6 +153,11 @@ function check(commands: readonly CommandSpec[]): void {
     for (const flag of command.flags ?? []) {
       if (!WORD.test(flag.name)) throw new Error(`${where}: the flag "${flag.name}" is malformed`);
       if (globals.has(flag.name)) throw new Error(`${where}: "--${flag.name}" is a global flag`);
+      if (flag.short !== undefined) {
+        throw new Error(
+          `${where}: "--${flag.name}" has a short form, which only a global flag has`,
+        );
+      }
       if (flags.has(flag.name)) throw new Error(`${where}: "--${flag.name}" is listed twice`);
       if (flag.body && flag.kind !== "string") {
         throw new Error(`${where}: the body flag "--${flag.name}" must be a string flag`);

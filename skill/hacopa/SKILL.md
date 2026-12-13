@@ -541,14 +541,17 @@ hacopa page show ports/ports --lines 3-5 --json
 
 ## Help and version
 
-`hacopa help <command>` gives a command's or a group's arguments and flags, as `--help` after it
-does; with `--json`, `{command, summary, usage, args, flags, globalFlags}` for a command and
-`{usage, commands, globalFlags}` for a group or `hacopa help` alone. `hacopa version` prints the
-version, as `--version` does. Neither needs a project.
+`hacopa help <command>` (or `h`) gives a command's or a group's arguments and flags, as `--help`
+or `-h` after it does; with `--json`, `{command, summary, usage, args, flags, globalFlags}` for a
+command and `{usage, commands, globalFlags}` for a group or `hacopa help` alone, where the `help`
+command carries `alias` and the `--help` flag `short`. `hacopa version` prints the version, as
+`--version` does. Neither needs a project.
 
 ```sh
 hacopa help ticket update --json | jq -r '.flags[].name'
 hacopa help milestone --json | jq -r '.commands[].name'
+hacopa h ticket list --json | jq -c '{usage}'
+hacopa ticket list -h --json | jq -c '{usage}'
 hacopa help nope --json                   # exits 2, code: usage
 hacopa version --json
 ```

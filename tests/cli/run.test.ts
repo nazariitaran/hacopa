@@ -32,7 +32,7 @@ describe("version and help", () => {
     for (const command of TEST_COMMANDS) {
       expect(result.stdout).toMatch(new RegExp(`\\n  ${command.name} +${command.summary}\\n`));
     }
-    for (const flag of ["--project <name>", "--json", "--debug", "--help", "--version"]) {
+    for (const flag of ["--project <name>", "--json", "--debug", "-h, --help", "--version"]) {
       expect(result.stdout).toContain(`  ${flag}`);
     }
   });
@@ -70,6 +70,8 @@ describe("version and help", () => {
 
   test("help with --json is one document", async () => {
     const root = JSON.parse((await run(["--help", "--json"])).stdout);
+    expect(root.commands[0]).toMatchObject({ name: "help", alias: "h" });
+    expect(root.globalFlags).toContainEqual(expect.objectContaining({ name: "help", short: "h" }));
     expect(root.commands.map((c: { name: string }) => c.name)).toEqual([
       "help",
       "version",
@@ -112,11 +114,16 @@ describe("the help and version commands", () => {
       [["version"], ["--json"]],
     ];
     for (const [words, json] of cases) {
-      const [word, flag] = await Promise.all([
+      const [word, alias, short, flag] = await Promise.all([
         run(["help", ...words, ...json]),
+        run(["h", ...words, ...json]),
+        run([...words, "-h", ...json]),
         run([...words, "--help", ...json]),
       ]);
-      expect({ words, ...word, durationMs: 0 }).toEqual({ words, ...flag, durationMs: 0 });
+      const expected = { words, ...flag, durationMs: 0 };
+      expect({ words, ...word, durationMs: 0 }).toEqual(expected);
+      expect({ words, ...alias, durationMs: 0 }).toEqual(expected);
+      expect({ words, ...short, durationMs: 0 }).toEqual(expected);
       expect(word.exitCode).toBe(0);
     }
   });
@@ -124,11 +131,15 @@ describe("the help and version commands", () => {
   test("the listing names both first; each has its own help", async () => {
     const root = await run(["help"]);
     expect(root.stdout).toContain(
-      "\n  help           show help for hacopa, a group or a command, as --help does\n  version        print the version, as --version does\n",
+      "\n  help, h        show help for hacopa, a group or a command, as --help does\n  version        print the version, as --version does\n",
     );
+    expect(root.stdout).toContain("\n  -h, --help        show help\n");
     expect(root.stdout).toContain('Run "hacopa help <command>" for');
     const help = await run(["help", "help"]);
     expect(help.stdout).toStartWith("Usage: hacopa help [<command>]\n");
+    expect(help.stdout).toContain('\nAlso "hacopa h".\n');
+    const helpJson = JSON.parse((await run(["help", "help", "--json"])).stdout);
+    expect(helpJson).toMatchObject({ command: "help", alias: "h" });
     const version = JSON.parse((await run(["help", "version", "--json"])).stdout);
     expect(version).toMatchObject({ command: "version", usage: "hacopa version", args: [] });
   });

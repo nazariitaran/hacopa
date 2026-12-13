@@ -37,6 +37,12 @@ test.each([
   ["a malformed word", [command("Ticket show")], "must match"],
   ["a built-in name", [command("help")], "starts with a built-in"],
   ["a built-in group", [command("version show")], "starts with a built-in"],
+  ["a built-in alias", [command("h")], "starts with a built-in"],
+  [
+    "a short form on a command's flag",
+    [command("logs", [{ name: "tail", short: "t", kind: "boolean", summary: "" }])],
+    "only a global flag has",
+  ],
   ["a double space", [command("sample  show")], "must match"],
   [
     "a global flag name",

@@ -14,9 +14,10 @@ function placeholder(flag: FlagSpec): string {
 }
 
 function flagForm(flag: FlagSpec): string {
-  if (flag.kind === "boolean") return `--${flag.name}`;
+  const short = flag.short === undefined ? "" : `-${flag.short}, `;
+  if (flag.kind === "boolean") return `${short}--${flag.name}`;
   const value = placeholder(flag);
-  return `--${flag.name} ${value === "-" ? "-" : `<${value}>`}`;
+  return `${short}--${flag.name} ${value === "-" ? "-" : `<${value}>`}`;
 }
 
 function usageForm(flag: FlagSpec): string {
@@ -71,6 +72,7 @@ function section(title: string, rows: readonly (readonly [string, string])[]): s
 function flagJson(flag: FlagSpec): object {
   return {
     name: flag.name,
+    ...(flag.short === undefined ? {} : { short: flag.short }),
     kind: flag.kind,
     ...(flag.kind === "boolean" ? {} : { value: placeholder(flag) }),
     required: flag.required === true,
@@ -89,6 +91,7 @@ function commandHelp(command: CommandHelpSpec): CommandOutput {
     `Usage: ${usage}`,
     "",
     command.summary,
+    ...("alias" in command ? ["", `Also "hacopa ${command.alias}".`] : []),
     ...section(
       "Arguments",
       args.map((arg) => [argForm(arg), argSummary(arg)]),
@@ -102,6 +105,7 @@ function commandHelp(command: CommandHelpSpec): CommandOutput {
   return {
     value: {
       command: command.name,
+      ...("alias" in command ? { alias: command.alias } : {}),
       summary: command.summary,
       usage,
       args: args.map((arg) => ({
@@ -130,7 +134,10 @@ function listHelp(
     `Usage: ${usage}`,
     ...section(
       "Commands",
-      commands.map((command) => [command.name, command.summary]),
+      commands.map((command) => [
+        "alias" in command ? `${command.name}, ${command.alias}` : command.name,
+        command.summary,
+      ]),
     ),
     ...section("Global flags", globalRows),
     "",
@@ -139,7 +146,11 @@ function listHelp(
   return {
     value: {
       usage,
-      commands: commands.map((command) => ({ name: command.name, summary: command.summary })),
+      commands: commands.map((command) => ({
+        name: command.name,
+        ...("alias" in command ? { alias: command.alias } : {}),
+        summary: command.summary,
+      })),
       globalFlags: GLOBAL_FLAGS.map(flagJson),
     },
     text: text.join("\n"),

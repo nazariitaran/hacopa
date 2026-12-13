@@ -26,6 +26,7 @@ function hacopa(...args: string[]): string {
 
 interface Flag {
   name: string;
+  short?: string;
   kind: "boolean" | "string" | "strings";
   value?: string;
   required: boolean;
@@ -41,6 +42,7 @@ interface Arg {
 }
 interface CommandHelp {
   command: string;
+  alias?: string;
   summary: string;
   usage: string;
   args: Arg[];
@@ -83,14 +85,15 @@ function flagCell(command: string, flag: Flag): string {
     flag.body ? "`-` reads stdin" : "",
     reference ? `see the [${reference.text}](${reference.link})` : "",
   ].filter(Boolean);
-  return `| ${code(`--${flag.name}${value}`)}${repeat} | ${cell(flag.summary)}${notes.length ? ` (${notes.join(", ")})` : ""} |`;
+  const short = flag.short === undefined ? "" : `-${flag.short}, `;
+  return `| ${code(`${short}--${flag.name}${value}`)}${repeat} | ${cell(flag.summary)}${notes.length ? ` (${notes.join(", ")})` : ""} |`;
 }
 
 function commandSection(c: CommandHelp): string {
   const lines = [
     `## ${c.command}`,
     "",
-    `${c.summary[0]?.toUpperCase()}${c.summary.slice(1)}.`,
+    `${c.summary[0]?.toUpperCase()}${c.summary.slice(1)}.${c.alias ? ` Also \`hacopa ${c.alias}\`.` : ""}`,
     "",
     "```sh",
     c.usage,

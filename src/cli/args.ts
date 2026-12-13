@@ -75,8 +75,8 @@ function globalsOf(values: ReadonlyMap<string, FlagValue>, builtIn: string | und
 /**
  * Reads the command path from the leading words, then arguments and flags. Global flags may stand
  * anywhere. A string flag takes the next token as its value whatever it starts with, and `--` ends
- * the flags. A leading `help` or `version` reads as the global flag of that name; the words after
- * `help` are the path it shows help for. With `--help`, either is the path, as a command is.
+ * the flags. A leading `help` (or `h`) or `version` reads as the global flag of that name; the words
+ * after `help` are the path it shows help for. With `--help`, either is the path, as a command is.
  */
 export function parseLine(argv: readonly string[], registry: Registry): ParsedLine {
   let path: string[] = [];
@@ -96,10 +96,12 @@ export function parseLine(argv: readonly string[], registry: Registry): ParsedLi
     if (!flagsEnded && token.startsWith("-") && token !== "-") {
       const eq = token.indexOf("=");
       const shown = eq === -1 ? token : token.slice(0, eq);
-      const name = shown.startsWith("--") ? shown.slice(2) : undefined;
-      const global = GLOBAL_FLAGS.find((flag) => flag.name === name);
+      const long = shown.startsWith("--");
+      const global = GLOBAL_FLAGS.find((flag) =>
+        long ? flag.name === shown.slice(2) : "short" in flag && `-${flag.short}` === shown,
+      );
       const spec: FlagSpec | undefined =
-        global ?? command?.flags?.find((flag) => flag.name === name);
+        global ?? (long ? command?.flags?.find((flag) => `--${flag.name}` === shown) : undefined);
       if (spec === undefined) {
         throw usageError(`unknown flag "${shown}"`, path, { flag: shown });
       }
@@ -124,9 +126,10 @@ export function parseLine(argv: readonly string[], registry: Registry): ParsedLi
       args.push(token);
       continue;
     }
-    if (path.length === 0 && builtInCommand(token) !== undefined) {
-      if (builtIn === undefined) builtIn = token;
-      else path = [token];
+    const named = path.length === 0 ? builtInCommand(token)?.name : undefined;
+    if (named !== undefined) {
+      if (builtIn === undefined) builtIn = named;
+      else path = [named];
       continue;
     }
     const next = [...path, token];

@@ -60,6 +60,19 @@ describe("built-in commands", () => {
     expect(parse("--json", "help").globals.help).toBe(true);
   });
 
+  test("a leading h reads as help, and help over h names help", () => {
+    expect(parse("h")).toMatchObject({ path: [], globals: { help: true } });
+    expect(parse("h", "sample", "show")).toMatchObject({
+      path: ["sample", "show"],
+      globals: { help: true },
+    });
+    expect(parse("help", "h")).toMatchObject({ path: ["help"], command: undefined });
+    expect(parse("h", "--help")).toMatchObject({ path: ["help"], globals: { help: true } });
+    expect(parse("echo", "h").args).toEqual(["h"]);
+    expect(parse("h", "version")).toMatchObject({ path: ["version"], globals: { version: false } });
+    expect(usageOf(() => parse("version", "h")).details).toEqual({ argument: "h" });
+  });
+
   test("help over a built-in names it", () => {
     expect(parse("help", "help")).toMatchObject({ path: ["help"], command: undefined });
     expect(parse("help", "version")).toMatchObject({
@@ -157,8 +170,24 @@ describe("flags", () => {
     expect(error.details).toEqual({ flag: "--bogus" });
   });
 
-  test("a single-dash flag is unknown", () => {
-    expect(usageOf(() => parse("-h")).details).toEqual({ flag: "-h" });
+  test("-h is --help, anywhere on the line", () => {
+    expect(parse("-h")).toMatchObject({ path: [], globals: { help: true } });
+    expect(parse("sample", "create", "-h")).toMatchObject({
+      path: ["sample", "create"],
+      globals: { help: true },
+    });
+    expect(usageOf(() => parse("-h=1")).details).toEqual({ flag: "-h" });
+  });
+
+  test("-h after -- or as a string flag's value is not --help", () => {
+    expect(parse("echo", "--", "-h")).toMatchObject({ args: ["-h"], globals: { help: false } });
+    expect(parse("--project", "-h")).toMatchObject({ globals: { project: "-h", help: false } });
+  });
+
+  test("any other single-dash flag is unknown", () => {
+    expect(usageOf(() => parse("-x")).details).toEqual({ flag: "-x" });
+    expect(usageOf(() => parse("-hh")).details).toEqual({ flag: "-hh" });
+    expect(usageOf(() => parse("sample", "create", "-t", "x")).details).toEqual({ flag: "-t" });
   });
 
   test("a command's flag before its command is unknown", () => {
