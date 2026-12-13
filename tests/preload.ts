@@ -32,6 +32,10 @@ afterAll(() => {
 });
 process.env.HACOPA_HOME = home;
 process.env.HOME = userHome;
+// Tests read what child processes print as plain text; a terminal that forces colour would
+// colour it.
+delete process.env.FORCE_COLOR;
+delete process.env.CLICOLOR_FORCE;
 
 // A child spawned without `env` gets the environment the run started with, which lacks the
 // HACOPA_HOME set above, so it would use the real data folder.

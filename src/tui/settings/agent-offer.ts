@@ -22,8 +22,8 @@ export async function offerAgentSkill(app: AppStore): Promise<void> {
   const answer = await askForm(app, {
     title: "Coding agents",
     body:
-      "Install the hacopa skill, so your coding agents know how to use hacopa? It follows " +
-      "hacopa's upgrades. Change it later in Settings, under Coding agents.",
+      "Install the hacopa skill, so your coding agents know how to use hacopa? " +
+      "Change it later in Settings, under Coding agents.",
     fields: found.map((target) => ({
       kind: "checkbox",
       key: target.agent,
