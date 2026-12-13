@@ -125,7 +125,10 @@ function storedPlan(loaded: LoadedApp): PlanRecord | undefined {
 }
 
 async function cliPlan(loaded: LoadedApp, name: string): Promise<PlanRecord> {
-  return (await cliJson(loaded, ["plan", "show", name])) as PlanRecord;
+  const listed = (await cliJson(loaded, ["plan", "list"])) as PlanRecord[];
+  const plan = listed.find((record) => record.name === name);
+  if (plan === undefined) throw new Error(`no plan ${name}`);
+  return plan;
 }
 
 /** The background of the card whose bar and text start with `text`, as `▌ Root`. */

@@ -17,12 +17,14 @@ interface Plan {
   readonly etag: string;
 }
 
-async function shown(place: Place, name: string): Promise<Plan> {
-  return ok(await run(["plan", "show", name, "--json"], place)) as Plan;
-}
-
 async function plans(place: Place): Promise<unknown> {
   return ok(await run(["plan", "list", "--json"], place));
+}
+
+async function shown(place: Place, name: string): Promise<Plan> {
+  const plan = ((await plans(place)) as Plan[]).find((listed) => listed.name === name);
+  if (plan === undefined) throw new Error(`no plan ${name}`);
+  return plan;
 }
 
 /**
@@ -100,69 +102,6 @@ describe("the JSON contract", () => {
     expect(bare).toMatchObject({ lanes: "none", filter: null, tickets: 6, complete: 1 });
     const cleared = ok(await run(["plan", "create", "None", "--filter", " ", "--json"], place));
     expect(cleared).toMatchObject({ filter: null, tickets: 6 });
-  });
-
-  test("show with lanes off: one lane, and the outside card in it", async () => {
-    const place = await planned();
-    const shownPlan = ok(await run(["plan", "show", "LAUNCH", "--json"], place));
-    const listed = ((await plans(place)) as Plan[]).find((plan) => plan.id === 1);
-    expect(shownPlan).toEqual({
-      ...listed,
-      layout: {
-        lanes: [{ key: null, name: null }],
-        nodes: [
-          { ticket: 1, lane: 0, step: 0, slot: 0, outside: false, readiness: "done" },
-          { ticket: 3, lane: 0, step: 0, slot: 1, outside: true, readiness: "ready" },
-          { ticket: 2, lane: 0, step: 1, slot: 0, outside: false, readiness: "ready" },
-          { ticket: 4, lane: 0, step: 2, slot: 0, outside: false, readiness: "in-progress" },
-          { ticket: 5, lane: 0, step: 3, slot: 0, outside: false, readiness: "blocked" },
-        ],
-        problems: [],
-        steps: 4,
-      },
-    });
-  });
-
-  test("show by assignee: a lane per assignee, no assignee last, the outside card in its own lane", async () => {
-    const place = await planned();
-    ok(await run(["plan", "update", "1", "--lanes", "assignee", "--json"], place));
-    const { layout } = ok(await run(["plan", "show", "Launch", "--json"], place)) as {
-      layout: { lanes: unknown; nodes: { ticket: number; lane: number; outside: boolean }[] };
-    };
-    expect(layout.lanes).toEqual([
-      { key: "assignee:ada", name: "ada" },
-      { key: "assignee:bob", name: "bob" },
-      { key: "assignee", name: null },
-    ]);
-    expect(layout.nodes.map(({ ticket, lane, outside }) => [ticket, lane, outside])).toEqual([
-      [1, 0, false],
-      [4, 0, false],
-      [2, 1, false],
-      [3, 2, true],
-      [5, 2, false],
-    ]);
-  });
-
-  test("show of a plan that holds no tickets", async () => {
-    const place = await planned();
-    ok(
-      await run(
-        [
-          "plan",
-          "create",
-          "Empty",
-          "--filter",
-          'milestone = "Beta" and id not in (5, 6)',
-          "--json",
-        ],
-        place,
-      ),
-    );
-    expect(ok(await run(["plan", "show", "Empty", "--json"], place))).toMatchObject({
-      tickets: 0,
-      complete: 0,
-      layout: { lanes: [{ key: null, name: null }], nodes: [], problems: [], steps: 0 },
-    });
   });
 
   test("update replaces the filter and keeps the rest, with a new etag", async () => {
@@ -389,20 +328,6 @@ describe("human-readable output", () => {
       - this
       "
     `);
-    expect((await run(["plan", "show", "one"], place)).stdout).toMatchInlineSnapshot(`
-      "step 1                      step 2                      step 3                      step 4
-      ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ● #1 Design schema          ▷ #2 Write store            ◐ #4 CLI commands           ⊘ #5 Docs
-                                    ← #1                        ← #2, #3                    ← #4
-      ▷ #3 Outside prep
-
-      ▷ #6 Polish
-
-      Why
-
-      - this
-      "
-    `);
     expect((await run(["plan", "list"], place)).stdout).toMatchInlineSnapshot(`
       "1  Launch  assignee  1/3
       2  one     none      1/6
@@ -427,49 +352,6 @@ describe("human-readable output", () => {
     for (let n = 1; n <= 10; n++) ok(await run(["plan", "create", `P${n}`, "--json"], place));
     const lines = (await run(["plan", "list"], place)).stdout.split("\n");
     expect([lines[0], lines[1]]).toEqual([" 1  P1   none  0/0", "10  P10  none  0/0"]);
-  });
-
-  test("show draws the plan as a text grid, with lanes off and by assignee", async () => {
-    const place = await planned();
-    expect((await run(["plan", "show", "Launch"], place)).stdout).toMatchInlineSnapshot(`
-      "step 1                      step 2                      step 3                      step 4
-      ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ● #1 Design schema          ▷ #2 Write store            ◐ #4 CLI commands           ⊘ #5 Docs
-                                    ← #1                        ← #2, #3                    ← #4
-      ▷ #3 Outside prep
-        outside the plan
-      "
-    `);
-    ok(await run(["plan", "update", "1", "--lanes", "assignee", "--json"], place));
-    expect((await run(["plan", "show", "Launch"], place)).stdout).toMatchInlineSnapshot(`
-      "             step 1                      step 2                      step 3                      step 4
-      ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      ada          ● #1 Design schema                                      ◐ #4 CLI commands
-                                                                             ← #2, #3
-      ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      bob                                      ▷ #2 Write store
-                                                 ← #1
-      ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      no assignee  ▷ #3 Outside prep                                                                   ⊘ #5 Docs
-                     outside the plan                                                                    ← #4
-      "
-    `);
-    ok(
-      await run(
-        [
-          "plan",
-          "create",
-          "Empty",
-          "--filter",
-          'milestone = "Beta" and id not in (5, 6)',
-          "--json",
-        ],
-        place,
-      ),
-    );
-    expect((await run(["plan", "show", "Empty"], place)).stdout).toBe(
-      "the plan holds no tickets\n",
-    );
   });
 
   test("trace lists what the ticket depends on and blocks, and marks them on the grid", async () => {
@@ -506,8 +388,6 @@ const withId = (line: readonly string[], id: string) =>
   line.map((part) => (part === "<id>" ? id : part));
 
 const MISSING_PLAN: readonly string[][] = [
-  ["plan", "show", "Nope"],
-  ["plan", "show", "9"],
   ["plan", "trace", "Nope", "1"],
   ["plan", "trace", "9", "1"],
   ...EDITS.map((line) => withId(line, "9")),
@@ -726,20 +606,20 @@ describe("addressing a plan", () => {
     return (JSON.parse(result.stderr) as { error: unknown }).error;
   }
 
-  test("show and trace take the id, or the name ignoring case; a name of digits keeps its quotes", async () => {
+  test("open and trace take the id, or the name ignoring case; a name of digits keeps its quotes", async () => {
     const place = await planned();
-    const byName = ok(await run(["plan", "show", "eVeRyThInG", "--json"], place));
-    expect(ok(await run(["plan", "show", "2", "--json"], place))).toEqual(byName);
+    const byName = ok(await run(["plan", "open", "eVeRyThInG", "--json"], place));
+    expect(ok(await run(["plan", "open", "2", "--json"], place))).toEqual(byName);
     expect(byName).toMatchObject({ id: 2, name: "Everything" });
     expect(ok(await run(["plan", "trace", "2", "4", "--json"], place))).toEqual(
       ok(await run(["plan", "trace", "everything", "4", "--json"], place)),
     );
     ok(await run(["plan", "create", "2026", "--json"], place));
-    expect(ok(await run(["plan", "show", '"2026"', "--json"], place))).toMatchObject({
+    expect(ok(await run(["plan", "open", '"2026"', "--json"], place))).toMatchObject({
       id: 3,
       name: "2026",
     });
-    expect(await failure(place, ["plan", "show", "2026"])).toEqual({
+    expect(await failure(place, ["plan", "open", "2026"])).toEqual({
       code: "not-found",
       message: "plan 2026 does not exist",
       details: { id: 2026 },
@@ -753,7 +633,7 @@ describe("addressing a plan", () => {
       message: "plan 9 does not exist",
       details: { id: 9 },
     });
-    expect(await failure(place, ["plan", "show", "Nope"])).toEqual({
+    expect(await failure(place, ["plan", "open", "Nope"])).toEqual({
       code: "not-found",
       message: 'no plan is named "Nope"; the plans: Everything, Launch',
       details: { name: "Nope", plans: ["Everything", "Launch"] },

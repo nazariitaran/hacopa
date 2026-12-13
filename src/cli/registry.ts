@@ -65,6 +65,8 @@ export interface CommandSpec {
   /** The command path, words separated by a space, as in `ticket create`. */
   readonly name: string;
   readonly summary: string;
+  /** Left out of help's lists, and so of the docs; it runs, and `help <command>` still shows it. */
+  readonly hidden?: boolean;
   /** Arguments in order; any optional arguments must trail the required ones. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
@@ -102,7 +104,7 @@ export const BUILT_IN_COMMANDS = [
   {
     name: "help",
     alias: "h",
-    summary: "show help for hacopa, a group or a command, as --help does",
+    summary: "show help for hacopa, a group or a command, as -h or --help does",
     args: [
       { name: "command", summary: "a group or a command, as in ticket create", optional: true },
     ],

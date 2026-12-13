@@ -60,7 +60,6 @@ printf 'One page per command.' | hacopa ticket create --title "Write help" --des
 hacopa ticket create --title "Release" --depends-on 1,2 --json
 hacopa ticket list --status "To do" --tag cli --assignee ada --json
 printf 'One page per command, with examples.' | hacopa ticket update 2 --description - --add-tag docs --remove-tag cli --assignee "" --json
-hacopa ticket move 3 --top --json
 hacopa ticket show 99 --json    # exits 1, code: not-found
 hacopa ticket show "write help" --json
 hacopa ticket show 1 --lines 2 --json
@@ -75,7 +74,7 @@ New tickets go last in the starting status. `ticket list` is in rank order, matc
 comments to portable GFM, transforming `:::` blocks, evaluating `::` blocks and resolving `[[...]]`
 links (`--json` returns `{id, title, markdown}` plus `path` with `--output`; an unwritable output
 path fails with `validation`, rule `output-path`). Updates change named fields; `""` clears `--description`, `--assignee`, `--milestone`
-or `--depends-on`. `ticket move` takes `--before`, `--after`, `--top` or `--bottom`.
+or `--depends-on`.
 `show --lines <range>` on a ticket or page prints only those lines of its description or body,
 numbered from 1: `40-80`, `40-` (to the end) or `40`; `--json` gives the same object with only
 those lines in `description` or `body`, plus `lines: {from, to, total}`. A range past the end stops
@@ -94,7 +93,7 @@ hacopa ticket update 1 --title "Parse every flag" --if-match "$etag" --json  # e
 hacopa ticket update 1 --status Done --if-match "$next" --json
 ```
 
-Every edit gives the ticket a new etag; a move does not. `conflict` means the ticket changed since
+Every edit gives the ticket a new etag. `conflict` means the ticket changed since
 you loaded it: show it again, check your change still makes sense, retry with the new etag.
 
 ## Dependencies
@@ -134,8 +133,8 @@ hacopa ticket comment delete 1 --json
 ## The Inbox
 
 When you need the user, to ask a question, flag a decision, say you are blocked or hand over
-something to look at, add `--inbox` to `ticket comment add`, or to `comment create` or `comment
-reply` on a page's thread: the comment shows in the user's Inbox in the TUI. Never flag progress
+something to look at, add `--inbox` to `ticket comment add`, or to `page-comment create` or
+`page-comment reply` on a page's thread: the comment shows in the user's Inbox in the TUI. Never flag progress
 notes; a noisy Inbox gets ignored. Sign every comment you write with `--author <your name>`: without
 it the author is the user's `name` setting, and your comment reads as theirs. The command's result
 keeps its shape.
@@ -145,7 +144,7 @@ unread unless `--status read` or `all`: `{id, author, body, about, read, created
 `body` the comment's, `read` a time or `null`, and `about` `{kind: "page-thread", threadId,
 commentId, pageId, pageName}` or `{kind: "ticket-comment", ticketId, commentId}`. Check it before
 asking again. The user answers in the thread or on the ticket, and nothing tells you: read it again
-with `comment show` or `ticket comment list`. Deleting a comment deletes its item, and items on
+with `page-comment show` or `ticket comment list`. Deleting a comment deletes its item, and items on
 archived pages are left out.
 
 ```sh
@@ -173,7 +172,7 @@ or `--status <name>` (the tickets in it, with their comments); `--folder` and `-
 mix, nor `--in tickets` with `--folder` or `--in pages` with `--status`. Archived pages and their
 threads are left out unless `--include-archived`. No match is an empty `results`, not an error.
 Read more around a hit with `ticket show <ref> --lines a-b` or `page show <ref> --lines a-b`, a
-ticket's comments with `ticket comment list <ticket>`, a thread with `comment show <thread>`.
+ticket's comments with `ticket comment list <ticket>`, a thread with `page-comment show <thread>`.
 
 ```sh
 hacopa search flag --json

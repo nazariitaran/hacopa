@@ -67,7 +67,7 @@ describe("plan layout", () => {
     expect(text).toContain("← #2, #3");
   });
 
-  test("the layout is the plan show JSON: lanes, steps, nodes and problems", () => {
+  test("the layout: lanes, steps, nodes and problems", () => {
     const graph = lay(tickets.slice(0, 2));
     expect(JSON.parse(JSON.stringify(graph.layout))).toEqual({
       lanes: [

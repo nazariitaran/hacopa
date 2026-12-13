@@ -1,4 +1,4 @@
-import { missingText, referencesText } from "../core/plan/filter.ts";
+import { referencesText } from "../core/plan/filter.ts";
 import { cardLabel } from "../core/plan/geometry.ts";
 import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph } from "../core/plan/layout.ts";
@@ -143,14 +143,6 @@ async function shownGraph(call: Call): Promise<{ plan: PlanRecord; graph: PlanGr
 export async function planList(call: Call): Promise<CommandOutput> {
   const plans = await listPlans(call.resolvedProject());
   return { value: plans, text: planListText(plans) };
-}
-
-export async function planShow(call: Call): Promise<CommandOutput> {
-  const { plan, graph } = await shownGraph(call);
-  const missing = missingText(plan.missing);
-  const grid = missing === "" ? planText(graph) : `${missing}\n\n${planText(graph)}`;
-  const text = plan.description === null ? grid : `${grid.trimEnd()}\n\n${plan.description}`;
-  return { value: { ...plan, layout: graph.layout }, text };
 }
 
 export async function planCreate(call: Call): Promise<CommandOutput> {

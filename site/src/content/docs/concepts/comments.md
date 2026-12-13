@@ -5,7 +5,7 @@ description: "Threads anchored to a quote in a page, and comment lists on ticket
 
 ## Threads on pages
 
-A page carries threads, each anchored to a quote: the exact words it is about. Select text in the TUI's page reader to start one; an agent names the quote through the [comment commands](../../cli/comment/). A thread takes replies, and is resolved when it is settled.
+A page carries threads, each anchored to a quote: the exact words it is about. Select text in the TUI's page reader to start one; an agent names the quote through the [page-comment commands](../../cli/page-comment/). A thread takes replies, and is resolved when it is settled.
 
 The quote matches the text as the reader draws it, without markdown marks: `**config**` is quoted as `config`. When the words appear more than once, the thread names which of them it is on.
 

@@ -104,60 +104,45 @@ hacopa plan update 1 --description "Launch, minus the announcement." --json | jq
 hacopa plan update 1 --json                                         # exits 2, code: usage
 ```
 
-Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan show` adds `layout`: `{lanes, steps, nodes, problems}`, `steps` the
-number of steps (columns). `lanes` is `[{key, name}]` in order: assignees ignoring case, then
-`{key: "assignee", name: null}` for none; with lanes off, one `{key: null, name: null}`. A node is
-`{ticket, lane, step, slot, readiness, outside}`: `ticket` the id, `lane` an index into `lanes`,
-`step` the 0-based column (one past the deepest step of what it waits for; the text grid labels
-columns from "step 1"), `slot` its 0-based place in rank order within its lane and step. `readiness`
-comes from the status category: `complete` is `done`, `started` is `in-progress`, any other is
-`blocked` while a ticket it depends on is not complete, else `ready`. `problems`
-(`[{rule, ticket}]`, `cycle` or `unknown-dependency`) is normally empty. Without `--json`, the
-layout prints as a text grid to show the user.
-
-`outside: true` marks an outside card: a ticket not in the plan that one in it depends on directly,
-in step 0 of its own lane. Its `readiness` is its own state over its own dependencies: unless it is
-`done`, it still blocks the ticket that waits for it, `ready` included. Those dependencies are not
-drawn, nor anything further upstream, nor an outside ticket that waits for one in the plan. To pick
-work from a plan, take a `ready` node that is not outside and run the working loop on it; a ready
-outside card is work the plan waits for. Here 3 is ready; outside cards 1 (`done`) and 4 (`blocked`,
-on 2, which is not drawn).
+Rollout holds 5 and 6 (Launch without 7) and 3 (no milestone). `plan list` gives every plan's
+record. The graph adds an outside card for each ticket not in the plan that one in it depends on
+directly: here 1 and 4. Unless it is in a `complete` status, an outside card still blocks the ticket
+that waits for it; what it depends on is not drawn, nor anything further upstream, nor an outside
+ticket that waits for one in the plan.
 
 ```sh
-hacopa plan show Rollout --json | jq -c .layout.lanes
-hacopa plan show Rollout --json | jq '[.layout.nodes[] | select(.readiness == "ready" and (.outside | not)) | .ticket]'
-hacopa plan show Rollout --json | jq -c '.layout.nodes[] | select(.outside) | {ticket, readiness}'
 hacopa plan trace Rollout 6 --json
 hacopa plan trace Rollout 4 --json
 hacopa plan trace Rollout 2 --json                         # exits 1, code: validation, rule: not-in-plan
 hacopa plan trace Rollout 99 --json                        # exits 1, code: not-found
 ```
 
-`plan trace` gives `{origin, needs, unblocks}`, ticket ids in layout order: every ticket the origin
-waits for and every one that waits for it, directly or not, through the plan's edges. It stops at
-outside cards: 6 needs `[5, 1, 4, 3]`, 4 needs `[]` and unblocks `[5, 6]`. A ticket the layout does
-not draw is `not-in-plan`; an id no ticket has is `not-found`.
+`plan trace` gives `{origin, needs, unblocks}`, ticket ids in the graph's order, left to right:
+every ticket the origin waits for and every one that waits for it, directly or not, through the
+plan's edges. It stops at outside cards: 6 needs `[5, 1, 4, 3]`, 4 needs `[]` and unblocks `[5, 6]`.
+A ticket the graph does not draw is `not-in-plan`; an id no ticket has is `not-found`. Without
+`--json`, it prints the graph as a text grid with those tickets marked, to show the user.
 
 A plan's etag works as a ticket's: every write that changes what its record shows gives it a new
-one. `plan update` and `plan rename` take `--if-match`; on `conflict`, show the plan again, check
+one. `plan update` and `plan rename` take `--if-match`; on `conflict`, list the plans again, check
 your change still makes sense, retry with the new etag. Writes address a plan by id, so a rename
-elsewhere does not lose it; a show by the old name is `not-found`. `milestone rename` and
+elsewhere does not lose it; a trace by the old name is `not-found`. `milestone rename` and
 `tag rename` rewrite the filters that name the old name, give those plans a new etag and list them
 in `changedPlanIds`. `ticket delete` and `milestone delete` change no plan: the filter keeps naming
 what is gone, and `missing` lists it (`[{field, value}]`, `field` one of `id`, `title`,
-`milestone`), as does `plan show` without `--json`. A new filter may keep naming what the one it
+`milestone`), as does `plan update` without `--json`. A new filter may keep naming what the one it
 replaces named. A status change gives no new etag: the counts are not part of the record. Below,
 Rollout ends holding only 3.
 
 ```sh
 hacopa ticket delete 7 --json | jq -c .changedTicketIds
-loaded=$(hacopa plan show Rollout --json | jq -r .etag)
+loaded=$(hacopa plan list --json | jq -r '.[] | select(.id == 1) | .etag')
 hacopa plan update 1 --description "Launch first." --json | jq .description
 hacopa plan update 1 --lanes none --if-match "$loaded" --json  # exits 1, code: conflict
 hacopa milestone rename 3 "Launch 1" --json | jq -c .changedPlanIds
-hacopa plan show Rollout --json | jq .filter
+hacopa plan list --json | jq '.[] | select(.id == 1) | .filter'
 hacopa milestone delete 3 --json | jq -c .changedTicketIds
-hacopa plan show Rollout --json | jq -c '[.tickets, .missing]'
+hacopa plan list --json | jq -c '.[] | select(.id == 1) | [.tickets, .missing]'
 hacopa plan update 1 --filter 'milestone = "Launch 1" or id = 3' --json | jq .tickets
 ```
 
@@ -170,7 +155,7 @@ returns `{plan, previousName}` and `plan delete` `{deleted}`, the plan as it was
 printf '::plan name=rollout\n' | hacopa page check --body - --json
 printf '::plan\n\n::plan name=Nope\n' | hacopa page check --body - --json  # exits 1, code: validation, rule: page-problems
 hacopa plan rename 1 "Rollout 1" --json | jq -c '{name: .plan.name, previousName}'
-hacopa plan show Rollout --json                           # exits 1, code: not-found
+hacopa plan trace Rollout 3 --json                        # exits 1, code: not-found
 hacopa plan update 1 --lanes assignee --json
 hacopa plan list --json
 hacopa plan delete 2 --json | jq .deleted.name

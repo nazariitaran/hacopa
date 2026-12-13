@@ -192,7 +192,7 @@ describe("hacopa page check", () => {
 
   test("a page link names a nested page by its path, and the problem says where a page of that name is", async () => {
     const place = await newProject();
-    ok(await run(["folder", "create", "guides/deep", "--json"], place));
+    ok(await run(["page-folder", "create", "guides/deep", "--json"], place));
     ok(await run(["page", "create", "Install", "--folder", "guides/deep", "--json"], place));
     ok(await run(["page", "create", "Index", "--json"], place));
     const clean = await run(

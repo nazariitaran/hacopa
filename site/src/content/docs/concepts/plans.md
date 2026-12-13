@@ -51,6 +51,6 @@ Renaming a milestone or a tag rewrites the filters that name it. Deleting a tick
 
 Each card shows its readiness, from its status category and its dependencies: `done` (complete), `in-progress` (started), `blocked` while a ticket it depends on is not complete, otherwise `ready`. A ticket outside the plan that one in it depends on is drawn as an outside card, so you see what the plan waits for.
 
-In the TUI, select a card to trace it: what it needs and what it unblocks. An agent reads the same layout and traces through the [plan commands](../../cli/plan/), so it can pick a ready ticket.
+In the TUI, select a card to trace it: what it needs and what it unblocks. An agent traces the same way through [`plan trace`](../../cli/plan/).
 
 A page can draw a plan with a [`::plan` block](../pages/live-blocks/).

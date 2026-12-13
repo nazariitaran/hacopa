@@ -50,6 +50,12 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     run: (call) => ({ value: { from: call.arg("name"), to: call.arg("new name") } }),
   },
   {
+    name: "sample sort",
+    summary: "sort the samples",
+    hidden: true,
+    run: () => ({ value: { sorted: true } }),
+  },
+  {
     name: "context",
     summary: "print what the call was given",
     run: (call) => ({

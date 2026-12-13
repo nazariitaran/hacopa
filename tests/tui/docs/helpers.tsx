@@ -82,11 +82,11 @@ export function pageNamed(app: AppStore, name: string): PageSummary {
 }
 
 /**
- * What `hacopa folder list --json` and `hacopa page list --json` say, archived ones included, as the
+ * What `hacopa page-folder list --json` and `hacopa page list --json` say, archived ones included, as the
  * state would hold it.
  */
 export async function cliDocs(loaded: LoadedApp): Promise<{ folders: unknown; pages: unknown }> {
-  const folders = await cliJson(loaded, ["folder", "list", "--include-archived"]);
+  const folders = await cliJson(loaded, ["page-folder", "list", "--include-archived"]);
   const pages = await cliJson(loaded, ["page", "list", "--include-archived"]);
   return { folders, pages };
 }

@@ -190,7 +190,7 @@ describe("archiving on the Docs page", () => {
     const { app, setup } = await mountDocs(mount, loaded, { width: 120 });
     for (const page of ["Top", "Guides/Setup"]) {
       await runElsewhere(loaded, [
-        "comment",
+        "page-comment",
         "create",
         page,
         "--quote",
@@ -223,7 +223,15 @@ describe("archiving on the Docs page", () => {
       ["Top", "The top page"],
       ["Guides/Setup", "How to set up"],
     ] as const) {
-      await runElsewhere(loaded, ["comment", "create", page, "--quote", quote, "--body", "Check"]);
+      await runElsewhere(loaded, [
+        "page-comment",
+        "create",
+        page,
+        "--quote",
+        quote,
+        "--body",
+        "Check",
+      ]);
     }
     await runElsewhere(loaded, ["page", "archive", "1"]);
     act(() => {

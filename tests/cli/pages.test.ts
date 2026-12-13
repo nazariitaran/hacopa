@@ -35,7 +35,7 @@ function withoutBody({ body: _, ...page }: Page): Omit<Page, "body"> {
 /** Folders guides and guides/setup; Install in guides, Setup in guides/setup, Home at the top. */
 async function pages(): Promise<Place> {
   const place = await newProject();
-  ok(await run(["folder", "create", "guides/setup", "--json"], place));
+  ok(await run(["page-folder", "create", "guides/setup", "--json"], place));
   ok(await run(["page", "create", "Install", "--folder", "guides", "--json"], place));
   ok(await run(["page", "create", "Setup", "--folder", "GUIDES/Setup", "--json"], place));
   ok(await run(["page", "create", "Home", "--body", "-", "--json"], place, "Welcome\n"));
@@ -45,7 +45,7 @@ async function pages(): Promise<Place> {
 describe("the JSON contract", () => {
   test("create, show, list, update, rename, move and delete", async () => {
     const place = await newProject();
-    ok(await run(["folder", "create", "guides", "--json"], place));
+    ok(await run(["page-folder", "create", "guides", "--json"], place));
     const created = ok(
       await run(
         ["page", "create", "Install", "--folder", "Guides", "--body", "-", "--json"],

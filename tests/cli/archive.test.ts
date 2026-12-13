@@ -22,7 +22,7 @@ interface Named {
 async function docs(): Promise<Place> {
   const place = await newProject();
   for (const path of ["old/inner", "live"]) {
-    ok(await run(["folder", "create", path, "--json"], place));
+    ok(await run(["page-folder", "create", path, "--json"], place));
   }
   const pages: [string, string, string][] = [
     ["Retired", "old/inner", "Hello"],
@@ -36,7 +36,7 @@ async function docs(): Promise<Place> {
   for (const page of ["old/inner/Retired", "live/Current"]) {
     ok(
       await run(
-        ["comment", "create", page, "--quote", "Hello", "--body", "Check", "--json"],
+        ["page-comment", "create", page, "--quote", "Hello", "--body", "Check", "--json"],
         place,
       ),
     );
@@ -52,16 +52,16 @@ async function names(place: Place, ...argv: string[]): Promise<[string, boolean]
 }
 
 describe("archiving through the CLI", () => {
-  test("folder archive takes everything below along, and folder unarchive gives it back", async () => {
+  test("page-folder archive takes everything below along, and page-folder unarchive gives it back", async () => {
     const place = await docs();
     const page = ok(await run(["page", "show", "1", "--json"], place)) as { etag: string };
-    expect(ok(await run(["folder", "archive", "1", "--json"], place))).toEqual({
+    expect(ok(await run(["page-folder", "archive", "1", "--json"], place))).toEqual({
       folder: { id: 1, name: "old", path: "old", pages: 1, archived: true },
       folders: ["old/inner"],
       pages: ["Retired", "Note"],
     });
-    expect(await names(place, "folder", "list")).toEqual([["live", false]]);
-    expect(await names(place, "folder", "list", "--include-archived")).toEqual([
+    expect(await names(place, "page-folder", "list")).toEqual([["live", false]]);
+    expect(await names(place, "page-folder", "list", "--include-archived")).toEqual([
       ["live", false],
       ["old", true],
       ["old/inner", true],
@@ -83,7 +83,7 @@ describe("archiving through the CLI", () => {
     const shown = ok(await run(["page", "show", "old/inner/Retired", "--json"], place));
     expect(shown).toMatchObject({ id: 1, archived: true, etag: page.etag });
 
-    ok(await run(["folder", "unarchive", "1", "--json"], place));
+    ok(await run(["page-folder", "unarchive", "1", "--json"], place));
     expect(await names(place, "page", "list")).toHaveLength(4);
   });
 
@@ -99,13 +99,13 @@ describe("archiving through the CLI", () => {
 
   test("page unarchive takes a page out of an archived folder to the top level", async () => {
     const place = await docs();
-    ok(await run(["folder", "archive", "1", "--json"], place));
+    ok(await run(["page-folder", "archive", "1", "--json"], place));
     expect(ok(await run(["page", "unarchive", "1", "--json"], place))).toMatchObject({
       name: "Retired",
       folder: null,
       archived: false,
     });
-    expect(await names(place, "folder", "list", "--include-archived")).toEqual([
+    expect(await names(place, "page-folder", "list", "--include-archived")).toEqual([
       ["live", false],
       ["old", true],
       ["old/inner", true],
@@ -119,11 +119,11 @@ describe("archiving through the CLI", () => {
       expect([result.exitCode, result.stderr]).toEqual([0, ""]);
       return stableText(result.stdout);
     };
-    expect(await text("folder", "archive", "2")).toBe(
+    expect(await text("page-folder", "archive", "2")).toBe(
       "archived folder old/inner\nno folder went with it\n1 page went with it: Retired\n",
     );
     expect(await text("page", "archive", "4")).toBe("archived page Top\n");
-    expect(await text("folder", "list", "--include-archived")).toBe(
+    expect(await text("page-folder", "list", "--include-archived")).toBe(
       "3  live       1 page\n1  old        1 page\n2  old/inner  1 page  archived\n",
     );
     expect(await text("page", "list", "--include-archived")).toBe(
@@ -136,7 +136,7 @@ describe("archiving through the CLI", () => {
       ].join("\n"),
     );
     expect(await text("page", "unarchive", "4")).toBe("unarchived page Top\n");
-    expect(await text("folder", "unarchive", "2")).toBe(
+    expect(await text("page-folder", "unarchive", "2")).toBe(
       "unarchived folder old/inner\nno folder went with it\n1 page went with it: Retired\n",
     );
   });
@@ -144,7 +144,7 @@ describe("archiving through the CLI", () => {
   test("page check skips archived pages unless asked, and a link to one resolves", async () => {
     const place = await docs();
     ok(await run(["page", "update", "2", "--body", "[[Nowhere]]", "--json"], place));
-    ok(await run(["folder", "archive", "1", "--json"], place));
+    ok(await run(["page-folder", "archive", "1", "--json"], place));
     expect(ok(await run(["page", "check", "--json"], place))).toEqual({ pages: 2, problems: [] });
     const all = await run(["page", "check", "--include-archived", "--json"], place);
     expect(all.exitCode).toBe(1);
@@ -155,17 +155,17 @@ describe("archiving through the CLI", () => {
     });
   });
 
-  test("comment list leaves the threads of archived pages out unless asked", async () => {
+  test("page-comment list leaves the threads of archived pages out unless asked", async () => {
     const place = await docs();
     ok(await run(["page", "archive", "1", "--json"], place));
     const pages = async (...argv: string[]) =>
-      (ok(await run(["comment", "list", "--json", ...argv], place)) as { pageName: string }[]).map(
-        (thread) => thread.pageName,
-      );
+      (
+        ok(await run(["page-comment", "list", "--json", ...argv], place)) as { pageName: string }[]
+      ).map((thread) => thread.pageName);
     expect(await pages()).toEqual(["Current"]);
     expect(await pages("--include-archived")).toEqual(["Current", "Retired"]);
     expect(await pages("--page", "old/inner/Retired")).toEqual(["Retired"]);
-    expect(ok(await run(["comment", "show", "1", "--json"], place))).toMatchObject({
+    expect(ok(await run(["page-comment", "show", "1", "--json"], place))).toMatchObject({
       pageName: "Retired",
     });
   });
@@ -198,48 +198,48 @@ const ERROR_ROWS: ErrorRow[] = [
     code: "archived",
   },
   {
-    name: "folder create in an archived folder",
-    argv: () => ["folder", "create", "old/new"],
+    name: "page-folder create in an archived folder",
+    argv: () => ["page-folder", "create", "old/new"],
     code: "archived",
   },
   {
-    name: "folder rename of an archived folder",
-    argv: () => ["folder", "rename", "1", "older"],
+    name: "page-folder rename of an archived folder",
+    argv: () => ["page-folder", "rename", "1", "older"],
     code: "archived",
   },
   {
-    name: "folder move of an archived folder",
-    argv: () => ["folder", "move", "2", "--folder", ""],
+    name: "page-folder move of an archived folder",
+    argv: () => ["page-folder", "move", "2", "--folder", ""],
     code: "archived",
   },
   {
-    name: "folder move into an archived folder",
-    argv: () => ["folder", "move", "3", "--folder", "old"],
+    name: "page-folder move into an archived folder",
+    argv: () => ["page-folder", "move", "3", "--folder", "old"],
     code: "archived",
   },
   {
-    name: "folder unarchive in an archived folder",
-    argv: () => ["folder", "unarchive", "2"],
+    name: "page-folder unarchive in an archived folder",
+    argv: () => ["page-folder", "unarchive", "2"],
     code: "archived",
   },
   {
-    name: "comment create on an archived page",
-    argv: () => ["comment", "create", "old/inner/Retired", "--quote", "Hello", "--body", "x"],
+    name: "page-comment create on an archived page",
+    argv: () => ["page-comment", "create", "old/inner/Retired", "--quote", "Hello", "--body", "x"],
     code: "archived",
   },
   {
-    name: "comment reply on an archived page",
-    argv: () => ["comment", "reply", "1", "--body", "x"],
+    name: "page-comment reply on an archived page",
+    argv: () => ["page-comment", "reply", "1", "--body", "x"],
     code: "archived",
   },
   {
-    name: "comment resolve on an archived page",
-    argv: () => ["comment", "resolve", "1"],
+    name: "page-comment resolve on an archived page",
+    argv: () => ["page-comment", "resolve", "1"],
     code: "archived",
   },
   {
-    name: "comment delete on an archived page",
-    argv: () => ["comment", "delete", "1"],
+    name: "page-comment delete on an archived page",
+    argv: () => ["page-comment", "delete", "1"],
     code: "archived",
   },
   {
@@ -253,8 +253,8 @@ const ERROR_ROWS: ErrorRow[] = [
     code: "not-found",
   },
   {
-    name: "folder archive with no such folder",
-    argv: () => ["folder", "archive", "99"],
+    name: "page-folder archive with no such folder",
+    argv: () => ["page-folder", "archive", "99"],
     code: "not-found",
   },
   { name: "page archive with a path", argv: () => ["page", "archive", "Top"], code: "usage" },
@@ -265,16 +265,16 @@ describe("every archive error path", () => {
   let before: { folders: unknown; pages: unknown; threads: unknown };
 
   const state = async (place: Place) => ({
-    folders: ok(await run(["folder", "list", "--include-archived", "--json"], place)),
+    folders: ok(await run(["page-folder", "list", "--include-archived", "--json"], place)),
     pages: ok(await run(["page", "list", "--include-archived", "--json"], place)),
     threads: ok(
-      await run(["comment", "list", "--status", "all", "--include-archived", "--json"], place),
+      await run(["page-comment", "list", "--status", "all", "--include-archived", "--json"], place),
     ),
   });
 
   beforeAll(async () => {
     project = await docs();
-    ok(await run(["folder", "archive", "1", "--json"], project));
+    ok(await run(["page-folder", "archive", "1", "--json"], project));
     before = await state(project);
   });
 
@@ -288,9 +288,9 @@ describe("every archive error path", () => {
 
   test("deleting an archived page and folder works", async () => {
     const place = await docs();
-    ok(await run(["folder", "archive", "1", "--json"], place));
+    ok(await run(["page-folder", "archive", "1", "--json"], place));
     ok(await run(["page", "delete", "1", "--json"], place));
-    expect(ok(await run(["folder", "delete", "1", "--json"], place))).toMatchObject({
+    expect(ok(await run(["page-folder", "delete", "1", "--json"], place))).toMatchObject({
       pages: ["Note"],
     });
   });

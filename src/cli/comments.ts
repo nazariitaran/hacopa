@@ -50,7 +50,7 @@ function occurrenceFlag(line: CallLine): number | undefined {
   if (raw === undefined) return undefined;
   const n = parsedPositiveInt(raw);
   if (n === undefined) {
-    throw usageError("--occurrence takes a positive whole number", ["comment", "create"], {
+    throw usageError("--occurrence takes a positive whole number", ["page-comment", "create"], {
       flag: "--occurrence",
     });
   }
@@ -191,7 +191,7 @@ export async function commentList(call: Call): Promise<CommandOutput> {
 
 export async function commentShow(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
-  const id = idArg(call, "id", "a thread id", "comment show");
+  const id = idArg(call, "id", "a thread id", "page-comment show");
   const thread = await getPageThread(project, id);
   const page = await getPage(project, thread.pageId);
   const view = withPageName(thread, page.name);
@@ -270,7 +270,7 @@ export async function commentCreate(call: Call): Promise<CommandOutput> {
 }
 
 export async function commentReply(call: Call): Promise<CommandOutput> {
-  const id = idArg(call, "id", "a thread id", "comment reply");
+  const id = idArg(call, "id", "a thread id", "page-comment reply");
   const body = call.string("body") ?? "";
   const thread = await replyToPageThread(
     call.resolvedProject(),
@@ -283,19 +283,19 @@ export async function commentReply(call: Call): Promise<CommandOutput> {
 }
 
 export async function commentResolve(call: Call): Promise<CommandOutput> {
-  const id = idArg(call, "id", "a thread id", "comment resolve");
+  const id = idArg(call, "id", "a thread id", "page-comment resolve");
   const thread = await resolvePageThread(call.resolvedProject(), id);
   return { value: thread, text: `resolved thread ${thread.id}` };
 }
 
 export async function commentReopen(call: Call): Promise<CommandOutput> {
-  const id = idArg(call, "id", "a thread id", "comment reopen");
+  const id = idArg(call, "id", "a thread id", "page-comment reopen");
   const thread = await reopenPageThread(call.resolvedProject(), id);
   return { value: thread, text: `reopened thread ${thread.id}` };
 }
 
 export async function commentDelete(call: Call): Promise<CommandOutput> {
-  const id = idArg(call, "id", "a thread id", "comment delete");
+  const id = idArg(call, "id", "a thread id", "page-comment delete");
   const deletion = await deletePageThread(call.resolvedProject(), id);
   return { value: deletion, text: `deleted thread ${deletion.deleted.id}` };
 }

@@ -429,8 +429,8 @@ describe("argument values", () => {
       ],
       [["plan", "create", "ZZMARKER-bad", "--filter", 'milestone = "ZZMARKER-none"'], "validation"],
       [["plan", "create", "ZZMARKER-bad", "--filter", "ZZMARKER = 1"], "validation"],
-      [["plan", "show", "ZZMARKER-plan"], null],
-      [["plan", "show", "ZZMARKER-none"], "not-found"],
+      [["plan", "open", "ZZMARKER-plan"], null],
+      [["plan", "open", "ZZMARKER-none"], "not-found"],
       [["plan", "update", "1", "--lanes", "assignee"], null],
       [["plan", "trace", "ZZMARKER-plan", "1"], null],
       [["plan", "rename", "1", "ZZMARKER-plan2"], null],
@@ -440,16 +440,16 @@ describe("argument values", () => {
       [["plan", "delete", "1"], null],
 
       // Folders
-      [["folder", "create", "ZZMARKER-dir/inner"], null],
-      [["folder", "create", "ZZMARKER-dir//bad"], "validation"],
-      [["folder", "create", "zzmarker-DIR/INNER"], "name-taken"],
-      [["folder", "list"], null],
-      [["folder", "rename", "2", "ZZMARKER-sub"], null],
-      [["folder", "rename", "ZZMARKER-none", "x"], "usage"],
-      [["folder", "rename", "9", "x"], "not-found"],
-      [["folder", "move", "2", "--folder", ""], null],
-      [["folder", "move", "1", "--folder", "ZZMARKER-sub"], null],
-      [["folder", "move", "2", "--folder", "ZZMARKER-none"], "validation"],
+      [["page-folder", "create", "ZZMARKER-dir/inner"], null],
+      [["page-folder", "create", "ZZMARKER-dir//bad"], "validation"],
+      [["page-folder", "create", "zzmarker-DIR/INNER"], "name-taken"],
+      [["page-folder", "list"], null],
+      [["page-folder", "rename", "2", "ZZMARKER-sub"], null],
+      [["page-folder", "rename", "ZZMARKER-none", "x"], "usage"],
+      [["page-folder", "rename", "9", "x"], "not-found"],
+      [["page-folder", "move", "2", "--folder", ""], null],
+      [["page-folder", "move", "1", "--folder", "ZZMARKER-sub"], null],
+      [["page-folder", "move", "2", "--folder", "ZZMARKER-none"], "validation"],
 
       // Pages
       [
@@ -478,7 +478,7 @@ describe("argument values", () => {
       // Comments (page threads and ticket comments)
       [
         [
-          "comment",
+          "page-comment",
           "create",
           "ZZMARKER renamed",
           "--quote",
@@ -491,24 +491,32 @@ describe("argument values", () => {
         null,
         "ZZMARKER comment body",
       ],
-      [["comment", "list", "--page", "ZZMARKER renamed"], null],
-      [["comment", "list", "--page", "ZZMARKER-missing"], "not-found"],
-      [["comment", "list", "--status", "ZZMARKER"], "validation"],
-      [["comment", "show", "1"], null],
-      [["comment", "show", "ZZMARKER"], "usage"],
+      [["page-comment", "list", "--page", "ZZMARKER renamed"], null],
+      [["page-comment", "list", "--page", "ZZMARKER-missing"], "not-found"],
+      [["page-comment", "list", "--status", "ZZMARKER"], "validation"],
+      [["page-comment", "show", "1"], null],
+      [["page-comment", "show", "ZZMARKER"], "usage"],
       [
-        ["comment", "create", "ZZMARKER renamed", "--quote", "ZZMARKER-missing", "--body", "-"],
+        [
+          "page-comment",
+          "create",
+          "ZZMARKER renamed",
+          "--quote",
+          "ZZMARKER-missing",
+          "--body",
+          "-",
+        ],
         "validation",
         "ZZMARKER failing body",
       ],
       [
-        ["comment", "reply", "1", "--body", "-", "--author", "ZZMARKER reply-author"],
+        ["page-comment", "reply", "1", "--body", "-", "--author", "ZZMARKER reply-author"],
         null,
         "ZZMARKER reply body",
       ],
-      [["comment", "resolve", "1"], null],
-      [["comment", "reopen", "1"], null],
-      [["comment", "delete", "1"], null],
+      [["page-comment", "resolve", "1"], null],
+      [["page-comment", "reopen", "1"], null],
+      [["page-comment", "delete", "1"], null],
       [
         ["ticket", "comment", "add", "1", "--body", "-", "--author", "ZZMARKER ticket-author"],
         null,
@@ -524,7 +532,7 @@ describe("argument values", () => {
 
       // Deletes
       [["page", "delete", "1"], null],
-      [["folder", "delete", "2"], null],
+      [["page-folder", "delete", "2"], null],
       [["ticket", "delete", "1"], null],
       [["milestone", "delete", "1"], null],
 
@@ -552,9 +560,9 @@ describe("argument values", () => {
       "ticket update",
       "tag rename",
       "plan delete",
-      "folder move",
+      "page-folder move",
       "page update",
-      "comment create",
+      "page-comment create",
       "ticket comment add",
       "settings set",
     ]) {

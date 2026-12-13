@@ -80,7 +80,7 @@ async function richProject(): Promise<Place> {
       place,
     ),
   );
-  ok(await run(["folder", "create", "guides", "--json"], place));
+  ok(await run(["page-folder", "create", "guides", "--json"], place));
   const pageBody = [
     "# Release Guide",
     "",

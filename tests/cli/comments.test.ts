@@ -39,7 +39,7 @@ describe("page comments JSON contract", () => {
     const created = ok(
       await run(
         [
-          "comment",
+          "page-comment",
           "create",
           "guide",
           "--quote",
@@ -82,11 +82,11 @@ describe("page comments JSON contract", () => {
       updated: "<time>",
     });
 
-    const shown = ok(await run(["comment", "show", "1", "--json"], place));
+    const shown = ok(await run(["page-comment", "show", "1", "--json"], place));
     expect(shown).toEqual({ ...(created as object), pageName: "Guide" });
 
     const replied = ok(
-      await run(["comment", "reply", "1", "--body", "-", "--json"], place, "Fixed in docs."),
+      await run(["page-comment", "reply", "1", "--body", "-", "--json"], place, "Fixed in docs."),
     );
     expect(replied).toMatchObject({
       id: 1,
@@ -96,31 +96,33 @@ describe("page comments JSON contract", () => {
       ],
     });
 
-    const listed = ok(await run(["comment", "list", "--json"], place));
+    const listed = ok(await run(["page-comment", "list", "--json"], place));
     expect(listed).toEqual([{ ...(replied as object), pageName: "Guide" }]);
 
-    const resolved = ok(await run(["comment", "resolve", "1", "--json"], place));
+    const resolved = ok(await run(["page-comment", "resolve", "1", "--json"], place));
     expect(resolved).toMatchObject({ id: 1, resolved: true });
-    expect(ok(await run(["comment", "list", "--json"], place))).toEqual([]);
+    expect(ok(await run(["page-comment", "list", "--json"], place))).toEqual([]);
     expect(
       (
-        ok(await run(["comment", "list", "--status", "resolved", "--json"], place)) as {
+        ok(await run(["page-comment", "list", "--status", "resolved", "--json"], place)) as {
           id: number;
         }[]
       ).map((t) => t.id),
     ).toEqual([1]);
     expect(
       (
-        ok(await run(["comment", "list", "--status", "all", "--json"], place)) as { id: number }[]
+        ok(await run(["page-comment", "list", "--status", "all", "--json"], place)) as {
+          id: number;
+        }[]
       ).map((t) => t.id),
     ).toEqual([1]);
 
-    const reopened = ok(await run(["comment", "reopen", "1", "--json"], place));
+    const reopened = ok(await run(["page-comment", "reopen", "1", "--json"], place));
     expect(reopened).toMatchObject({ id: 1, resolved: false });
 
-    const deleted = ok(await run(["comment", "delete", "1", "--json"], place));
+    const deleted = ok(await run(["page-comment", "delete", "1", "--json"], place));
     expect(stable(deleted)).toEqual({ deleted: stable(replied) });
-    expect(ok(await run(["comment", "list", "--status", "all", "--json"], place))).toEqual([]);
+    expect(ok(await run(["page-comment", "list", "--status", "all", "--json"], place))).toEqual([]);
   });
 
   test("--occurrence selects a repeated quote, and list orders per-page detached last and cross-page most recently updated first", async () => {
@@ -128,7 +130,7 @@ describe("page comments JSON contract", () => {
     const second = ok(
       await run(
         [
-          "comment",
+          "page-comment",
           "create",
           "Guide",
           "--quote",
@@ -147,7 +149,7 @@ describe("page comments JSON contract", () => {
     ok(
       await run(
         [
-          "comment",
+          "page-comment",
           "create",
           "Guide",
           "--quote",
@@ -161,7 +163,16 @@ describe("page comments JSON contract", () => {
     );
     ok(
       await run(
-        ["comment", "create", "Notes", "--quote", "Keep it short.", "--body", "Good.", "--json"],
+        [
+          "page-comment",
+          "create",
+          "Notes",
+          "--quote",
+          "Keep it short.",
+          "--body",
+          "Good.",
+          "--json",
+        ],
         place,
       ),
     );
@@ -169,15 +180,15 @@ describe("page comments JSON contract", () => {
     // Thread 1 was created on the later paragraph ("token") and thread 2 on the earlier paragraph ("Check the config first.").
     // Per-page list orders attached threads in page order: [2, 1], not creation order [1, 2].
     const onGuideAttached = ok(
-      await run(["comment", "list", "--page", "Guide", "--json"], place),
+      await run(["page-comment", "list", "--page", "Guide", "--json"], place),
     ) as {
       id: number;
     }[];
     expect(onGuideAttached.map((t) => t.id)).toEqual([2, 1]);
 
     // Reply to thread 1 so it becomes the most recently updated thread across the project.
-    ok(await run(["comment", "reply", "1", "--body", "Bumped.", "--json"], place));
-    const across = ok(await run(["comment", "list", "--json"], place)) as {
+    ok(await run(["page-comment", "reply", "1", "--body", "Bumped.", "--json"], place));
+    const across = ok(await run(["page-comment", "list", "--json"], place)) as {
       id: number;
       pageName: string;
     }[];
@@ -194,7 +205,7 @@ describe("page comments JSON contract", () => {
         place,
       ),
     );
-    const onGuide = ok(await run(["comment", "list", "--page", "Guide", "--json"], place)) as {
+    const onGuide = ok(await run(["page-comment", "list", "--page", "Guide", "--json"], place)) as {
       id: number;
       anchors: { detached: boolean }[];
     }[];
@@ -207,7 +218,7 @@ describe("page comments JSON contract", () => {
   test("ambiguous quote reports numbered occurrences and markdown-marker quote gives drawn hint", async () => {
     const place = await seeded();
     const ambig = await run(
-      ["comment", "create", "Guide", "--quote", "token", "--body", "Which?", "--json"],
+      ["page-comment", "create", "Guide", "--quote", "token", "--body", "Which?", "--json"],
       place,
     );
     expect([ambig.exitCode, ambig.stdout]).toEqual([1, ""]);
@@ -225,7 +236,7 @@ describe("page comments JSON contract", () => {
     });
 
     const hinted = await run(
-      ["comment", "create", "Guide", "--quote", "**the config**", "--body", "Bold?", "--json"],
+      ["page-comment", "create", "Guide", "--quote", "**the config**", "--body", "Bold?", "--json"],
       place,
     );
     expect([hinted.exitCode, hinted.stdout]).toEqual([1, ""]);
@@ -293,7 +304,16 @@ describe("author defaulting", () => {
     // Unset user name -> null
     const anonThread = ok(
       await run(
-        ["comment", "create", "Notes", "--quote", "Keep it short.", "--body", "Anon.", "--json"],
+        [
+          "page-comment",
+          "create",
+          "Notes",
+          "--quote",
+          "Keep it short.",
+          "--body",
+          "Anon.",
+          "--json",
+        ],
         place,
       ),
     );
@@ -304,7 +324,7 @@ describe("author defaulting", () => {
     const namedThread = ok(
       await run(
         [
-          "comment",
+          "page-comment",
           "create",
           "Guide",
           "--quote",
@@ -319,7 +339,7 @@ describe("author defaulting", () => {
     expect(namedThread).toMatchObject({ comments: [{ author: "Grace" }] });
 
     const namedReply = ok(
-      await run(["comment", "reply", "1", "--body", "Me too.", "--json"], place),
+      await run(["page-comment", "reply", "1", "--body", "Me too.", "--json"], place),
     );
     expect(namedReply).toMatchObject({ comments: [{ author: null }, { author: "Grace" }] });
 
@@ -350,14 +370,14 @@ describe("author defaulting", () => {
 describe("human-readable output", () => {
   test("page comment and ticket comment commands, plus ticket show comment count", async () => {
     const place = await seeded();
-    expect((await run(["comment", "list"], place)).stdout).toBe("no comments\n");
+    expect((await run(["page-comment", "list"], place)).stdout).toBe("no comments\n");
     expect((await run(["ticket", "comment", "list", "1"], place)).stdout).toBe("no comments\n");
 
     expect(
       (
         await run(
           [
-            "comment",
+            "page-comment",
             "create",
             "Guide",
             "--quote",
@@ -377,18 +397,20 @@ describe("human-readable output", () => {
     `);
 
     expect(
-      (await run(["comment", "reply", "1", "--body", "Fixed."], place)).stdout,
+      (await run(["page-comment", "reply", "1", "--body", "Fixed."], place)).stdout,
     ).toMatchInlineSnapshot(`
       "replied to thread 1
       "
     `);
 
-    expect(stableText((await run(["comment", "list"], place)).stdout)).toMatchInlineSnapshot(`
+    expect(stableText((await run(["page-comment", "list"], place)).stdout)).toMatchInlineSnapshot(`
       "1  open  Guide  "Check the config first."  2 comments  <time>
       "
     `);
 
-    expect(stableText((await run(["comment", "show", "1"], place)).stdout)).toMatchInlineSnapshot(`
+    expect(
+      stableText((await run(["page-comment", "show", "1"], place)).stdout),
+    ).toMatchInlineSnapshot(`
       "thread 1: open (Guide)
       quote     "Check the config first."
       created   <time>
@@ -402,15 +424,15 @@ describe("human-readable output", () => {
       "
     `);
 
-    expect((await run(["comment", "resolve", "1"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-comment", "resolve", "1"], place)).stdout).toMatchInlineSnapshot(`
       "resolved thread 1
       "
     `);
-    expect((await run(["comment", "reopen", "1"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-comment", "reopen", "1"], place)).stdout).toMatchInlineSnapshot(`
       "reopened thread 1
       "
     `);
-    expect((await run(["comment", "delete", "1"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-comment", "delete", "1"], place)).stdout).toMatchInlineSnapshot(`
       "deleted thread 1
       "
     `);
@@ -470,7 +492,7 @@ describe("human-readable output", () => {
     ok(
       await run(
         [
-          "comment",
+          "page-comment",
           "create",
           "Notes",
           "--quote",
@@ -493,8 +515,8 @@ describe("human-readable output", () => {
     db.run("UPDATE ticket_comment SET author = ?, body = ? WHERE id = 1", [evilAuthor, evilBody]);
     db.close();
 
-    const list = await run(["comment", "list"], place);
-    const show = await run(["comment", "show", "1"], place);
+    const list = await run(["page-comment", "list"], place);
+    const show = await run(["page-comment", "show", "1"], place);
     const ticketList = await run(["ticket", "comment", "list", "1"], place);
     for (const result of [list, show, ticketList]) {
       expect(result.exitCode).toBe(0);
@@ -508,10 +530,10 @@ describe("human-readable output", () => {
     expect(ticketList.stdout).toContain("Evil author");
     expect(ticketList.stdout).toContain("Body text");
 
-    const listJson = await run(["comment", "list", "--json"], place);
+    const listJson = await run(["page-comment", "list", "--json"], place);
     expect(listJson.stdout).not.toContain("\x1b");
     expect(listJson.stdout).toContain("Quote\\u001b]52;c;SGVsbG8=\\u0007\\u001b[31m text");
-    const json = await run(["comment", "show", "1", "--json"], place);
+    const json = await run(["page-comment", "show", "1", "--json"], place);
     expect(json.stdout).not.toContain("\x1b");
     expect(json.stdout).toContain("\\u001b]52");
     expect(json.stdout).toContain("Quote\\u001b]52;c;SGVsbG8=\\u0007\\u001b[31m text");
@@ -522,22 +544,22 @@ type Row = ErrorRow<"none">;
 
 const ERROR_ROWS: readonly Row[] = [
   {
-    name: "comment show: bad id",
-    argv: () => ["comment", "show", "abc"],
+    name: "page-comment show: bad id",
+    argv: () => ["page-comment", "show", "abc"],
     code: "usage",
     argument: "id",
   },
   {
-    name: "comment show: bad id with no project",
-    argv: () => ["comment", "show", "0"],
+    name: "page-comment show: bad id with no project",
+    argv: () => ["page-comment", "show", "0"],
     code: "usage",
     argument: "id",
     place: "none",
   },
   {
-    name: "comment create: bad --occurrence",
+    name: "page-comment create: bad --occurrence",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -551,9 +573,9 @@ const ERROR_ROWS: readonly Row[] = [
     flag: "--occurrence",
   },
   {
-    name: "comment create: bad --occurrence with no project",
+    name: "page-comment create: bad --occurrence with no project",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -568,26 +590,26 @@ const ERROR_ROWS: readonly Row[] = [
     place: "none",
   },
   {
-    name: "comment reply: bad id",
-    argv: () => ["comment", "reply", "0", "--body", "x"],
+    name: "page-comment reply: bad id",
+    argv: () => ["page-comment", "reply", "0", "--body", "x"],
     code: "usage",
     argument: "id",
   },
   {
-    name: "comment resolve: bad id",
-    argv: () => ["comment", "resolve", "abc"],
+    name: "page-comment resolve: bad id",
+    argv: () => ["page-comment", "resolve", "abc"],
     code: "usage",
     argument: "id",
   },
   {
-    name: "comment reopen: bad id",
-    argv: () => ["comment", "reopen", "abc"],
+    name: "page-comment reopen: bad id",
+    argv: () => ["page-comment", "reopen", "abc"],
     code: "usage",
     argument: "id",
   },
   {
-    name: "comment delete: bad id",
-    argv: () => ["comment", "delete", "abc"],
+    name: "page-comment delete: bad id",
+    argv: () => ["page-comment", "delete", "abc"],
     code: "usage",
     argument: "id",
   },
@@ -611,38 +633,38 @@ const ERROR_ROWS: readonly Row[] = [
   },
 
   {
-    name: "comment list: missing --page",
-    argv: () => ["comment", "list", "--page", "Missing"],
+    name: "page-comment list: missing --page",
+    argv: () => ["page-comment", "list", "--page", "Missing"],
     code: "not-found",
   },
   {
-    name: "comment show: missing thread",
-    argv: () => ["comment", "show", "99"],
+    name: "page-comment show: missing thread",
+    argv: () => ["page-comment", "show", "99"],
     code: "not-found",
   },
   {
-    name: "comment create: missing page",
-    argv: () => ["comment", "create", "Missing", "--quote", "x", "--body", "y"],
+    name: "page-comment create: missing page",
+    argv: () => ["page-comment", "create", "Missing", "--quote", "x", "--body", "y"],
     code: "not-found",
   },
   {
-    name: "comment reply: missing thread",
-    argv: () => ["comment", "reply", "99", "--body", "x"],
+    name: "page-comment reply: missing thread",
+    argv: () => ["page-comment", "reply", "99", "--body", "x"],
     code: "not-found",
   },
   {
-    name: "comment resolve: missing thread",
-    argv: () => ["comment", "resolve", "99"],
+    name: "page-comment resolve: missing thread",
+    argv: () => ["page-comment", "resolve", "99"],
     code: "not-found",
   },
   {
-    name: "comment reopen: missing thread",
-    argv: () => ["comment", "reopen", "99"],
+    name: "page-comment reopen: missing thread",
+    argv: () => ["page-comment", "reopen", "99"],
     code: "not-found",
   },
   {
-    name: "comment delete: missing thread",
-    argv: () => ["comment", "delete", "99"],
+    name: "page-comment delete: missing thread",
+    argv: () => ["page-comment", "delete", "99"],
     code: "not-found",
   },
   {
@@ -662,27 +684,27 @@ const ERROR_ROWS: readonly Row[] = [
   },
 
   {
-    name: "comment list: invalid --status",
-    argv: () => ["comment", "list", "--status", "closed"],
+    name: "page-comment list: invalid --status",
+    argv: () => ["page-comment", "list", "--status", "closed"],
     code: "validation",
     rule: "unknown-thread-status",
   },
   {
-    name: "comment create: empty quote",
-    argv: () => ["comment", "create", "Guide", "--quote", "   ", "--body", "x"],
+    name: "page-comment create: empty quote",
+    argv: () => ["page-comment", "create", "Guide", "--quote", "   ", "--body", "x"],
     code: "validation",
     rule: "comment-quote",
   },
   {
-    name: "comment create: quote not found",
-    argv: () => ["comment", "create", "Guide", "--quote", "no such phrase", "--body", "x"],
+    name: "page-comment create: quote not found",
+    argv: () => ["page-comment", "create", "Guide", "--quote", "no such phrase", "--body", "x"],
     code: "validation",
     rule: "quote-not-found",
   },
   {
-    name: "comment create: cross-block quote",
+    name: "page-comment create: cross-block quote",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -694,15 +716,15 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "quote-cross-block",
   },
   {
-    name: "comment create: ambiguous quote",
-    argv: () => ["comment", "create", "Guide", "--quote", "token", "--body", "x"],
+    name: "page-comment create: ambiguous quote",
+    argv: () => ["page-comment", "create", "Guide", "--quote", "token", "--body", "x"],
     code: "validation",
     rule: "quote-ambiguous",
   },
   {
-    name: "comment create: out-of-range --occurrence",
+    name: "page-comment create: out-of-range --occurrence",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -716,9 +738,9 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "quote-occurrence",
   },
   {
-    name: "comment create: empty body",
+    name: "page-comment create: empty body",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -730,9 +752,9 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "comment-body",
   },
   {
-    name: "comment create: invalid author",
+    name: "page-comment create: invalid author",
     argv: () => [
-      "comment",
+      "page-comment",
       "create",
       "Guide",
       "--quote",
@@ -746,21 +768,29 @@ const ERROR_ROWS: readonly Row[] = [
     rule: "author",
   },
   {
-    name: "comment create: non-UTF-8 body",
-    argv: () => ["comment", "create", "Guide", "--quote", "Check the config first.", "--body", "-"],
+    name: "page-comment create: non-UTF-8 body",
+    argv: () => [
+      "page-comment",
+      "create",
+      "Guide",
+      "--quote",
+      "Check the config first.",
+      "--body",
+      "-",
+    ],
     stdin: new Uint8Array([0xff, 0xfe]),
     code: "validation",
     rule: "body-utf8",
   },
   {
-    name: "comment reply: empty body",
-    argv: () => ["comment", "reply", "1", "--body", "  "],
+    name: "page-comment reply: empty body",
+    argv: () => ["page-comment", "reply", "1", "--body", "  "],
     code: "validation",
     rule: "comment-body",
   },
   {
-    name: "comment reply: invalid author",
-    argv: () => ["comment", "reply", "1", "--body", "x", "--author", "a\nb"],
+    name: "page-comment reply: invalid author",
+    argv: () => ["page-comment", "reply", "1", "--body", "x", "--author", "a\nb"],
     code: "validation",
     rule: "author",
   },
@@ -793,7 +823,16 @@ describe("every error path", () => {
     project = await seeded();
     ok(
       await run(
-        ["comment", "create", "Notes", "--quote", "Keep it short.", "--body", "Seeded.", "--json"],
+        [
+          "page-comment",
+          "create",
+          "Notes",
+          "--quote",
+          "Keep it short.",
+          "--body",
+          "Seeded.",
+          "--json",
+        ],
         project,
       ),
     );
@@ -808,7 +847,7 @@ describe("every error path", () => {
 describe("a nested page", () => {
   test("is commented on and filtered by its path, not its name alone", async () => {
     const place = await newProject();
-    ok(await run(["folder", "create", "guides", "--json"], place));
+    ok(await run(["page-folder", "create", "guides", "--json"], place));
     ok(
       await run(
         ["page", "create", "Install", "--folder", "guides", "--body", "Run the setup.", "--json"],
@@ -817,19 +856,28 @@ describe("a nested page", () => {
     );
     const created = ok(
       await run(
-        ["comment", "create", "GUIDES/install", "--quote", "setup", "--body", "Which?", "--json"],
+        [
+          "page-comment",
+          "create",
+          "GUIDES/install",
+          "--quote",
+          "setup",
+          "--body",
+          "Which?",
+          "--json",
+        ],
         place,
       ),
     );
     expect(created).toMatchObject({ pageId: 1 });
     const listed = ok(
-      await run(["comment", "list", "--page", "guides/Install", "--json"], place),
+      await run(["page-comment", "list", "--page", "guides/Install", "--json"], place),
     ) as unknown[];
     expect(listed).toHaveLength(1);
     for (const argv of [
-      ["comment", "create", "Install", "--quote", "setup", "--body", "Which?"],
-      ["comment", "list", "--page", "Install"],
-      ["comment", "list", "--page", "1"],
+      ["page-comment", "create", "Install", "--quote", "setup", "--body", "Which?"],
+      ["page-comment", "list", "--page", "Install"],
+      ["page-comment", "list", "--page", "1"],
     ]) {
       await expectErrorRow({ name: argv.join(" "), argv: () => argv, code: "not-found" }, place);
     }

@@ -165,6 +165,10 @@ export function helpFor(
 ): CommandOutput {
   const command = registry.find(path) ?? (path.length === 1 ? builtInCommand(path[0]) : undefined);
   return command === undefined
-    ? listHelp(path, registry.under(path), version)
+    ? listHelp(
+        path,
+        registry.under(path).filter((listed) => listed.hidden !== true),
+        version,
+      )
     : commandHelp(command);
 }

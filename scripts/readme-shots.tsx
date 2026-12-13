@@ -29,7 +29,7 @@ const AGENT_COMMANDS: readonly string[] = [
   "hacopa ticket list --assignee claude --category started",
   "etag=$(hacopa ticket show 8 --json | jq -r .etag)",
   `hacopa ticket update 8 --status Done --if-match "$etag" --json | jq -c '{id, status, etag}'`,
-  `hacopa plan show 'Beta launch' --json | jq -c '[.layout.nodes[] | select(.readiness == "ready" and (.outside | not)) | .ticket]'`,
+  `hacopa plan trace 'Beta launch' 15 --json | jq -c '{needs, unblocks}'`,
   `hacopa ticket update 15 --status 'In progress' --json | jq -c '{id, title, status}'`,
   `hacopa ticket comment add 15 --author claude --body 'Starting with the systemd unit.' --json | jq -c '{id}'`,
 ];

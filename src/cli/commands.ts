@@ -273,6 +273,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: "ticket move",
     summary: "place a ticket before or after another, or at the top or the bottom of the order",
+    hidden: true,
     needsProject: true,
     args: [{ name: "id", summary: "the ticket's id" }],
     flags: [
@@ -505,13 +506,6 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: "list the plans by name, with their ticket counts",
     needsProject: true,
     run: async (call) => (await import("./plans.ts")).planList(call),
-  },
-  {
-    name: "plan show",
-    summary: "show a plan with its layout: lanes, steps and a card per ticket",
-    needsProject: true,
-    args: [PLAN_REF],
-    run: async (call) => (await import("./plans.ts")).planShow(call),
   },
   {
     name: "plan open",
@@ -753,14 +747,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./skill.ts")).skillRemove(call),
   },
   {
-    name: "folder list",
+    name: "page-folder list",
     summary: "list the folders in tree order, with how many pages are directly in each",
     needsProject: true,
     flags: [includeArchived("folders and pages")],
     run: async (call) => (await import("./folders.ts")).folderList(call),
   },
   {
-    name: "folder create",
+    name: "page-folder create",
     summary: "create a folder, and every folder of its path that does not exist yet",
     needsProject: true,
     args: [{ name: "path", summary: "the folder's path, as in guides/setup" }],
@@ -768,7 +762,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./folders.ts")).folderCreate(call),
   },
   {
-    name: "folder rename",
+    name: "page-folder rename",
     summary: "rename a folder; what it holds stays in it, and links to the old paths are left",
     needsProject: true,
     args: [FOLDER_ID, { name: "new name", summary: "its new name, without a path" }],
@@ -776,40 +770,42 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./folders.ts")).folderRename(call),
   },
   {
-    name: "folder move",
+    name: "page-folder move",
     summary: "move a folder, with everything in it, into another folder; links are not rewritten",
     needsProject: true,
     args: [FOLDER_ID],
     flags: [{ ...FOLDER_FLAG, required: true }],
-    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder move"),
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "page-folder move"),
     run: async (call) => (await import("./folders.ts")).folderMove(call),
   },
   {
-    name: "folder archive",
+    name: "page-folder archive",
     summary: "archive a folder with every folder and page below it",
     needsProject: true,
     args: [FOLDER_ID],
-    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder archive"),
+    check: async (line) =>
+      (await import("./folders.ts")).checkFolderId(line, "page-folder archive"),
     run: async (call) => (await import("./folders.ts")).folderArchive(call),
   },
   {
-    name: "folder unarchive",
+    name: "page-folder unarchive",
     summary: "unarchive a folder with every folder and page below it",
     needsProject: true,
     args: [FOLDER_ID],
-    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder unarchive"),
+    check: async (line) =>
+      (await import("./folders.ts")).checkFolderId(line, "page-folder unarchive"),
     run: async (call) => (await import("./folders.ts")).folderUnarchive(call),
   },
   {
-    name: "folder delete",
+    name: "page-folder delete",
     summary: "delete a folder, the folders below it and every page in them",
     needsProject: true,
     args: [FOLDER_ID],
-    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "folder delete"),
+    check: async (line) => (await import("./folders.ts")).checkFolderId(line, "page-folder delete"),
     run: async (call) => (await import("./folders.ts")).folderDelete(call),
   },
   {
-    name: "comment list",
+    name: "page-comment list",
     summary: "list page comment threads, open by default",
     needsProject: true,
     flags: [
@@ -825,15 +821,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./comments.ts")).commentList(call),
   },
   {
-    name: "comment show",
+    name: "page-comment show",
     summary: "show a page comment thread and its replies",
     needsProject: true,
     args: [THREAD_ARG],
-    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment show"),
+    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "page-comment show"),
     run: async (call) => (await import("./comments.ts")).commentShow(call),
   },
   {
-    name: "comment create",
+    name: "page-comment create",
     summary: "start a quote-anchored comment thread on a page",
     needsProject: true,
     args: [{ name: "page", summary: "the page's path, as in guides/Install" }],
@@ -859,7 +855,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     run: async (call) => (await import("./comments.ts")).commentCreate(call),
   },
   {
-    name: "comment reply",
+    name: "page-comment reply",
     summary: "add a reply to a page comment thread",
     needsProject: true,
     args: [THREAD_ARG],
@@ -868,31 +864,35 @@ export const COMMANDS: readonly CommandSpec[] = [
       AUTHOR_FLAG,
       INBOX_FLAG,
     ],
-    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment reply"),
+    check: async (line) =>
+      (await import("./comments.ts")).checkThreadId(line, "page-comment reply"),
     run: async (call) => (await import("./comments.ts")).commentReply(call),
   },
   {
-    name: "comment resolve",
+    name: "page-comment resolve",
     summary: "mark a page comment thread resolved",
     needsProject: true,
     args: [THREAD_ARG],
-    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment resolve"),
+    check: async (line) =>
+      (await import("./comments.ts")).checkThreadId(line, "page-comment resolve"),
     run: async (call) => (await import("./comments.ts")).commentResolve(call),
   },
   {
-    name: "comment reopen",
+    name: "page-comment reopen",
     summary: "reopen a resolved page comment thread",
     needsProject: true,
     args: [THREAD_ARG],
-    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment reopen"),
+    check: async (line) =>
+      (await import("./comments.ts")).checkThreadId(line, "page-comment reopen"),
     run: async (call) => (await import("./comments.ts")).commentReopen(call),
   },
   {
-    name: "comment delete",
+    name: "page-comment delete",
     summary: "delete a page comment thread and its replies",
     needsProject: true,
     args: [THREAD_ARG],
-    check: async (line) => (await import("./comments.ts")).checkThreadId(line, "comment delete"),
+    check: async (line) =>
+      (await import("./comments.ts")).checkThreadId(line, "page-comment delete"),
     run: async (call) => (await import("./comments.ts")).commentDelete(call),
   },
   {

@@ -9,7 +9,7 @@ async function filled(): Promise<Place> {
     ["ticket", "create", "--title", "write HELP"],
     ["ticket", "create", "--title", "2026"],
     ["page", "create", "Install Guide"],
-    ["folder", "create", "guides/setup"],
+    ["page-folder", "create", "guides/setup"],
     ["page", "create", "Nested", "--folder", "guides/setup"],
     ["milestone", "create", "Beta"],
     ["plan", "create", "Rollout"],

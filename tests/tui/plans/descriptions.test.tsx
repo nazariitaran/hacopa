@@ -410,7 +410,8 @@ describe("the forms", () => {
     await type(" Still.");
     await press("s", { ctrl: true });
     await wait(() => third()?.description === "Why it exists. Still.");
-    expect(await cliJson(loaded, ["plan", "show", "Third"])).toMatchObject({
+    const listed = (await cliJson(loaded, ["plan", "list"])) as { name: string }[];
+    expect(listed.find((plan) => plan.name === "Third")).toMatchObject({
       description: "Why it exists. Still.",
     });
   });

@@ -138,7 +138,7 @@ describe("the Inbox page", () => {
     const { setup, enter } = await mountDocs(mount, loaded, { width: 120, height: 24 });
     await until(setup, () => loaded.app.getState().project?.pageThreads.has(alpha) === true);
     const created = (await cli(loaded, [
-      "comment",
+      "page-comment",
       "create",
       "Alpha",
       "--quote",
@@ -337,7 +337,7 @@ describe("the Inbox page", () => {
   test("showing the Inbox reads the items again", async () => {
     const { loaded } = await flagged();
     const { setup } = await mountDocs(mount, loaded, { width: 120, height: 24 });
-    await cli(loaded, ["comment", "reply", "1", "--body", "Any news?", "--inbox"]);
+    await cli(loaded, ["page-comment", "reply", "1", "--body", "Any news?", "--inbox"]);
     await step(setup, () => loaded.app.actions.showPage("inbox"));
     await loaded.app.actions.settled();
     expect(await step(setup)).toContain("Any news?");

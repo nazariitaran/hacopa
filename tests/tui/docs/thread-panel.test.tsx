@@ -34,7 +34,7 @@ function cellOf(setup: Mounted, text: string) {
 }
 
 async function cliComment(loaded: LoadedApp, args: readonly string[], stdin?: string) {
-  return runCli(["comment", ...args, "--project", loaded.fixture.name, "--json"], {
+  return runCli(["page-comment", ...args, "--project", loaded.fixture.name, "--json"], {
     home: loaded.fixture.env.HACOPA_HOME,
     commands: ALL_COMMANDS,
     ...(stdin === undefined ? {} : { stdin }),
@@ -127,7 +127,12 @@ describe("a new thread", () => {
     // The status sits one cell in from the panel's left border.
     expect(lineWith(frame, "Open")).toContain("│ Open ");
 
-    const fromCli = (await cliJson(loaded, ["comment", "list", "--page", "Spec"])) as PageThread[];
+    const fromCli = (await cliJson(loaded, [
+      "page-comment",
+      "list",
+      "--page",
+      "Spec",
+    ])) as PageThread[];
     expect(fromCli).toHaveLength(1);
     expect(fromCli[0]?.comments[0]?.author).toBe("Ada");
     expect(fromCli[0]?.comments[0]?.body).toBe("Check rx][qe ok");
@@ -275,7 +280,7 @@ describe("resolving and deleting a thread", () => {
     const frame = await until(setup, () => threadsOf(loaded, pageId).length === 0);
     expect(frame).not.toContain("Thread 1/1");
     expect(lineWith(frame, "Clean")).not.toContain("(1)");
-    const args = ["comment", "list", "--page", "Clean", "--status", "all"];
+    const args = ["page-comment", "list", "--page", "Clean", "--status", "all"];
     expect(await cliJson(loaded, args)).toEqual([]);
   });
 

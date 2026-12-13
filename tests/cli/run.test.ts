@@ -29,7 +29,7 @@ describe("version and help", () => {
   test("--help lists every registered command with its summary", async () => {
     const result = await run(["--help"]);
     expect(result.exitCode).toBe(0);
-    for (const command of TEST_COMMANDS) {
+    for (const command of TEST_COMMANDS.filter((listed) => listed.hidden !== true)) {
       expect(result.stdout).toMatch(new RegExp(`\\n  ${command.name} +${command.summary}\\n`));
     }
     for (const flag of ["--project <name>", "--json", "--debug", "-h, --help", "--version"]) {
@@ -55,6 +55,22 @@ describe("version and help", () => {
     expect(result.stdout).not.toContain("print the text back");
   });
 
+  test("a hidden command is left out of every listing, yet runs and has its own help", async () => {
+    const [root, group, json] = await Promise.all([
+      run(["--help"]),
+      run(["sample", "--help"]),
+      run(["sample", "--help", "--json"]),
+    ]);
+    expect(root.stdout).not.toContain("sample sort");
+    expect(group.stdout).not.toContain("sample sort");
+    const listed = (JSON.parse(json.stdout) as { commands: { name: string }[] }).commands;
+    expect(listed.map((command) => command.name)).not.toContain("sample sort");
+    expect(JSON.parse((await run(["sample", "sort", "--json"])).stdout)).toEqual({ sorted: true });
+    expect((await run(["help", "sample", "sort"])).stdout).toStartWith(
+      "Usage: hacopa sample sort\n",
+    );
+  });
+
   test("a command's help shows its arguments and flags, and skips its checks", async () => {
     const result = await run(["sample", "create", "--help"]);
     expect(result.exitCode).toBe(0);
@@ -75,7 +91,7 @@ describe("version and help", () => {
     expect(root.commands.map((c: { name: string }) => c.name)).toEqual([
       "help",
       "version",
-      ...TEST_COMMANDS.map((c) => c.name),
+      ...TEST_COMMANDS.filter((c) => c.hidden !== true).map((c) => c.name),
     ]);
     const show = JSON.parse((await run(["sample", "show", "--help", "--json"])).stdout);
     expect(show).toMatchObject({ command: "sample show", args: [{ name: "id" }] });
@@ -131,7 +147,7 @@ describe("the help and version commands", () => {
   test("the listing names both first; each has its own help", async () => {
     const root = await run(["help"]);
     expect(root.stdout).toContain(
-      "\n  help, h        show help for hacopa, a group or a command, as --help does\n  version        print the version, as --version does\n",
+      "\n  help, h        show help for hacopa, a group or a command, as -h or --help does\n  version        print the version, as --version does\n",
     );
     expect(root.stdout).toContain("\n  -h, --help        show help\n");
     expect(root.stdout).toContain('Run "hacopa help <command>" for');

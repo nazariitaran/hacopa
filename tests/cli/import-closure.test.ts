@@ -23,10 +23,10 @@ beforeAll(async () => {
   for (const argv of [
     ["milestone", "create", "Launch"],
     ["plan", "create", "Ship", "--filter", 'milestone = "Launch" or id in (1, 2)'],
-    ["folder", "create", "guides"],
+    ["page-folder", "create", "guides"],
     ["page", "create", "Install", "--folder", "guides", "--body", "# Install"],
     ["page", "create", "Commented", "--body", "# Guide\n\nCheck the config.\n"],
-    ["comment", "create", "Commented", "--quote", "Check the config.", "--body", "Why?"],
+    ["page-comment", "create", "Commented", "--quote", "Check the config.", "--body", "Why?"],
   ]) {
     ok(await run([...argv, "--project", fixture.name, "--json"], place));
   }
@@ -103,8 +103,8 @@ describe("the CLI does not load the markdown parser", () => {
     ["src/cli/statuses.ts", ["status", "list"]],
     ["src/cli/tags.ts", ["tag", "list"]],
     ["src/cli/milestones.ts", ["milestone", "show", "Launch"]],
-    ["src/cli/plans.ts", ["plan", "show", "Ship"]],
-    ["src/cli/folders.ts", ["folder", "list"]],
+    ["src/cli/plans.ts", ["plan", "list"]],
+    ["src/cli/folders.ts", ["page-folder", "list"]],
     ["src/cli/pages.ts", ["page", "list"]],
     ["src/cli/pages.ts", ["page", "show", "guides/Install"]],
     ["src/cli/pages.ts", ["page", "create", "Spare", "--body", "# Spare"]],
@@ -112,12 +112,12 @@ describe("the CLI does not load the markdown parser", () => {
     ["src/cli/pages.ts", ["page", "rename", "3", "Extra"]],
     ["src/cli/pages.ts", ["page", "move", "3", "--folder", "guides"]],
     ["src/cli/pages.ts", ["page", "delete", "3"]],
-    ["src/cli/comments.ts", ["comment", "list"]],
-    ["src/cli/comments.ts", ["comment", "show", "1"]],
-    ["src/cli/comments.ts", ["comment", "reply", "1", "--body", "Done."]],
-    ["src/cli/comments.ts", ["comment", "resolve", "1"]],
-    ["src/cli/comments.ts", ["comment", "reopen", "1"]],
-    ["src/cli/comments.ts", ["comment", "delete", "1"]],
+    ["src/cli/comments.ts", ["page-comment", "list"]],
+    ["src/cli/comments.ts", ["page-comment", "show", "1"]],
+    ["src/cli/comments.ts", ["page-comment", "reply", "1", "--body", "Done."]],
+    ["src/cli/comments.ts", ["page-comment", "resolve", "1"]],
+    ["src/cli/comments.ts", ["page-comment", "reopen", "1"]],
+    ["src/cli/comments.ts", ["page-comment", "delete", "1"]],
     ["src/cli/comments.ts", ["ticket", "comment", "add", "1", "--body", "Looks good."]],
     ["src/cli/comments.ts", ["ticket", "comment", "list", "1"]],
     ["src/cli/comments.ts", ["ticket", "comment", "delete", "1"]],
@@ -178,9 +178,9 @@ describe("the CLI does not load the markdown parser", () => {
     expect(highlightingModules(exportedTicket)).toEqual([]);
   });
 
-  test("comment create, and page update on a page with threads, load the parser", async () => {
+  test("page-comment create, and page update on a page with threads, load the parser", async () => {
     const created = await loadedModules([
-      ...[MAIN, "comment", "create", "Commented", "--quote", "Check the config."],
+      ...[MAIN, "page-comment", "create", "Commented", "--quote", "Check the config."],
       ...["--body", "Clarify this.", "--project", fixture.name],
     ]);
     expect(created).toContain(join(REPO, "src/cli/comments.ts"));

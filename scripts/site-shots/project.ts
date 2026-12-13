@@ -170,7 +170,7 @@ export function makeSampleProject(cwd: string, home: string, pages: readonly Sam
     "assignee",
   ]);
   for (const folder of new Set(pages.flatMap((page) => page.folder ?? []))) {
-    run(["folder", "create", folder]);
+    run(["page-folder", "create", folder]);
   }
   for (const page of pages) {
     const args = ["page", "create", page.name, "--body", "-"];

@@ -76,6 +76,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `--version`, so they print the same and skip the same checks. They live in `BUILT_IN_COMMANDS` in
   `src/cli/registry.ts`, which help lists first, and no registered command may start with a
   built-in's name or alias.
+- A command with `hidden: true` runs and answers `help <command>`, but help's lists leave it out,
+  so the site's CLI reference, built from `help --json`, does too. The skill test runs every other
+  command in an example and refuses a hidden one.
 - A handler never writes to stdout or stderr. It returns `{ value, text? }`. With `--json` the runner
   prints `value` as one JSON document, with every control character escaped. Otherwise it prints
   `text` (or the value as indented JSON) through `core/sanitize`.
@@ -89,7 +92,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   dependency or move target, is `validation`. A page name or folder path no page or folder could
   have is one that does not exist, not a rule broken; only a new name is checked against the name
   rules, in the spec's `check`, so a bad one fails before the project opens or stdin is read.
-- `page list`, `folder list`, `page check` over every page, `comment list` and `search` leave
+- `page list`, `page-folder list`, `page check` over every page, `page-comment list` and `search` leave
   archived pages, folders and their threads out unless `--include-archived`. A lookup by path
   (`refCandidates`, `pageIdAt`) and the pages `page check` resolves links against include the
   archived ones, so a read of one archived page works and a link to one is not broken.
@@ -97,7 +100,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   `src/core/body-lines.ts`, which search uses too, so a line a search reports is the line `--lines`
   shows. A malformed range is `usage` in the spec's `check`; a range past the end is clamped, and a
   start past the end is `validation`, rule `line-range`, once the item is read.
-- `--inbox` on `comment create`, `comment reply` and `ticket comment add` flags the comment in the
+- `--inbox` on `page-comment create`, `page-comment reply` and `ticket comment add` flags the comment in the
   same write, and the result keeps its shape. The CLI only lists items (`inbox list`): marking one
   read or unread is the user's, in the TUI, so no command does it.
 - Each command has concise JSON and human-readable output checks in its test file, using semantic
@@ -114,8 +117,8 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 ## Plan commands
 
 - `src/cli/plans.ts` only parses flags and formats output. Membership, the layout, the trace and the
-  text grid come from `src/core/plan/` over what `getPlan` returns, so `plan show`'s `layout` and
-  the TUI's picture agree, and no plan command loads OpenTUI (`tests/cli/import-closure.test.ts`).
+  text grid come from `src/core/plan/` over what `getPlan` returns, so `plan trace` and the TUI's
+  picture agree, and no plan command loads OpenTUI (`tests/cli/import-closure.test.ts`).
 - `--lanes` outside `LANE_CHOICES` is `usage` in the spec's `check`. `--filter` goes to the store as
   written, which parses it, so a filter that does not parse is `validation` with the rule
   `plan-filter`, not `usage`. A flag left out is left out of the `PlanChange`; `--filter ""` clears
@@ -207,7 +210,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - When it fails, something entered the CLI's import graph: remove it, or load it with `import()`
   where it is used. The budgets change only with the maintainers' agreement.
 - The markdown parser, `src/core/markdown/`, stays out of that graph: only `page check`, `page
-  export`, `ticket export`, `comment create` (and `page update` on a page that already has threads)
+  export`, `ticket export`, `page-comment create` (and `page update` on a page that already has threads)
   load it, with `import()`. `tests/cli/import-closure.test.ts` records the modules each call loads:
   those commands load the parser, while one call per handler module and every other command of
   `src/cli/pages.ts` and `src/cli/comments.ts` load none. A new `import()` of the parser in another

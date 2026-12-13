@@ -560,7 +560,7 @@ export function reanchorAhead<
 }
 
 // ---------------------------------------------------------------------------------------------
-// Quote matching (CLI `comment create`)
+// Quote matching (CLI `page-comment create`)
 
 function findQuoteOccurrences(segments: readonly Segment[], quote: string): QuoteOccurrence[] {
   const occurrences: QuoteOccurrence[] = [];

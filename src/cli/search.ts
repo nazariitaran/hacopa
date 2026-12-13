@@ -170,7 +170,7 @@ function nextOf(result: ProjectSearchResult): { offset?: number; perItem?: numbe
 }
 
 const READ_MORE =
-  "read more: page show <id> --lines a-b, ticket show <id> --lines a-b, comment show <thread>, ticket comment list <ticket>";
+  "read more: page show <id> --lines a-b, ticket show <id> --lines a-b, page-comment show <thread>, ticket comment list <ticket>";
 
 export async function search(call: Call): Promise<CommandOutput> {
   const query = call.arg("query");

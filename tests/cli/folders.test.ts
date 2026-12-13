@@ -18,14 +18,14 @@ interface Folder {
 }
 
 async function paths(place: Place): Promise<string[]> {
-  return (ok(await run(["folder", "list", "--json"], place)) as Folder[]).map((f) => f.path);
+  return (ok(await run(["page-folder", "list", "--json"], place)) as Folder[]).map((f) => f.path);
 }
 
 /** guides, guides/notes, guides/setup and notes; Install in guides, Setup in guides/setup. */
 async function folders(): Promise<Place> {
   const place = await newProject();
   for (const path of ["guides/setup", "guides/notes", "notes"]) {
-    ok(await run(["folder", "create", path, "--json"], place));
+    ok(await run(["page-folder", "create", path, "--json"], place));
   }
   ok(await run(["page", "create", "Install", "--folder", "guides", "--json"], place));
   ok(await run(["page", "create", "Setup", "--folder", "guides/setup", "--json"], place));
@@ -36,7 +36,7 @@ async function folders(): Promise<Place> {
 describe("the JSON contract", () => {
   test("create, list, rename, move and delete", async () => {
     const place = await newProject();
-    const created = ok(await run(["folder", "create", "guides/setup", "--json"], place));
+    const created = ok(await run(["page-folder", "create", "guides/setup", "--json"], place));
     expect(created).toEqual({
       id: 2,
       name: "setup",
@@ -44,39 +44,41 @@ describe("the JSON contract", () => {
       path: "guides/setup",
       archived: false,
     });
-    expect(ok(await run(["folder", "create", "Guides/usage", "--json"], place))).toMatchObject({
-      path: "guides/usage",
-    });
+    expect(ok(await run(["page-folder", "create", "Guides/usage", "--json"], place))).toMatchObject(
+      {
+        path: "guides/usage",
+      },
+    );
     ok(await run(["page", "create", "Install", "--folder", "guides", "--json"], place));
-    expect(ok(await run(["folder", "list", "--json"], place))).toMatchObject([
+    expect(ok(await run(["page-folder", "list", "--json"], place))).toMatchObject([
       { id: 1, path: "guides", pages: 1 },
       { id: 2, path: "guides/setup", pages: 0 },
       { id: 3, path: "guides/usage", pages: 0 },
     ]);
 
-    const renamed = ok(await run(["folder", "rename", "2", "install", "--json"], place));
+    const renamed = ok(await run(["page-folder", "rename", "2", "install", "--json"], place));
     expect(renamed).toMatchObject({ id: 2, name: "install", path: "guides/install" });
 
-    const moved = ok(await run(["folder", "move", "2", "--folder", "", "--json"], place));
+    const moved = ok(await run(["page-folder", "move", "2", "--folder", "", "--json"], place));
     expect(moved).toMatchObject({ id: 2, name: "install", path: "install" });
     const back = ok(
-      await run(["folder", "move", "2", "--folder", "guides/usage", "--json"], place),
+      await run(["page-folder", "move", "2", "--folder", "guides/usage", "--json"], place),
     );
     expect(back).toMatchObject({ id: 2, path: "guides/usage/install" });
 
-    expect(ok(await run(["folder", "delete", "1", "--json"], place))).toMatchObject({
+    expect(ok(await run(["page-folder", "delete", "1", "--json"], place))).toMatchObject({
       deleted: { id: 1, path: "guides", pages: 1 },
       folders: ["guides/usage", "guides/usage/install"],
       pages: ["Install"],
     });
-    expect(ok(await run(["folder", "list", "--json"], place))).toEqual([]);
+    expect(ok(await run(["page-folder", "list", "--json"], place))).toEqual([]);
     expect(ok(await run(["page", "list", "--json"], place))).toEqual([]);
   });
 
   test("create makes each missing folder of the path", async () => {
     const place = await newProject();
-    ok(await run(["folder", "create", "a", "--json"], place));
-    expect(ok(await run(["folder", "create", "A/b/c", "--json"], place))).toMatchObject({
+    ok(await run(["page-folder", "create", "a", "--json"], place));
+    expect(ok(await run(["page-folder", "create", "A/b/c", "--json"], place))).toMatchObject({
       name: "c",
       path: "a/b/c",
     });
@@ -86,7 +88,7 @@ describe("the JSON contract", () => {
   test("a move keeps the pages' etags and times, and takes the folders below along", async () => {
     const place = await folders();
     const before = ok(await run(["page", "list", "--json"], place)) as { etag: string }[];
-    ok(await run(["folder", "move", "1", "--folder", "notes", "--json"], place));
+    ok(await run(["page-folder", "move", "1", "--folder", "notes", "--json"], place));
     expect(await paths(place)).toEqual([
       "notes",
       "notes/guides",
@@ -105,11 +107,11 @@ describe("the JSON contract", () => {
   test("a rename to the same name, or a move to the same folder, changes nothing", async () => {
     const place = await folders();
     const list = await paths(place);
-    expect(ok(await run(["folder", "rename", "4", "notes", "--json"], place))).toMatchObject({
+    expect(ok(await run(["page-folder", "rename", "4", "notes", "--json"], place))).toMatchObject({
       path: "notes",
     });
     expect(
-      ok(await run(["folder", "move", "2", "--folder", "GUIDES", "--json"], place)),
+      ok(await run(["page-folder", "move", "2", "--folder", "GUIDES", "--json"], place)),
     ).toMatchObject({ path: "guides/setup" });
     expect(await paths(place)).toEqual(list);
   });
@@ -118,7 +120,7 @@ describe("the JSON contract", () => {
 describe("human-readable output", () => {
   test("list, create, rename, move and delete", async () => {
     const place = await folders();
-    expect((await run(["folder", "list"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-folder", "list"], place)).stdout).toMatchInlineSnapshot(`
       "1  guides        1 page
       3  guides/notes  0 pages
       2  guides/setup  1 page
@@ -126,46 +128,48 @@ describe("human-readable output", () => {
       "
     `);
     expect(
-      (await run(["folder", "create", "guides/setup/linux"], place)).stdout,
+      (await run(["page-folder", "create", "guides/setup/linux"], place)).stdout,
     ).toMatchInlineSnapshot(`
       "created folder 5: guides/setup/linux
       "
     `);
-    expect((await run(["folder", "rename", "4", "Archive"], place)).stdout).toMatchInlineSnapshot(`
+    expect(
+      (await run(["page-folder", "rename", "4", "Archive"], place)).stdout,
+    ).toMatchInlineSnapshot(`
       "renamed the folder to Archive
       "
     `);
     expect(
-      (await run(["folder", "move", "3", "--folder", "archive"], place)).stdout,
+      (await run(["page-folder", "move", "3", "--folder", "archive"], place)).stdout,
     ).toMatchInlineSnapshot(`
       "moved the folder: its path is Archive/notes
       "
     `);
     expect(
-      (await run(["folder", "move", "3", "--folder", ""], place)).stdout,
+      (await run(["page-folder", "move", "3", "--folder", ""], place)).stdout,
     ).toMatchInlineSnapshot(`
       "moved the folder: its path is notes
       "
     `);
-    expect((await run(["folder", "delete", "1"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-folder", "delete", "1"], place)).stdout).toMatchInlineSnapshot(`
       "deleted folder guides
       2 folders went with it: guides/setup, guides/setup/linux
       2 pages went with it: Setup, Install
       "
     `);
-    expect((await run(["folder", "delete", "3"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-folder", "delete", "3"], place)).stdout).toMatchInlineSnapshot(`
       "deleted folder notes
       no folder went with it
       no page went with it
       "
     `);
-    expect((await run(["folder", "delete", "4"], place)).stdout).toMatchInlineSnapshot(`
+    expect((await run(["page-folder", "delete", "4"], place)).stdout).toMatchInlineSnapshot(`
       "deleted folder Archive
       no folder went with it
       no page went with it
       "
     `);
-    expect((await run(["folder", "list"], place)).stdout).toBe("no folders\n");
+    expect((await run(["page-folder", "list"], place)).stdout).toBe("no folders\n");
   });
 
   // The name rule refuses control characters, so the escape is written to the database directly.
@@ -176,15 +180,15 @@ describe("human-readable output", () => {
     db.run("UPDATE folder SET name = ? WHERE name = 'notes' AND parent_id IS NULL", [name]);
     db.close();
     for (const argv of [
-      ["folder", "list"],
-      ["folder", "move", "4", "--folder", "guides"],
+      ["page-folder", "list"],
+      ["page-folder", "move", "4", "--folder", "guides"],
     ]) {
       const result = await run(argv, place);
       expect(result.stdout).toContain("Evil folder");
       expect(result.stdout).not.toContain("\x1b");
       expect(result.stdout).not.toContain("\x07");
     }
-    const json = await run(["folder", "list", "--json"], place);
+    const json = await run(["page-folder", "list", "--json"], place);
     expect(json.stdout).not.toContain("\x1b");
     expect(json.stdout).toContain("Evil\\u001b]52;c;SGVsbG8=\\u0007 folder");
     expect(ok(json)).toContainEqual({
@@ -194,7 +198,7 @@ describe("human-readable output", () => {
       pages: 0,
       archived: false,
     });
-    const deleted = await run(["folder", "delete", "4"], place);
+    const deleted = await run(["page-folder", "delete", "4"], place);
     expect(deleted.stdout).toBe(
       "deleted folder guides/Evil folder\nno folder went with it\nno page went with it\n",
     );
@@ -206,18 +210,18 @@ type Row = ErrorRow<"none">;
 const ERROR_ROWS: readonly Row[] = [
   {
     name: "rename: no such folder",
-    argv: () => ["folder", "rename", "9", "x"],
+    argv: () => ["page-folder", "rename", "9", "x"],
     code: "not-found",
   },
   {
     name: "move: no such folder",
-    argv: () => ["folder", "move", "9", "--folder", ""],
+    argv: () => ["page-folder", "move", "9", "--folder", ""],
     code: "not-found",
   },
-  { name: "delete: no such folder", argv: () => ["folder", "delete", "9"], code: "not-found" },
+  { name: "delete: no such folder", argv: () => ["page-folder", "delete", "9"], code: "not-found" },
   ...(["rename", "move", "delete"] as const).flatMap((command): Row[] => {
     const tail = { rename: ["x"], move: ["--folder", ""], delete: [] }[command];
-    const argv = (id: string) => ["folder", command, id, ...tail];
+    const argv = (id: string) => ["page-folder", command, id, ...tail];
     return [
       { name: `${command}: a path`, argv: () => argv("notes"), code: "usage", argument: "id" },
       { name: `${command}: the top level`, argv: () => argv(""), code: "usage", argument: "id" },
@@ -233,91 +237,91 @@ const ERROR_ROWS: readonly Row[] = [
 
   {
     name: "create: a bad name",
-    argv: () => ["folder", "create", "a|b"],
+    argv: () => ["page-folder", "create", "a|b"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "create: a bad name below a folder",
-    argv: () => ["folder", "create", "guides/#b"],
+    argv: () => ["page-folder", "create", "guides/#b"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "create: an empty name inside the path",
-    argv: () => ["folder", "create", "guides//setup"],
+    argv: () => ["page-folder", "create", "guides//setup"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "create: a trailing slash",
-    argv: () => ["folder", "create", "guides/"],
+    argv: () => ["page-folder", "create", "guides/"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "create: a bad path with no project",
-    argv: () => ["folder", "create", "a//b"],
+    argv: () => ["page-folder", "create", "a//b"],
     code: "validation",
     rule: "folder-name",
     place: "none",
   },
   {
     name: "rename: a bad new name",
-    argv: () => ["folder", "rename", "4", "a[b"],
+    argv: () => ["page-folder", "rename", "4", "a[b"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "rename: a new name with a slash",
-    argv: () => ["folder", "rename", "4", "a/b"],
+    argv: () => ["page-folder", "rename", "4", "a/b"],
     code: "validation",
     rule: "folder-name",
   },
   {
     name: "rename: a bad new name with no project",
-    argv: () => ["folder", "rename", "4", "a/b"],
+    argv: () => ["page-folder", "rename", "4", "a/b"],
     code: "validation",
     rule: "folder-name",
     place: "none",
   },
   {
     name: "move: --folder that does not exist",
-    argv: () => ["folder", "move", "4", "--folder", "nope"],
+    argv: () => ["page-folder", "move", "4", "--folder", "nope"],
     code: "validation",
     rule: "unknown-folder",
   },
   {
     name: "move: into itself",
-    argv: () => ["folder", "move", "1", "--folder", "Guides"],
+    argv: () => ["page-folder", "move", "1", "--folder", "Guides"],
     code: "validation",
     rule: "folder-cycle",
   },
   {
     name: "move: below itself",
-    argv: () => ["folder", "move", "1", "--folder", "guides/setup"],
+    argv: () => ["page-folder", "move", "1", "--folder", "guides/setup"],
     code: "validation",
     rule: "folder-cycle",
   },
 
   {
     name: "create: a path that exists",
-    argv: () => ["folder", "create", "notes"],
+    argv: () => ["page-folder", "create", "notes"],
     code: "name-taken",
   },
   {
     name: "create: a path that exists, in another case",
-    argv: () => ["folder", "create", "GUIDES/Setup"],
+    argv: () => ["page-folder", "create", "GUIDES/Setup"],
     code: "name-taken",
   },
   {
     name: "rename: to a sibling's name",
-    argv: () => ["folder", "rename", "2", "NOTES"],
+    argv: () => ["page-folder", "rename", "2", "NOTES"],
     code: "name-taken",
   },
   {
     name: "move: into a folder that holds one of the same name",
-    argv: () => ["folder", "move", "4", "--folder", "guides"],
+    argv: () => ["page-folder", "move", "4", "--folder", "guides"],
     code: "name-taken",
   },
 ];
@@ -328,7 +332,7 @@ describe("every error path", () => {
   let before: { folders: unknown; pages: unknown };
 
   const state = async (place: Place) => ({
-    folders: ok(await run(["folder", "list", "--json"], place)),
+    folders: ok(await run(["page-folder", "list", "--json"], place)),
     pages: ok(await run(["page", "list", "--json"], place)),
   });
 

@@ -25,7 +25,7 @@ async function flagged(): Promise<Place> {
   const created = ok(
     await run(
       [
-        "comment",
+        "page-comment",
         "create",
         "Guide",
         "--quote",
@@ -41,10 +41,10 @@ async function flagged(): Promise<Place> {
     ),
   );
   expect(stable(created)).toMatchObject({ id: 1, comments: [{ id: 1, author: "Claude" }] });
-  ok(await run(["comment", "reply", "1", "--body", "Plain reply", "--json"], place));
+  ok(await run(["page-comment", "reply", "1", "--body", "Plain reply", "--json"], place));
   ok(
     await run(
-      ["comment", "reply", "1", "--body", "-", "--author", "Claude", "--inbox", "--json"],
+      ["page-comment", "reply", "1", "--body", "-", "--author", "Claude", "--inbox", "--json"],
       place,
       "Still waiting.\n\nSecond paragraph.\n",
     ),
@@ -142,7 +142,7 @@ describe("inbox", () => {
   test("deleting a flagged comment takes its item away", async () => {
     const place = await flagged();
     ok(await run(["ticket", "comment", "delete", "1", "--json"], place));
-    ok(await run(["comment", "delete", "1", "--json"], place));
+    ok(await run(["page-comment", "delete", "1", "--json"], place));
     expect(ok(await run(["inbox", "list", "--status", "all", "--json"], place))).toEqual([]);
   });
 

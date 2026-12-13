@@ -72,12 +72,23 @@ describe("the skill's parts", () => {
 
   test("runs every shipped command in an example", () => {
     const calls = LINES.flatMap((line) => hacopaCalls(line.shell));
-    const names = [...BUILT_IN_COMMANDS, ...COMMANDS].map((command) => command.name);
+    const shipped = COMMANDS.filter((command) => command.hidden !== true);
+    const names = [...BUILT_IN_COMMANDS, ...shipped].map((command) => command.name);
     const missing = names.filter(
       (name) =>
         !calls.some((call) => call === `hacopa ${name}` || call.startsWith(`hacopa ${name} `)),
     );
     expect(missing).toEqual([]);
+  });
+
+  test("runs no hidden command", () => {
+    const calls = LINES.flatMap((line) => hacopaCalls(line.shell));
+    const hidden = COMMANDS.filter((command) => command.hidden === true).map((c) => c.name);
+    expect(hidden).not.toEqual([]);
+    const used = hidden.filter((name) =>
+      calls.some((call) => call === `hacopa ${name}` || call.startsWith(`hacopa ${name} `)),
+    );
+    expect(used).toEqual([]);
   });
 
   test("names every error code with its exit code", () => {

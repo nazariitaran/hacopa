@@ -18,7 +18,7 @@ export interface PlanProblem {
   readonly ticket: number;
 }
 
-/** The layout as `plan show` gives it. Nodes are in layout order: by lane, step and slot. */
+/** Nodes are in layout order: by lane, step and slot. */
 export interface PlanLayout {
   readonly lanes: readonly PlanLane[];
   readonly steps: number;

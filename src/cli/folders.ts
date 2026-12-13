@@ -46,7 +46,7 @@ export function checkFolderId(line: CallLine, command: string): void {
 }
 
 export function checkFolderRename(line: CallLine): void {
-  idArg(line, "folder rename", "folder");
+  idArg(line, "page-folder rename", "folder");
   checkFolderName(line.arg("new name"));
 }
 
@@ -69,7 +69,7 @@ export async function folderCreate(call: Call): Promise<CommandOutput> {
 export async function folderRename(call: Call): Promise<CommandOutput> {
   const folder = await renameFolder(
     call.resolvedProject(),
-    idArg(call, "folder rename", "folder"),
+    idArg(call, "page-folder rename", "folder"),
     call.arg("new name"),
   );
   return { value: folder, text: `renamed the folder to ${folder.path}` };
@@ -78,7 +78,7 @@ export async function folderRename(call: Call): Promise<CommandOutput> {
 export async function folderMove(call: Call): Promise<CommandOutput> {
   const folder = await moveFolder(
     call.resolvedProject(),
-    idArg(call, "folder move", "folder"),
+    idArg(call, "page-folder move", "folder"),
     call.string("folder") ?? "",
   );
   return { value: folder, text: `moved the folder: its path is ${folder.path}` };
@@ -95,7 +95,7 @@ function archiveText(verb: string, archive: FolderArchive): string {
 export async function folderArchive(call: Call): Promise<CommandOutput> {
   const archive = await setFolderArchived(
     call.resolvedProject(),
-    idArg(call, "folder archive", "folder"),
+    idArg(call, "page-folder archive", "folder"),
     true,
   );
   return { value: archive, text: archiveText("archived", archive) };
@@ -104,7 +104,7 @@ export async function folderArchive(call: Call): Promise<CommandOutput> {
 export async function folderUnarchive(call: Call): Promise<CommandOutput> {
   const archive = await setFolderArchived(
     call.resolvedProject(),
-    idArg(call, "folder unarchive", "folder"),
+    idArg(call, "page-folder unarchive", "folder"),
     false,
   );
   return { value: archive, text: archiveText("unarchived", archive) };
@@ -113,7 +113,7 @@ export async function folderUnarchive(call: Call): Promise<CommandOutput> {
 export async function folderDelete(call: Call): Promise<CommandOutput> {
   const deletion = await deleteFolder(
     call.resolvedProject(),
-    idArg(call, "folder delete", "folder"),
+    idArg(call, "page-folder delete", "folder"),
   );
   const text = [
     `deleted folder ${deletion.deleted.path}`,

@@ -224,7 +224,7 @@ export function makeSampleProject(cwd: string, home: string): void {
   const lanes = ["--lanes", "assignee"];
   run(["plan", "create", "Beta launch", "--filter", 'milestone = "Public beta"', ...lanes]);
   for (const folder of new Set(PAGES.flatMap(([folder]) => (folder === "" ? [] : [folder])))) {
-    run(["folder", "create", folder]);
+    run(["page-folder", "create", folder]);
   }
   for (const [folder, name, body] of PAGES) {
     const args = ["page", "create", name, "--body", "-"];
@@ -236,7 +236,7 @@ export function makeSampleProject(cwd: string, home: string): void {
     if (first === undefined) continue;
     const created = run(
       [
-        "comment",
+        "page-comment",
         "create",
         thread.page,
         "--quote",
@@ -250,7 +250,7 @@ export function makeSampleProject(cwd: string, home: string): void {
     );
     const { id } = JSON.parse(created) as { id: number };
     for (const [author, body] of replies) {
-      run(["comment", "reply", String(id), "--author", author, "--body", "-"], body);
+      run(["page-comment", "reply", String(id), "--author", author, "--body", "-"], body);
     }
   }
   for (const [author, body] of TICKET_COMMENTS) {
@@ -266,7 +266,7 @@ export function makeSampleProject(cwd: string, home: string): void {
   );
   run(
     [
-      "comment",
+      "page-comment",
       "create",
       "decisions/001 SQLite for results",
       "--quote",

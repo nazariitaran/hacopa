@@ -24,6 +24,7 @@ test("lookup by path, groups and the commands under a path", () => {
     "sample create",
     "sample show",
     "sample rename",
+    "sample sort",
   ]);
 });
 

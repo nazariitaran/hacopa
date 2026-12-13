@@ -54,8 +54,10 @@ const INSTALL = [
  */
 async function project(): Promise<Place> {
   const place = await newProject();
-  ok(await run(["folder", "create", "guides/setup", "--json"], place));
-  const attic = ok(await run(["folder", "create", "attic", "--json"], place)) as { id: number };
+  ok(await run(["page-folder", "create", "guides/setup", "--json"], place));
+  const attic = ok(await run(["page-folder", "create", "attic", "--json"], place)) as {
+    id: number;
+  };
   ok(
     await run(
       ["ticket", "create", "--title", "Linux support", "--description", "-", "--json"],
@@ -91,20 +93,29 @@ async function project(): Promise<Place> {
   );
   const thread = ok(
     await run(
-      ["comment", "create", "guides/Install", "--quote", "no linux here", "--body", "-", "--json"],
+      [
+        "page-comment",
+        "create",
+        "guides/Install",
+        "--quote",
+        "no linux here",
+        "--body",
+        "-",
+        "--json",
+      ],
       place,
       "Is linux really out?",
     ),
   ) as { id: number };
   ok(
     await run(
-      ["comment", "reply", String(thread.id), "--body", "-", "--json"],
+      ["page-comment", "reply", String(thread.id), "--body", "-", "--json"],
       place,
       "Yes, linux is out.",
     ),
   );
-  ok(await run(["comment", "resolve", String(thread.id), "--json"], place));
-  ok(await run(["folder", "archive", String(attic.id), "--json"], place));
+  ok(await run(["page-comment", "resolve", String(thread.id), "--json"], place));
+  ok(await run(["page-folder", "archive", String(attic.id), "--json"], place));
   return place;
 }
 
@@ -317,7 +328,7 @@ describe("text", () => {
         "  4  Plan: build for Linux and macOS",
         "",
         "1 item, 2 hits",
-        "read more: page show <id> --lines a-b, ticket show <id> --lines a-b, comment show <thread>, ticket comment list <ticket>",
+        "read more: page show <id> --lines a-b, ticket show <id> --lines a-b, page-comment show <thread>, ticket comment list <ticket>",
         "",
       ].join("\n"),
     );

@@ -72,7 +72,7 @@ The flag is optional: a write without it always goes through, so a person can ch
 
 ## Addressing things
 
-A command that changes or deletes a ticket, milestone, plan, page or folder takes its id. `show`, `open`, `export`, `plan trace` and `page check` also take a name, ignoring case: a ticket's title, a page's path, a plan's or milestone's name. Flags that name a status, milestone, folder or page, such as `--milestone` or `--folder`, take its name; flags that name a ticket, such as `--depends-on` or `ticket move --before`, take its id.
+A command that changes or deletes a ticket, milestone, plan, page or folder takes its id. `show`, `open`, `export`, `plan trace` and `page check` also take a name, ignoring case: a ticket's title, a page's path, a plan's or milestone's name. Flags that name a status, milestone, folder or page, such as `--milestone` or `--folder`, take its name; flags that name a ticket, such as `--depends-on`, take its id.
 
 ## Finding things
 
@@ -89,7 +89,7 @@ List what is unstarted, pick a ticket whose dependencies are complete, start it,
 
 ```sh
 hacopa ticket list --category unstarted --json
-hacopa plan show Rollout --json | jq '[.layout.nodes[] | select(.readiness == "ready" and (.outside | not)) | .ticket]'
+hacopa plan trace Rollout 12 --json
 ```
 
 After it creates or changes something, an agent can hand you a line such as `hacopa ticket open 12 --project my-app`, which opens the TUI on that ticket.

@@ -40,4 +40,4 @@ hacopa --project my-app
 
 ## Getting help
 
-`hacopa help` lists every command, and `hacopa help <command>` gives a command's arguments and flags, as `--help` after it does. The same is in the [CLI reference](../../cli/).
+`hacopa help` lists every command, and `hacopa help <command>` gives a command's arguments and flags, as `-h` or `--help` after it does. The same is in the [CLI reference](../../cli/).
