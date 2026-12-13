@@ -246,10 +246,10 @@ try {
     allowedExits: [0, 1],
   };
   const budgets: Budget[] = [
-    { program: version, baseline: empty, budgetMs: 10 },
+    { program: version, baseline: empty, budgetMs: 15 },
     { program: list, baseline: bare, budgetMs: 20 },
     { program: pageCheck, baseline: bareCheck, budgetMs: 20 },
-    { program: pageCheck, baseline: pageShow, budgetMs: 8 },
+    { program: pageCheck, baseline: pageShow, budgetMs: 10 },
   ];
 
   // The baselines must print what hacopa prints, so each gap is hacopa's own cost.

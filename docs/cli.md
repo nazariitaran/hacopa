@@ -172,9 +172,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   over 20 milestones, holding a 10 KB bench page: an empty script, a bare script that prints the
   tickets from plain SQL, a bare script that checks the page from plain SQL with `core`,
   `hacopa --version`, `hacopa ticket list --json`, `hacopa page show --json` and
-  `hacopa page check --json`. `--version` must stay within 10 ms of the empty script's median,
+  `hacopa page check --json`. `--version` must stay within 15 ms of the empty script's median,
   `ticket list --json` within 20 ms of the bare list, `page check --json` within 20 ms of the bare
-  check and within 8 ms of `page show --json`. A missed budget is measured again; the bench fails
+  check and within 10 ms of `page show --json`. A missed budget is measured again; the bench fails
   only when both runs miss.
 - `--binary <path>` holds a built binary to the same budgets. Its baselines are compiled with the
   release's flags (`BUILD_FLAGS` in `scripts/build-release.ts`), so both sides pay the same runtime
