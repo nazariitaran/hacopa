@@ -59,6 +59,23 @@ describe("a milestone's plan", () => {
     expect(screens()).toEqual(["milestones", "milestone"]);
   });
 
+  test("p on the Milestones page opens the plan of the milestone under the cursor, which stays selected", async () => {
+    const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
+    const mounted = await mountTickets(mount, loaded, { width: 100, height: 24 });
+    await step(mounted.setup, () => loaded.app.actions.showPage("milestones"));
+    const pageFrame = await mounted.arrow("down");
+    expect(footerOf(pageFrame)).toContain("p Plan");
+    const frame = await mounted.press("p");
+    expect(screenKinds(loaded)).toEqual(["milestones", "plan"]);
+    expect(frame).toContain("Beta plan");
+    expect(frame).toContain("▌ Other");
+    expect(frame).not.toContain("Upper");
+    expect(loaded.app.getState().project?.plans).toEqual([]);
+    const back = await mounted.pressEscape();
+    expect(screenKinds(loaded)).toEqual(["milestones"]);
+    expect(lineWith(back, "›")).toContain("Beta");
+  });
+
   test("offers neither remove nor edit: x and e change nothing", async () => {
     const loaded = await ticketsProject(TICKETS, [], ["Alpha", "Beta"]);
     const { arrow, press, screens } = await openMilestonePlan(loaded);

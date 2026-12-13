@@ -136,6 +136,18 @@ export const MILESTONE_COMMANDS: readonly CommandSpec[] = [
     }),
   },
   {
+    id: "milestones.plan",
+    title: "Plan of milestone",
+    layer: MILESTONES_LAYER,
+    keys: ["p"],
+    footer: { title: "Plan" },
+    ...onCursor((app, milestone, index) => {
+      app.actions.selectMilestone(milestone.id, index);
+      app.actions.pushMilestonePlan(milestone.id);
+      return undefined;
+    }),
+  },
+  {
     id: "milestones.new",
     title: "New milestone",
     layer: MILESTONES_LAYER,

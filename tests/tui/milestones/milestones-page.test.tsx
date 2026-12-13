@@ -137,8 +137,10 @@ describe("the Milestones page", () => {
     expect(footer).not.toContain("Edit");
     expect(footer).not.toContain("Delete");
     expect(footer).not.toContain("Open");
+    expect(footer).not.toContain("Plan");
     // With nothing under the cursor, the keys that act on it do nothing.
     await press("e");
+    await press("p");
     await press("DELETE");
     expect(screens()).toEqual(["milestones"]);
   });
