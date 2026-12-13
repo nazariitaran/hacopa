@@ -7,7 +7,7 @@ import type { OpenTarget } from "../core/open-target.ts";
 import { sanitize } from "../core/sanitize.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
 import { logFolder } from "../service/logs.ts";
-import { type Project, resolveProject } from "../service/projects.ts";
+import { type Project, resolveOrCreateProject, resolveProject } from "../service/projects.ts";
 import { AppProviders, createAppWiring } from "./app-wiring.tsx";
 import { captureConsole } from "./console.ts";
 import { type AppClipboard, systemClipboard } from "./editing/clipboard.ts";
@@ -75,18 +75,13 @@ function tuiLogger(env: Env): Logger {
 }
 
 /**
- * The project the TUI opens: the one `--project` names, else the working directory's; null when the
- * folder opens none, so the start page offers to create or link one. Any other failure throws, and
- * so does `no-project` when the place names something to open.
+ * The project the TUI opens: the one `--project` names, else the working directory's. A folder that
+ * opens none gets a new project named after it. Any other failure throws, and so does `no-project`
+ * when the place names something to open.
  */
-export function lookUpProject(place: TuiPlace): Project | null {
-  try {
-    return resolveProject(place);
-  } catch (error) {
-    const startPage = place.open === undefined;
-    if (startPage && error instanceof HacopaError && error.code === "no-project") return null;
-    throw error;
-  }
+export async function findOrCreateProject(place: TuiPlace): Promise<Project> {
+  if (place.open !== undefined || place.project !== undefined) return resolveProject(place);
+  return resolveOrCreateProject(place);
 }
 
 /**
@@ -150,7 +145,7 @@ async function closeClipboard(clipboard: AppClipboard | undefined): Promise<void
 
 /**
  * Runs the TUI until it quits, is signalled or crashes; each way ends the process. A project that
- * cannot be looked up ends it before anything reaches the terminal.
+ * cannot be looked up or created ends it before anything reaches the terminal.
  */
 export async function runTui(
   env: Env = process.env,
@@ -160,11 +155,11 @@ export async function runTui(
   const log = tuiLogger(env);
   log.info("tui.start");
   let place: TuiPlace;
-  let project: Project | null;
+  let project: Project;
   try {
     // A working directory that was removed makes process.cwd() throw.
     place = { cwd: process.cwd(), env, project: options.project, open: options.open };
-    project = lookUpProject(place);
+    project = await findOrCreateProject(place);
   } catch (error) {
     lookUpFailed(error, log, started);
   }

@@ -6,9 +6,9 @@ import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testin
 import { createRoot } from "@opentui/react";
 import type { Env } from "../../src/cli/io.ts";
 import { createLogger } from "../../src/log/logger.ts";
+import { resolveProject } from "../../src/service/projects.ts";
 import { AppProviders, createAppWiring } from "../../src/tui/app-wiring.tsx";
 import { systemClipboard } from "../../src/tui/editing/clipboard.ts";
-import { lookUpProject } from "../../src/tui/main.tsx";
 import { RootFrame } from "../../src/tui/root-frame.tsx";
 import { createAppSlot } from "../../src/tui/shell/app-slot.tsx";
 import { type AppStore, createAppStore } from "../../src/tui/state/app-state.ts";
@@ -31,8 +31,7 @@ export async function openSession(
   env: Env,
   size: { cols: number; rows: number },
 ): Promise<Session> {
-  const project = lookUpProject({ cwd, env });
-  if (project === null) throw new Error(`no project in ${cwd}`);
+  const project = resolveProject({ cwd, env });
   const log = createLogger({ folder: mkdtempSync(join(cwd, "log-")), front: "tui" });
   const setup = await createTestRenderer({ width: size.cols, height: size.rows });
   const slot = createAppSlot();

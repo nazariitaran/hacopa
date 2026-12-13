@@ -18,3 +18,5 @@ A subfolder of a registered folder finds nothing; run hacopa from the folder its
 ## Registering folders
 
 [`hacopa init`](../../cli/init/) registers the working directory for a new project, or links it to an existing one. Run at the root of a git worktree, it registers the main checkout, so every worktree, and every agent working in one, lands in the same project.
+
+Opening the TUI in a folder with no project creates a project named after the folder, as `hacopa init` with no `--name` does. Where `hacopa init` fails when another project has that name, the TUI adds `-` and three random lowercase letters, as in `my-app-kqz`.

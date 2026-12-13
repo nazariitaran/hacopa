@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -11,6 +11,7 @@ import {
   openProject,
   projectRecord,
   renameProject,
+  resolveOrCreateProject,
   resolveProject,
 } from "../../src/service/projects.ts";
 import { catchHacopaError } from "../hacopa-error.ts";
@@ -76,6 +77,40 @@ describe("service/projects", () => {
 
     const badName = await catchHacopaError(createProject({ cwd: dirB, env, name: "  " }));
     expect(badName.code).toBe("validation");
+  });
+
+  test("resolveOrCreateProject creates a project named after the folder, with a random suffix on a clash", async () => {
+    const env = { HACOPA_HOME: freshHome() };
+    const myApp = workFolder("my app");
+    const first = await resolveOrCreateProject({ cwd: myApp, env });
+    expect(first.name).toBe("my-app");
+    expect(await resolveOrCreateProject({ cwd: myApp, env })).toEqual(first);
+
+    await createProject({ cwd: workFolder("x"), env, name: "Repo" });
+    const names = new Set<string>();
+    for (let round = 0; round < 5; round += 1) {
+      const project = await resolveOrCreateProject({ cwd: workFolder("repo"), env });
+      expect(project.name).toMatch(/^repo-[a-z]{3}$/);
+      names.add(project.name);
+    }
+    expect(names.size).toBe(5);
+
+    const { wt } = repoWithWorktree();
+    const shared = await resolveOrCreateProject({ cwd: wt, env });
+    expect(shared.name).toBe("main");
+    expect(resolveProject({ cwd: wt, env })).toEqual(shared);
+  });
+
+  test("resolveOrCreateProject gives up with name-taken when every suffix it tries is taken", async () => {
+    const env = { HACOPA_HOME: freshHome() };
+    await createProject({ cwd: workFolder("a"), env, name: "repo" });
+    await createProject({ cwd: workFolder("b"), env, name: "repo-aaa" });
+    const random = spyOn(Math, "random").mockReturnValue(0);
+    const failure = await catchHacopaError(
+      resolveOrCreateProject({ cwd: workFolder("repo"), env }),
+    ).finally(() => random.mockRestore());
+    expect(failure.code).toBe("name-taken");
+    expect(listProjects(env).map((project) => project.name)).toEqual(["repo", "repo-aaa"]);
   });
 
   test("linkFolder adds a second folder and refuses unknown projects or already-registered folders", async () => {

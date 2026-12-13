@@ -126,26 +126,63 @@ function newProjectId(): ProjectId {
 }
 
 /**
- * Creates a project for the working directory. The registry lock is held from the first check to the
- * registry write, so of several processes in one folder only the first creates anything. A crash
- * before the write leaves a project folder that the registry does not name, and nothing opens it.
+ * Registers a new project for the working directory under the name `choose` picks from the registry.
+ * The registry lock is held from the first check to the registry write, so of several processes in
+ * one folder only the first creates anything. A crash before the write leaves a project folder that
+ * the registry does not name, and nothing opens it.
  */
-export async function createProject(
-  place: CallPlace & { readonly name?: string | undefined },
+async function register(
+  place: CallPlace,
+  choose: (registry: Registry, target: string) => string,
 ): Promise<RegisteredFolder> {
   using lock = lockRegistry({ env: place.env });
   const { folder, target } = initFolders(place.cwd);
-  const name = place.name ?? defaultProjectName(target);
-  checkProjectName(name);
   const registry = lock.read();
   checkFoldersFree(registry, [folder, target]);
-  checkNameFree(registry, name);
+  const name = choose(registry, target);
   const id = newProjectId();
   const store = await createProjectDatabase({ id, name }, place.env);
   await store.close();
   const project = { id, name, folders: [target] };
   lock.write(withProject(registry, project));
   return { project, folder: target };
+}
+
+/** Creates a project for the working directory, named `name` or after the folder. */
+export async function createProject(
+  place: CallPlace & { readonly name?: string | undefined },
+): Promise<RegisteredFolder> {
+  const { name } = place;
+  if (name !== undefined) checkProjectName(name);
+  return register(place, (registry, target) => {
+    const chosen = name ?? defaultProjectName(target);
+    checkNameFree(registry, chosen);
+    return chosen;
+  });
+}
+
+const SUFFIX_TRIES = 100;
+
+function randomLetters(count: number): string {
+  return Array.from({ length: count }, () =>
+    String.fromCharCode(97 + Math.floor(Math.random() * 26)),
+  ).join("");
+}
+
+/**
+ * Creates a project for the working directory named after the folder. When another project has that
+ * name, the name gets a `-` and three random lowercase letters.
+ */
+async function createProjectForFolder(place: CallPlace): Promise<RegisteredFolder> {
+  return register(place, (registry, target) => {
+    const name = defaultProjectName(target);
+    if (projectByName(registry, name) === undefined) return name;
+    for (let tries = 0; tries < SUFFIX_TRIES; tries += 1) {
+      const suffixed = `${name}-${randomLetters(3)}`;
+      if (projectByName(registry, suffixed) === undefined) return suffixed;
+    }
+    throw new HacopaError("name-taken", `every name tried for "${name}" is taken`, { name });
+  });
 }
 
 /** Makes the working directory open the named project. */
@@ -195,6 +232,29 @@ export function resolveProject(
       knownProjects(registry),
     { projects: names(registry) },
   );
+}
+
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof HacopaError && error.code === code;
+}
+
+/**
+ * The project the working directory opens, as `resolveProject` finds it; a folder that opens none
+ * gets a new project named after it, with a random suffix when that name is taken.
+ */
+export async function resolveOrCreateProject(place: CallPlace): Promise<Project> {
+  try {
+    return resolveProject(place);
+  } catch (error) {
+    if (!hasCode(error, "no-project")) throw error;
+  }
+  try {
+    return (await createProjectForFolder(place)).project;
+  } catch (error) {
+    // Another process registered the folder between the lookup and the registry lock.
+    if (hasCode(error, "project-exists")) return resolveProject(place);
+    throw error;
+  }
 }
 
 export async function openProject(project: Project, env: Env): Promise<ProjectHandle> {

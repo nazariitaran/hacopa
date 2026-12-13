@@ -97,7 +97,7 @@ hacopa ticket list
 2  To do        Write help
 ```
 
-Run `hacopa` with no command to open the TUI. Run `hacopa help` for every command, and `hacopa help <command>` for its flags; `hacopa version` prints the version.
+Run `hacopa` with no command to open the TUI; in a folder with no project it creates one named after the folder. Run `hacopa help` for every command, and `hacopa help <command>` for its flags; `hacopa version` prints the version.
 
 ## The TUI
 

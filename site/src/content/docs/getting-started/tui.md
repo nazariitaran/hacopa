@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Run `hacopa` with no command, or with only `--project <name>`, in a terminal to open the TUI. It has five pages, each a key away:
+Run `hacopa` with no command, or with only `--project <name>`, in a terminal to open the TUI. In a folder with no project, it first creates one named after the folder. It has five pages, each a key away:
 
 | Page | Key | What it shows |
 | --- | --- | --- |

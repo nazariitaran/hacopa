@@ -10,7 +10,7 @@ import {
 import { dirname, join } from "node:path";
 import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
-import { createProject, openProject } from "../../src/service/projects.ts";
+import { createProject, listProjects, openProject } from "../../src/service/projects.ts";
 import { createTicket } from "../../src/service/tickets.ts";
 import { git, listTree, workFolder } from "../workspace.ts";
 import {
@@ -738,28 +738,21 @@ describe("start-up", () => {
   );
 
   test(
-    "in a folder with no project, the start page shows; leaving the form and quitting exits 0 and creates nothing",
+    "in a folder with no project, it creates one named after the folder, opens it and writes nothing to the folder",
     async () => {
       const home = newHome();
+      const cwd = workFolder("repo");
       const run = await runTui({
         kitty: true,
         home,
-        cwd: workFolder("repo"),
-        actions: [
-          {
-            after: [...ready(true), "Create"],
-            delay: 50,
-            run: async (session) => {
-              session.write("\x1b");
-              await untilQuiet(session, { from: session.outputLength() });
-              session.write("q");
-            },
-          },
-        ],
+        cwd,
+        actions: [{ after: [...ready(true), "Pages"], delay: 50, run: (s) => s.write(CTRL_C) }],
       });
       expect(run.exitCode).toBe(0);
       expectRestored(run, true);
-      expect(dataFiles(home)).toEqual([]);
+      expect(stripSequences(run.output)).toContain("repo");
+      expect(listProjects({ HACOPA_HOME: home }).map((project) => project.name)).toEqual(["repo"]);
+      expect(listTree(cwd)).toEqual([]);
     },
     TIMEOUT,
   );

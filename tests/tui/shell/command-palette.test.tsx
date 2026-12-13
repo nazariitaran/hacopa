@@ -6,7 +6,7 @@ import { createLogger } from "../../../src/log/logger.ts";
 import { createPage, setPageArchived } from "../../../src/service/pages.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { availableCommands } from "../../../src/tui/commands/available.ts";
-import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
+import { openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
 import { commandListOf } from "../../../src/tui/shell/command-lists.ts";
 import { confirm } from "../../../src/tui/shell/dialogs.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
@@ -361,12 +361,12 @@ describe("over the start page", () => {
     for (const app of started.splice(0)) await app.getState().project?.handle.close();
   });
 
-  /** The start page, as `runTui()` opens it in a folder that opens no project. */
+  /** The start page, which `runTui()` no longer opens, in a folder that opens no project. */
   async function startPage() {
     const home = freshHome();
     const place: TuiPlace = { cwd: workFolder("repo"), env: { HACOPA_HOME: home } };
     const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
-    const app = await openAppState(place, lookUpProject(place), log);
+    const app = await openAppState(place, null, log);
     started.push(app);
     const clock = new ManualClock();
     const harness = await mountApp(mount, { app, renderer: { clock, width: 80, height: 30 } });

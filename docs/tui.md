@@ -23,11 +23,13 @@ the keys; this file holds the mechanics behind them.
   loads React DevTools, which opens a WebSocket.
 - An open command's target is pushed over the startup page once the project loads
   (`showTarget()`), so `escape` goes to that page. With a target, `no-project` fails the start-up
-  like any other lookup failure, instead of opening the start page; a target the project does not
-  have becomes the notice.
+  like any other lookup failure, instead of creating a project; a target the project does not have
+  becomes the notice.
 - `runTui()` first creates the logger (front end `tui`); a data folder that cannot be resolved
   writes one stderr line and exits 1. Before it touches the terminal, it looks the project up
-  (`lookUpProject()`). `no-project` is no failure: the app opens on the start page. Any other
+  (`findOrCreateProject()`). `no-project` is no failure: it creates a project named after the
+  folder (`resolveOrCreateProject()`), adding `-` and three random lowercase letters when the name
+  is taken. The start page, which creates or links a project by hand, is never opened. Any other
   failure writes one `hacopa: <message>` line to stderr and exits with `exitCodeOf()`, before any
   byte reaches the terminal.
 - The order after that: send `console.*` to the log, install

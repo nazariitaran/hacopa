@@ -2,16 +2,18 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
+import { HacopaError } from "../../../src/core/errors.ts";
 import { createLogger } from "../../../src/log/logger.ts";
 import {
   createProject,
   defaultNameFor,
   openProject,
+  type Project,
   renameProject,
   resolveProject,
 } from "../../../src/service/projects.ts";
 import { setProjectSetting } from "../../../src/service/settings.ts";
-import { lookUpProject, openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
+import { openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import {
   freshHome,
@@ -34,12 +36,22 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.getState().project?.handle.close();
 });
 
+/** The place's project, or null for the start page, which `runTui()` no longer opens. */
+function projectOrNone(place: TuiPlace): Project | null {
+  try {
+    return resolveProject(place);
+  } catch (error) {
+    if (error instanceof HacopaError && error.code === "no-project") return null;
+    throw error;
+  }
+}
+
 /** Starts as `runTui()` does: the lookup, then the app state, drawn in the root frame. */
 async function start(cwd: string, home: string, project?: string) {
   const env = { HACOPA_HOME: home };
   const log = createLogger({ folder: mkdtempSync(join(home, "log-")), front: "tui" });
   const place: TuiPlace = { cwd, env, project };
-  const app = await openAppState(place, lookUpProject(place), log);
+  const app = await openAppState(place, projectOrNone(place), log);
   apps.push(app);
   const clock = new ManualClock();
   const harness = await mountApp(mount, { app, renderer: { clock, width: 80, height: 24 } });

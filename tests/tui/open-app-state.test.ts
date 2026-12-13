@@ -10,7 +10,7 @@ import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
 import {
   createProject,
-  defaultNameFor,
+  listProjects,
   openProject,
   resolveProject,
 } from "../../src/service/projects.ts";
@@ -19,8 +19,9 @@ import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";
 import { BASELINE_VERSION } from "../../src/store/sqlite/migrations.ts";
-import { lookUpProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
+import { findOrCreateProject, openAppState, type TuiPlace } from "../../src/tui/main.tsx";
 import type { AppStore } from "../../src/tui/state/app-state.ts";
+import { catchHacopaError } from "../hacopa-error.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import { logLines, screenKinds, stampDatabase } from "./state/helpers.ts";
 
@@ -36,8 +37,8 @@ async function place() {
 }
 
 /** What `runTui()` does: the lookup before the renderer, the state after the first frame. */
-function opened(place: TuiPlace, log: Logger) {
-  return openAppState(place, lookUpProject(place), log);
+async function opened(place: TuiPlace, log: Logger) {
+  return openAppState(place, await findOrCreateProject(place), log);
 }
 
 /** A file leaves WAL mode only when no other connection has it open. */
@@ -93,23 +94,39 @@ describe("the app state at start-up", () => {
 
   test("an unknown --project fails the lookup, listing the names", async () => {
     const { env } = await place();
-    const lookUp = () => lookUpProject({ cwd: workFolder("elsewhere"), env, project: "nope" });
-    expect(lookUp).toThrow(expect.objectContaining({ code: "not-found" }));
-    expect(lookUp).toThrow(/the projects: demo/);
+    const failure = await catchHacopaError(
+      findOrCreateProject({ cwd: workFolder("elsewhere"), env, project: "nope" }),
+    );
+    expect(failure.code).toBe("not-found");
+    expect(failure.message).toContain("the projects: demo");
+    expect(listProjects(env).map((project) => project.name)).toEqual(["demo"]);
   });
 
-  test("with no project for the working directory, holds none and shows the start page with no notice", async () => {
+  test("--project from a folder that opens none finds that project and creates nothing", async () => {
+    const { env, id } = await place();
+    const found = await findOrCreateProject({ cwd: workFolder("elsewhere"), env, project: "DEMO" });
+    expect(found.id).toBe(id);
+    expect(listProjects(env).map((project) => project.name)).toEqual(["demo"]);
+  });
+
+  test("with no project for the working directory, creates one named after the folder and opens it", async () => {
     const env = { HACOPA_HOME: freshHome() };
     const log = createLogger({ folder: mkdtempSync(join(env.HACOPA_HOME, "log-")), front: "tui" });
     const cwd = workFolder("repo");
     const app = await opened({ cwd, env }, log);
-    expect(app.getState()).toMatchObject({ project: null, notice: null, readOnly: false });
-    expect(screenKinds({ app: app })).toEqual(["start"]);
-    expect(app.getState().start).toEqual({
-      defaultName: defaultNameFor(cwd),
-      projects: [],
-      dataFolder: env.HACOPA_HOME,
-    });
+    expect(app.getState()).toMatchObject({ notice: null, readOnly: false, start: null });
+    expect(app.getState().project?.name).toBe("repo");
+    expect(screenKinds({ app: app })).toEqual(["docs"]);
+    expect(resolveProject({ cwd, env }).name).toBe("repo");
+    await app.getState().project?.handle.close();
+  });
+
+  test("a folder named like another project gets a project with a random suffix", async () => {
+    const { env, log } = await place();
+    const cwd = workFolder("demo");
+    const app = await opened({ cwd, env }, log);
+    expect(app.getState().project?.name).toMatch(/^demo-[a-z]{3}$/);
+    await app.getState().project?.handle.close();
   });
 
   test("a database below the baseline shows the error's message", async () => {
@@ -258,10 +275,12 @@ describe("the app state opened on a ticket, page, plan or milestone", () => {
     await closeAfterReads(page);
   });
 
-  test("with no project for the working directory, the lookup fails instead of the start page", async () => {
+  test("with no project for the working directory, the lookup fails and creates nothing", async () => {
     const env = { HACOPA_HOME: freshHome() };
-    const lookUp = () =>
-      lookUpProject({ cwd: workFolder("repo"), env, open: { kind: "ticket", id: 1 } });
-    expect(lookUp).toThrow(expect.objectContaining({ code: "no-project" }));
+    const failure = await catchHacopaError(
+      findOrCreateProject({ cwd: workFolder("repo"), env, open: { kind: "ticket", id: 1 } }),
+    );
+    expect(failure.code).toBe("no-project");
+    expect(listProjects(env)).toEqual([]);
   });
 });
