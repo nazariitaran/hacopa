@@ -1,0 +1,223 @@
+# Builds, smoke-tests and publishes a release from a pushed `v*` tag, then updates the Homebrew tap
+# and installs from it as a user would. Run by hand, it is a dry run: it stops after the smoke
+# tests and keeps the files as a workflow artifact. docs/release.md is the runbook.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      # A published release can never change, so a bad version fails here, before anything is built.
+      - name: Check the version
+        run: |
+          version="$(jq -r .version package.json)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version $version is not major.minor.patch"
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - run: bun install --frozen-lockfile
+      - run: bun run check-pins
+      - run: bun run lint
+      - run: bun run typecheck
+      # The speed budgets stay local: shared runners are too noisy for them.
+      - run: bun run test
+      - run: bun scripts/build-release.ts "$RUNNER_TEMP/release"
+      - name: Smoke-test the darwin-arm64 archive
+        run: |
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$RUNNER_TEMP/release/hacopa-darwin-arm64.tar.gz" -C "$RUNNER_TEMP/unpacked"
+          bun scripts/smoke-binary.ts "$RUNNER_TEMP/unpacked/hacopa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Check SHA256SUMS
+        working-directory: ${{ runner.temp }}/release
+        run: shasum -a 256 -c SHA256SUMS
+      - name: Smoke-test the ${{ matrix.target }} archive
+        run: |
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$RUNNER_TEMP/release/hacopa-${{ matrix.target }}.tar.gz" -C "$RUNNER_TEMP/unpacked"
+          bun scripts/smoke-binary.ts "$RUNNER_TEMP/unpacked/hacopa"
+
+  release:
+    if: github.event_name == 'push'
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Check SHA256SUMS
+        working-directory: ${{ runner.temp }}/release
+        run: shasum -a 256 -c SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/hacopa-*.tar.gz
+            ${{ runner.temp }}/release/hacopa-darwin-arm64
+            ${{ runner.temp }}/release/hacopa-darwin-x64
+            ${{ runner.temp }}/release/hacopa-linux-arm64
+            ${{ runner.temp }}/release/hacopa-linux-x64
+          # Storage records exist only for repositories owned by an organization.
+          create-storage-record: false
+      # Given files, gh uploads them to a draft and publishes it after: with immutable releases on,
+      # a published release takes no more files.
+      - name: Publish the release
+        working-directory: ${{ runner.temp }}/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --latest \
+            --title "hacopa ${GITHUB_REF_NAME#v}" \
+            hacopa-*.tar.gz SHA256SUMS
+
+  tap:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      # Rendered before the tap's checkout, so no code runs while the token is on disk.
+      - name: Render the formula
+        run: bun scripts/render-formula.ts "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/release/SHA256SUMS" > "$RUNNER_TEMP/hacopa.rb"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nazariitaran/homebrew-tap
+          token: ${{ secrets.TAP_TOKEN }}
+          path: tap
+      - name: Push the formula
+        working-directory: tap
+        run: |
+          mkdir -p Formula
+          cp "$RUNNER_TEMP/hacopa.rb" Formula/hacopa.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/hacopa.rb
+          # A re-run finds the formula already pushed.
+          if ! git diff --cached --quiet; then
+            git commit -m "hacopa ${GITHUB_REF_NAME#v}"
+            git push
+          fi
+
+  brew-check:
+    needs: tap
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Put Homebrew on PATH
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            if [ ! -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+              # ubuntu-24.04-arm comes without Homebrew; the installer is pinned like the actions.
+              NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/6096e4c85b4908be92dafd6e9a49633622a0003e/install.sh)"
+            fi
+            echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+          fi
+      - run: brew install nazariitaran/tap/hacopa
+      - run: brew test hacopa
+      - name: The installed binary is the released one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir "$RUNNER_TEMP/dl" "$RUNNER_TEMP/unpacked"
+          gh release download "$GITHUB_REF_NAME" --pattern "hacopa-${{ matrix.target }}.tar.gz" --dir "$RUNNER_TEMP/dl"
+          tar -xzf "$RUNNER_TEMP/dl/hacopa-${{ matrix.target }}.tar.gz" -C "$RUNNER_TEMP/unpacked"
+          released="$(shasum -a 256 < "$RUNNER_TEMP/unpacked/hacopa" | cut -d' ' -f1)"
+          installed="$(shasum -a 256 < "$(brew --prefix)/bin/hacopa" | cut -d' ' -f1)"
+          if [ "$released" != "$installed" ]; then
+            echo "::error::Homebrew installed a binary that differs from the release archive's"
+            exit 1
+          fi
+      - name: Verify the attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNER: ${{ github.repository }}/.github/workflows/release.yml
+        run: |
+          for file in "$RUNNER_TEMP/dl/hacopa-${{ matrix.target }}.tar.gz" "$(brew --cache hacopa)" "$(brew --prefix)/bin/hacopa"; do
+            gh attestation verify "$file" --repo "$GH_REPO" --signer-workflow "$SIGNER"
+          done
