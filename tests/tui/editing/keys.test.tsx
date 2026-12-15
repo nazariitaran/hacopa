@@ -135,7 +135,7 @@ const START: Record<FieldKind, { text: string; cursor: number }> = {
   textarea: { text: TEXTAREA_TEXT, cursor: TEXTAREA_TEXT.length - 3 },
 };
 
-// A backward selection holds the character after the cursor too (row K10 of the OpenTUI notes).
+// OpenTUI shift-selections include the character after the cursor (see docs/opentui.md).
 const EXPECTED: Record<FieldKind, Record<Move, Result>> = {
   input: {
     "select all": { text: INPUT_TEXT, cursor: 13, selected: INPUT_TEXT },

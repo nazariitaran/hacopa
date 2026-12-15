@@ -5,32 +5,34 @@ sidebar:
   order: 4
 ---
 
-A `::` block is one line that draws the project's live data: a list or a table of tickets, a progress bar, or a plan. It is drawn from the tickets the TUI holds, so it changes with them; press `ctrl+r` after an agent's change, as anywhere in the TUI. The CLI prints the line as written.
+Live blocks use a single `::` line to embed real-time project data directly inside a wiki page: ticket lists, sortable tables, progress bars, and dependency plans. Because the TUI renders them from your project's current state, dashboards and release docs stay up to date automatically. Press `ctrl+r` to refresh after an agent or another session makes changes. The CLI prints `::` lines as written.
 
 ```hacopa
 ::progress milestone=MVP
 ::ticket-list status="In progress" limit=5
 ```
 
-As on a `:::` line, `key=value` pairs are attributes and a value with spaces is quoted. A `::` line counts at an indent of up to three spaces, outside code.
+Attributes use `key=value` syntax, with quotes around values that contain spaces (such as `status="In progress"`). A `::` line works at up to three spaces of indentation outside code fences.
 
-## Choosing tickets
+## Filtering tickets
 
-`ticket-list`, `ticket-table` and `progress` take the same filters, and a ticket shows when it matches every filter given. With no filter, a block counts every ticket of the project.
+`::ticket-list`, `::ticket-table`, and `::progress` accept the same filter attributes. When you supply more than one filter, a ticket must match all of them; with no filters, the block includes every ticket in the project.
 
 | Attribute | Matches |
 | --- | --- |
-| `status` | a status by name, ignoring case; it must exist in the project |
-| `category` | a status category: `backlog`, `unstarted`, `started` or `complete` |
-| `tag` | a ticket with that tag, ignoring case |
-| `assignee` | the assignee, ignoring case |
-| `milestone` | a milestone by name, ignoring case; it must exist in the project |
+| `status` | A status name in the project (case-insensitive) |
+| `category` | A status category: `backlog`, `unstarted`, `started`, or `complete` |
+| `tag` | Tickets carrying that tag (case-insensitive) |
+| `assignee` | Tickets assigned to that person or agent (case-insensitive) |
+| `milestone` | A milestone name in the project (case-insensitive) |
 
-Tickets come in the project's rank order, as `hacopa ticket list` lists them. A block that matches no ticket says *No tickets*. A status or a milestone the project does not have is a problem, reported on the page; see [checking pages](../checking/).
+Tickets appear in project rank order—the same order `hacopa ticket list` uses—and `limit` caps how many rows `::ticket-list` or `::ticket-table` displays. Notably, the `hideDoneAfterDays` project setting applies only to the Tickets page and pickers, never to live blocks, so milestone dashboards and progress bars always show complete counts.
+
+If no tickets match, the block displays *No tickets*. Referencing a status or milestone that does not exist in the project is flagged as a problem on the page, as explained in [checking pages](../checking/).
 
 ## Ticket list
 
-`::ticket-list` draws one line per ticket: its status icon, its id, its title and its assignee. `limit` shows at most that many, with a line saying how many more there are.
+`::ticket-list` renders a compact single-line summary for each matching ticket: its status icon, ID, title, and assignee. Adding `limit=<n>` caps the visible rows and appends a line showing how many more tickets matched.
 
 ```hacopa
 ::ticket-list milestone=MVP
@@ -38,15 +40,15 @@ Tickets come in the project's rank order, as `hacopa ticket list` lists them. A 
 
 ![A ticket list of the MVP milestone](../../../../../../assets/site/ticket-list.png)
 
-`enter` or a click on a ticket opens its detail; `escape` comes back to the page.
+Press `enter` or click any row to jump straight to that ticket's detail screen, then press `escape` to return to the page.
 
 ## Ticket table
 
-`::ticket-table` draws the tickets as a table. It takes the filters and `limit`, and:
+`::ticket-table` displays matching tickets in a multi-column table. Alongside the shared filters and `limit`, it supports three display attributes:
 
-- `columns`: the columns to show, in order, from `id`, `title`, `status`, `milestone`, `tags`, `assignee` and `updated`; all of them by default.
-- `sort`: the column to sort by. `status` and `milestone` sort in the project's order, with tickets without a milestone last. Without it, the table keeps rank order.
-- `desc`: `yes` or `no`. By default, a column sorts ascending, and `updated` newest first.
+- `columns`: comma-separated columns to show, in order, chosen from `id`, `title`, `status`, `milestone`, `tags`, `assignee`, and `updated` (all seven by default).
+- `sort`: column to sort by (`status` and `milestone` follow the project's configured order, with tickets without a milestone last; omit to keep rank order).
+- `desc`: `yes` or `no` (columns default to ascending order, except `updated`, which defaults to newest first).
 
 ```hacopa
 ::ticket-table milestone="Public beta" columns=id,title,status,assignee sort=status
@@ -54,11 +56,11 @@ Tickets come in the project's rank order, as `hacopa ticket list` lists them. A 
 
 ![A ticket table sorted by status](../../../../../../assets/site/ticket-table.png)
 
-With a row focused, `o` sorts by the next column, past the last back to rank order, and `shift+o` reverses the sort. `enter` or a click on a row opens the ticket. Columns that do not fit the page's width shrink, widest first, and cut their text with `…`.
+With a row focused in the reader, press `o` to cycle the sort column (cycling past the last column returns to rank order) and `shift+o` to reverse the sort direction. Press `enter` or click a row to open the ticket. When a table is wider than the page, wider columns shrink first and truncate overflowing text with `…`.
 
 ## Progress
 
-`::progress` draws a bar of how many of the matching tickets are in a `complete` status, with the count beside it. It takes the filters only.
+`::progress` draws a progress bar showing how many matching tickets are in a `complete` status, alongside the exact count. It accepts the five shared filter attributes.
 
 ```hacopa
 **MVP**
@@ -74,7 +76,7 @@ With a row focused, `o` sorts by the next column, past the last back to rank ord
 
 ## Plan
 
-`::plan` draws a [plan](../../plans/)'s dependency graph, with its lanes, at the page's width; a plan wider than the page is cut at its right edge. `name` names the plan, ignoring case, and is required.
+`::plan` embeds a [plan's](../../plans/) dependency graph and swimlanes directly into the page, sized to the page width (wider plans clip cleanly at the right edge). The `name` attribute is required and matches plan names ignoring case.
 
 ```hacopa
 ::plan name="Beta launch"
@@ -82,4 +84,4 @@ With a row focused, `o` sorts by the next column, past the last back to rank ord
 
 ![The Beta launch plan, with a lane per assignee](../../../../../../assets/site/plan.png)
 
-`enter` or a click on the plan's name opens it in the plan view, where it can be panned and traced.
+Press `enter` or click the plan's name to open it in the full-screen plan view, where you can pan across lanes and trace dependencies.

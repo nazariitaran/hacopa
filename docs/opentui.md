@@ -1,61 +1,90 @@
 # OpenTUI
 
-`docs/opentui-notes.md` holds what OpenTUI 0.9.9 does and the rule hacopa follows for it, and what to
-recheck after an OpenTUI bump.
+Durable runtime quirks of OpenTUI 0.9.9 (`@opentui/core`, `@opentui/react`, `@opentui/keymap`) and
+the rules hacopa follows for each.
 
-- The renderer runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`, `openConsoleOnError: false`
-  and `autoFocus: false`. The mouse is on.
-- hacopa enters the alternate screen itself before it creates the renderer: OpenTUI writes its
-  terminal queries before it switches, and Terminal.app shows them as text on the main screen.
-- OpenTUI does not end the app on an uncaught error. hacopa's root error boundary and its
-  `uncaughtException` and `unhandledRejection` handlers log the stack, call `renderer.destroy()`,
-  await `renderer.closed`, print one line pointing at the log and exit 1. On SIGINT, SIGTERM and
-  SIGHUP OpenTUI restores the terminal itself; hacopa exits with `128 + n`.
-- OpenTUI empties the terminal title on exit: hacopa saves the title on the terminal's title stack
-  before the renderer starts and restores it after exit.
-- `console.*` and the keymap's `warning` and `error` events go to the log.
-- Keys:
-  - The keymap is the one key dispatcher. It runs before `useKeyboard` listeners, and every listener
-    sees keys typed into a focused field. `useKeyboard` is only for `src/tui/commands/` and
-    `src/tui/widgets/`; everything else binds keys through command layers or `useBindings`.
-  - A layer stays active while a field has focus. The global and page layers carry an `enabled` check
-    that is false while `renderer.currentFocusedEditor` is set.
-  - `mod+` needs `registerModBindings`. A command bound to `mod+<letter>` is also bound to
-    `ctrl+<letter>`: without the Kitty keyboard protocol `cmd+r` arrives as a plain `r`, and Rex, tmux
-    and Terminal.app keep `cmd+r` and `cmd+k` for themselves. Hints show the `ctrl+` binding where the
-    terminal does not report `super`.
-  - Refresh repaints every cell, since a terminal can clear the screen behind the app:
-    `renderer.resize()` one row smaller and then back. `requestRender()` repaints only what changed.
-  - Key handlers read app state from the external store, never from a React closure.
-  - `keyBindings` on an input are merged over its defaults but drop "enter submits": a single-line
-    field's list includes `{ name: "return", action: "submit" }`.
-  - A command that returns `false` lets the key go on to the next binding that matches it, in its
-    layer or a lower one, and the key reaches the field when none takes it.
-- Clipboard: OpenTUI copies nothing on a mouse selection. The app copies on selection release, pastes
-  through the field's `handlePaste()`, and on a remote session copies through the terminal's OSC 52
-  alone and never reads or starts the host clipboard.
-- A selection made with `shift` and a key holds the character after the cursor too (row K10).
-- With a selection, a line or text move only collapses it; hacopa's fields move on (row K12).
-- React:
-  - An element never switches between the `content` prop and children, and never drops `content`. A
-    block that changes type gets a new key.
-  - Focus is the `focused` prop. A click moves focus by changing state.
-  - A Core renderable registered with `extend()` keeps the callbacks it was created with: pass a stable
-    function that calls the latest handler through a ref.
-  - A `FrameBuffer` subclass repaints from `onResize` and is painted in `useLayoutEffect`.
-- Layout:
-  - A growing scrollbox gets `flexBasis: 0`. Headers and footers get `flexShrink: 0`.
-  - Growing columns get `flexGrow: 1, flexBasis: 0`.
-  - `truncate` cuts the middle, and a box title that does not fit is dropped: the widget kit cuts at
-    the end with `…` itself.
-- Selection offsets and `lineInfo` are in display columns, not string indices.
-- The renderer's background is set at creation; a theme switch also calls `setBackgroundColor()`. A
-  theme sets the text colour too: OpenTUI's default text is white on any background. Every `<text>`
-  gets `fg`, and every box that draws a border gets `borderColor` and, with a title, `titleColor`.
-  OpenTUI fills a box's blank cells with a white foreground, which a space never shows.
-- Tree-sitter: hacopa does not use Tree-sitter or install `web-tree-sitter`. Nothing calls
-  `TreeSitterClient`, `getTreeSitterClient()`, `addFiletypeParser()` or `addDefaultParsers()`, and
-  hacopa draws no `<code>` (which would create OpenTUI's default Tree-sitter client and write to
-  `~/.local/share/opentui`). Code fence highlighting is pure TypeScript in
-  `src/core/syntax-highlight.ts`.
+## Renderer and terminal lifecycle
 
+- `createCliRenderer()` runs with `exitOnCtrlC: false`, `consoleMode: "disabled"`,
+  `openConsoleOnError: false`, `autoFocus: false`, and `useMouse: true` (default `exitOnCtrlC:
+  true` destroys the renderer on the next tick after listeners see `ctrl+c`).
+- Enter the alternate screen (`\x1b[?1049h`) before `createCliRenderer()`: OpenTUI sends capability
+  queries first, and Terminal.app prints unrecognized queries onto the main screen.
+- Save/restore the terminal title stack (`\x1b[22;0t` / `\x1b[23;0t`) around the renderer: OpenTUI
+  clears the title (`\e]0;\a`) on exit with no restore.
+- Paint the terminal background via OSC 11 (`\x1b]11;rgb:RR/GG/BB\x07`) on startup and theme switch
+  (after `renderer.idle()` between frames, alongside `renderer.setBackgroundColor()`), and reset
+  (`\x1b]111\x07`) on exit so Terminal.app margins match the theme. Default text is white on any
+  background, so every `<text>` sets `fg` and bordered boxes set `borderColor`/`titleColor`.
+- OpenTUI does not exit on uncaught errors. The error boundary and `uncaughtException`/
+  `unhandledRejection` handlers log the stack, call `renderer.destroy()`, await `renderer.closed`,
+  restore background/title, print one stderr line pointing to the log, and exit 1. On
+  `SIGINT`/`SIGTERM`/`SIGHUP`, OpenTUI restores the terminal and hacopa exits `128 + n`.
+- `console.*` and keymap `warning`/`error` events route to the logger. Full-screen refresh repaints
+  via `renderer.resize()` one row smaller and back (`requestRender()` / same-size `resize()` repaint
+  dirty cells only, leaving Terminal.app's `cmd+k` clear stale).
+
+## React and layout quirks
+
+- Never switch `<text>` from `content` to JSX children, or drop `content` (`undefined`/`null`),
+  under the same key — crashes the reconciler (`Native scene text requires a string or branded
+  StyledText`). Re-key blocks when type changes.
+- Focus is driven by `focused` (`autoFocus: false`); clicks update state instead of letting OpenTUI
+  focus inputs directly.
+- `extend()` renderables keep constructor-only callbacks (`onChange` on `SliderRenderable`/
+  `ScrollBarRenderable`) across re-renders while setter props update; wrap callbacks via a ref.
+  `FrameBufferRenderable` subclasses clear on resize: repaint in `onResize` and paint in
+  `useLayoutEffect` (not `useEffect`).
+- Growing `<scrollbox>` elements and flex columns need `flexBasis: 0` (`flexGrow: 1, flexBasis: 0`)
+  to avoid pushing headers/footers out or collapsing; headers/footers need `flexShrink: 0`.
+- `zIndex` orders siblings only. Floating overlays (`Select` lists, `Tree` hover labels) use
+  `position="absolute"` + `backgroundColor` and raise themselves and every ancestor wrapper between
+  them and covered siblings.
+- Native scene boxes throw on `on("layout-changed")`. Use `onSizeChange`/`onResize` for size, and
+  `renderBefore` (every drawn frame after layout) for screen coordinates or `<textarea>` cursor
+  moves (`onCursorChange` does not fire on cursor keys).
+- `ScrollBarRenderable` updates its thumb only when `viewportSize` changes, clamped to current
+  `scrollSize`; growing `scrollSize` later leaves the thumb tiny. Resize scrollbars via
+  `sizeScrollBar()` (`src/tui/widgets/scroll-bar.ts`).
+- `truncate` cuts the middle and oversized box titles drop; the widget kit truncates at the end with
+  `…` and shortens titles itself. Selection offsets and `lineInfo` are in display columns, not
+  string indices (`lineWidthColsMax` is longest source line, not visual line).
+
+## Keyboard, selection and clipboard quirks
+
+- The keymap (`prependListener`) runs before `useKeyboard`, and all listeners see keys typed into
+  focused inputs (`useKeyboard` is restricted to `src/tui/commands/` and `src/tui/widgets/`).
+  Global/page layers need `enabled: () => renderer.currentFocusedEditor === null`; field bindings
+  use `focus`/`focus-within` layers. Read external store state, never React closures; returning
+  `false` passes the key through.
+- Lone `escape` waits ~20 ms for CSI/meta disambiguation (`escape` + letter becomes `meta+<letter>`).
+- `mod+` needs `registerModBindings`, resolving to `super` on macOS (only with Kitty keyboard
+  protocol) and `ctrl` elsewhere. Always pair `mod+<letter>` with `ctrl+<letter>`: without Kitty
+  `cmd+r` arrives as `r`, Terminal.app hijacks `cmd+r` (disables mouse reporting) and `cmd+k`
+  (clears screen), and tmux strips Kitty. Rex maps `cmd+left`/`cmd+right` to `ctrl+a`/`ctrl+e`.
+- `<input>` `keyBindings` merges over defaults but drops Enter-to-submit; include
+  `{ name: "return", action: "submit" }`.
+- Shift-selections in `<input>`/`<textarea>` include the character after the cursor. Line/text moves
+  with a selection only collapse it; `useTextField()` overrides them to drop selection and move from
+  the cursor. `<textarea>` shows control chars in caret notation; `plainText` keeps raw bytes.
+- OpenTUI copies nothing on mouse selection (`useSelectionHandler` fires on release, not clear) and
+  fields bind no copy/cut/paste. App copies on release, pastes via `handlePaste()`, and on remote
+  sessions writes OSC 52 only without starting or reading the host clipboard.
+
+## No Tree-sitter or `<code>`
+
+- Never install `web-tree-sitter`, construct `TreeSitterClient`, call `getTreeSitterClient()`,
+  `addFiletypeParser()`, or `addDefaultParsers()`, or render `<code>` (spawns the default
+  Tree-sitter client and writes to `~/.local/share/opentui`). Code highlighting is pure TypeScript
+  in `src/core/syntax-highlight.ts`.
+
+## Rechecking after an OpenTUI bump
+
+1. Run `bun test tests/tui/pty.test.ts` and `bun scripts/bench-tui-start.ts`.
+2. In Terminal.app, Rex, and tmux: check no startup queries leak, title restores, OSC 11 margins
+   match and reset on exit, and quit/crash/signals restore the terminal.
+3. Run `bun scripts/try-fields.tsx` in all three: verify `ctrl+`/`cmd+`, mouse copy/paste (and
+   remote OSC 52), click cursor placement, shift-selections, and line moves.
+4. Recheck `<text>` `content`/children switching, `ScrollBarRenderable` thumb sizing, and whether
+   `<textarea>` `onCursorChange` / `layout-changed` still need `renderBefore`.
+5. Confirm normal TUI runs never create `~/.local/share/opentui`.

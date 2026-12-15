@@ -2,9 +2,13 @@
 import { Image } from "astro:assets";
 import DraftContentNotice from "virtual:starlight/components/DraftContentNotice";
 import { LinkButton } from "@astrojs/starlight/components";
+import heroBoard from "../../../assets/readme/hero-board.png";
+import heroComments from "../../../assets/readme/hero-comments.png";
+import heroPlan from "../../../assets/readme/hero-plan.png";
 
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+const isHome = Astro.locals.starlightRoute.id === "";
 
 let dark: ImageMetadata | undefined;
 let light: ImageMetadata | undefined;
@@ -22,6 +26,27 @@ const imageAttrs = {
   sizes: "(min-width: 76rem) 72rem, 100vw",
   loading: "eager" as const,
 };
+
+const collageShots = [
+  {
+    src: heroBoard,
+    className: "hero-collage-board",
+    alt: "Ticket board in the TUI above an agent updating tickets through the CLI",
+    sizes: "(min-width: 76rem) 46rem, (min-width: 44rem) 62vw, 100vw",
+  },
+  {
+    src: heroComments,
+    className: "hero-collage-comments",
+    alt: "Docs page with an anchored comment thread above an agent replying and checking links through the CLI",
+    sizes: "(min-width: 76rem) 48rem, (min-width: 44rem) 65vw, 100vw",
+  },
+  {
+    src: heroPlan,
+    className: "hero-collage-plan",
+    alt: "Dependency plan with assignee lanes above an agent tracing blockers and flagging an inbox comment through the CLI",
+    sizes: "(min-width: 76rem) 56rem, (min-width: 44rem) 76vw, 100vw",
+  },
+] as const;
 ---
 
 <div class="hero">
@@ -45,6 +70,23 @@ const imageAttrs = {
       )}
     </div>
   </div>
+  {isHome && !dark && !rawHtml && (
+    <div class="hero-collage" aria-label="hacopa TUI and agent CLI workspace">
+      {collageShots.map((shot) => (
+        <figure class:list={["hero-collage-shot", shot.className]} tabindex="0">
+          <Image
+            src={shot.src}
+            alt={shot.alt}
+            widths={[640, 1000, shot.src.width]}
+            sizes={shot.sizes}
+            loading="eager"
+            decoding="sync"
+            fetchpriority="high"
+          />
+        </figure>
+      ))}
+    </div>
+  )}
   {(dark || rawHtml) && (
     <figure class="hero-shot">
       {dark && (
@@ -154,11 +196,101 @@ const imageAttrs = {
 
   /* The window's shadow runs past the image's bottom edge; fade it out over the bottom margin (the
      last 2.8% of the height) so a light page shows no straight cut. Only the mask's alpha counts. */
-  .hero-shot img {
+  .hero-shot img,
+  .hero-collage-shot img {
     display: block;
     width: 100%;
     height: auto;
     mask-image: linear-gradient(to bottom, var(--sl-color-black) 97.2%, transparent);
+  }
+
+  /* Home page diagonal cascade collage: Board back-left, Docs & comments mid-right, Plan front. */
+  .hero-collage {
+    position: relative;
+    width: 104%;
+    margin: 0 -2%;
+    aspect-ratio: 16 / 11.4;
+  }
+
+  .hero-collage-shot {
+    position: absolute;
+    margin: 0;
+    cursor: pointer;
+    transition:
+      transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .hero-collage-board {
+    top: 0;
+    left: 0;
+    width: 62%;
+    z-index: 1;
+    filter: brightness(0.92);
+  }
+
+  .hero-collage-comments {
+    top: 11%;
+    right: 0;
+    width: 65%;
+    z-index: 2;
+    filter: brightness(0.96);
+  }
+
+  .hero-collage-plan {
+    bottom: 0;
+    left: 8%;
+    width: 76%;
+    z-index: 3;
+  }
+
+  .hero-collage-shot:hover,
+  .hero-collage-shot:focus-visible {
+    z-index: 10;
+    filter: brightness(1);
+    transform: translateY(-6px) scale(1.015);
+    outline: none;
+  }
+
+  .hero-collage-shot:focus-visible img {
+    outline: 2px solid var(--hacopa-focus);
+    outline-offset: -0.75rem;
+    border-radius: 0.75rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-collage-shot {
+      transition: none;
+    }
+
+    .hero-collage-shot:hover,
+    .hero-collage-shot:focus-visible {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .hero-collage {
+      position: static;
+      width: auto;
+      margin: 0 -2.53%;
+      aspect-ratio: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .hero-collage-shot {
+      position: static;
+      width: 100%;
+      filter: none;
+      cursor: default;
+    }
+
+    .hero-collage-shot:hover,
+    .hero-collage-shot:focus-visible {
+      transform: none;
+    }
   }
 
   @media (min-width: 56rem) {

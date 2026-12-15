@@ -1,11 +1,33 @@
 ---
 title: Settings and themes
-description: "User and project settings, themes and icons."
+description: "Configure project and user settings in the TUI or CLI, choose from 22 themes, and pick an icon set."
 sidebar:
   order: 6
 ---
 
-Settings come in two scopes. User settings are yours, in `~/.hacopa/settings.json`; project settings are stored in the project and override yours where both have the key.
+Press `,` anywhere in the TUI to open Settings. The sidebar lists **Project** settings (stored in the current project's database) above **Global** user settings (stored in `~/.hacopa/settings.json` for all projects). Where both scopes support the same setting—such as `theme`—the project setting overrides your global choice. Changes in the TUI save immediately, except `editingKeys`, which takes effect on your next launch.
+
+![The Appearance section of Settings](../../../../../assets/readme/settings.png)
+
+In addition to the settings below, the TUI Settings screen lets you manage a project's ticket statuses and starting status directly under **Project → General** and **Statuses**, browse all keyboard shortcuts under **Global → Keys**, and toggle coding agent skills under **Global → Coding agents**.
+
+## Available settings
+
+| Setting | Scope | Values and behavior |
+| --- | --- | --- |
+| `theme` | user, project | Any bundled theme name (`hacopa` by default). Set on a project to override your global theme. |
+| `icons` | user | `nerd-font` (default) or `unicode`. |
+| `name` | user | Your display name, used as the default author on comments you write. |
+| `editingKeys` | user | `platform` (default), `mac`, or `pc`. Controls text-editing shortcuts; applies on next launch. |
+| `keyBindings` | user | Map of command ids to shortcut lists; see [rebinding keys](../keys/#rebinding-keys). |
+| `agentSkills` | user | Coding agents with the hacopa skill installed. Managed via Settings → **Coding agents** or `hacopa skill install` / `remove` (cannot be set directly with `hacopa settings set`). |
+| `name` | project | The project's name, used with `--project` in the CLI. |
+| `startupPage` | project | `docs` (default) or `board`. Chooses which screen opens when you start the TUI. |
+| `hideDoneAfterDays` | project | Whole number from `1` to `9999` (unset by default). Hides tickets in any `complete`-category status (such as `Done`) unchanged for longer than that many days from Tickets views and ticket pickers. Already-selected tickets in pickers, live doc blocks, and the command palette still show them. |
+
+## Changing settings from the CLI
+
+You can inspect and update the same settings from the terminal (aside from `agentSkills`, which is managed by [`hacopa skill`](../working-with-agents/)):
 
 ```sh
 hacopa settings list
@@ -14,29 +36,18 @@ hacopa settings set startupPage board
 hacopa settings set theme "" --scope project
 ```
 
-An empty value puts a setting back to its default. `--scope` is needed for a key both scopes have.
-
-| Setting | Scope | Values |
-| --- | --- | --- |
-| `theme` | user, project | a theme name; `hacopa` by default |
-| `icons` | user | `nerd-font` (default) or `unicode` |
-| `keyBindings` | user | command ids to keys; see [rebinding keys](../keys/#rebinding-keys) |
-| `editingKeys` | user | `platform` (default), `mac` or `pc` |
-| `name` | user | your name, the default author of comments |
-| `name` | project | the project's name |
-| `startupPage` | project | `docs` (default) or `board` |
-| `hideDoneAfterDays` | project | days from 1 to 9999; the TUI hides Done tickets unchanged for longer from the Tickets page and the ticket pickers; unset by default, which hides none |
-
-The Settings screen of the TUI (`,`) changes the same settings.
-
-![The Appearance section of Settings](../../../../../assets/readme/settings.png)
+Passing an empty string (`""`) resets a setting to its default. Include `--scope user` or `--scope project` whenever a key exists in both scopes (`theme` and `name`).
 
 ## Themes
 
-`catppuccin-frappe`, `catppuccin-latte`, `catppuccin-macchiato`, `catppuccin-mocha`, `dark`, `dracula`, `github-dark`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `hacopa` (default), `high-contrast-dark`, `high-contrast-light`, `light`, `monokai`, `nord`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`, `solarized-light`, `tokyo-night` and `tokyo-night-day`.
+hacopa bundles 22 built-in themes across dark, light, and high-contrast palettes:
 
-Every theme passes WCAG contrast checks in hacopa's tests, and the high-contrast themes pass stricter ones. This site takes its colours from the `dark` and `light` themes; its screenshots show `hacopa`.
+- **Dark (13):** `hacopa` (default), `dark`, `catppuccin-frappe`, `catppuccin-macchiato`, `catppuccin-mocha`, `dracula`, `github-dark`, `gruvbox-dark`, `monokai`, `nord`, `rose-pine`, `solarized-dark`, `tokyo-night`
+- **Light (7):** `light`, `catppuccin-latte`, `github-light`, `gruvbox-light`, `rose-pine-dawn`, `solarized-light`, `tokyo-night-day`
+- **High contrast (2):** `high-contrast-dark`, `high-contrast-light`
+
+Every theme is verified against WCAG contrast checks in hacopa's test suite, and the two high-contrast themes meet stricter AAA thresholds. You can pick a global theme for all projects and optionally set a distinct project theme so different repositories are easy to tell apart at a glance. This docs site is styled from hacopa's `dark` and `light` themes, while its screenshots use `hacopa`.
 
 ## Icons
 
-Icons come from a [Nerd Font](https://www.nerdfonts.com) by default. If your terminal has none, `hacopa settings set icons unicode --scope user` switches to plain Unicode icons, which need no special font.
+The `nerd-font` icon set is enabled by default and uses patched Nerd Font glyphs. Switch to `unicode` in Settings → **Appearance** or via `hacopa settings set icons unicode --scope user` if your terminal font does not include Nerd Font icons.

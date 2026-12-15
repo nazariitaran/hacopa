@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-A `:::` block holds markdown and arranges it. It opens with `::: <name>` and the rest of that line, and closes with a bare `:::`. On the opening line, `key=value` pairs are attributes, and the words left over are the block's title. A value with spaces is quoted, as in `assignee="Ada L"`.
+Layout blocks wrap ordinary Markdown inside `:::` fences to organize dense documentation cleanly in the terminal. Open a block with `::: <name>`, optional `key=value` attributes, and any remaining words as the block's title; close it with a bare `:::`. Quote attribute values that contain spaces, like `assignee="Ada L"`.
 
 ```hacopa
 ::: callout tone=warning Freeze
@@ -13,11 +13,11 @@ Only release blockers land after Friday.
 :::
 ```
 
-Blocks nest, up to 32 deep: a callout can hold a list, tabs can hold code, a column can hold a [ticket list](../live-blocks/). A `:::` line counts at an indent of up to three spaces, outside code; inside a block quote it is plain text. Any other name is an unknown block, shown as text and reported as a problem.
+Layout blocks can nest up to 32 levels deep—for example, a callout can contain lists, tabs can hold code blocks, and columns can sit next to [live ticket lists](../live-blocks/). Opening and closing `:::` lines may be indented up to three spaces outside code fences, while inside a block quote they are treated as plain text. Any unrecognized block name renders as plain text and is flagged as a problem.
 
 ## Callouts
 
-A callout is a note set apart with a coloured bar and an icon. `tone` is `note` (the default), `tip`, `warning` or `danger`; the title is optional, and a callout without one is titled by its tone.
+Callouts highlight important notes with a coloured accent bar and icon. Set `tone` to `note` (the default), `tip`, `warning`, or `danger`. Titles are optional; when omitted, the callout uses its tone name as the heading.
 
 ```hacopa
 ::: callout Checks run from one host
@@ -41,7 +41,7 @@ Only release blockers land after Friday.
 
 ## Tabs
 
-`::: tabs` holds `::: tab` blocks, and shows one of them at a time; each tab's title is its label. A `tab` stands only inside `tabs`, and `tabs` holds nothing else. Neither takes attributes.
+Wrap two or more `::: tab <label>` blocks inside `::: tabs` to show alternative instructions—such as per-OS setup steps—one panel at a time. Each `tab` title becomes its tab label. Neither `tabs` nor `tab` accepts attributes, `tab` blocks are only valid directly inside `tabs`, and `tabs` cannot contain other content outside its tabs.
 
 ````hacopa
 ::: tabs
@@ -67,13 +67,13 @@ docker run -d -v beacon:/data beacon/beacon
 :::
 ````
 
-The first tab shows when the page opens. With the tab row focused (`tab` reaches it), `left` and `right` switch tabs; a click on a label does too.
+The first tab is active when the page opens. Move focus to the tab bar with `tab` and switch panels with `left` and `right`, or click any tab label directly.
 
 ![Tabs with the second tab shown](../../../../../../assets/site/tabs.png)
 
 ## Details
 
-`::: details` is an expander: its title shows, and its content only when it is open. It starts closed, or open with `open=yes`. `enter`, `space` or a click on the title opens and closes it.
+`::: details` creates a collapsible section that shows only its title until expanded. Sections start closed by default, or expanded when you add `open=yes`. Focus the header and press `enter` or `space`—or click it—to toggle it open and closed.
 
 ```hacopa
 ::: details Why SQLite
@@ -89,7 +89,7 @@ On start, the runner deletes results older than `retentionDays`.
 
 ## Columns
 
-`::: columns` holds `::: column` blocks and draws them side by side, equally wide, one cell apart. When the page is too narrow for each column to get 24 cells, they stack one below the other instead. A `column` stands only inside `columns`; neither takes attributes.
+Place `::: column` blocks inside `::: columns` to lay content out side by side in equal-width columns separated by a single cell gap. On narrower terminals where columns would shrink below 24 cells each, hacopa automatically stacks them vertically so text stays readable. Neither `columns` nor `column` accepts attributes, and `column` blocks are only valid directly inside `columns`.
 
 ```hacopa
 ::: columns
@@ -111,4 +111,4 @@ On start, the runner deletes results older than `retentionDays`.
 
 ![Two columns of lists](../../../../../../assets/site/columns.png)
 
-The tab shown and the expanders opened last while the page stays on screen; they are not saved.
+Which tab is active and which details sections are expanded stay in memory while you are viewing the page; they are not written back to disk.

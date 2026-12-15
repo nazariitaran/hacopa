@@ -188,6 +188,13 @@ h1#_top,
   text-decoration-thickness: 2px;
 }
 
+.sl-markdown-content img:not(:where(.not-content *)) {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 34rem;
+}
+
 .sl-markdown-content table:not(:where(.not-content *)) {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
@@ -270,14 +277,9 @@ h1#_top,
   letter-spacing: -0.02em;
 }
 
-/* The home page below the hero: a lede, a readable measure, and the reasons as a ruled table. */
-
-[data-has-hero] .sl-markdown-content > p {
-  max-width: 68ch;
-}
+/* The home page below the hero: a lede and the reasons as a ruled table. */
 
 [data-has-hero] .sl-markdown-content > p:first-child {
-  max-width: 56ch;
   font-size: var(--sl-text-xl);
   line-height: 1.5;
   color: var(--sl-color-white);

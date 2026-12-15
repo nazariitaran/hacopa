@@ -5,13 +5,13 @@ sidebar:
   order: 1
 ---
 
-Pages, ticket descriptions, and milestone and plan descriptions are all written in one markdown: CommonMark with GitHub Flavored Markdown tables, task lists, strikethrough and bare URLs. On top of it, hacopa adds [wiki links](../links/), [callouts, tabs, details and columns](../layout-blocks/), [live ticket blocks](../live-blocks/), [highlighted code](../code/) and [diagrams](../diagrams/).
+Pages, ticket descriptions, and milestone and plan descriptions all use the same Markdown dialect: CommonMark plus GitHub Flavored Markdown tables, task lists, strikethrough, and bare URLs. On top of that foundation, hacopa supports [wiki links](../links/), [layout blocks](../layout-blocks/), [live ticket blocks](../live-blocks/), [highlighted code](../code/), and [Mermaid diagrams](../diagrams/).
 
-The TUI draws it all itself, in the terminal's own cells, so a page looks the same in any terminal. The CLI prints a body as it was written.
+The TUI renders Markdown directly into terminal cells, so pages look consistent across terminals. The CLI prints raw page bodies exactly as stored.
 
 ![A page on the Docs page, with a callout, a progress bar and two ticket lists in columns](../../../../../../assets/site/docs-page.png)
 
-## What it reads
+## Supported Markdown
 
 ```hacopa
 # Release notes
@@ -41,28 +41,32 @@ Beacon **0.4** adds *TLS expiry* checks, drops ~~ping-only~~ hosts and ships `be
 
 ![The release notes page in the reader](../../../../../../assets/site/markdown.png)
 
-- Headings `#` to `######`, and setext headings underlined with `===` or `---`.
-- Emphasis, strong, strikethrough and inline code.
-- Bullet and ordered lists, nested, and block quotes.
-- Tables, with columns aligned by the colons of the divider row; `\|` writes a pipe inside a cell.
-- Links: inline, reference-style, autolinks in `<...>`, and bare URLs such as `https://example.com`, `www.example.com` or `user@example.com`.
-- Hard line breaks (a trailing `\` or two spaces) and thematic breaks (`---`, `***`).
-- Front matter between `---` lines at the top of a page is left out of the drawing.
+- Headings `#` through `######`, plus setext headings underlined with `===` or `---`.
+- Emphasis (`*italic*`), strong (`**bold**`), strikethrough (`~~old~~`), and inline code.
+- Nested bullet and ordered lists, as well as block quotes.
+- GFM tables with column alignment set by colons in the divider row; escape a literal pipe inside a cell with `\|`.
+- Inline links, reference-style links, autolinks in `<...>`, and bare URLs or addresses such as `https://example.com`, `www.example.com`, and `user@example.com`.
+- Hard line breaks (a trailing `\` or two spaces) and horizontal rules (`---`, `***`).
+- Leading YAML front matter between `---` lines at the top of a page is stripped cleanly from the rendered view without shifting line numbers in error reports.
 
-## Task lists
+## Interactive task lists
 
-A list item that starts with `[ ]` or `[x]` is a task. On a page in the TUI, `enter`, `space` or a click on a task ticks or unticks it, and hacopa saves the page by rewriting only that line, so ticks in a row never lose one another. In the descriptions of tickets, milestones and plans, tasks are read-only.
+Any list item beginning with `[ ]` or `[x]` renders as a checkbox. On a wiki page in the TUI, pressing `enter`, `space`, or clicking a checkbox toggles it in place. hacopa saves the change by rewriting only that single line, so toggling several items in a row never clobbers other edits. Inside ticket, milestone, and plan descriptions, task lists are read-only.
 
-## What shows as written
+## Not rendered
 
-hacopa does not draw these; they show as plain text:
+hacopa intentionally keeps rendering predictable and safe, so the following constructs display as plain text rather than being executed or transformed:
 
-- raw HTML, inline or as a block, and HTML comments;
-- images: an image shows its alt text, or its path when the alt text is empty;
-- math (`$x$`, `$$`), footnotes, definition lists, `{#id}` attributes and emoji shortcodes.
+- Raw HTML (inline or block) and HTML comments.
+- Images, which render as their alt text (or their path if the alt text is empty).
+- Math (`$x$`, `$$`), footnotes, definition lists, `{#id}` heading attributes, and emoji shortcodes.
 
-## Moving around a page
+## Reading and navigating in the TUI
 
-The reader scrolls with the arrow keys, `pageup` and `pagedown`, and the mouse wheel. Everything on a page you can act on (a link, a task, a tab row, an expander, a ticket in a list, a diagram) is a stop: `tab` and `shift+tab` walk the stops on screen, `enter` acts on the focused one, and a click acts on the one under the mouse. `v` starts selecting text with the keyboard, and `c` comments on the selection; see [comments](../../comments/).
+Scroll any page with the arrow keys, `pageup` and `pagedown`, or the mouse wheel. Every interactive element on screen—links, checkboxes, tab bars, collapsible details, tickets inside live lists, and diagrams—acts as a keyboard stop:
 
-The [page syntax](../../../cli/page-syntax/) reference lists every construct, and `hacopa syntax` prints it. In the TUI, the command palette (`ctrl+k`) opens the same reference as **Syntax reference**.
+- Press `tab` and `shift+tab` to move between stops on screen.
+- Press `enter` (or `space` for checkboxes and expanders) to activate the focused stop, or click it directly with the mouse.
+- Press `v` to start keyboard text selection and `c` to leave an inline comment on the selected passage, as described in [comments](../../comments/).
+
+For the full grammar, check the [page syntax reference](../../../cli/page-syntax/) or run `hacopa syntax`. Inside the TUI, open the command palette with `ctrl+k` and choose **Syntax reference** to read it without leaving the app.

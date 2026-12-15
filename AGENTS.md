@@ -30,23 +30,23 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun run test` | `bun test` over `tests/` on 6 workers |
 | `bun run bench` | `scripts/bench.ts [part of a path]`: the speed budgets in `bench/`, each file alone in its own `bun test`, one after another; a file that fails runs once more and fails only if it fails again |
 | `bun run bench-cli` | `scripts/bench-cli.ts [rounds] [--binary <path>]`: the CLI startup budget, in `docs/cli.md`; with `--binary`, of a built binary against baselines compiled the same way |
-| `bun scripts/build-release.ts <out-folder>` | builds the release files into an empty folder: the macOS and Linux (glibc) binaries for arm64 and x64, the macOS ones signed ad hoc, each packed with the LICENSE as `hacopa-<os>-<arch>.tar.gz`, and `SHA256SUMS` for the four archives; installs the four targets' OpenTUI packages into `node_modules` first; fails unless a binary bundles React's production build and, on its own platform, prints the `package.json` version; no musl or Windows build; macOS only; outside `bun run check` |
-| `bun scripts/render-formula.ts <version> <SHA256SUMS> [--base-url <url>]` | prints `Formula/hacopa.rb` for the tap `nazariitaran/homebrew-tap`: per-CPU archive URLs of the release's tag for macOS and Linux with their SHA-256 from `SHA256SUMS`, macOS 13 or later on macOS only, the caveats and a `brew test`; `--base-url` replaces the release's download folder, as a local `file://` tap needs; refuses a `SHA256SUMS` missing any of the four archives |
-| `bun scripts/smoke-binary.ts <binary>` | proves a built binary works, in a temporary data folder and working folder; compiled with `bun build --compile`, it runs where Bun is absent, holding the `package.json` version it was built with: `--version` against that version, the CLI from `init` through tickets, pages, `page check`, `syntax`, `project list` and `logs`, no `.env` or `bunfig.toml` preload read from the working folder, a copy of each `tests/fixtures/databases/` file opened at this build's schema version and a newer one refused with `schema-version`, OpenTUI's library unpacked into a fresh `TMPDIR`, and the TUI drawing a ticket and quitting on ctrl+c under a pty; exits 1 naming the first step that fails; outside `bun run check` |
+| `bun scripts/build-release.ts <out-folder>` | builds macOS and glibc Linux (arm64, x64) release files into an empty folder: the 4 bare binaries (for attestation; macOS ad-hoc signed), 4 `hacopa-<os>-<arch>.tar.gz` archives with `LICENSE`, and `SHA256SUMS`; installs the 4 targets' OpenTUI packages first and verifies production React and `--version`; macOS only, no musl or Windows; outside `bun run check` |
+| `bun scripts/render-formula.ts <version> <SHA256SUMS> [--base-url <url>]` | prints `Formula/hacopa.rb` for `nazariitaran/homebrew-tap` with per-CPU macOS (13+) and Linux archive URLs, SHA-256 sums (requires all 4 archives), caveats and a `brew test`; `--base-url` overrides the release URL (e.g. a local `file://` tap) |
+| `bun scripts/smoke-binary.ts <binary>` | smoke-tests a compiled binary in temp data/working dirs (works without Bun): `--version`, CLI flows, no `.env`/`bunfig.toml` autoload, migrating `tests/fixtures/databases/` and refusing newer schemas with `schema-version`, OpenTUI unpack in a fresh `TMPDIR`, and TUI render + `ctrl+c` exit under a pty; outside `bun run check` |
 | `cd site && bun install --frozen-lockfile && bun --bun run build` | builds the docs site into `site/dist`: generates its colours and the CLI reference from this checkout, runs Astro, then fails on a link to a page, file or anchor the site lacks; `bun --bun run dev` serves it with reload; outside `bun run check` |
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
 | `bun scripts/fuzz-markdown.ts [rounds]` | the full differential fuzz of the markdown parser against commonmark.js and micromark, `rounds` CommonMark pages per seed (100,000 by default); exits 1 on a difference the deviation list does not explain; outside `bun run check` |
 | `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, milestones, tickets, order, dependencies, plans, folders, pages, comments and inbox items to a JSON file of mode `0600` |
-| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates the project from a dump of this build's format with the same ids, ranks, etags and times, in the data folder `HACOPA_HOME` names; registers no folder; refuses a name or project id the data folder has, and a dump that breaks the status, milestone, id, rank, etag, dependency, plan, folder, page, comment or inbox item rules |
-| `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty, in a folder that opens a project, against the one-line OpenTUI app; with `docs-code` the project starts on the Docs page, whose first page holds a TypeScript block, and the time to that block is shown too; outside `bun run check` |
-| `bun scripts/bench-search.ts <dump> [runs]` | the median time and peak resident memory of fresh `hacopa search --json` processes for a rare word, a common word and two words, at 1x, 10x and 100x a project dumped with `dev-reload.ts dump`, beside a bare SQL and JavaScript scan of the same database; builds the copies in a temporary data folder and has no budget; outside `bun run check` |
-| `bun scripts/site-shots.tsx [shot...]` | retakes the screenshots of the site's Pages and blocks section into `assets/site/`, all or those named, from a sample project in a temporary data folder; needs macOS, Google Chrome and FiraCode Nerd Font Mono; outside `bun run check` |
-| `bun scripts/readme-shots.tsx` | retakes the README's and the site's screens of the app into `assets/readme/`, from a sample project in a temporary data folder; needs what `site-shots.tsx` needs and `jq`; outside `bun run check` |
+| `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates a project from a dump in `HACOPA_HOME` with the same ids, ranks, etags and times; registers no folder; refuses existing names/ids or invalid data |
+| `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty against a one-line OpenTUI app (`docs-code` opens Docs on a TypeScript code block and times it too); outside `bun run check` |
+| `bun scripts/bench-search.ts <dump> [runs]` | median time and peak RSS of fresh `hacopa search --json` runs at 1x, 10x and 100x a dumped project beside a bare SQL/JS scan; no budget; outside `bun run check` |
+| `bun scripts/site-shots.tsx [shot...]` | retakes the site's Pages and blocks screenshots into `assets/site/` from a sample project in a temp data folder; needs macOS, Google Chrome and FiraCode Nerd Font Mono; outside `bun run check` |
+| `bun scripts/readme-shots.tsx` | retakes the README and site app screenshots into `assets/readme/` from a sample project in a temp data folder; needs what `site-shots.tsx` needs plus `jq`; outside `bun run check` |
 | `bun scripts/screen-stack-demo.tsx` | the shell frame over demo screens, in a temporary data folder: `p` pushes a page, `o` an overlay, `escape` closes the top one, `q` quits |
 | `bun scripts/try-fields.tsx [mac\|pc]` | a screen for trying the editing keys and the clipboard by hand; uses the real system clipboard |
-| `bun scripts/widget-gallery.tsx [theme] [nerd-font\|unicode]` | the widget kit with sample data in a theme, for checking by hand: `tab` moves focus, a click focuses a widget, `p` shows the markdown reader's pages in turn and back, `q` or `ctrl+c` quits; inside the form and the dialog `tab` moves between their parts and `escape` leaves them; it reads and writes no file, and the form's text fields copy and paste through the system clipboard |
+| `bun scripts/widget-gallery.tsx [theme] [nerd-font\|unicode]` | interactive widget kit gallery in a theme (no disk writes; uses the system clipboard): `tab`/click focuses, `p` cycles reader pages, `q` or `ctrl+c` quits |
 
 While working, run only the affected test files (`bun test <files>`). Run `bun run check` once,
 before handing the work over.
@@ -113,9 +113,9 @@ before handing the work over.
   with its exit code, so a new command or code changes the skill, and that each file stays under
   30,000 characters, past which an agent's shell cuts the output.
 - `site/` is the docs site (Astro Starlight), with its own `package.json` and `bun.lock` and the
-  same pin rules; the root install does not include it. Its colours (`src/theme/`) and CLI reference
-  (`src/content/docs/cli/`) are generated at build time and gitignored. Lint and the type check
-  cover its scripts; the tests do not, and `bun run check` does not build it.
+  same pin rules; the root install does not include it. Its colours (`site/src/theme/`) and CLI
+  reference (`site/src/content/docs/cli/`) are generated at build time and gitignored. Lint and the
+  type check cover its scripts; the tests do not, and `bun run check` does not build it.
   `.github/workflows/site.yml` deploys it to GitHub Pages and is commented out.
 
 ## Data folder
@@ -156,7 +156,7 @@ before handing the work over.
   `web-tree-sitter`, never creates a `TreeSitterClient`, never calls `getTreeSitterClient()`,
   `addFiletypeParser()` or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a
   client it makes OpenTUI's default Tree-sitter client, which writes to `~/.local/share/opentui`.
-- After an OpenTUI bump, recheck the rows of `docs/opentui-notes.md`, as its top says.
+- After an OpenTUI bump, recheck the checklist in `docs/opentui.md`.
 
 ## Where to read more
 
@@ -164,11 +164,12 @@ Read the file before you change the area. Its sections refer to each other by na
 
 | Area | File |
 | --- | --- |
+| System architecture: layers, enforced boundaries, entrypoints, `ProjectHandle`/`Store` boundary, CLI & TUI lifecycles, pure-core pipelines, error/logging & security boundaries | `docs/architecture.md` |
 | CLI commands, flags, output, project lookup, the logger, the startup budget | `docs/cli.md` |
 | Database, schema version and migrations, ids, etags, rank, tags, dependencies, the data folder and the registry | `docs/storage.md` |
 | User and project settings, themes, icons | `docs/settings-and-themes.md` |
-| What OpenTUI 0.9.9 does and how hacopa runs it | `docs/opentui.md`, `docs/opentui-notes.md` |
-| TUI start-up and exit, commands and layers, widget kit rules, editing keys and clipboard, app state, the shell and screen stack, the Tickets page, the Docs page, the Inbox, the Milestones page, the Plans page, the plan view, the diagram view, the reader | `docs/tui.md` |
+| OpenTUI 0.9.9 configuration, runtime quirks, terminal workarounds, and upgrade checklist | `docs/opentui.md` |
+| TUI invariants: commands and layers, screen stack, widget kit contracts, editing and clipboard, per-screen caching traps, reader extension points | `docs/tui.md` |
 | Writing TUI tests: renderers, keys, the pty, the harnesses | `docs/tui-tests.md` |
 | The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | Mermaid diagrams: the fence index, problems and notes, the limits and why | `docs/diagrams.md` |

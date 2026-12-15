@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Code goes in a fence of three or more backticks or tildes, or is indented by four spaces or a tab. A fence names its language after the opening backticks, and the TUI colours the code of the languages it knows, with the language's name above the block.
+Write code inside a fence of three or more backticks or tildes, or indent it by four spaces or a tab. When you put a supported language name after the opening fence, the TUI labels the block with that language and highlights its syntax.
 
 ````hacopa
 ```ts
@@ -27,9 +27,9 @@ export async function runCheck(check: Check): Promise<Result> {
 
 ![A TypeScript block and a diff block in the reader](../../../../../../assets/site/code.png)
 
-## Languages
+## Supported languages
 
-The names a fence can give, in any case:
+Fence language names are matched ignoring case:
 
 | Language | Fence names |
 | --- | --- |
@@ -49,8 +49,8 @@ The names a fence can give, in any case:
 | Markdown | `md`, `markdown` |
 | Diff | `diff`, `patch` |
 
-A diff colours added and removed lines, hunk headers and file headers. A fence of any other language, a fence with no language, and indented code show plain, as does a block longer than 100,000 characters.
+Diff fences highlight added and removed lines, hunk headers, and file headers. Fences with an unknown or omitted language, indented code blocks, and any block longer than 100,000 characters display as plain unhighlighted code.
 
-Highlighting is built into hacopa: it needs no parser download, writes nothing to disk, and colours the page's first frame. The colours come from the theme; see [settings and themes](../../../getting-started/settings-and-themes/).
+Syntax highlighting is built directly into hacopa with zero external parser downloads or disk caches, so highlighted code renders on the page's very first frame. All syntax colours follow your active theme, configured in [settings and themes](../../../getting-started/settings-and-themes/).
 
-A `mermaid` fence is drawn as a diagram instead; see [diagrams](../diagrams/).
+Fences marked `mermaid` are rendered as box-drawing [diagrams](../diagrams/) rather than code blocks.

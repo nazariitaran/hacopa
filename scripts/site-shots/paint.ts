@@ -294,3 +294,50 @@ ${PAINTER}
     rmSync(folder, { recursive: true, force: true });
   }
 }
+
+export interface CollageLayer {
+  readonly path: string;
+  readonly style: string;
+}
+
+/** Composites PNG layers onto a transparent 2x canvas via headless Chrome. */
+export async function paintCollage(
+  layers: readonly CollageLayer[],
+  size: { readonly width: number; readonly height: number },
+  out: string,
+): Promise<void> {
+  const images = layers
+    .map((layer) => `<img src="file://${layer.path}" style="${layer.style}" alt="">`)
+    .join("");
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html, body { margin: 0; width: ${size.width}px; height: ${size.height}px; background: transparent; overflow: hidden; }
+.stage { position: relative; width: ${size.width}px; height: ${size.height}px; }
+.stage img { position: absolute; display: block; height: auto; }
+</style></head><body><div class="stage">${images}</div></body></html>`;
+  const folder = mkdtempSync(join(tmpdir(), "hacopa-collage-"));
+  const page = join(folder, "collage.html");
+  writeFileSync(page, html);
+  rmSync(out, { force: true });
+  const run = Bun.spawn(
+    [
+      CHROME,
+      "--headless",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--force-device-scale-factor=2",
+      "--default-background-color=00000000",
+      `--window-size=${size.width},${size.height}`,
+      "--virtual-time-budget=5000",
+      `--screenshot=${out}`,
+      `file://${page}`,
+    ],
+    { stdout: "ignore", stderr: "pipe", env: { ...process.env, HOME: realHome() } },
+  );
+  try {
+    if ((await run.exited) !== 0 || !existsSync(out)) {
+      throw new Error(`Chrome did not write ${out}: ${await new Response(run.stderr).text()}`);
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

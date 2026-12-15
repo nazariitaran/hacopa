@@ -34,8 +34,8 @@ function Body({ tab, seen }: { tab: string; seen: Seen }) {
     seen.mounts.push(tab);
   }, [tab, seen]);
   const colours = useColours();
-  // The same element, given its text as the content prop in one body and as children in the others:
-  // kept across a switch, it would change between the two (row R1).
+  // The same element uses the content prop in one body and children in the others; kept across a
+  // switch, OpenTUI crashes when a <text> switches from content to children (see docs/opentui.md).
   return tab === "project" ? (
     <text fg={colours.text} content={typed} />
   ) : (

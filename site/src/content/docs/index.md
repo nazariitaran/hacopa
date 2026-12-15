@@ -1,35 +1,34 @@
 ---
 title: hacopa
-description: "A terminal project tracker for one developer and the coding agents working next to them."
+description: "A terminal project tracker for one developer and the coding agents working alongside them."
 template: splash
 hero:
-  tagline: '<span class="hacopa-human">Human</span><span class="hacopa-bridge">&lt;&gt;</span><span class="hacopa-agent">Agent</span> Control Panel. A place for you and your agents to organise your work.'
-  image:
-    file: ../../../../assets/readme/hero.png
-    alt: "An agent works through the CLI in the bottom pane; the TUI above shows its changes"
+  tagline: '<span class="hacopa-human">Human</span><span class="hacopa-bridge">&lt;&gt;</span><span class="hacopa-agent">Agent</span> Control Panel — a terminal workspace for you and your coding agents.'
   actions:
     - text: Install
       link: getting-started/install/
       icon: right-arrow
-    - text: CLI reference
-      link: cli/
+    - text: Quickstart
+      link: getting-started/first-project/
       variant: minimal
 ---
 
-hacopa is a terminal app built for one developer and the coding agents working next to them. Agents drive it through a CLI; you read, plan and steer in a TUI.
+Stay organized with your work without leaving the terminal.
 
-Everything stays on your machine, in `~/.hacopa`. There is no account, no server and no network access, and nothing is written to your repository.
+Agents update tickets, docs, and plans through a structured CLI while you read, review, and steer in a keyboard-first TUI. Everything stays local: no account, no server, and nothing added to your repository.
 
 :::caution[Pre-release]
-hacopa is not released yet. Commands and screens may still change.
+hacopa is under active development; commands and screens may still change before 1.0.
 :::
 
-## Why
+## Why hacopa
 
-You plan your work by talking to an agent, and the agent writes the plan down, usually as markdown files spread across the repository that are hard to navigate and easy to lose. hacopa puts a familiar project tracker next to your agent instead: tickets, a wiki of pages, milestones, and plans drawn as dependency graphs. Agents write to it through the CLI. You get one place to see the whole scope of the project, what the agent is doing, what it plans next and what blocks it.
+Software engineering moved into the terminal with Claude Code, Codex, Cursor, GitHub Copilot, OpenCode, and others. Planning did not. Plans either end up as scattered markdown files checked into the repository or push you out to a heavy web tracker built for teams rather than solo work.
 
-- **One record for both.** Use hacopa by hand, or let your agents do the data entry while you review and steer. What an agent can do through the CLI, you can see and do in the TUI.
-- **Oversee the work, not the agents.** hacopa does not run or schedule agents; it keeps the tickets, pages and plans where you can judge them.
-- **Comment where it matters.** Start a thread on the exact sentence of a plan you disagree with. The agent reads the thread and replies through the CLI.
-- **The repository stays clean.** No tracker folder, no markdown files to commit, no merge conflicts in ticket files. A git worktree opens its main checkout's project, so agents in worktrees all land in one place.
-- **Private by default.** One SQLite database per project, on your disk. Backing up a project is copying its folder.
+hacopa puts a real project tracker right beside your agent: tickets, living docs, milestones, and dependency plans in one local workspace. Agents handle the structured updates while you keep a clear view of scope, progress, and every document your agent produces (if you want) without leaving the terminal.
+
+- **One shared record.** Work in the TUI by hand or let agents handle the bookkeeping through the CLI. Both read and write the same project state.
+- **Oversee the work, not the agents.** hacopa is not an agent orchestrator. It does not spawn or schedule runtimes. It gives you one place to inspect and steer what they are building.
+- **Review inline on the exact sentence.** Disagree with part of an agent's spec? Anchor a comment thread directly to that quote. The agent reads the thread and replies in place.
+- **Clean repositories and git worktrees.** No `.tracker/` folder to commit and no merge conflicts in ticket files. Git worktrees resolve to the main checkout's project automatically, so parallel agents work in the same hacopa project.
+- **Local and private by default.** One SQLite database per project on your disk, no account or server, and backups are just copying a folder.

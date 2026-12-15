@@ -200,8 +200,16 @@ const TICKET_COMMENTS: readonly (readonly [author: string, body: string])[] = [
   ],
 ];
 
+export interface SampleProjectOptions {
+  readonly skipThread1Reply?: boolean;
+}
+
 /** Creates the project `beacon` in the folder: statuses, milestones, tickets, a plan and the pages. */
-export function makeSampleProject(cwd: string, home: string): void {
+export function makeSampleProject(
+  cwd: string,
+  home: string,
+  options: SampleProjectOptions = {},
+): void {
   const run = (args: readonly string[], stdin?: string) => hacopa(cwd, home, args, stdin);
   run(["init", "--name", "beacon"]);
   run(["status", "add", "In review", "--category", "started"]);
@@ -231,7 +239,7 @@ export function makeSampleProject(cwd: string, home: string): void {
     if (folder !== "") args.push("--folder", folder);
     run(args, body);
   }
-  for (const thread of THREADS) {
+  for (const [threadIndex, thread] of THREADS.entries()) {
     const [first, ...replies] = thread.comments;
     if (first === undefined) continue;
     const created = run(
@@ -249,6 +257,7 @@ export function makeSampleProject(cwd: string, home: string): void {
       first[1],
     );
     const { id } = JSON.parse(created) as { id: number };
+    if (threadIndex === 0 && options.skipThread1Reply) continue;
     for (const [author, body] of replies) {
       run(["page-comment", "reply", String(id), "--author", author, "--body", "-"], body);
     }

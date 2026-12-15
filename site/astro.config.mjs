@@ -106,14 +106,14 @@ export default defineConfig({
           items: [
             "concepts/projects",
             "concepts/tickets",
+            "concepts/milestones",
+            "concepts/plans",
             {
               label: "Pages and blocks",
               collapsed: true,
               items: [{ autogenerate: { directory: "concepts/pages" } }],
             },
             "concepts/comments",
-            "concepts/milestones",
-            "concepts/plans",
           ],
         },
         {

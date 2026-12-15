@@ -48,15 +48,21 @@ dependency plans sit in one tool and link to each other.
   dependencies, rank. Views: board, table, backlog, detail, form.
 - Docs: a folder tree of markdown pages (CommonMark 0.31.2 plus GFM parts), `:::` blocks (tabs,
   expanders, callouts, columns, checkboxes, ticket lists and tables, progress, plans), wiki links,
-  code highlighting.
-- Comments: threads anchored by quote on page text, and an inbox of open threads.
+  code highlighting, Mermaid diagrams drawn in cells with a full-screen diagram view, archiving for
+  pages and folders, and portable GFM markdown export.
+- Comments: plain comments on tickets, resolvable threads anchored by quote on page text, and an
+  inbox of open items.
+- Search: full-text search across tickets, pages and comments (`hacopa search`), with scoping by
+  kind, status or folder.
 - Milestones with progress; plans drawn as a dependency graph in cells, with lanes and tracing.
 - Every action is a named command: help, footer hints, the palette and rebinding come from one
   registry. Keyboard and mouse both work.
 - Themes are data over semantic colour tokens; the TUI draws no colour that is not a theme token.
-  Icons come in a `unicode` set (default) and a `nerd-font` set chosen by the user.
+  Icons come in a `nerd-font` set (default) and a plain `unicode` fallback that needs no special
+  font.
 - Screens are checked by hand at 80x24.
-- Nothing about the interface is stored between runs; the TUI opens on the project's startup page.
+- The sole persisted UI state is closed folders in the Docs tree (`folder.collapsed`); nothing else
+  about interface state is stored between runs, and the TUI opens on the project's startup page.
 - Security: escape sequences are stripped from stored content before drawing; no code runs from
   pages; dependencies are pinned exactly.
 - Undecided: access for sandboxed agents, distribution channels, real-time updates.
@@ -68,10 +74,10 @@ dependency plans sit in one tool and link to each other.
 
 ## Evidence on Hand
 
-- Twenty-one bundled themes in `src/core/themes/` (dark, light, catppuccin frappé, latte, macchiato
-  and mocha, dracula, github dark and light, gruvbox dark and light, high-contrast dark and light,
-  monokai, nord, rosé pine and rosé pine dawn, solarized dark and light, tokyo night and tokyo night
-  day).
+- Twenty-two bundled themes in `src/core/themes/` (`hacopa` as default, plus dark, light,
+  catppuccin frappé, latte, macchiato and mocha, dracula, github dark and light, gruvbox dark and
+  light, high-contrast dark and light, monokai, nord, rosé pine and rosé pine dawn, solarized dark
+  and light, tokyo night and tokyo night day).
 - `scripts/widget-gallery.tsx` shows the widget kit in any theme; gallery snapshots per theme live in
   the tests.
 - Licence: MIT (`LICENSE`).
@@ -93,4 +99,5 @@ dependency plans sit in one tool and link to each other.
 - Every theme passes WCAG 2 contrast checks (4.5:1 for text) on its background, surface, selection
   and comment backgrounds; `src/core/themes/contrast.ts` enforces it in the tests.
 - High-contrast dark and light themes ship.
-- Icons default to plain Unicode, so no special font is required.
+- Icons default to `nerd-font`, with a plain `unicode` fallback (`icons: "unicode"`) that needs no
+  special font.
