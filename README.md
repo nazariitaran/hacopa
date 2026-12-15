@@ -21,8 +21,6 @@ On macOS and Linux, arm64 and x64; see [Install & quick start](#install--quick-s
 
 <sub>Ticket board, docs with inline review comments, and a dependency plan — each showing the TUI refreshed above a real coding agent CLI session.</sub>
 
-> **Pre-release:** hacopa is under active development; commands and screens may still change before 1.0.
-
 ## Why hacopa
 
 Software engineering moved into the terminal with Claude Code, Codex, Cursor, GitHub Copilot, OpenCode, and others. Planning did not. Plans either end up as scattered markdown files checked into the repository or push you out to a heavy web tracker built for teams rather than solo work.
