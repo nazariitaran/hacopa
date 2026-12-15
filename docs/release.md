@@ -23,7 +23,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`. 
 
 | Job | Runs on | Does |
 | --- | --- | --- |
-| `build` | `macos-15` | checks the version and the tag; check-pins, lint, type check, tests (the speed budgets stay local); `scripts/build-release.ts`; smoke-tests the darwin-arm64 archive; uploads the files as the `release` artifact |
+| `build` | `macos-15` | checks the version and the tag; check-pins, lint, type check, tests (3 workers and a 30 s per-test limit; the speed budgets stay local); `scripts/build-release.ts`; smoke-tests the darwin-arm64 archive; uploads the files as the `release` artifact |
 | `smoke` | `macos-15-intel`, `ubuntu-24.04`, `ubuntu-24.04-arm` | checks `SHA256SUMS` and smoke-tests the other three archives |
 | `release` | `ubuntu-24.04` | attests the four archives and the four bare binaries, then publishes the release with the archives, `SHA256SUMS` and generated notes |
 | `tap` | `ubuntu-24.04`, environment `release` | renders `Formula/hacopa.rb` and pushes it to the tap with `TAP_DEPLOY_KEY`; a re-run with nothing to change pushes nothing |

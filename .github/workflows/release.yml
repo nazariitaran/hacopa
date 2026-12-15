@@ -44,8 +44,10 @@ jobs:
       - run: bun run check-pins
       - run: bun run lint
       - run: bun run typecheck
-      # The speed budgets stay local: shared runners are too noisy for them.
-      - run: bun run test
+      # The speed budgets stay local: shared runners are too noisy for them. The runner has 3 cores,
+      # and a busy one runs the heavy tests at half speed, so the per-test limit is raised here; the
+      # local check keeps bun's 5 s limit, which the tests that guard against quadratic work rely on.
+      - run: bun test --parallel=3 --timeout 30000
       - run: bun scripts/build-release.ts "$RUNNER_TEMP/release"
       - name: Smoke-test the darwin-arm64 archive
         run: |
