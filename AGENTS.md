@@ -117,7 +117,7 @@ before handing the work over.
   same pin rules; the root install does not include it. Its colours (`site/src/theme/`) and CLI
   reference (`site/src/content/docs/cli/`) are generated at build time and gitignored. Lint and the
   type check cover its scripts; the tests do not, and `bun run check` does not build it.
-  `.github/workflows/site.yml` deploys it to GitHub Pages and is commented out.
+  `.github/workflows/site.yml` deploys it to GitHub Pages, by hand or as the last job of a release.
 
 ## Data folder
 
@@ -175,3 +175,4 @@ Read the file before you change the area. Its sections refer to each other by na
 | The markdown the parser reads, its output, problems and deviations from the specs | `docs/markdown-subset.md` |
 | Mermaid diagrams: the fence index, problems and notes, the limits and why | `docs/diagrams.md` |
 | The docs site: running it, what the build generates, writing pages, deploying | `docs/site.md` |
+| Cutting a release: the rules, the release workflow and its dry run, the tap's deploy key, the repository settings | `docs/release.md` |

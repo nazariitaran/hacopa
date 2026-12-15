@@ -71,18 +71,15 @@ Agents drive hacopa through a predictable CLI, with no MCP server required. Ever
 
 hacopa ships a built-in skill that teaches agents how to use it. On first launch, the TUI detects installed coding agents (Claude Code, Codex, Cursor, Gemini, GitHub Copilot, OpenCode, Pi, Devin, and Kiro) and offers to install the skill for them, or you can run `hacopa skill install` anytime. Because the installed stub reads its instructions straight from the hacopa binary, it never goes stale across upgrades.
 
-## Local setup & quick start
+## Install & quick start
 
-Requires [Bun](https://bun.sh) 1.4.4 and `git`.
+On macOS 13 or later, or Linux with glibc 2.39 or later (arm64 or x64), install with [Homebrew](https://brew.sh):
 
 ```sh
-git clone https://github.com/nazariitaran/hacopa.git
-cd hacopa
-bun install --frozen-lockfile
-bun link
+brew install nazariitaran/tap/hacopa
 ```
 
-`bun link` installs `hacopa` into `~/.bun/bin` running directly from your checkout (make sure `~/.bun/bin` is on your `PATH`).
+Upgrade with `brew upgrade hacopa`; `brew uninstall hacopa` removes it and leaves your data. Every release archive and binary carries a GitHub build attestation; the [install guide](https://nazariitaran.github.io/hacopa/getting-started/install/) shows how to verify one.
 
 Run `hacopa` inside any repository to create a project for that folder and open the TUI (or run `hacopa init --name my-app` first to choose a custom name). Run `hacopa help` for the full CLI surface.
 
@@ -104,9 +101,14 @@ A few keys to orient yourself in the TUI:
 
 ### Development
 
+Requires [Bun](https://bun.sh) 1.4.4 and `git`.
+
 ```sh
+git clone https://github.com/nazariitaran/hacopa.git
+cd hacopa
 bun install --frozen-lockfile
 bun src/main.ts          # run from source
+bun link                 # put `hacopa` in ~/.bun/bin, running from this checkout
 bun run check            # pins, lint, typecheck, tests, speed budgets
 ```
 

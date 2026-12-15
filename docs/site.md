@@ -55,7 +55,7 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 
 ## Deploying
 
-- `.github/workflows/site.yml` builds the site and deploys it to GitHub Pages at `https://nazariitaran.github.io/hacopa/`. It is commented out.
-- To turn it on: set the repository's Pages source to GitHub Actions, uncomment the file, and run it from the Actions tab; it has no push trigger. Its actions are pinned to commit SHAs, and only the deploy job gets `pages: write` and `id-token: write`.
+- `.github/workflows/site.yml` builds the site and deploys it to GitHub Pages at `https://nazariitaran.github.io/hacopa/`. It needs the repository's Pages source set to GitHub Actions, which needs the repository public.
+- It runs as the `site` job at the end of a release, after `brew-check`, on the release tag (see "The workflow" in `docs/release.md`), and by hand from the Actions tab on the ref chosen there, which should be the newest release tag. The `github-pages` environment must allow `v*` tags as well as `main`. It has no push trigger of its own: a deploy straight from a tag would let `latest.json` name a version whose release failed. Its actions are pinned to commit SHAs, and only the deploy job gets `pages: write` and `id-token: write`.
 - A custom domain needs `site` and `base` changed in `astro.config.mjs`, the same base in the `build` script's `check-links.ts` argument in `site/package.json` and in the link of `src/content/docs/404.md`, and a `CNAME` file in `site/public/`.
-- There is one site, built from main, with no versions.
+- There is one site, with no versions: the docs of the newest release, built from its tag.
