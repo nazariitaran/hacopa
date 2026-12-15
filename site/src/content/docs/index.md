@@ -17,6 +17,12 @@ Stay organized with your work without leaving the terminal.
 
 Agents update tickets, docs, and plans through a structured CLI while you read, review, and steer in a keyboard-first TUI. Everything stays local: no account, no server, and nothing added to your repository.
 
+```sh
+brew install nazariitaran/tap/hacopa
+```
+
+On macOS and Linux, arm64 and x64; the [install guide](getting-started/install/) has the requirements, how to verify a download, and other ways to install.
+
 :::caution[Pre-release]
 hacopa is under active development; commands and screens may still change before 1.0.
 :::

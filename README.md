@@ -11,6 +11,12 @@ Stay organized with your work without leaving the terminal.
 
 Agents update tickets, docs, and plans through a structured CLI while you read, review, and steer in a keyboard-first TUI. Everything stays local: no account, no server, and nothing added to your repository.
 
+```sh
+brew install nazariitaran/tap/hacopa
+```
+
+On macOS and Linux, arm64 and x64; see [Install & quick start](#install--quick-start) for the details.
+
 ![Layered hacopa TUI windows (ticket board, docs with anchored comments, and a dependency plan) each paired with an agent CLI session below](assets/readme/hero.png)
 
 <sub>Ticket board, docs with inline review comments, and a dependency plan — each showing the TUI refreshed above a real coding agent CLI session.</sub>
