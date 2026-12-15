@@ -1,6 +1,7 @@
-# Builds, smoke-tests and publishes a release from a pushed `v*` tag, then updates the Homebrew tap
-# and installs from it as a user would. Run by hand, it is a dry run: it stops after the smoke
-# tests and keeps the files as a workflow artifact. docs/release.md is the runbook.
+# Builds, smoke-tests and publishes a release from a pushed `v*` tag, updates the Homebrew tap,
+# installs from it as a user would, then deploys the docs site. Run by hand, it is a dry run: it
+# stops after the smoke tests and keeps the files as a workflow artifact. docs/release.md is the
+# runbook.
 name: Release
 
 on:
@@ -111,12 +112,8 @@ jobs:
         run: shasum -a 256 -c SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: |
-            ${{ runner.temp }}/release/hacopa-*.tar.gz
-            ${{ runner.temp }}/release/hacopa-darwin-arm64
-            ${{ runner.temp }}/release/hacopa-darwin-x64
-            ${{ runner.temp }}/release/hacopa-linux-arm64
-            ${{ runner.temp }}/release/hacopa-linux-x64
+          # The archives and the bare binaries; SHA256SUMS is not attested.
+          subject-path: ${{ runner.temp }}/release/hacopa-*
           # Storage records exist only for repositories owned by an organization.
           create-storage-record: false
       # Given files, gh uploads them to a draft and publishes it after: with immutable releases on,
@@ -149,13 +146,14 @@ jobs:
         with:
           name: release
           path: ${{ runner.temp }}/release
-      # Rendered before the tap's checkout, so no code runs while the token is on disk.
+      # Rendered before the tap's checkout, so no code runs while the key is on disk.
       - name: Render the formula
         run: bun scripts/render-formula.ts "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/release/SHA256SUMS" > "$RUNNER_TEMP/hacopa.rb"
+      # TAP_DEPLOY_KEY is the private half of the tap's write deploy key.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nazariitaran/homebrew-tap
-          token: ${{ secrets.TAP_TOKEN }}
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
           path: tap
       - name: Push the formula
         working-directory: tap
@@ -221,3 +219,11 @@ jobs:
           for file in "$RUNNER_TEMP/dl/hacopa-${{ matrix.target }}.tar.gz" "$(brew --cache hacopa)" "$(brew --prefix)/bin/hacopa"; do
             gh attestation verify "$file" --repo "$GH_REPO" --signer-workflow "$SIGNER"
           done
+
+  site:
+    needs: brew-check
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
