@@ -3,7 +3,7 @@ title: Data and privacy
 description: "Where hacopa stores your data, how upgrades and backups work, and what gets written to disk."
 ---
 
-hacopa keeps everything local on your machine. It has no user accounts, no cloud backend, and makes no network requests. Nothing is ever written into your repository.
+hacopa keeps everything local on your machine. It has no user accounts and no cloud backend, and nothing is ever written into your repository. Its only network request is the update check.
 
 ## The data folder
 
@@ -14,6 +14,7 @@ By default, all data lives in `~/.hacopa`:
 | `projects/<id>/project.db` | One SQLite database per project |
 | `registry.json` | Maps registered repository folders to their project |
 | `settings.json` | Your global user settings |
+| `update-check.json` | When the update check last ran and the latest version it found |
 | `logs/` | Daily diagnostic logs (kept for 14 days, capped at 50 MiB) |
 
 Set the `HACOPA_HOME` environment variable to store everything in a different directory. Backing up a project is as simple as copying its folder under `projects/`.
@@ -32,7 +33,13 @@ Never skip step 2: if a stale `project.db-wal` file remains next to `project.db`
 
 ## What the TUI writes to disk
 
-Browsing in the TUI stays almost entirely read-only. The only interface state hacopa saves to disk is which Docs folders you have collapsed (stored in the project database), and the only implicit write while viewing is marking an Inbox item as read once you open its comment. There is no view cache, no background polling, no timers, and no file watchers—external changes appear only when you press refresh.
+Browsing in the TUI stays almost entirely read-only. The only interface state hacopa saves to disk is which Docs folders you have collapsed (stored in the project database), and the only implicit write while viewing is marking an Inbox item as read once you open its comment. Starting the TUI also writes `update-check.json`, at most once a day. There is no view cache, no background polling, no timers, and no file watchers—external changes appear only when you press refresh.
+
+## The update check
+
+When you start the TUI, hacopa asks for the latest release version at most once a day: first `https://nazariitaran.github.io/hacopa/latest.json`, then GitHub's latest-release page. The request carries no data about you or your projects. If a newer version exists, the notice line says so, with `brew upgrade hacopa` for a Homebrew install, and Settings → **Updates** shows it too. If the network is down, nothing is shown and the TUI works as usual. The CLI never checks.
+
+Turn it off in Settings → **Updates**, with `hacopa settings set updateCheck false`, or by setting `HACOPA_NO_UPDATE_CHECK=1` in your environment.
 
 ## Troubleshooting and logs
 

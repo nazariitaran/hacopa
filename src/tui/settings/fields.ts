@@ -1,3 +1,4 @@
+import pkg from "../../../package.json" with { type: "json" };
 import { HacopaError } from "../../core/errors.ts";
 import type { IconSet } from "../../core/icons.ts";
 import { DEFAULT_STARTUP_PAGE, isStartupPage, type StartupPage } from "../../core/project.ts";
@@ -8,7 +9,9 @@ import {
   type UserSettings,
 } from "../../core/settings.ts";
 import { THEME_NAMES } from "../../core/themes/registry.ts";
+import { RELEASES_URL } from "../../core/update-check.ts";
 import type { AgentSkillTarget } from "../../service/agent-skills.ts";
+import type { UpdateNews } from "../../service/update-check.ts";
 import type { CommandRegistry } from "../commands/registry.ts";
 import type { AppActions, ProjectState } from "../state/app-state.ts";
 import type { FormField } from "../widgets/form.tsx";
@@ -26,7 +29,14 @@ export interface SettingField {
 }
 
 /** A part of the settings, one entry of the sidebar. */
-export type SectionKey = "general" | "statuses" | "appearance" | "profile" | "keys" | "agents";
+export type SectionKey =
+  | "general"
+  | "statuses"
+  | "appearance"
+  | "profile"
+  | "keys"
+  | "agents"
+  | "updates";
 
 export interface Section {
   readonly key: SectionKey;
@@ -55,6 +65,7 @@ export const GLOBAL_SECTIONS: readonly Section[] = [
   { key: "profile", label: "Profile", fields: ["user.name"] },
   { key: "keys", label: "Keys", fields: ["user.editingKeys"] },
   { key: "agents", label: "Coding agents" },
+  { key: "updates", label: "Updates", fields: ["user.updateCheck"] },
 ];
 
 /**
@@ -124,6 +135,13 @@ function settingOf(project: ProjectState, key: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** This version, and the newer one the check at start found, with how to get it. */
+function updateHint(update: UpdateNews | null): string {
+  const running = `This is hacopa ${pkg.version}.`;
+  if (update === null) return `${running} The check asks GitHub for the latest release.`;
+  return `${running} ${update.latest} is available: ${update.command ?? RELEASES_URL}`;
+}
+
 /**
  * The global settings the screen offers. `agentSkills` is the Coding agents section, and the key bindings are
  * listed apart. The editing keys are read once at start.
@@ -132,6 +150,7 @@ export function userFields(
   user: UserSettings,
   project: ProjectState | null,
   actions: AppActions,
+  update: UpdateNews | null,
 ): SettingField[] {
   const select = (
     key: keyof UserSettings,
@@ -167,6 +186,17 @@ export function userFields(
       EDITING_KEY_OPTIONS,
       "Copy, paste and word keys. Applies at the next start.",
     ),
+    {
+      field: {
+        kind: "checkbox",
+        key: "user.updateCheck",
+        label: "Updates",
+        text: "Check at start, once a day",
+      },
+      value: String(user.updateCheck),
+      hint: updateHint(update),
+      save: (value) => actions.setUserSetting("updateCheck", value === "true"),
+    },
   ];
 }
 

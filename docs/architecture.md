@@ -12,7 +12,8 @@ hacopa is a local-first, single-user terminal project tracker written in TypeScr
 - **Two equal front ends, one stack**: the CLI (for coding agents and scripts: `--json`, stdin bodies,
   stable error codes, no MCP server) and the TUI (for humans, built on React + OpenTUI) both call
   `src/service/` over `src/store/` and `src/core/`.
-- **Zero network**: no HTTP, WebSocket, or raw socket APIs exist in `src/`.
+- **One network request**: the TUI's update check (`src/service/update-check.ts`), at most once a
+  day; no other file in `src/` uses `fetch`, and no WebSocket or raw socket API exists there.
 - **Zero background I/O**: no polling, timers, or file watchers; the TUI refreshes only on explicit
   user action (`mod+r`) or its own writes.
 - **Zero repository pollution**: all state lives under `~/.hacopa` (or `HACOPA_HOME`), never inside
@@ -63,6 +64,8 @@ Thirteen mechanical rules in `tests/architecture.test.ts` (backed by failing fix
 2. **CLI loads no TUI**: nothing reachable statically from `src/main.ts` or `src/cli/` imports
    `src/tui/`, `@opentui/*`, or `react`.
 3. **No network modules**: `node:net`, `node:http`, `node:https`, `node:http2`, `node:tls`, `node:dgram`.
+   **Fetch only in the update check**: `fetch` appears only in `src/service/update-check.ts`, which
+   nothing on the CLI path loads.
 4. **Test flags in TUI only**: `HACOPA_TEST_` env vars appear only in `src/tui/`.
 5. **Store stays in service**: `src/service/handle.ts` is imported only inside `src/service/`, and no
    service file re-exports `src/store/store.ts` or `src/store/sqlite/*`.
@@ -107,7 +110,7 @@ synchronously before loading any UI code:
   `handleFor()` in `src/service/handle.ts`. Its `Store` is stored in a module-private `WeakMap` and
   retrieved only inside `src/service/` via `storeOf(handle)`.
 - Data folder layout (`~/.hacopa` or `HACOPA_HOME`): `registry.json`, `registry.lock`, `settings.json`,
-  `logs/YYYY-MM-DD.jsonl`, and `projects/<id>/project.db`.
+  `update-check.json`, `logs/YYYY-MM-DD.jsonl`, and `projects/<id>/project.db`.
 - Directory lookup (`resolveProject` in `src/service/projects.ts`) resolves symlinks and checks exact
   registered roots, then falls back to the main checkout for linked git worktrees via
   `src/store/worktree.ts`, which parses `.git` and `commondir` directly without spawning `git`.
@@ -141,7 +144,8 @@ Details on addressing, budgets, and dynamic-import closures live in [`cli.md`](.
   `SIGHUP`, `uncaughtException`, and `unhandledRejection` traps → writes save-title, alternate-screen, and
   OSC 11 background sequences → `createCliRenderer()` → renders the initial frame → on `once("frame")`,
   prunes logs, lazily imports `src/tui/state/app-state.ts` (`openAppState`), attaches via
-  `wiring.attach(opened)`, and lazily offers agent skill installation (`offerAgentSkill`).
+  `wiring.attach(opened)`, starts the update check without waiting for it (`checkForUpdateAtStart`),
+  and lazily offers agent skill installation (`offerAgentSkill`).
 - **Unified exit**: quitting, signals, or crashes call `renderer.destroy()`; `renderer.closed` drains
   queued writes (`app.actions.settled()`), closes the `ProjectHandle` and system clipboard, resets OSC 11
   background and restores the terminal title, logs `tui.exit`, and exits (`0` quit, `1` crash/failure,

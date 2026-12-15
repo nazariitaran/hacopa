@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
-    "generate": "bun scripts/gen-theme.ts .. . && bun scripts/gen-cli-ref.ts .. src/content/docs/cli",
+    "generate": "bun scripts/gen-theme.ts .. . && bun scripts/gen-cli-ref.ts .. src/content/docs/cli && bun scripts/gen-latest.ts .. public",
     "dev": "bun run generate && astro dev",
     "build": "bun run generate && astro build && bun scripts/check-links.ts dist /hacopa/",
     "preview": "astro preview"

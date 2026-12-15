@@ -84,8 +84,9 @@ before handing the work over.
   `close()`) and pass it to service functions, which get the store with `storeOf()` from
   `src/service/handle.ts`. No file outside `src/service/` imports that module, and no service file
   re-exports `src/store/store.ts` or the SQLite provider.
-- No code in `src/` uses `eval`, `new Function`, `fetch`, `WebSocket`, `Bun.serve` or `Bun.connect`.
-  Biome enforces it.
+- No code in `src/` uses `eval`, `new Function`, `WebSocket`, `Bun.serve` or `Bun.connect`, and only
+  `src/service/update-check.ts` uses `fetch`: the TUI's update check, which nothing on the CLI path
+  loads. Biome and the architecture test enforce it.
 - `src/tui/state/` imports no `@opentui/*`, no `react` and no other `src/tui` file, and starts no
   timer or file watcher; it reaches files only through service. The architecture test checks it.
 - No colour literal in `src/` outside `src/core/themes/` (no `#rrggbb` string, `rgb(`/`hsl(`, colour
@@ -150,7 +151,7 @@ before handing the work over.
   read the app state when they run, never from a React closure. Stored content reaches the screen
   only through the widget kit. Nothing about the interface is written to disk but the Docs tree's
   closed folders, a column of each folder's row. Viewing writes nothing but an inbox item's read
-  time, when its comment is shown. Nothing refreshes on its own: no polling, timer or file watcher.
+  time, when its comment is shown; starting writes `update-check.json` at most once a day. Nothing refreshes on its own: no polling, timer or file watcher.
 - Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
   `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
   `web-tree-sitter`, never creates a `TreeSitterClient`, never calls `getTreeSitterClient()`,

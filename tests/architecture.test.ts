@@ -262,6 +262,66 @@ const noNetworkModule: Rule = {
   },
 };
 
+const UPDATE_CHECK = "src/service/update-check.ts";
+const FETCH = /\bfetch\b/;
+/** String literals, so a word in one, such as SQL's `fetch`, is not taken for code. */
+const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
+
+/**
+ * Each file the CLI can load, with the chain of imports that reaches it: dynamic imports count, as
+ * the commands load their handlers that way, all but those into the TUI, which only `main` makes.
+ */
+function cliPath(files: FileMap): Map<string, string[]> {
+  const chains = new Map<string, string[]>();
+  const queue: string[] = [];
+  for (const path of files.keys()) {
+    if (path === "src/main.ts" || path.startsWith("src/cli/")) {
+      chains.set(path, [path]);
+      queue.push(path);
+    }
+  }
+  for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+    const chain = chains.get(path) ?? [path];
+    for (const { kind, specifier } of files.get(path)?.imports ?? []) {
+      const target = resolve(files, path, specifier);
+      if (target.kind !== "file" || chains.has(target.path)) continue;
+      if (!isStatic(kind) && target.layer === "tui") continue;
+      chains.set(target.path, [...chain, target.path]);
+      queue.push(target.path);
+    }
+  }
+  return chains;
+}
+
+const fetchOnlyInUpdateCheck: Rule = {
+  name: "fetch only in the update check",
+  check(files) {
+    const violations: Violation[] = [];
+    for (const file of files.values()) {
+      if (file.path === UPDATE_CHECK || !/\.[jt]sx?$/.test(file.path)) continue;
+      const loader = /\.[jt]sx$/.test(file.path) ? "tsx" : "ts";
+      // Transpiling drops comments, so a comment that names fetch passes.
+      const code = new Bun.Transpiler({ loader }).transformSync(file.source);
+      if (FETCH.test(code.replace(STRING_LITERAL, '""'))) {
+        violations.push({
+          rule: this.name,
+          file: file.path,
+          message: `uses fetch; only ${UPDATE_CHECK} makes a network request`,
+        });
+      }
+    }
+    const chain = cliPath(files).get(UPDATE_CHECK);
+    if (chain !== undefined) {
+      violations.push({
+        rule: this.name,
+        file: chain.at(-2) ?? UPDATE_CHECK,
+        message: `loads ${UPDATE_CHECK} on the CLI path ${chain.join(" -> ")}; only the TUI checks for updates`,
+      });
+    }
+    return violations;
+  },
+};
+
 const testFlagsInTui: Rule = {
   name: "test flags in tui",
   check(files) {
@@ -640,6 +700,7 @@ const RULES: Rule[] = [
   layerTable,
   cliLoadsNoTui,
   noNetworkModule,
+  fetchOnlyInUpdateCheck,
   testFlagsInTui,
   storeStaysInService,
   appStateHasNoUi,
@@ -827,6 +888,13 @@ describe("fixtures", () => {
   test("a node:http import", () => {
     expect(checkAll(scanTree(join(FIXTURES, "network-import")))).toEqual([
       'src/store/sync.ts imports "node:http"; hacopa opens no network connection [no network module]',
+    ]);
+  });
+
+  test("fetch outside the update check, and the update check loaded by the CLI through import()", () => {
+    expect(checkAll(scanTree(join(FIXTURES, "fetch-outside-update-check"))).sort()).toEqual([
+      "src/cli/run.ts loads src/service/update-check.ts on the CLI path src/cli/run.ts -> src/service/update-check.ts; only the TUI checks for updates [fetch only in the update check]",
+      "src/store/sync.ts uses fetch; only src/service/update-check.ts makes a network request [fetch only in the update check]",
     ]);
   });
 

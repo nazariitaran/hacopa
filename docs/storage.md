@@ -6,7 +6,8 @@ for the `ProjectHandle` / `Store` boundary.
 ## Database and data folder
 
 - Each project lives in `projects/<id>/project.db` inside the data folder (`~/.hacopa` or
-  `HACOPA_HOME`), alongside `registry.json`, `registry.lock`, `settings.json`, and `logs/`.
+  `HACOPA_HOME`), alongside `registry.json`, `registry.lock`, `settings.json`, `update-check.json`,
+  and `logs/`.
   `project.db` holds no paths or machine-specific state; project metadata and settings live in the
   `setting` table (`SETTING` in `src/store/sqlite/database.ts`).
 - `src/store/sqlite/schema.sql` keeps structure only (types, `NOT NULL`, keys, foreign keys, unique
@@ -15,7 +16,7 @@ for the `ProjectHandle` / `Store` boundary.
   `tests/store/store-types.ts`). New methods go on `Store`, in `SqliteStore`, and in the shared
   contract suite `tests/store/contract/` (`runStoreContract`); SQLite-specific tests live in
   `tests/store/sqlite/`.
-- `registry.json`, `settings.json`, and pre-migration database backups are written via
+- `registry.json`, `settings.json`, `update-check.json`, and pre-migration database backups are written via
   `writeFileAtomically` (`src/store/atomic-file.ts`: temp file in same directory, then rename).
 - Every path inside the data folder is built through `src/store/paths.ts`, which rejects traversal
   outside it. Registry mutations hold a POSIX lock on `registry.lock` (`lockRegistry()` in

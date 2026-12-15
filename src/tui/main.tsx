@@ -300,6 +300,10 @@ export async function runTui(
         const failure = startFailure(opened, project);
         if (failure !== null) return end({ kind: "failed", message: failure });
         wiring.attach(opened);
+        // Not awaited: the agent question below must not wait on the network.
+        void import("./update-check.ts")
+          .then(({ checkForUpdateAtStart }) => checkForUpdateAtStart(opened, env, log))
+          .catch((error: unknown) => log.logError("update.check", error));
         const { offerAgentSkill } = await import("./settings/agent-offer.ts");
         await offerAgentSkill(opened);
       }, crash);

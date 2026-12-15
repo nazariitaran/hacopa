@@ -162,7 +162,7 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
   useUnsavedWork(() => Object.keys(draftsNow.current).length > 0);
 
   const specs: readonly SettingField[] = [
-    ...userFields(user, project, app.actions),
+    ...userFields(user, project, app.actions, state.update),
     ...(project === null ? [] : projectFields(project, user, app.actions)),
     ...agentSpecs,
   ];

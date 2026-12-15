@@ -27,7 +27,7 @@ hacopa puts a real project tracker right beside your agent: tickets, living docs
 - **Oversee the work, not the agents.** hacopa is not an agent orchestrator. It does not spawn or schedule runtimes. It gives you one place to inspect and steer what they are building.
 - **Review inline on the exact sentence.** Disagree with part of an agent's spec? Anchor a comment thread directly to that quote. The agent reads the thread and replies in place.
 - **Clean repositories and git worktrees.** No `.tracker/` folder to commit and no merge conflicts in ticket files. Git worktrees resolve to the main checkout's project automatically, so parallel agents work in the same hacopa project.
-- **Local and private by default.** One SQLite database per project on your disk, zero network calls, and backups are just copying a folder.
+- **Local and private by default.** One SQLite database per project on your disk, no network calls but a daily update check you can turn off, and backups are just copying a folder.
 
 ## What's inside
 
@@ -98,7 +98,7 @@ A few keys to orient yourself in the TUI:
 ### Local data & security
 
 - **Per-project SQLite:** stored under `~/.hacopa` (override with `HACOPA_HOME`), alongside user settings, the project registry, and 14-day diagnostic logs.
-- **Offline by design:** hacopa makes no network connections (except a version check) and runs no background daemon.
+- **Offline by design:** the only network request is the TUI's update check, at most once a day, which asks GitHub for the latest release version and sends nothing about you or your projects. Turn it off with `hacopa settings set updateCheck false` or `HACOPA_NO_UPDATE_CHECK=1`. hacopa runs no background daemon.
 - **Safe rendering:** terminal escape sequences are stripped from stored content before rendering, and pages never execute code.
 - **Locked supply chain:** every dependency is pinned to an exact version with no install scripts.
 

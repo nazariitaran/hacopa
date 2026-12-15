@@ -18,9 +18,10 @@ Every URL is under the base path (`/hacopa/`). In `dev`, `/` and non-trailing-sl
 
 ## What the build generates
 
-- `bun run generate` writes two things from the checkout above `site/`, both gitignored; never edit them by hand.
+- `bun run generate` writes three things from the checkout above `site/`, all gitignored; never edit them by hand.
 - `scripts/gen-theme.ts` writes `src/theme/`: Starlight's colour variables, the `--hacopa-*` variables for the TUI colours outside Starlight's scale, and two code themes, from hacopa's `dark` and `light` themes in `src/core/themes/`. A theme change shows on the site at the next build.
 - `scripts/gen-cli-ref.ts` writes `src/content/docs/cli/` from `hacopa help --json`, `hacopa syntax`, `ERROR_CODES` and `exitCodeOf` in `src/core/errors.ts`, and the error table of `src/core/skill/core.md`, which is the only place the codes' meanings live. It fails the build when the skill's table and `src/core/errors.ts` disagree on a code or an exit code. It runs hacopa with `HACOPA_HOME` set to a temporary folder.
+- `scripts/gen-latest.ts` writes `public/latest.json`, `{ "version": "1.2.0" }`, from the newest `vX.Y.Z` tag of the checkout, and removes it when there is none. The TUI's update check reads it first, so it follows release tags, never `package.json`: a version is named only once its release exists. The deploy's checkout fetches the tags for it; a checkout without them publishes no `latest.json`, and the check falls back to GitHub.
 - Command help reaches the site only through `help --json`: a summary in `src/cli/commands.ts` is what the reference shows.
 - A flag whose value is a language of its own, such as a plan's `--filter`, links to the hand-written page that explains it, through `FLAG_REFERENCES` in `scripts/gen-cli-ref.ts`. The generator fails on an entry that names a flag `help --json` does not list, and `check-links` on a missing anchor, so renaming the flag or the heading breaks the build rather than the link.
 

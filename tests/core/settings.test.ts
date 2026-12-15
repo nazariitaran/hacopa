@@ -34,6 +34,7 @@ describe("user settings", () => {
       "editingKeys",
       "name",
       "agentSkills",
+      "updateCheck",
     ]);
     expect(userSettingsOf({})).toEqual({
       theme: "hacopa",
@@ -42,6 +43,7 @@ describe("user settings", () => {
       editingKeys: "platform",
       name: undefined,
       agentSkills: undefined,
+      updateCheck: true,
     });
     expect(USER_SETTING_DEFAULTS).toEqual(userSettingsOf({}));
   });
@@ -58,6 +60,9 @@ describe("user settings", () => {
       "app.quit": ["ctrl+q"],
     });
     expect(userSettingFromText("name", RESET)).toBeUndefined();
+    expect(userSettingFromText("updateCheck", "false")).toBe(false);
+    expect(userSettingFromText("updateCheck", "true")).toBe(true);
+    expect(userSettingFromText("updateCheck", RESET)).toBeUndefined();
     expectHacopaError(() => userSettingFromText("keyBindings", "{"), {
       code: "validation",
       details: { rule: "key-bindings" },
@@ -83,6 +88,8 @@ describe("user settings", () => {
       ["agentSkills", ["claude", "claude"], "agent-skills"],
       ["agentSkills", [""], "agent-skills"],
       ["agentSkills", ["nope"], "unknown-agent"],
+      ["updateCheck", "no", "update-check"],
+      ["updateCheck", 1, "update-check"],
     ];
     for (const [key, value, rule] of refusals) {
       expectHacopaError(() => withUserSetting(stored, key, value), { code: "validation", rule });

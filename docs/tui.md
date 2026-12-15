@@ -24,6 +24,12 @@ hint wording live in code and tests.
   migration or `schema-version`), `startFailure()` tears down the TUI and prints the full notice on
   stderr (exit 1) rather than letting the one-line notice bar truncate a backup path. Once open,
   `offerAgentSkill()` prompts once while `agentSkills` is unset and an agent exists under `HOME`.
+- The update check (`src/tui/update-check.ts`) starts after the project is attached and is not
+  awaited, so neither the first frame nor the agent question waits on the network. Only a compiled
+  binary checks (`isCompiledBinary(Bun.main)`): a run from the source is a checkout, and tests never
+  reach the network. `HACOPA_TEST_UPDATE_SOURCES` (`<latest.json URL> <release URL>`) points it at
+  another server, which `scripts/smoke-binary.ts` uses. Its news sets `update` in the app state and
+  becomes the notice unless one is on show.
 - `AppStore` (`src/tui/state/app-state.ts`) serializes every service call on one queue so reads
   never overtake later writes and dependent actions resolve against current state on their turn.
   `open(project)` closes the previous handle only after the new one loads; a failed handle closes

@@ -38,6 +38,11 @@ export function settingsPath(env: Env = process.env): string {
   return inside(dataFolder(env), "settings.json");
 }
 
+/** The last update check's time and answer; a cache the TUI may lose. */
+export function updateCheckPath(env: Env = process.env): string {
+  return inside(dataFolder(env), "update-check.json");
+}
+
 export function logFolder(env: Env = process.env): string {
   return inside(dataFolder(env), "logs");
 }

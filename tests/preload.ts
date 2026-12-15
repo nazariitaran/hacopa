@@ -32,6 +32,8 @@ afterAll(() => {
 });
 process.env.HACOPA_HOME = home;
 process.env.HOME = userHome;
+// Only a compiled binary checks for updates; this keeps a test that builds one off the network.
+process.env.HACOPA_NO_UPDATE_CHECK = "1";
 // Tests read what child processes print as plain text; a terminal that forces colour would
 // colour it.
 delete process.env.FORCE_COLOR;

@@ -44,6 +44,7 @@ import {
   type TicketRecord,
   ticketNotFound,
 } from "../../core/ticket.ts";
+import { updateNotice } from "../../core/update-check.ts";
 import type { Logger } from "../../log/logger.ts";
 import {
   type AgentSkillTarget,
@@ -124,6 +125,7 @@ import {
   moveTicket,
   updateTicket,
 } from "../../service/tickets.ts";
+import type { UpdateNews } from "../../service/update-check.ts";
 import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
 import { type DiagramViewState, diagramViewStart, drawnDiagram } from "./diagram-view.ts";
 import {
@@ -357,6 +359,8 @@ export interface AppState {
   readonly plansPage: PlansPageState;
   /** What changed on the last manual refresh; cleared on the next refresh or project load. */
   readonly refreshChanges: RefreshChanges;
+  /** A release newer than this one, once the update check at start has found one. */
+  readonly update: UpdateNews | null;
 }
 
 export interface AppActions {
@@ -430,6 +434,8 @@ export interface AppActions {
    */
   readInbox(target: { readonly thread: number } | { readonly ticket: number }): void;
   showNotice(text: string, kind?: NoticeKind): void;
+  /** Keeps the newer release for the settings, and says so in the notice unless one is on show. */
+  showUpdate(news: UpdateNews): void;
   /** Shows the view on the Tickets page; the selection stays. */
   showTicketsView(view: TicketView): void;
   /**
@@ -1117,6 +1123,7 @@ export function createAppStore(options: {
     milestonesPage: MILESTONES_PAGE_START,
     plansPage: PLANS_PAGE_START,
     refreshChanges: EMPTY_REFRESH_CHANGES,
+    update: null,
     ...appearance(null, null).look,
   };
 
@@ -2378,6 +2385,10 @@ export function createAppStore(options: {
     },
     showNotice(text, kind = "info") {
       set({ notice: text, noticeKind: kind });
+    },
+    showUpdate(news) {
+      const notice = updateNotice(news.latest, news.command);
+      set(state.notice === null ? { update: news, notice, noticeKind: "info" } : { update: news });
     },
     showTicketsView(view) {
       if (state.ticketsPage.view !== view) set({ ticketsPage: { ...state.ticketsPage, view } });

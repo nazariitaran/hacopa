@@ -20,6 +20,7 @@ In addition to the settings below, the TUI Settings screen lets you manage a pro
 | `name` | user | Your display name, used as the default author on comments you write. |
 | `editingKeys` | user | `platform` (default), `mac`, or `pc`. Controls text-editing shortcuts; applies on next launch. |
 | `keyBindings` | user | Map of command ids to shortcut lists; see [rebinding keys](../keys/#rebinding-keys). |
+| `updateCheck` | user | `true` (default) or `false`. Whether the TUI checks for a newer release at start, at most once a day; see [the update check](../../data/data-and-privacy/#the-update-check). |
 | `agentSkills` | user | Coding agents with the hacopa skill installed. Managed via Settings → **Coding agents** or `hacopa skill install` / `remove` (cannot be set directly with `hacopa settings set`). |
 | `name` | project | The project's name, used with `--project` in the CLI. |
 | `startupPage` | project | `docs` (default) or `board`. Chooses which screen opens when you start the TUI. |

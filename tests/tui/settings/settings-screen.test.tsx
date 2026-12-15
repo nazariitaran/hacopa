@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
+import pkg from "../../../package.json" with { type: "json" };
 import { ICONS } from "../../../src/core/icons.ts";
 import { CATPPUCCIN_LATTE } from "../../../src/core/themes/catppuccin-latte.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
@@ -237,6 +238,31 @@ function agentsApp(...agentFolders: string[]): { app: AppStore; user: string; ho
   return { app: createAppStore({ log, env }), user, home };
 }
 
+describe("the updates section", () => {
+  test("the checkbox turns the check off and on, and the hint names this version", async () => {
+    const loaded = await loadedApp();
+    const settings = await openSettings(loaded.app);
+    let frame = await settings.open("updates");
+    expect(frame).toContain("▣ Check at start, once a day");
+    expect(frame).toContain(`This is hacopa ${pkg.version}.`);
+    frame = await settings.press(" ");
+    await settings.until(() => !loaded.app.getState().user.updateCheck);
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", updateCheck: false });
+    expect(settings.setup.captureCharFrame()).toContain("□ Check at start, once a day");
+    await settings.press(" ");
+    await settings.until(() => loaded.app.getState().user.updateCheck);
+    expect(userSettingsFile(loaded)).toEqual({ icons: "unicode", updateCheck: true });
+  });
+
+  test("a newer release the check found shows with the command that installs it", async () => {
+    const loaded = await loadedApp();
+    loaded.app.actions.showUpdate({ latest: "99.0.0", command: "brew upgrade hacopa" });
+    const settings = await openSettings(loaded.app);
+    const frame = await settings.open("updates");
+    expect(frame).toContain("99.0.0 is available: brew upgrade hacopa");
+  });
+});
+
 describe("the coding agents section", () => {
   test("with no agent found, it says so and has no form", async () => {
     const { app } = agentsApp();
@@ -323,6 +349,7 @@ describe("opening the settings", () => {
       "Profile",
       `Keys ${APP_COMMANDS.length}`,
       "Coding agents",
+      "Updates",
     ]);
     expect(sidebarCursor(frame)).toBe("General");
     expect(paneOf(frame, "General")).toStartWith("General ─");
@@ -348,6 +375,7 @@ describe("opening the settings", () => {
       profile: "Your name",
       keys: "Editing keys",
       agents: "No coding agent was found",
+      updates: "Check at start, once a day",
     };
     for (const [key, shown] of Object.entries(titles)) {
       const frame = await settings.show(key as SectionKey);

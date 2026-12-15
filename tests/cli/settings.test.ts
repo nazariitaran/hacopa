@@ -61,6 +61,7 @@ const USER_DEFAULTS = [
   setting("user", "editingKeys", "platform", true),
   setting("user", "name", null, true),
   setting("user", "agentSkills", null, true),
+  setting("user", "updateCheck", true, true),
 ];
 
 const PROJECT_DEFAULTS = [
@@ -205,6 +206,7 @@ describe("settings set --json", () => {
       ],
       ["editingKeys", "pc", "pc"],
       ["name", "Ada", "Ada"],
+      ["updateCheck", "false", false],
     ] as const) {
       expect(await call(place, "settings", "set", key, value, "--scope", "user")).toEqual({
         exitCode: 0,
@@ -217,6 +219,7 @@ describe("settings set --json", () => {
       keyBindings: { "app.quit": ["ctrl+q"], "app.refresh": ["ctrl+r", "f5"] },
       editingKeys: "pc",
       name: "Ada",
+      updateCheck: false,
     });
   });
 
@@ -311,6 +314,7 @@ describe("settings set --json", () => {
       [["icons", "emoji"], { rule: "icon-set", values: ["unicode", "nerd-font"] }],
       [["editingKeys", "windows"], { rule: "editing-keys", values: ["platform", "mac", "pc"] }],
       [["agentSkills", "claude"], { rule: "agent-skills" }],
+      [["updateCheck", "no"], { rule: "update-check" }],
       [["agentSkills", ""], { rule: "agent-skills" }],
       [["keyBindings", "{"], { rule: "key-bindings" }],
       [["keyBindings", '{"app.quit":"ctrl+q"}'], { rule: "key-bindings" }],
@@ -376,6 +380,7 @@ describe("plain text", () => {
       ["user", "editingKeys", "platform (default)"],
       ["user", "name", "(not set)"],
       ["user", "agentSkills", "(not set)"],
+      ["user", "updateCheck", "true (default)"],
       ["project", "name", "demo"],
       ["project", "startupPage", "docs (default)"],
       ["project", "theme", "(not set)"],

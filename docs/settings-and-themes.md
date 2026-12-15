@@ -27,6 +27,14 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   on disk must stay in sync with it: only `hacopa skill install` and `hacopa skill remove` change
   it. A stored id no target has still reads, so a file written by another version does not stop
   every command; a new value names known targets only.
+- `updateCheck` (default `true`) turns the TUI's update check on or off; any non-empty
+  `HACOPA_NO_UPDATE_CHECK` turns it off too. The check asks for the latest release at most once a
+  day: `latest.json` on the docs site first, then the `Location` of GitHub's `releases/latest`
+  redirect (`src/core/update-check.ts`), each with a 3 s timeout. Its time and answer go to
+  `update-check.json` in the data folder, a cache: one that is missing, does not read or is dated
+  in the future is checked again and written over, and a write that fails is ignored. A check no
+  source answers also waits a day. These URLs are built into every binary: a source that moves
+  leaves the other to old binaries.
 - No setting stores interface state. The only interface state on disk is the Docs tree's closed
   folders, a column of each folder's row.
 

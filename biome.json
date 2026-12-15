@@ -57,7 +57,25 @@
               "options": {
                 "deniedGlobals": {
                   "Function": "new Function compiles code from a string; hacopa never does.",
-                  "fetch": "hacopa makes no network requests.",
+                  "fetch": "Only src/service/update-check.ts makes a network request.",
+                  "WebSocket": "hacopa opens no network sockets."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/service/update-check.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Function": "new Function compiles code from a string; hacopa never does.",
                   "WebSocket": "hacopa opens no network sockets."
                 }
               }

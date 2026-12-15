@@ -27,6 +27,9 @@ export const RELEASED_DATABASES: readonly { readonly file: string; readonly path
 // The rule under the header is drawn in one piece, so it marks the first frame.
 const FIRST_FRAME = "─".repeat(8);
 const TICKET = "Smoke ticket";
+const NEWER = "99.0.0";
+/** Nothing listens on the discard port, so a check pointed at it finds the network down. */
+const NO_NETWORK = "http://127.0.0.1:9/latest.json http://127.0.0.1:9/latest";
 
 class StepFailed extends Error {}
 
@@ -125,6 +128,8 @@ async function main(argv: readonly string[]): Promise<void> {
     TMPDIR: temp,
     TERM: "xterm-256color",
     HACOPA_HOME: home,
+    // The TUI's update check never reaches the real network from here.
+    HACOPA_TEST_UPDATE_SOURCES: NO_NETWORK,
   };
 
   function cli(args: readonly string[], stdin?: string, dataHome = home): Output {
@@ -326,6 +331,48 @@ async function main(argv: readonly string[]): Promise<void> {
           "no tui.start and tui.exit in the log",
           out,
         );
+      },
+    ],
+    [
+      "the TUI shows a newer release, then asks again only after a day",
+      async () => {
+        const asked: string[] = [];
+        const server = Bun.serve({
+          port: 0,
+          hostname: "127.0.0.1",
+          fetch(request) {
+            asked.push(`${request.method} ${new URL(request.url).pathname}`);
+            return Response.json({ version: NEWER });
+          },
+        });
+        const cache = join(home, "update-check.json");
+        rmSync(cache, { force: true });
+        const base = `http://127.0.0.1:${server.port}`;
+        const shown = `hacopa ${NEWER} is available`;
+        const start = () =>
+          runPty({
+            argv: [binary],
+            env: { ...env, HACOPA_TEST_UPDATE_SOURCES: `${base}/latest.json ${base}/latest` },
+            cwd: work,
+            cols: 100,
+            rows: 30,
+            timeoutMs: 15_000,
+            actions: [
+              { after: [FIRST_FRAME, shown], delay: 200, run: (session) => session.write("\x03") },
+            ],
+          });
+        try {
+          for (const run of ["first", "second"]) {
+            const ran = await start();
+            check(ran.output.includes(shown), `the ${run} start showed no newer release`);
+            check(ran.exitCode === 0, `the TUI exited ${ran.exitCode ?? ran.signalCode}`);
+            check(asked.join(", ") === "GET /latest.json", `the server saw ${asked.join(", ")}`);
+          }
+        } finally {
+          server.stop(true);
+        }
+        const kept = JSON.parse(readFileSync(cache, "utf8")) as { latest?: unknown };
+        check(kept.latest === NEWER, `update-check.json holds ${JSON.stringify(kept)}`);
       },
     ],
   ];

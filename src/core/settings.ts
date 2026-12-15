@@ -32,6 +32,8 @@ export interface UserSettings {
   readonly editingKeys: EditingKeys;
   readonly name: string | undefined;
   readonly agentSkills: readonly string[] | undefined;
+  /** Whether the TUI asks for the latest release, at most once a day. */
+  readonly updateCheck: boolean;
 }
 
 export type UserSettingKey = keyof UserSettings;
@@ -46,6 +48,7 @@ export const USER_SETTING_DEFAULTS: UserSettings = {
   editingKeys: "platform",
   name: undefined,
   agentSkills: undefined,
+  updateCheck: true,
 };
 
 /** What the project database holds: the name always, the others when they are set. */
@@ -150,6 +153,15 @@ function agentSkillsFromText(): unknown {
   );
 }
 
+function checkUpdateCheck(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  throw new HacopaError("validation", "updateCheck is true or false", { rule: "update-check" });
+}
+
+function booleanFromText(text: string): unknown {
+  return text === "true" ? true : text === "false" ? false : text;
+}
+
 const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSettings[K]>> } = {
   theme: {
     fromText: asText,
@@ -168,6 +180,7 @@ const USER_RULES: { readonly [K in UserSettingKey]: Rule<NonNullable<UserSetting
     check: (value) => checkAgentSkills(value, false),
     checkNew: (value) => checkAgentSkills(value, true),
   },
+  updateCheck: { fromText: booleanFromText, check: checkUpdateCheck },
 };
 
 /** In the order `settings.json` and the commands list them. */
@@ -247,6 +260,7 @@ export function userSettingsOf(stored: StoredUserSettings): UserSettings {
     editingKeys: stored.editingKeys ?? d.editingKeys,
     name: stored.name ?? d.name,
     agentSkills: stored.agentSkills ?? d.agentSkills,
+    updateCheck: stored.updateCheck ?? d.updateCheck,
   };
 }
 
