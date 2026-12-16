@@ -113,6 +113,47 @@ export function memoryClipboard(options: MemoryClipboardOptions = {}): MemoryCli
 
 export interface Mounted extends TestRendererSetup, MemoryClipboard {}
 
+// Every test of a file shares one React, and two async act() calls that overlap leave its act
+// scope open for good: no later mount in the file renders. A test that times out keeps running
+// while the next ones do, so the harness runs its acts one after another, and a renderer takes no
+// more of them once the test that mounted it has ended.
+let testsEnded = 0;
+let lastAct: Promise<unknown> = Promise.resolve();
+const mounts = new WeakMap<object, { owner: number; draw: () => Promise<void> }>();
+
+/** Shorter than bun's 5 s limit for a hook. */
+const HUNG_ACT_MS = 3_000;
+
+/** Starts an act when the one before it has ended. */
+function inTurn(start: () => PromiseLike<void>): Promise<void> {
+  // The chain alone calls then() on React's thenable, which is where React closes the act scope.
+  const done = lastAct.then(start);
+  lastAct = done.catch(() => {});
+  return done;
+}
+
+function actFor(setup: TestRendererSetup, run: () => unknown): Promise<void> {
+  return inTurn(() => {
+    const owner = mounts.get(setup.renderer)?.owner;
+    if (owner !== undefined && owner !== testsEnded) {
+      throw new Error("the test that mounted this renderer has ended");
+    }
+    return act(async () => {
+      await run();
+    });
+  });
+}
+
+/** An act that never ends would hold every later one, so after a while the next start afresh. */
+async function dropHungAct(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hung = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), HUNG_ACT_MS);
+  });
+  if (await Promise.race([lastAct.then(() => false), hung])) lastAct = Promise.resolve();
+  clearTimeout(timer);
+}
+
 /**
  * Call at the top of a test file. Mounts with `exitOnCtrlC` and `autoFocus` off, as the app runs,
  * and an in-memory clipboard; every renderer mounted in a test is disposed after it.
@@ -124,17 +165,22 @@ export function mountPerTest(): (
   const open: TestRendererSetup[] = [];
 
   afterEach(async () => {
+    testsEnded++;
+    await dropHungAct();
     for (const setup of open.splice(0)) {
-      // testRender clears React's act flag when a renderer is destroyed, so a second dispose would warn.
-      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-      // The React root unmounts on the renderer's destroy event, which React reports unless it runs in act().
-      await act(async () => {
-        await setup.dispose();
+      await inTurn(() => {
+        // testRender clears React's act flag when a renderer is destroyed, so a second dispose would warn.
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        // The React root unmounts on the renderer's destroy event, which React reports unless it runs in act().
+        return act(async () => {
+          await setup.dispose();
+        });
       });
     }
   });
 
   return async (node, options = {}) => {
+    const owner = testsEnded;
     const setup = await testRender(node, {
       width: 40,
       height: 10,
@@ -143,6 +189,7 @@ export function mountPerTest(): (
       ...options,
     });
     open.push(setup);
+    mounts.set(setup.renderer, { owner, draw: () => setup.renderOnce() });
     const mounted = { ...setup, ...memoryClipboard(), renderOnce: () => drawInAct(setup) };
     await mounted.renderOnce();
     return mounted;
@@ -153,10 +200,9 @@ export function mountPerTest(): (
  * Draws a frame inside act(): laying out a frame runs OpenTUI's size and scroll hooks and keymap
  * notices, which set React state, and a pending service call may settle meanwhile.
  */
-async function drawInAct(setup: TestRendererSetup): Promise<void> {
-  await act(async () => {
-    await setup.renderOnce();
-  });
+function drawInAct(setup: TestRendererSetup): Promise<void> {
+  // A mounted renderer's own renderOnce() comes back here, and an act inside an act never gets its turn.
+  return actFor(setup, mounts.get(setup.renderer)?.draw ?? (() => setup.renderOnce()));
 }
 
 /**
@@ -165,9 +211,7 @@ async function drawInAct(setup: TestRendererSetup): Promise<void> {
  * the first would not show the change.
  */
 export async function step(setup: TestRendererSetup, run: () => unknown = () => {}) {
-  await act(async () => {
-    await run();
-  });
+  await actFor(setup, run);
   await drawInAct(setup);
   return setup.captureCharFrame();
 }

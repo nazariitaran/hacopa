@@ -29,6 +29,12 @@ underlying OpenTUI behaviours.
   Its `renderOnce()` draws inside `act()` (layout hooks set React state); `step()` runs the action
   in one `act()` and the render in a second, because React flushes updates queued inside `act()`
   only as it ends. Always call app actions inside `step()` or `act()`.
+- Two async `act()` calls that overlap leave React's act scope open, and no later mount in the file
+  renders ("the root did not render"). A test that times out keeps running while the next ones do,
+  so `step()`, `renderOnce()` and the dispose in `afterEach` run their acts one after another, and
+  a renderer takes no more once the test that mounted it has ended. So never call `step()` or a
+  mounted `renderOnce()` inside a `step()` action: it waits for its own turn until the test times
+  out. A bare `await act()` in a test is outside that queue.
 - `tests/tui/commands/harness.tsx`: `mountApp()` wires the root frame and providers as `runTui()`
   does (`followLook` tracks theme/icon changes). Both `mountApp()` and `loadedApp()`
   (`tests/tui/state/helpers.ts`) set `icons` to `unicode` so assertions can spell glyphs; a bare
