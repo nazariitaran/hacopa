@@ -43,6 +43,7 @@ export const HIGH_CONTRAST_DARK = defineTheme("high-contrast-dark", "dark", {
   syntaxFunction: "#4fc3ff",
   syntaxType: "#7ab8ff",
   syntaxProperty: "#9ee6ff",
+  syntaxParameter: "#ff6680",
   syntaxOperator: "#ff8cf5",
   syntaxPunctuation: "#e0e0e0",
   syntaxHeading: "#4fc3ff",

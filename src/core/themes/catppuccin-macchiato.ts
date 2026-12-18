@@ -42,6 +42,7 @@ export const CATPPUCCIN_MACCHIATO = defineTheme("catppuccin-macchiato", "dark", 
   syntaxFunction: "#8aadf4", // blue
   syntaxType: "#eed49f", // yellow
   syntaxProperty: "#b7bdf8", // lavender
+  syntaxParameter: "#ed8796", // red
   syntaxOperator: "#91d7e3", // sky
   syntaxPunctuation: "#a5adcb", // subtext 0
   syntaxHeading: "#ed8796", // red

@@ -42,6 +42,7 @@ export const TOKYO_NIGHT = defineTheme("tokyo-night", "dark", {
   syntaxFunction: "#7aa2f7", // blue
   syntaxType: "#2ac3de", // blue1
   syntaxProperty: "#73daca", // green1
+  syntaxParameter: "#f7768e", // red
   syntaxOperator: "#89ddff", // blue5
   syntaxPunctuation: "#a9b1d6", // fg_dark
   syntaxHeading: "#7aa2f7", // blue

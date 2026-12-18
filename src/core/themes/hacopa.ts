@@ -42,6 +42,7 @@ export const HACOPA = defineTheme("hacopa", "dark", {
   syntaxFunction: "#22d8f6", // logo electric cyan
   syntaxType: "#ffd166", // warm gold
   syntaxProperty: "#6ee7e0", // logo aqua-teal
+  syntaxParameter: "#ff79c6", // hot pink
   syntaxOperator: "#7cc4ff", // bright sky blue
   syntaxPunctuation: "#9fb1c8", // silver-blue
   syntaxHeading: "#22d8f6", // logo electric cyan

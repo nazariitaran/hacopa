@@ -42,6 +42,7 @@ export const SOLARIZED_DARK = defineTheme("solarized-dark", "dark", {
   syntaxFunction: "#268bd2", // blue
   syntaxType: "#b58900", // yellow
   syntaxProperty: "#268bd2", // blue
+  syntaxParameter: "#d95017", // orange (#cb4b16) lightened to meet the contrast check
   syntaxOperator: "#859900", // green
   syntaxPunctuation: "#839496", // base0
   syntaxHeading: "#d95017", // orange (#cb4b16) lightened to meet the contrast check

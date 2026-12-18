@@ -42,6 +42,7 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   syntaxFunction: "#1e66f5", // blue
   syntaxType: "#a36715", // yellow (#df8e1d) darkened to meet the contrast check
   syntaxProperty: "#637afd", // lavender (#7287fd) darkened to meet the contrast check
+  syntaxParameter: "#179299", // teal
   syntaxOperator: "#038ec4", // sky (#04a5e5) darkened to meet the contrast check
   syntaxPunctuation: "#7c7f93", // overlay 2
   syntaxHeading: "#d20f39", // red

@@ -42,6 +42,7 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   syntaxFunction: "#d2a8ff", // prettylights-syntax-entity
   syntaxType: "#ffa657", // prettylights-syntax-variable
   syntaxProperty: "#79c0ff", // prettylights-syntax-constant
+  syntaxParameter: "#7ee787", // prettylights-syntax-string-regexp
   syntaxOperator: "#ff7b72", // prettylights-syntax-keyword
   syntaxPunctuation: "#f0f6fc", // fgColor-default
   syntaxHeading: "#1f6feb", // prettylights-syntax-markup-heading

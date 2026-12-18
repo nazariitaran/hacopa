@@ -768,35 +768,32 @@ const SH_KEYWORDS = new Set([
   "shopt",
 ]);
 
-const SH_BUILTINS = new Set([
-  "echo",
-  "printf",
-  "cd",
-  "pwd",
-  "read",
-  "test",
-  "alias",
-  "unalias",
-  "pushd",
-  "popd",
-  "wait",
-  "kill",
-  "jobs",
-  "fg",
-  "bg",
-  "umask",
-  "ulimit",
-  "getopts",
-  "command",
-  "builtin",
-  "type",
-  "hash",
-  "mapfile",
-  "readarray",
-  "let",
-]);
+/** Keywords after which the next word starts a command again. */
+const SH_COMMAND_KEYWORDS = words("if then else elif while until do coproc");
+
+/** Keywords whose words may be `NAME=value` assignments. */
+const SH_DECLARE_KEYWORDS = words("export local readonly declare typeset");
+
+/** Commands that run the word after them as a command: `sudo make`, `env A=1 cmd`. */
+const SH_PREFIXES = words("sudo doas env command builtin nohup");
 
 const SH_SPECIAL_VAR = new Set(["?", "$", "!", "#", "@", "*", "-", "0"]);
+
+/** Characters that end an unquoted shell word. */
+const SH_WORD_END = "\t\n\r ;|&()<>\"'$`\\";
+
+const isShWordEnd = (c: number) =>
+  Number.isNaN(c) || (c < 128 && SH_WORD_END.includes(String.fromCharCode(c)));
+
+/**
+ * Where the scanner is in a simple command: at its first word, among its arguments, after a
+ * keyword that declares variables, after a prefix such as `sudo`, after `time` (whose flags take
+ * no value), in a `case` pattern, or after `function`.
+ */
+type ShState = "command" | "args" | "declare" | "prefix" | "time" | "pattern" | "funcName";
+
+/** No closing character: the commands run to the end of the text. */
+const SH_NO_CLOSER = -1;
 
 function scanShellVariable(s: Scanner, depth = 0): void {
   const start = s.i;
@@ -835,35 +832,20 @@ function scanShellVariable(s: Scanner, depth = 0): void {
   }
   if (next === C_LPAREN) {
     const arith = s.char(2) === C_LPAREN;
+    if (!arith && depth < MAX_INTERP_DEPTH) {
+      s.emit(start, start + 2, "syntaxOperator");
+      s.i += 2;
+      scanShellCommands(s, depth + 1, C_RPAREN);
+      if (s.char() === C_RPAREN) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+      return;
+    }
     const openLen = arith ? 3 : 2;
     s.emit(start, start + openLen, "syntaxOperator");
     s.i += openLen;
-    let parenDepth = arith ? 2 : 1;
-    while (s.i < s.len && parenDepth > 0) {
-      const c = s.char();
-      if (c === C_LPAREN) {
-        parenDepth++;
-        s.i++;
-      } else if (c === C_RPAREN) {
-        parenDepth--;
-        if (parenDepth === 0) {
-          s.emit(s.i, s.i + 1, "syntaxOperator");
-          s.i++;
-          break;
-        }
-        s.i++;
-      } else if (c === C_DOLLAR && depth < MAX_INTERP_DEPTH) {
-        scanShellVariable(s, depth + 1);
-      } else if (c === C_DQUOTE && depth < MAX_INTERP_DEPTH) {
-        scanShellDoubleQuote(s, depth + 1);
-      } else if (c === C_SQUOTE) {
-        s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
-      } else if (isDigit(c)) {
-        s.scanNumber();
-      } else {
-        s.i++;
-      }
-    }
+    scanShellBalanced(s, depth, arith ? 2 : 1);
     return;
   }
   if (next === C_SQUOTE) {
@@ -888,6 +870,43 @@ function scanShellVariable(s: Scanner, depth = 0): void {
     return;
   }
   s.i++;
+}
+
+/**
+ * Scans arithmetic up to the `)` that closes `parenDepth` open parentheses, consuming it; after
+ * an opening `((`, a closing `))` is one operator like it.
+ */
+function scanShellBalanced(s: Scanner, depth: number, parenDepth: number): void {
+  let open = parenDepth;
+  while (s.i < s.len && open > 0) {
+    const c = s.char();
+    if (c === C_LPAREN) {
+      open++;
+      s.i++;
+    } else if (c === C_RPAREN && open === 2 && parenDepth === 2 && s.char(1) === C_RPAREN) {
+      s.emit(s.i, s.i + 2, "syntaxOperator");
+      s.i += 2;
+      break;
+    } else if (c === C_RPAREN) {
+      open--;
+      if (open === 0) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+        break;
+      }
+      s.i++;
+    } else if (c === C_DOLLAR && depth < MAX_INTERP_DEPTH) {
+      scanShellVariable(s, depth + 1);
+    } else if (c === C_DQUOTE && depth < MAX_INTERP_DEPTH) {
+      scanShellDoubleQuote(s, depth + 1);
+    } else if (c === C_SQUOTE) {
+      s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+    } else if (isDigit(c)) {
+      s.scanNumber();
+    } else {
+      s.i++;
+    }
+  }
 }
 
 function scanShellDoubleQuote(s: Scanner, depth = 0): void {
@@ -926,18 +945,121 @@ function scanShellDoubleQuote(s: Scanner, depth = 0): void {
   s.emit(segStart, s.i, "syntaxString");
 }
 
-function tokenizeSh(text: string): TokenSpan[] {
-  const s = new Scanner(text);
-  let cmdPos = true;
-  let expectFuncName = false;
+/** Scans a backquoted command substitution, its inside as commands. */
+function scanShellBackquote(s: Scanner, depth: number): void {
+  if (depth >= MAX_INTERP_DEPTH) {
+    s.scanQuotedString(C_BTICK, { multiline: true, escapes: true });
+    return;
+  }
+  s.emit(s.i, s.i + 1, "syntaxOperator");
+  s.i++;
+  scanShellCommands(s, depth + 1, C_BTICK);
+  if (s.char() === C_BTICK) {
+    s.emit(s.i, s.i + 1, "syntaxOperator");
+    s.i++;
+  }
+}
+
+/** Scans the value after `NAME=`: one word, or an array in parentheses. */
+function scanShellAssignValue(s: Scanner, depth: number, closer: number): void {
+  if (s.char() === C_LPAREN) {
+    s.emit(s.i, s.i + 1, "syntaxPunctuation");
+    s.i++;
+    while (s.i < s.len && s.char() !== C_RPAREN) {
+      const c = s.char();
+      const prev = s.text.charCodeAt(s.i - 1);
+      if (c === C_HASH && (isWhitespace(prev) || prev === C_LPAREN)) s.skipLineComment();
+      else if (c === C_DQUOTE) scanShellDoubleQuote(s, depth);
+      else if (c === C_SQUOTE) s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+      else if (c === C_DOLLAR) scanShellVariable(s, depth);
+      else if (c === C_BTICK) scanShellBackquote(s, depth);
+      else if (c === C_BSLASH && s.i + 1 < s.len) {
+        s.emit(s.i, s.i + 2, "syntaxEscape");
+        s.i += 2;
+      } else s.i++;
+    }
+    if (s.char() === C_RPAREN) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+    }
+    return;
+  }
+  const start = s.i;
+  let plain = true;
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === closer || isWhitespace(c) || (c < 128 && ";|&()<>".includes(s.text[s.i] ?? ""))) {
+      break;
+    }
+    if (c === C_DQUOTE) scanShellDoubleQuote(s, depth);
+    else if (c === C_SQUOTE) s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
+    else if (c === C_DOLLAR) scanShellVariable(s, depth);
+    else if (c === C_BTICK) scanShellBackquote(s, depth);
+    else if (c === C_BSLASH && s.i + 1 < s.len) {
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+    } else {
+      s.i++;
+      continue;
+    }
+    plain = false;
+  }
+  if (plain && /^(?:\d+|true|false)$/.test(s.text.slice(start, s.i))) {
+    s.emit(start, s.i, "syntaxNumber");
+  }
+}
+
+/** Consumes the `()` after a function's name, spaces allowed, if it is there. */
+function scanShellFuncParens(s: Scanner): boolean {
+  let open = s.i;
+  while (open < s.len && isSpace(s.text.charCodeAt(open))) open++;
+  if (s.text.charCodeAt(open) !== C_LPAREN) return false;
+  let close = open + 1;
+  while (close < s.len && isSpace(s.text.charCodeAt(close))) close++;
+  if (s.text.charCodeAt(close) !== C_RPAREN) return false;
+  s.emit(open, open + 1, "syntaxPunctuation");
+  s.emit(close, close + 1, "syntaxPunctuation");
+  s.i = close + 1;
+  return true;
+}
+
+/** True when the character before `at` lets a word start there. */
+function shWordStartsAt(text: string, at: number): boolean {
+  if (at === 0) return true;
+  const prev = text.charCodeAt(at - 1);
+  return (
+    isWhitespace(prev) ||
+    prev === C_SEMI ||
+    prev === 124 /* | */ ||
+    prev === C_AMP ||
+    prev === C_LPAREN
+  );
+}
+
+/**
+ * Scans shell commands from `s.i` until `closer` (left for the caller) or the end of the text;
+ * `$(...)` and backquotes scan their inside with it too.
+ */
+function scanShellCommands(s: Scanner, depth: number, closer: number): void {
+  const text = s.text;
+  let state: ShState = "command";
+  let expectIn: "for" | "case" | null = null;
+  let caseDepth = 0;
+  let parens = 0;
   let pendingHeredoc: { delimiter: string; stripTabs: boolean } | null = null;
+  const afterWord = () => {
+    if (state === "command" || state === "prefix" || state === "time" || state === "funcName") {
+      state = "args";
+    }
+  };
 
   while (s.i < s.len) {
     const c = s.char();
+    if (c === closer && (closer === C_BTICK || (parens === 0 && state !== "pattern"))) return;
     if (c === C_LF) {
       s.i++;
-      cmdPos = true;
-      expectFuncName = false;
+      if (state !== "pattern") state = "command";
+      expectIn = null;
       if (pendingHeredoc !== null) {
         const { delimiter, stripTabs } = pendingHeredoc;
         pendingHeredoc = null;
@@ -978,22 +1100,22 @@ function tokenizeSh(text: string): TokenSpan[] {
     }
     if (c === C_SQUOTE) {
       s.scanQuotedString(C_SQUOTE, { multiline: true, escapes: false });
-      cmdPos = false;
+      afterWord();
       continue;
     }
     if (c === C_DQUOTE) {
-      scanShellDoubleQuote(s);
-      cmdPos = false;
+      scanShellDoubleQuote(s, depth);
+      afterWord();
       continue;
     }
     if (c === C_BTICK) {
-      s.scanQuotedString(C_BTICK, { multiline: true, escapes: true });
-      cmdPos = false;
+      scanShellBackquote(s, depth);
+      afterWord();
       continue;
     }
     if (c === C_DOLLAR) {
-      scanShellVariable(s);
-      cmdPos = false;
+      scanShellVariable(s, depth);
+      afterWord();
       continue;
     }
     // Heredoc operator: <<EOF, <<-EOF, <<'EOF', <<"EOF"
@@ -1025,17 +1147,22 @@ function tokenizeSh(text: string): TokenSpan[] {
         s.emit(delimStart, s.i, "syntaxKeyword");
         pendingHeredoc = { delimiter, stripTabs };
       }
-      cmdPos = false;
+      afterWord();
       continue;
     }
     // Command separators and operators
     if (c === C_SEMI) {
       const start = s.i;
       s.i++;
-      if (s.char() === C_SEMI) s.i++;
+      if (s.char() === C_SEMI) {
+        s.i++;
+        if (s.char() === C_AMP) s.i++;
+      } else if (s.char() === C_AMP && caseDepth > 0) {
+        s.i++;
+      }
       s.emit(start, s.i, "syntaxPunctuation");
-      cmdPos = true;
-      expectFuncName = false;
+      state = s.i - start > 1 && caseDepth > 0 ? "pattern" : "command";
+      expectIn = null;
       continue;
     }
     if (c === 124 /* | */ || c === C_AMP) {
@@ -1043,14 +1170,35 @@ function tokenizeSh(text: string): TokenSpan[] {
       s.i++;
       if (s.char() === c || (c === 124 && s.char() === C_AMP)) s.i++;
       s.emit(start, s.i, "syntaxOperator");
-      cmdPos = true;
-      expectFuncName = false;
+      if (!(state === "pattern" && c === 124 && s.i - start === 1)) state = "command";
+      expectIn = null;
       continue;
     }
-    if (c === C_LPAREN || c === C_RPAREN || c === C_LBRACE || c === C_RBRACE) {
+    if (c === C_LPAREN && s.char(1) === C_LPAREN) {
+      s.emit(s.i, s.i + 2, "syntaxOperator");
+      s.i += 2;
+      scanShellBalanced(s, depth, 2);
+      afterWord();
+      continue;
+    }
+    if (c === C_LPAREN || c === C_RPAREN) {
       s.emit(s.i, s.i + 1, "syntaxPunctuation");
       s.i++;
-      if (c === C_LPAREN || c === C_LBRACE) cmdPos = true;
+      if (state === "pattern") {
+        if (c === C_RPAREN) state = "command";
+      } else if (c === C_LPAREN) {
+        parens++;
+        state = "command";
+      } else {
+        if (parens > 0) parens--;
+        state = "args";
+      }
+      continue;
+    }
+    if ((c === C_LBRACE || c === C_RBRACE) && state === "command") {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      if (c === C_RBRACE) state = "args";
       continue;
     }
     if (c === C_LBRACK || c === C_RBRACK) {
@@ -1058,7 +1206,12 @@ function tokenizeSh(text: string): TokenSpan[] {
       s.i++;
       if (s.char() === c) s.i++;
       s.emit(start, s.i, "syntaxOperator");
-      cmdPos = false;
+      afterWord();
+      continue;
+    }
+    if (c === 33 /* ! */ && state === "command" && (s.i + 1 >= s.len || isWhitespace(s.char(1)))) {
+      s.emit(s.i, s.i + 1, "syntaxOperator");
+      s.i++;
       continue;
     }
     if (c === C_GT || c === C_LT || c === C_EQ || c === 33 /* ! */) {
@@ -1066,100 +1219,38 @@ function tokenizeSh(text: string): TokenSpan[] {
       s.i++;
       while (s.i < s.len && ">=<!~&".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
       s.emit(start, s.i, "syntaxOperator");
-      cmdPos = false;
+      afterWord();
       continue;
     }
-    // Standalone number
-    if (isDigit(c)) {
+    // Standalone number, negative ones included
+    if (isDigit(c) || (c === C_MINUS && isDigit(s.char(1)) && shWordStartsAt(text, s.i))) {
       const start = s.i;
-      let k = s.i;
+      let k = c === C_MINUS ? s.i + 1 : s.i;
       while (k < s.len && isDigit(text.charCodeAt(k))) k++;
+      if (text.charCodeAt(k) === C_DOT && isDigit(text.charCodeAt(k + 1))) {
+        k++;
+        while (k < s.len && isDigit(text.charCodeAt(k))) k++;
+      }
       const after = text.charCodeAt(k);
       if (k === s.len || isWhitespace(after) || ";|&()<>]}+-*/,".includes(text[k] ?? "")) {
         s.i = k;
         s.emit(start, s.i, "syntaxNumber");
-        cmdPos = false;
+        afterWord();
         continue;
       }
     }
-    // Flags like -f or --json (not at command position)
-    if (c === C_MINUS && !cmdPos && (isAlpha(s.char(1)) || s.char(1) === C_MINUS)) {
+    // Flags: -f, -rf, --json, --dry-run; not `-` or `--` alone
+    if (
+      c === C_MINUS &&
+      (state === "args" || state === "declare" || state === "prefix" || state === "time") &&
+      shWordStartsAt(text, s.i) &&
+      (isAlpha(s.char(1)) || (s.char(1) === C_MINUS && isAlpha(s.char(2))))
+    ) {
       const start = s.i;
-      s.i++;
-      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_MINUS)) {
-        s.i++;
-      }
-      s.emit(start, s.i, "syntaxProperty");
-      continue;
-    }
-    // Words, keywords, assignments, function definitions
-    if (isIdentStart(c)) {
-      const [start, word] = s.readIdent();
-      // Assignment: NAME=value
-      if (s.char() === C_EQ && (cmdPos || expectFuncName)) {
-        s.emit(start, s.i, "syntaxProperty");
-        s.emit(s.i, s.i + 1, "syntaxOperator");
-        s.i++;
-        continue;
-      }
-      // Function definition: name()
-      if (cmdPos && s.peekNonSpace() === C_LPAREN && text.charCodeAt(s.i + 1) === C_RPAREN) {
-        s.emit(start, s.i, "syntaxFunction");
-        cmdPos = false;
-        continue;
-      }
-      // Continue scanning hyphenated / path words (e.g. apt-get, ./run.sh)
-      if (s.char() === C_MINUS || s.char() === C_DOT || s.char() === C_SLASH) {
-        while (
-          s.i < s.len &&
-          !isWhitespace(s.char()) &&
-          !";|&()<>\"'$`".includes(text[s.i] ?? "")
-        ) {
-          s.i++;
-        }
-        if (expectFuncName) {
-          s.emit(start, s.i, "syntaxFunction");
-          expectFuncName = false;
-        }
-        cmdPos = false;
-        continue;
-      }
-      if (expectFuncName) {
-        s.emit(start, s.i, "syntaxFunction");
-        expectFuncName = false;
-        cmdPos = false;
-        continue;
-      }
-      if (word === "true" || word === "false") {
-        s.emit(start, s.i, "syntaxNumber");
-        cmdPos = false;
-        continue;
-      }
-      if (SH_KEYWORDS.has(word)) {
-        s.emit(start, s.i, "syntaxKeyword");
-        if (word === "function") expectFuncName = true;
-        cmdPos =
-          word === "then" ||
-          word === "do" ||
-          word === "else" ||
-          word === "elif" ||
-          word === "if" ||
-          word === "while" ||
-          word === "until" ||
-          word === "time" ||
-          word === "export" ||
-          word === "local" ||
-          word === "readonly" ||
-          word === "declare" ||
-          word === "typeset";
-        continue;
-      }
-      if (cmdPos && SH_BUILTINS.has(word)) {
-        s.emit(start, s.i, "syntaxFunction");
-        cmdPos = false;
-        continue;
-      }
-      cmdPos = false;
+      s.i += 2;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_MINUS)) s.i++;
+      s.emit(start, s.i, "syntaxParameter");
+      if (state === "prefix") state = "args";
       continue;
     }
     if (c === C_BSLASH && s.i + 1 < s.len) {
@@ -1167,8 +1258,86 @@ function tokenizeSh(text: string): TokenSpan[] {
       s.i += 2;
       continue;
     }
-    s.i++;
+    // A word: a command, keyword, assignment, function name or plain argument
+    if (state === "time") state = "command";
+    const start = s.i;
+    if (isIdentStart(c)) {
+      s.readIdent();
+      const assigns = state === "command" || state === "prefix" || state === "declare";
+      const plusEq = s.char() === C_PLUS && s.char(1) === C_EQ;
+      if (assigns && (s.char() === C_EQ || plusEq)) {
+        s.emit(start, s.i, "syntaxProperty");
+        const opLen = plusEq ? 2 : 1;
+        s.emit(s.i, s.i + opLen, "syntaxOperator");
+        s.i += opLen;
+        scanShellAssignValue(s, depth, closer);
+        continue;
+      }
+    }
+    while (s.i < s.len && !isShWordEnd(s.char()) && s.char() !== closer) s.i++;
+    if (s.i === start) {
+      s.i++;
+      continue;
+    }
+    const word = text.slice(start, s.i);
+    if (state === "funcName") {
+      s.emit(start, s.i, "syntaxFunction");
+      scanShellFuncParens(s);
+      state = "command";
+      continue;
+    }
+    if (state === "pattern") {
+      if (word === "esac") {
+        s.emit(start, s.i, "syntaxKeyword");
+        if (caseDepth > 0) caseDepth--;
+        state = "args";
+      }
+      continue;
+    }
+    if (word === "true" || word === "false") {
+      s.emit(start, s.i, "syntaxNumber");
+      afterWord();
+      continue;
+    }
+    if (state === "args" || state === "declare") {
+      if (word === "in" && expectIn !== null) {
+        s.emit(start, s.i, "syntaxKeyword");
+        if (expectIn === "case") {
+          caseDepth++;
+          state = "pattern";
+        }
+        expectIn = null;
+      }
+      continue;
+    }
+    if (c === C_MINUS) {
+      state = "args";
+      continue;
+    }
+    if (state === "command" && SH_KEYWORDS.has(word)) {
+      s.emit(start, s.i, "syntaxKeyword");
+      if (SH_COMMAND_KEYWORDS.has(word)) state = "command";
+      else if (SH_DECLARE_KEYWORDS.has(word)) state = "declare";
+      else if (word === "exec") state = "prefix";
+      else if (word === "time") state = "time";
+      else if (word === "function") state = "funcName";
+      else {
+        state = "args";
+        if (word === "for" || word === "select") expectIn = "for";
+        else if (word === "case") expectIn = "case";
+        else if (word === "esac" && caseDepth > 0) caseDepth--;
+      }
+      continue;
+    }
+    s.emit(start, s.i, "syntaxFunction");
+    if (state === "command" && scanShellFuncParens(s)) continue;
+    state = SH_PREFIXES.has(word) ? "prefix" : "args";
   }
+}
+
+function tokenizeSh(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  scanShellCommands(s, 0, SH_NO_CLOSER);
   return s.spans;
 }
 

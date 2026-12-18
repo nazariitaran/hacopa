@@ -104,6 +104,7 @@ const codeTheme = (t: Theme) => {
         ["variable.other.property", "support.type.property-name", "entity.other.attribute-name"],
         c.syntaxProperty,
       ),
+      rule(["variable.parameter", "constant.other.option"], c.syntaxParameter),
       rule(["keyword.operator"], c.syntaxOperator),
       rule(["punctuation", "meta.brace"], c.syntaxPunctuation),
       rule(["markup.heading", "entity.name.section"], c.syntaxHeading, "bold"),

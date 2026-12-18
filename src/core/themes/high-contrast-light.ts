@@ -43,6 +43,7 @@ export const HIGH_CONTRAST_LIGHT = defineTheme("high-contrast-light", "light", {
   syntaxFunction: "#0050b3",
   syntaxType: "#6b3a00",
   syntaxProperty: "#005f6b",
+  syntaxParameter: "#a3004f",
   syntaxOperator: "#8a00b8",
   syntaxPunctuation: "#333333",
   syntaxHeading: "#0050b3",

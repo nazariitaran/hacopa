@@ -42,6 +42,7 @@ export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   syntaxFunction: "#89b4fa", // blue
   syntaxType: "#f9e2af", // yellow
   syntaxProperty: "#b4befe", // lavender
+  syntaxParameter: "#f38ba8", // red
   syntaxOperator: "#89dceb", // sky
   syntaxPunctuation: "#9399b2", // overlay 2
   syntaxHeading: "#f38ba8", // red

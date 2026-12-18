@@ -42,6 +42,7 @@ export const DRACULA = defineTheme("dracula", "dark", {
   syntaxFunction: "#50fa7b", // green
   syntaxType: "#8be9fd", // cyan
   syntaxProperty: "#f8f8f2", // foreground
+  syntaxParameter: "#ff7b7b", // red (#ff5555) lightened to meet the contrast check
   syntaxOperator: "#ff79c6", // pink
   syntaxPunctuation: "#f8f8f2", // foreground
   syntaxHeading: "#bd93f9", // purple

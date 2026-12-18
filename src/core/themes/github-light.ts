@@ -42,6 +42,7 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   syntaxFunction: "#6639ba", // prettylights-syntax-entity
   syntaxType: "#953800", // prettylights-syntax-variable
   syntaxProperty: "#0550ae", // prettylights-syntax-constant
+  syntaxParameter: "#116329", // prettylights-syntax-string-regexp
   syntaxOperator: "#cf222e", // prettylights-syntax-keyword
   syntaxPunctuation: "#1f2328", // fgColor-default
   syntaxHeading: "#0550ae", // prettylights-syntax-markup-heading

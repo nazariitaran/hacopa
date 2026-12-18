@@ -42,6 +42,7 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   syntaxFunction: "#a6e22e", // green
   syntaxType: "#66d9ef", // blue
   syntaxProperty: "#fd971f", // orange
+  syntaxParameter: "#66d9ef", // blue
   syntaxOperator: "#fa5792", // pink (#f92672) lightened to meet the contrast check
   syntaxPunctuation: "#f8f8f2", // foreground
   syntaxHeading: "#fd971f", // orange

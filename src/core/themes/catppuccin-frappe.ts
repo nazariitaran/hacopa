@@ -42,6 +42,7 @@ export const CATPPUCCIN_FRAPPE = defineTheme("catppuccin-frappe", "dark", {
   syntaxFunction: "#8caaee", // blue
   syntaxType: "#e5c890", // yellow
   syntaxProperty: "#babbf1", // lavender
+  syntaxParameter: "#81c8be", // teal
   syntaxOperator: "#99d1db", // sky
   syntaxPunctuation: "#a5adce", // subtext 0
   syntaxHeading: "#ea999c", // maroon

@@ -42,6 +42,7 @@ export const NORD = defineTheme("nord", "dark", {
   syntaxFunction: "#88c0d0", // nord8
   syntaxType: "#8fbcbb", // nord7
   syntaxProperty: "#d8dee9", // nord4
+  syntaxParameter: "#d4917c", // nord12 (#d08770) lightened to meet the contrast check
   syntaxOperator: "#81a1c1", // nord9
   syntaxPunctuation: "#eceff4", // nord6
   syntaxHeading: "#88c0d0", // nord8

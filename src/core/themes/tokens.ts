@@ -44,6 +44,7 @@ export const COLOUR_TOKENS = [
   "syntaxFunction",
   "syntaxType",
   "syntaxProperty",
+  "syntaxParameter",
   "syntaxOperator",
   "syntaxPunctuation",
   "syntaxHeading",

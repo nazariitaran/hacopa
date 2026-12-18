@@ -42,6 +42,7 @@ export const GRUVBOX_DARK = defineTheme("gruvbox-dark", "dark", {
   syntaxFunction: "#b8bb26", // bright green
   syntaxType: "#fabd2f", // bright yellow
   syntaxProperty: "#83a598", // bright blue
+  syntaxParameter: "#fe8019", // bright orange
   syntaxOperator: "#ebdbb2", // fg1
   syntaxPunctuation: "#a89984", // fg4
   syntaxHeading: "#b8bb26", // bright green
