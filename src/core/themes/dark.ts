@@ -3,6 +3,7 @@ import { defineTheme } from "./tokens.ts";
 export const DARK = defineTheme("dark", "dark", {
   background: "#16181d",
   surface: "#20232a",
+  codeLabel: "#2b3b49",
   border: "#4a505e",
   fieldBorder: "#686d78", // border (#4a505e) lightened to meet the non-text contrast check
   text: "#d9dde4",

@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const HACOPA = defineTheme("hacopa", "dark", {
   background: "#0b1019", // logo midnight canvas (#090d15–#0e1624)
   surface: "#131c2b", // logo center glow (#0e1624) lifted for panels and code blocks
+  codeLabel: "#143749", // logo left-wing electric cyan (#00e5ff–#00b4d8) darkened to a tag background
   border: "#24344c", // subtle midnight navy border
   fieldBorder: "#5c7190", // slate-blue field border meeting the 3:1 non-text check
   text: "#edf2f8", // logo wordmark (#f5f7fa) slightly softened for reading

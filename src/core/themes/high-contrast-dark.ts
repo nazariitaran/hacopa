@@ -5,6 +5,7 @@ import { defineTheme } from "./tokens.ts";
 export const HIGH_CONTRAST_DARK = defineTheme("high-contrast-dark", "dark", {
   background: "#000000",
   surface: "#1c1c1c",
+  codeLabel: "#2a4b5c",
   border: "#a6a6a6",
   fieldBorder: "#a6a6a6",
   text: "#ffffff",

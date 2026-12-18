@@ -109,6 +109,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     SYNTAX.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
   ),
   { fg: "background", bg: "caret", minimum: 4.5 },
+  { fg: "text", bg: "codeLabel", minimum: 4.5 },
   ...NON_TEXT_PAIRS,
   ...PLAN_CARD_PAIRS,
   ...DIAGRAM_PAIRS,

@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const MONOKAI = defineTheme("monokai", "dark", {
   background: "#272822", // background
   surface: "#3e3d32", // line highlight
+  codeLabel: "#44544e", // blue (#66d9ef) darkened to a tag background
   border: "#75715e", // comment
   fieldBorder: "#8a8776", // comment (#75715e) lightened to meet the non-text contrast check
   text: "#f8f8f2", // foreground

@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha", "dark", {
   background: "#1e1e2e", // base
   surface: "#313244", // surface 0
+  codeLabel: "#3f4761", // blue (#89b4fa) darkened to a tag background
   border: "#6c7086", // overlay 0
   fieldBorder: "#7f849c", // overlay 1
   text: "#cdd6f4", // text

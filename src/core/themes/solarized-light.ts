@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const SOLARIZED_LIGHT = defineTheme("solarized-light", "light", {
   background: "#fdf6e3", // base3
   surface: "#eee8d5", // base2
+  codeLabel: "#d3e1e8", // blue (#268bd2) lightened to a tag background
   border: "#93a1a1", // base1
   fieldBorder: "#657b83", // base00
   text: "#4f6369", // base01 (#586e75) darkened to meet the contrast check

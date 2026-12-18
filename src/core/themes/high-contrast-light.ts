@@ -5,6 +5,7 @@ import { defineTheme } from "./tokens.ts";
 export const HIGH_CONTRAST_LIGHT = defineTheme("high-contrast-light", "light", {
   background: "#ffffff",
   surface: "#ebebeb",
+  codeLabel: "#96b3d7",
   border: "#595959",
   fieldBorder: "#595959",
   text: "#000000",

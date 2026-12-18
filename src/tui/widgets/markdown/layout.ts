@@ -86,7 +86,7 @@ const BAR: RunStyle = { fg: "mutedText" };
 const RULE: RunStyle = { fg: "border" };
 const WARNING: RunStyle = { fg: "warning" };
 const CODE: RunStyle = { fg: "text", bg: "surface" };
-const CODE_LABEL: RunStyle = { fg: "mutedText", bg: "surface" };
+const CODE_LABEL: RunStyle = { fg: "text", bg: "codeLabel" };
 /** One style object per token, so the wrapper joins neighbouring runs of one colour. */
 const CODE_STYLES = new Map<ColourToken, RunStyle>();
 
@@ -305,10 +305,21 @@ function codeBlockLines(
   const pad: Run[] = padding > 0 ? [{ text: " ", style: CODE }] : [];
   const out: Run[][] = [];
   if (block.fenced && block.lang.length > 0) {
-    const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true, CODE_LABEL);
-    const indent = padding + Math.max(0, inner - runsWidth(label));
+    // The tag takes the block's right padding cell, so its name ends where the code's lines do.
+    const tagRoom = inner + padding;
+    // Padding that would leave the name a single cell costs more than it adds.
+    const tagPad = tagRoom >= 4 || (tagRoom === 3 && cells(block.lang) <= 1) ? " " : "";
+    const name = cutRuns(
+      [{ text: block.lang, style: CODE_LABEL }],
+      tagRoom - 2 * tagPad.length,
+      true,
+    )
+      .map((run) => run.text)
+      .join("");
+    const label: Run = { text: `${tagPad}${name}${tagPad}`, style: CODE_LABEL };
+    const indent = Math.max(0, room - cells(label.text));
     const left: Run[] = indent > 0 ? [{ text: " ".repeat(indent), style: CODE }] : [];
-    out.push([...left, ...label, ...pad]);
+    out.push([...left, label]);
   }
   const spans = blockColours(block, code);
   const lines = spans === undefined ? block.lines : codeLines(block);

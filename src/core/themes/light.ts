@@ -3,6 +3,7 @@ import { defineTheme } from "./tokens.ts";
 export const LIGHT = defineTheme("light", "light", {
   background: "#fbfaf7",
   surface: "#efede8",
+  codeLabel: "#bfcfdb",
   border: "#b5b0a6",
   fieldBorder: "#8c8881", // border (#b5b0a6) darkened to meet the non-text contrast check
   text: "#22252b",

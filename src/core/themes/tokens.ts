@@ -6,6 +6,7 @@ import type { StatusCategory } from "../status.ts";
 export const COLOUR_TOKENS = [
   "background",
   "surface",
+  "codeLabel",
   "border",
   "fieldBorder",
   "text",

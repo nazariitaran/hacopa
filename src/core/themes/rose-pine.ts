@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const ROSE_PINE = defineTheme("rose-pine", "dark", {
   background: "#191724", // base
   surface: "#1f1d2e", // surface
+  codeLabel: "#27374b", // pine (#31748f) darkened to a tag background
   border: "#6e6a86", // muted
   fieldBorder: "#6e6a86", // muted
   text: "#e0def4", // text

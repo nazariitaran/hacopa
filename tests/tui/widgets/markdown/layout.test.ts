@@ -232,7 +232,7 @@ describe("the blocks", () => {
     ]);
   });
 
-  test("a code block is on surface, its language named at its right, its lines cut to fit", () => {
+  test("a code block is on surface, its language tagged at its right, its lines cut to fit", () => {
     const layout = laidOut("```ts\nconst a = 1;\n\nlong line of code\n```\n\n```\nplain\n```", 14);
     expect(layout.lines.map(lineText)).toEqual([
       "           ts ",
@@ -243,22 +243,31 @@ describe("the blocks", () => {
       "",
       " plain        ",
     ]);
-    expect(stylesOf(layout, "ts")).toEqual(["mutedText on surface"]);
+    expect(layout.lines[0]?.runs.map((run) => [run.text, run.style.bg])).toEqual([
+      ["          ", "surface"],
+      [" ts ", "codeLabel"],
+    ]);
+    expect(stylesOf(layout, "ts")).toEqual(["text on codeLabel"]);
     expect(stylesOf(layout, "const a = 1;")).toEqual(["text on surface"]);
-    for (const line of layout.lines) {
+    for (const line of layout.lines.slice(1)) {
       for (const run of line.runs) expect(run.style.bg).toBe("surface");
     }
   });
 
   test("a code block's language longer than its room is cut with an ellipsis, still at the right", () => {
     const source = "```typescript\nx\n```";
-    expect(laidOut(source, 8).lines.map(lineText)[0]).toBe(" types… ");
-    expect(laidOut(source, 12).lines.map(lineText)[0]).toBe(" typescript ");
+    expect(laidOut(source, 8).lines.map(lineText)[0]).toBe("  type… ");
+    expect(laidOut(source, 13).lines.map(lineText)[0]).toBe(" typescript ".padStart(13));
+    expect(laidOut(source, 12).lines.map(lineText)[0]).toBe("  typescri… ");
+    expect(laidOut(source, 4).lines.map(lineText)[0]).toBe(" ty…");
+    expect(laidOut("```c\nx\n```", 4).lines.map(lineText)[0]).toBe("  c ");
+    expect(laidOut(source, 3).lines.map(lineText)[0]).toBe(" t…");
     expect(laidOut(source, 2).lines.map(lineText)[0]).toBe("t…");
     expect(laidOut(source, 1).lines.map(lineText)[0]).toBe("…");
-    for (const width of [1, 3]) {
-      const ellipsis = laidOut(source, width).lines[0]?.runs.find((run) => run.text === "…");
-      expect(ellipsis?.style).toEqual({ fg: "mutedText", bg: "surface" });
+    for (const width of [1, 3, 4, 8]) {
+      const label = laidOut(source, width).lines[0]?.runs.at(-1);
+      expect(label?.text.trimEnd().endsWith("…")).toBe(true);
+      expect(label?.style).toEqual({ fg: "text", bg: "codeLabel" });
     }
   });
 

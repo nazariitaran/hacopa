@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const DRACULA = defineTheme("dracula", "dark", {
   background: "#282a36", // background
   surface: "#343746", // background light
+  codeLabel: "#3f4e5e", // cyan (#8be9fd) darkened to a tag background
   border: "#6272a4", // comment
   fieldBorder: "#7280ad", // comment (#6272a4) lightened to meet the non-text contrast check
   text: "#f8f8f2", // foreground

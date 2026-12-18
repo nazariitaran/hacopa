@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const CATPPUCCIN_FRAPPE = defineTheme("catppuccin-frappe", "dark", {
   background: "#303446", // base
   surface: "#414559", // surface 0
+  codeLabel: "#4f5875", // blue (#8caaee) darkened to a tag background
   border: "#737994", // overlay 0
   fieldBorder: "#949cbb", // overlay 2
   text: "#c6d0f5", // text

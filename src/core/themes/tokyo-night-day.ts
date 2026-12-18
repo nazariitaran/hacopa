@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const TOKYO_NIGHT_DAY = defineTheme("tokyo-night-day", "light", {
   background: "#e1e2e7", // bg
   surface: "#c4c8da", // bg_highlight
+  codeLabel: "#dfe5f7", // blue (#2e7de9) lightened to a tag background
   border: "#a8aecb", // fg_gutter
   fieldBorder: "#656d98", // dark5 (#68709a) darkened to meet the non-text contrast check
   text: "#2c4c97", // fg (#3760bf) darkened to meet the contrast check

@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   background: "#eff1f5", // base
   surface: "#e6e9ef", // mantle
+  codeLabel: "#b6caf0", // blue (#1e66f5) lightened to a tag background
   border: "#9ca0b0", // overlay 0
   fieldBorder: "#7c7f93", // overlay 2
   text: "#4c4f69", // text

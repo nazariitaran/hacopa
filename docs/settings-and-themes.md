@@ -52,9 +52,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 - `checkContrast(theme)` (`contrast.ts`) enforces WCAG 2 contrast on every theme: 4.5:1 for text
   pairs (`CONTRAST_PAIRS`) on `background`, `surface` (unfocused cursor row) and `selection`
   (focused cursor row), plus `text`, coloured foreground tokens and `syntax*` on `commentHighlight`
-  and `commentActive`, `syntax*` on `surface`, and `background` on `caret`. Meaningful non-text
-  indicators (`fieldBorder`, `caret`, `iconFolder`, `iconPage`, and `focus`) are checked at 3:1,
-  while decorative `border` stays subtle. It also checks `PLAN_CARD_PAIRS`, plan edge colours on
+  and `commentActive`, `syntax*` on `surface`, `text` on `codeLabel` (a code block's language
+  tag), and `background` on `caret`. Meaningful non-text indicators (`fieldBorder`, `caret`,
+  `iconFolder`, `iconPage`, and `focus`) are checked at 3:1, while decorative `border` stays subtle. It also checks `PLAN_CARD_PAIRS`, plan edge colours on
   both lane bands, and `diagramFaded` on `background` and `surface`. High-contrast themes pass the
   same matrix with minimums raised to 7:1 (text) and 4.5:1 (indicators).
 - `tests/tui/widgets/widget-colours.test.tsx` draws each widget, focused and not, in a theme whose

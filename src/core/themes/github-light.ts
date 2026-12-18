@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   background: "#ffffff", // bgColor-default
   surface: "#eaeef2", // bgColor-neutral-muted (replaces bgColor-muted #f6f8fa for visibility on white)
+  codeLabel: "#b6cfec", // fgColor-accent (#0969da) lightened to a tag background
   border: "#d1d9e0", // borderColor-default
   fieldBorder: "#808a97", // borderColor-emphasis (#818b98) darkened to meet the non-text contrast check
   text: "#1f2328", // fgColor-default

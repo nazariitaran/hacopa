@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const NORD = defineTheme("nord", "dark", {
   background: "#2e3440", // nord0
   surface: "#3b4252", // nord1
+  codeLabel: "#485767", // nord8 (#88c0d0) darkened to a tag background
   border: "#4c566a", // nord3
   fieldBorder: "#818da5", // nord3 (#4c566a) lightened to meet the non-text contrast check
   text: "#d8dee9", // nord4

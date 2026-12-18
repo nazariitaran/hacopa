@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const GRUVBOX_DARK = defineTheme("gruvbox-dark", "dark", {
   background: "#282828", // bg0
   surface: "#3c3836", // bg1
+  codeLabel: "#4a4e4a", // bright blue (#83a598) darkened to a tag background
   border: "#665c54", // bg3
   fieldBorder: "#928374", // gray
   text: "#ebdbb2", // fg1

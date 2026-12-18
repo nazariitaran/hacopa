@@ -4,6 +4,7 @@ import { defineTheme } from "./tokens.ts";
 export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   background: "#0d1117", // bgColor-default
   surface: "#151b23", // bgColor-muted
+  codeLabel: "#1e334e", // fgColor-accent (#4493f8) darkened to a tag background
   border: "#3d444d", // borderColor-default
   fieldBorder: "#656c76", // borderColor-emphasis
   text: "#f0f6fc", // fgColor-default
