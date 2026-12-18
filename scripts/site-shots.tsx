@@ -64,7 +64,7 @@ const SHOTS: readonly Shot[] = [
       setup.mockInput.pressArrow("down");
     },
   },
-  { name: "mindmap", page: "mindmap", view: "reader", cols: 96 },
+  { name: "mindmap", page: "mindmap", view: "reader", cols: 100 },
   {
     name: "mindmap-view",
     page: "mindmap",
