@@ -232,10 +232,10 @@ describe("the blocks", () => {
     ]);
   });
 
-  test("a code block is on surface, its language named, its lines cut to fit", () => {
+  test("a code block is on surface, its language named at its right, its lines cut to fit", () => {
     const layout = laidOut("```ts\nconst a = 1;\n\nlong line of code\n```\n\n```\nplain\n```", 14);
     expect(layout.lines.map(lineText)).toEqual([
-      " ts           ",
+      "           ts ",
       " const a = 1; ",
       "              ",
       " long line of ",
@@ -247,6 +247,18 @@ describe("the blocks", () => {
     expect(stylesOf(layout, "const a = 1;")).toEqual(["text on surface"]);
     for (const line of layout.lines) {
       for (const run of line.runs) expect(run.style.bg).toBe("surface");
+    }
+  });
+
+  test("a code block's language longer than its room is cut with an ellipsis, still at the right", () => {
+    const source = "```typescript\nx\n```";
+    expect(laidOut(source, 8).lines.map(lineText)[0]).toBe(" types… ");
+    expect(laidOut(source, 12).lines.map(lineText)[0]).toBe(" typescript ");
+    expect(laidOut(source, 2).lines.map(lineText)[0]).toBe("t…");
+    expect(laidOut(source, 1).lines.map(lineText)[0]).toBe("…");
+    for (const width of [1, 3]) {
+      const ellipsis = laidOut(source, width).lines[0]?.runs.find((run) => run.text === "…");
+      expect(ellipsis?.style).toEqual({ fg: "mutedText", bg: "surface" });
     }
   });
 
@@ -557,7 +569,7 @@ describe("code colours", () => {
 
   test("the spans paint the code's runs in their tokens on surface; the rest stays text", () => {
     const layout = laidOut(SOURCE, 40, { code: () => SPANS });
-    expect(texts(layout)).toEqual([" ts", " const a = 1; // one", "     let b;"]);
+    expect(texts(layout)).toEqual([`${" ".repeat(37)}ts`, " const a = 1; // one", "     let b;"]);
     expect(stylesOf(layout, "const")).toEqual(["syntaxKeyword on surface"]);
     expect(stylesOf(layout, "a =")).toEqual(["text on surface"]);
     expect(stylesOf(layout, "1")).toEqual(["syntaxNumber on surface"]);

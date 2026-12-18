@@ -189,7 +189,7 @@ describe("a mermaid fence drawn as code", () => {
     const page = `Intro.\n\n${fence(source)}`;
     expect(laidOut(page, 80)).toEqual(laidOut(page, 80, { fenceViews: {} }));
     expect(texts(laidOut(page, 80)).slice(2)).toEqual([
-      " mermaid",
+      "mermaid".padStart(79),
       " classDiagram",
       "   Animal <|-- Duck",
     ]);
@@ -217,14 +217,14 @@ describe("a mermaid fence drawn as code", () => {
   test("a language that names an object's member, constructor or __proto__, draws as code", () => {
     for (const lang of ["constructor", "__proto__", "toString"]) {
       const layout = laidOut(fence("graph TD\n  a --> b", lang), 80);
-      expect(texts(layout)).toEqual([` ${lang}`, " graph TD", "   a --> b"]);
+      expect(texts(layout)).toEqual([lang.padStart(79), " graph TD", "   a --> b"]);
       expect(revealAncestors(parsePage(fence("x", lang)).nodes, "0:0:0")).toEqual([]);
     }
   });
 
   test("the language matches in any case; another language is not a diagram", () => {
     expect(texts(laidOut(fence(SAMPLES.state, "Mermaid"), 80))[0]).toBe("Order lifecycle");
-    expect(texts(laidOut(fence(SAMPLES.state, "text"), 80))[0]).toBe(" text");
+    expect(texts(laidOut(fence(SAMPLES.state, "text"), 80))[0]).toBe("text".padStart(79));
   });
 });
 
@@ -393,7 +393,7 @@ describe("the diagrams' cache", () => {
     const page = parsePage(fence(`${SAMPLES.c4}\n%% source`));
     // Too wide for its full detail, so drawn it would lay out its compact scene too.
     expect(texts(layoutPage(page, { width: 120, icons: ICONS.unicode, state }))[1]).toBe(
-      " mermaid",
+      "mermaid".padStart(119),
     );
     expect(parse).toHaveBeenCalledTimes(1);
     expect(parse.mock.calls[0]?.[1]).toBe("full");

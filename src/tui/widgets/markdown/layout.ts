@@ -303,8 +303,10 @@ function codeBlockLines(
   const pad: Run[] = padding > 0 ? [{ text: " ", style: CODE }] : [];
   const out: Run[][] = [];
   if (block.fenced && block.lang.length > 0) {
-    const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true);
-    out.push([...pad, ...padRuns(label, room - padding, CODE)]);
+    const label = cutRuns([{ text: block.lang, style: CODE_LABEL }], inner, true, CODE_LABEL);
+    const indent = padding + Math.max(0, inner - runsWidth(label));
+    const left: Run[] = indent > 0 ? [{ text: " ".repeat(indent), style: CODE }] : [];
+    out.push([...left, ...label, ...pad]);
   }
   const spans = blockColours(block, code);
   const lines = spans === undefined ? block.lines : codeLines(block);
