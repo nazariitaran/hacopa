@@ -122,6 +122,7 @@ export default defineConfig({
           items: [{ autogenerate: { directory: "cli" } }],
         },
         "data/data-and-privacy",
+        "release-notes",
       ],
     }),
   ],
