@@ -231,15 +231,15 @@ describe("the frame and the clip", () => {
     expect(widest(layout)).toBeLessThanOrEqual(4);
   });
 
-  test("a tall diagram is cut at the bottom to 2/5 of the screen's rows, with a down cue on its last row", () => {
+  test("a tall diagram is cut at the bottom to 4/5 of the screen's rows, with a down cue on its last row", () => {
     const at = (screenRows?: number) =>
       insideFrame(laidOut(fence(column(12)), 80, screenRows === undefined ? {} : { screenRows }));
     // A screen of unknown height counts as 24 rows.
-    expect(at().length).toBe(9);
-    expect(at(24).length).toBe(9);
-    expect(at(50).length).toBe(20);
-    // A short screen still shows 8 rows.
-    expect(at(10).length).toBe(8);
+    expect(at().length).toBe(19);
+    expect(at(24).length).toBe(19);
+    expect(at(50).length).toBe(40);
+    // A short screen still shows 16 rows.
+    expect(at(10).length).toBe(16);
     const cut = at(50);
     expect(cut.at(-1)?.replace(/[│ ]/g, "")).toBe(ICONS.unicode.moreDown);
     expect(cut.slice(0, -1).join("\n")).not.toContain(ICONS.unicode.moreDown);

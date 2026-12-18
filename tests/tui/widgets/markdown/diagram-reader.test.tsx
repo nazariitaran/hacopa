@@ -280,9 +280,9 @@ describe("a tall diagram in the reader", () => {
 
   test("is cut to a share of the screen's rows, again as the screen's height changes", async () => {
     const { setup } = await mountReader(mount, { body }, { width: 60, height: 40 });
-    expect(framedRows(setup.captureCharFrame())).toBe(16);
+    expect(framedRows(setup.captureCharFrame())).toBe(32);
     expect(setup.captureCharFrame()).toContain("⇓");
     const taller = await step(setup, () => setup.resize(60, 50));
-    expect(framedRows(taller)).toBe(20);
+    expect(framedRows(taller)).toBe(40);
   });
 });

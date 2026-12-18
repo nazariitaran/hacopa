@@ -7,7 +7,7 @@ sidebar:
 
 Write a `mermaid` code fence to render flowcharts, sequence diagrams, state diagrams, entity relationship diagrams, C4 diagrams, or mind maps natively in the terminal using box-drawing characters. Unsupported Mermaid diagram types fall back cleanly to plain code blocks, and the CLI prints the raw Mermaid source.
 
-Each diagram displays a caption showing either its `title` or its diagram kind. Flowcharts, state, ER, and C4 diagrams always lay out top to bottom—if your source specifies another direction, a short note below the diagram says so—while mind maps branch out to both sides of the root node. Each diagram sits in a thin frame. When a diagram is too wide for the page, hacopa automatically switches to a more compact detail level if that fits, or clips the right edge with an overflow marker so you can open it full screen. A diagram taller than two-fifths of the terminal's height is clipped at the bottom the same way.
+Each diagram displays a caption showing either its `title` or its diagram kind. Flowcharts, state, ER, and C4 diagrams always lay out top to bottom—if your source specifies another direction, a short note below the diagram says so—while mind maps branch out to both sides of the root node. Each diagram sits in a thin frame. When a diagram is too wide for the page, hacopa automatically switches to a more compact detail level if that fits, or clips the right edge with an overflow marker so you can open it full screen. A diagram taller than four-fifths of the terminal's height is clipped at the bottom the same way.
 
 ## Flowcharts
 

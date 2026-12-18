@@ -41,9 +41,9 @@ const FRAME_ROOM = 1;
 /** The cells the frame's sides and room take from the width. */
 const FRAME_CELLS = 2 * (1 + FRAME_ROOM);
 /** The share of the screen's rows a diagram's picture takes at most. */
-const SCREEN_SHARE = 0.4;
+const SCREEN_SHARE = 0.8;
 /** The rows a picture is given however short the screen. */
-const LEAST_ROWS = 8;
+const LEAST_ROWS = 16;
 /** Assumed when the reader does not know the screen's height. */
 const DEFAULT_SCREEN_ROWS = 24;
 
