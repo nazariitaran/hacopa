@@ -130,6 +130,7 @@ export class KitPageLineRenderable extends TextRenderable {
       fg: colourOf(colours, run.style.fg),
       ...(run.style.bg === undefined ? {} : { bg: colourOf(colours, run.style.bg) }),
       attributes: attributesOf(run.style),
+      ...(run.style.link === undefined ? {} : { link: { url: run.style.link } }),
     }));
     this.content =
       chunks.length === 0

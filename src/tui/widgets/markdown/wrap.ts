@@ -1,11 +1,15 @@
 // Inline text wrapped at word boundaries by display width. Pure.
 import type { Inline } from "../../../core/markdown/segments.ts";
+import { webLinkUrl } from "../../../core/web-link.ts";
 import { cells, graphemesOf, type Run, type RunStyle } from "./runs.ts";
 
 /** How a token draws inside a block whose text has `base`. */
 export function tokenStyle(token: Inline, base: RunStyle): RunStyle {
   let style: RunStyle = base;
-  if (token.href !== undefined || token.page !== undefined || token.ticket !== undefined) {
+  if (token.href !== undefined) {
+    const link = webLinkUrl(token.href);
+    style = { ...style, fg: "accent", underline: true, ...(link === undefined ? {} : { link }) };
+  } else if (token.page !== undefined || token.ticket !== undefined) {
     style = { ...style, fg: "accent", underline: true };
   } else if (token.image !== undefined) {
     style = { ...style, fg: "mutedText", italic: true };

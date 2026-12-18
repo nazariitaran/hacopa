@@ -81,6 +81,46 @@ describe("the blocks", () => {
     expect(stylesOf(layout, "alt")).toEqual(["mutedText italic"]);
   });
 
+  test("a web link's runs carry its URL, on every line it wraps over; other links carry none", () => {
+    const source = [
+      "[inline](https://x.y/a) [ref][r] <https://x.y/auto> https://x.y/bare www.x.y me@x.io",
+      "[relative](Install) [js](javascript:alert(1)) [[Page]] [[#3]]",
+      "",
+      "[r]: https://x.y/ref",
+      "",
+      "| cell |",
+      "| --- |",
+      "| [in a table](https://x.y/t) |",
+    ].join("\n");
+    const linked = new Map<string, string | undefined>();
+    for (const line of laidOut(source, 30).lines) {
+      for (const run of line.runs) {
+        const text = run.text.trim();
+        if (text !== "" && run.style.underline === true) {
+          linked.set(text, run.style.link);
+        }
+      }
+    }
+    expect(Object.fromEntries(linked)).toEqual({
+      inline: "https://x.y/a",
+      ref: "https://x.y/ref",
+      "https://x.y/auto": "https://x.y/auto",
+      "https://x.y/bare": "https://x.y/bare",
+      "www.x.y": "http://www.x.y",
+      "me@x.io": "mailto:me@x.io",
+      relative: undefined,
+      js: undefined,
+      Page: undefined,
+      "#3": undefined,
+      "in a table": "https://x.y/t",
+    });
+
+    const wrapped = laidOut("[a link that wraps](https://x.y/w)", 8).lines.map((line) =>
+      line.runs.map((run) => run.style.link),
+    );
+    expect(wrapped).toEqual([["https://x.y/w"], ["https://x.y/w"], ["https://x.y/w"]]);
+  });
+
   test("bullet and numbered lists nest by indent; a wrapped item hangs under its text", () => {
     const source = "- a\n  - b\n    - c\n- d\n\n1. one\n2. two\n   - under\n\n- a long item text";
     expect(texts(laidOut(source, 24))).toEqual([

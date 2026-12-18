@@ -656,6 +656,50 @@ describe("an open command", () => {
   );
 });
 
+describe("a web link", () => {
+  test(
+    "is written as an OSC 8 hyperlink to its URL when the terminal supports them",
+    async () => {
+      const home = newHome();
+      const env = { HACOPA_HOME: home };
+      const cwd = workFolder("repo");
+      const { project } = await createProject({ cwd, env, name: "demo" });
+      const handle = await openProject(project, env);
+      try {
+        await createPage(handle, {
+          name: "Links",
+          body: "Read [docs](https://example.com) first.",
+        });
+      } finally {
+        await handle.close();
+      }
+      const run = await runTui({
+        kitty: false,
+        home,
+        cwd,
+        // OpenTUI turns hyperlinks on for a terminal it knows has them, here from TERM alone.
+        env: { TERM: "xterm-ghostty" },
+        args: ["page", "open", "Links"],
+        actions: [
+          {
+            after: [...ready(false), "first."],
+            delay: 50,
+            run: (session) => session.write(CTRL_C),
+          },
+        ],
+      });
+      expect(run.exitCode).toBe(0);
+      // What each hyperlink to the URL draws, up to the sequence that ends it.
+      const linked = run.output
+        .split("\x1b]8;")
+        .filter((part) => part.split(";")[1]?.startsWith("https://example.com\x1b\\") === true)
+        .map((part) => stripSequences(`\x1b]8;${part}`));
+      expect(linked).toEqual(["docs"]);
+    },
+    TIMEOUT,
+  );
+});
+
 describe("the plan view", () => {
   /** The rows the output from `from` writes, at `cols` columns, joined by line breaks. */
   function rowsWritten(text: string, cols: number, rows: number): string {

@@ -20,6 +20,8 @@ export interface RunStyle {
   readonly italic?: true;
   readonly underline?: true;
   readonly strike?: true;
+  /** A web link's URL (`webLinkUrl()`), drawn as a terminal hyperlink the terminal opens. */
+  readonly link?: string;
 }
 
 export interface Run {

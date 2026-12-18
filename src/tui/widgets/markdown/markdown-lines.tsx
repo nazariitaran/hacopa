@@ -31,15 +31,22 @@ export function MarkdownLine(props: { readonly line: PageLine; readonly bg?: str
   const spans = [];
   let runNumber = 0;
   for (const run of line.runs) {
+    const look = {
+      fg: colours[run.style.fg],
+      ...given({ bg: run.style.bg !== undefined ? colours[run.style.bg] : bg }),
+      attributes: attributesOf(run.style),
+    };
+    const key = `run-${runNumber++}`;
     spans.push(
-      <span
-        key={`run-${runNumber++}`}
-        fg={colours[run.style.fg]}
-        {...given({ bg: run.style.bg !== undefined ? colours[run.style.bg] : bg })}
-        attributes={attributesOf(run.style)}
-      >
-        {sanitize(run.text)}
-      </span>,
+      run.style.link === undefined ? (
+        <span key={key} {...look}>
+          {sanitize(run.text)}
+        </span>
+      ) : (
+        <a key={key} href={run.style.link} {...look}>
+          {sanitize(run.text)}
+        </a>
+      ),
     );
   }
   return (

@@ -82,7 +82,8 @@ the rules hacopa follows for each.
 
 1. Run `bun test tests/tui/pty.test.ts` and `bun scripts/bench-tui-start.ts`.
 2. In Terminal.app, Rex, and tmux: check no startup queries leak, title restores, OSC 11 margins
-   match and reset on exit, and quit/crash/signals restore the terminal.
+   match and reset on exit, quit/crash/signals restore the terminal, and a page's markdown web
+   link opens with the terminal's link click (an OSC 8 hyperlink where the terminal supports one).
 3. Run `bun scripts/try-fields.tsx` in all three: verify `ctrl+`/`cmd+`, mouse copy/paste (and
    remote OSC 52), click cursor placement, shift-selections, and line moves.
 4. Recheck `<text>` `content`/children switching, `ScrollBarRenderable` thumb sizing, and whether

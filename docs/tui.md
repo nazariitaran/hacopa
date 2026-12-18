@@ -199,6 +199,11 @@ hint wording live in code and tests.
   anchored thread); markdown stops hook into `MARKDOWN_STOPS`; extra stop keys use `stopCommand()`
   in `APP_COMMANDS`; extra context fields extend `ReaderData` via TypeScript declaration merging and
   `usePageData()`.
+- Web links are terminal hyperlinks (OSC 8): a run's `link`, set from `webLinkUrl()`
+  (`src/core/web-link.ts`, http, https and mailto only, percent-encoded to printable ASCII), becomes
+  the chunk's `link`, and the terminal opens it as it opens a URL it detects in the text. hacopa
+  never opens a URL itself, so a link opens on the machine of the person at the terminal, over ssh
+  or a multiplexer too. OpenTUI sends hyperlinks only when the terminal reports them.
 - Only visible content emits stops (hidden tabs/expanders emit none until opened via
   `context.state`; revealing a thread opens ancestor containers and calls fence `reveal()` first).
   `readOnly` omits write stops (such as task ticks). Task ticks queue via `tickTask()` against the

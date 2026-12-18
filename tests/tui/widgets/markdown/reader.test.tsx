@@ -46,6 +46,21 @@ function items(count: number): string {
 }
 
 describe("drawing", () => {
+  test("a web link's text is a terminal hyperlink to its URL; a link to a page or a path is not", async () => {
+    const body = "[docs](https://x.y/docs) https://x.y/bare [[Page]] [rel](Install)";
+    const { setup } = await mountReader({ body });
+    const chunks = pageLines(setup).flatMap((line) => line.content.chunks);
+    const links = chunks
+      .filter((chunk) => chunk.text.trim() !== "")
+      .map((chunk) => [chunk.text.trim(), chunk.link?.url]);
+    expect(links).toEqual([
+      ["docs", "https://x.y/docs"],
+      ["https://x.y/bare", "https://x.y/bare"],
+      ["Page", undefined],
+      ["rel", undefined],
+    ]);
+  });
+
   test("only the lines on screen are drawn, however long the page", async () => {
     const { setup } = await mountReader({ body: items(5000) });
     expect(shownRows(setup.captureCharFrame(), VIEWPORT)[0]).toBe("• Line 1");

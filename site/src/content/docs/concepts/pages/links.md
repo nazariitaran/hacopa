@@ -33,7 +33,7 @@ Add a pipe (`|`) to override the link text with your own label: `[[architecture/
 
 ## Wiki links vs. standard Markdown links
 
-Standard Markdown links like `[changelog](https://example.com/changelog)` are always treated as external URLs, never as internal page links. Always use `[[...]]` to link within a hacopa project.
+Standard Markdown links like `[changelog](https://example.com/changelog)` are always treated as external URLs, never as internal page links. Always use `[[...]]` to link within a hacopa project. In the TUI, a web link (`http`, `https` or `mailto`) opens the way your terminal opens any link, such as with cmd-click, in terminals that support hyperlinks.
 
 ## Broken links
 
