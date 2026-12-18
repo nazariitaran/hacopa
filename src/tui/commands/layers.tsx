@@ -51,15 +51,29 @@ export function useCommandContext(): RunContext {
   return useCommands().context;
 }
 
+const focusedEditorMatchers = new WeakMap<CliRenderer, ReactiveMatcher>();
+
 /** False while a field has focus, so typed letters reach the field; it tells the footer when it flips. */
-function noFieldFocused(renderer: CliRenderer): ReactiveMatcher {
-  return {
+export function noFieldFocused(renderer: CliRenderer): ReactiveMatcher {
+  let matcher = focusedEditorMatchers.get(renderer);
+  if (matcher !== undefined) return matcher;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  matcher = {
     get: () => renderer.currentFocusedEditor === null,
     subscribe(onChange) {
-      renderer.on(CliRenderEvents.FOCUSED_EDITOR, onChange);
-      return () => renderer.off(CliRenderEvents.FOCUSED_EDITOR, onChange);
+      if (listeners.size === 0) renderer.on(CliRenderEvents.FOCUSED_EDITOR, notify);
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+        if (listeners.size === 0) renderer.off(CliRenderEvents.FOCUSED_EDITOR, notify);
+      };
     },
   };
+  focusedEditorMatchers.set(renderer, matcher);
+  return matcher;
 }
 
 export interface LayerOptions {

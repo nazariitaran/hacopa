@@ -14,6 +14,8 @@ export const ROSE_PINE = defineTheme("rose-pine", "dark", {
   selection: "#403d52", // highlight med
   commentHighlight: "#3f2f18", // gold (#f6c177) darkened to a highlight background
   commentActive: "#7a312e", // rose (#ebbcba) darkened to a highlight background
+  searchMatch: "#1e414d", // foam (#9ccfd8) darkened to a highlight background
+  searchActive: "#f6c177", // gold
   caret: "#e0def4", // text
   statusBacklog: "#9692ae", // subtle (#908caa) lightened to meet the contrast check
   statusUnstarted: "#499ec1", // pine (#31748f) lightened to meet the contrast check

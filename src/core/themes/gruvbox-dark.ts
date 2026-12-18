@@ -14,6 +14,8 @@ export const GRUVBOX_DARK = defineTheme("gruvbox-dark", "dark", {
   selection: "#504945", // bg2
   commentHighlight: "#4a3c1c", // bright yellow (#fabd2f) darkened to a highlight background
   commentActive: "#624025", // bright orange (#fe8019) darkened to a highlight background
+  searchMatch: "#25493b", // bright aqua (#8ec07c) darkened to a highlight background
+  searchActive: "#fabd2f", // bright yellow
   caret: "#fbf1c7", // fg0
   statusBacklog: "#a89984", // fg4
   statusUnstarted: "#83a598", // bright blue

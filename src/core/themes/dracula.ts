@@ -14,6 +14,8 @@ export const DRACULA = defineTheme("dracula", "dark", {
   selection: "#44475a", // selection
   commentHighlight: "#46491c", // yellow (#f1fa8c) darkened to a highlight background
   commentActive: "#6e4d2a", // orange (#ffb86c) darkened to a highlight background
+  searchMatch: "#214b55", // cyan (#8be9fd) darkened to a highlight background
+  searchActive: "#ffb86c", // orange
   caret: "#f8f8f2", // foreground
   statusBacklog: "#99a3c4", // comment (#6272a4) lightened to meet the contrast check
   statusUnstarted: "#8be9fd", // cyan

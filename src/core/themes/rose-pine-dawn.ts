@@ -14,6 +14,8 @@ export const ROSE_PINE_DAWN = defineTheme("rose-pine-dawn", "light", {
   selection: "#dfdad9", // highlight med
   commentHighlight: "#f2e9dd", // gold (#ea9d34) lightened to a highlight background
   commentActive: "#efd6d4", // rose (#d7827e) lightened to a highlight background
+  searchMatch: "#d4ebe9", // foam (#56949f) lightened to a highlight background
+  searchActive: "#9e5c0a", // gold (#ea9d34) darkened to meet the contrast check
   caret: "#464261", // text
   statusBacklog: "#797593", // subtle
   statusUnstarted: "#286983", // pine

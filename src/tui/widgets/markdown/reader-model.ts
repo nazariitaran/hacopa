@@ -4,6 +4,10 @@ import {
   CARET_HIGHLIGHT,
   createAnchor,
   createAnchors,
+  type HighlightId,
+  resolveAnchor,
+  SEARCH_ACTIVE_HIGHLIGHT,
+  SEARCH_MATCH_HIGHLIGHT,
   SELECTION_HIGHLIGHT,
   type SelectionPoint,
 } from "../../../core/markdown/anchors.ts";
@@ -17,7 +21,19 @@ import {
   wordSpan,
 } from "../../../core/markdown/caret.ts";
 import type { PageCheckProblem } from "../../../core/markdown/page-check.ts";
-import { type ParsedPage, type Segment, segmentsOf } from "../../../core/markdown/segments.ts";
+import {
+  type DocumentMatch,
+  DocumentSearchIndex,
+  type DocumentSearchResults,
+  EMPTY_SEARCH_RESULTS,
+} from "../../../core/markdown/search.ts";
+import {
+  type CodeBlock,
+  type ParsedPage,
+  type Segment,
+  segmentsOf,
+  walk,
+} from "../../../core/markdown/segments.ts";
 import { type CodeFiletype, type SyntaxSpan, tokenizeCode } from "../../../core/syntax.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
@@ -27,11 +43,13 @@ import {
   applyLineHighlights,
   buildVisibleSegmentMap,
   type ColumnHighlightRange,
+  collapsedNodeIds,
   expandsTabs,
   resolveOneAnchor,
   revealAncestors,
   segmentColumnToIndex,
   segmentIndexToColumn,
+  segmentRangesToColumns,
   threadHighlights,
   type VisibleSegmentMap,
 } from "./highlights.ts";
@@ -39,6 +57,8 @@ import { type LayoutOptions, layoutPage } from "./layout.ts";
 import {
   type BlockViews,
   cells,
+  type FenceView,
+  fenceViewOf,
   type MarkdownStops,
   type PageLayout,
   type PageLine,
@@ -50,6 +70,7 @@ import {
   stopColumns,
   type ViewState,
 } from "./runs.ts";
+import { FENCE_VIEWS } from "./views.ts";
 
 /** Notice emitted when `c` is pressed on whitespace in keyboard select mode. */
 export const MOVE_ONTO_WORD_NOTICE = "move onto a word to comment";
@@ -138,6 +159,43 @@ interface SegmentCache {
   readonly byKey: ReadonlyMap<string, { readonly index: number; readonly segment: Segment }>;
 }
 
+/** Preferred width of the floating search box in terminal cells, clamped to fit narrow panes. */
+export const FIND_BAR_PREFERRED_WIDTH = 34;
+export const FIND_BAR_MIN_WIDTH = 16;
+
+/** Compute the floating search bar's width in terminal cells for an available content width. */
+export function findBarWidth(viewportWidth: number): number {
+  const available = viewportWidth > 0 ? viewportWidth : FIND_BAR_PREFERRED_WIDTH;
+  return Math.max(
+    Math.min(FIND_BAR_MIN_WIDTH, available),
+    Math.min(FIND_BAR_PREFERRED_WIDTH, available),
+  );
+}
+
+/** Compute the floating search bar's height in terminal rows: 1 when compact, 3 when framed. */
+export function findBarHeight(viewportHeight: number): 1 | 3 {
+  return viewportHeight > 0 && viewportHeight < 4 ? 1 : 3;
+}
+
+export type FindBarDock = "top" | "bottom";
+
+/** Snapshot of in-document find state, read by the floating search box. */
+export interface FindSnapshot {
+  readonly open: boolean;
+  readonly query: string;
+  readonly count: number;
+  /** 0-based active match index, or -1 when there are no matches. */
+  readonly active: number;
+  /** Vertical dock: top-right normally, bottom-right when a top match sits behind the bar. */
+  readonly dock: FindBarDock;
+}
+
+interface MatchLocation {
+  readonly line: number;
+  readonly visualStart: number;
+  readonly visualEnd: number;
+}
+
 const KEPT_WIDTHS = 4;
 
 function revealKey(request: RevealThreadRequest | null | undefined): string | null {
@@ -169,10 +227,29 @@ export class ReaderModel {
   private visibleCache: { layout: PageLayout; map: VisibleSegmentMap } | undefined;
   private selectState: SelectState | null = null;
   private readonly selectListeners = new Set<() => void>();
+  private searchIndexCache: DocumentSearchIndex | undefined;
+  private findOpen = false;
+  private findQuery = "";
+  private rawFindResults: DocumentSearchResults = EMPTY_SEARCH_RESULTS;
+  private findResults: DocumentSearchResults = EMPTY_SEARCH_RESULTS;
+  private activeMatchIndex = -1;
+  private activeMatchLocation: MatchLocation | undefined;
+  private findDock: FindBarDock = "top";
+  private findAnchor: { segment: number; offset: number } = { segment: 0, offset: 0 };
+  private readonly searchRangesCache = new Map<string, readonly ColumnHighlightRange[]>();
+  private findSnapshotCache: FindSnapshot = {
+    open: false,
+    query: "",
+    count: 0,
+    active: -1,
+    dock: "top",
+  };
+  private readonly findListeners = new Set<() => void>();
   private highlightVersion = 0;
   private lastRevealKey: string | null = null;
   private pendingReveal: number | null = null;
   private width = 0;
+  private contentWidth = 0;
   private height = 0;
   private top = 0;
   private stopKey: string | null = null;
@@ -206,8 +283,18 @@ export class ReaderModel {
         this.values.has(key) ? (this.values.get(key) as T) : initial,
       set: (key, value) => {
         if (this.values.get(key) === value && this.values.has(key)) return;
+        const prevAnchor = this.findOpen ? this.activeMatchAnchor() : undefined;
         this.values.set(key, value);
-        this.relayout();
+        this.relayout(false, false);
+        if (this.findOpen) {
+          if (!key.endsWith(":open") && !key.endsWith(":tab")) {
+            this.recomputeFindResults(prevAnchor);
+            this.highlightVersion++;
+          } else {
+            this.updateFindDock();
+          }
+        }
+        this.refresh();
       },
     };
   }
@@ -225,14 +312,28 @@ export class ReaderModel {
     const was = this.input;
     this.input = next;
     if (was.source !== next.source) this.lineStarts = undefined;
+    const prevAnchor =
+      was.page !== next.page && this.findOpen ? this.activeMatchAnchor() : undefined;
     if (was.page !== next.page) {
       this.segmentCache = undefined;
       this.threadRanges = undefined;
       this.visibleCache = undefined;
+      this.searchIndexCache = undefined;
+      this.searchRangesCache.clear();
       this.code = new Map();
       if (this.selectState !== null) this.clearSelectState();
     }
     if (was.threads !== next.threads) this.threadRanges = undefined;
+
+    let findChanged = false;
+    if (next.message !== undefined) {
+      if (this.findOpen) {
+        this.resetFindState();
+        findChanged = true;
+      }
+    } else if (was.page !== next.page && this.findOpen) {
+      findChanged = true;
+    }
 
     const layoutChanged =
       was.page !== next.page ||
@@ -247,7 +348,8 @@ export class ReaderModel {
     const highlightsChanged =
       was.page !== next.page ||
       was.threads !== next.threads ||
-      was.activeThreadId !== next.activeThreadId;
+      was.activeThreadId !== next.activeThreadId ||
+      findChanged;
     if (highlightsChanged) this.highlightVersion++;
 
     const nextRevealKey = revealKey(next.revealThreadId);
@@ -263,7 +365,13 @@ export class ReaderModel {
       this.entering = next.entry;
     }
 
-    if (layoutChanged) this.relayout();
+    if (layoutChanged) {
+      this.relayout(false, false);
+      if (was.page !== next.page && this.findOpen && next.message === undefined) {
+        this.recomputeFindResults(prevAnchor);
+      }
+      this.refresh();
+    }
     // Only a diagram's rows follow the screen's height, and they hold no text, so the text's
     // segments and a keyboard selection over them stay as they were.
     else if (was.screenRows !== next.screenRows) this.relayout(true);
@@ -324,13 +432,25 @@ export class ReaderModel {
 
     const updates = revealAncestors(this.input.page.nodes, resolved.segmentKey);
     let stateChanged = false;
+    let fenceStateChanged = false;
     for (const { key, value } of updates) {
       if (this.values.get(key) !== value || !this.values.has(key)) {
         this.values.set(key, value);
         stateChanged = true;
+        if (!key.endsWith(":open") && !key.endsWith(":tab")) fenceStateChanged = true;
       }
     }
-    if (stateChanged) this.relayout();
+    if (stateChanged) {
+      const prevAnchor = fenceStateChanged && this.findOpen ? this.activeMatchAnchor() : undefined;
+      this.relayout(false, false);
+      if (fenceStateChanged && this.findOpen) {
+        this.recomputeFindResults(prevAnchor);
+        this.highlightVersion++;
+      } else if (this.findOpen) {
+        this.updateFindDock();
+      }
+      this.refresh();
+    }
 
     const laid = this.layout();
     if (laid === undefined) return;
@@ -373,16 +493,30 @@ export class ReaderModel {
   setWidth(width: number): void {
     if (width <= 0 || width === this.width) return;
     this.width = width;
+    this.activeMatchLocation = undefined;
     this.top = this.clamped(this.top);
+    if (this.findOpen && this.findQuery.length > 0) {
+      this.refilterFindResults();
+    } else {
+      this.updateFindDock();
+    }
     this.refresh();
     this.enterWhenReady();
     this.revealWhenReady();
+  }
+
+  /** Available width of the content row (excluding scrollbar and outer padding) for find bar geometry. */
+  setContentWidth(width: number): void {
+    if (width <= 0 || width === this.contentWidth) return;
+    this.contentWidth = width;
+    if (this.findOpen) this.updateFindDock();
   }
 
   setHeight(height: number): void {
     if (height <= 0 || height === this.height) return;
     this.height = height;
     this.top = this.clamped(this.top);
+    this.updateFindDock();
     this.refresh();
     this.enterWhenReady();
     this.revealWhenReady();
@@ -455,11 +589,14 @@ export class ReaderModel {
     return this.top !== was;
   }
 
-  scrollTo(line: number): void {
+  scrollTo(line: number, repaint = true): void {
     const next = this.clamped(Math.round(line));
     if (next === this.top) return;
     this.top = next;
-    this.refresh();
+    if (repaint) {
+      if (this.findOpen) this.updateFindDock();
+      this.refresh();
+    }
   }
 
   scrollBy(lines: number): void {
@@ -834,7 +971,7 @@ export class ReaderModel {
       this.selectState === null && stop !== undefined && this.onScreen(stop)
         ? Object.keys(stop.actions)
         : [];
-    return `${this.canWalk(1)} ${this.canWalk(-1)} ${actions.join(" ")}|${this.inSelectMode()}|${this.canSelect()}`;
+    return `${this.canWalk(1)} ${this.canWalk(-1)} ${actions.join(" ")}|${this.inSelectMode()}|${this.canSelect()}|${this.canFind()}|${this.findOpen}|${this.findResults.count > 0}`;
   }
 
   private clamped(line: number): number {
@@ -971,19 +1108,566 @@ export class ReaderModel {
   private highlightedRuns(runs: readonly Run[]): readonly Run[] {
     const threads = this.threadHighlightMap();
     const select = this.selectRanges;
-    if (threads.size === 0 && (select === undefined || select.size === 0)) return runs;
+    const hasSearch = this.findOpen && this.findResults.count > 0;
+    if (threads.size === 0 && (select === undefined || select.size === 0) && !hasSearch) {
+      return runs;
+    }
     const active = this.input.activeThreadId ?? null;
     return applyLineHighlights(
       runs,
       (segmentKey) => {
         const t = threads.get(segmentKey);
         const s = select?.get(segmentKey);
-        if (t === undefined) return s;
-        if (s === undefined) return t;
-        return [...t, ...s];
+        const f = hasSearch ? this.searchRangesFor(segmentKey) : undefined;
+        if (f === undefined) {
+          if (t === undefined) return s;
+          if (s === undefined) return t;
+          return [...t, ...s];
+        }
+        if (t === undefined && s === undefined) return f;
+        return [...(t ?? []), ...(s ?? []), ...f];
       },
       active,
     );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // In-document find
+
+  /** True when the document has loaded, non-empty content that can be searched. */
+  canFind(): boolean {
+    return this.input.message === undefined && this.input.reading !== true;
+  }
+
+  isFindOpen(): boolean {
+    return this.findOpen;
+  }
+
+  findSnapshot(): FindSnapshot {
+    return this.findSnapshotCache;
+  }
+
+  subscribeFind(listener: () => void): () => void {
+    this.findListeners.add(listener);
+    return () => this.findListeners.delete(listener);
+  }
+
+  private notifyFindListeners(): void {
+    const next: FindSnapshot = {
+      open: this.findOpen,
+      query: this.findQuery,
+      count: this.findResults.count,
+      active: this.activeMatchIndex,
+      dock: this.findDock,
+    };
+    const prev = this.findSnapshotCache;
+    if (
+      prev.open === next.open &&
+      prev.query === next.query &&
+      prev.count === next.count &&
+      prev.active === next.active &&
+      prev.dock === next.dock
+    ) {
+      return;
+    }
+    this.findSnapshotCache = next;
+    for (const listener of [...this.findListeners]) listener();
+  }
+
+  /** Opens in-document find (or keeps the existing query when already open). */
+  openFind(): boolean {
+    if (!this.canFind()) return false;
+    if (this.selectState !== null) this.clearSelectState();
+    if (this.stopKey !== null) this.stopKey = null;
+    if (!this.findOpen) {
+      this.findOpen = true;
+      this.findQuery = "";
+      this.rawFindResults = EMPTY_SEARCH_RESULTS;
+      this.findResults = EMPTY_SEARCH_RESULTS;
+      this.activeMatchIndex = -1;
+      this.activeMatchLocation = undefined;
+      this.findDock = "top";
+      this.searchRangesCache.clear();
+      this.findAnchor = this.viewportSearchAnchor();
+      this.notifyFindListeners();
+      this.refresh();
+    } else {
+      this.refresh();
+    }
+    return true;
+  }
+
+  /** Closes in-document find and clears all match highlights, keeping scroll position. */
+  closeFind(): boolean {
+    if (!this.findOpen) return false;
+    this.resetFindState();
+    this.highlightVersion++;
+    this.refresh();
+    return true;
+  }
+
+  /** Updates the search query, jumps to the nearest drawn match from the current anchor, and highlights. */
+  setFindQuery(query: string): void {
+    if (!this.findOpen || query === this.findQuery) return;
+    this.findQuery = query;
+    this.searchRangesCache.clear();
+    if (query.length === 0) {
+      this.rawFindResults = EMPTY_SEARCH_RESULTS;
+      this.findResults = EMPTY_SEARCH_RESULTS;
+      this.activeMatchIndex = -1;
+      this.activeMatchLocation = undefined;
+      this.findDock = "top";
+    } else {
+      this.rawFindResults = this.searchIndex().search(query);
+      this.findResults = this.filterReachable(this.rawFindResults);
+      this.activeMatchIndex =
+        this.findResults.count === 0
+          ? -1
+          : this.findResults.nearestFrom(this.findAnchor.segment, this.findAnchor.offset);
+      this.resolveAndScrollActiveMatch(1);
+    }
+    this.highlightVersion++;
+    this.notifyFindListeners();
+    this.refresh();
+  }
+
+  /** Steps to the next (`1`) or previous (`-1`) drawn match, wrapping around. */
+  stepFind(step: Step): boolean {
+    const count = this.findResults.count;
+    if (!this.findOpen || count === 0) return false;
+    const prevMatch = this.findResults.at(this.activeMatchIndex);
+    if (prevMatch !== undefined) this.searchRangesCache.delete(prevMatch.segmentKey);
+
+    this.activeMatchIndex =
+      this.activeMatchIndex < 0
+        ? step > 0
+          ? 0
+          : count - 1
+        : (this.activeMatchIndex + step + count) % count;
+
+    this.resolveAndScrollActiveMatch(step);
+    const nextMatch = this.findResults.at(this.activeMatchIndex);
+    if (nextMatch !== undefined) {
+      this.searchRangesCache.delete(nextMatch.segmentKey);
+      this.findAnchor = { segment: nextMatch.segment, offset: nextMatch.start };
+    }
+    this.highlightVersion++;
+    this.notifyFindListeners();
+    this.refresh();
+    return true;
+  }
+
+  private resetFindState(): void {
+    this.findOpen = false;
+    this.findQuery = "";
+    this.rawFindResults = EMPTY_SEARCH_RESULTS;
+    this.findResults = EMPTY_SEARCH_RESULTS;
+    this.activeMatchIndex = -1;
+    this.activeMatchLocation = undefined;
+    this.findDock = "top";
+    this.searchRangesCache.clear();
+    this.notifyFindListeners();
+  }
+
+  /** Collects code blocks inside collapsed nodes whose fence view defines `hidesCode()`. */
+  private collapsedFenceViews(
+    collapsed: ReadonlySet<string>,
+  ): ReadonlyMap<string, { readonly block: CodeBlock; readonly view: FenceView }> {
+    const fences = new Map<string, { readonly block: CodeBlock; readonly view: FenceView }>();
+    if (collapsed.size === 0) return fences;
+    walk(this.input.page.nodes, (node) => {
+      if (node.kind !== "markdown" || !collapsed.has(node.id)) return;
+      for (const [index, block] of node.blocks.entries()) {
+        if (block.kind !== "code") continue;
+        const view = fenceViewOf(FENCE_VIEWS, block);
+        if (view?.hidesCode !== undefined) {
+          fences.set(`${node.id}:${index}`, { block, view });
+        }
+      }
+    });
+    return fences;
+  }
+
+  /**
+   * Filters raw search results to matches that are currently drawn or inside collapsed containers
+   * (excluding visible dropped table columns and fences whose `FenceView.hidesCode()` hides code).
+   */
+  private filterReachable(raw: DocumentSearchResults): DocumentSearchResults {
+    if (raw.count === 0) return raw;
+    const visible = this.visibleSegments()?.indexByKey;
+    if (visible === undefined) return raw;
+    const collapsed = collapsedNodeIds(this.input.page.nodes, this.state);
+    const collapsedFences = this.collapsedFenceViews(collapsed);
+    const fenceHidden = new Map<string, boolean>();
+    return raw.filter((segmentKey) => {
+      if (visible.has(segmentKey)) return true;
+      const firstSep = segmentKey.indexOf(":");
+      const nodeId = firstSep < 0 ? segmentKey : segmentKey.slice(0, firstSep);
+      if (!collapsed.has(nodeId)) return false;
+      const lastSep = segmentKey.lastIndexOf(":");
+      const blockKey = lastSep < 0 ? segmentKey : segmentKey.slice(0, lastSep);
+      const fence = collapsedFences.get(blockKey);
+      if (fence !== undefined) {
+        let hidden = fenceHidden.get(blockKey);
+        if (hidden === undefined) {
+          hidden = fence.view.hidesCode?.(fence.block, blockKey, this.state) === true;
+          fenceHidden.set(blockKey, hidden);
+        }
+        return !hidden;
+      }
+      return true;
+    });
+  }
+
+  /** Captures a context-based anchor for the active match so refresh/fence changes track it across edits. */
+  private activeMatchAnchor(): PageThreadAnchor | undefined {
+    const match = this.findResults.at(this.activeMatchIndex);
+    const idx = this.searchIndexCache;
+    if (match === undefined || idx === undefined) return undefined;
+    return createAnchor(idx.segments, match.segment, match.start, match.end);
+  }
+
+  private recomputeFindResults(prevAnchor: PageThreadAnchor | undefined): void {
+    this.searchRangesCache.clear();
+    this.activeMatchLocation = undefined;
+    if (this.findQuery.length === 0) {
+      this.rawFindResults = EMPTY_SEARCH_RESULTS;
+      this.findResults = EMPTY_SEARCH_RESULTS;
+      this.activeMatchIndex = -1;
+      this.findDock = "top";
+      this.findAnchor = this.viewportSearchAnchor();
+      this.notifyFindListeners();
+      return;
+    }
+    const idx = this.searchIndex();
+    this.rawFindResults = idx.search(this.findQuery);
+    this.findResults = this.filterReachable(this.rawFindResults);
+    const resolved = prevAnchor === undefined ? undefined : resolveAnchor(idx.segments, prevAnchor);
+    if (resolved !== undefined) {
+      this.findAnchor = { segment: resolved.segment, offset: resolved.start };
+    } else {
+      this.findAnchor = this.viewportSearchAnchor();
+    }
+    if (this.findResults.count === 0) {
+      this.activeMatchIndex = -1;
+      this.findDock = "top";
+    } else {
+      this.activeMatchIndex = this.findResults.nearestFrom(
+        this.findAnchor.segment,
+        this.findAnchor.offset,
+      );
+      this.resolveAndScrollActiveMatch(1);
+    }
+    this.notifyFindListeners();
+  }
+
+  /** Re-filters cached raw results after a width change (e.g. table columns appearing/disappearing). */
+  private refilterFindResults(): void {
+    const prevMatch = this.findResults.at(this.activeMatchIndex);
+    const nextResults = this.filterReachable(this.rawFindResults);
+    if (nextResults === this.findResults) {
+      this.updateFindDock();
+      return;
+    }
+    this.findResults = nextResults;
+    this.searchRangesCache.clear();
+    this.highlightVersion++;
+
+    let kept = -1;
+    if (prevMatch !== undefined && nextResults.count > 0) {
+      const at = nextResults.nearestFrom(prevMatch.segment, prevMatch.start);
+      const candidate = nextResults.at(at);
+      if (
+        candidate !== undefined &&
+        candidate.segment === prevMatch.segment &&
+        candidate.start === prevMatch.start
+      ) {
+        kept = at;
+      }
+    }
+    if (kept >= 0) {
+      this.activeMatchIndex = kept;
+      this.findDock = this.dockFor(this.activeLocation());
+    } else if (nextResults.count === 0) {
+      this.activeMatchIndex = -1;
+      this.activeMatchLocation = undefined;
+      this.findDock = "top";
+    } else {
+      this.activeMatchIndex = nextResults.nearestFrom(
+        this.findAnchor.segment,
+        this.findAnchor.offset,
+      );
+      this.resolveAndScrollActiveMatch(1);
+    }
+    this.notifyFindListeners();
+  }
+
+  /** Builds the reusable search index over all document segments (reachability is filtered per query). */
+  private searchIndex(): DocumentSearchIndex {
+    if (this.searchIndexCache !== undefined) return this.searchIndexCache;
+    this.searchIndexCache = new DocumentSearchIndex(this.segments().segments);
+    return this.searchIndexCache;
+  }
+
+  /** First searchable segment and offset at or after the top of the current viewport. */
+  private viewportSearchAnchor(): { segment: number; offset: number } {
+    const laid = this.layout();
+    if (laid === undefined) return { segment: 0, offset: 0 };
+    const idx = this.searchIndex();
+    const { byKey } = this.segments();
+    for (let i = this.top; i < laid.lines.length; i++) {
+      const line = laid.lines[i];
+      if (line === undefined) continue;
+      for (const run of line.runs) {
+        if (run.segment === undefined || run.column === undefined || run.text.length === 0) {
+          continue;
+        }
+        const segIdx = idx.indexOfKey(run.segment);
+        if (segIdx < 0) continue;
+        const seg = byKey.get(run.segment)?.segment;
+        const offset =
+          seg === undefined
+            ? 0
+            : segmentColumnToIndex(seg.text, run.column, "floor", expandsTabs(seg));
+        return { segment: segIdx, offset };
+      }
+    }
+    return { segment: 0, offset: 0 };
+  }
+
+  /** Lazily computes display-column search highlight ranges for one visible segment only. */
+  private searchRangesFor(segmentKey: string): readonly ColumnHighlightRange[] | undefined {
+    const cached = this.searchRangesCache.get(segmentKey);
+    if (cached !== undefined) return cached.length === 0 ? undefined : cached;
+    const entry = this.segments().byKey.get(segmentKey);
+    if (entry === undefined) {
+      this.searchRangesCache.set(segmentKey, []);
+      return undefined;
+    }
+    const raw: { readonly start: number; readonly end: number; readonly id: HighlightId }[] = [];
+    this.findResults.forSegment(segmentKey, (matchIdx, start, end) => {
+      raw.push({
+        start,
+        end,
+        id: matchIdx === this.activeMatchIndex ? SEARCH_ACTIVE_HIGHLIGHT : SEARCH_MATCH_HIGHLIGHT,
+      });
+    });
+    const ranges = segmentRangesToColumns(entry.segment, raw);
+    this.searchRangesCache.set(segmentKey, ranges);
+    return ranges.length === 0 ? undefined : ranges;
+  }
+
+  /**
+   * Auto-expands closed `details` / inactive `tabs` for the active match, checking drawn status
+   * in O(1) via `visibleSegments().indexByKey` and computing `matchLocation()` only for the chosen
+   * match. Quiet: caller refreshes once.
+   */
+  private resolveAndScrollActiveMatch(step: Step): void {
+    const count = this.findResults.count;
+    this.activeMatchLocation = undefined;
+    if (count === 0 || this.width <= 0 || this.height <= 0) {
+      this.findDock = "top";
+      return;
+    }
+    const startIdx = this.activeMatchIndex < 0 ? (step > 0 ? 0 : count - 1) : this.activeMatchIndex;
+
+    let visible = this.visibleSegments()?.indexByKey;
+    const saved: { readonly key: string; readonly had: boolean; readonly prev: unknown }[] = [];
+    let speculatedSig: string | null = null;
+    const restoreSaved = (): void => {
+      if (saved.length === 0) return;
+      for (let i = saved.length - 1; i >= 0; i--) {
+        const entry = saved[i];
+        if (entry === undefined) continue;
+        if (entry.had) this.values.set(entry.key, entry.prev);
+        else this.values.delete(entry.key);
+      }
+      saved.length = 0;
+      speculatedSig = null;
+      this.relayout(true, false);
+      visible = this.visibleSegments()?.indexByKey;
+    };
+
+    const commit = (candidateIdx: number, match: DocumentMatch, loc: MatchLocation): void => {
+      if (candidateIdx !== this.activeMatchIndex) {
+        const prev = this.findResults.at(this.activeMatchIndex);
+        if (prev !== undefined) this.searchRangesCache.delete(prev.segmentKey);
+        this.activeMatchIndex = candidateIdx;
+        this.searchRangesCache.delete(match.segmentKey);
+      }
+      this.activeMatchLocation = loc;
+      this.ensureMatchVisible(loc.line);
+      this.findDock = this.dockFor(loc);
+    };
+
+    const updatesByNode = new Map<
+      string,
+      readonly { readonly key: string; readonly value: unknown }[]
+    >();
+    const ancestorsOf = (
+      segmentKey: string,
+    ): readonly { readonly key: string; readonly value: unknown }[] => {
+      const colon = segmentKey.indexOf(":");
+      const nodeId = colon < 0 ? segmentKey : segmentKey.slice(0, colon);
+      let cached = updatesByNode.get(nodeId);
+      if (cached === undefined) {
+        // Pass empty fence views so custom fence views (such as rendered Mermaid diagrams) stay intact.
+        cached = revealAncestors(this.input.page.nodes, segmentKey, {});
+        updatesByNode.set(nodeId, cached);
+      }
+      return cached;
+    };
+
+    for (let attempt = 0; attempt < count; attempt++) {
+      const candidateIdx = (startIdx + attempt * step + count) % count;
+      const match = this.findResults.at(candidateIdx);
+      if (match === undefined) continue;
+
+      if (visible?.has(match.segmentKey)) {
+        if (saved.length > 0) {
+          const updates = ancestorsOf(match.segmentKey);
+          const needsSpeculation = saved.every((entry) =>
+            updates.some((u) => u.key === entry.key && u.value === this.values.get(entry.key)),
+          );
+          if (needsSpeculation) {
+            const loc = this.matchLocation(match);
+            if (loc !== undefined) {
+              saved.length = 0;
+              commit(candidateIdx, match, loc);
+              return;
+            }
+            continue;
+          }
+          restoreSaved();
+          if (!visible?.has(match.segmentKey)) continue;
+        }
+        const loc = this.matchLocation(match);
+        if (loc !== undefined) {
+          commit(candidateIdx, match, loc);
+          return;
+        }
+        continue;
+      }
+
+      const updates = ancestorsOf(match.segmentKey);
+      if (updates.length === 0) continue;
+      const sig = updates.map((u) => `${u.key}=${String(u.value)}`).join("|");
+      if (sig === speculatedSig) continue;
+
+      restoreSaved();
+      let changed = false;
+      for (const { key, value } of updates) {
+        const had = this.values.has(key);
+        const prev = this.values.get(key);
+        if (!had || prev !== value) {
+          saved.push({ key, had, prev });
+          this.values.set(key, value);
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      speculatedSig = sig;
+      this.relayout(true, false);
+      visible = this.visibleSegments()?.indexByKey;
+      if (visible?.has(match.segmentKey)) {
+        const loc = this.matchLocation(match);
+        if (loc !== undefined) {
+          saved.length = 0;
+          commit(candidateIdx, match, loc);
+          return;
+        }
+      }
+    }
+
+    restoreSaved();
+    // No match is laid out at the current width.
+    this.activeMatchIndex = -1;
+    this.findDock = "top";
+  }
+
+  private matchLocation(match: DocumentMatch): MatchLocation | undefined {
+    const laid = this.layout();
+    if (laid === undefined) return undefined;
+    const seg = this.segments().byKey.get(match.segmentKey)?.segment;
+    const tabs = seg !== undefined && expandsTabs(seg);
+    const colStart = seg === undefined ? 0 : segmentIndexToColumn(seg.text, match.start, tabs);
+    const colEnd = seg === undefined ? 0 : segmentIndexToColumn(seg.text, match.end, tabs);
+    let fallback: MatchLocation | undefined;
+    for (let i = 0; i < laid.lines.length; i++) {
+      const line = laid.lines[i];
+      if (line === undefined) continue;
+      let visualCol = 0;
+      for (const run of line.runs) {
+        const runWidth = cells(run.text);
+        if (run.segment === match.segmentKey && run.column !== undefined) {
+          if (fallback === undefined) {
+            fallback = { line: i, visualStart: visualCol, visualEnd: visualCol + runWidth };
+          }
+          const runEnd = run.column + runWidth;
+          if (run.column < colEnd && runEnd > colStart) {
+            const localStart = Math.max(0, colStart - run.column);
+            const localEnd = Math.min(runWidth, colEnd - run.column);
+            return {
+              line: i,
+              visualStart: visualCol + localStart,
+              visualEnd: visualCol + localEnd,
+            };
+          }
+        }
+        visualCol += runWidth;
+      }
+    }
+    return fallback;
+  }
+
+  /**
+   * Docks the floating bar at bottom-right when the active match sits in the top rows behind the
+   * top-right bar and the viewport has room to move the bar to the bottom without covering it.
+   */
+  private dockFor(loc: MatchLocation | undefined): FindBarDock {
+    if (loc === undefined || this.height <= 0) return "top";
+    const barH = findBarHeight(this.height);
+    const row = loc.line - this.top;
+    if (row < 0 || row >= barH) return "top";
+    const room = this.contentWidth > 0 ? this.contentWidth : this.width;
+    const barW = findBarWidth(room);
+    const laidWidth = this.layout()?.width ?? this.width;
+    const viewportLeft = Math.floor(Math.max(0, room - laidWidth) / 2);
+    const barLineColStart = room - barW - viewportLeft;
+    const overlapsTop = loc.visualEnd > barLineColStart;
+    return overlapsTop && row < this.height - barH ? "bottom" : "top";
+  }
+
+  private activeLocation(): MatchLocation | undefined {
+    if (this.activeMatchLocation !== undefined) return this.activeMatchLocation;
+    const active = this.findResults.at(this.activeMatchIndex);
+    if (active === undefined) return undefined;
+    if (!this.visibleSegments()?.indexByKey.has(active.segmentKey)) return undefined;
+    const loc = this.matchLocation(active);
+    this.activeMatchLocation = loc;
+    return loc;
+  }
+
+  private updateFindDock(): void {
+    if (!this.findOpen) return;
+    const next = this.dockFor(this.activeLocation());
+    if (next !== this.findDock) {
+      this.findDock = next;
+      this.notifyFindListeners();
+    }
+  }
+
+  /**
+   * Scrolls `lineIndex` into view with room below the top-right floating search box when viewport
+   * height permits, while guaranteeing visibility down to 1-row viewports. Quiet: caller refreshes.
+   */
+  private ensureMatchVisible(lineIndex: number): void {
+    const height = Math.max(1, this.height);
+    const topClear = height >= 4 ? 3 : height >= 2 ? 1 : 0;
+    const visibleTop = this.top === 0 ? 0 : this.top + topClear;
+    if (lineIndex >= visibleTop && lineIndex < this.top + height) return;
+    const context = Math.min(height - 1, Math.max(topClear, Math.floor(height / 3)));
+    this.scrollTo(Math.max(0, lineIndex - context), false);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1041,13 +1725,14 @@ export class ReaderModel {
     return source.slice(start, end === undefined ? undefined : end - 1).replace(/\r$/, "");
   }
 
-  private relayout(keepSelect = false): void {
+  private relayout(keepSelect = false, repaint = true): void {
     this.layouts.clear();
     this.visibleCache = undefined;
+    this.activeMatchLocation = undefined;
     if (keepSelect) this.rebuildSelectRanges();
     else if (this.selectState !== null) this.clearSelectState();
     this.top = this.clamped(this.top);
-    this.refresh();
+    if (repaint) this.refresh();
   }
 
   private updateBar(): void {

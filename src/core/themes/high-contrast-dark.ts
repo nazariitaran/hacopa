@@ -15,6 +15,8 @@ export const HIGH_CONTRAST_DARK = defineTheme("high-contrast-dark", "dark", {
   selection: "#00335e",
   commentHighlight: "#292200",
   commentActive: "#4a2c00",
+  searchMatch: "#003636",
+  searchActive: "#ffa64d",
   caret: "#ffe14d",
   statusBacklog: "#bdbdbd",
   statusUnstarted: "#7ab8ff",

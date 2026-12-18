@@ -124,13 +124,15 @@ describe("each theme", () => {
       expect(new Set(legend).size).toBe(4);
     });
 
-    test(`${theme.name} gives commentHighlight, commentActive, caret, selection, surface and background distinct colours`, () => {
+    test(`${theme.name} gives commentHighlight, commentActive, searchMatch, searchActive, caret, selection, surface and background distinct colours`, () => {
       const surfaces = [
         theme.colours.background,
         theme.colours.surface,
         theme.colours.selection,
         theme.colours.commentHighlight,
         theme.colours.commentActive,
+        theme.colours.searchMatch,
+        theme.colours.searchActive,
         theme.colours.caret,
       ];
       expect(new Set(surfaces).size).toBe(surfaces.length);

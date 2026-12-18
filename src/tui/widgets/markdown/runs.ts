@@ -165,6 +165,11 @@ export interface FenceView {
   layout(fence: Fence, context: ViewContext): Laid | undefined;
   /** The view state that draws the block's text, so a thread anchored in it can be revealed. */
   reveal(key: string): readonly { readonly key: string; readonly value: unknown }[];
+  /**
+   * True while the view draws something other than the fence's code lines (so in-document search
+   * skips the hidden raw source rather than matching undrawn lines). False/omitted draws code.
+   */
+  hidesCode?(block: CodeBlock, key: string, state: ViewState): boolean;
 }
 
 /** By the fence's language in lower case. */

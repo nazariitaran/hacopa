@@ -14,6 +14,8 @@ export const NORD = defineTheme("nord", "dark", {
   selection: "#434c5e", // nord2
   commentHighlight: "#594722", // nord13 (#ebcb8b) darkened to a highlight background
   commentActive: "#773f2d", // nord12 (#d08770) darkened to a highlight background
+  searchMatch: "#295256", // nord7 (#8fbcbb) darkened to a highlight background
+  searchActive: "#ebcb8b", // nord13
   caret: "#eceff4", // nord6
   statusBacklog: "#929cb1", // nord3 (#4c566a) lightened to meet the contrast check
   statusUnstarted: "#88c0d0", // nord8

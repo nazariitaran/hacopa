@@ -212,11 +212,19 @@ hint wording live in code and tests.
 - `fitRows` sizing: line count is unknown until slots get a width, so the reader measures out-of-flow
   at `opacity: 0` until the model reports its height (fitting one frame after first layout without
   shifting surrounding content).
-- **Overlays and segments**: thread highlights, keyboard selection, and the caret paint per visible
-  slot in `ReaderModel.lineAt()` via `splitTokens()`, leaving `PageLayout` untouched so caret and
-  thread moves skip relayout. `segmentsOf()` is lazy; every run of page text must carry its segment
-  key and starting column so `segmentAt()` maps selections back (marks, bars, and padding omit
-  segment metadata). `ReaderModel` calls `notifyAvailability()` whenever visible stops, focus,
-  selection, or select mode changes.
+- **Overlays and segments**: thread highlights, search highlights, keyboard selection, and the caret
+  paint per visible slot in `ReaderModel.lineAt()` via `splitTokens()`, leaving `PageLayout`
+  untouched so caret, find, and thread moves skip relayout. `segmentsOf()` is lazy; every run of
+  page text must carry its segment key and starting column so `segmentAt()` maps selections back
+  (marks, bars, and padding omit segment metadata). In-document find (`DocumentSearchIndex` in
+  `src/core/markdown/search.ts`) converts match indices to display columns lazily per visible
+  segment only, skips fences whose `FenceView.hidesCode()` hides raw source (such as rendered
+  Mermaid diagrams), skips undrawn matches (such as dropped narrow table columns), auto-expands
+  closed `details`/`tabs`, docks `FindBar` at bottom-right when a top match sits behind it, keeps
+  `FindBar` visible until `escape` (switching `READER_FIND_CLOSE_LAYER` between direct focus and
+  `within: true` so `escape` beats `PAGE_THREADS_LAYER`), and relies on `PageView` gating
+  `PAGE_THREADS_LAYER` with `noFieldFocused()` so typing in `FindBar` never triggers thread keys.
+  `ReaderModel` calls `notifyAvailability()` whenever visible stops, focus, selection, find state,
+  or select mode changes.
 - Code highlighting runs synchronously via `tokenizeCode()` (`src/core/syntax-highlight.ts`), cached
   per page in `ReaderModel`, and falls back to plain text past `MOST_HIGHLIGHTED_CHARS`.

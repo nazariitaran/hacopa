@@ -13,8 +13,28 @@ import { type Controls, createControls } from "../controls.ts";
 export const READER_LAYER = "field:reader" satisfies LayerId;
 /** Active while the reader is in keyboard select mode, taking arrows and `escape`. */
 export const READER_SELECT_LAYER = "field:reader-select" satisfies LayerId;
+/** Opens in-document find from a focused reader, the Docs tree (split view), or a thread panel. */
+export const READER_FIND_OPEN_LAYER = "field:find" satisfies LayerId;
+/** Active while focus is inside the floating find input (`next`/`previous` match). */
+export const READER_FIND_LAYER = "field:reader-find" satisfies LayerId;
+/** Active while in-document find is open (either input focused or reader focused) to close on `escape`. */
+export const READER_FIND_CLOSE_LAYER = "field:reader-find-close" satisfies LayerId;
 
 export type CaretDirection = "up" | "down" | "left" | "right";
+
+/** A focusable reader (or a pane beside one, such as the Docs tree) that can open document find. */
+export interface FindTargetControl {
+  canFind(): boolean;
+  openFind(): boolean;
+}
+
+/** Active find controls on a reader: stepping occurrences and closing the find bar. */
+export interface ReaderFindControl {
+  isFindOpen(): boolean;
+  hasMatches(): boolean;
+  stepFind(step: Step): boolean;
+  closeFind(): boolean;
+}
 
 /** What the reader's commands do to the focused reader. */
 export interface ReaderControl {
@@ -37,9 +57,19 @@ export interface ReaderControl {
 }
 
 export const READERS: Controls<ReaderControl> = createControls();
+export const FIND_TARGETS: Controls<FindTargetControl> = createControls();
+export const READER_FINDS: Controls<ReaderFindControl> = createControls();
 
 function readerOf(context: CommandContext): ReaderControl | undefined {
   return READERS.nearest(context.renderer);
+}
+
+function findTargetOf(context: CommandContext): FindTargetControl | undefined {
+  return FIND_TARGETS.nearest(context.renderer);
+}
+
+function readerFindOf(context: CommandContext): ReaderFindControl | undefined {
+  return READER_FINDS.nearest(context.renderer);
 }
 
 function walkCommand(
@@ -161,6 +191,54 @@ export const READER_COMMANDS: readonly CommandSpec[] = [
     run(context) {
       const reader = readerOf(context);
       if (reader === undefined || !reader.exitSelect()) return false;
+    },
+  },
+  {
+    id: "reader.find",
+    title: "Find in document",
+    layer: READER_FIND_OPEN_LAYER,
+    keys: ["mod+f"],
+    footer: { title: "Find", order: 10 },
+    available: (context) => findTargetOf(context)?.canFind() === true,
+    run(context) {
+      const target = findTargetOf(context);
+      if (target === undefined || !target.openFind()) return false;
+    },
+  },
+  {
+    id: "reader.find-next",
+    title: "Next match",
+    layer: READER_FIND_LAYER,
+    keys: ["return", "down"],
+    footer: { place: "move", group: "find-match", title: "Match" },
+    available: (context) => readerFindOf(context)?.hasMatches() === true,
+    run(context) {
+      const find = readerFindOf(context);
+      if (find === undefined || !find.stepFind(1)) return false;
+    },
+  },
+  {
+    id: "reader.find-previous",
+    title: "Previous match",
+    layer: READER_FIND_LAYER,
+    keys: ["up", "shift+return"],
+    footer: { place: "move", group: "find-match", title: "Match" },
+    available: (context) => readerFindOf(context)?.hasMatches() === true,
+    run(context) {
+      const find = readerFindOf(context);
+      if (find === undefined || !find.stepFind(-1)) return false;
+    },
+  },
+  {
+    id: "reader.find-close",
+    title: "Close find",
+    layer: READER_FIND_CLOSE_LAYER,
+    keys: ["escape"],
+    footer: { title: "Close", order: 9 },
+    available: (context) => readerFindOf(context)?.isFindOpen() === true,
+    run(context) {
+      const find = readerFindOf(context);
+      if (find === undefined || !find.closeFind()) return false;
     },
   },
 ];

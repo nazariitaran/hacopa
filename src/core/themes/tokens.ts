@@ -16,6 +16,8 @@ export const COLOUR_TOKENS = [
   "selection",
   "commentHighlight",
   "commentActive",
+  "searchMatch",
+  "searchActive",
   "caret",
   "statusBacklog",
   "statusUnstarted",

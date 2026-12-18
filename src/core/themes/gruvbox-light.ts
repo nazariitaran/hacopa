@@ -14,6 +14,8 @@ export const GRUVBOX_LIGHT = defineTheme("gruvbox-light", "light", {
   selection: "#d5c4a1", // bg2
   commentHighlight: "#ece0cc", // faded yellow (#b57614) lightened to a highlight background
   commentActive: "#e1c0b0", // faded orange (#af3a03) lightened to a highlight background
+  searchMatch: "#d5e8cf", // faded aqua (#427b58) lightened to a highlight background
+  searchActive: "#af3a03", // faded orange
   caret: "#282828", // fg0
   statusBacklog: "#665c54", // fg3
   statusUnstarted: "#076678", // faded blue

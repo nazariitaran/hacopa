@@ -14,6 +14,8 @@ export const TOKYO_NIGHT_DAY = defineTheme("tokyo-night-day", "light", {
   selection: "#b7c1e3", // bg_visual
   commentHighlight: "#deceb5", // yellow (#8c6c3e) lightened to a highlight background
   commentActive: "#dec4a7", // orange (#b15c00) lightened to a highlight background
+  searchMatch: "#bce0d9", // teal (#118c74) lightened to a highlight background
+  searchActive: "#874500", // orange (#b15c00) darkened to meet the contrast check
   caret: "#3760bf", // fg
   statusBacklog: "#606890", // dark5 (#68709a) darkened to meet the contrast check
   statusUnstarted: "#1666d3", // blue (#2e7de9) darkened to meet the contrast check

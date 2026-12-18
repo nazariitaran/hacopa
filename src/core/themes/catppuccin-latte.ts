@@ -14,6 +14,8 @@ export const CATPPUCCIN_LATTE = defineTheme("catppuccin-latte", "light", {
   selection: "#ccd0da", // surface 0
   commentHighlight: "#faf0ce", // yellow (#df8e1d) lightened to meet the contrast check
   commentActive: "#fde7c8", // peach (#fe640b) lightened to meet the contrast check
+  searchMatch: "#c8f6f0", // teal (#179299) lightened to a highlight background
+  searchActive: "#b34401", // peach (#fe640b) darkened to meet the contrast check
   caret: "#5c5f77", // subtext 1
   statusBacklog: "#6c6f85", // subtext 0
   statusUnstarted: "#1e66f5", // blue

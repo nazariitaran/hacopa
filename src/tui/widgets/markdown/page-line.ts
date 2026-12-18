@@ -25,10 +25,11 @@ function attributesOf(style: RunStyle): number {
 /** The runs with the cells from `from` to `to` on `bg`, padded out to `to` when shorter. */
 function highlighted(runs: readonly Run[], from: number, to: number, bg: ColourToken): Run[] {
   const filled = padRuns(runs, to, { fg: "text" });
-  const inside = sliceRuns(filled, from, to).map((run) => ({
-    ...run,
-    style: { ...run.style, bg },
-  }));
+  const inside = sliceRuns(filled, from, to).map((run) =>
+    run.style.bg === "searchActive" || run.style.bg === "searchMatch"
+      ? run
+      : { ...run, style: { ...run.style, bg } },
+  );
   return [...sliceRuns(filled, 0, from), ...inside, ...sliceRuns(filled, to, Infinity)];
 }
 

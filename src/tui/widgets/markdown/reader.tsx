@@ -7,7 +7,17 @@ import {
 } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer } from "@opentui/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
 import { checkDiagram } from "../../../core/diagram/check.ts";
 import { checkPage, type PageCheckProblem } from "../../../core/markdown/page-check.ts";
@@ -22,7 +32,19 @@ import { wheelRows } from "../rows.tsx";
 import { useScreenSize } from "../screen-size.ts";
 import { SectionTitle } from "../section-title.tsx";
 import { Line } from "../text.tsx";
-import { READER_LAYER, READER_SELECT_LAYER, READERS, type ReaderControl } from "./commands.ts";
+import {
+  FIND_TARGETS,
+  type FindTargetControl,
+  READER_FIND_CLOSE_LAYER,
+  READER_FIND_OPEN_LAYER,
+  READER_FINDS,
+  READER_LAYER,
+  READER_SELECT_LAYER,
+  READERS,
+  type ReaderControl,
+  type ReaderFindControl,
+} from "./commands.ts";
+import { FindBar } from "./find-bar.tsx";
 import { KitPageLineRenderable } from "./page-line.ts";
 import {
   MAX_READER_WIDTH,
@@ -76,6 +98,8 @@ export interface ReaderProps extends FocusProps {
   readonly onComment?: ((anchors: readonly PageThreadAnchor[]) => void) | undefined;
   /** Called to show a notice, such as pressing `c` on whitespace in keyboard select mode. */
   readonly onNotice?: ((message: string) => void) | undefined;
+  /** Exposes find controls so an enclosing pane (such as the Docs tree) can open find here. */
+  readonly findHandle?: Ref<FindTargetControl> | undefined;
 }
 
 export const EMPTY_PAGE = "This page is empty";
@@ -159,6 +183,18 @@ export function Reader(props: ReaderProps) {
   const pointerDown = useRef<PointerDown | null>(null);
   const boxHeightRef = useRef<number | undefined>(undefined);
   const [boxHeight, setBoxHeight] = useState<number | undefined>(undefined);
+  const contentSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [findSize, setFindSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+  const [findFocused, setShownFindFocused] = useState(false);
+  const findFocusedRef = useRef(false);
+  const setFindFocused = useCallback((next: boolean) => {
+    if (findFocusedRef.current === next) return;
+    findFocusedRef.current = next;
+    setShownFindFocused(next);
+  }, []);
   const problemCountRef = useRef(0);
   const latest = useLatest(props);
 
@@ -216,6 +252,25 @@ export function Reader(props: ReaderProps) {
   useLayoutEffect(() => {
     model.update(input);
   });
+  const subscribeFind = useCallback(
+    (onChange: () => void) => model.subscribeFind(onChange),
+    [model],
+  );
+  const getFindSnapshot = useCallback(() => model.findSnapshot(), [model]);
+  const find = useSyncExternalStore(subscribeFind, getFindSnapshot, getFindSnapshot);
+
+  // If find closes externally (e.g. body became empty on refresh), drop find input focus.
+  useLayoutEffect(() => {
+    if (!find.open && findFocusedRef.current) setFindFocused(false);
+  }, [find.open, setFindFocused]);
+
+  // If focus moved to a sibling pane (while this screen is still on top), keep the find bar
+  // visible but drop its input focus so returning to the reader focuses the document.
+  useLayoutEffect(() => {
+    const onTop = active === undefined || active.get();
+    if (!focused && onTop && findFocusedRef.current) setFindFocused(false);
+  }, [focused, active, setFindFocused]);
+
   useLayoutEffect(() => {
     model.setBar(bar.current);
     return () => {
@@ -299,16 +354,54 @@ export function Reader(props: ReaderProps) {
     }),
     [model, renderer, latest],
   );
+  const findTarget = useMemo<FindTargetControl>(
+    () => ({
+      canFind: () => model.canFind(),
+      openFind: () => {
+        if (!model.openFind()) return false;
+        const size = contentSizeRef.current;
+        setFindSize((was) =>
+          was.width === size.width && was.height === size.height ? was : { ...size },
+        );
+        setFindFocused(true);
+        notifyAvailability();
+        return true;
+      },
+    }),
+    [model, setFindFocused],
+  );
+  const readerFind = useMemo<ReaderFindControl>(
+    () => ({
+      isFindOpen: () => model.isFindOpen(),
+      hasMatches: () => model.findSnapshot().count > 0,
+      stepFind: (step) => model.stepFind(step),
+      closeFind: () => {
+        if (!model.isFindOpen()) return false;
+        // Blur before unmount so an unmounted `<input>` never leaves `currentFocusedEditor` set.
+        if (findFocusedRef.current) renderer.currentFocusedEditor?.blur();
+        setFindFocused(false);
+        const closed = model.closeFind();
+        notifyAvailability();
+        return closed;
+      },
+    }),
+    [model, renderer, setFindFocused],
+  );
+  useImperativeHandle(props.findHandle, () => findTarget, [findTarget]);
   useLayoutEffect(() => {
     const box = target.current;
     if (box === null) return undefined;
     const untieRows = registerRows(box, rows);
     const untieReader = READERS.register(box, reader);
+    const untieFindTarget = FIND_TARGETS.register(box, findTarget);
+    const untieReaderFind = READER_FINDS.register(box, readerFind);
     return () => {
       untieRows();
       untieReader();
+      untieFindTarget();
+      untieReaderFind();
     };
-  }, [rows, reader]);
+  }, [rows, reader, findTarget, readerFind]);
 
   const inSelect = useMemo<ReactiveMatcher>(
     () => ({
@@ -324,11 +417,33 @@ export function Reader(props: ReaderProps) {
     }),
     [model],
   );
+  const findCloseActive = useMemo<ReactiveMatcher>(
+    () => ({
+      get: () => model.isFindOpen() && !model.inSelectMode(),
+      subscribe(onChange) {
+        const offFind = model.subscribeFind(onChange);
+        const offSelect = model.subscribeSelectMode(onChange);
+        return () => {
+          offFind();
+          offSelect();
+        };
+      },
+    }),
+    [model],
+  );
   const rowsActive = useMemo(() => combineMatchers(notInSelect, active), [notInSelect, active]);
   const selectActive = useMemo(() => combineMatchers(inSelect, active), [inSelect, active]);
+  const closeActive = useMemo(
+    () => combineMatchers(findCloseActive, active),
+    [findCloseActive, active],
+  );
   const layer = { target, ...(active === undefined ? {} : { active }) };
   useCommandLayer(ROWS_LAYER, { target, active: rowsActive });
   useCommandLayer(READER_LAYER, layer);
+  useCommandLayer(READER_FIND_OPEN_LAYER, layer);
+  // Direct focus (priority 30) when reader is focused so Escape beats `PAGE_THREADS_LAYER` (25);
+  // `within: true` (priority 25) while the find `<input>` inside `<kit-box>` holds focus.
+  useCommandLayer(READER_FIND_CLOSE_LAYER, { target, within: findFocused, active: closeActive });
   useCommandLayer(READER_SELECT_LAYER, { target, active: selectActive });
 
   const onBoxSize = useCallback(function (this: BoxRenderable) {
@@ -337,6 +452,18 @@ export function Reader(props: ReaderProps) {
     if (problemCountRef.current <= 1) return;
     setBoxHeight((was) => (was === this.height ? was : this.height));
   }, []);
+  const onContentSize = useCallback(
+    function (this: BoxRenderable) {
+      if (this.width <= 0 || this.height <= 0) return;
+      const innerWidth = Math.max(1, this.width - 1 - (latest.current.frame === "rule" ? 0 : 1));
+      const next = { width: innerWidth, height: this.height };
+      contentSizeRef.current = next;
+      model.setContentWidth(innerWidth);
+      if (!model.isFindOpen()) return;
+      setFindSize((was) => (was.width === next.width && was.height === next.height ? was : next));
+    },
+    [model, latest],
+  );
   const onSize = useCallback(
     function (this: BoxRenderable) {
       model.setHeight(this.height);
@@ -352,6 +479,12 @@ export function Reader(props: ReaderProps) {
   );
   const onMouseDown = useCallback(
     (event: MouseEvent) => {
+      // Clicking the document keeps an open find bar visible while returning focus to the reader.
+      if (findFocusedRef.current) {
+        renderer.currentFocusedEditor?.blur();
+        setFindFocused(false);
+        notifyAvailability();
+      }
       latest.current.onFocusRequest?.();
       model.exitSelect();
       const box = viewport.current;
@@ -378,7 +511,7 @@ export function Reader(props: ReaderProps) {
         dragged: false,
       };
     },
-    [model, latest],
+    [model, latest, renderer, setFindFocused],
   );
   const onMouseDrag = useCallback(() => {
     if (pointerDown.current !== null) pointerDown.current.dragged = true;
@@ -444,11 +577,13 @@ export function Reader(props: ReaderProps) {
             flexShrink: 0,
           };
 
+  const findInputFocused = focused && find.open && findFocused;
+
   return (
     <kit-box
       ref={target}
       focusable
-      focused={focused}
+      focused={focused && !findInputFocused}
       {...(ruled
         ? {}
         : {
@@ -496,7 +631,14 @@ export function Reader(props: ReaderProps) {
           )}
         </box>
       )}
-      <box flexDirection="row" flexGrow={1} flexBasis={0} paddingLeft={ruled ? 0 : 1}>
+      <box
+        position="relative"
+        flexDirection="row"
+        flexGrow={1}
+        flexBasis={0}
+        paddingLeft={ruled ? 0 : 1}
+        onSizeChange={onContentSize}
+      >
         {/* Past the widest line the page is centred, so a wide reader leaves no empty strip on one side. */}
         <box
           flexDirection="column"
@@ -531,6 +673,24 @@ export function Reader(props: ReaderProps) {
             onChange={onBarChange}
           />
         </box>
+        {find.open ? (
+          <FindBar
+            query={find.query}
+            count={find.count}
+            activeIndex={find.active}
+            focused={findInputFocused}
+            viewportHeight={findSize.height}
+            viewportWidth={findSize.width}
+            dock={find.dock}
+            active={active}
+            onChange={(next) => model.setFindQuery(next)}
+            onFocusRequest={() => {
+              latest.current.onFocusRequest?.();
+              setFindFocused(true);
+              notifyAvailability();
+            }}
+          />
+        ) : null}
       </box>
     </kit-box>
   );

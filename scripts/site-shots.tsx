@@ -80,6 +80,28 @@ const SHOTS: readonly Shot[] = [
     },
   },
   { name: "problems", page: "problems", view: "reader", cols: 84 },
+  {
+    name: "find",
+    page: "markdown",
+    view: "reader",
+    cols: 92,
+    rows: 30,
+    keys: async (setup) => {
+      setup.mockInput.pressKey("f", { ctrl: true });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await setup.renderOnce();
+      for (const ch of "check") {
+        setup.mockInput.pressKey(ch);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await setup.renderOnce();
+      }
+      // Step to match 3/5 so both the active (amber) and other (teal) highlights are clearly visible.
+      setup.mockInput.pressEnter();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await setup.renderOnce();
+      setup.mockInput.pressEnter();
+    },
+  },
 ];
 
 const OUT = join(import.meta.dir, "../assets/site");

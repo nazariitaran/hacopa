@@ -6,6 +6,8 @@ import {
   type HighlightId,
   type HighlightRange,
   resolveAnchor,
+  SEARCH_ACTIVE_HIGHLIGHT,
+  SEARCH_MATCH_HIGHLIGHT,
   SELECTION_HIGHLIGHT,
   type SelectionPoint,
   splitTokens,
@@ -19,6 +21,7 @@ import {
   type PageLayout,
   type Run,
   type RunStyle,
+  type ViewState,
 } from "./runs.ts";
 import { FENCE_VIEWS } from "./views.ts";
 
@@ -135,10 +138,66 @@ export function resolveOneAnchor(
     : { segmentKey: found.segmentKey, start: found.start, end: found.end };
 }
 
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+
+/**
+ * Convert a sorted list of `(start, end, id)` string-index ranges inside `segment.text` to display
+ * columns in a single linear pass (O(1) per match on printable ASCII segments).
+ */
+export function segmentRangesToColumns(
+  segment: Segment,
+  ranges: readonly { readonly start: number; readonly end: number; readonly id: HighlightId }[],
+): ColumnHighlightRange[] {
+  if (ranges.length === 0) return [];
+  const text = segment.text;
+  if (PRINTABLE_ASCII.test(text)) {
+    const out: ColumnHighlightRange[] = [];
+    for (const r of ranges) {
+      if (r.end > r.start) out.push({ colStart: r.start, colEnd: r.end, id: r.id });
+    }
+    return out;
+  }
+  const tabs = expandsTabs(segment);
+  // Collect unique sorted indices so we walk `Intl.Segmenter` at most once for the whole segment.
+  const targets = new Set<number>();
+  for (const r of ranges) {
+    targets.add(r.start);
+    targets.add(r.end);
+  }
+  const sorted = [...targets].sort((a, b) => a - b);
+  const cols = new Map<number, number>();
+  let next = 0;
+  while (next < sorted.length && (sorted[next] ?? 0) <= 0) {
+    cols.set(sorted[next] ?? 0, 0);
+    next++;
+  }
+  let col = 0;
+  for (const { segment: g, index: at } of graphemes.segment(text)) {
+    while (next < sorted.length && at >= (sorted[next] ?? 0)) {
+      cols.set(sorted[next] ?? 0, col);
+      next++;
+    }
+    if (next >= sorted.length) break;
+    col += graphemeCells(g, tabs);
+  }
+  while (next < sorted.length) {
+    cols.set(sorted[next] ?? 0, col);
+    next++;
+  }
+  const out: ColumnHighlightRange[] = [];
+  for (const r of ranges) {
+    const colStart = cols.get(r.start) ?? 0;
+    const colEnd = cols.get(r.end) ?? colStart;
+    if (colEnd > colStart) out.push({ colStart, colEnd, id: r.id });
+  }
+  return out;
+}
+
 /**
  * Precedence: keyboard `caret` (`background` fg on `caret` bg) > keyboard `selection` (`text` on
- * `selection`) > `commentActive` > `commentHighlight`. Syntax `fg` colours stay intact on comment
- * highlights.
+ * `selection`) > `searchActive` (`background` on `searchActive`) > `searchMatch` >
+ * `commentActive` > `commentHighlight`. Syntax `fg` colours stay intact on `searchMatch` and
+ * comment highlights.
  */
 function styleWithHighlights(
   base: RunStyle,
@@ -148,6 +207,10 @@ function styleWithHighlights(
   if (ids.length === 0) return base;
   if (ids.includes(CARET_HIGHLIGHT)) return { ...base, fg: "background", bg: "caret" };
   if (ids.includes(SELECTION_HIGHLIGHT)) return { ...base, fg: "text", bg: "selection" };
+  if (ids.includes(SEARCH_ACTIVE_HIGHLIGHT)) {
+    return { ...base, fg: "background", bg: "searchActive" };
+  }
+  if (ids.includes(SEARCH_MATCH_HIGHLIGHT)) return { ...base, bg: "searchMatch" };
   if (activeThreadId !== null && ids.includes(activeThreadId)) {
     return { ...base, bg: "commentActive" };
   }
@@ -253,6 +316,50 @@ export function revealAncestors(
     }
   }
   return updates;
+}
+
+/**
+ * Collects the ids of `MarkdownNode`s currently hidden inside a closed `details` expander or
+ * inactive `tab` block. Keeps container visibility rules alongside `revealAncestors()`.
+ */
+export function collapsedNodeIds(
+  nodes: readonly PageNode[],
+  state: ViewState,
+): ReadonlySet<string> {
+  const collapsed = new Set<string>();
+  const visit = (list: readonly PageNode[], hidden: boolean): void => {
+    for (const node of list) {
+      if (node.kind === "markdown") {
+        if (hidden) collapsed.add(node.id);
+        continue;
+      }
+      if (node.kind !== "container") continue;
+      if (node.name === "details") {
+        const open = state.get(`${node.id}:open`, node.attrs.open === "yes");
+        visit(node.children, hidden || !open);
+      } else if (node.name === "tabs") {
+        const tabs = node.children.filter((c) => c.kind === "container" && c.name === "tab");
+        if (tabs.length === 0) {
+          visit(node.children, hidden);
+        } else {
+          const active = Math.max(0, Math.min(tabs.length - 1, state.get(`${node.id}:tab`, 0)));
+          let tabIndex = 0;
+          for (const child of node.children) {
+            if (child.kind === "container" && child.name === "tab") {
+              visit(child.children, hidden || tabIndex !== active);
+              tabIndex++;
+            } else {
+              visit([child], hidden);
+            }
+          }
+        }
+      } else {
+        visit(node.children, hidden);
+      }
+    }
+  };
+  visit(nodes, false);
+  return collapsed;
 }
 
 function findNodePath(nodes: readonly PageNode[], targetId: string): PageNode[] | undefined {

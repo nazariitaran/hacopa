@@ -1,7 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRenderer } from "@opentui/react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type DocSelection, type DocTreeRow, rowIndex, selectionOf } from "../../core/doc-tree.ts";
 import type { Icons } from "../../core/icons.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
@@ -30,6 +30,11 @@ import { useColours, useIcons } from "../theme.tsx";
 import type { Step } from "../widgets/commands.ts";
 import { useControl } from "../widgets/controls.ts";
 import { FilterBar } from "../widgets/filter-bar.tsx";
+import {
+  FIND_TARGETS,
+  type FindTargetControl,
+  READER_FIND_OPEN_LAYER,
+} from "../widgets/markdown/commands.ts";
 import { MAX_READER_WIDTH } from "../widgets/markdown/reader-model.ts";
 import type { RowKey } from "../widgets/rows.tsx";
 import { useScreenSize } from "../widgets/screen-size.ts";
@@ -200,6 +205,7 @@ function Docs(props: {
   const [part, setShownPart] = useState<Part>("tree");
   const treeBox = useRef<BoxRenderable | null>(null);
   const filterBox = useRef<BoxRenderable | null>(null);
+  const pageFind = useRef<FindTargetControl | null>(null);
   // Key handlers read the part here, set in the same call as the React state, so two keys with no
   // frame between them each see the one before.
   const partNow = useRef<Part>("tree");
@@ -247,11 +253,28 @@ function Docs(props: {
       }),
     [app, setPart],
   );
+  const treeFind = useMemo<FindTargetControl>(() => {
+    const narrowNow = () => renderer.width < NARROW_BELOW;
+    return {
+      canFind: () => !narrowNow() && pageFind.current?.canFind() === true,
+      openFind: () => {
+        if (narrowNow() || pageFind.current?.canFind() !== true) return false;
+        setEntry(undefined);
+        setPart("page");
+        return pageFind.current.openFind();
+      },
+    };
+  }, [renderer, setPart]);
+  const selectedPageBody =
+    page.selected?.kind === "page" ? project.bodies.get(page.selected.id)?.body : undefined;
+  const pageCanFind = !narrow && selectedPageBody !== undefined && selectedPageBody !== null;
   useControl(DOCS_PAGES, box, control);
   useControl(DOCS_FILTERS, box, filter);
+  useControl(FIND_TARGETS, treeBox, treeFind);
   useCommandLayer(DOCS_TREE_LAYER, { target: treeBox, within: true, active });
+  useCommandLayer(READER_FIND_OPEN_LAYER, { target: treeBox, within: true, active });
   useCommandLayer(DOCS_FILTER_LAYER, { target: filterBox, within: true, active });
-  useAvailabilityReport(`${narrow} ${shownPart}`);
+  useAvailabilityReport(`${narrow} ${shownPart} ${pageCanFind}`);
 
   const { openThreadCounts } = project;
   const { query, view } = page;
@@ -354,6 +377,7 @@ function Docs(props: {
               onTop={isTop}
               focused={pageFocused}
               entry={entry}
+              findHandle={pageFind}
               onFocusRequest={() => {
                 setEntry(undefined);
                 setPart("page");
@@ -381,6 +405,7 @@ function Beside(props: {
   onTop: boolean;
   focused: boolean;
   entry: Step | undefined;
+  findHandle: Ref<FindTargetControl>;
   onFocusRequest: () => void;
   active: ReactiveMatcher;
 }) {
@@ -395,6 +420,7 @@ function Beside(props: {
     changedThreadComments,
     onTop,
     entry,
+    findHandle,
     ...focus
   } = props;
   const colours = useColours();
@@ -411,6 +437,7 @@ function Beside(props: {
           changedThreadComments={changedThreadComments}
           entry={entry}
           onTop={onTop}
+          findHandle={findHandle}
           {...focus}
         />
       );

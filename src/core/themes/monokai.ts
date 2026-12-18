@@ -14,6 +14,8 @@ export const MONOKAI = defineTheme("monokai", "dark", {
   selection: "#49483e", // selection
   commentHighlight: "#453b16", // yellow (#e6db74) darkened to meet the contrast check
   commentActive: "#573912", // orange (#fd971f) darkened to meet the contrast check
+  searchMatch: "#20484e", // blue (#66d9ef) darkened to a highlight background
+  searchActive: "#fd971f", // orange
   caret: "#f8f8f0", // caret
   statusBacklog: "#98947f", // comment (#75715e) lightened to meet the contrast check
   statusUnstarted: "#66d9ef", // blue

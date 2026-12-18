@@ -14,6 +14,8 @@ export const SOLARIZED_DARK = defineTheme("solarized-dark", "dark", {
   selection: "#19433f", // cyan (#2aa198) darkened to a selection background
   commentHighlight: "#3a3216", // yellow (#b58900) darkened to a highlight background
   commentActive: "#4e2c1d", // orange (#cb4b16) darkened to a highlight background
+  searchMatch: "#232a4c", // violet (#6c71c4) darkened to a highlight background
+  searchActive: "#b58900", // yellow
   caret: "#93a1a1", // base1
   statusBacklog: "#718c94", // base01 (#586e75) lightened to meet the contrast check
   statusUnstarted: "#268cd4", // blue (#268bd2) lightened to meet the contrast check

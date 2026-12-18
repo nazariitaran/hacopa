@@ -14,6 +14,8 @@ export const CATPPUCCIN_MACCHIATO = defineTheme("catppuccin-macchiato", "dark", 
   selection: "#494d64", // surface 1
   commentHighlight: "#4e3e1d", // yellow (#eed49f) darkened to a highlight background
   commentActive: "#70442b", // peach (#f5a97f) darkened to a highlight background
+  searchMatch: "#204e52", // teal (#8bd5ca) darkened to a highlight background
+  searchActive: "#f5a97f", // peach
   caret: "#f0c6c6", // flamingo
   statusBacklog: "#a5adcb", // subtext 0
   statusUnstarted: "#8aadf4", // blue

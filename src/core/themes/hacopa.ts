@@ -14,6 +14,8 @@ export const HACOPA = defineTheme("hacopa", "dark", {
   selection: "#16334a", // logo deep cerulean (#0080b0) darkened into background
   commentHighlight: "#2d2515", // logo bridge amber (#ff9e00) darkened to a highlight background
   commentActive: "#473517", // logo bridge amber (#ff9e00) darkened to an active highlight
+  searchMatch: "#0e453e", // logo aqua-emerald darkened to a search highlight
+  searchActive: "#ffae2b", // logo bridge amber (#ff9e00) lifted for legibility
   caret: "#6ef3ec", // logo glowing cursor bar (#9effff–#4de8e0)
   statusBacklog: "#8c9eb5", // slate grey
   statusUnstarted: "#4db8ff", // cerulean sky blue

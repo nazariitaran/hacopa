@@ -38,11 +38,18 @@ export interface SelectionPoint {
   readonly index: number;
 }
 
-/** Highlight ids that are not threads: the keyboard caret, and the selection being extended. */
+/** Highlight ids that are not threads: the keyboard caret, selection, and document find matches. */
 export const CARET_HIGHLIGHT = "\u0000caret";
 export const SELECTION_HIGHLIGHT = "\u0000selection";
+export const SEARCH_MATCH_HIGHLIGHT = "\u0000search-match";
+export const SEARCH_ACTIVE_HIGHLIGHT = "\u0000search-active";
 
-export type HighlightId = number | typeof CARET_HIGHLIGHT | typeof SELECTION_HIGHLIGHT;
+export type HighlightId =
+  | number
+  | typeof CARET_HIGHLIGHT
+  | typeof SELECTION_HIGHLIGHT
+  | typeof SEARCH_MATCH_HIGHLIGHT
+  | typeof SEARCH_ACTIVE_HIGHLIGHT;
 
 export interface HighlightRange {
   /** String indices over the joined token text; `end` is exclusive. */

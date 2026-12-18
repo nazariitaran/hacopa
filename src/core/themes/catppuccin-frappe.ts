@@ -14,6 +14,8 @@ export const CATPPUCCIN_FRAPPE = defineTheme("catppuccin-frappe", "dark", {
   selection: "#51576d", // surface 1
   commentHighlight: "#5a4722", // yellow (#e5c890) darkened to a highlight background
   commentActive: "#7c492f", // peach (#ef9f76) darkened to a highlight background
+  searchMatch: "#2b5659", // teal (#81c8be) darkened to a highlight background
+  searchActive: "#ef9f76", // peach
   caret: "#eebebe", // flamingo
   statusBacklog: "#a5adce", // subtext 0
   statusUnstarted: "#8caaee", // blue

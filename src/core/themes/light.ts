@@ -13,6 +13,8 @@ export const LIGHT = defineTheme("light", "light", {
   selection: "#cddff2",
   commentHighlight: "#f5ecc8",
   commentActive: "#f0d48a",
+  searchMatch: "#cdeee5",
+  searchActive: "#b4501f",
   caret: "#3a3f4b",
   statusBacklog: "#6a707b",
   statusUnstarted: "#2e68b0",

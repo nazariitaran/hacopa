@@ -266,4 +266,8 @@ export const DIAGRAM_VIEW: FenceView = {
     return { lines, stops };
   },
   reveal: (key) => [{ key: sourceKey(key), value: true }],
+  hidesCode(block, key, state) {
+    if (state.get<boolean>(sourceKey(key), false)) return false;
+    return drawnOf(fencedOf(block), "full").scene !== null;
+  },
 };

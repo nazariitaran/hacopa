@@ -26,7 +26,7 @@ Press `shift+d` for your project wiki. The sidebar shows your folder tree beside
 
 ![A docs page with progress bars and live ticket lists](../../../../../assets/readme/docs.png)
 
-In the tree, press `n` to create a page, `shift+n` to create a folder, `r` to rename, `m` to move, and `a` / `shift+a` to archive or unarchive. Press `e` on any live page to open the built-in markdown editor and `ctrl+s` (`cmd+s` on macOS) to save. While reading a page, you can tick checkboxes directly with `enter` or a click, or highlight a passage with `v` (or by dragging with the mouse) and press `c` to start an anchored comment thread right beside the text. See [pages and blocks](../../concepts/pages/) for live blocks, wiki links, and diagrams.
+In the tree, press `n` to create a page, `shift+n` to create a folder, `r` to rename, `m` to move, and `a` / `shift+a` to archive or unarchive. Press `e` on any live page to open the built-in markdown editor and `ctrl+s` (`cmd+s` on macOS) to save. While reading a page (or from the tree when a page is shown beside it), press `ctrl+f` to [find text in the document](../../concepts/pages/#finding-text-in-a-page), tick checkboxes directly with `enter` or a click, or highlight a passage with `v` (or by dragging with the mouse) and press `c` to start an anchored comment thread right beside the text. See [pages and blocks](../../concepts/pages/) for live blocks, wiki links, and diagrams.
 
 ## Tickets
 

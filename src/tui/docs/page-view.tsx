@@ -1,12 +1,22 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRenderer } from "@opentui/react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { comparePageThreads, type PageThread, type PageThreadAnchor } from "../../core/comment.ts";
 import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import type { ParsedPage } from "../../core/markdown/segments.ts";
 import type { PageSummary } from "../../core/page.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
-import { useCommandLayer } from "../commands/layers.tsx";
+import { noFieldFocused, useCommandLayer } from "../commands/layers.tsx";
 import { confirm } from "../shell/dialogs.tsx";
 import { useUnsavedWork } from "../shell/unsaved-work.ts";
 import type { AppStore, PageBody, ProjectState } from "../state/app-state.ts";
@@ -15,6 +25,11 @@ import { hasUnread } from "../state/inbox.ts";
 import { useDescriptionData } from "../tickets/description-data.ts";
 import type { Step } from "../widgets/commands.ts";
 import { type FocusProps, useControl, useLatest } from "../widgets/controls.ts";
+import {
+  FIND_TARGETS,
+  type FindTargetControl,
+  READER_FIND_OPEN_LAYER,
+} from "../widgets/markdown/commands.ts";
 import { Reader } from "../widgets/markdown/reader.tsx";
 import type { RevealThreadRequest } from "../widgets/markdown/reader-model.ts";
 import { useScreenSize } from "../widgets/screen-size.ts";
@@ -68,6 +83,8 @@ export function PageView(
     readonly changedThreadComments?: ReadonlySet<number> | undefined;
     /** True while its screen is on top, so the user sees it; only then does a thread read its items. */
     readonly onTop: boolean;
+    /** Exposes find controls so `DocsPage` can open find from the Docs tree. */
+    readonly findHandle?: Ref<FindTargetControl> | undefined;
   },
 ) {
   const {
@@ -86,7 +103,9 @@ export function PageView(
   } = props;
   const { statuses, milestones, plans, pages, tickets } = project;
   const { width: terminalWidth } = useScreenSize();
+  const renderer = useRenderer();
   const container = useRef<BoxRenderable | null>(null);
+  const readerFind = useRef<FindTargetControl | null>(null);
 
   const body: PageBody | undefined = project.bodies.get(page.id);
   const threadsLoaded = project.pageThreads.has(page.id);
@@ -160,7 +179,8 @@ export function PageView(
     }
   }
 
-  // Disable `field:page-threads` while the inline composer has focus so typed letters reach it.
+  // Disable `field:page-threads` while any text editor (inline composer or reader's find box) has
+  // focus so typed letters reach the input instead of triggering thread commands.
   const composing = composer !== null;
   const composingRef = useRef(composing);
   const composingListeners = useRef(new Set<() => void>());
@@ -180,9 +200,10 @@ export function PageView(
     }),
     [],
   );
+  const notEditing = useMemo(() => noFieldFocused(renderer), [renderer]);
   const threadsActive = useMemo(
-    () => combineMatchers(notComposing, active),
-    [notComposing, active],
+    () => combineMatchers(combineMatchers(notComposing, notEditing), active),
+    [notComposing, notEditing, active],
   );
 
   const data = usePageData(app, project, page.id);
@@ -405,8 +426,27 @@ export function PageView(
       layoutNow,
     ],
   );
+  const findDelegate = useMemo<FindTargetControl>(
+    () => ({
+      canFind: () => !composingRef.current && readerFind.current?.canFind() === true,
+      openFind: () => {
+        if (composingRef.current || readerFind.current?.canFind() !== true) return false;
+        setSubFocus("reader");
+        onFocusRequest?.();
+        return readerFind.current.openFind();
+      },
+    }),
+    [setSubFocus, onFocusRequest],
+  );
+  useImperativeHandle(props.findHandle, () => findDelegate, [findDelegate]);
+  useControl(FIND_TARGETS, container, findDelegate);
   useControl(PAGE_THREADS, container, control);
   useCommandLayer(PAGE_THREADS_LAYER, { target: container, within: true, active: threadsActive });
+  useCommandLayer(READER_FIND_OPEN_LAYER, {
+    target: container,
+    within: true,
+    active: threadsActive,
+  });
   useAvailabilityReport(
     `${sortedThreads.length} ${activeThread?.id ?? "none"} ${composing} ${subFocus}`,
   );
@@ -438,6 +478,7 @@ export function PageView(
       >
         <Reader
           key={page.id}
+          findHandle={readerFind}
           title={page.archived ? `${page.name} (archived)` : page.name}
           readOnly={page.archived}
           body={body === undefined ? undefined : body.body}

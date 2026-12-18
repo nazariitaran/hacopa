@@ -13,6 +13,8 @@ export const DARK = defineTheme("dark", "dark", {
   selection: "#2d4766",
   commentHighlight: "#3a3220",
   commentActive: "#574422",
+  searchMatch: "#1b4246",
+  searchActive: "#5fd4e8",
   caret: "#f0c674",
   statusBacklog: "#8b93a1",
   statusUnstarted: "#78a6de",

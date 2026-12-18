@@ -22,7 +22,7 @@ import {
 type AppEntry = CommandEntry<Renderable, KeyEvent>;
 
 /** Rex, tmux and Terminal.app keep `cmd+` these letters, so their hints show the `ctrl+` key. */
-export const TERMINAL_KEEPS: ReadonlySet<string> = new Set(["r", "k"]);
+export const TERMINAL_KEEPS: ReadonlySet<string> = new Set(["r", "k", "f"]);
 
 function hidesSuper(binding: ActiveBinding<Renderable, KeyEvent>, superReported: boolean): boolean {
   return binding.sequence.some(
@@ -202,6 +202,7 @@ export const HINT_ORDER: readonly string[] = [
   "Previous",
   "Archive",
   "Unarchive",
+  "Full",
 ];
 
 function rankOf(command: ActiveCommand, place: HintPlace): number {

@@ -15,6 +15,8 @@ export const HIGH_CONTRAST_LIGHT = defineTheme("high-contrast-light", "light", {
   selection: "#c4ddff",
   commentHighlight: "#fff2a6",
   commentActive: "#ffd97d",
+  searchMatch: "#9fe8d3",
+  searchActive: "#853100",
   caret: "#003a8c",
   statusBacklog: "#575757",
   statusUnstarted: "#0050b3",

@@ -29,6 +29,10 @@ the rules hacopa follows for each.
 - Never switch `<text>` from `content` to JSX children, or drop `content` (`undefined`/`null`),
   under the same key — crashes the reconciler (`Native scene text requires a string or branded
   StyledText`). Re-key blocks when type changes.
+- `borderStyle` and `borderColor` setters on a box turn `border` back on even when `border={false}`.
+  When conditionally rendering a borderless box (such as `FindBar`'s compact 1-row fallback), omit
+  `borderStyle` and `borderColor` completely and re-key the box when switching between bordered and
+  borderless modes.
 - Focus is driven by `focused` (`autoFocus: false`); clicks update state instead of letting OpenTUI
   focus inputs directly.
 - `extend()` renderables keep constructor-only callbacks (`onChange` on `SliderRenderable`/

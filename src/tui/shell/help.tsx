@@ -19,6 +19,7 @@ const SHOWN_UNDER: Partial<Record<LayerId, LayerId>> = {
   "field:milestones-table": "page:milestones",
   "field:plans-table": "page:plans",
   "field:settings-keys": "page:settings",
+  "field:reader-find-close": "field:reader-find",
 };
 
 /**

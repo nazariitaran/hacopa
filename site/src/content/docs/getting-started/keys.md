@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Throughout the TUI, `ctrl+` shortcuts always work across every terminal (on macOS, some shortcuts like `cmd+s` also work when your terminal passes Command through, though most terminals intercept `cmd+k` and `cmd+r`). The footer shows the main actions available on the current screen, and the mouse works for clicking tabs, rows, links, and checkboxes as well as selecting text.
+Throughout the TUI, `ctrl+` shortcuts always work across every terminal (on macOS, some shortcuts like `cmd+s` also work when your terminal passes Command through, though most terminals intercept `cmd+f`, `cmd+k`, and `cmd+r`). The footer shows the main actions available on the current screen, and the mouse works for clicking tabs, rows, links, and checkboxes as well as selecting text.
 
 | Key | Action |
 | --- | --- |
@@ -13,6 +13,7 @@ Throughout the TUI, `ctrl+` shortcuts always work across every terminal (on macO
 | `ctrl+k` | Open the command palette |
 | `shift+d` `shift+t` `shift+m` `shift+p` `shift+i` | Switch to Docs, Tickets, Milestones, Plans, or Inbox |
 | `/` | Filter the list on the current screen |
+| `ctrl+f` | Find text in the open document |
 | `ctrl+r` | Refresh to load changes from outside the TUI |
 | `,` | Open Settings |
 | `escape` | Go back, close a dialog, or clear a filter |

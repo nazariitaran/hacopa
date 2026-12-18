@@ -18,7 +18,11 @@ export interface ContrastPair {
 const BACKGROUNDS: readonly ColourToken[] = ["background", "surface", "selection"];
 
 /** The reader highlight backgrounds, which carry both prose and syntax-highlighted code. */
-const COMMENT_BACKGROUNDS: readonly ColourToken[] = ["commentHighlight", "commentActive"];
+const HIGHLIGHT_BACKGROUNDS: readonly ColourToken[] = [
+  "commentHighlight",
+  "commentActive",
+  "searchMatch",
+];
 
 const COLOURED: readonly ColourToken[] = [
   "mutedText",
@@ -35,7 +39,7 @@ const COLOURED: readonly ColourToken[] = [
   "planBlocked",
 ];
 
-/** The colours of highlighted code, which is drawn on `surface` and comment highlights. */
+/** The colours of highlighted code, which is drawn on `surface` and reader highlights. */
 const SYNTAX: readonly ColourToken[] = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
 
 const STATUSES: readonly ColourToken[] = STATUS_CATEGORIES.map(
@@ -82,15 +86,17 @@ const DIAGRAM_PAIRS: readonly ContrastPair[] = (["background", "surface"] as con
 
 /**
  * Non-text UI indicators that carry meaning on their own (WCAG 1.4.11, 3:1): the field edge where
- * a text field has no other boundary, the keyboard caret on every background it crosses, and the
- * Docs tree's folder and page icons on the rows they sit in. Focus indicators (`focus` on `background`, `surface` and `selection`) are checked in `COLOURED`;
- * decorative `border` stays subtle.
+ * a text field has no other boundary, the keyboard caret on every background it crosses, the active
+ * search match on `surface` (its contrast on `background` is checked at 4.5:1 below), and the Docs
+ * tree's folder and page icons on the rows they sit in. Focus indicators (`focus` on `background`,
+ * `surface` and `selection`) are checked in `COLOURED`; decorative `border` stays subtle.
  */
 const NON_TEXT_PAIRS: readonly ContrastPair[] = [
   { fg: "fieldBorder", bg: "background", minimum: 3 },
   { fg: "fieldBorder", bg: "surface", minimum: 3 },
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "caret", bg, minimum: 3 })),
-  ...COMMENT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "caret", bg, minimum: 3 })),
+  ...HIGHLIGHT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "caret", bg, minimum: 3 })),
+  { fg: "searchActive", bg: "surface", minimum: 3 },
   ...BACKGROUNDS.flatMap((bg) =>
     (["iconFolder", "iconPage"] as const).map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
   ),
@@ -101,14 +107,15 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
   ...BACKGROUNDS.flatMap((bg) => COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
   ...SYNTAX.map((fg): ContrastPair => ({ fg, bg: "surface", minimum: 3 })),
-  ...COMMENT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
-  ...COMMENT_BACKGROUNDS.flatMap((bg) =>
+  ...HIGHLIGHT_BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
+  ...HIGHLIGHT_BACKGROUNDS.flatMap((bg) =>
     COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
   ),
-  ...COMMENT_BACKGROUNDS.flatMap((bg) =>
+  ...HIGHLIGHT_BACKGROUNDS.flatMap((bg) =>
     SYNTAX.map((fg): ContrastPair => ({ fg, bg, minimum: 3 })),
   ),
   { fg: "background", bg: "caret", minimum: 4.5 },
+  { fg: "background", bg: "searchActive", minimum: 4.5 },
   { fg: "text", bg: "codeLabel", minimum: 4.5 },
   ...NON_TEXT_PAIRS,
   ...PLAN_CARD_PAIRS,

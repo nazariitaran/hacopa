@@ -14,6 +14,8 @@ export const GITHUB_LIGHT = defineTheme("github-light", "light", {
   selection: "#b6e3ff", // blue-1 (replaces bgColor-accent-muted #ddf4ff for visibility on white)
   commentHighlight: "#fff8c5", // bgColor-attention-muted
   commentActive: "#fae17d", // yellow-1
+  searchMatch: "#a8e8ce", // fgColor-success (#1a7f37) lightened to a highlight background
+  searchActive: "#bc4c00", // fgColor-severe
   caret: "#25292e", // bgColor-emphasis
   statusBacklog: "#59636e", // fgColor-neutral
   statusUnstarted: "#0969da", // fgColor-accent

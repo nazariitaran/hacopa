@@ -74,9 +74,25 @@ test("the 1 MB reader with a thread mounts, scrolls and moves its caret within b
     carets.push(await timedFrame(setup, () => setup.mockInput.pressKey(key)));
   }
 
+  await timedFrame(setup, () => setup.mockInput.pressKey("f", { ctrl: true }));
+  const findType: number[] = [];
+  for (const ch of "e") {
+    findType.push(await timedFrame(setup, () => setup.mockInput.pressKey(ch)));
+  }
+  await timedFrame(setup, () => setup.mockInput.pressKey("BACKSPACE"));
+  for (const ch of "proof") {
+    findType.push(await timedFrame(setup, () => setup.mockInput.pressKey(ch)));
+  }
+  const findStep: number[] = [];
+  for (let run = 0; run < RUNS; run++) {
+    findStep.push(await timedFrame(setup, () => setup.mockInput.pressKey("RETURN")));
+  }
+
   expectWithinBudgets([
     { what: "mount", times: [mounted], budgetMs: MOUNT_1_MB_MS },
     { what: "scroll by a line", times: scrolls, budgetMs: KEY_MS },
     { what: "caret move", times: carets, budgetMs: KEY_MS },
+    { what: "find query keystroke", times: findType, budgetMs: KEY_MS },
+    { what: "find next match", times: findStep, budgetMs: KEY_MS },
   ]);
 }, 60_000);

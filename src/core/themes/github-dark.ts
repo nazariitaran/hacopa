@@ -14,6 +14,8 @@ export const GITHUB_DARK = defineTheme("github-dark", "dark", {
   selection: "#2a313c", // control-bgColor-active, a selected button's background
   commentHighlight: "#261f0e", // bgColor-attention-muted (#bb8009) darkened over bgColor-default
   commentActive: "#382609", // fgColor-attention (#d29922) darkened to meet the contrast check
+  searchMatch: "#0d3035", // teal darkened to a highlight background
+  searchActive: "#e3b341", // yellow-2
   caret: "#58a6ff", // blue-3
   statusBacklog: "#9198a1", // fgColor-neutral
   statusUnstarted: "#4493f8", // fgColor-accent

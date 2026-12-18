@@ -6,6 +6,7 @@ import { KeymapProvider } from "@opentui/keymap/react";
 import { useRenderer } from "@opentui/react";
 import { type ReactNode, useMemo } from "react";
 import { ICONS } from "../../../src/core/icons.ts";
+import type { KeyBindings } from "../../../src/core/settings.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { createLogger, type Logger } from "../../../src/log/logger.ts";
 import { AppProviders, type AppWiring, createAppWiring } from "../../../src/tui/app-wiring.tsx";
@@ -89,12 +90,20 @@ function Root({
   );
 }
 
-/** The keymap and the app's commands with their default keys, for a test that draws the root frame. */
-export function WithCommands({ children }: { children?: ReactNode }) {
+const EMPTY_KEY_BINDINGS: KeyBindings = {};
+
+/** The keymap and the app's commands with their default keys (or overrides), for widget tests. */
+export function WithCommands({
+  children,
+  keyBindings = EMPTY_KEY_BINDINGS,
+}: {
+  children?: ReactNode;
+  keyBindings?: KeyBindings;
+}) {
   const renderer = useRenderer();
   const built = useMemo(() => {
     const keymap = createKeymap(renderer);
-    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings: {}, keymap });
+    const registry = createCommandRegistry({ commands: APP_COMMANDS, keyBindings, keymap });
     const context: CommandContext = {
       renderer,
       app: () => undefined,
@@ -102,7 +111,7 @@ export function WithCommands({ children }: { children?: ReactNode }) {
       clipboard: memoryClipboard().appClipboard,
     };
     return { keymap, registry, context, slot: createAppSlot() };
-  }, [renderer]);
+  }, [renderer, keyBindings]);
   return (
     <KeymapProvider keymap={built.keymap}>
       <AppSlotProvider slot={built.slot}>

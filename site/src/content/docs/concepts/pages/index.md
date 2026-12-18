@@ -25,6 +25,14 @@ On the Docs page, you can build and maintain the folder tree without leaving the
 
 Agents read and write pages through the [page commands](../../cli/page/), sending the full body on each update.
 
+## Finding text in a page
+
+Press `ctrl+f` (or whatever shortcut you bind to `reader.find` in [keybindings](../../getting-started/keys/#rebinding-keys)) to open the floating search box in the top-right corner of any document reader. It works while reading a page, directly from the Docs tree when a page is shown beside it, from an open comment thread panel, and inside ticket, plan, and milestone descriptions as well as the syntax reference.
+
+![In-document search highlighting matches in a page with the floating search box in the top-right corner](../../../../../../assets/site/find.png)
+
+Matches update as you type, ignoring case, with the current occurrence highlighted and counted in the box (`3/5`, or `0/0` when nothing matches). Press `enter` or `down` for the next match and `up` or `shift+enter` for the previous one; stepping wraps around the document and automatically opens closed `::: details` expanders or switches `::: tabs` when a match is hidden inside one. Clicking back into the page keeps the search box and highlights visible while you scroll or read, `ctrl+f` focuses the input again, and `escape` closes search and clears the highlights.
+
 ## Beyond standard Markdown
 
 Pages and ticket descriptions support CommonMark with GFM tables, task lists, strikethrough, and bare URLs. On top of that, hacopa adds:
