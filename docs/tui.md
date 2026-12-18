@@ -191,7 +191,8 @@ hint wording live in code and tests.
 - `src/tui/widgets/markdown/` renders pages (never OpenTUI's `<markdown>`, checked by
   `tests/architecture.test.ts`). `layout.ts` is pure; `Reader` parses once per `body` and caches
   layout per width (ignoring zero width when hidden; reserving the scrollbar column so width stays
-  stable). `ReaderModel` lives outside React and writes visible rows directly into `kit-page-line`
+  stable), and lays out again when the screen's height changes, as a diagram's rows depend on it.
+  `ReaderModel` lives outside React and writes visible rows directly into `kit-page-line`
   renderables so scroll and resize trigger zero React renders. Key `<Reader>` by page id.
 - **Extension points**: custom `:::`/`::` blocks register in `BLOCK_SPECS`
   (`src/core/markdown/block-specs.ts`) and `BLOCK_VIEWS` (`views.ts`); custom fenced languages

@@ -186,6 +186,7 @@ export function Reader(props: ReaderProps) {
     markdownStops: props.markdownStops,
     data: props.data,
     readOnly: props.readOnly,
+    screenRows: screenHeight,
     problems: problemList,
     focused,
     entry: props.entry,

@@ -104,6 +104,8 @@ export interface ReaderInput {
   readonly markdownStops?: MarkdownStops | undefined;
   readonly data?: Partial<ReaderData> | undefined;
   readonly readOnly?: boolean | undefined;
+  /** The terminal's height, for the blocks that keep to a part of it. */
+  readonly screenRows?: number | undefined;
   /** Problems to mark inline on refused blocks. */
   readonly problems?: readonly PageCheckProblem[] | undefined;
   readonly focused: boolean;
@@ -262,6 +264,9 @@ export class ReaderModel {
     }
 
     if (layoutChanged) this.relayout();
+    // Only a diagram's rows follow the screen's height, and they hold no text, so the text's
+    // segments and a keyboard selection over them stay as they were.
+    else if (was.screenRows !== next.screenRows) this.relayout(true);
     else if (
       was.colours !== next.colours ||
       was.focused !== next.focused ||
@@ -986,7 +991,8 @@ export class ReaderModel {
 
   private layOut(width: number): PageLayout {
     const contentWidth = Math.min(width, MAX_READER_WIDTH);
-    const { message, icons, views, markdownStops, data, readOnly, problems, page } = this.input;
+    const { message, icons, views, markdownStops, data, readOnly, screenRows, problems, page } =
+      this.input;
     if (message !== undefined) {
       return {
         width: contentWidth,
@@ -1014,6 +1020,7 @@ export class ReaderModel {
       ...(markdownStops === undefined ? {} : { markdownStops }),
       ...(data === undefined ? {} : { data }),
       ...(readOnly === undefined ? {} : { readOnly }),
+      ...(screenRows === undefined ? {} : { screenRows }),
       ...(problems === undefined ? {} : { problems }),
     };
     return layoutPage(page, options);
@@ -1034,10 +1041,11 @@ export class ReaderModel {
     return source.slice(start, end === undefined ? undefined : end - 1).replace(/\r$/, "");
   }
 
-  private relayout(): void {
+  private relayout(keepSelect = false): void {
     this.layouts.clear();
     this.visibleCache = undefined;
-    if (this.selectState !== null) this.clearSelectState();
+    if (keepSelect) this.rebuildSelectRanges();
+    else if (this.selectState !== null) this.clearSelectState();
     this.top = this.clamped(this.top);
     this.refresh();
   }

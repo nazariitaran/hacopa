@@ -56,6 +56,26 @@ describe("select mode", () => {
     expect(coloursOf(setup, "P", "Paragraph 2")[0]?.bg).toBe(DARK.colours.background);
   });
 
+  test("a change to the screen's height keeps the selection, its diagram cut again", async () => {
+    const boxes = Array.from({ length: 15 }, (_, i) => `  n${i} --> n${i + 1}`).join("\n");
+    const body = `Alpha beta gamma.\n\n\`\`\`mermaid\nflowchart TD\n${boxes}\n\`\`\``;
+    const { setup, press } = await mountReader(
+      { body, onComment: () => {} },
+      { width: 40, height: 30 },
+    );
+    await press("v");
+    await press("ARROW_RIGHT", { shift: true });
+    await press("ARROW_RIGHT", { shift: true });
+    const selected = () => ["A", "l", "p"].map((char) => coloursOf(setup, char, "Alpha")[0]?.bg);
+    const before = selected();
+    expect(before).toEqual([DARK.colours.selection, DARK.colours.selection, DARK.colours.caret]);
+    const rowsOf = (frame: string) => frame.split("\n").filter((line) => line.startsWith("│ │"));
+    const shortRows = rowsOf(setup.captureCharFrame()).length;
+    const taller = await step(setup, () => setup.resize(40, 35));
+    expect(rowsOf(taller).length).toBeGreaterThan(shortRows);
+    expect(selected()).toEqual(before);
+  });
+
   test("shift and the arrows extend the selection; the caret draws over it, and it over a thread's highlight", async () => {
     const body = "Alpha beta gamma.\n\nSecond line.";
     const threads = [threadOn(1, body, "Alpha beta gamma.")];

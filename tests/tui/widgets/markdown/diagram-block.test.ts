@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as diagrams from "../../../../src/core/diagram/diagram.ts";
 import * as pictures from "../../../../src/core/diagram/picture.ts";
+import { sceneBounds } from "../../../../src/core/diagram/scene.ts";
 import { DIAGRAM_LIMITS } from "../../../../src/core/diagram/source.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
@@ -24,6 +25,7 @@ const FG_LETTERS: { readonly [K in ColourToken]?: string } = {
   accent: "a",
   success: "g",
   warning: "y",
+  border: "b",
 };
 
 /**
@@ -51,6 +53,9 @@ function tokens(layout: PageLayout): string {
   return `${fg.join("\n")}\n\n${bg.join("\n")}`;
 }
 
+/** A screen tall enough that no sample is cut at the bottom. */
+const TALL = { screenRows: 1000 };
+
 const widest = (layout: PageLayout) =>
   Math.max(...layout.lines.map((line) => Bun.stringWidth(lineText(line))));
 
@@ -58,7 +63,7 @@ describe("a mermaid fence of a kind drawn", () => {
   for (const name of SAMPLE_NAMES) {
     for (const width of [80, 120]) {
       test(`the ${name} sample at ${width} columns, as text and as tokens`, () => {
-        const layout = laidOut(`Before.\n\n${fence(SAMPLES[name])}\n\nAfter.`, width);
+        const layout = laidOut(`Before.\n\n${fence(SAMPLES[name])}\n\nAfter.`, width, TALL);
         expect(widest(layout)).toBeLessThanOrEqual(width);
         expect(texts(layout).join("\n")).toMatchSnapshot();
         expect(tokens(layout)).toMatchSnapshot();
@@ -96,29 +101,29 @@ describe("a mermaid fence of a kind drawn", () => {
   test("a C4 diagram too wide at full detail falls back to compact when that fits", () => {
     const full = diagrams.diagramOf(SAMPLES.c4, "full");
     const compact = diagrams.diagramOf(SAMPLES.c4, "compact");
-    const layout = laidOut(fence(SAMPLES.c4), 145);
+    const layout = laidOut(fence(SAMPLES.c4), 145, TALL);
     const shown = texts(layout).join("\n");
     expect(shown).not.toContain(ICONS.unicode.moreRight);
     // The relationships' technologies are compact's to leave out.
     expect(shown).toContain("Shops");
     expect(shown).not.toContain("[HTTPS]");
     expect(compact.scene?.width).toBeLessThan(full.scene?.width ?? 0);
-    expect(texts(laidOut(fence(SAMPLES.c4), 160)).join("\n")).toContain("[HTTPS]");
+    expect(texts(laidOut(fence(SAMPLES.c4), 160, TALL)).join("\n")).toContain("[HTTPS]");
   });
 
   test("an ER diagram is drawn at full detail when it fits, compact when only that fits, else full and cut", () => {
-    const fullShown = texts(laidOut(fence(SAMPLES.er), 190)).join("\n");
+    const fullShown = texts(laidOut(fence(SAMPLES.er), 193, TALL)).join("\n");
     expect(fullShown).toContain("uuid       customer_id  FK");
     expect(fullShown).toContain("shipping address");
     expect(fullShown).not.toContain(ICONS.unicode.moreRight);
 
-    const compactShown = texts(laidOut(fence(SAMPLES.er), 150)).join("\n");
+    const compactShown = texts(laidOut(fence(SAMPLES.er), 150, TALL)).join("\n");
     expect(compactShown).toContain("customer_id  FK");
     expect(compactShown).not.toContain("uuid");
     expect(compactShown).not.toContain("shipping address");
     expect(compactShown).not.toContain(ICONS.unicode.moreRight);
 
-    const cut = laidOut(fence(SAMPLES.er), 100);
+    const cut = laidOut(fence(SAMPLES.er), 100, TALL);
     const cutShown = texts(cut).join("\n");
     expect(cutShown).toContain("uuid");
     expect(cutShown).toContain(ICONS.unicode.moreRight);
@@ -126,7 +131,7 @@ describe("a mermaid fence of a kind drawn", () => {
   });
 
   test("one too wide at both details is drawn at full detail with a right overflow cue and no cut line", () => {
-    const layout = laidOut(fence(SAMPLES.c4), 120);
+    const layout = laidOut(fence(SAMPLES.c4), 120, TALL);
     const shown = texts(layout).join("\n");
     expect(shown).not.toContain("cut at right");
     expect(shown).toContain(ICONS.unicode.moreRight);
@@ -153,7 +158,7 @@ describe("a mermaid fence of a kind drawn", () => {
 
   test("lines of its source it does not read are muted under it, at their page lines, before its notes", () => {
     const source = "flowchart LR\n  a[Start] --> b[End]\n  this is not flowchart\n  b --> c[Done]";
-    const layout = laidOut(`Before.\n\n${fence(source)}`, 80);
+    const layout = laidOut(`Before.\n\n${fence(source)}`, 80, TALL);
     const message = "this line is not flowchart syntax hacopa reads";
     expect(texts(layout).slice(-2)).toEqual([`line 6: ${message}`, "drawn top to bottom"]);
     expect(stylesOf(layout, "line 6")).toEqual(["mutedText"]);
@@ -180,6 +185,81 @@ describe("a mermaid fence of a kind drawn", () => {
     expect(shown).not.toContain("\x1b");
     expect(shown).not.toContain("\x07");
     expect(shown).toContain("red");
+  });
+});
+
+/** A flowchart of `count` boxes one under the other, some 4 rows each. */
+const column = (count: number) =>
+  `flowchart TD\n${Array.from({ length: count - 1 }, (_, i) => `  n${i} --> n${i + 1}`).join("\n")}`;
+
+/** The rows between the frame's top and bottom lines, as text. */
+function insideFrame(layout: PageLayout): string[] {
+  const shown = texts(layout);
+  const top = shown.findIndex((line) => line.startsWith("┌"));
+  const bottom = shown.findIndex((line, index) => index > top && line.startsWith("└"));
+  return shown.slice(top + 1, bottom);
+}
+
+describe("the frame and the clip", () => {
+  test("a diagram sits in a thin border in the border colour, a cell of room each side, as wide as its picture", () => {
+    const layout = laidOut(fence("flowchart LR\n  a[Start] --> b[End]"), 80);
+    const shown = texts(layout);
+    expect(shown[1]).toMatch(/^┌─+┐$/);
+    const inside = insideFrame(layout);
+    const width = Bun.stringWidth(shown[1] ?? "");
+    for (const line of inside) {
+      expect(line).toMatch(/^│ .* │$/);
+      expect(Bun.stringWidth(line)).toBe(width);
+    }
+    expect(shown[inside.length + 2]).toBe(`└${"─".repeat(width - 2)}┘`);
+    expect(width).toBeLessThan(40);
+    const frame = layout.lines.slice(1, inside.length + 3);
+    const sides = frame.flatMap((line) => [line.runs[0], line.runs.at(-1)]);
+    expect(new Set(sides.map((run) => run?.style))).toEqual(new Set([{ fg: "border" }]));
+  });
+
+  test("a picture wider than the frame's room is cut inside the frame, which keeps to the width", () => {
+    const layout = laidOut(fence(SAMPLES.c4), 100);
+    expect(widest(layout)).toBe(100);
+    const inside = insideFrame(layout);
+    expect(inside.some((line) => line.endsWith(`${ICONS.unicode.moreRight} │`))).toBe(true);
+  });
+
+  test("too narrow for the frame and a cell of picture, the picture is drawn bare", () => {
+    const layout = laidOut(fence("flowchart TD\n  a --> b"), 4);
+    expect(texts(layout).join("\n")).not.toContain("┌──");
+    expect(widest(layout)).toBeLessThanOrEqual(4);
+  });
+
+  test("a tall diagram is cut at the bottom to 2/5 of the screen's rows, with a down cue on its last row", () => {
+    const at = (screenRows?: number) =>
+      insideFrame(laidOut(fence(column(12)), 80, screenRows === undefined ? {} : { screenRows }));
+    // A screen of unknown height counts as 24 rows.
+    expect(at().length).toBe(9);
+    expect(at(24).length).toBe(9);
+    expect(at(50).length).toBe(20);
+    // A short screen still shows 8 rows.
+    expect(at(10).length).toBe(8);
+    const cut = at(50);
+    expect(cut.at(-1)?.replace(/[│ ]/g, "")).toBe(ICONS.unicode.moreDown);
+    expect(cut.slice(0, -1).join("\n")).not.toContain(ICONS.unicode.moreDown);
+    const layout = laidOut(fence(column(12)), 80);
+    expect(stylesOf(layout, ICONS.unicode.moreDown)).toEqual(["accent bold"]);
+  });
+
+  test("a diagram the rows hold whole is not cut and has no down cue", () => {
+    const whole = laidOut(fence(column(12)), 80, TALL);
+    const inside = insideFrame(whole);
+    expect(texts(whole).join("\n")).not.toContain(ICONS.unicode.moreDown);
+    expect(inside.at(-1)).toContain("└");
+    const scene = diagrams.diagramOf(column(12)).scene;
+    expect(inside.length).toBe(scene === null ? -1 : sceneBounds(scene).h);
+  });
+
+  test("a diagram cut on both sides has both cues", () => {
+    const shown = insideFrame(laidOut(fence(SAMPLES.sequence), 80)).join("\n");
+    expect(shown).toContain(ICONS.unicode.moreRight);
+    expect(shown).toContain(ICONS.unicode.moreDown);
   });
 });
 
@@ -381,9 +461,20 @@ describe("the diagrams' cache", () => {
     layoutOf(page, 85);
     expect(parse).toHaveBeenCalledTimes(3);
     expect(draw).toHaveBeenCalledTimes(3);
-    layoutOf(page, 80);
+    layoutOf(page, 84);
     layoutOf(page, 120);
     expect(parse).toHaveBeenCalledTimes(3);
+  });
+
+  test("another screen height draws the picture again and parses nothing", () => {
+    const { parse, draw } = counted();
+    const page = parsePage(fresh("rows"));
+    layoutPage(page, { width: 120, icons: ICONS.unicode, screenRows: 24 });
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(2);
+    layoutPage(page, { width: 120, icons: ICONS.unicode, screenRows: 50 });
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(4);
   });
 
   test("a diagram showing its source lays out no scene it does not draw", () => {

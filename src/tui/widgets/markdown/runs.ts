@@ -134,6 +134,8 @@ export interface ViewContext {
   readonly data: Partial<ReaderData>;
   /** A reader that writes nothing: its stops change no stored content, such as a task's box. */
   readonly readOnly: boolean;
+  /** The terminal's height, when known: a block that can run long keeps to a part of it. */
+  readonly screenRows?: number;
   /** Nodes laid out as the page lays out its own, such as a block's children, at a width. */
   nodes(nodes: readonly PageNode[], width: number): Laid;
   /** A page line as written, 0-based, its escape sequences stripped. */

@@ -132,10 +132,15 @@ describe("opening a diagram full screen", () => {
     // A blank cell of the drawing, under the box's corner beside the edge, opens it too.
     await step(setup, () => setup.mockMouse.click(alpha.x - 2, alpha.y + 2));
     expect(opened).toEqual([0, 0]);
+    // So do the frame round the drawing and the room inside it.
+    const frameTop = lines(setup.captureCharFrame()).findIndex((line) => line.startsWith("│ ┌"));
+    await step(setup, () => setup.mockMouse.click(2, frameTop));
+    await step(setup, () => setup.mockMouse.click(3, frameTop + 1));
+    expect(opened).toEqual([0, 0, 0, 0]);
     const after = cellOf(setup, "After.");
     await step(setup, () => setup.mockMouse.click(after.x, after.y));
     await step(setup, () => setup.mockMouse.click(SIZE.width - 3, alpha.y));
-    expect(opened).toEqual([0, 0]);
+    expect(opened).toEqual([0, 0, 0, 0]);
   });
 
   test("a drag that starts on the drawing selects text and does not open it", async () => {
@@ -167,7 +172,8 @@ describe("opening a diagram full screen", () => {
     const tall = "flowchart TD\n  a[Alpha] --> b[Beta]\n  b --> c[Gamma]\n  c --> d[Delta]";
     const after = Array.from({ length: 30 }, (_, at) => `Line ${at}.`).join("\n\n");
     const body = `Intro.\n\n${fence(tall)}\n\n${after}`;
-    const { setup } = await mountReader(mount, { body, data }, SIZE);
+    // Tall enough a screen that the drawing is not cut above Beta.
+    const { setup } = await mountReader(mount, { body, data }, { width: 40, height: 30 });
     const at = cellOf(setup, "Beta");
     await step(setup, () => setup.mockMouse.pressDown(at.x, at.y));
     const before = setup.captureCharFrame();
@@ -257,5 +263,26 @@ describe("the footer on a diagram's caption", () => {
     const footer = await footerFor({});
     expect(footer).not.toContain("space");
     expect(footer).not.toContain("enter");
+  });
+});
+
+describe("a tall diagram in the reader", () => {
+  const boxes = Array.from({ length: 15 }, (_, i) => `  n${i} --> n${i + 1}`).join("\n");
+  const body = fence(`flowchart TD\n${boxes}`);
+
+  /** The rows between the diagram's frame's top and bottom lines, inside the reader's border. */
+  const framedRows = (frame: string) => {
+    const lines = frame.split("\n");
+    const top = lines.findIndex((line) => line.startsWith("│ ┌"));
+    const bottom = lines.findIndex((line, index) => index > top && line.startsWith("│ └"));
+    return top < 0 || bottom < 0 ? -1 : bottom - top - 1;
+  };
+
+  test("is cut to a share of the screen's rows, again as the screen's height changes", async () => {
+    const { setup } = await mountReader(mount, { body }, { width: 60, height: 40 });
+    expect(framedRows(setup.captureCharFrame())).toBe(16);
+    expect(setup.captureCharFrame()).toContain("⇓");
+    const taller = await step(setup, () => setup.resize(60, 50));
+    expect(framedRows(taller)).toBe(20);
   });
 });

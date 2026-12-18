@@ -67,6 +67,8 @@ export interface LayoutOptions {
   readonly data?: Partial<ReaderData>;
   /** False unless given. */
   readonly readOnly?: boolean;
+  /** The terminal's height, when known; a diagram keeps to a part of it. */
+  readonly screenRows?: number;
   /** A page line as written, 0-based; a one-line block with no view draws its own. */
   readonly sourceLine?: (line: number) => string;
   /** No code block is coloured unless given. */
@@ -716,6 +718,7 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     state,
     data,
     readOnly: options.readOnly === true,
+    ...(options.screenRows === undefined ? {} : { screenRows: options.screenRows }),
     nodes: (nodes, nodesWidth) =>
       nodesLaid(nodes, contextAt(Math.max(1, nodesWidth)), hooks, problemsByLine),
     sourceLine,

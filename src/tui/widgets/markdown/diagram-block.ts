@@ -12,6 +12,7 @@ import {
   cutRuns,
   type FenceView,
   type PageLine,
+  padRuns,
   type RunStyle,
   runsWidth,
   type Stop,
@@ -33,13 +34,30 @@ declare module "./runs.ts" {
 const NAME: RunStyle = { fg: "accent", bold: true };
 const EXPAND: RunStyle = { fg: "accent" };
 const MUTED: RunStyle = { fg: "mutedText" };
+const TEXT: RunStyle = { fg: "text" };
+const FRAME: RunStyle = { fg: "border" };
+/** Blank cells between the frame's sides and the picture. */
+const FRAME_ROOM = 1;
+/** The cells the frame's sides and room take from the width. */
+const FRAME_CELLS = 2 * (1 + FRAME_ROOM);
+/** The share of the screen's rows a diagram's picture takes at most. */
+const SCREEN_SHARE = 0.4;
+/** The rows a picture is given however short the screen. */
+const LEAST_ROWS = 8;
+/** Assumed when the reader does not know the screen's height. */
+const DEFAULT_SCREEN_ROWS = 24;
 
 /** A diagram at one detail, with the lines it was last drawn as. */
 interface Drawn {
   readonly diagram: Diagram;
   readonly scene: Scene | null;
   readonly bounds: Rect;
-  last?: { readonly width: number; readonly icons: Icons; readonly lines: PageLine[] };
+  last?: {
+    readonly width: number;
+    readonly height: number;
+    readonly icons: Icons;
+    readonly lines: PageLine[];
+  };
 }
 
 /** A fence's source and its diagram at each detail asked for. */
@@ -90,24 +108,61 @@ function fitting(fenced: Fenced, width: number): Drawn {
   return full;
 }
 
-/** The scene's bounds as lines, cut at the width with a right overflow cue when wider. */
-function linesOf(drawn: Drawn, scene: Scene, width: number, icons: Icons): PageLine[] {
+/** The scene's bounds as lines, cut at the width and the rows with an overflow cue where cut. */
+function linesOf(
+  drawn: Drawn,
+  scene: Scene,
+  width: number,
+  rows: number,
+  icons: Icons,
+): PageLine[] {
   const shown = Math.min(drawn.bounds.w, width);
-  if (drawn.last?.width === shown && drawn.last.icons === icons) return drawn.last.lines;
+  const height = Math.min(drawn.bounds.h, rows);
+  const last = drawn.last;
+  if (last?.width === shown && last.height === height && last.icons === icons) return last.lines;
   const { bounds } = drawn;
   const lines = pictureLines(
     diagramPicture({
       scene,
       width: shown,
-      height: bounds.h,
+      height,
       left: bounds.x,
       top: bounds.y,
       bounds,
       icons,
     }),
   );
-  drawn.last = { width: shown, icons, lines };
+  drawn.last = { width: shown, height, icons, lines };
   return lines;
+}
+
+/** The rows a diagram's picture takes at most: a share of the screen, so text stays around it. */
+function mostRows(screenRows: number | undefined): number {
+  return Math.max(LEAST_ROWS, Math.floor((screenRows ?? DEFAULT_SCREEN_ROWS) * SCREEN_SHARE));
+}
+
+/**
+ * Lines in a thin border with a cell of room each side, as wide as the widest. Too narrow for the
+ * border, room and a cell of picture, the lines are left bare.
+ */
+function framed(lines: readonly PageLine[], width: number): PageLine[] {
+  if (width <= FRAME_CELLS) return [...lines];
+  let inner = 0;
+  for (const line of lines) inner = Math.max(inner, runsWidth(line.runs));
+  inner = Math.min(inner, width - FRAME_CELLS);
+  const room = " ".repeat(FRAME_ROOM);
+  const rule = "─".repeat(inner + 2 * FRAME_ROOM);
+  return [
+    { runs: [{ text: `┌${rule}┐`, style: FRAME }] },
+    ...lines.map((line) => ({
+      runs: [
+        { text: `│${room}`, style: FRAME },
+        ...padRuns(line.runs, inner, TEXT),
+        { text: `${room}│`, style: FRAME },
+      ],
+    })),
+    { runs: [{ text: `└${rule}┘`, style: FRAME }] },
+  ];
 }
 
 // Each fence's index among the page's mermaid fences, listed once per parsed page.
@@ -145,10 +200,10 @@ function captionOf(diagram: Diagram): string {
 const sourceKey = (key: string) => `${key}:source`;
 
 /**
- * A fence of a kind drawn: a caption, then the diagram cropped to what it draws, the lines of its
- * source it does not read and its notes muted below. `enter`, a click on the caption and a click
- * on the drawing open the diagram full screen when the reader's data can. A fence with no scene
- * draws as code.
+ * A fence of a kind drawn: a caption, then the diagram cropped to what it draws in a thin frame, cut
+ * to the width and to a share of the screen's rows, the lines of its source it does not read and its
+ * notes muted below. `enter`, a click on the caption and a click on the framed drawing open the
+ * diagram full screen when the reader's data can. A fence with no scene draws as code.
  */
 export const DIAGRAM_VIEW: FenceView = {
   layout(fence, context) {
@@ -182,10 +237,14 @@ export const DIAGRAM_VIEW: FenceView = {
     const head = { lines: [caption], stops };
     if (showsSource) return stacked([head, fence.code(width)]);
 
-    const drawn = fitting(fenced, width);
+    const pictureWidth = width <= FRAME_CELLS ? width : width - FRAME_CELLS;
+    const drawn = fitting(fenced, pictureWidth);
     const scene = drawn.scene;
     if (scene === null) return undefined;
-    const picture = linesOf(drawn, scene, width, context.icons);
+    const picture = framed(
+      linesOf(drawn, scene, pictureWidth, mostRows(context.screenRows), context.icons),
+      width,
+    );
     const lines = [caption, ...picture];
     if (opening !== undefined && picture.length > 0) {
       stops.push({
