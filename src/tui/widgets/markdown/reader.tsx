@@ -133,6 +133,10 @@ interface PointerDown {
   readonly y: number;
   readonly row: number;
   readonly column: number;
+  /** The left button, the only one a click-only stop answers. */
+  readonly left: boolean;
+  /** The first line on screen, so a click whose page scrolled under it reaches no click-only stop. */
+  readonly top: number;
   hitStop: boolean;
   dragged: boolean;
 }
@@ -367,6 +371,8 @@ export function Reader(props: ReaderProps) {
         y: event.y,
         row,
         column,
+        left: event.button === 0,
+        top: model.firstLine(),
         hitStop,
         dragged: false,
       };
@@ -383,6 +389,8 @@ export function Reader(props: ReaderProps) {
       if (down === null || down.hitStop || down.dragged) return;
       if (event.x !== down.x || event.y !== down.y) return;
       if ((renderer.getSelection()?.getSelectedText() ?? "") !== "") return;
+      const leftInPlace = down.left && model.firstLine() === down.top;
+      if (leftInPlace && model.release(down.row, down.column)) return;
       model.activateThreadAt(down.row, down.column);
     },
     [model, renderer],

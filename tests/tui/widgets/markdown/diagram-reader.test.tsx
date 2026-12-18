@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { MouseButtons } from "@opentui/core/testing";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { Reader } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import { footerOf, mountApp } from "../../commands/harness.tsx";
 import { mountPerTest, step } from "../../render.ts";
-import { cellOf, coloursOf, columnOf, inKit, lineWith, rowOf } from "../helpers.tsx";
+import { cellOf, coloursOf, columnOf, inKit, lines, lineWith, rowOf } from "../helpers.tsx";
 import {
   mountReader,
   READER_SIZE,
@@ -121,15 +122,88 @@ describe("opening a diagram full screen", () => {
     expect(opened).toEqual([0, 1, 0, 1, 0]);
   });
 
+  test("a click anywhere on the drawing calls openDiagram, and on the margin beside it does not", async () => {
+    const opened: number[] = [];
+    const data = { openDiagram: (index: number) => opened.push(index) };
+    const { setup } = await mountReader(mount, { body: BODY, data }, SIZE);
+    const alpha = cellOf(setup, "Alpha");
+    await step(setup, () => setup.mockMouse.click(alpha.x, alpha.y));
+    expect(opened).toEqual([0]);
+    // A blank cell of the drawing, under the box's corner beside the edge, opens it too.
+    await step(setup, () => setup.mockMouse.click(alpha.x - 2, alpha.y + 2));
+    expect(opened).toEqual([0, 0]);
+    const after = cellOf(setup, "After.");
+    await step(setup, () => setup.mockMouse.click(after.x, after.y));
+    await step(setup, () => setup.mockMouse.click(SIZE.width - 3, alpha.y));
+    expect(opened).toEqual([0, 0]);
+  });
+
+  test("a drag that starts on the drawing selects text and does not open it", async () => {
+    const opened: number[] = [];
+    const data = { openDiagram: (index: number) => opened.push(index) };
+    const { setup } = await mountReader(mount, { body: BODY, data }, SIZE);
+    const alpha = cellOf(setup, "Alpha");
+    await step(setup, () => setup.mockMouse.drag(alpha.x, alpha.y, alpha.x + 4, alpha.y));
+    expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Alpha");
+    expect(opened).toEqual([]);
+    await step(setup, () => setup.mockMouse.pressDown(alpha.x, alpha.y));
+    await step(setup, () => setup.mockMouse.release(alpha.x + 1, alpha.y));
+    expect(opened).toEqual([]);
+  });
+
+  test("a right or middle click on the drawing does not open it", async () => {
+    const opened: number[] = [];
+    const data = { openDiagram: (index: number) => opened.push(index) };
+    const { setup } = await mountReader(mount, { body: BODY, data }, SIZE);
+    const alpha = cellOf(setup, "Alpha");
+    await step(setup, () => setup.mockMouse.click(alpha.x, alpha.y, MouseButtons.RIGHT));
+    await step(setup, () => setup.mockMouse.click(alpha.x, alpha.y, MouseButtons.MIDDLE));
+    expect(opened).toEqual([]);
+  });
+
+  test("a press and release with a scroll between them does not open the diagram", async () => {
+    const opened: number[] = [];
+    const data = { openDiagram: (index: number) => opened.push(index) };
+    const tall = "flowchart TD\n  a[Alpha] --> b[Beta]\n  b --> c[Gamma]\n  c --> d[Delta]";
+    const after = Array.from({ length: 30 }, (_, at) => `Line ${at}.`).join("\n\n");
+    const body = `Intro.\n\n${fence(tall)}\n\n${after}`;
+    const { setup } = await mountReader(mount, { body, data }, SIZE);
+    const at = cellOf(setup, "Beta");
+    await step(setup, () => setup.mockMouse.pressDown(at.x, at.y));
+    const before = setup.captureCharFrame();
+    const scrolled = await step(setup, () => setup.mockMouse.scroll(at.x, at.y, "down"));
+    expect(scrolled).not.toBe(before);
+    // The page moved a part of the drawing under the pointer.
+    expect(lines(scrolled)[at.y]?.slice(at.x - 2, at.x + 3)).toBe("└──┬─");
+    await step(setup, () => setup.mockMouse.release(at.x, at.y));
+    expect(opened).toEqual([]);
+  });
+
+  test("tab stops at the caption only, and a click on the drawing moves no focus", async () => {
+    const data = { openDiagram: () => {} };
+    const { setup, press } = await mountReader(mount, { body: BODY, data }, SIZE);
+    await press("TAB");
+    expect(backgroundAt(setup, "Flowchart")).toBe(selection);
+    expect(backgroundAt(setup, "Alpha")).not.toBe(selection);
+    await press("TAB");
+    expect(backgroundAt(setup, "Flowchart")).not.toBe(selection);
+    expect(backgroundAt(setup, "Alpha")).not.toBe(selection);
+    const alpha = cellOf(setup, "Alpha");
+    await step(setup, () => setup.mockMouse.click(alpha.x, alpha.y));
+    expect(backgroundAt(setup, "Flowchart")).not.toBe(selection);
+  });
+
   test("without openDiagram, no expand icon shows and enter and a click do nothing", async () => {
     const { setup, press } = await mountReader(mount, { body: TWO }, TALL);
     await press("TAB");
     const before = setup.captureCharFrame();
     expect(before).not.toContain("↗");
     expect(await press("RETURN")).toBe(before);
-    const at = cellOf(setup, "Flowchart");
-    await step(setup, () => setup.mockMouse.click(at.x, at.y));
-    expect(await step(setup)).toBe(before);
+    for (const text of ["Flowchart", "Alpha"]) {
+      const at = cellOf(setup, text);
+      await step(setup, () => setup.mockMouse.click(at.x, at.y));
+      expect(await step(setup)).toBe(before);
+    }
   });
 });
 

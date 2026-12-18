@@ -24,7 +24,8 @@ describe("laying out a page with the sample diagrams", () => {
     const cold = timesOf(() => layout(parsePage(samplesPage(tag++)), 120), 31, 3);
 
     const page = parsePage(samplesPage(-1));
-    expect(layout(page, 120).stops).toHaveLength(SAMPLE_NAMES.length);
+    const captions = layout(page, 120).stops.filter((stop) => stop.clickOnly !== true);
+    expect(captions).toHaveLength(SAMPLE_NAMES.length);
     let run = 0;
     // Each run a width the last did not draw at, so every picture is drawn again from its scene.
     const other = timesOf(() => layout(page, run++ % 2 === 0 ? 80 : 100), 31, 3);

@@ -146,8 +146,9 @@ const sourceKey = (key: string) => `${key}:source`;
 
 /**
  * A fence of a kind drawn: a caption, then the diagram cropped to what it draws, the lines of its
- * source it does not read and its notes muted below. `enter` and a click on the caption open the
- * diagram full screen when the reader's data can. A fence with no scene draws as code.
+ * source it does not read and its notes muted below. `enter`, a click on the caption and a click
+ * on the drawing open the diagram full screen when the reader's data can. A fence with no scene
+ * draws as code.
  */
 export const DIAGRAM_VIEW: FenceView = {
   layout(fence, context) {
@@ -166,8 +167,8 @@ export const DIAGRAM_VIEW: FenceView = {
       index === undefined ? undefined : context.icons.expand,
     );
     const stops: Stop[] = [];
-    if (open !== undefined && index !== undefined) {
-      const opening = () => open(index);
+    const opening = open === undefined || index === undefined ? undefined : () => open(index);
+    if (opening !== undefined) {
       const actions: StopActions = { act: opening, click: opening };
       stops.push({
         key: `${fence.key}:diagram`,
@@ -184,7 +185,19 @@ export const DIAGRAM_VIEW: FenceView = {
     const drawn = fitting(fenced, width);
     const scene = drawn.scene;
     if (scene === null) return undefined;
-    const lines = [caption, ...linesOf(drawn, scene, width, context.icons)];
+    const picture = linesOf(drawn, scene, width, context.icons);
+    const lines = [caption, ...picture];
+    if (opening !== undefined && picture.length > 0) {
+      stops.push({
+        key: `${fence.key}:picture`,
+        line: 1,
+        height: picture.length,
+        from: 0,
+        to: picture.reduce((most, each) => Math.max(most, runsWidth(each.runs)), 1),
+        actions: { click: opening },
+        clickOnly: true,
+      });
+    }
     const problems = problemLines(drawn.diagram.problems, fenceLine(fence.block));
     for (const note of [...problems, ...drawn.diagram.notes]) {
       for (const runs of wrapTokens([{ text: plainLine(note) }], MUTED, width, undefined)) {

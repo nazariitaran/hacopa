@@ -113,6 +113,22 @@ function PageData(props: {
 }
 
 describe("opening a diagram", () => {
+  test("a click on a diagram in the page's reader opens it", async () => {
+    const loaded = await diagramsProject();
+    const { setup } = await mountDocs(mount, loaded, SIZE);
+    const { app } = loaded;
+    const id = pageNamed(app, "Flows").id;
+    await step(setup, () => app.actions.selectDoc({ kind: "page", id }));
+    const frame = await until(setup, () => setup.captureCharFrame().includes("Gamma"));
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+    await step(setup, () =>
+      setup.mockMouse.click(columnOf(lineWith(frame, "Gamma"), "Gamma"), rowOf(frame, "Gamma")),
+    );
+    await step(setup);
+    expect(screenKinds(loaded)).toEqual(["docs", "diagram"]);
+    expect(shown(app).view.focus).toBeNull();
+  });
+
   test("a page's reader opens one by its index, named by its title, else its kind", async () => {
     const loaded = await diagramsProject();
     const { setup, id, screens } = await openDiagram(loaded);

@@ -60,6 +60,13 @@ export const MAX_READER_WIDTH = 100;
 /** Request to reveal a thread in the reader: either a thread id or `{ id, seq }` to re-reveal. */
 export type RevealThreadRequest = number | { readonly id: number; readonly seq: number };
 
+/** The stop under a cell of the viewport, and the page line and column of that cell. */
+interface StopHit {
+  readonly stop: Stop;
+  readonly line: number;
+  readonly column: number;
+}
+
 /** A line of the reader on screen, which the model fills. */
 export interface LineSlot {
   refresh(): void;
@@ -510,21 +517,40 @@ export class ReaderModel {
     return action !== undefined && action() !== false;
   }
 
-  /** A click on a cell of the viewport: the stop under it takes focus and the click. */
+  /** A press on a cell of the viewport: the stop under it takes focus and the click. */
   click(row: number, column: number): boolean {
     this.entering = null;
+    const hit = this.stopAt(row, column, false);
+    if (hit === undefined) return false;
+    this.focusStop(hit.stop);
+    return this.runClick(hit);
+  }
+
+  /**
+   * A click that ended where it began on a cell of the viewport: runs the click of the `clickOnly`
+   * stop under it, if any.
+   */
+  release(row: number, column: number): boolean {
+    const hit = this.stopAt(row, column, true);
+    return hit !== undefined && this.runClick(hit);
+  }
+
+  private stopAt(row: number, column: number, clickOnly: boolean): StopHit | undefined {
     const laid = this.layout();
-    if (laid === undefined || row < 0 || column < 0 || column >= this.width) return false;
-    if (this.height > 0 && row >= this.height) return false;
+    if (laid === undefined || row < 0 || column < 0 || column >= this.width) return undefined;
+    if (this.height > 0 && row >= this.height) return undefined;
     const line = this.top + row;
     // A stop inside another, as a link in a task item, comes after it and takes the click.
     const stop = laid.stops.findLast((each) => {
+      if ((each.clickOnly === true) !== clickOnly) return false;
       if (line < each.line || line >= each.line + each.height) return false;
       const { from, to } = stopColumns(each, line);
       return column >= from && column < to;
     });
-    if (stop === undefined) return false;
-    this.focusStop(stop);
+    return stop === undefined ? undefined : { stop, line, column };
+  }
+
+  private runClick({ stop, line, column }: StopHit): boolean {
     const click = stop.actions.click;
     return (
       click === undefined || click({ line: line - stop.line, column: column - stop.from }) !== false
@@ -792,7 +818,7 @@ export class ReaderModel {
   }
 
   private stopsOnScreen(laid: PageLayout): Stop[] {
-    return laid.stops.filter((stop) => this.onScreen(stop));
+    return laid.stops.filter((stop) => stop.clickOnly !== true && this.onScreen(stop));
   }
 
   /** What the commands' checks would answer now, as one string to compare. */

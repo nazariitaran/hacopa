@@ -259,13 +259,14 @@ describe("the caption's stop", () => {
     const layout = laidOut(body.join("\n\n"), 120, { data });
     expect(texts(layout)[4]).toBe(`Order lifecycle ${ICONS.unicode.expand}`);
     expect(stylesOf(layout, ICONS.unicode.expand)).toEqual(["accent", "accent"]);
-    expect(layout.stops.map((stop) => [stop.key, stop.from, stop.to])).toEqual([
+    const captions = layout.stops.filter((stop) => stop.clickOnly !== true);
+    expect(captions.map((stop) => [stop.key, stop.from, stop.to])).toEqual([
       ["0:1:diagram", 0, `Order lifecycle ${ICONS.unicode.expand}`.length],
       ["0:2:diagram", 0, `Checkout ${ICONS.unicode.expand}`.length],
     ]);
-    expect(Object.keys(layout.stops[0]?.actions ?? {}).sort()).toEqual(["act", "click"]);
-    layout.stops[0]?.actions.act?.();
-    layout.stops[1]?.actions.click?.({ line: 0, column: 0 });
+    expect(Object.keys(captions[0]?.actions ?? {}).sort()).toEqual(["act", "click"]);
+    captions[0]?.actions.act?.();
+    captions[1]?.actions.click?.({ line: 0, column: 0 });
     expect(opened).toEqual([1, 2]);
     // Narrow widths cut the title while keeping the expand icon; widths <= 2 drop the icon.
     expect(texts(laidOut(fence(SAMPLES.state), 10, { data }))[0]).toBe(
@@ -289,9 +290,51 @@ describe("the caption's stop", () => {
     const data: Partial<ReaderData> = { openDiagram: () => {} };
     const layout = laidOut(`> ${fence(SAMPLES.state).split("\n").join("\n> ")}`, 80, { data });
     expect(texts(layout)[0]).toBe(`│ Order lifecycle ${ICONS.unicode.expand}`);
-    expect(layout.stops.map((stop) => [stop.line, stop.from, stop.to])).toEqual([
-      [0, 2, 2 + `Order lifecycle ${ICONS.unicode.expand}`.length],
+    const caption = layout.stops[0];
+    expect([caption?.line, caption?.from, caption?.to]).toEqual([
+      0,
+      2,
+      2 + `Order lifecycle ${ICONS.unicode.expand}`.length,
     ]);
+    const picture = layout.stops[1];
+    expect(picture?.clickOnly).toBe(true);
+    expect(picture?.from).toBe(2);
+    expect(lineText(layout.lines[1] ?? { runs: [] }).slice(0, 2)).toBe("│ ");
+  });
+
+  test("a click-only stop covers the drawing, and its click opens the diagram", () => {
+    const opened: number[] = [];
+    const data: Partial<ReaderData> = { openDiagram: (index) => opened.push(index) };
+    const page = `Intro.\n\n${fence(SAMPLES.flowchart)}\n\nAfter.`;
+    const layout = laidOut(page, 120, { data });
+    const shown = texts(layout);
+    const caption = layout.stops.find((stop) => stop.key === "0:1:diagram");
+    const picture = layout.stops.find((stop) => stop.key === "0:1:picture");
+    expect(caption?.clickOnly).toBeUndefined();
+    expect(picture?.clickOnly).toBe(true);
+    expect(Object.keys(picture?.actions ?? {})).toEqual(["click"]);
+    const first = (caption?.line ?? 0) + 1;
+    const last = shown.indexOf("After.") - 2;
+    expect([picture?.line, (picture?.line ?? 0) + (picture?.height ?? 0) - 1]).toEqual([
+      first,
+      last,
+    ]);
+    const widest = Math.max(
+      ...layout.lines.slice(first, last + 1).map((each) => Bun.stringWidth(lineText(each))),
+    );
+    expect([picture?.from, picture?.to]).toEqual([0, widest]);
+    picture?.actions.click?.({ line: 3, column: 4 });
+    expect(opened).toEqual([0]);
+  });
+
+  test("no click-only stop while the source shows or without openDiagram", () => {
+    const page = fence(SAMPLES.flowchart);
+    expect(laidOut(page, 120).stops).toEqual([]);
+    const data: Partial<ReaderData> = { openDiagram: () => {} };
+    const state = keptState();
+    state.values.set("0:0:source", true);
+    const shown = laidOut(page, 120, { data, state });
+    expect(shown.stops.map((stop) => stop.key)).toEqual(["0:0:diagram"]);
   });
 });
 

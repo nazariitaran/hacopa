@@ -66,6 +66,11 @@ export interface Stop {
    */
   readonly spans?: readonly StopSpan[];
   readonly actions: StopActions;
+  /**
+   * Reached by the mouse alone: `tab` passes it, it never takes focus, and its `click` runs on a
+   * click that ends where it began, so a drag that starts on it still selects text.
+   */
+  readonly clickOnly?: true;
 }
 
 export interface StopSpan {

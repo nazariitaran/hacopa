@@ -135,7 +135,7 @@ mindmap
 
 ## Exploring diagrams full screen
 
-Press `enter` or click a diagram's caption in the reader to open it in a full-screen interactive view at full detail. Focusing a box highlights it along with its connected edges, and the status bar beneath the caption describes the focused item and its connections.
+Press `enter` on a diagram's caption, or click the diagram or its caption in the reader, to open it in a full-screen interactive view at full detail. Dragging across a diagram still selects its text. Focusing a box highlights it along with its connected edges, and the status bar beneath the caption describes the focused item and its connections.
 
 ![The flowchart in the diagram view](../../../../../../assets/site/diagram-view.png)
 
