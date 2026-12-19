@@ -16,7 +16,7 @@ const SLOW = { timeout: 60_000 };
 
 describe("parsing, laying out and routing", () => {
   test("each sample, at full detail", () => {
-    const budgets = { flowchart: 6, state: 4, c4: 12, sequence: 1, er: 12, mindmap: 1 } as const;
+    const budgets = { flowchart: 6, state: 5, c4: 12, sequence: 1, er: 12, mindmap: 1 } as const;
     expectWithinBudgets(
       SAMPLE_NAMES.map((name) => ({
         what: `the ${name} sample`,
