@@ -5,6 +5,8 @@
 import { join, relative } from "node:path";
 
 const REPO = join(import.meta.dir, "..");
+// Far past any file's run: a test cut off by bun's default limit would read as a missed budget.
+const TEST_TIMEOUT_MS = 60_000;
 const filter = process.argv[2] ?? "";
 const files = [...new Bun.Glob("bench/**/*.test.{ts,tsx}").scanSync({ cwd: REPO })]
   .filter((file) => file.includes(filter))
@@ -15,12 +17,15 @@ if (files.length === 0) {
 }
 
 async function run(file: string): Promise<boolean> {
-  const child = Bun.spawn([process.execPath, "test", `./${file}`], {
-    cwd: REPO,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const child = Bun.spawn(
+    [process.execPath, "test", "--timeout", String(TEST_TIMEOUT_MS), `./${file}`],
+    {
+      cwd: REPO,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
   const [stdout, stderr, exitCode] = await Promise.all([
     child.stdout.text(),
     child.stderr.text(),

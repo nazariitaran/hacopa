@@ -606,7 +606,8 @@ describe("the entry point", () => {
         home,
         cwd: workFolder("elsewhere"),
         args: ["--project", "alpha"],
-        actions: send(true, CTRL_C),
+        // The name is drawn once the project has loaded, after the first frame.
+        actions: [{ after: [...ready(true), "alpha"], delay: 50, run: (s) => s.write(CTRL_C) }],
       });
       expect(run.exitCode).toBe(0);
       expect(stripSequences(run.output)).toContain("alpha");

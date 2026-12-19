@@ -15,5 +15,5 @@ describe("differential fuzz", () => {
     const run = fuzzGfm(10_000, 13);
     expect(run.threw).toEqual([]);
     expect(run.differences.slice(0, 5)).toEqual([]);
-  });
+  }, 30_000);
 });

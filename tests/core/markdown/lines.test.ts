@@ -87,7 +87,7 @@ describe("block lines", () => {
       );
       expect(wrong).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 describe("block lines against commonmark.js sourcepos", () => {

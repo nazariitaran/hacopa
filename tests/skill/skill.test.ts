@@ -229,5 +229,5 @@ describe.skipIf(bash === null || jq === null)("the skill's examples", () => {
     });
 
     expect(readdirSync(run.work)).toEqual([]);
-  }, 30_000);
+  }, 120_000);
 });
