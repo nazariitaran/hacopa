@@ -65,7 +65,8 @@ hint wording live in code and tests.
   cursor.
 - `useUnsavedWork()` (`src/tui/shell/unsaved-work.ts`): every form, editor, or composer holding
   unsaved text must call it so Quit prompts instead of silently discarding work (`ConfirmDialog`
-  always defaults focus to Cancel).
+  always defaults focus to Cancel). Anything else that closes screens from outside them, as a page
+  key or a click in the header, goes through `leaveScreens()` (`src/tui/shell/leave.ts`).
 - `available(context)` hides unusable commands from footer, help, and palette and prevents them from
   stealing keys from lower layers. Views whose availability or dynamic `footer.order` reads React
   state must call `useAvailabilityReport(value)` (`src/tui/commands/availability.ts`) so the footer

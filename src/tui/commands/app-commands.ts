@@ -12,6 +12,7 @@ import { SETTINGS_COMMANDS } from "../settings/commands.ts";
 import { STATUS_COMMANDS } from "../settings/status-commands.ts";
 import { openPalette, PALETTE_OPEN, toggleHelp } from "../shell/command-lists.ts";
 import { confirm } from "../shell/dialogs.tsx";
+import { leaveForPage } from "../shell/leave.ts";
 import { holdsUnsavedWork } from "../shell/unsaved-work.ts";
 import { START_COMMANDS } from "../start/commands.ts";
 import type { AppStore, PlainScreenKind } from "../state/app-state.ts";
@@ -50,25 +51,14 @@ function hasProject(context: CommandContext): boolean {
  * Opens a page of the open project, which replaces the whole stack. Each page has a shifted letter,
  * which no layer binds: the board's and the Inbox's digits and the editing keys stay as they are,
  * and the header's tabs say which page is which, so the footer shows none of them. As `q`, the key
- * does nothing in a dialog or a form, and with unsaved work anywhere on the stack it asks first.
+ * does nothing in a dialog or a form, and it asks first when a screen it closes holds unsaved work.
  */
 function showPage(kind: PlainScreenKind): CommandSpec["run"] {
   return (context, key) => {
     const app = context.app();
     if (app === undefined || !hasProject(context)) return false;
     if (key !== undefined && inDialogOrForm(context)) return;
-    if (!holdsUnsavedWork(app)) {
-      app.actions.showPage(kind);
-      return;
-    }
-    confirm(app, {
-      title: "Leave the changes?",
-      body: "Changes that are not saved will be lost.",
-      confirmLabel: "Leave",
-      cancelLabel: "Keep editing",
-    }).then((yes) => {
-      if (yes) app.actions.showPage(kind);
-    }, app.actions.showError);
+    leaveForPage(app, kind);
   };
 }
 

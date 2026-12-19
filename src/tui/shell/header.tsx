@@ -6,6 +6,7 @@ import { cut, lineWidth, oneLine } from "../widgets/cut.ts";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { Line } from "../widgets/text.tsx";
 import { useAppState, useAppStore } from "./app-slot.tsx";
+import { leaveForPage } from "./leave.ts";
 import { litTab, pushedScreen, screenName } from "./screen-names.ts";
 import type { ScreenSet } from "./screens.tsx";
 
@@ -162,7 +163,9 @@ export function Header({ screens }: { screens: ScreenSet }) {
         text: tab.title,
         fg: on ? colours.text : colours.mutedText,
         bold: on,
-        onClick: () => app?.actions.showPage(tab.kind),
+        onClick: () => {
+          if (app !== undefined) leaveForPage(app, tab.kind);
+        },
       });
       x += lineWidth(tab.title);
       if (tab.count !== "") {

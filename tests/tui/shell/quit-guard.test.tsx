@@ -3,7 +3,7 @@ import { docsProject, mountDocs } from "../docs/helpers.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { closeHandles, screenKinds } from "../state/helpers.ts";
 import { mountTickets, spread, ticketsProject, until } from "../tickets/helpers.tsx";
-import { focusedButton } from "../widgets/helpers.tsx";
+import { columnOf, focusedButton, lines } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -132,5 +132,57 @@ describe("quit with unsaved work", () => {
     expect(focusedButton(setup)).toBe("[ Keep editing ]");
     await form.enter();
     expect(screenKinds(form.loaded)).toEqual(["tickets", "ticket-form", "help"]);
+  });
+
+  test("a click on a page's tab asks before a changed form closes, and asks once", async () => {
+    const form = await newTicketForm("Draft");
+    const { setup, loaded } = form;
+    const clickTab = (title: string) =>
+      step(setup, () =>
+        setup.mockMouse.click(columnOf(lines(setup.captureCharFrame())[0] ?? "", title), 0),
+      );
+    const asked = await clickTab("Milestones");
+    expect(asked).toContain("Leave the changes?");
+    expect(focusedButton(setup)).toBe("[ Keep editing ]");
+    await clickTab("Plans");
+    expect(screenKinds(loaded)).toEqual(["tickets", "ticket-form", "dialog"]);
+    const kept = await form.enter();
+    expect(screenKinds(loaded)).toEqual(["tickets", "ticket-form"]);
+    expect(kept).toContain("Draft");
+    await clickTab("Milestones");
+    await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+    expect(focusedButton(setup)).toBe("[ Leave ]");
+    await form.enter();
+    expect(screenKinds(loaded)).toEqual(["milestones"]);
+  });
+
+  test("a click on a page's tab leaves an unchanged form at once", async () => {
+    const form = await newTicketForm();
+    const { setup } = form;
+    const header = lines(setup.captureCharFrame())[0] ?? "";
+    await step(setup, () => setup.mockMouse.click(columnOf(header, "Milestones"), 0));
+    expect(screenKinds(form.loaded)).toEqual(["milestones"]);
+  });
+
+  test("the tab of the page a comment is drafted on keeps the draft and asks nothing; another tab asks", async () => {
+    const loaded = await docsProject({ pages: [{ name: "Setup", body: "Old" }] });
+    const docs = await mountDocs(mount, loaded);
+    const { setup, app } = docs;
+    const clickTab = (title: string) =>
+      step(setup, () =>
+        setup.mockMouse.click(columnOf(lines(setup.captureCharFrame())[0] ?? "", title), 0),
+      );
+    await docs.tab();
+    await docs.press("v");
+    await docs.press("c");
+    await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+    await step(setup, () => setup.mockInput.typeText("Half a thought"));
+    const same = await clickTab("Docs");
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+    expect(same).toContain("Half a thought");
+    await step(setup, () => app.actions.pushScreen("settings"));
+    await clickTab("Docs");
+    expect(screenKinds(loaded)).toEqual(["docs"]);
+    expect(await clickTab("Plans")).toContain("Leave the changes?");
   });
 });
