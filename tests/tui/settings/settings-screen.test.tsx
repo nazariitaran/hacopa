@@ -341,6 +341,7 @@ describe("opening the settings", () => {
     const { app } = await loadedApp();
     const { frame } = await openSettings(app);
     expect(sidebarOf(frame)).toEqual([
+      "Settings",
       "Project",
       "General",
       "Statuses 4",

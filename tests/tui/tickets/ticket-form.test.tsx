@@ -89,6 +89,7 @@ describe("at 80x24", () => {
     for (const shown of ["Status", "Assignee", "Milestone", "Tags", "Depends on", "Description"]) {
       expect(frame).toContain(shown);
     }
+    expect(lines(frame)[2]?.trim()).toBe("Edit #1");
     expect(frame).toContain("[ Save ]");
     expect(frame).not.toContain("↓ More below");
   });
@@ -320,7 +321,7 @@ describe("an edit", () => {
     const loaded = await ticketsProject(spread(3, ["To do"]));
     const id = loaded.ids[1] ?? -1;
     const form = await editForm(loaded, id);
-    expect(form.frame).toContain(`‹ Edit #${id}`);
+    lineWith(form.frame, `Edit #${id}`);
     expect(focusedText(form)).toBe("Ticket 2");
     await form.clear();
     await form.type("Renamed");
@@ -466,7 +467,7 @@ describe("a ticket changed elsewhere after the form loaded it", () => {
     await form.enter();
     await until(form.setup, () => topKind(loaded) === "ticket-form");
     const reloaded = await until(form.setup, () => focusedText(form) === "X");
-    lineWith(reloaded, "‹ Edit #");
+    lineWith(reloaded, `Edit #${id}`);
     expect(reloaded).not.toContain("ana");
     expect(await shown(loaded, id)).toEqual(stored);
     await form.type("Y");

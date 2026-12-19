@@ -55,7 +55,7 @@ export function shownPlan(app: AppStore | undefined, screen?: Screen): ShownPlan
     const milestone = project.milestones.find((each) => each.id === shown.milestoneId);
     if (milestone === undefined) return undefined;
     const graph = planGraphOf(project.tickets, milestonePlan(milestone));
-    return { app, screen: shown, name: milestone.name, plan: undefined, graph, view };
+    return { app, screen: shown, name: `${milestone.name} plan`, plan: undefined, graph, view };
   }
   const plan = project.plans.find((each) => each.id === shown.planId);
   if (plan === undefined) return undefined;

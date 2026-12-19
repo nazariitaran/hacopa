@@ -1,4 +1,4 @@
-import type { PlainScreenKind, ScreenKind } from "../state/app-state.ts";
+import type { AppStore, PlainScreenKind, ScreenKind } from "../state/app-state.ts";
 import { unreadCount } from "../state/inbox.ts";
 import type { RefreshChanges } from "../state/refresh-changes.ts";
 import { useColours, useIcons } from "../theme.tsx";
@@ -6,8 +6,8 @@ import { cut, lineWidth, oneLine } from "../widgets/cut.ts";
 import { useScreenSize } from "../widgets/screen-size.ts";
 import { Line } from "../widgets/text.tsx";
 import { useAppState, useAppStore } from "./app-slot.tsx";
-import { leaveForPage } from "./leave.ts";
-import { litTab, pushedScreen, screenName } from "./screen-names.ts";
+import { leaveForPage, leaveScreens } from "./leave.ts";
+import { litTab, pushedScreen, screenName, screenUnder } from "./screen-names.ts";
 import type { ScreenSet } from "./screens.tsx";
 
 const PADDING = 1;
@@ -36,6 +36,15 @@ interface Mark {
   readonly heavy: boolean;
 }
 
+/** Closes the screens over `id`, as the stack holds them at the click. */
+function goBackTo(app: AppStore, id: number): void {
+  const { screens } = app.getState();
+  const at = screens.findIndex((screen) => screen.id === id);
+  if (at < 0) return;
+  const closing = new Set(screens.slice(at + 1).map((screen) => screen.id));
+  leaveScreens(app, () => app.actions.closeOver(id), closing);
+}
+
 function changedPages(changes: RefreshChanges): ReadonlySet<ScreenKind> {
   const pages = new Set<ScreenKind>();
   if (changes.tickets.size > 0 || changes.ticketComments.size > 0) pages.add("tickets");
@@ -47,8 +56,8 @@ function changedPages(changes: RefreshChanges): ReadonlySet<ScreenKind> {
 /**
  * The open project's name, a tab per page and, on the right, the views of the page on show, over a
  * rule that marks the page's tab heavy and the view's thin. A screen pushed over a page keeps that
- * page's tab marked, unless it is one apart from the pages, and, where `screenName()` gives it a
- * name, shows that where the views would be.
+ * page's tab marked, unless it is one apart from the pages, and where the views would be names the
+ * screen it goes back to: what the screen itself is, its own heading says.
  * With no project open there is no page to open, so there are no tabs.
  */
 export function Header({ screens }: { screens: ScreenSet }) {
@@ -74,13 +83,20 @@ export function Header({ screens }: { screens: ScreenSet }) {
   const marks: Mark[] = [];
   const end = width - PADDING;
 
-  // The right end first: the views, or the pushed screen's name, which the name gives cells to.
+  // The right end first: the views, or the way back, which the name gives cells to.
   let right: Piece[] = [];
   const views = lit === undefined ? undefined : screens[lit].views;
   if (pushed !== undefined && state !== undefined) {
-    const own = screenName(pushed, state, screens);
-    if (own !== undefined) {
-      right.push({ x: 0, text: `${BACK}${oneLine(own)}`, fg: colours.mutedText });
+    const under = screenUnder(pushed, state, screens);
+    if (under !== undefined) {
+      right.push({
+        x: 0,
+        text: `${BACK}${oneLine(screenName(under, state, screens))}`,
+        fg: colours.mutedText,
+        onClick: () => {
+          if (app !== undefined) goBackTo(app, under.id);
+        },
+      });
     }
   } else if (views !== undefined && state !== undefined && app !== undefined) {
     const selected = views.selected(state);

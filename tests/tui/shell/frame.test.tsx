@@ -108,7 +108,7 @@ describe("the header", () => {
     expect(markColumn(frame)).toBe(docsAt - 1);
   });
 
-  test("a screen pushed over a page keeps that page's tab lit, and a ticket's detail puts nothing in the header's right, under an overlay too", async () => {
+  test("a screen pushed over a page keeps that page's tab lit, and names it in the header as the way back, under an overlay too", async () => {
     const loaded = await ticketsProject([{ title: "Fix the parser", status: "To do" }]);
     const { setup, enter, press, pressEscape } = await mountTickets(mount, loaded, {
       width: 80,
@@ -122,7 +122,7 @@ describe("the header", () => {
     expect(markColumn(page)).toBe(ticketsAt - 1);
     const detail = await enter();
     expect(lines(detail)[0]).toStartWith(" demo  │  Docs   Tickets");
-    expect(lines(detail)[0]).toEndWith("Inbox");
+    expect(lines(detail)[0]).toEndWith("  ‹ Tickets");
     expect(markColumn(detail)).toBe(ticketsAt - 1);
     const lit = { fg: HACOPA.colours.text, bg: HACOPA.colours.background };
     expect(colourOf(setup.captureSpans(), "Tickets")).toEqual(lit);

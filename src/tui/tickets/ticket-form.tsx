@@ -123,7 +123,9 @@ const TITLE_LABEL = 7;
 const NARROW_TITLE_LABEL = 5;
 const RAIL_LABEL = 11;
 /** The screen rows the wide form takes besides the picked tickets it lists. */
-const ROWS_AROUND_PICKED = 17;
+const ROWS_AROUND_PICKED = 18;
+/** On a shorter screen the heading gives its row to the form, so Save stays on the page. */
+const HEADING_ROWS = 14;
 /** With fewer rows than this for the two lists, each stays on its field's own row. */
 const FEWEST_LISTED = 2;
 /** The most cells the left of the two property columns takes on a narrow screen. */
@@ -320,6 +322,7 @@ function TicketForm(props: {
 }) {
   const { app, screenId, statuses, milestones, isTop, active } = props;
   const editing = props.opened?.id;
+  const colours = useColours();
   const { width, height } = useScreenSize();
   const wide = width >= WIDE_TICKET_COLUMNS;
   const listRows = height - ROWS_AROUND_PICKED;
@@ -469,21 +472,28 @@ function TicketForm(props: {
     : undefined;
 
   return (
-    <Form
-      key={generation}
-      fields={shape}
-      values={values}
-      onChange={(key, value) => setValues((was) => ({ ...was, [key]: value }))}
-      messages={messages}
-      onSubmit={submit}
-      onCancel={cancel}
-      submitLabel="Save"
-      cancelLabel="Cancel"
-      focused={isTop}
-      active={active}
-      arrange={(slots) =>
-        wide ? wideForm(slots, picked, railWidth(width)) : narrowForm(slots, width)
-      }
-    />
+    <box flexDirection="column" flexGrow={1} flexBasis={0}>
+      {height < HEADING_ROWS ? null : (
+        <Line bold fg={colours.accent}>
+          {loaded === undefined ? "New ticket" : `Edit #${loaded.id}`}
+        </Line>
+      )}
+      <Form
+        key={generation}
+        fields={shape}
+        values={values}
+        onChange={(key, value) => setValues((was) => ({ ...was, [key]: value }))}
+        messages={messages}
+        onSubmit={submit}
+        onCancel={cancel}
+        submitLabel="Save"
+        cancelLabel="Cancel"
+        focused={isTop}
+        active={active}
+        arrange={(slots) =>
+          wide ? wideForm(slots, picked, railWidth(width)) : narrowForm(slots, width)
+        }
+      />
+    </box>
   );
 }

@@ -117,7 +117,8 @@ describe("the command palette", () => {
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("guide"));
     const doc = await enter();
-    expect(lines(doc)[0]).toEndWith(" ‹ Guide");
+    expect(lines(doc)[0]).toEndWith(" ‹ Tickets");
+    expect(doc).toContain("─Guide─");
     expect(underTickets(doc)).toBe(true);
   });
 
@@ -156,7 +157,8 @@ describe("the command palette", () => {
     await openPalette(setup);
     await step(setup, () => setup.mockInput.typeText("guide"));
     const doc = await click("Guide");
-    expect(lines(doc)[0]).toEndWith(" ‹ Guide");
+    expect(lines(doc)[0]).toEndWith(" ‹ Tickets");
+    expect(doc).toContain("─Guide─");
     expect(screenKinds(loaded)).toEqual(["tickets", "doc"]);
   });
 

@@ -768,7 +768,7 @@ describe("the plan view", () => {
       // At 120 columns every cell is written again, and the plan fits with its largest cards.
       const after = rowsWritten(run.output.slice(opened, resized), 120, 30);
       const rows = after.split("\n");
-      expect(rows[0]).toMatch(/^ demo +│ +Docs .* ‹ Launch $/);
+      expect(rows[0]).toMatch(/^ demo +│ +Docs .* ‹ Plans $/);
       expect(rows[1]).toMatch(/^─+━+─+$/);
       expect(rows[1]?.indexOf("━")).toBe((rows[0]?.indexOf("Plans") ?? 0) - 1);
       expect(after).toContain("▌ Root");

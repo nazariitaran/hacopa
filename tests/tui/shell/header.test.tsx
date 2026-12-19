@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { mountPerTest, step } from "../render.ts";
-import { closeHandles } from "../state/helpers.ts";
-import { mountTickets, ticketsProject } from "../tickets/helpers.tsx";
-import { cellColours, columnOf, lines } from "../widgets/helpers.tsx";
+import { closeHandles, screenKinds } from "../state/helpers.ts";
+import { mountTickets, ticketsProject, until } from "../tickets/helpers.tsx";
+import { cellColours, columnOf, focusedButton, lines } from "../widgets/helpers.tsx";
 
 const mount = mountPerTest();
 afterEach(closeHandles);
@@ -96,17 +96,17 @@ describe("the header", () => {
     for (const page of PAGES) expect(columnOf(after, page)).toBe(columnOf(before, page));
   });
 
-  test("a screen pushed over the page keeps its tab marked and shows no views; a ticket's detail shows no name either", async () => {
+  test("a screen pushed over the page keeps its tab marked, and names the screen it goes back to in place of the views", async () => {
     const { setup, enter, press } = await opened(120);
     const header = lines(setup.captureCharFrame())[0] ?? "";
     const tickets = columnOf(header, "Tickets");
     await enter();
     const detail = lines(setup.captureCharFrame())[0] ?? "";
-    expect(detail).toEndWith("Inbox");
+    expect(detail).toEndWith("  ‹ Tickets");
     expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(tickets - 1);
     await press("e");
     const form = lines(setup.captureCharFrame())[0] ?? "";
-    expect(form).toEndWith("‹ Edit #1");
+    expect(form).toEndWith("  ‹ #1 Draw the board");
     expect(form).not.toContain("Backlog");
     expect(ruleUnder(setup, HACOPA.colours.accent)[0]).toBe(tickets - 1);
   });
@@ -116,7 +116,8 @@ describe("the header", () => {
     const tickets = columnOf(lines(setup.captureCharFrame())[0] ?? "", "Tickets");
     await press(",");
     const [header, rule] = lines(setup.captureCharFrame());
-    expect(header).toEndWith("‹ Settings");
+    expect(header).toEndWith("  ‹ Tickets");
+    expect(setup.captureCharFrame()).toContain("Settings");
     expect(rule).not.toContain("━");
     expect(ruleUnder(setup, HACOPA.colours.accent)).toEqual([]);
     await pressEscape();
@@ -128,5 +129,84 @@ describe("the header", () => {
     await press(",");
     await press("?");
     expect(lines(setup.captureCharFrame())[1]).not.toContain("━");
+  });
+
+  describe("the way back", () => {
+    const headerOf = (setup: { captureCharFrame: () => string }) =>
+      lines(setup.captureCharFrame())[0] ?? "";
+    const clickBack = (setup: Awaited<ReturnType<typeof opened>>["setup"]) =>
+      step(setup, () => setup.mockMouse.click(columnOf(headerOf(setup), "‹") + 2, 0));
+
+    test("from a ticket opened on another names that ticket, and an overlay changes nothing", async () => {
+      const loaded = await ticketsProject([{ title: "Draw the board" }, { title: "Ship it" }]);
+      const { setup, app, press, pressEscape } = await mountTickets(mount, loaded, {
+        width: 120,
+        height: 24,
+      });
+      await step(setup, () => app.actions.pushTicket(1));
+      await step(setup, () => app.actions.pushTicket(2));
+      expect(headerOf(setup)).toEndWith("  ‹ #1 Draw the board");
+      await press("?");
+      expect(screenKinds(loaded).at(-1)).toBe("help");
+      expect(headerOf(setup)).toEndWith("  ‹ #1 Draw the board");
+      await pressEscape();
+      await pressEscape();
+      expect(headerOf(setup)).toEndWith("  ‹ Tickets");
+    });
+
+    test("passes over an overlay the screen was opened from", async () => {
+      const loaded = await ticketsProject([{ title: "Draw the board" }], [], ["Alpha"]);
+      const { setup, app } = await mountTickets(mount, loaded, { width: 120, height: 24 });
+      const milestoneId = app.getState().project?.milestones[0]?.id ?? -1;
+      await step(setup, () => app.actions.pushMilestone(milestoneId));
+      await step(setup, () => app.actions.pushDescription({ milestoneId }));
+      await step(setup, () => app.actions.pushTicket(1));
+      expect(headerOf(setup)).toEndWith("  ‹ Alpha");
+      await clickBack(setup);
+      expect(screenKinds(loaded)).toEqual(["tickets", "milestone"]);
+    });
+
+    test("a long name is cut to the room beside the tabs, the number kept", async () => {
+      const loaded = await ticketsProject([{ title: "A title ".repeat(12) }, { title: "Second" }]);
+      const { setup, app } = await mountTickets(mount, loaded, { width: 80, height: 24 });
+      await step(setup, () => app.actions.pushTicket(1));
+      await step(setup, () => app.actions.pushTicket(2));
+      expect(headerOf(setup)).toMatch(/Inbox {2,}‹ #1 A title.*…$/);
+    });
+
+    test("a click goes back one screen, and keys work there", async () => {
+      const { setup, app, enter, press } = await opened(120);
+      await enter();
+      await press("e");
+      await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+      await clickBack(setup);
+      expect(app.getState().screens.map((each) => each.kind)).toEqual(["tickets", "ticket"]);
+      await clickBack(setup);
+      expect(app.getState().screens.map((each) => each.kind)).toEqual(["tickets"]);
+      await press("]");
+      expect(app.getState().ticketsPage.view).toBe("table");
+    });
+
+    test("a click asks before a changed form closes, and not for a draft on the screen it goes to", async () => {
+      const { setup, app, enter, press } = await opened(120);
+      const kinds = () => app.getState().screens.map((each) => each.kind);
+      await enter();
+      await press("e");
+      await until(setup, () => setup.renderer.currentFocusedEditor !== null);
+      await step(setup, () => setup.mockInput.typeText("X"));
+      const asked = await clickBack(setup);
+      expect(asked).toContain("Leave the changes?");
+      await enter();
+      expect(kinds()).toEqual(["tickets", "ticket", "ticket-form"]);
+      await step(setup, () => app.actions.pushTicket(1));
+      expect(headerOf(setup)).toEndWith("  ‹ Edit #1");
+      await clickBack(setup);
+      expect(kinds()).toEqual(["tickets", "ticket", "ticket-form"]);
+      await clickBack(setup);
+      await step(setup, () => setup.mockInput.pressTab({ shift: true }));
+      expect(focusedButton(setup)).toBe("[ Leave ]");
+      await enter();
+      expect(kinds()).toEqual(["tickets", "ticket"]);
+    });
   });
 });

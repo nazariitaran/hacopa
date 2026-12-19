@@ -140,7 +140,7 @@ describe("opening a diagram", () => {
     await step(setup, () => data?.openDiagram?.(2));
     const frame = await step(setup);
     expect(screens()).toEqual(["docs", "diagram", "diagram"]);
-    expect(lines(frame)[0]).toContain("Greeting");
+    expect(lines(frame)[2]).toContain("Greeting");
     expect(about(frame, "Greeting")).toBe("");
     expect(frame).toContain("Hello");
     expect(focusOf(loaded.app)).toBeNull();
@@ -163,7 +163,7 @@ describe("opening a diagram", () => {
       startOnDocs: true,
     });
     const { arrow, frame } = await openDiagram(loaded, "Schema");
-    expect(lines(frame)[0]).toContain("ER diagram");
+    expect(lines(frame)[2]).toContain("ER diagram");
     for (const text of ["CUSTOMER", "uuid    id     PK", "places", "╪", "○", "∧"]) {
       expect(frame).toContain(text);
     }
@@ -206,7 +206,7 @@ test("enter on a diagram's caption in the Docs page's reader opens that diagram"
   const flowchart = await enter();
   expect(screenKinds(loaded)).toEqual(["docs", "diagram"]);
   expect(shown(app).index).toBe(0);
-  expect(lines(flowchart)[0]).toContain("Flowchart");
+  expect(lines(flowchart)[2]).toContain("Flowchart");
   await pressEscape();
   // The next stop is the sequence diagram's caption, past the class diagram drawn as code.
   await tab();
@@ -217,14 +217,14 @@ test("enter on a diagram's caption in the Docs page's reader opens that diagram"
   // A click on a caption opens its diagram too.
   const clicked = await click("Greeting");
   expect(shown(app).index).toBe(2);
-  expect(lines(clicked)[0]).toContain("Greeting");
+  expect(lines(clicked)[2]).toContain("Greeting");
 });
 
 describe("the focus", () => {
   test("the arrows focus boxes, and the focused box's edges are lit in their tokens", async () => {
     const loaded = await diagramsProject();
     const { setup, arrow, frame: start } = await openDiagram(loaded);
-    expect(lines(start)[0]).toContain("Flowchart");
+    expect(lines(start)[2]).toContain("Flowchart");
     expect(glyphColour(setup, "▶", "▶")).toBe(HACOPA.colours.mutedText);
 
     const alpha = await arrow("right");
@@ -573,7 +573,7 @@ test("the state reads a page's body for a diagram opened while the page is not o
   await step(setup);
   const frame = await step(setup);
   expect(frame).toContain("Customer clicks Pay");
-  expect(lines(frame)[0]).toContain("Checkout");
+  expect(lines(frame)[2]).toContain("Checkout");
 });
 
 test("a page with many fences not drawn after the shown diagram parses it once, however it moves", async () => {

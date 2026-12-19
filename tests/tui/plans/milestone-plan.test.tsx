@@ -47,7 +47,7 @@ describe("a milestone's plan", () => {
     expect(footerOf(milestoneFrame)).toContain("p Plan");
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
     expect(frame).toContain("Alpha plan");
-    expect(nameLine(frame)).toMatch(/^ +Alpha +● done/);
+    expect(nameLine(frame)).toMatch(/^ +Alpha plan +● done/);
     expect(frame).toContain("╎ ● #1 · outside");
     expect(frame).toContain("▌ Upper");
     expect(frame).toContain("▌ Lower");
@@ -101,7 +101,7 @@ describe("a milestone's plan", () => {
     ]);
     const frame = await refresh();
     expect(screens()).toEqual(["milestones", "milestone", "plan"]);
-    expect(nameLine(frame)).toMatch(/^ +Launch +● done/);
+    expect(nameLine(frame)).toMatch(/^ +Launch plan +● done/);
     expect(frame).toContain("▌ Other");
   });
 

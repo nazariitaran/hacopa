@@ -522,6 +522,8 @@ export interface AppActions {
   pushTicketForm(id?: number): Screen;
   /** Takes the screen off the stack wherever it stands. */
   closeScreen(id: number): void;
+  /** Closes every screen over the one with this id, if it is still on the stack. */
+  closeOver(id: number): void;
   /**
    * Reads the statuses, the tickets and the milestones again through the service, and gives back
    * the ticket.
@@ -2584,6 +2586,10 @@ export function createAppStore(options: {
       if (state.screens.some((each) => each.id === id)) {
         set(closingTo(state.screens.filter((each) => each.id !== id)));
       }
+    },
+    closeOver(id) {
+      const at = state.screens.findIndex((each) => each.id === id);
+      if (at >= 0 && at < state.screens.length - 1) set(closingTo(state.screens.slice(0, at + 1)));
     },
     readTicket(id) {
       return queued(async () => {

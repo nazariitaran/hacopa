@@ -487,7 +487,12 @@ function Settings({ app, state }: { app: AppStore; state: AppState }) {
 
   return (
     <box ref={page} flexDirection="row" flexGrow={1} flexBasis={0}>
-      <box flexDirection="column" width={NAV_WIDTH} flexShrink={0} paddingTop={1}>
+      <box flexDirection="column" width={NAV_WIDTH} flexShrink={0}>
+        <box flexDirection="row" height={1} flexShrink={0} paddingLeft={1}>
+          <Line bold grow fg={colours.accent}>
+            Settings
+          </Line>
+        </box>
         <SectionList
           groups={navGroups}
           cursor={section.key}
