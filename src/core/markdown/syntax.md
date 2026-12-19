@@ -55,11 +55,12 @@ line; in a ticket description, checkboxes are read-only.
 Fenced code uses three or more backticks or tildes; indented code uses four spaces or a tab.
 
 In the TUI, fenced code in JavaScript, TypeScript, TSX, Zig, markdown, Shell, Python, JSON, CSS,
-HTML, XML, C#, Java, Lua, PHP, SQL and unified diffs is syntax highlighted. Recognised fence names
-(any case): `js`, `jsx`, `mjs`, `cjs`, `javascript`, `ts`, `mts`, `cts`, `typescript`, `tsx`, `zig`,
-`md`, `markdown`, `sh`, `bash`, `zsh`, `shell`, `python`, `py`, `json`, `jsonc`, `css`, `html`,
-`htm`, `xml`, `svg`, `c#`, `cs`, `csharp`, `java`, `lua`, `php`, `sql`, `diff`, `patch`. A diff
-colours added and removed lines, hunk headers and file headers. Any other language, an unnamed fence, or
+HTML, XML, C#, Java, Lua, PHP, SQL, Rust, YAML, Dockerfiles and unified diffs is syntax highlighted.
+Recognised fence names (any case): `js`, `jsx`, `mjs`, `cjs`, `javascript`, `ts`, `mts`, `cts`,
+`typescript`, `tsx`, `zig`, `md`, `markdown`, `sh`, `bash`, `zsh`, `shell`, `python`, `py`, `json`,
+`jsonc`, `css`, `html`, `htm`, `xml`, `svg`, `c#`, `cs`, `csharp`, `java`, `lua`, `php`, `sql`,
+`rust`, `rs`, `yaml`, `yml`, `dockerfile`, `docker`, `containerfile`, `diff`, `patch`. A diff colours
+added and removed lines, hunk headers and file headers. Any other language, an unnamed fence, or
 indented code shows plain. The CLI prints page bodies as written.
 
 ~~~markdown

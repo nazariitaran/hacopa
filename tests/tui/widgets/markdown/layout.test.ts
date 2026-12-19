@@ -561,7 +561,7 @@ describe("code colours", () => {
   test("a fence in a highlighted language is asked for once, with its text, tabs made spaces", () => {
     const asked: [string, string][] = [];
     laidOut(
-      `${SOURCE}\n\n\`\`\`python\nx = 1\n\`\`\`\n\n\`\`\`rust\nlet y = 2;\n\`\`\`\n\n\`\`\`\nplain\n\`\`\`\n\n    indented`,
+      `${SOURCE}\n\n\`\`\`python\nx = 1\n\`\`\`\n\n\`\`\`ruby\ny = 2\n\`\`\`\n\n\`\`\`\nplain\n\`\`\`\n\n    indented`,
       40,
       {
         code: (filetype, text) => {

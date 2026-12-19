@@ -49,6 +49,13 @@ export const FENCE_NAMES: { readonly [name: string]: CodeFiletype } = {
   sql: "sql",
   diff: "diff",
   patch: "diff",
+  rust: "rust",
+  rs: "rust",
+  yaml: "yaml",
+  yml: "yaml",
+  dockerfile: "dockerfile",
+  docker: "dockerfile",
+  containerfile: "dockerfile",
 };
 
 /** The filetype a fence's language name asks for, or none: a fence hacopa draws plain. */

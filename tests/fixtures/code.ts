@@ -20,6 +20,9 @@ const LINES: Record<CodeFiletype, string> = {
   sql: "SELECT u.id, count(*) FROM users u WHERE u.name = 'it''s' AND u.n > $1; -- note\n",
   diff: "@@ -1,2 +1,2 @@ run\n-old line\n+new line\n context\n\\ No newline at end of file\n",
   php: '<?php $msg = "hi $id\\n"; $this->send($msg, 42, TRUE); ?> // note\n',
+  rust: "pub fn run<'a>(x: &'a str) -> Vec<u8> { println!(\"{x}\\n\"); x.len() + 42u8 } // note\n",
+  yaml: 'service: { image: "app:1\\n", ports: [80, 443], on: true, <<: *base } # note\n',
+  dockerfile: 'RUN --mount=type=cache apt-get install -y "$PKG" && echo 42 | grep ok\n',
 };
 
 /** Code of the filetype, at least `bytes` long. */

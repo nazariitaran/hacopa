@@ -45,6 +45,9 @@ Fence language names are matched ignoring case:
 | Lua | `lua` |
 | PHP | `php` |
 | SQL | `sql` |
+| Rust | `rust`, `rs` |
+| YAML | `yaml`, `yml` |
+| Dockerfile | `dockerfile`, `docker`, `containerfile` |
 | Zig | `zig` |
 | Markdown | `md`, `markdown` |
 | Diff | `diff`, `patch` |

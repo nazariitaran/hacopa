@@ -106,8 +106,8 @@ describe("code block syntax highlighting", () => {
       "+new_line",
       "```",
       "",
-      "```rust",
-      'let plain_rust = "unchanged";',
+      "```ruby",
+      'let plain_ruby = "unchanged";',
       "```",
       "",
       "```",
@@ -133,8 +133,8 @@ describe("code block syntax highlighting", () => {
     await step(setup, () => setup.resize(110, 46));
     await step(setup, () => setup.resize(120, 50));
     expect(colourOf(setup, "# a comment")).toBe(colour("syntaxComment"));
-    // Unsupported language (rust) and unnamed fences stay plain.
-    for (const text of ["let plain_rust", '"unchanged"', "import nothing"]) {
+    // Unsupported language (ruby) and unnamed fences stay plain.
+    for (const text of ["let plain_ruby", '"unchanged"', "import nothing"]) {
       expect({ text, colour: colourOf(setup, text) }).toEqual({ text, colour: colour("text") });
     }
   });

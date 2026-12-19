@@ -28,6 +28,9 @@ export const CODE_FILETYPES = [
   "php",
   "sql",
   "diff",
+  "rust",
+  "yaml",
+  "dockerfile",
 ] as const;
 export type CodeFiletype = (typeof CODE_FILETYPES)[number];
 
@@ -3478,6 +3481,13 @@ const MD_NESTED_LANGS: Readonly<Record<string, CodeFiletype>> = {
   lua: "lua",
   php: "php",
   sql: "sql",
+  rust: "rust",
+  rs: "rust",
+  yaml: "yaml",
+  yml: "yaml",
+  dockerfile: "dockerfile",
+  docker: "dockerfile",
+  containerfile: "dockerfile",
 };
 
 function tokenizeMarkdownInline(s: Scanner, lineStart: number, lineEnd: number): void {
@@ -3994,6 +4004,628 @@ function tokenizeDiff(text: string): TokenSpan[] {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Rust
+
+const RUST_KEYWORDS = words(
+  "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self static struct super trait type unsafe use where while yield",
+);
+
+const RUST_TYPES = words(
+  "Self bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize",
+);
+
+const RUST_TYPE_DECL = words("enum struct trait type union");
+
+/** The letters that may stand before a quote: `b".."`, `c".."`, `r".."`, `br#".."#`. */
+const RUST_STRING_PREFIXES = words("b c r br cr");
+
+const RUST_NUMBER_SUFFIX = /_*(?:[iu](?:8|16|32|64|128|size)|f(?:32|64))(?![A-Za-z0-9_])/y;
+
+function skipRustBlockComment(s: Scanner): void {
+  const start = s.i;
+  let open = 0;
+  do {
+    if (s.startsWith("/*")) {
+      open++;
+      s.i += 2;
+    } else if (s.startsWith("*/")) {
+      open--;
+      s.i += 2;
+    } else {
+      s.i++;
+    }
+  } while (s.i < s.len && open > 0);
+  s.emit(start, s.i, "syntaxComment");
+}
+
+/** Scans a raw string whose `#`s or quote are at `s.i`, from its prefix at `start`, if it is one. */
+function scanRustRawString(s: Scanner, start: number): boolean {
+  let quote = s.i;
+  while (s.text.charCodeAt(quote) === C_HASH) quote++;
+  if (s.text.charCodeAt(quote) !== C_DQUOTE) return false;
+  const close = `"${"#".repeat(quote - s.i)}`;
+  const end = s.text.indexOf(close, quote + 1);
+  s.i = end < 0 ? s.len : end + close.length;
+  s.emit(start, s.i, "syntaxString");
+  return true;
+}
+
+function tokenizeRust(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let expect: "function" | "type" | null = null;
+  let afterDot = false;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_SLASH) {
+      s.skipLineComment();
+      continue;
+    }
+    if (c === C_SLASH && s.char(1) === C_STAR) {
+      skipRustBlockComment(s);
+      continue;
+    }
+    const expected = expect;
+    const wasAfterDot = afterDot;
+    expect = null;
+    afterDot = false;
+
+    if (c === C_DQUOTE) {
+      s.scanQuotedString(c, { multiline: true });
+      continue;
+    }
+    if (c === C_SQUOTE) {
+      const charLen = (text.codePointAt(s.i + 1) ?? 0) > 0xffff ? 2 : 1;
+      if (s.char(1) === C_BSLASH || s.char(1 + charLen) === C_SQUOTE) {
+        s.scanQuotedString(c);
+      } else {
+        const start = s.i;
+        s.i++;
+        while (s.i < s.len && isIdentPart(s.char())) s.i++;
+        if (s.i - start > 1) s.emit(start, s.i, "syntaxParameter");
+      }
+      continue;
+    }
+    // Attribute: #[derive(Debug)], #![allow(dead_code)]
+    if (c === C_HASH && (s.char(1) === C_LBRACK || s.startsWith("#!["))) {
+      const open = s.i;
+      s.i += s.char(1) === C_LBRACK ? 2 : 3;
+      s.emit(open, s.i, "syntaxPunctuation");
+      const start = s.i;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_COLON)) s.i++;
+      s.emit(start, s.i, "syntaxType");
+      continue;
+    }
+    // Macro variable: $name, $crate
+    if (c === C_DOLLAR && isIdentStart(s.char(1))) {
+      const start = s.i;
+      s.i++;
+      s.readIdent();
+      s.emit(start, s.i, "syntaxProperty");
+      continue;
+    }
+    if (isDigit(c)) {
+      const start = s.i;
+      if (wasAfterDot) {
+        // Tuple fields: `pair.0.1` is two of them, not the number 0.1.
+        while (s.i < s.len && isDigit(s.char())) s.i++;
+        s.emit(start, s.i, "syntaxNumber");
+        continue;
+      }
+      s.scanNumber();
+      RUST_NUMBER_SUFFIX.lastIndex = s.i;
+      if (RUST_NUMBER_SUFFIX.test(text)) {
+        s.emit(s.i, RUST_NUMBER_SUFFIX.lastIndex, "syntaxNumber");
+        s.i = RUST_NUMBER_SUFFIX.lastIndex;
+      }
+      continue;
+    }
+    if (isIdentStart(c)) {
+      const [start, word] = s.readIdent();
+      if (RUST_STRING_PREFIXES.has(word)) {
+        if (word.endsWith("r") && scanRustRawString(s, start)) continue;
+        if (s.char() === C_DQUOTE || (word === "b" && s.char() === C_SQUOTE)) {
+          s.emit(start, s.i, "syntaxString");
+          s.scanQuotedString(s.char(), { multiline: s.char() === C_DQUOTE });
+          continue;
+        }
+      }
+      // Raw identifier: r#type is a name, not the keyword
+      const raw = word === "r" && s.char() === C_HASH && isIdentStart(s.char(1));
+      if (raw) {
+        s.i++;
+        s.readIdent();
+      }
+      const next = s.peekNonSpace();
+      if (!raw && word === "macro_rules" && s.char() === 33 /* ! */) {
+        s.i++;
+        s.emit(start, s.i, "syntaxKeyword");
+        expect = "function";
+      } else if (expected !== null && !RUST_KEYWORDS.has(word)) {
+        s.emit(start, s.i, expected === "function" ? "syntaxFunction" : "syntaxType");
+      } else if (!raw && (RUST_KEYWORDS.has(word) || (word === "union" && isIdentStart(next)))) {
+        s.emit(start, s.i, "syntaxKeyword");
+        if (word === "fn") expect = "function";
+        else if (RUST_TYPE_DECL.has(word)) expect = "type";
+      } else if (word === "true" || word === "false") {
+        s.emit(start, s.i, "syntaxNumber");
+      } else if (s.char() === 33 /* ! */ && s.char(1) !== C_EQ) {
+        s.i++;
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (
+        (RUST_TYPES.has(word) && !wasAfterDot) ||
+        isPascal(word) ||
+        (word.length === 1 && isUpper(c))
+      ) {
+        s.emit(start, s.i, "syntaxType");
+      } else if (next === C_LPAREN || s.startsWith("::<")) {
+        s.emit(start, s.i, "syntaxFunction");
+      } else if (wasAfterDot) {
+        s.emit(start, s.i, "syntaxProperty");
+      } else if (isAllCaps(word)) {
+        s.emit(start, s.i, "syntaxNumber");
+      }
+      continue;
+    }
+    if (c === C_DOT) {
+      const start = s.i;
+      s.i++;
+      if (s.char() === C_DOT) {
+        s.i++;
+        if (s.char() === C_EQ || s.char() === C_DOT) s.i++;
+        s.emit(start, s.i, "syntaxOperator");
+      } else {
+        s.emit(start, s.i, "syntaxPunctuation");
+        afterDot = true;
+      }
+      continue;
+    }
+    if ("()[]{};,:".includes(text[s.i] ?? "")) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      continue;
+    }
+    if ("+-*/%=!<>&|^?@$#".includes(text[s.i] ?? "")) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && "=>&|<".includes(text[s.i] ?? "") && s.i - start < 3) s.i++;
+      s.emit(start, s.i, "syntaxOperator");
+      continue;
+    }
+    s.i++;
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// YAML
+
+const YAML_CONSTANT = /^(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|~)$/;
+const YAML_NUMBER =
+  /^(?:[-+]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|0x[\da-fA-F]+|0o[0-7]+|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
+const YAML_BLOCK_HEADER = /[|>](?:[-+]?\d?|\d[-+])(?=[ \t\r\n]|$)/y;
+
+const isYamlFlowMark = (c: number) =>
+  c === 44 /* , */ || c === C_LBRACK || c === C_RBRACK || c === C_LBRACE || c === C_RBRACE;
+
+/** True when the `:` at `at` ends a key: a space, the line's end or, in a flow, `,` `]` `}` next. */
+function isYamlKeyColon(text: string, at: number, flow: boolean): boolean {
+  if (text.charCodeAt(at) !== C_COLON) return false;
+  const next = text.charCodeAt(at + 1);
+  return Number.isNaN(next) || isWhitespace(next) || (flow && isYamlFlowMark(next));
+}
+
+/** True when the quoted scalar at `s.i` closes on its line and a `:` after it makes it a key. */
+function isYamlQuotedKey(s: Scanner, flow: boolean): boolean {
+  const quote = s.char();
+  let k = s.i + 1;
+  while (k < s.len) {
+    const c = s.text.charCodeAt(k);
+    if (c === C_LF) return false;
+    if (c === C_BSLASH && quote === C_DQUOTE) k++;
+    else if (c === quote) {
+      if (quote === C_DQUOTE || s.text.charCodeAt(k + 1) !== quote) break;
+      k++;
+    }
+    k++;
+  }
+  k++;
+  while (k < s.len && isSpace(s.text.charCodeAt(k))) k++;
+  // In a flow, a quoted key needs no space after its colon: {"a":1}.
+  return flow ? s.text.charCodeAt(k) === C_COLON : isYamlKeyColon(s.text, k, flow);
+}
+
+/** True at a `---` or `...` line; the caller checks that `s.i` is a line's start. */
+const isYamlDocumentMark = (s: Scanner) =>
+  (s.startsWith("---") || s.startsWith("...")) && (s.i + 3 >= s.len || isWhitespace(s.char(3)));
+
+/** Scans a block scalar's lines, from a line's start: the blank ones and those past `parent`. */
+function scanYamlBlockScalar(s: Scanner, parent: number): void {
+  const start = s.i;
+  let end = start;
+  while (s.i < s.len) {
+    let k = s.i;
+    while (k < s.len && s.text.charCodeAt(k) === C_SPACE) k++;
+    const indent = k - s.i;
+    const nl = s.text.indexOf("\n", k);
+    const lineEnd = nl < 0 ? s.len : nl;
+    const blank = k === lineEnd || (s.text.charCodeAt(k) === C_CR && k + 1 === lineEnd);
+    if (!blank) {
+      if (indent <= parent || (indent === 0 && isYamlDocumentMark(s))) break;
+      end = lineEnd;
+    }
+    s.i = nl < 0 ? s.len : nl + 1;
+  }
+  s.emit(start, end, "syntaxString");
+}
+
+function tokenizeYaml(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  let lineStart = 0;
+  let flowDepth = 0;
+  // The column of the line's innermost key or `-`: a block scalar's lines are indented past it.
+  let parent = -1;
+
+  while (s.i < s.len) {
+    const c = s.char();
+    if (c === C_LF) {
+      s.i++;
+      lineStart = s.i;
+      parent = -1;
+      continue;
+    }
+    if (isWhitespace(c)) {
+      s.i++;
+      continue;
+    }
+    const flow = flowDepth > 0;
+    const next = s.char(1);
+    const nextEnds = Number.isNaN(next) || isWhitespace(next);
+    if (s.i === lineStart) {
+      if (isYamlDocumentMark(s)) {
+        s.emit(s.i, s.i + 3, "syntaxPunctuation");
+        s.i += 3;
+        flowDepth = 0;
+        continue;
+      }
+      if (c === 37 /* % */ && !flow) {
+        const start = s.i;
+        while (s.i < s.len && s.char() !== C_LF) s.i++;
+        s.emit(start, s.i, "syntaxKeyword");
+        continue;
+      }
+    }
+    if (c === C_HASH && (s.i === 0 || isWhitespace(s.char(-1)))) {
+      s.skipLineComment();
+      continue;
+    }
+    if ((c === C_MINUS || c === C_QMARK || c === C_COLON) && nextEnds) {
+      if (!flow && c !== C_COLON) parent = s.i - lineStart;
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      continue;
+    }
+    if (c === C_LBRACK || c === C_LBRACE) flowDepth++;
+    else if (flow && (c === C_RBRACK || c === C_RBRACE)) flowDepth--;
+    if (c === C_LBRACK || c === C_LBRACE || (flow && (isYamlFlowMark(c) || c === C_COLON))) {
+      s.emit(s.i, s.i + 1, "syntaxPunctuation");
+      s.i++;
+      continue;
+    }
+    // Tag, anchor and alias: !!str, !Ref, &base, *base
+    if (c === 33 /* ! */ || ((c === C_AMP || c === C_STAR) && !nextEnds)) {
+      const start = s.i;
+      s.i++;
+      while (s.i < s.len && !isWhitespace(s.char()) && !(flow && isYamlFlowMark(s.char()))) s.i++;
+      s.emit(start, s.i, c === 33 ? "syntaxType" : "syntaxParameter");
+      continue;
+    }
+    if (c === C_DQUOTE || c === C_SQUOTE) {
+      const start = s.i;
+      const key = isYamlQuotedKey(s, flow);
+      if (key && !flow) parent = s.i - lineStart;
+      s.scanQuotedString(c, {
+        multiline: true,
+        escapes: c === C_DQUOTE,
+        doubleQuoteEscape: c === C_SQUOTE,
+        token: key ? "syntaxProperty" : "syntaxString",
+      });
+      // A quoted scalar may end on a later line than it starts.
+      const lastBreak = text.slice(start, s.i).lastIndexOf("\n");
+      if (lastBreak >= 0) lineStart = start + lastBreak + 1;
+      continue;
+    }
+    if (!flow && (c === 124 /* | */ || c === C_GT)) {
+      YAML_BLOCK_HEADER.lastIndex = s.i;
+      if (YAML_BLOCK_HEADER.test(text)) {
+        s.emit(s.i, YAML_BLOCK_HEADER.lastIndex, "syntaxOperator");
+        s.i = YAML_BLOCK_HEADER.lastIndex;
+        while (s.i < s.len && isSpace(s.char())) s.i++;
+        if (s.char() === C_HASH) s.skipLineComment();
+        while (s.i < s.len && s.char() !== C_LF) s.i++;
+        s.i++;
+        if (parent < 0) {
+          // The header has a line of its own, under its key: that line's indent stands in.
+          while (isSpace(text.charCodeAt(lineStart + parent + 1))) parent++;
+        }
+        scanYamlBlockScalar(s, parent);
+        lineStart = s.i;
+        parent = -1;
+        continue;
+      }
+    }
+    // A plain scalar: up to a key's colon, a comment, the line's end or, in a flow, its marks
+    const start = s.i;
+    let end = start;
+    while (s.i < s.len) {
+      const p = s.char();
+      if (p === C_LF || (flow && isYamlFlowMark(p))) break;
+      if (p === C_COLON && isYamlKeyColon(text, s.i, flow)) break;
+      if (p === C_HASH && isWhitespace(s.char(-1))) break;
+      s.i++;
+      if (!isWhitespace(p)) end = s.i;
+    }
+    if (s.char() === C_COLON) {
+      if (!flow) parent = start - lineStart;
+      s.emit(start, end, "syntaxProperty");
+      continue;
+    }
+    // No scalar of these kinds is longer, so a long one is not matched at all.
+    const value = end - start <= 64 ? text.slice(start, end) : "";
+    const constant = YAML_CONSTANT.test(value) || YAML_NUMBER.test(value);
+    s.emit(start, end, constant ? "syntaxNumber" : "syntaxString");
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dockerfile
+
+const DOCKER_INSTRUCTIONS = words(
+  "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir",
+);
+
+/** Instructions whose words are `NAME=value` pairs, or a name and its value. */
+const DOCKER_PAIRS = words("arg env label");
+
+const DOCKER_ESCAPE_DIRECTIVE =
+  /^(?:[ \t]*#[ \t]*\w+[ \t]*=.*\n)*?[ \t]*#[ \t]*escape[ \t]*=[ \t]*`/i;
+const DOCKER_JSON_ARRAY = /^\[\s*(?:"(?:\\.|[^"\\])*"\s*(?:,\s*"(?:\\.|[^"\\])*"\s*)*)?\]\s*$/;
+/** A heredoc's opening, or something quoted or escaped that may hold what looks like one. */
+const DOCKER_HEREDOC = /\\.|"(?:\\.|[^"\\])*"|'[^']*'|(?<!\S)\d*<<(-?)(["']?)([A-Za-z_][\w.-]*)\2/g;
+const DOCKER_NUMBER = /^\d+(?:\.\d+)?(?:ms|[smh])?$/;
+
+/** Scans one word that is no name or flag: quotes and variables coloured, a number if it is one. */
+function scanDockerWord(s: Scanner): void {
+  const start = s.i;
+  let plain = true;
+  while (s.i < s.len && !isWhitespace(s.char())) {
+    const c = s.char();
+    if (c === C_DQUOTE) scanShellDoubleQuote(s);
+    else if (c === C_SQUOTE) s.scanQuotedString(c, { multiline: true, escapes: false });
+    else if (c === C_DOLLAR) scanShellVariable(s);
+    else if (c === C_BSLASH && " \"'$\\".includes(s.text[s.i + 1] ?? "x")) {
+      s.emit(s.i, s.i + 2, "syntaxEscape");
+      s.i += 2;
+    } else {
+      s.i++;
+      continue;
+    }
+    plain = false;
+  }
+  const word = plain ? s.text.slice(start, s.i) : "";
+  if (DOCKER_NUMBER.test(word) || word === "true" || word === "false") {
+    s.emit(start, s.i, "syntaxNumber");
+  }
+}
+
+/**
+ * Scans one instruction, its continuation lines already joined, and returns what it is: for
+ * `ONBUILD RUN` and `HEALTHCHECK CMD`, the inner one.
+ */
+function scanDockerInstruction(s: Scanner): string {
+  const skipSpace = () => {
+    while (s.i < s.len && isWhitespace(s.char())) s.i++;
+  };
+  let name = "";
+  for (;;) {
+    skipSpace();
+    const start = s.i;
+    while (s.i < s.len && isAlpha(s.char())) s.i++;
+    const word = s.text.slice(start, s.i).toLowerCase();
+    const known =
+      name === "healthcheck" ? word === "cmd" || word === "none" : DOCKER_INSTRUCTIONS.has(word);
+    if (!known || (s.i < s.len && !isWhitespace(s.char()))) {
+      s.i = start;
+      break;
+    }
+    s.emit(start, s.i, "syntaxKeyword");
+    name = word;
+    skipSpace();
+    while (s.startsWith("--") && isAlpha(s.char(2))) {
+      const flag = s.i;
+      s.i += 2;
+      while (s.i < s.len && (isIdentPart(s.char()) || s.char() === C_MINUS)) s.i++;
+      s.emit(flag, s.i, "syntaxParameter");
+      if (s.char() === C_EQ) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+        scanDockerWord(s);
+      }
+      skipSpace();
+    }
+    if (name !== "onbuild" && name !== "healthcheck") break;
+  }
+
+  if (s.char() === C_LBRACK && DOCKER_JSON_ARRAY.test(s.text.slice(s.i))) {
+    while (s.i < s.len) {
+      const c = s.char();
+      if (c === C_DQUOTE) s.scanQuotedString(c, { multiline: true });
+      else {
+        if (!isWhitespace(c)) s.emit(s.i, s.i + 1, "syntaxPunctuation");
+        s.i++;
+      }
+    }
+    return name;
+  }
+  if (name === "run" || name === "cmd" || name === "entrypoint") {
+    scanShellCommands(s, 0, SH_NO_CLOSER);
+    return name;
+  }
+  let stageNext = false;
+  let pairs = DOCKER_PAIRS.has(name);
+  for (let index = 0; ; index++) {
+    skipSpace();
+    if (s.i >= s.len) return name;
+    const start = s.i;
+    if (pairs && isIdentStart(s.char())) {
+      while (s.i < s.len && (isIdentPart(s.char()) || "-./".includes(s.text[s.i] ?? ""))) s.i++;
+      const pair = s.char() === C_EQ;
+      if (pair || ((index === 0 || name === "arg") && (s.i >= s.len || isWhitespace(s.char())))) {
+        s.emit(start, s.i, "syntaxProperty");
+        if (pair) {
+          s.emit(s.i, s.i + 1, "syntaxOperator");
+          s.i++;
+          scanDockerWord(s);
+        } else if (name !== "arg") {
+          // `ENV NAME value`: the rest of the line is the one value, any `a=b` in it included.
+          pairs = false;
+        }
+        continue;
+      }
+      s.i = start;
+    } else if (pairs && s.char() === C_DQUOTE) {
+      // A quoted label name: "com.example.vendor"="ACME"
+      scanShellDoubleQuote(s);
+      if (s.char() === C_EQ) {
+        s.emit(s.i, s.i + 1, "syntaxOperator");
+        s.i++;
+      }
+    } else if (name === "from") {
+      while (s.i < s.len && !isWhitespace(s.char())) s.i++;
+      const word = s.text.slice(start, s.i);
+      if (stageNext) {
+        s.emit(start, s.i, "syntaxType");
+        stageNext = false;
+        continue;
+      }
+      if (index > 0 && word.toLowerCase() === "as") {
+        s.emit(start, s.i, "syntaxKeyword");
+        stageNext = true;
+        continue;
+      }
+      s.i = start;
+    } else if ((name === "copy" || name === "add") && s.startsWith("<<")) {
+      s.i += s.char(2) === C_MINUS ? 3 : 2;
+      s.emit(start, s.i, "syntaxOperator");
+      const delimiter = s.i;
+      while (s.i < s.len && !isWhitespace(s.char())) s.i++;
+      s.emit(delimiter, s.i, "syntaxKeyword");
+      continue;
+    } else if (name === "expose" && isDigit(s.char())) {
+      while (s.i < s.len && isDigit(s.char())) s.i++;
+      s.emit(start, s.i, "syntaxNumber");
+      if (s.char() === C_MINUS || s.char() === C_SLASH) s.i++;
+      continue;
+    }
+    scanDockerWord(s);
+  }
+}
+
+function tokenizeDockerfile(text: string): TokenSpan[] {
+  const s = new Scanner(text);
+  const escapeChar = DOCKER_ESCAPE_DIRECTIVE.test(text) ? C_BTICK : C_BSLASH;
+  const lineEnd = (from: number) => {
+    const nl = text.indexOf("\n", from);
+    return nl < 0 ? s.len : nl;
+  };
+
+  while (s.i < s.len) {
+    // Docker drops an instruction's line continuations, and the comment lines between them, before
+    // it reads it. Here spaces take their place, so every offset stays, and `cuts` holds their spans.
+    const base = s.i;
+    const cuts: TokenSpan[] = [];
+    let joined = "";
+    let started = false;
+    let more = true;
+    while (more && s.i < s.len) {
+      const start = s.i;
+      const end = lineEnd(start);
+      s.i = Math.min(end + 1, s.len);
+      let first = start;
+      while (first < end && isWhitespace(text.charCodeAt(first))) first++;
+      if (first === end || text.charCodeAt(first) === C_HASH) {
+        if (first < end) cuts.push({ start: first, end, token: "syntaxComment" });
+        joined += " ".repeat(s.i - start);
+        more = started;
+        continue;
+      }
+      started = true;
+      let last = end - 1;
+      while (isWhitespace(text.charCodeAt(last))) last--;
+      more = text.charCodeAt(last) === escapeChar;
+      if (more) {
+        cuts.push({ start: last, end: last + 1, token: "syntaxEscape" });
+        joined += text.slice(start, last) + " ".repeat(s.i - last);
+      } else {
+        joined += text.slice(start, end);
+      }
+    }
+
+    const line = new Scanner(joined);
+    const name = scanDockerInstruction(line);
+    let cut = 0;
+    for (const span of line.spans) {
+      let from = base + span.start;
+      const to = base + span.end;
+      for (let next = cuts[cut]; next !== undefined && next.start < to; next = cuts[++cut]) {
+        s.emit(from, next.start, span.token);
+        s.emit(next.start, next.end, next.token);
+        from = Math.max(from, next.end);
+      }
+      s.emit(from, to, span.token);
+    }
+    for (const rest of cuts.slice(cut)) s.emit(rest.start, rest.end, rest.token);
+
+    if (name !== "run" && name !== "copy" && name !== "add") continue;
+    const command = joined.trimEnd();
+    // `RUN <<EOF` alone runs its body as a script, in the shell unless a `#!` line says otherwise.
+    const bareRun = name === "run" && /^\s*(?:onbuild\s+)?run(?:\s+--\S+)*\s+\S+$/i.test(command);
+    for (const [opening, dash, , delimiter] of joined.matchAll(DOCKER_HEREDOC)) {
+      if (delimiter === undefined) continue;
+      const bodyStart = s.i;
+      let bodyEnd = s.len;
+      let closeEnd = s.len;
+      while (s.i < s.len) {
+        const start = s.i;
+        const end = lineEnd(start);
+        s.i = Math.min(end + 1, s.len);
+        const content = text.slice(start, end).replace(/\r$/, "");
+        if ((dash === "-" ? content.replace(/^\t+/, "") : content) === delimiter) {
+          bodyEnd = start;
+          closeEnd = start + content.length;
+          break;
+        }
+      }
+      const body = text.slice(bodyStart, bodyEnd);
+      if (bareRun && command.endsWith(opening) && !/^#!(?!.*sh\b)/.test(body)) {
+        for (const span of tokenizeSh(body)) {
+          s.emit(bodyStart + span.start, bodyStart + span.end, span.token);
+        }
+      } else {
+        s.emit(bodyStart, bodyEnd, "syntaxString");
+      }
+      s.emit(bodyEnd, closeEnd, "syntaxKeyword");
+    }
+  }
+  return s.spans;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Dispatch
 
 function tokenizeCodeInner(filetype: CodeFiletype, text: string, depth: number): TokenSpan[] {
@@ -4032,6 +4664,12 @@ function tokenizeCodeInner(filetype: CodeFiletype, text: string, depth: number):
       return tokenizeSql(text);
     case "diff":
       return tokenizeDiff(text);
+    case "rust":
+      return tokenizeRust(text);
+    case "yaml":
+      return tokenizeYaml(text);
+    case "dockerfile":
+      return tokenizeDockerfile(text);
   }
 }
 

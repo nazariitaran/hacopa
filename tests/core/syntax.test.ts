@@ -16,10 +16,13 @@ describe("fence names", () => {
     expect(codeFiletype("BASH")).toBe("sh");
     expect(codeFiletype("py")).toBe("python");
     expect(codeFiletype("C#")).toBe("csharp");
+    expect(codeFiletype("rs")).toBe("rust");
+    expect(codeFiletype("yml")).toBe("yaml");
+    expect(codeFiletype("Dockerfile")).toBe("dockerfile");
   });
 
   test("any other name, or none, draws plain", () => {
-    for (const name of ["", "rust", "rs", "fortran", "constructor", "toString", "__proto__"]) {
+    for (const name of ["", "ruby", "rb", "fortran", "constructor", "toString", "__proto__"]) {
       expect(codeFiletype(name)).toBeUndefined();
     }
   });

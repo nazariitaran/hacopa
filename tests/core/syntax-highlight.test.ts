@@ -787,6 +787,12 @@ describe("built-in syntax tokenizers", () => {
     assertValidSpans(code, spans);
   });
 
+  test("dockerfile: a long line of heredocs is read once", () => {
+    // Quadratic work on 1 MB runs past the test's timeout.
+    const code = `RUN ${"--a ".repeat(125_000)}${"<<A ".repeat(125_000)}`;
+    assertValidSpans(code, tokenizeCode("dockerfile", code));
+  });
+
   test("php: tags, attributes, variables, strings, interpolation, heredoc and member calls", () => {
     const code = [
       "<?php",
@@ -1005,6 +1011,342 @@ describe("built-in syntax tokenizers", () => {
     expect(spans.some((s) => /[\r\n]/.test(code.slice(s.start, s.end)))).toBe(false);
   });
 
+  /** Checks each piece of `code`, in order, each found after the one before; null is plain. */
+  function expectTokens(
+    filetype: CodeFiletype,
+    code: string,
+    pieces: readonly (readonly [string, ColourToken | null])[],
+  ): void {
+    const spans = tokenizeCode(filetype, code);
+    assertValidSpans(code, spans);
+    let from = 0;
+    const found = pieces.map(([piece]) => {
+      const at = code.indexOf(piece, from);
+      if (at < 0) throw new Error(`"${piece}" not found after ${from}`);
+      from = at + piece.length;
+      const touching = spans.filter((s) => s.start < from && s.end > at);
+      const whole = touching.find((s) => s.start <= at && s.end >= from);
+      return [piece, whole?.token ?? (touching.length === 0 ? null : "mixed")];
+    });
+    expect(found).toEqual(pieces.map(([piece, token]) => [piece, token]));
+  }
+
+  test("rust: nested comments, attributes, items, lifetimes, macros and calls", () => {
+    const code = [
+      "/* outer /* inner */ still */ #![allow(dead_code)]",
+      "#[derive(Debug)]",
+      "pub struct Parser<'a, T: Display> { input: &'a str, r#type: T }",
+      "const MAX_LEN: usize = 10;",
+      "macro_rules! sq { ($x:expr) => { $x }; }",
+      "async fn parse(&mut self) -> Result<Vec<u8>, Error> {",
+      "  'outer: loop { break 'outer; }",
+      "  let v = items.iter().collect::<Vec<_>>();",
+      '  println!("{}", v.pos); fetch().await?;',
+      "  match x { Some(y) if y!=1 => true, _ => Self::new() }",
+      "}",
+      "union Bits { a: u32 }",
+      "a.union(b)",
+    ].join("\n");
+    expectTokens("rust", code, [
+      ["/* outer /* inner */ still */", "syntaxComment"],
+      ["allow", "syntaxType"],
+      ["dead_code", null],
+      ["derive", "syntaxType"],
+      ["struct", "syntaxKeyword"],
+      ["Parser", "syntaxType"],
+      ["'a", "syntaxParameter"],
+      ["T", "syntaxType"],
+      ["&", "syntaxOperator"],
+      ["'a", "syntaxParameter"],
+      ["str", "syntaxType"],
+      ["r#type", null],
+      ["MAX_LEN", "syntaxNumber"],
+      ["macro_rules!", "syntaxKeyword"],
+      ["sq", "syntaxFunction"],
+      ["$x", "syntaxProperty"],
+      ["fn", "syntaxKeyword"],
+      ["parse", "syntaxFunction"],
+      ["->", "syntaxOperator"],
+      ["Result", "syntaxType"],
+      ["'outer", "syntaxParameter"],
+      ["loop", "syntaxKeyword"],
+      ["collect", "syntaxFunction"],
+      ["println!", "syntaxFunction"],
+      ["pos", "syntaxProperty"],
+      ["await", "syntaxKeyword"],
+      ["Some", "syntaxType"],
+      ["y", null],
+      ["y", null],
+      ["!=", "syntaxOperator"],
+      ["true", "syntaxNumber"],
+      ["Self", "syntaxType"],
+      ["new", "syntaxFunction"],
+      ["union", "syntaxKeyword"],
+      ["Bits", "syntaxType"],
+      ["union", "syntaxFunction"],
+    ]);
+  });
+
+  test("rust: chars, strings, raw strings and numbers", () => {
+    const code = [
+      "'x' '\\'' '😀' b'\\n'",
+      '"two\\n',
+      'lines" r#"raw "q" \\n"# br"\\" after',
+      "0xFFu8 1.5e3f32 1_000usize 0..=9 pair.0.1 42",
+    ].join("\n");
+    expectTokens("rust", code, [
+      ["'x'", "syntaxString"],
+      ["\\'", "syntaxEscape"],
+      ["'😀'", "syntaxString"],
+      ["b'", "syntaxString"],
+      ["\\n", "syntaxEscape"],
+      ['"two', "syntaxString"],
+      ["\\n", "syntaxEscape"],
+      ['lines"', "syntaxString"],
+      ['r#"raw "q" \\n"#', "syntaxString"],
+      ['br"\\"', "syntaxString"],
+      ["after", null],
+      ["0xFFu8", "syntaxNumber"],
+      ["1.5e3f32", "syntaxNumber"],
+      ["1_000usize", "syntaxNumber"],
+      ["0", "syntaxNumber"],
+      ["..=", "syntaxOperator"],
+      ["9", "syntaxNumber"],
+      ["0", "syntaxNumber"],
+      [".", "syntaxPunctuation"],
+      ["1", "syntaxNumber"],
+      ["42", "syntaxNumber"],
+    ]);
+  });
+
+  test("yaml: keys, scalars, comments, flows, anchors, tags and document marks", () => {
+    const code = [
+      "%YAML 1.2",
+      "---",
+      "name: CI build # note",
+      "url: http://x.y/a#b",
+      "env: {NODE: 20, \"k\":1, on: [push, 'it''s']}",
+      "base: &base",
+      "  ok: true",
+      "  none: ~",
+      "  ratio: -1.5e3",
+      "  ver: 1.2.3",
+      '  "quoted key": "a\\n"',
+      "svc:",
+      "  <<: *base",
+      "  image: !Ref Foo",
+      "- -1",
+      "- - dash-ed",
+      "...",
+    ].join("\n");
+    expectTokens("yaml", code, [
+      ["%YAML 1.2", "syntaxKeyword"],
+      ["---", "syntaxPunctuation"],
+      ["name", "syntaxProperty"],
+      [":", "syntaxPunctuation"],
+      ["CI build", "syntaxString"],
+      ["# note", "syntaxComment"],
+      ["http://x.y/a#b", "syntaxString"],
+      ["{", "syntaxPunctuation"],
+      ["NODE", "syntaxProperty"],
+      ["20", "syntaxNumber"],
+      ['"k"', "syntaxProperty"],
+      ["1", "syntaxNumber"],
+      ["on", "syntaxProperty"],
+      ["push", "syntaxString"],
+      ["''", "syntaxEscape"],
+      ["&base", "syntaxParameter"],
+      ["true", "syntaxNumber"],
+      ["~", "syntaxNumber"],
+      ["-1.5e3", "syntaxNumber"],
+      ["1.2.3", "syntaxString"],
+      ['"quoted key"', "syntaxProperty"],
+      ['"a', "syntaxString"],
+      ["\\n", "syntaxEscape"],
+      ["<<", "syntaxProperty"],
+      ["*base", "syntaxParameter"],
+      ["!Ref", "syntaxType"],
+      ["Foo", "syntaxString"],
+      ["-", "syntaxPunctuation"],
+      ["-1", "syntaxNumber"],
+      ["-", "syntaxPunctuation"],
+      ["-", "syntaxPunctuation"],
+      ["dash-ed", "syntaxString"],
+      ["...", "syntaxPunctuation"],
+    ]);
+  });
+
+  test("yaml: a block scalar holds the lines indented past its key or dash", () => {
+    const code = [
+      "run: |-",
+      "  key: value # text",
+      "",
+      "  - 1",
+      "steps:",
+      "  - run: >2 # folded",
+      "      echo: 1",
+      "    with: 2",
+      "  - |",
+      "   item: 3",
+      "  - next: 4",
+      "  own:",
+      "    |",
+      "    body: 5",
+      "  last: 6",
+      "--- |",
+      "top: 7",
+      "---",
+      "end: 8",
+    ].join("\n");
+    expectTokens("yaml", code, [
+      ["run", "syntaxProperty"],
+      ["|-", "syntaxOperator"],
+      ["  key: value # text\n\n  - 1", "syntaxString"],
+      ["steps", "syntaxProperty"],
+      [">2", "syntaxOperator"],
+      ["# folded", "syntaxComment"],
+      ["echo: 1", "syntaxString"],
+      ["with", "syntaxProperty"],
+      ["|", "syntaxOperator"],
+      ["item: 3", "syntaxString"],
+      ["next", "syntaxProperty"],
+      ["body: 5", "syntaxString"],
+      ["last", "syntaxProperty"],
+      ["|", "syntaxOperator"],
+      ["top: 7", "syntaxString"],
+      ["---", "syntaxPunctuation"],
+      ["end", "syntaxProperty"],
+    ]);
+  });
+
+  test("dockerfile: instructions, flags, stages, pairs, ports and exec forms", () => {
+    const code = [
+      "# syntax=docker/dockerfile:1",
+      "FROM --platform=$BUILDPLATFORM golang:1.22 AS build",
+      "ARG VERSION",
+      'LABEL org.x.source="https://x" n=3',
+      "ENV NAME some value a=b",
+      'COPY --from=build ["a b", "/dst"]',
+      "EXPOSE 8080/tcp 3000-3005",
+      "HEALTHCHECK --interval=30s CMD curl -f http://x || exit 1",
+      "onbuild run make -j4",
+      'ENTRYPOINT ["/app", "--port"]',
+      'RUN [ "$A" = b ] && ls',
+      "runs FROM here",
+    ].join("\n");
+    expectTokens("dockerfile", code, [
+      ["# syntax=docker/dockerfile:1", "syntaxComment"],
+      ["FROM", "syntaxKeyword"],
+      ["--platform", "syntaxParameter"],
+      ["BUILDPLATFORM", "syntaxProperty"],
+      ["golang:1.22", null],
+      ["AS", "syntaxKeyword"],
+      ["build", "syntaxType"],
+      ["VERSION", "syntaxProperty"],
+      ["LABEL", "syntaxKeyword"],
+      ["org.x.source", "syntaxProperty"],
+      ['"https://x"', "syntaxString"],
+      ["3", "syntaxNumber"],
+      ["NAME", "syntaxProperty"],
+      ["some value a=b", null],
+      ["--from", "syntaxParameter"],
+      ["[", "syntaxPunctuation"],
+      ['"a b"', "syntaxString"],
+      ["8080", "syntaxNumber"],
+      ["3005", "syntaxNumber"],
+      ["--interval", "syntaxParameter"],
+      ["30s", "syntaxNumber"],
+      ["CMD", "syntaxKeyword"],
+      ["curl", "syntaxFunction"],
+      ["-f", "syntaxParameter"],
+      ["||", "syntaxOperator"],
+      ["onbuild", "syntaxKeyword"],
+      ["run", "syntaxKeyword"],
+      ["make", "syntaxFunction"],
+      ["ENTRYPOINT", "syntaxKeyword"],
+      ['"--port"', "syntaxString"],
+      ["[", "syntaxOperator"],
+      ["A", "syntaxProperty"],
+      ["ls", "syntaxFunction"],
+      ["runs FROM here", null],
+    ]);
+  });
+
+  test("dockerfile: an instruction runs on over continuations, comments and blank lines", () => {
+    const code = [
+      "RUN apt-get update && \\",
+      "    # the tools",
+      "    apt-get install -y \\",
+      "  # more",
+      "",
+      '    curl "a \\',
+      '  b" \\  ',
+      "    git",
+      "USER app",
+    ].join("\n");
+    expectTokens("dockerfile", code, [
+      ["apt-get", "syntaxFunction"],
+      ["\\", "syntaxEscape"],
+      ["# the tools", "syntaxComment"],
+      ["apt-get", "syntaxFunction"],
+      ["-y", "syntaxParameter"],
+      ["# more", "syntaxComment"],
+      ["curl", null],
+      ['"a ', "syntaxString"],
+      ["\\", "syntaxEscape"],
+      ['b"', "syntaxString"],
+      ["\\", "syntaxEscape"],
+      ["git", null],
+      ["USER", "syntaxKeyword"],
+    ]);
+    const windows = "# escape=`\nRUN dir `\n  C:\\\nUSER app";
+    expectTokens("dockerfile", windows, [
+      ["dir", "syntaxFunction"],
+      ["`", "syntaxEscape"],
+      ["USER", "syntaxKeyword"],
+    ]);
+  });
+
+  test("dockerfile: heredocs are scripts under a bare RUN and text elsewhere", () => {
+    const code = [
+      "RUN --network=none <<EOF",
+      "# setup",
+      "ls -a",
+      "EOF",
+      "RUN <<EOF",
+      "#!/usr/bin/env python3",
+      "USER = 1",
+      "EOF",
+      "RUN python3 - <<'PY'",
+      "print(1)",
+      "PY",
+      "COPY <<-EOT /etc/conf",
+      "\tkey=1",
+      "\tEOT",
+      'RUN echo "<<NOT here" <<<NOT',
+      "USER app",
+    ].join("\n");
+    expectTokens("dockerfile", code, [
+      ["<<", "syntaxOperator"],
+      ["EOF", "syntaxKeyword"],
+      ["# setup", "syntaxComment"],
+      ["ls", "syntaxFunction"],
+      ["-a", "syntaxParameter"],
+      ["EOF", "syntaxKeyword"],
+      ["RUN", "syntaxKeyword"],
+      ["#!/usr/bin/env python3\nUSER = 1", "syntaxString"],
+      ["EOF", "syntaxKeyword"],
+      ["python3", "syntaxFunction"],
+      ["print(1)", "syntaxString"],
+      ["PY", "syntaxKeyword"],
+      ["<<-", "syntaxOperator"],
+      ["EOT", "syntaxKeyword"],
+      ["key=1", "syntaxString"],
+      ["EOT", "syntaxKeyword"],
+      ["USER", "syntaxKeyword"],
+    ]);
+  });
+
   test("every tokenizer handles empty, unclosed, hostile-nesting and 50 KB inputs cleanly", () => {
     const hostileInputs = [
       "",
@@ -1021,6 +1363,11 @@ describe("built-in syntax tokenizers", () => {
       "cat <<EOF\nunterminated heredoc",
       "<style>body { color: #fff;",
       "```python\ndef unclosed():\n    return 1",
+      'r##"unclosed raw string"#',
+      "key: |",
+      "RUN <<EOF\nunterminated heredoc",
+      "RUN a \\",
+      "ONBUILD ".repeat(120),
     ];
     for (const filetype of CODE_FILETYPES) {
       for (const sample of hostileInputs) {
