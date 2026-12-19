@@ -6,6 +6,7 @@ import {
   type BlockView,
   cutRuns,
   type Laid,
+  movedRegions,
   type PageLine,
   padRuns,
   prefixed,
@@ -274,7 +275,10 @@ function beside(parts: readonly Laid[], width: number, gap: number): Laid {
       });
     }
     runs.push(...(shown[last] ?? []));
-    lines.push({ runs });
+    const regions = parts.flatMap(
+      (part, index) => movedRegions(part.lines[row], index * (width + gap)).regions ?? [],
+    );
+    lines.push(regions.length === 0 ? { runs } : { runs, regions });
   }
   const stops = parts.flatMap((part, index) => {
     const shift = index * (width + gap);

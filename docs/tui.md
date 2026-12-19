@@ -226,5 +226,10 @@ hint wording live in code and tests.
   `PAGE_THREADS_LAYER` with `noFieldFocused()` so typing in `FindBar` never triggers thread keys.
   `ReaderModel` calls `notifyAvailability()` whenever visible stops, focus, selection, find state,
   or select mode changes.
+- **Code wider than its room** scrolls sideways in a `Reader` (static `MarkdownLines` wrap it).
+  `PageLine.runs` then holds only what shows before any scroll, and `regions` the whole code lines:
+  read a line's text with `eachFullRun()` and what it draws with `splicedRuns()`
+  (`code-scroll.ts`), never from `runs`. Whatever rebuilds a line around another's runs must pass its
+  regions on with `movedRegions()`, or the block stops scrolling there.
 - Code highlighting runs synchronously via `tokenizeCode()` (`src/core/syntax-highlight.ts`), cached
   per page in `ReaderModel`, and falls back to plain text past `MOST_HIGHLIGHTED_CHARS`.

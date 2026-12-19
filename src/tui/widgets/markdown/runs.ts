@@ -37,7 +37,44 @@ export interface Run {
 }
 
 export interface PageLine {
+  /** What shows before anything scrolls. */
   readonly runs: readonly Run[];
+  /** The cells that scroll sideways, left to right; a line rebuilt around others' runs moves them. */
+  readonly regions?: readonly ScrollRegion[];
+}
+
+/** A run of a code line that is not cut to the width, measured once so a slice of it is cheap. */
+export interface IndexedRun {
+  readonly run: Run;
+  /** The display column in the code line where it starts. */
+  readonly start: number;
+  readonly width: number;
+  /** Printable ASCII alone, so a column is a string index. */
+  readonly ascii: boolean;
+}
+
+/** One line's part of a code block too wide for its room: a line of its code or its scrollbar. */
+export interface ScrollRegion {
+  /** The block's key, under which the reader keeps how far it is scrolled. */
+  readonly key: string;
+  readonly kind: "code" | "bar";
+  /** The block's first column on the page line, and its cells with the padding. */
+  readonly from: number;
+  readonly room: number;
+  /** The padding on each side, and the cells of code between. */
+  readonly padding: number;
+  readonly inner: number;
+  /** The cells of the block's widest line. */
+  readonly contentWidth: number;
+  /** The whole line of a `code` region; none for an empty line. */
+  readonly fullRuns?: readonly IndexedRun[];
+}
+
+/** How far the reader has scrolled its code blocks, by block key. */
+export interface HScrollActions {
+  offset(key: string): number;
+  /** False when the block was already there. */
+  scrollBy(key: string, delta: number, maxScroll: number): boolean;
 }
 
 /** What a key does to a stop; `false` when it had nothing to do, so the key goes on. */
@@ -350,10 +387,75 @@ export function sliceRuns(runs: readonly Run[], from: number, to: number): Run[]
   return out;
 }
 
+/**
+ * The cells from `from` of a line's indexed runs, at most `width` of them. A wide grapheme cut by
+ * either edge leaves its cells inside blank in `fill`, so what follows keeps its column.
+ */
+export function sliceViewportRuns(
+  runs: readonly IndexedRun[],
+  from: number,
+  width: number,
+  fill: RunStyle,
+): Run[] {
+  const to = from + width;
+  let low = 0;
+  let high = runs.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    const entry = runs[middle];
+    if (entry !== undefined && entry.start + entry.width > from) high = middle;
+    else low = middle + 1;
+  }
+  const out: Run[] = [];
+  for (let index = low; index < runs.length; index++) {
+    const entry = runs[index];
+    if (entry === undefined || entry.start >= to) break;
+    // Characters with no width can fill a column with any number of runs, none of which shows.
+    if (entry.width === 0) continue;
+    const { run, start } = entry;
+    if (entry.ascii) {
+      const first = Math.max(0, from - start);
+      const text = run.text.slice(first, Math.min(entry.width, to - start));
+      out.push({ ...run, text, column: start + first });
+      continue;
+    }
+    let text = "";
+    let column = start;
+    let at = start;
+    const blank = (cells: number) => {
+      if (cells > 0) out.push({ text: " ".repeat(cells), style: fill });
+    };
+    for (const grapheme of graphemesOf(run.text)) {
+      const end = at + grapheme.cells;
+      if (at >= to) break;
+      if (at >= from && end <= to) {
+        if (text.length === 0) column = at;
+        text += grapheme.text;
+      } else if (end > from) {
+        if (text.length > 0) out.push({ ...run, text, column });
+        text = "";
+        blank(Math.min(end, to) - Math.max(at, from));
+      }
+      at = end;
+    }
+    if (text.length > 0) out.push({ ...run, text, column });
+  }
+  return out;
+}
+
 /** The runs padded with blank cells in `style` to `width`. */
 export function padRuns(runs: readonly Run[], width: number, style: RunStyle): Run[] {
   const gap = width - runsWidth(runs);
   return gap > 0 ? [...runs, { text: " ".repeat(gap), style }] : [...runs];
+}
+
+/** The line's scroll regions moved right by `by` cells, to spread into a line rebuilt from it. */
+export function movedRegions(
+  line: PageLine | undefined,
+  by: number,
+): { readonly regions?: readonly ScrollRegion[] } {
+  if (line?.regions === undefined) return {};
+  return { regions: line.regions.map((region) => ({ ...region, from: region.from + by })) };
 }
 
 /**
@@ -365,6 +467,7 @@ export function prefixed(laid: Laid, first: readonly Run[], rest: readonly Run[]
   const restWidth = runsWidth(rest);
   const lines = laid.lines.map((line, index) => ({
     runs: [...(index === 0 ? first : rest), ...line.runs],
+    ...movedRegions(line, index === 0 ? firstWidth : restWidth),
   }));
   const stops = laid.stops.map((stop) =>
     shiftedStop(stop, (line) => (line === 0 ? firstWidth : restWidth)),

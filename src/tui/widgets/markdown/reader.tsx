@@ -152,6 +152,17 @@ function mouseSelectedLines(renderer: CliRenderer, model: ReaderModel): MouseSel
   return lines;
 }
 
+/** Cells a wheel event scrolls a code block by for each step of the wheel. */
+const WHEEL_COLUMNS = 4;
+
+/** The cells a wheel event scrolls sideways, left negative; up is left when `shift` turns the wheel. */
+function wheelColumns(event: MouseEvent): number {
+  const scroll = event.scroll;
+  if (scroll === undefined) return 0;
+  const cells = Math.max(1, Math.round(scroll.delta)) * WHEEL_COLUMNS;
+  return scroll.direction === "left" || scroll.direction === "up" ? -cells : cells;
+}
+
 interface PointerDown {
   readonly x: number;
   readonly y: number;
@@ -472,6 +483,13 @@ export function Reader(props: ReaderProps) {
   );
   const onWheel = useCallback(
     (event: MouseEvent) => {
+      const direction = event.scroll?.direction;
+      const sideways = direction === "left" || direction === "right";
+      if (sideways || event.modifiers.shift) {
+        const box = viewport.current;
+        const cells = wheelColumns(event);
+        if (box !== null && model.scrollCodeAt(event.y - box.y, event.x - box.x, cells)) return;
+      }
       const lines = wheelRows(event);
       if (lines !== 0) model.scrollBy(lines);
     },

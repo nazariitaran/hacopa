@@ -51,6 +51,7 @@ export class KitPageLineRenderable extends TextRenderable {
   private shownColours: ThemeColours | undefined;
   private shownFocus = false;
   private shownHighlightVersion = -1;
+  private shownScrollVersion = 0;
 
   constructor(ctx: RenderContext, { model, slot, ...options }: KitPageLineOptions) {
     super(ctx, { wrapMode: "none", ...options });
@@ -89,6 +90,16 @@ export class KitPageLineRenderable extends TextRenderable {
     return this.shownLine?.runs ?? [];
   }
 
+  // A row that shows a code block's bar stays `selectable`: OpenTUI clears no selection on a row that
+  // is not, and a scroll can bring the bar to a row that already holds one.
+  override shouldStartSelection(x: number, y: number): boolean {
+    return this.shownLine?.barOnly !== true && super.shouldStartSelection(x, y);
+  }
+
+  override getSelectedText(): string {
+    return this.shownLine?.barOnly === true ? "" : super.getSelectedText();
+  }
+
   protected override onResize(width: number, height: number): void {
     super.onResize(width, height);
     this.readerModel.setWidth(width);
@@ -101,9 +112,11 @@ export class KitPageLineRenderable extends TextRenderable {
     const colours = model.colours;
     const focused = model.focused;
     const version = shown?.highlightVersion ?? -1;
+    const scrollVersion = shown?.scrollVersion ?? 0;
     const same =
       shown?.line === this.shownLine?.line &&
       version === this.shownHighlightVersion &&
+      scrollVersion === this.shownScrollVersion &&
       shown?.highlight?.from === this.shownLine?.highlight?.from &&
       shown?.highlight?.to === this.shownLine?.highlight?.to &&
       colours === this.shownColours &&
@@ -112,6 +125,7 @@ export class KitPageLineRenderable extends TextRenderable {
     this.shownColours = colours;
     this.shownFocus = focused;
     this.shownHighlightVersion = version;
+    this.shownScrollVersion = scrollVersion;
     if (same && this.content.chunks.length > 0) return;
     this.fg = colours.text;
     const runs =

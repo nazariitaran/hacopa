@@ -14,6 +14,7 @@ import {
 } from "../../../core/markdown/anchors.ts";
 import { type LinesOf, lineOfPoint, type VisualLines } from "../../../core/markdown/caret.ts";
 import type { PageNode, Segment } from "../../../core/markdown/segments.ts";
+import { eachFullRun } from "./code-scroll.ts";
 import {
   cells,
   type FenceViews,
@@ -414,19 +415,24 @@ export function buildVisibleSegmentMap(
       string,
       { start: number; end: number; spans: { start: number; end: number }[] }
     >();
-    for (const run of line.runs) {
-      if (run.segment === undefined || run.column === undefined || run.text.length === 0) continue;
-      const w = cells(run.text);
-      const runSpan = { start: run.column, end: run.column + w };
+    eachFullRun(line, (run, width) => {
+      if (run.segment === undefined || run.column === undefined || run.text.length === 0) {
+        return false;
+      }
+      const start = run.column;
+      const end = start + width;
       const existing = onLine.get(run.segment);
       if (existing === undefined) {
-        onLine.set(run.segment, { start: run.column, end: run.column + w, spans: [runSpan] });
-      } else {
-        existing.start = Math.min(existing.start, run.column);
-        existing.end = Math.max(existing.end, run.column + w);
-        existing.spans.push(runSpan);
+        onLine.set(run.segment, { start, end, spans: [{ start, end }] });
+        return false;
       }
-    }
+      existing.start = Math.min(existing.start, start);
+      existing.end = Math.max(existing.end, end);
+      const last = existing.spans.at(-1);
+      if (last?.end === start) last.end = end;
+      else existing.spans.push({ start, end });
+      return false;
+    });
     for (const [key, span] of onLine) {
       let segIndex = indexByKey.get(key);
       if (segIndex === undefined) {

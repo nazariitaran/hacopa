@@ -71,6 +71,9 @@ the rules hacopa follows for each.
 - Shift-selections in `<input>`/`<textarea>` include the character after the cursor. Line/text moves
   with a selection only collapse it; `useTextField()` overrides them to drop selection and move from
   the cursor. `<textarea>` shows control chars in caret notation; `plainText` keeps raw bytes.
+- `clearSelection()` skips a renderable whose `selectable` is false by then, which keeps its
+  highlight and its selected text. Never turn `selectable` off on one that may hold a selection, such
+  as a pooled row: override `shouldStartSelection()` and `getSelectedText()` instead.
 - OpenTUI copies nothing on mouse selection (`useSelectionHandler` fires on release, not clear) and
   fields bind no copy/cut/paste. App copies on release, pastes via `handlePaste()`, and on remote
   sessions writes OSC 52 only without starting or reading the host clipboard.

@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { type Renderable, TextRenderable } from "@opentui/core";
-import { MarkdownLine } from "../../../../src/tui/widgets/markdown/markdown-lines.tsx";
+import {
+  MarkdownLine,
+  MarkdownLines,
+} from "../../../../src/tui/widgets/markdown/markdown-lines.tsx";
 import { mountPerTest, step } from "../../render.ts";
-import { inKit } from "../helpers.tsx";
+import { inKit, lines } from "../helpers.tsx";
 import { laidOut } from "./helpers.ts";
 
 const mount = mountPerTest();
@@ -30,4 +33,13 @@ describe("MarkdownLine", () => {
       ["rel", undefined],
     ]);
   });
+});
+
+test("MarkdownLines wraps a code block wider than its room, as nothing there scrolls it", async () => {
+  const body = "```\n0123456789abcdefghij\n```";
+  const setup = await mount(inKit(<MarkdownLines body={body} width={12} />), {
+    width: 12,
+    height: 4,
+  });
+  expect(lines(setup.captureCharFrame()).slice(0, 3)).toEqual([" 0123456789", " abcdefghij", ""]);
 });

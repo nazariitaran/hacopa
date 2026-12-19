@@ -15,11 +15,20 @@ import { sanitize } from "../../../core/sanitize.ts";
 import { type CodeFiletype, codeFiletype, type SyntaxSpan } from "../../../core/syntax.ts";
 import type { ColourToken } from "../../../core/themes/tokens.ts";
 import {
+  CODE,
+  indexedRuns,
+  MIN_SCROLL_INNER,
+  maxScrollOf,
+  regionRuns,
+  thumbOf,
+} from "./code-scroll.ts";
+import {
   type BlockViews,
   cells,
   cutRuns,
   type FenceViews,
   fenceViewOf,
+  type HScrollActions,
   type Laid,
   type MarkdownStops,
   type PageLayout,
@@ -30,6 +39,7 @@ import {
   type Run,
   type RunStyle,
   runsWidth,
+  type ScrollRegion,
   type Stop,
   type StopActions,
   type StopSpan,
@@ -73,6 +83,8 @@ export interface LayoutOptions {
   readonly sourceLine?: (line: number) => string;
   /** No code block is coloured unless given. */
   readonly code?: CodeColours;
+  /** Given, a code block too wide for its room scrolls sideways; its lines wrap unless given. */
+  readonly hscroll?: HScrollActions;
   /** Problems to mark inline on refused blocks; parser and block-spec problems unless given. */
   readonly problems?: readonly PageCheckProblem[];
 }
@@ -85,7 +97,6 @@ const HEADING_MINOR: RunStyle = { fg: "text", bold: true };
 const BAR: RunStyle = { fg: "mutedText" };
 const RULE: RunStyle = { fg: "border" };
 const WARNING: RunStyle = { fg: "warning" };
-const CODE: RunStyle = { fg: "text", bg: "surface" };
 const CODE_LABEL: RunStyle = { fg: "text", bg: "codeLabel" };
 /** One style object per token, so the wrapper joins neighbouring runs of one colour. */
 const CODE_STYLES = new Map<ColourToken, RunStyle>();
@@ -279,6 +290,7 @@ interface Hooks {
   readonly markdown: MarkdownStops;
   readonly fences: FenceViews;
   readonly code: CodeColours | undefined;
+  readonly hscroll: HScrollActions | undefined;
   readonly page: ParsedPage;
 }
 
@@ -289,38 +301,117 @@ interface Out {
   readonly hooks: MarkdownStops;
   readonly context: ViewContext;
   readonly code: CodeColours | undefined;
+  readonly hscroll: HScrollActions | undefined;
   readonly page: ParsedPage;
   readonly fences: FenceViews;
 }
 
-/** A code block's lines at `room` cells, with a cell of padding each side while there is room. */
-function codeBlockLines(
+/** The row above a fenced block's code that names its language, or none. */
+function codeTag(block: CodeBlock, room: number, inner: number, padding: number): Run[][] {
+  if (!block.fenced || block.lang.length === 0) return [];
+  // The tag takes the block's right padding cell, so its name ends where the code's lines do.
+  const tagRoom = inner + padding;
+  // Padding that would leave the name a single cell costs more than it adds.
+  const tagPad = tagRoom >= 4 || (tagRoom === 3 && cells(block.lang) <= 1) ? " " : "";
+  const name = cutRuns([{ text: block.lang, style: CODE_LABEL }], tagRoom - 2 * tagPad.length, true)
+    .map((run) => run.text)
+    .join("");
+  const label: Run = { text: `${tagPad}${name}${tagPad}`, style: CODE_LABEL };
+  const indent = Math.max(0, room - cells(label.text));
+  const left: Run[] = indent > 0 ? [{ text: " ".repeat(indent), style: CODE }] : [];
+  return [[...left, label]];
+}
+
+/** A code block at `room` cells, with a cell of padding each side while there is room. */
+function codeBlockLaid(block: CodeBlock, key: string, room: number, into: Out): Laid {
+  const padding = room >= 3 ? 1 : 0;
+  const inner = room - 2 * padding;
+  if (into.hscroll !== undefined && inner >= MIN_SCROLL_INNER) {
+    const lines = codeLines(block);
+    let widest = 0;
+    for (const line of lines) widest = Math.max(widest, cells(line));
+    if (widest > inner) {
+      const box = { key, from: 0, room, padding, inner, contentWidth: widest };
+      return scrolledBlock(block, lines, box, into.code, into.hscroll);
+    }
+  }
+  const wrapped = wrappedBlock(block, key, room, padding, into.code);
+  return { lines: wrapped.map((runs) => ({ runs })), stops: [] };
+}
+
+/** Cells a key scrolls a code block by. */
+const SCROLL_STEP = 4;
+
+/**
+ * A code block wider than its room: each line of code on a line of its own, cut at the width, over a
+ * scrollbar. Its one stop covers every line, so it keeps focus while any of a tall block shows, but
+ * only the bar's cells, so a press on the code still selects text.
+ */
+function scrolledBlock(
+  block: CodeBlock,
+  source: readonly string[],
+  box: Omit<ScrollRegion, "kind" | "fullRuns">,
+  code: CodeColours | undefined,
+  hscroll: HScrollActions,
+): Laid {
+  const { key, room, padding, inner, contentWidth } = box;
+  const lines: PageLine[] = codeTag(block, room, inner, padding).map((runs) => ({ runs }));
+  const add = (region: ScrollRegion) =>
+    lines.push({ runs: regionRuns(region, 0, false), regions: [region] });
+  const spans = blockColours(block, code);
+  const next = { at: 0 };
+  let start = 0;
+  for (const [part, line] of source.entries()) {
+    const pieces =
+      spans === undefined ? [{ text: line, style: CODE }] : linePieces(line, start, spans, next);
+    start += line.length + 1;
+    add({ ...box, kind: "code", fullRuns: indexedRuns(pieces, `${key}:${part}`) });
+  }
+  const bar: ScrollRegion = { ...box, kind: "bar" };
+  add(bar);
+
+  const most = maxScrollOf(bar);
+  // At either end the block still keeps the key, so holding it does not move focus away.
+  const by = (cells: number) => () => {
+    hscroll.scrollBy(key, cells, most);
+  };
+  const fast = Math.max(1, Math.floor(inner / 2));
+  const page = Math.max(1, inner - 2);
+  const stop: Stop = {
+    key: `${key}:hscroll`,
+    line: 0,
+    height: lines.length,
+    from: 0,
+    to: room,
+    spans: lines.map((_, line) => ({ from: 0, to: line === lines.length - 1 ? room : 0 })),
+    actions: {
+      previous: by(-SCROLL_STEP),
+      next: by(SCROLL_STEP),
+      scrollFastLeft: by(-fast),
+      scrollFastRight: by(fast),
+      click: (at) => {
+        const column = (at?.column ?? 0) - padding;
+        if (column < 0 || column >= inner) return;
+        const thumb = thumbOf(Math.min(most, hscroll.offset(key)), inner, contentWidth);
+        if (column < thumb.at) hscroll.scrollBy(key, -page, most);
+        else if (column >= thumb.at + thumb.width) hscroll.scrollBy(key, page, most);
+      },
+    },
+  };
+  return { lines, stops: [stop] };
+}
+
+/** A code block's lines, each wrapped to its room. */
+function wrappedBlock(
   block: CodeBlock,
   key: string,
   room: number,
+  padding: number,
   code: CodeColours | undefined,
 ): Run[][] {
-  const padding = room >= 3 ? 1 : 0;
   const inner = room - 2 * padding;
   const pad: Run[] = padding > 0 ? [{ text: " ", style: CODE }] : [];
-  const out: Run[][] = [];
-  if (block.fenced && block.lang.length > 0) {
-    // The tag takes the block's right padding cell, so its name ends where the code's lines do.
-    const tagRoom = inner + padding;
-    // Padding that would leave the name a single cell costs more than it adds.
-    const tagPad = tagRoom >= 4 || (tagRoom === 3 && cells(block.lang) <= 1) ? " " : "";
-    const name = cutRuns(
-      [{ text: block.lang, style: CODE_LABEL }],
-      tagRoom - 2 * tagPad.length,
-      true,
-    )
-      .map((run) => run.text)
-      .join("");
-    const label: Run = { text: `${tagPad}${name}${tagPad}`, style: CODE_LABEL };
-    const indent = Math.max(0, room - cells(label.text));
-    const left: Run[] = indent > 0 ? [{ text: " ".repeat(indent), style: CODE }] : [];
-    out.push([...left, label]);
-  }
+  const out = codeTag(block, room, inner, padding);
   const spans = blockColours(block, code);
   const lines = spans === undefined ? block.lines : codeLines(block);
   const next = { at: 0 };
@@ -345,10 +436,7 @@ function fenceLaid(block: CodeBlock, key: string, room: number, into: Out): Laid
     page: into.page,
     block,
     key,
-    code: (width: number): Laid => ({
-      lines: codeBlockLines(block, key, Math.max(1, width), into.code).map((runs) => ({ runs })),
-      stops: [],
-    }),
+    code: (width: number): Laid => codeBlockLaid(block, key, Math.max(1, width), into),
   };
   return view.layout(fence, { ...into.context, width: room });
 }
@@ -417,15 +505,11 @@ function blockLines(
       return;
     }
     case "code": {
-      const viewed = fenceLaid(block, key, room, into);
-      if (viewed !== undefined) {
-        const first = out.length;
-        const shown = prefixed(viewed, before);
-        out.push(...shown.lines);
-        for (const stop of shown.stops) into.stops.push({ ...stop, line: stop.line + first });
-        return;
-      }
-      withLead(codeBlockLines(block, key, room, into.code), before, before, out);
+      const laid = fenceLaid(block, key, room, into) ?? codeBlockLaid(block, key, room, into);
+      const first = out.length;
+      const shown = prefixed(laid, before);
+      for (const line of shown.lines) out.push(line);
+      for (const stop of shown.stops) into.stops.push({ ...stop, line: stop.line + first });
       return;
     }
     case "html":
@@ -596,6 +680,7 @@ function markdownLaid(
     hooks: hooks.markdown,
     context,
     code: hooks.code,
+    hscroll: hooks.hscroll,
     page: hooks.page,
     fences: hooks.fences,
   };
@@ -716,6 +801,7 @@ export function layoutPage(page: ParsedPage, options: LayoutOptions): PageLayout
     markdown: options.markdownStops ?? MARKDOWN_STOPS,
     fences: options.fenceViews ?? FENCE_VIEWS,
     code: options.code,
+    hscroll: options.hscroll,
     page,
   };
   const state = options.state ?? NO_STATE;

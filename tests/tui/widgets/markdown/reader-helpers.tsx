@@ -134,6 +134,7 @@ export const LAYOUT_HAZARDS = [
   "lone surrogates",
   "1 MB line, one word",
   "1 MB of tabs",
+  "1 MB of spaces + x",
   "table 5k cols",
   "list depth 3000, tab indented",
   "quote depth 3000 over 3000 lines",

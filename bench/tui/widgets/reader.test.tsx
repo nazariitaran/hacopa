@@ -49,6 +49,44 @@ test("each hostile page that stresses the layout draws its first frame within bu
   expectWithinBudgets(measured);
 }, 60_000);
 
+test("each very long line of code scrolls sideways within budget", async () => {
+  // No line repeats after the cells its runs scroll, or the frame would not show that it moved.
+  const lines = {
+    "1 MB of ASCII": "let a = 1; ".repeat((1 << 20) / 11),
+    "1 MB of tabs": "\t".repeat(1 << 20),
+    "1 MB of CJK": "日本語テスト漢".repeat((1 << 20) / 21),
+    "1 MB of spaces + x": `${" ".repeat(1 << 20)}x`,
+    "1 MB of no width": `x${"\u200b".repeat((1 << 20) / 3)}${"let a = 1; ".repeat(40)}`,
+    "highlighted code": "const ab = 'c'; ".repeat(6_000),
+  };
+  const measured = [];
+  for (const [title, line] of Object.entries(lines)) {
+    const body = `\`\`\`ts\n${line}\nend\n\`\`\`\n\n${benchPage(1 << 18)}`;
+    const { setup } = await mountReader(mount, { body }, { width: 120, height: 40 });
+    await timedFrame(setup, () => setup.mockInput.pressTab());
+    const start = setup.captureCharFrame();
+    // The page's problems are listed above it, so the block is not on the first rows.
+    const bar = start.split("\n").findIndex((row) => row.includes("━"));
+    const keys: number[] = [];
+    for (let run = 0; run < RUNS; run++) {
+      keys.push(await timedFrame(setup, () => setup.mockInput.pressArrow("right")));
+    }
+    const byKeys = setup.captureCharFrame();
+    expect(byKeys).not.toBe(start);
+    const wheel: number[] = [];
+    for (let run = 0; run < RUNS; run++) {
+      wheel.push(await timedFrame(setup, () => setup.mockMouse.scroll(20, bar, "right")));
+    }
+    // Of a line of blanks only the bar shows, and its thumb stays where it is for a while.
+    if (line.trim().length > 1) expect(setup.captureCharFrame()).not.toBe(byKeys);
+    measured.push(
+      { what: `scroll sideways by key, ${title}`, times: keys, budgetMs: KEY_MS },
+      { what: `scroll sideways by wheel, ${title}`, times: wheel, budgetMs: KEY_MS },
+    );
+  }
+  expectWithinBudgets(measured);
+}, 60_000);
+
 test("the 1 MB reader with a thread mounts, scrolls and moves its caret within budget", async () => {
   const body = benchPage(1 << 20);
   const threads = [threadOn(1, body, "proof of concept")];

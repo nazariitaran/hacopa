@@ -38,6 +38,7 @@ import { type CodeFiletype, type SyntaxSpan, tokenizeCode } from "../../../core/
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
 import { type ScrollBarSlot, sizeScrollBar } from "../scroll-bar.ts";
+import { eachFullRun, isBarOnly, maxScrollOf, regionRuns, splicedRuns } from "./code-scroll.ts";
 import type { CaretDirection } from "./commands.ts";
 import {
   applyLineHighlights,
@@ -59,11 +60,13 @@ import {
   cells,
   type FenceView,
   fenceViewOf,
+  type HScrollActions,
   type MarkdownStops,
   type PageLayout,
   type PageLine,
   type ReaderData,
   type Run,
+  type ScrollRegion,
   type Stop,
   type StopAction,
   segmentAt,
@@ -98,10 +101,14 @@ export interface ShownLine {
   /** The page line, from 0. */
   readonly index: number;
   readonly line: PageLine;
-  /** Runs with thread, selection, and caret highlights applied; `line.runs` when none. */
+  /** The line's runs as scrolled sideways, with thread, selection, and caret highlights applied. */
   readonly runs: readonly Run[];
   /** Increments whenever thread highlights, active thread, selection or caret change. */
   readonly highlightVersion: number;
+  /** On a line that scrolls sideways, increments whenever a code block is scrolled. */
+  readonly scrollVersion?: number;
+  /** The line is a code block's scrollbar with no text beside it, so there is nothing to copy. */
+  readonly barOnly?: boolean;
   readonly highlight?: { readonly from: number; readonly to: number };
 }
 
@@ -192,8 +199,10 @@ export interface FindSnapshot {
 
 interface MatchLocation {
   readonly line: number;
-  readonly visualStart: number;
-  readonly visualEnd: number;
+  /** Columns on the line, or in the region's code when it has one, as that can scroll under them. */
+  readonly start: number;
+  readonly end: number;
+  readonly region?: ScrollRegion;
 }
 
 const KEPT_WIDTHS = 4;
@@ -217,6 +226,19 @@ function revealId(request: RevealThreadRequest | null | undefined): number | nul
 export class ReaderModel {
   private input: ReaderInput;
   private readonly values = new Map<string, unknown>();
+  /** How far each code block is scrolled sideways; a block that shrank is clamped as it is read. */
+  private readonly codeScroll = new Map<string, number>();
+  private scrollVersion = 0;
+  private readonly hscroll: HScrollActions = {
+    offset: (key) => this.codeScroll.get(key) ?? 0,
+    scrollBy: (key, delta, maxScroll) => {
+      const from = Math.min(maxScroll, this.codeScroll.get(key) ?? 0);
+      if (!this.setCodeScroll(key, from + delta, maxScroll)) return false;
+      this.updateFindDock();
+      this.refresh();
+      return true;
+    },
+  };
   /** Cached syntax spans for the shown page's code blocks by filetype and text. */
   private code = new Map<string, readonly SyntaxSpan[]>();
   private readonly layouts = new Map<number, PageLayout>();
@@ -459,24 +481,49 @@ export class ReaderModel {
     const colStart = seg === undefined ? 0 : segmentIndexToColumn(seg.text, resolved.start, tabs);
     const colEnd = seg === undefined ? 0 : segmentIndexToColumn(seg.text, resolved.end, tabs);
 
-    let targetLine: number | undefined;
-    let fallbackLine: number | undefined;
-    for (let i = 0; i < laid.lines.length; i++) {
+    const found = this.locate(laid, resolved.segmentKey, colStart, colEnd);
+    if (found === undefined) return;
+    const panned =
+      found.region !== undefined && this.ensureCodeColumnVisible(found.region, colStart, colEnd);
+    this.ensureLineVisible(found.line);
+    if (panned) {
+      this.updateFindDock();
+      this.refresh();
+    }
+  }
+
+  /**
+   * Where columns of a segment are drawn, first to last: their first line, or the segment's first
+   * when none of them shows, as in a cut table cell.
+   */
+  private locate(
+    laid: PageLayout,
+    segmentKey: string,
+    colStart: number,
+    colEnd: number,
+  ): MatchLocation | undefined {
+    let found: MatchLocation | undefined;
+    let fallback: MatchLocation | undefined;
+    for (let i = 0; i < laid.lines.length && found === undefined; i++) {
       const line = laid.lines[i];
       if (line === undefined) continue;
-      for (const run of line.runs) {
-        if (run.segment !== resolved.segmentKey || run.column === undefined) continue;
-        if (fallbackLine === undefined) fallbackLine = i;
-        const runEnd = run.column + cells(run.text);
-        if (run.column < colEnd && runEnd > colStart) {
-          targetLine = i;
-          break;
+      eachFullRun(line, (run, width, at, region) => {
+        if (run.segment !== segmentKey || run.column === undefined) return false;
+        if (region !== undefined) {
+          found = { line: i, start: colStart, end: colEnd, region };
+          return true;
         }
-      }
-      if (targetLine !== undefined) break;
+        fallback ??= { line: i, start: at, end: at + width };
+        if (run.column >= colEnd || run.column + width <= colStart) return false;
+        found = {
+          line: i,
+          start: at + Math.max(0, colStart - run.column),
+          end: at + Math.min(width, colEnd - run.column),
+        };
+        return true;
+      });
     }
-    const lineIndex = targetLine ?? fallbackLine;
-    if (lineIndex !== undefined) this.ensureLineVisible(lineIndex);
+    return found ?? fallback;
   }
 
   attach(slot: LineSlot): () => void {
@@ -547,19 +594,75 @@ export class ReaderModel {
     const line = laid?.lines[index];
     if (laid === undefined || line === undefined) return undefined;
 
-    const runs = this.highlightedRuns(line.runs);
     const stop = this.selectState === null ? this.focusedStop(laid) : undefined;
-    if (stop !== undefined && index >= stop.line && index < stop.line + stop.height) {
-      const { from, to } = stopColumns(stop, index);
-      return {
-        index,
-        line,
-        runs,
-        highlightVersion: this.highlightVersion,
-        highlight: { from, to },
-      };
-    }
-    return { index, line, runs, highlightVersion: this.highlightVersion };
+    const on = stop !== undefined && index >= stop.line && index < stop.line + stop.height;
+    const span = on ? stopColumns(stop, index) : undefined;
+    const highlight = span !== undefined && span.to > span.from ? span : undefined;
+    return {
+      index,
+      line,
+      runs: this.highlightedRuns(this.scrolledRuns(line, highlight)),
+      highlightVersion: this.highlightVersion,
+      ...(line.regions === undefined
+        ? {}
+        : { scrollVersion: this.scrollVersion, barOnly: isBarOnly(line) }),
+      ...(highlight === undefined ? {} : { highlight }),
+    };
+  }
+
+  /** The line's runs with its code blocks at their scroll; `focus` is the focused stop's cells. */
+  private scrolledRuns(
+    line: PageLine,
+    focus?: { readonly from: number; readonly to: number },
+  ): readonly Run[] {
+    return splicedRuns(line, (region) =>
+      regionRuns(
+        region,
+        this.codeOffset(region),
+        this.input.focused && focus?.from === region.from,
+      ),
+    );
+  }
+
+  private codeOffset(region: ScrollRegion): number {
+    return Math.min(maxScrollOf(region), this.codeScroll.get(region.key) ?? 0);
+  }
+
+  /** Quiet: the caller refreshes. False when the block was already there. */
+  private setCodeScroll(key: string, offset: number, maxScroll: number): boolean {
+    const next = Math.max(0, Math.min(maxScroll, offset));
+    if (next === (this.codeScroll.get(key) ?? 0)) return false;
+    this.codeScroll.set(key, next);
+    this.scrollVersion++;
+    return true;
+  }
+
+  /**
+   * Scrolls the code block under a cell of the viewport sideways; false when there is none, true
+   * when there is, though it is already as far as it goes.
+   */
+  scrollCodeAt(row: number, column: number, delta: number): boolean {
+    if (row < 0 || (this.height > 0 && row >= this.height)) return false;
+    const region = this.layout()?.lines[this.top + row]?.regions?.find(
+      (each) => column >= each.from && column < each.from + each.room,
+    );
+    if (region === undefined) return false;
+    this.hscroll.scrollBy(region.key, delta, maxScrollOf(region));
+    return true;
+  }
+
+  /**
+   * Scrolls a code block so columns of its code show, with a few cells beside them, their start
+   * first when they are wider than the block. Quiet: the caller refreshes when it returns true.
+   */
+  private ensureCodeColumnVisible(region: ScrollRegion, colStart: number, colEnd: number): boolean {
+    const { inner } = region;
+    const offset = this.codeOffset(region);
+    const margin = Math.min(4, Math.floor(inner / 4));
+    let next = offset;
+    if (colStart < offset) next = colStart - margin;
+    else if (colEnd > offset + inner) next = Math.min(colStart, colEnd - inner + margin);
+    return next !== offset && this.setCodeScroll(region.key, next, maxScrollOf(region));
   }
 
   /** False when the page was already scrolled as far as the move goes. */
@@ -695,7 +798,8 @@ export class ReaderModel {
   private runClick({ stop, line, column }: StopHit): boolean {
     const click = stop.actions.click;
     return (
-      click === undefined || click({ line: line - stop.line, column: column - stop.from }) !== false
+      click === undefined ||
+      click({ line: line - stop.line, column: column - stopColumns(stop, line).from }) !== false
     );
   }
 
@@ -708,7 +812,7 @@ export class ReaderModel {
     if (this.height > 0 && row >= this.height) return undefined;
     const line = laid.lines[this.top + row];
     if (line === undefined) return undefined;
-    const at = segmentAt(line.runs, column);
+    const at = segmentAt(this.scrolledRuns(line), column);
     if (at === undefined) return undefined;
     const ranges = map.get(at.segment);
     if (ranges === undefined) return undefined;
@@ -824,9 +928,24 @@ export class ReaderModel {
     this.rebuildSelectRanges();
     this.highlightVersion++;
     const targetLine = visible.pageLineOf(state.caret);
-    if (targetLine !== undefined) this.ensureLineVisible(targetLine);
+    if (targetLine !== undefined) {
+      if (this.ensureCaretColumnVisible(targetLine)) this.updateFindDock();
+      this.ensureLineVisible(targetLine);
+    }
     this.refresh();
     return true;
+  }
+
+  /** Scrolls the code block on the caret's line so the caret shows. Quiet, as the one it calls. */
+  private ensureCaretColumnVisible(line: number): boolean {
+    for (const region of this.layout()?.lines[line]?.regions ?? []) {
+      const segment = region.fullRuns?.[0]?.run.segment;
+      const ranges = segment === undefined ? undefined : this.selectRanges?.get(segment);
+      const caret = ranges?.find((range) => range.id === CARET_HIGHLIGHT);
+      if (caret === undefined) continue;
+      return this.ensureCodeColumnVisible(region, caret.colStart, caret.colEnd);
+    }
+    return false;
   }
 
   /**
@@ -940,8 +1059,13 @@ export class ReaderModel {
 
   private focusStop(stop: Stop): void {
     this.stopKey = stop.key;
-    // A stop moved to scrolls into view, its first line first when it is taller than the screen.
+    // A stop moved to scrolls into view, its first line first when it is taller than the screen; a
+    // tall one already in view stays, so a press on a code block's bar does not jump to its top.
     const height = Math.max(1, this.height);
+    if (stop.height > height && this.onScreen(stop)) {
+      this.refresh();
+      return;
+    }
     if (stop.line < this.top) this.top = this.clamped(stop.line);
     else if (stop.line + stop.height > this.top + height) {
       this.top = this.clamped(Math.min(stop.line, stop.line + stop.height - height));
@@ -1025,7 +1149,7 @@ export class ReaderModel {
     for (let i = this.top; i < end; i++) {
       const line = laid.lines[i];
       if (line === undefined) continue;
-      for (const run of line.runs) {
+      for (const run of this.scrolledRuns(line)) {
         if (run.segment !== undefined && run.column !== undefined && run.text.length > 0) {
           return true;
         }
@@ -1042,7 +1166,7 @@ export class ReaderModel {
     for (let i = this.top; i < end; i++) {
       const line = laid.lines[i];
       if (line === undefined) continue;
-      for (const run of line.runs) {
+      for (const run of this.scrolledRuns(line)) {
         if (run.segment === undefined || run.column === undefined || run.text.length === 0)
           continue;
         const visible = this.visibleSegments();
@@ -1418,7 +1542,7 @@ export class ReaderModel {
     for (let i = this.top; i < laid.lines.length; i++) {
       const line = laid.lines[i];
       if (line === undefined) continue;
-      for (const run of line.runs) {
+      for (const run of this.scrolledRuns(line)) {
         if (run.segment === undefined || run.column === undefined || run.text.length === 0) {
           continue;
         }
@@ -1497,6 +1621,7 @@ export class ReaderModel {
       }
       this.activeMatchLocation = loc;
       this.ensureMatchVisible(loc.line);
+      if (loc.region !== undefined) this.ensureCodeColumnVisible(loc.region, loc.start, loc.end);
       this.findDock = this.dockFor(loc);
     };
 
@@ -1592,32 +1717,15 @@ export class ReaderModel {
     const tabs = seg !== undefined && expandsTabs(seg);
     const colStart = seg === undefined ? 0 : segmentIndexToColumn(seg.text, match.start, tabs);
     const colEnd = seg === undefined ? 0 : segmentIndexToColumn(seg.text, match.end, tabs);
-    let fallback: MatchLocation | undefined;
-    for (let i = 0; i < laid.lines.length; i++) {
-      const line = laid.lines[i];
-      if (line === undefined) continue;
-      let visualCol = 0;
-      for (const run of line.runs) {
-        const runWidth = cells(run.text);
-        if (run.segment === match.segmentKey && run.column !== undefined) {
-          if (fallback === undefined) {
-            fallback = { line: i, visualStart: visualCol, visualEnd: visualCol + runWidth };
-          }
-          const runEnd = run.column + runWidth;
-          if (run.column < colEnd && runEnd > colStart) {
-            const localStart = Math.max(0, colStart - run.column);
-            const localEnd = Math.min(runWidth, colEnd - run.column);
-            return {
-              line: i,
-              visualStart: visualCol + localStart,
-              visualEnd: visualCol + localEnd,
-            };
-          }
-        }
-        visualCol += runWidth;
-      }
-    }
-    return fallback;
+    return this.locate(laid, match.segmentKey, colStart, colEnd);
+  }
+
+  /** The column on its line where a match ends, or none when its code block is scrolled off it. */
+  private shownEnd({ region, start, end }: MatchLocation): number | undefined {
+    if (region === undefined) return end;
+    const offset = this.codeOffset(region);
+    if (end <= offset || start >= offset + region.inner) return undefined;
+    return region.from + region.padding + Math.min(region.inner, end - offset);
   }
 
   /**
@@ -1634,7 +1742,8 @@ export class ReaderModel {
     const laidWidth = this.layout()?.width ?? this.width;
     const viewportLeft = Math.floor(Math.max(0, room - laidWidth) / 2);
     const barLineColStart = room - barW - viewportLeft;
-    const overlapsTop = loc.visualEnd > barLineColStart;
+    const end = this.shownEnd(loc);
+    const overlapsTop = end !== undefined && end > barLineColStart;
     return overlapsTop && row < this.height - barH ? "bottom" : "top";
   }
 
@@ -1700,6 +1809,7 @@ export class ReaderModel {
       state: this.state,
       sourceLine: (line) => this.sourceLine(line),
       code,
+      hscroll: this.hscroll,
       ...(views === undefined ? {} : { views }),
       ...(markdownStops === undefined ? {} : { markdownStops }),
       ...(data === undefined ? {} : { data }),
