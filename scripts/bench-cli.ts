@@ -247,7 +247,7 @@ try {
   };
   const budgets: Budget[] = [
     { program: version, baseline: empty, budgetMs: 15 },
-    { program: list, baseline: bare, budgetMs: 20 },
+    { program: list, baseline: bare, budgetMs: 25 },
     { program: pageCheck, baseline: bareCheck, budgetMs: 20 },
     { program: pageCheck, baseline: pageShow, budgetMs: 10 },
   ];

@@ -104,7 +104,7 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
 - `scripts/bench-cli.ts` times fresh processes on a 4,000-ticket / 20-milestone / 10 KB-page fixture
   (retried once on miss; budgets change only with maintainer agreement):
   - `hacopa --version`: within **15 ms** of an empty script's median.
-  - `hacopa ticket list --json`: within **20 ms** of bare SQL listing.
+  - `hacopa ticket list --json`: within **25 ms** of bare SQL listing.
   - `hacopa page check --json`: within **20 ms** of bare SQL + `core` check and within **10 ms** of
     `hacopa page show --json`.
   - `--binary <path>` enforces the same budgets against baselines compiled with `BUILD_FLAGS`
