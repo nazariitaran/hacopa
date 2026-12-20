@@ -44,15 +44,15 @@ export const DEFAULT_EMPTY = "Nothing to show";
 /** The cells before a row's text, where the cursor mark goes. */
 export const MARK_WIDTH = 2;
 
-/** The cursor's index for a key; a key that is gone keeps the place the cursor had. */
+/** The cursor's index for a key; a key that is gone keeps the place the cursor had, null has none. */
 export function useCursorIndex(
   keys: (index: number) => RowKey,
   count: number,
-  cursor: RowKey | undefined,
+  cursor: RowKey | undefined | null,
 ): number {
   const last = useRef(0);
   let index = -1;
-  if (cursor !== undefined) {
+  if (cursor !== undefined && cursor !== null) {
     for (let i = 0; i < count; i++) {
       if (keys(i) === cursor) {
         index = i;
@@ -60,7 +60,7 @@ export function useCursorIndex(
       }
     }
   }
-  if (index < 0) index = Math.min(last.current, count - 1);
+  if (index < 0 && cursor !== null) index = Math.min(last.current, count - 1);
   useLayoutEffect(() => {
     last.current = Math.max(0, index);
   });

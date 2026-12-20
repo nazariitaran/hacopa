@@ -141,7 +141,7 @@ describe("the fields", () => {
     for (const width of [100, 80]) {
       const { frame } = await openDetail(loaded, loaded.ids[0] ?? -1, 30, width);
       expect(frame).toContain("No description");
-      for (const absent of ["Tags", "Assignee", "Milestone ", "Depends on", "Blocks", "Comments"]) {
+      for (const absent of ["Tags", "Assignee", "Milestone ", "Depends", "Blocks", "Comments"]) {
         expect(frame).not.toContain(absent);
       }
     }
@@ -336,15 +336,16 @@ describe("dependencies", () => {
     const loaded = await chain();
     const { frame } = await openDetail(loaded, 3);
     expect(lineWith(frame, "Description")).toMatch(/^ Description [─━]+ │ Status/);
-    expect(lineWith(frame, "Depends on")).toContain("│ Depends on 2");
+    expect(lineWith(frame, "Depends (")).toContain("│ Depends (2)");
+    expect(frame).not.toContain("blocked by");
     expect(frame).not.toContain("┌");
   });
 
   test("on a narrow screen the properties are one line, the links chips of ids, the description boxed", async () => {
     const loaded = await chain();
     const { frame, pressTab, arrow, enter } = await openDetail(loaded, 3, 24, 80);
-    expect(lineWith(frame, "○ To do")).toContain("blocked by #1");
-    expect(lineWith(frame, "Depends on")).toContain("○ #1  ● #2");
+    expect(frame).not.toContain("blocked by");
+    expect(lineWith(frame, "Depends (2)")).toContain("○ #1  ● #2");
     expect(lineWith(frame, "Description")).toContain("┌─Description");
     expect(frame).not.toContain("#1 Base");
     expect(footerOf(frame)).toContain("tab Next");
@@ -366,8 +367,8 @@ describe("dependencies", () => {
     ]);
     const { frame, pressTab, press } = await openDetail(loaded, 31, 24, 80);
     const rows = lines(frame);
-    const first = rows.findIndex((line) => line.includes("Depends on"));
-    expect(rows[first]).toMatch(/Depends on +○ #1 .*○ #10$/);
+    const first = rows.findIndex((line) => line.includes("Depends (30)"));
+    expect(rows[first]).toMatch(/Depends \(30\) +○ #1 .*○ #10$/);
     expect(rows[first + 1]).toMatch(/^ \+11 +○ #11 .*○ #19$/);
     expect(frame).not.toContain("#20");
     await pressTab();
@@ -802,8 +803,8 @@ describe("more of the layout", () => {
       { title: "After", dependsOn: [31] },
     ]);
     const { frame, pressTab, press } = await openDetail(loaded, 31, 24);
-    expect(lineWith(frame, "Depends on")).toContain("Depends on 30");
-    expect(lineWith(frame, "Blocks")).toContain("Blocks 1");
+    lineWith(frame, "Depends (30)");
+    lineWith(frame, "Blocks (1)");
     expect(frame).toContain("#32 After");
     expect(frame).not.toContain("#30 Ticket 30");
     await pressTab();
@@ -892,7 +893,7 @@ describe("short and resized screens", () => {
     await press("c");
     const frame = await step(setup);
     expect(frame.match(/└/g)?.length).toBe(3);
-    expect(lineWith(frame, "Depends on")).toMatch(/\+\d+/);
+    expect(lineWith(frame, "Depends (30)")).toMatch(/\+\d+/);
   });
 
   test("a short wide screen still shows the tickets it blocks", async () => {
@@ -901,8 +902,8 @@ describe("short and resized screens", () => {
     expect(frame).not.toContain("Created");
   });
 
-  test("a long milestone gives up cells before the status and the blocker", async () => {
+  test("a long milestone gives up cells before the status", async () => {
     const { frame } = await opened(60, 30);
-    expect(frame).toContain("○ To do · blocked by #1 +29 · ");
+    expect(frame).toContain("○ To do · A milestone with a rather long name · ");
   });
 });

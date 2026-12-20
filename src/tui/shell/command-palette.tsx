@@ -161,7 +161,7 @@ export function CommandPaletteScreen() {
               : () => openEntry(app, entry);
           if (!close()) chosen.current = undefined;
         }}
-        onCancel={close}
+        onClose={close}
       />
     </box>
   );

@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rankMatches } from "../../core/match.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours } from "../theme.tsx";
@@ -25,16 +25,18 @@ type Ranking<T> =
       readonly texts?: undefined;
     };
 
-/** What `enter` does: chooses the item under the cursor, or confirms what was toggled. */
+/** Whether the palette chooses one item or picks several, by `enter` or a click on an item's row. */
 type Choosing<T> =
   | {
-      /** `enter` on the item under the cursor, or a click on an item's row. */
       readonly onChoose: (item: T) => void;
-      readonly onConfirm?: undefined;
+      readonly onToggle?: undefined;
+      readonly picked?: undefined;
     }
   | {
-      /** `enter`, with the item under the cursor if there is one: for a palette that picks several. */
-      readonly onConfirm: (under: T | undefined) => void;
+      /** Picks or drops the item (`tab` does too); false when it cannot be picked. */
+      readonly onToggle: (item: T) => boolean;
+      /** The keys of the picked items, in the order they show. */
+      readonly picked: readonly RowKey[];
       readonly onChoose?: undefined;
     };
 
@@ -52,18 +54,8 @@ interface PaletteOptions<T> {
   readonly placeholder?: string;
   /** Shown when nothing matches. */
   readonly empty?: string;
-  /**
-   * `tab` on the item under the cursor, or a click on an item's row; false when it cannot be
-   * toggled, so the key goes on.
-   */
-  readonly onToggle?: (item: T) => boolean;
   /** `escape`. */
-  readonly onCancel: () => void;
-  /**
-   * The keys of the items listed first, in the items' order: a multiselect's picked items. Read as
-   * the palette mounts, so a row stays where it is while it is toggled.
-   */
-  readonly leading?: readonly RowKey[];
+  readonly onClose: () => void;
   /** The most rows the list shows; it scrolls past them. */
   readonly rows?: number;
   /** Cells, borders included; the palette never grows past its area. */
@@ -72,6 +64,10 @@ interface PaletteOptions<T> {
 
 export const PALETTE_ROWS = 12;
 export const PALETTE_WIDTH = 60;
+/** The share of the rows the picked items take at most while others need the room. */
+const PICKED_SHARE = 1 / 3;
+
+const NONE_PICKED: readonly RowKey[] = [];
 
 function ToggleKeys(props: {
   target: RefObject<KitBoxRenderable | null>;
@@ -86,7 +82,7 @@ function ToggleKeys(props: {
 }
 
 /** The cursor's item key, with the filter it was chosen under. */
-interface Picked {
+interface Cursor {
   readonly query: string;
   readonly key: RowKey;
 }
@@ -94,9 +90,9 @@ interface Picked {
 /**
  * A text field over a list that the field's text filters and ranks. The field keeps focus: `up`,
  * `down`, `pageup` and `pagedown` move the list's cursor, `enter` chooses the item under it and
- * `escape` cancels. A new filter puts the cursor on the best match. A click chooses the item it
- * lands on. With `onToggle`, `tab` toggles the item under the cursor and a click toggles the item it
- * lands on instead, and `onConfirm` makes `enter` confirm what was toggled.
+ * `escape` closes. A new filter puts the cursor on the best match. A click chooses the item it
+ * lands on. With `onToggle`, both pick or drop the item instead and the palette stays open; the
+ * picked items stay above the others, whatever the filter and the scroll.
  */
 export function Palette<T>(props: PaletteProps<T>) {
   const { title, items, itemKey, texts, rank, focused = false, active } = props;
@@ -104,81 +100,126 @@ export function Palette<T>(props: PaletteProps<T>) {
   const colours = useColours();
   const target = useRef<KitBoxRenderable | null>(null);
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<Picked | undefined>(undefined);
-  const [leading] = useState(() => new Set(props.leading));
-  const ordered = useMemo(
+  const [at, setAt] = useState<Cursor | undefined>(undefined);
+  const pickedKeys = props.picked ?? NONE_PICKED;
+  const picked = useMemo(
     () =>
-      leading.size === 0
-        ? items
-        : [
-            ...items.filter((item) => leading.has(itemKey(item))),
-            ...items.filter((item) => !leading.has(itemKey(item))),
-          ],
-    [items, itemKey, leading],
+      pickedKeys.flatMap((key) => {
+        const item = items.find((each) => itemKey(each) === key);
+        return item === undefined ? [] : [item];
+      }),
+    [items, itemKey, pickedKeys],
   );
-  // The ranking keeps the order of items that match equally well, so the leading ones stay first.
-  const shown = useMemo(
-    () => (rank === undefined ? rankMatches(query, ordered, texts) : rank(query, ordered)),
-    [query, ordered, texts, rank],
+  const matches = useMemo(
+    () => (rank === undefined ? rankMatches(query, items, texts) : rank(query, items)),
+    [query, items, texts, rank],
   );
-  const first = shown[0];
-  // A picked item that the items no longer hold would leave `enter` on a row it cannot choose.
+  const others = useMemo(() => {
+    if (picked.length === 0) return matches;
+    const keys = new Set(picked.map(itemKey));
+    return matches.filter((item) => !keys.has(itemKey(item)));
+  }, [matches, picked, itemKey]);
+  const shown = useMemo(() => [...picked, ...others], [picked, others]);
+  // A picked item comes under the cursor by itself only when nothing else matches, so `enter` after
+  // a filter adds rather than drops.
+  const first = others[0] ?? matches[0];
+  // A cursor on an item no longer shown would leave `enter` on a row it cannot choose.
   const kept =
-    picked !== undefined &&
-    picked.query === query &&
-    shown.some((item) => itemKey(item) === picked.key);
-  const cursor = kept ? picked.key : first === undefined ? undefined : itemKey(first);
+    at !== undefined && at.query === query && shown.some((item) => itemKey(item) === at.key);
+  const cursor = kept ? at.key : first === undefined ? undefined : itemKey(first);
   const listRows = Math.max(1, Math.min(items.length, rows));
-  const listBox = useRef<BoxRenderable | null>(null);
+  const pickedRows = Math.min(
+    picked.length,
+    Math.max(1, Math.floor(rows * PICKED_SHARE), listRows - (items.length - picked.length)),
+  );
+  const pickedBox = useRef<BoxRenderable | null>(null);
+  const othersBox = useRef<BoxRenderable | null>(null);
 
-  const latest = useLatest({ props, query, shown, cursor });
+  const latest = useLatest({ props, query, matches, others, shown, picked });
+  // Set as a key moves it too, so keys that come before the next render start from there.
+  const cursorNow = useRef(cursor);
+  useLayoutEffect(() => {
+    cursorNow.current = cursor;
+  });
   const control = useMemo(() => {
     const under = () => {
-      const { props: now, shown: matches, cursor: key } = latest.current;
-      return matches.findIndex((item) => now.itemKey(item) === key);
+      const { props: now, shown: all } = latest.current;
+      return all.findIndex((item) => now.itemKey(item) === cursorNow.current);
     };
     // A click names its row: the cursor it moved there is not drawn yet.
     const itemAt = (key: RowKey | undefined) => {
-      const { props: now, shown: matches } = latest.current;
-      return key === undefined
-        ? matches[under()]
-        : matches.find((each) => now.itemKey(each) === key);
+      const { props: now, shown: all } = latest.current;
+      return key === undefined ? all[under()] : all.find((each) => now.itemKey(each) === key);
+    };
+    const putCursor = (key: RowKey) => {
+      cursorNow.current = key;
+      setAt({ query: latest.current.query, key });
+    };
+    /**
+     * The toggled item leaves its place, so the cursor goes to its neighbour among the picked or the
+     * others. With none that the filter matches, it follows the item, so `enter` again undoes it.
+     */
+    const moveOff = (item: T) => {
+      const { props: now, matches: found, others: rest, picked: top } = latest.current;
+      const group = rest.includes(item)
+        ? rest
+        : found.includes(item)
+          ? top.filter((each) => found.includes(each))
+          : top;
+      const index = group.indexOf(item);
+      putCursor(now.itemKey(group[index + 1] ?? group[index - 1] ?? item));
+    };
+    const toggle = (key?: RowKey) => {
+      const item = itemAt(key);
+      if (item === undefined || latest.current.props.onToggle?.(item) !== true) return false;
+      moveOff(item);
+      return true;
     };
     return {
-      confirms: () => latest.current.props.onConfirm !== undefined,
+      picksSeveral: () => latest.current.props.onToggle !== undefined,
       move(to: RowMove) {
-        const { props: now, query: filter, shown: matches } = latest.current;
-        if (matches.length === 0) return false;
+        const { props: now, shown: all, picked: top } = latest.current;
+        if (all.length === 0) return false;
         // The rows the list is laid out with: fewer than asked for when the palette is clipped.
-        const page = Math.max(1, listBox.current?.height ?? 1);
-        const next = matches[nextIndex(Math.max(0, under()), to, matches.length, page)] as T;
-        setPicked({ query: filter, key: now.itemKey(next) });
+        const from = under();
+        const part = from < top.length ? pickedBox : othersBox;
+        const page = Math.max(1, part.current?.height ?? 1);
+        const next = all[from < 0 ? 0 : nextIndex(from, to, all.length, page)] as T;
+        putCursor(now.itemKey(next));
         return true;
       },
       choose(key?: RowKey) {
         const now = latest.current.props;
-        const item = itemAt(key);
-        if (now.onConfirm !== undefined) {
-          now.onConfirm(item);
+        if (now.onToggle !== undefined) {
+          toggle(key);
           return true;
         }
-        if (item === undefined || now.onChoose === undefined) return false;
+        const item = itemAt(key);
+        if (item === undefined) return false;
         now.onChoose(item);
         return true;
       },
-      toggle(key?: RowKey) {
-        const now = latest.current.props;
-        const item = itemAt(key);
-        if (item === undefined || now.onToggle === undefined) return false;
-        return now.onToggle(item);
-      },
-      cancel: () => latest.current.props.onCancel(),
+      toggle,
+      putCursor,
+      close: () => latest.current.props.onClose(),
     };
   }, [latest]);
   useControl(PALETTES, target, control);
   useCommandLayer(PALETTE_LAYER, { target, within: true, ...given({ active }) });
 
   const onFocusRequest = () => latest.current.props.onFocusRequest?.();
+  const list = (part: readonly T[], empty: string | undefined) => (
+    <List
+      items={part}
+      itemKey={itemKey}
+      cursor={part.some((item) => itemKey(item) === cursor) ? cursor : null}
+      onCursorChange={control.putCursor}
+      onRowClick={(key) => void control.choose(key)}
+      onFocusRequest={onFocusRequest}
+      drawFocused={focused}
+      {...given({ label: props.label, renderItem: props.renderItem, empty, active })}
+    />
+  );
   return (
     <kit-box
       ref={target}
@@ -206,25 +247,25 @@ export function Palette<T>(props: PaletteProps<T>) {
           {...given({ placeholder: props.placeholder, active })}
         />
       </box>
-      <box ref={listBox} height={listRows} flexShrink={1} minHeight={1} flexDirection="column">
-        <List
-          items={shown}
-          itemKey={itemKey}
-          cursor={cursor}
-          onCursorChange={(key) => setPicked({ query: latest.current.query, key })}
-          onRowClick={(key) => {
-            if (latest.current.props.onToggle === undefined) control.choose(key);
-            else control.toggle(key);
-          }}
-          onFocusRequest={onFocusRequest}
-          drawFocused={focused}
-          {...given({
-            label: props.label,
-            renderItem: props.renderItem,
-            empty: props.empty,
-            active,
-          })}
-        />
+      <box height={listRows} flexShrink={1} minHeight={1} flexDirection="column">
+        {picked.length === 0 ? null : (
+          // Keyed by its first item, so a new pick shows at the top of a section scrolled down.
+          <box
+            key={itemKey(picked[0] as T)}
+            ref={pickedBox}
+            height={pickedRows}
+            flexShrink={1}
+            minHeight={1}
+            flexDirection="column"
+          >
+            {list(picked, undefined)}
+          </box>
+        )}
+        {listRows === pickedRows && (matches.length > 0 || listRows === 1) ? null : (
+          <box ref={othersBox} flexGrow={1} flexBasis={0} minHeight={1} flexDirection="column">
+            {list(others, matches.length === 0 ? props.empty : "")}
+          </box>
+        )}
       </box>
     </kit-box>
   );

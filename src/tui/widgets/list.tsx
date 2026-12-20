@@ -16,8 +16,8 @@ export interface ListProps<T> extends RowsProps {
   readonly label?: (item: T) => string;
   /** The row's content after the cursor mark: one line, from the kit's `Line`s. */
   readonly renderItem?: (item: T, row: ListRow) => ReactNode;
-  /** The key of the item under the cursor. */
-  readonly cursor: RowKey | undefined;
+  /** The key of the item under the cursor; null while the cursor is outside the list. */
+  readonly cursor: RowKey | undefined | null;
   readonly onCursorChange: (key: RowKey) => void;
   /** A click on a row, after it has moved the cursor there. */
   readonly onRowClick?: (key: RowKey) => void;

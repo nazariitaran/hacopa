@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { useState } from "react";
 import { Palette } from "../../../src/tui/widgets/palette.tsx";
+import { Line } from "../../../src/tui/widgets/text.tsx";
 import { footerOf, mountApp } from "../commands/harness.tsx";
 import { mountPerTest, step } from "../render.ts";
 import { CURSOR, columnOf, hintsOf, lines, lineWith, rowOf } from "./helpers.tsx";
@@ -12,7 +13,7 @@ const ITEMS = ["Spellchecker", "Release check", "Chain Eckert deck", "Checkout f
 
 interface Seen {
   chosen: string[];
-  cancels: number;
+  closes: number;
 }
 
 const texts = (item: string) => [item];
@@ -34,7 +35,7 @@ function Picker(props: { items: readonly string[]; seen: Seen; rows?: number; he
       texts={texts}
       label={(item) => item}
       onChoose={(item) => void seen.chosen.push(item)}
-      onCancel={() => void seen.cancels++}
+      onClose={() => void seen.closes++}
       focused
       {...(props.rows === undefined ? {} : { rows: props.rows })}
     />
@@ -50,7 +51,7 @@ function Picker(props: { items: readonly string[]; seen: Seen; rows?: number; he
 async function mountPalette(
   options: { items?: readonly string[]; rows?: number; height?: number } = {},
 ) {
-  const seen: Seen = { chosen: [], cancels: 0 };
+  const seen: Seen = { chosen: [], closes: 0 };
   const clock = new ManualClock();
   const harness = await mountApp(mount, {
     renderer: { width: 60, height: 30, clock },
@@ -217,11 +218,11 @@ describe("the palette", () => {
     expect(seen.chosen).toEqual([]);
   });
 
-  test("escape cancels", async () => {
+  test("escape closes", async () => {
     const { setup, seen, clock } = await mountPalette();
     setup.mockInput.pressEscape();
     await step(setup, () => clock.advance(20));
-    expect(seen.cancels).toBe(1);
+    expect(seen.closes).toBe(1);
   });
 
   test("letters typed in it run no command, and the footer shows its keys", async () => {
@@ -241,135 +242,238 @@ describe("the palette", () => {
 });
 
 interface PickSeen {
-  toggled: string[];
-  /** The item under the cursor at each confirm. */
-  confirms: (string | undefined)[];
+  picked: readonly string[];
+  closes: number;
 }
 
-let setLeading: (leading: readonly string[]) => void = () => {};
-
-/** A palette that picks several: `tab` toggles, `enter` confirms, and it ranks by its own rule. */
-function SeveralPicker(props: { seen: PickSeen; refuse: string; leading: readonly string[] }) {
+/** A palette that picks several, the last one picked first, and ranks by its own rule. */
+function SeveralPicker(props: {
+  seen: PickSeen;
+  refuse: string;
+  picked: readonly string[];
+  items: readonly string[];
+}) {
   const { seen, refuse } = props;
-  const [leading, change] = useState(props.leading);
-  setLeading = change;
+  const [picked, setPicked] = useState(props.picked);
   return (
     <Palette
       title="Pick"
-      leading={leading}
+      picked={picked}
       placeholder="Filter"
       empty="Nothing matches"
-      items={ITEMS}
+      items={props.items}
       itemKey={(item) => item}
       rank={(query, items) => items.filter((item) => item.toLowerCase().endsWith(query))}
-      label={(item) => item}
+      renderItem={(item) => <Line grow>{picked.includes(item) ? `x ${item}` : item}</Line>}
       onToggle={(item) => {
         if (item === refuse) return false;
-        seen.toggled.push(item);
+        const was = seen.picked;
+        const next = was.includes(item) ? was.filter((each) => each !== item) : [item, ...was];
+        seen.picked = next;
+        setPicked(next);
         return true;
       }}
-      onConfirm={(under) => void seen.confirms.push(under)}
-      onCancel={() => {}}
+      onClose={() => void seen.closes++}
       focused
     />
   );
 }
 
-async function mountSeveral(refuse = "", leading: readonly string[] = []) {
-  const seen: PickSeen = { toggled: [], confirms: [] };
+async function mountSeveral(
+  options: { refuse?: string; picked?: readonly string[]; items?: readonly string[] } = {},
+) {
+  const { refuse = "", picked = [], items = ITEMS } = options;
+  const seen: PickSeen = { picked, closes: 0 };
+  const clock = new ManualClock();
   const harness = await mountApp(mount, {
-    renderer: { width: 60, height: 30, clock: new ManualClock() },
-    children: <SeveralPicker seen={seen} refuse={refuse} leading={leading} />,
+    renderer: { width: 60, height: 30, clock },
+    children: <SeveralPicker seen={seen} refuse={refuse} picked={picked} items={items} />,
   });
-  await step(harness.setup);
-  return { ...harness, seen };
+  const { setup } = harness;
+  await step(setup);
+  const enter = () => step(setup, () => setup.mockInput.pressEnter());
+  const down = () => step(setup, () => setup.mockInput.pressArrow("down"));
+  const type = (text: string) => step(setup, () => setup.mockInput.typeText(text));
+  const clickRow = (text: string) => {
+    const frame = setup.captureCharFrame();
+    return step(setup, () =>
+      setup.mockMouse.click(columnOf(lineWith(frame, text), text), rowOf(frame, text)),
+    );
+  };
+  return { ...harness, seen, clock, enter, down, type, clickRow };
 }
 
 describe("a palette that picks several", () => {
   test("ranks with its own rule", async () => {
-    const { setup } = await mountSeveral();
-    const frame = await step(setup, () => setup.mockInput.typeText("eck"));
-    expect(rowsOf(frame)).toEqual([`${CURSOR} Release check`, "Chain Eckert deck"]);
+    const { type } = await mountSeveral();
+    expect(rowsOf(await type("eck"))).toEqual([`${CURSOR} Release check`, "Chain Eckert deck"]);
   });
 
-  test("tab toggles the item under the cursor; one it refuses is left alone", async () => {
-    const { setup, seen } = await mountSeveral("Release check");
-    await step(setup, () => setup.mockInput.pressTab());
-    await step(setup, () => setup.mockInput.pressArrow("down"));
-    await step(setup, () => setup.mockInput.pressTab());
-    await step(setup, () => setup.mockInput.pressArrow("down"));
-    await step(setup, () => setup.mockInput.pressTab());
-    expect(seen.toggled).toEqual(["Spellchecker", "Chain Eckert deck"]);
-    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
-  });
-
-  test("a click on a row puts the cursor there and toggles it; one it refuses is left alone", async () => {
-    const { setup, seen } = await mountSeveral("Release check");
-    const clickRow = (text: string) => {
-      const frame = setup.captureCharFrame();
-      return step(setup, () =>
-        setup.mockMouse.click(columnOf(lineWith(frame, text), text), rowOf(frame, text)),
-      );
-    };
-    let frame = await clickRow("Chain Eckert deck");
-    expect(seen.toggled).toEqual(["Chain Eckert deck"]);
-    expect(rowsOf(frame)[2]).toBe(`${CURSOR} Chain Eckert deck`);
-    await clickRow("Chain Eckert deck");
-    frame = await clickRow("Release check");
-    expect(seen.toggled).toEqual(["Chain Eckert deck", "Chain Eckert deck"]);
-    expect(rowsOf(frame)[1]).toBe(`${CURSOR} Release check`);
-    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
-    expect(seen.confirms).toEqual([]);
-  });
-
-  test("enter confirms whatever the cursor is on, given the item under it, with nothing matching too", async () => {
-    const { setup, seen } = await mountSeveral();
-    await step(setup, () => setup.mockInput.pressArrow("down"));
-    await step(setup, () => setup.mockInput.pressEnter());
-    await step(setup, () => setup.mockInput.typeText("zzz"));
-    await step(setup, () => setup.mockInput.pressEnter());
-    expect(seen.confirms).toEqual(["Release check", undefined]);
-  });
-
-  test("the leading items come first in the items' order, and first among equal matches", async () => {
-    const { setup } = await mountSeveral("", ["Checkout flow", "Chain Eckert deck"]);
-    expect(rowsOf(setup.captureCharFrame())).toEqual([
+  test("enter moves the item to the top and the cursor to the next one, so a run of them picks on", async () => {
+    const { down, enter, seen } = await mountSeveral();
+    await down();
+    expect(rowsOf(await enter())).toEqual([
+      "x Release check",
+      "Spellchecker",
       `${CURSOR} Chain Eckert deck`,
       "Checkout flow",
-      "Spellchecker",
-      "Release check",
       "Other",
     ]);
-    const filtered = await step(setup, () => setup.mockInput.typeText("k"));
-    expect(rowsOf(filtered)).toEqual([`${CURSOR} Chain Eckert deck`, "Release check"]);
+    expect(rowsOf(await enter())).toEqual([
+      "x Chain Eckert deck",
+      "x Release check",
+      "Spellchecker",
+      `${CURSOR} Checkout flow`,
+      "Other",
+    ]);
+    expect(seen).toEqual({ picked: ["Chain Eckert deck", "Release check"], closes: 0 });
   });
 
-  test("the leading items are read as it opens, so the rows stay put after", async () => {
-    const { setup } = await mountSeveral("", ["Other"]);
-    const frame = await step(setup, () => setLeading(["Chain Eckert deck"]));
-    expect(rowsOf(frame)[0]).toBe(`${CURSOR} Other`);
-    expect(rowsOf(frame)[3]).toBe("Chain Eckert deck");
+  test("enter on a picked item drops it back to its place", async () => {
+    const { setup, enter } = await mountSeveral({ picked: ["Other", "Release check"] });
+    expect(rowsOf(setup.captureCharFrame())[2]).toBe(`${CURSOR} Spellchecker`);
+    await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(rowsOf(await enter())).toEqual([
+      `${CURSOR} x Other`,
+      "Spellchecker",
+      "Release check",
+      "Chain Eckert deck",
+      "Checkout flow",
+    ]);
   });
 
-  test("a palette takes exactly one of onChoose and onConfirm", () => {
+  test("the picked items stay on top under a filter they do not match, which puts the cursor below them", async () => {
+    const { type, enter, seen } = await mountSeveral({ picked: ["Other", "Release check"] });
+    expect(rowsOf(await type("eck"))).toEqual([
+      "x Other",
+      "x Release check",
+      `${CURSOR} Chain Eckert deck`,
+    ]);
+    await enter();
+    expect(seen.picked).toEqual(["Chain Eckert deck", "Other", "Release check"]);
+  });
+
+  test("a filter that matches only a picked item puts the cursor on it, and enter twice leaves it picked", async () => {
+    const { type, enter, seen } = await mountSeveral({ picked: ["Checkout flow", "Other"] });
+    expect(rowsOf(await type("other"))).toEqual(["x Checkout flow", `${CURSOR} x Other`]);
+    const dropped = await enter();
+    expect(seen.picked).toEqual(["Checkout flow"]);
+    expect(rowsOf(dropped)).toEqual(["x Checkout flow", `${CURSOR} Other`]);
+    await enter();
+    expect(seen.picked).toEqual(["Other", "Checkout flow"]);
+  });
+
+  test("with nothing matching, enter toggles nothing", async () => {
+    const { type, enter, seen } = await mountSeveral({ picked: ["Other"] });
+    expect(rowsOf(await type("zzz"))).toEqual(["x Other", "Nothing matches"]);
+    await enter();
+    expect(seen.picked).toEqual(["Other"]);
+  });
+
+  test("an item picked far down a list that scrolls shows at the top, with the rows around the cursor", async () => {
+    const items = Array.from({ length: 40 }, (_, index) => `item ${index + 1}.`);
+    const { setup, down, enter } = await mountSeveral({ items });
+    for (let i = 0; i < 24; i++) await down();
+    await enter();
+    const rows = rowsOf(await step(setup));
+    expect(rows[0]).toStartWith("x item 25.");
+    expect(rows.some((row) => row.startsWith(`${CURSOR} item 26.`))).toBe(true);
+    for (let i = 0; i < 5; i++) await enter();
+    const full = rowsOf(setup.captureCharFrame());
+    expect(full).toHaveLength(12);
+    expect(full.filter((row) => row.startsWith("x "))).toHaveLength(4);
+    expect(full[0]).toStartWith("x item 30.");
+    expect(full.some((row) => row.startsWith(`${CURSOR} item 31.`))).toBe(true);
+  });
+
+  test("a new pick shows at the top of a picked section that was scrolled down", async () => {
+    const items = Array.from({ length: 40 }, (_, index) => `item ${index + 1}.`);
+    const { setup, down, enter } = await mountSeveral({ items, picked: items.slice(0, 6) });
+    // Up from the first of the others is the last of the picked.
+    let frame = await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(rowsOf(frame)[3]).toStartWith(`${CURSOR} x item 6.`);
+    await down();
+    frame = await enter();
+    expect(rowsOf(frame)[0]).toStartWith("x item 7.");
+  });
+
+  test("keys that come before the next render act on where the last one left the cursor", async () => {
+    const { setup, seen } = await mountSeveral();
+    await step(setup, () => {
+      setup.mockInput.pressEnter();
+      setup.mockInput.pressEnter();
+      setup.mockInput.pressArrow("down");
+      setup.mockInput.pressEnter();
+    });
+    expect(seen.picked).toEqual(["Checkout flow", "Release check", "Spellchecker"]);
+  });
+
+  test("dropping a picked item the filter does not match leaves the cursor among the picked", async () => {
+    const { setup, type, enter } = await mountSeveral({ picked: ["Spellchecker", "Other"] });
+    await type("deck");
+    for (let i = 0; i < 2; i++) await step(setup, () => setup.mockInput.pressArrow("up"));
+    expect(rowsOf(await enter())).toEqual([`${CURSOR} x Other`, "Chain Eckert deck"]);
+  });
+
+  test("page down moves by the rows the others have beside the picked ones", async () => {
+    const items = Array.from({ length: 40 }, (_, index) => `item ${index + 1}.`);
+    const { setup } = await mountSeveral({ items, picked: items.slice(0, 4) });
+    const frame = await step(setup, () => setup.mockInput.pressKey("\x1b[6~"));
+    expect(lineWith(frame, CURSOR)).toContain("item 13.");
+  });
+
+  test("with every item picked, a filter that matches nothing says so", async () => {
+    const { type } = await mountSeveral({ picked: ITEMS });
+    expect(await type("zzz")).toContain("Nothing matches");
+  });
+
+  test("with every item picked they take every row", async () => {
+    const { setup } = await mountSeveral({ picked: ITEMS });
+    expect(rowsOf(setup.captureCharFrame())).toEqual([
+      `${CURSOR} x ${ITEMS[0]}`,
+      ...ITEMS.slice(1).map((item) => `x ${item}`),
+    ]);
+  });
+
+  test("a click toggles the item it lands on, and the field keeps focus; one it refuses is left alone", async () => {
+    const { setup, clickRow, seen } = await mountSeveral({ refuse: "Release check" });
+    expect(rowsOf(await clickRow("Chain Eckert deck"))[0]).toBe("x Chain Eckert deck");
+    const refused = await clickRow("Release check");
+    expect(rowsOf(refused)).toContain(`${CURSOR} Release check`);
+    expect(seen.picked).toEqual(["Chain Eckert deck"]);
+    await clickRow("Chain Eckert deck");
+    expect(seen).toEqual({ picked: [], closes: 0 });
+    expect(setup.renderer.currentFocusedEditor).not.toBeNull();
+  });
+
+  test("tab toggles as enter does, and escape closes", async () => {
+    const { setup, seen, clock } = await mountSeveral();
+    await step(setup, () => setup.mockInput.pressTab());
+    expect(seen.picked).toEqual(["Spellchecker"]);
+    setup.mockInput.pressEscape();
+    await step(setup, () => clock.advance(20));
+    expect(seen.closes).toBe(1);
+  });
+
+  test("a palette takes exactly one of onChoose and onToggle", () => {
     const common = { title: "Pick", items: ITEMS, itemKey: (item: string) => item, texts };
     const both = () => (
-      // @ts-expect-error: enter either chooses the item under the cursor or confirms, not both.
-      <Palette {...common} onChoose={() => {}} onConfirm={() => {}} onCancel={() => {}} />
+      // @ts-expect-error: enter either chooses the item under the cursor or toggles it, not both.
+      <Palette {...common} onChoose={() => {}} onToggle={() => true} onClose={() => {}} />
     );
     const neither = () => (
       // @ts-expect-error: enter has to do something.
-      <Palette {...common} onCancel={() => {}} />
+      <Palette {...common} onClose={() => {}} />
     );
     expect([both, neither].map((draw) => typeof draw)).toEqual(["function", "function"]);
   });
 
-  test("the footer shows the toggle and enter as Done, where a palette that chooses one shows no toggle and Choose", async () => {
-    const { keymap, setup } = await mountSeveral();
-    expect(hintsOf(keymap)).toContain("tab Toggle");
-    expect(footerOf(setup.captureCharFrame())).toStartWith("↑↓ Move  enter Done  tab Toggle");
+  test("the footer shows enter as Toggle and escape as Done, where a palette that chooses one shows Choose and Close", async () => {
+    const { setup } = await mountSeveral();
+    expect(footerOf(setup.captureCharFrame())).toStartWith("↑↓ Move  enter Toggle  esc Done");
     const plain = await mountPalette();
-    expect(hintsOf(plain.keymap)).not.toContain("tab Toggle");
-    expect(footerOf(plain.setup.captureCharFrame())).toStartWith("↑↓ Move  enter Choose  esc");
+    expect(footerOf(plain.setup.captureCharFrame())).toStartWith(
+      "↑↓ Move  enter Choose  esc Close",
+    );
   });
 });

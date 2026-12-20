@@ -42,8 +42,8 @@ export interface DependencyPickerSpec {
 }
 
 /**
- * Opens the picker over the screen on top: the ids picked when it is confirmed, sorted, or
- * undefined when it is cancelled.
+ * Opens the picker over the screen on top: the ids picked when it closes, sorted, or
+ * undefined when none was toggled.
  */
 export function pickDependencies(
   app: AppStore,
@@ -56,10 +56,9 @@ const ticketKey = (ticket: TicketRecord) => ticket.id;
 
 /**
  * The state's tickets but the one being edited and the Done ones the project hides, unless picked
- * as it opens, those first; filtered by id or title. `tab` or a click toggles a ticket, `enter`
- * confirms the picked set (with none ticked and none toggled, the ticket under the cursor), and
- * `escape` cancels. A ticket that would close a cycle is muted with the reason and cannot be
- * picked; one picked already can be dropped.
+ * as it opens; filtered by id or title. `enter` or a click toggles a ticket, the last one picked
+ * first, and `escape` closes the picker and keeps what is picked. A ticket that would close a cycle
+ * is muted with the reason and cannot be picked; one picked already can be dropped.
  */
 function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   const { editing, link, title, unavailable, focused, active, answer } = props;
@@ -99,32 +98,26 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
     () => Math.max(0, ...items.map((ticket) => lineWidth(`#${ticket.id}`))) + 1,
     [items],
   );
-  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(props.picked));
+  const [picked, setPicked] = useState<readonly number[]>(props.picked);
   // Two toggles between frames must both see the first.
   const pickedNow = useRef(picked);
-  // Once anything was toggled, `enter` keeps what is ticked, even nothing, so a list can be emptied.
+  // Closing it untouched changes nothing, not even a picked ticket deleted since.
   const toggled = useRef(false);
 
   const toggle = (ticket: TicketRecord): boolean => {
     const was = pickedNow.current;
-    if (!was.has(ticket.id) && (blocked.has(ticket.id) || unavailable?.has(ticket.id) === true)) {
-      return false;
-    }
-    const next = new Set(was);
-    if (next.has(ticket.id)) next.delete(ticket.id);
-    else next.add(ticket.id);
+    const had = was.includes(ticket.id);
+    if (!had && (blocked.has(ticket.id) || unavailable?.has(ticket.id) === true)) return false;
+    const next = had ? was.filter((id) => id !== ticket.id) : [ticket.id, ...was];
     pickedNow.current = next;
     toggled.current = true;
     setPicked(next);
     return true;
   };
 
-  const confirm = (under: TicketRecord | undefined) => {
-    // A field that held only ids deleted since is emptied by enter, not given the cursor's row.
-    if (pickedNow.current.size === 0 && !toggled.current && under !== undefined && !toggle(under)) {
-      return;
-    }
-    answer([...pickedNow.current].filter((id) => known.has(id)).sort((a, b) => a - b));
+  const close = () => {
+    if (!toggled.current) return answer(undefined);
+    answer(pickedNow.current.filter((id) => known.has(id)).sort((a, b) => a - b));
   };
 
   const list = picking === "blocks" ? "Blocks" : "Depends on";
@@ -134,12 +127,12 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
   return (
     <box width="100%" height="100%" alignItems="center" paddingTop={1}>
       <Palette<TicketRecord>
-        title={`${base} (${[...picked].filter((id) => known.has(id)).length} picked)`}
+        title={`${base} (${picked.filter((id) => known.has(id)).length} picked)`}
         placeholder="Filter by id or title"
         empty={items.length === 0 ? emptyList : "No ticket matches"}
         items={items}
         itemKey={ticketKey}
-        leading={props.picked}
+        picked={picked}
         rank={rankTickets}
         width={PICKER_WIDTH}
         renderItem={(ticket) => {
@@ -152,7 +145,7 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
           return (
             <>
               <Line width={2} fg={muted ?? colours.accent}>
-                {picked.has(ticket.id) ? icons.checkboxOn : icons.checkboxOff}
+                {picked.includes(ticket.id) ? icons.checkboxOn : icons.checkboxOff}
               </Line>
               <Line width={idWidth} fg={colours.mutedText}>{`#${ticket.id}`}</Line>
               <Line grow fg={muted ?? colours.text}>
@@ -170,8 +163,7 @@ function DependencyPicker(props: DependencyPickerSpec & DialogPlace<number[]>) {
           );
         }}
         onToggle={toggle}
-        onConfirm={confirm}
-        onCancel={() => answer(undefined)}
+        onClose={close}
         focused={focused}
         active={active}
       />

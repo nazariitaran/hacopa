@@ -21,7 +21,6 @@ import { TICKET_DETAILS, type TicketDetailControl } from "./detail-commands.ts";
 import { railWidth, WIDE_TICKET_COLUMNS } from "./layout.ts";
 import { CommentComposer, TicketComments } from "./ticket-comments.tsx";
 import {
-  blockedBy,
   type Dependency,
   LinkChips,
   LinkPreview,
@@ -327,14 +326,10 @@ function Detail(props: {
     <box ref={page} flexDirection="column" flexGrow={1} flexBasis={0}>
       <box flexDirection="column" flexShrink={0}>
         <Text bold>{`#${ticket.id} ${ticket.title}`}</Text>
-        {wide ? (
-          <box height={1} />
-        ) : metaHidden ? null : (
-          <MetaLine ticket={ticket} blocked={blockedBy(dependencies)} width={width} />
-        )}
+        {wide ? <box height={1} /> : metaHidden ? null : <MetaLine ticket={ticket} width={width} />}
         {wide || dependencies.length === 0 ? null : (
           <LinkChips
-            label="Depends on"
+            label="Depends"
             links={needs}
             width={width}
             maxRows={chipRows}

@@ -24,27 +24,16 @@ export interface Links {
   readonly onFocusRequest: () => void;
 }
 
-/** `#4`, or `#4 +2` when more dependencies than one are not done; undefined when all are. */
-export function blockedBy(dependencies: readonly Dependency[]): string | undefined {
-  const unmet = dependencies.filter(
-    (row) => row.ticket !== undefined && row.ticket.category !== "complete",
-  );
-  const [first] = unmet;
-  if (first === undefined) return undefined;
-  return unmet.length === 1 ? `#${first.id}` : `#${first.id} +${unmet.length - 1}`;
-}
+/** A group's name and how many tickets it has: `Blocks (2)`. */
+const linksLabel = (name: string, links: Links) => `${name} (${links.rows.length})`;
 
 const tagText = (tags: readonly string[]) => tags.map((tag) => `#${tag}`).join(" ");
 
 const SEPARATOR = " · ";
 
-/** The properties on one line, for a narrow screen; the status and the blocker stay whole. */
-export function MetaLine(props: {
-  readonly ticket: TicketRecord;
-  readonly blocked: string | undefined;
-  readonly width: number;
-}) {
-  const { ticket, blocked, width } = props;
+/** The properties on one line, for a narrow screen; the status stays whole. */
+export function MetaLine(props: { readonly ticket: TicketRecord; readonly width: number }) {
+  const { ticket, width } = props;
   const colours = useColours();
   const icons = useIcons();
   const parts = [
@@ -54,17 +43,6 @@ export function MetaLine(props: {
       fg: colours[STATUS_TOKENS[ticket.category]],
       whole: true,
     },
-    ...(blocked === undefined
-      ? []
-      : [
-          {
-            key: "blocked",
-            text: `blocked by ${blocked}`,
-            fg: colours.warning,
-            bold: true,
-            whole: true,
-          },
-        ]),
     ...(ticket.milestone === null
       ? []
       : [{ key: "milestone", text: ticket.milestone, fg: colours.text, gives: true }]),
@@ -93,7 +71,6 @@ export function MetaLine(props: {
           key={part.key}
           width={lineWidth(part.text)}
           fg={part.fg}
-          {...("bold" in part ? { bold: true } : {})}
           {...("gives" in part ? { shrinkTo: 8 } : { shrink: !("whole" in part) })}
         >
           {part.text}
@@ -108,7 +85,8 @@ export function MetaLine(props: {
   );
 }
 
-const CHIP_LABEL = 12;
+/** Room for `Depends (100)`. */
+const CHIP_LABEL = 13;
 
 /** A group of linked tickets as chips of ids, for a narrow screen. */
 export function LinkChips(props: {
@@ -123,7 +101,7 @@ export function LinkChips(props: {
   const icons = useIcons();
   return (
     <Chips
-      label={props.label}
+      label={linksLabel(props.label, links)}
       labelWidth={CHIP_LABEL}
       width={props.width}
       maxRows={props.maxRows}
@@ -165,19 +143,14 @@ export function LinkPreview({ links }: { readonly links: Links }) {
 
 const FIELD_LABEL = 11;
 
-function Field(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly fg?: string;
-  readonly bold?: boolean;
-}) {
+function Field(props: { readonly label: string; readonly value: string; readonly fg?: string }) {
   const colours = useColours();
   return (
     <box flexDirection="row" height={1} flexShrink={0}>
       <Line width={FIELD_LABEL} fg={colours.mutedText}>
         {props.label}
       </Line>
-      <Line grow fg={props.fg ?? colours.text} bold={props.bold === true}>
+      <Line grow fg={props.fg ?? colours.text}>
         {props.value}
       </Line>
     </box>
@@ -213,7 +186,7 @@ function LinkList(props: {
   return (
     <box flexDirection="column" flexShrink={count} minHeight={2} marginTop={props.tight ? 0 : 1}>
       <Line bold fg={links.focused ? colours.focus : colours.accent}>
-        {`${props.label} ${count}`}
+        {linksLabel(props.label, links)}
       </Line>
       <box flexDirection="column" height={count} flexShrink={1} minHeight={1}>
         <List
@@ -244,7 +217,6 @@ export function TicketRail(props: {
   const { ticket, needs, blocks, tight, active } = props;
   const colours = useColours();
   const icons = useIcons();
-  const blocked = blockedBy(needs.rows);
   return (
     <box
       flexDirection="column"
@@ -262,9 +234,6 @@ export function TicketRail(props: {
         value={`${icons[STATUS_ICONS[ticket.category]]} ${ticket.status}`}
         fg={colours[STATUS_TOKENS[ticket.category]]}
       />
-      {blocked === undefined ? null : (
-        <Field label="" value={`blocked by ${blocked}`} fg={colours.warning} bold />
-      )}
       {ticket.milestone === null ? null : <Field label="Milestone" value={ticket.milestone} />}
       {ticket.assignee === null ? null : <Field label="Assignee" value={ticket.assignee} />}
       {ticket.tags.length === 0 ? null : <Field label="Tags" value={ticket.tags.join(", ")} />}
@@ -275,7 +244,7 @@ export function TicketRail(props: {
         </>
       )}
       {needs.rows.length === 0 ? null : (
-        <LinkList label="Depends on" links={needs} tight={tight} active={active} />
+        <LinkList label="Depends" links={needs} tight={tight} active={active} />
       )}
       {blocks.rows.length === 0 ? null : (
         <LinkList label="Blocks" links={blocks} tight={tight} active={active} />

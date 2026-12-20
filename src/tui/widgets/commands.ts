@@ -101,12 +101,12 @@ export const DIALOGS: Controls<{
   cancel(): void;
 }> = createControls();
 export const PALETTES: Controls<{
-  /** Whether `enter` confirms what was picked rather than chooses one item. */
-  confirms(): boolean;
+  /** Whether `enter` picks or drops an item and leaves the palette open. */
+  picksSeveral(): boolean;
   move(to: RowMove): boolean;
   choose: Act;
   toggle: Act;
-  cancel(): void;
+  close(): void;
 }> = createControls();
 export const PICKER_FIELDS: Controls<{ open(): void }> = createControls();
 export const TEXT_EDITORS: Controls<{ save(): void; close(): void }> = createControls();
@@ -478,22 +478,29 @@ export const WIDGET_COMMANDS: readonly CommandSpec[] = [
     on(PALETTES, (palette) => palette.choose()),
     {
       title: (context) =>
-        PALETTES.nearest(context.renderer)?.confirms() === true ? "Done" : "Choose",
+        PALETTES.nearest(context.renderer)?.picksSeveral() === true ? "Toggle" : "Choose",
     },
   ),
-  command(
-    "palette.toggle",
-    "Toggle",
-    PALETTE_TOGGLE_LAYER,
-    ["tab"],
-    on(PALETTES, (palette) => palette.toggle()),
-  ),
+  {
+    ...command(
+      "palette.toggle",
+      "Toggle",
+      PALETTE_TOGGLE_LAYER,
+      ["tab"],
+      on(PALETTES, (palette) => palette.toggle()),
+    ),
+    footer: "hide",
+  },
   command(
     "palette.close",
     "Close",
     PALETTE_LAYER,
     ["escape"],
-    on(PALETTES, (palette) => palette.cancel()),
+    on(PALETTES, (palette) => palette.close()),
+    {
+      title: (context) =>
+        PALETTES.nearest(context.renderer)?.picksSeveral() === true ? "Done" : "Close",
+    },
   ),
   command(
     "editor.save",
