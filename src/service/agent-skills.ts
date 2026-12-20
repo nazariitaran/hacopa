@@ -1,4 +1,5 @@
 import { AGENT_TARGETS, type AgentTarget, agentTargetsOf } from "../core/agent-skill.ts";
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
 import STUB from "../core/skill/SKILL.md" with { type: "text" };
 import {
@@ -10,8 +11,6 @@ import {
 } from "../store/agent-skill-files.ts";
 import { readUserSettings } from "../store/settings-file.ts";
 import { setUserSetting } from "./user-settings.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** One target as the CLI and the settings show it. */
 export interface AgentSkillTarget {

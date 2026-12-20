@@ -51,7 +51,7 @@ hacopa is a local-first, single-user terminal project tracker written in TypeScr
 | --- | --- | --- |
 | `src/main.ts` | Process entrypoint; TTY/CLI routing | `core`, `cli`, `log`, `service`, `store`; `tui` via `import()` only |
 | `src/core/` | Pure domain, validation, themes, parsers, layouts, highlighters | `core` only; no `node:fs*`, `bun:sqlite`, network, or UI packages |
-| `src/log/` | Structured diagnostic JSONL logger | `core` |
+| `src/log/` | Structured diagnostic JSONL logger and its reader | `core` |
 | `src/store/` | Async `Store` interface, SQLite provider, registry, paths, worktrees | `core` |
 | `src/service/` | All mutations, project lifecycle, business orchestration | `core`, `store`, `log` |
 | `src/cli/` | Argument parsing, command specs, output formatting | `core`, `service`, `log` |

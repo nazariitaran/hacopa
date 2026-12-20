@@ -7,7 +7,7 @@ import {
   type MilestoneChange,
   type MilestoneDeletion,
   type MilestoneRecord,
-  type MilestoneRename,
+  type MilestoneUpdate,
   milestoneConflict,
   milestoneNameTaken,
   namedMilestone,
@@ -182,7 +182,7 @@ export function updateMilestone(
   now: number,
   ifEtag?: string,
   random?: RandomBytes,
-): MilestoneRename {
+): MilestoneUpdate {
   if (change.name !== undefined) checkMilestoneName(change.name);
   const date = change.date === undefined ? undefined : storedMilestoneDate(change.date);
   const description =

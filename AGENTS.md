@@ -68,7 +68,7 @@ before handing the work over.
 | Folder | Holds | May import |
 | --- | --- | --- |
 | `src/core` | pure domain: ids, statuses, tickets, dependencies, rank, validation, escape stripping, errors, themes as data, match ranking, the markdown parser | nothing outside `core`; no file, database, network or OpenTUI module |
-| `src/log` | the diagnostic logger | `core` |
+| `src/log` | the diagnostic logger and its reader | `core` |
 | `src/store` | the async provider interface, the SQLite provider, the registry, settings files, paths | `core` |
 | `src/service` | every mutation; the only caller of `store` | `core`, `store`, `log` |
 | `src/cli` | argument parsing, commands, output | `core`, `service`, `log` |

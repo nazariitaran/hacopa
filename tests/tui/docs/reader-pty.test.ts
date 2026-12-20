@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { createPage } from "../../../src/service/pages.ts";
+import { setProjectSetting } from "../../../src/service/project-settings.ts";
 import { createProject, openProject } from "../../../src/service/projects.ts";
-import { setProjectSetting } from "../../../src/service/settings.ts";
 import { workFolder } from "../../workspace.ts";
 import { runPty, stripSequences } from "../pty.ts";
 

@@ -29,7 +29,7 @@ export interface MilestoneChange {
 }
 
 /** A write that keeps the name changes no ticket and no plan. */
-export interface MilestoneRename {
+export interface MilestoneUpdate {
   readonly milestone: MilestoneRecord;
   readonly previousName: string;
   readonly changedTicketIds: readonly number[];

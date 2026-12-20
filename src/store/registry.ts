@@ -2,18 +2,18 @@ import { Database, SQLiteError } from "bun:sqlite";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { checkProjectName } from "../core/entities/project.ts";
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
+import { isProjectId, type ProjectId } from "../core/ids.ts";
 import { foldName } from "../core/names.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
-import { isProjectId, registryPath } from "./paths.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
+import { registryPath } from "./paths.ts";
 
 export const REGISTRY_VERSION = 1;
 export const REGISTRY_LOCK_TIMEOUT_MS = 5000;
 
 export interface RegistryProject {
-  readonly id: string;
+  readonly id: ProjectId;
   readonly name: string;
   /** Absolute paths with symlinks resolved. */
   readonly folders: readonly string[];
@@ -226,7 +226,13 @@ function readFile(path: string): Registry {
   }
   const problem = shapeProblem(value);
   if (problem !== undefined) throw broken(path, problem);
-  const registry: Registry = { projects: (value as unknown as Registry).projects };
+  // A file edited by hand may hold the keys in another order; a project reads as the file writes it.
+  const projects = (value as unknown as Registry).projects.map(({ id, name, folders }) => ({
+    id,
+    name,
+    folders,
+  }));
+  const registry: Registry = { projects };
   const duplicate = duplicateProblem(registry);
   if (duplicate !== undefined) throw broken(path, duplicate);
   return registry;

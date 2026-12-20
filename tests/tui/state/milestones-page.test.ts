@@ -5,7 +5,7 @@ import * as milestoneService from "../../../src/service/milestones.ts";
 import {
   deleteMilestone,
   listMilestones,
-  renameMilestone,
+  updateMilestone,
 } from "../../../src/service/milestones.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
@@ -151,7 +151,7 @@ describe("the milestone actions", () => {
     const loaded = await project();
     const { app } = loaded;
     const [alpha = -1, beta = -1] = app.getState().project?.milestones.map((each) => each.id) ?? [];
-    await renameMilestone(loaded.handle, alpha, "Renamed");
+    await updateMilestone(loaded.handle, alpha, { name: "Renamed" });
     await app.actions.moveMilestoneBy(beta, -1);
     expect(app.getState().project?.milestones.map((each) => each.name)).toEqual([
       "Beta",
@@ -167,7 +167,7 @@ describe("the milestone actions", () => {
     const [, , three = -1] = loaded.ids;
     const [, beta = -1, gamma = -1] =
       app.getState().project?.milestones.map((each) => each.id) ?? [];
-    await renameMilestone(loaded.handle, beta, "Second");
+    await updateMilestone(loaded.handle, beta, { name: "Second" });
     const deletion = await app.actions.deleteMilestone(gamma);
     expect(deletion?.changedTicketIds).toEqual([]);
     const held = app.getState().project;
@@ -185,14 +185,14 @@ describe("the milestone actions", () => {
     const { app } = loaded;
     const [one = -1, , three = -1] = loaded.ids;
     const beta = app.getState().project?.milestones[1]?.id ?? -1;
-    await renameMilestone(loaded.handle, beta, "Second");
+    await updateMilestone(loaded.handle, beta, { name: "Second" });
     expect(await app.actions.changeTicketStatus(one, "Done")).toBeDefined();
     const held = app.getState().project;
     expect(held?.milestones.map((each) => each.name)).toEqual(["Alpha", "Second", "Gamma"]);
     expect(held?.tickets.find((each) => each.id === three)?.milestone).toBe("Second");
     expect(held?.tickets).toEqual(await listTickets(loaded.handle));
 
-    await renameMilestone(loaded.handle, beta, "Third");
+    await updateMilestone(loaded.handle, beta, { name: "Third" });
     const two = held?.tickets.find((each) => each.id === loaded.ids[1]);
     const saved = await app.actions.saveTicket(two?.id ?? -1, { title: "Two!" }, two?.etag ?? "");
     expect(saved !== undefined && "saved" in saved).toBe(true);
@@ -241,7 +241,7 @@ describe("the milestone actions", () => {
     const { app } = loaded;
     const alpha = app.getState().project?.milestones[0];
     const id = alpha?.id ?? -1;
-    await renameMilestone(loaded.handle, id, "Renamed");
+    await updateMilestone(loaded.handle, id, { name: "Renamed" });
     const before = databaseHash(databaseOf(loaded));
     const result = await app.actions.editMilestone(id, { date: null }, alpha?.etag ?? "");
     expect(result !== undefined && "refused" in result && result.refused.code).toBe("conflict");

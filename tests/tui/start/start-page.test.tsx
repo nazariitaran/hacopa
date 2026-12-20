@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { ManualClock } from "@opentui/core/testing";
 import { HacopaError } from "../../../src/core/errors.ts";
 import { createLogger } from "../../../src/log/logger.ts";
+import { setProjectSetting } from "../../../src/service/project-settings.ts";
 import {
   createProject,
   defaultNameFor,
@@ -12,7 +13,6 @@ import {
   renameProject,
   resolveProject,
 } from "../../../src/service/projects.ts";
-import { setProjectSetting } from "../../../src/service/settings.ts";
 import { openAppState, type TuiPlace } from "../../../src/tui/main.tsx";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import {

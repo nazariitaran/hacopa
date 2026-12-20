@@ -40,11 +40,10 @@ export function checkNewPageName(line: CallLine, arg: string): void {
 }
 
 export async function pageList(call: Call): Promise<CommandOutput> {
-  const pages = await listPages(
-    call.resolvedProject(),
-    call.string("folder"),
-    call.boolean("include-archived"),
-  );
+  const pages = await listPages(call.resolvedProject(), {
+    folder: call.string("folder"),
+    includeArchived: call.boolean("include-archived"),
+  });
   return { value: pages, text: pageListText(pages) };
 }
 

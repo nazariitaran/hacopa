@@ -1,12 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectId } from "../core/ids.ts";
-import { LEVELS, type Level, LOG_FILE } from "../log/logger.ts";
-import { logFolder } from "../store/paths.ts";
-
-export { logFolder } from "../store/paths.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
+import { type BaseField, LEVELS, type Level, LOG_FILE } from "./logger.ts";
 
 /** A parsed log line: the fields every line has, then the event's own. */
 export interface LogLine {
@@ -25,6 +20,15 @@ export interface LogFilter {
   readonly project?: ProjectId;
 }
 
+const BASE_CHECKS: { readonly [K in BaseField]: (value: unknown) => boolean } = {
+  time: (value) => typeof value === "string",
+  level: (value) => LEVELS.some((level) => level === value),
+  pid: (value) => typeof value === "number",
+  front: (value) => typeof value === "string",
+  project: (value) => value === null || typeof value === "string",
+  event: (value) => typeof value === "string",
+};
+
 function parse(text: string): LogLine | undefined {
   let value: unknown;
   try {
@@ -34,13 +38,7 @@ function parse(text: string): LogLine | undefined {
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const line = value as Record<string, unknown>;
-  const valid =
-    typeof line.time === "string" &&
-    LEVELS.some((level) => level === line.level) &&
-    typeof line.pid === "number" &&
-    typeof line.front === "string" &&
-    (line.project === null || typeof line.project === "string") &&
-    typeof line.event === "string";
+  const valid = Object.entries(BASE_CHECKS).every(([field, check]) => check(line[field]));
   return valid ? (line as LogLine) : undefined;
 }
 
@@ -55,9 +53,11 @@ function dayFiles(folder: string): string[] {
   }
 }
 
-/** Every kept line that passes the filter, oldest first. A line that does not parse is skipped. */
-export function readLog(env: Env, filter: LogFilter): LogLine[] {
-  const folder = logFolder(env);
+/**
+ * Every kept line of the folder's day files that passes the filter, oldest first. A line that does
+ * not parse is skipped.
+ */
+export function readLog(folder: string, filter: LogFilter): LogLine[] {
   const threshold = LEVELS.indexOf(filter.level);
   const lines: LogLine[] = [];
   for (const name of dayFiles(folder)) {

@@ -48,7 +48,9 @@ function went(items: readonly string[], word: string): string {
 }
 
 export async function folderList(call: Call): Promise<CommandOutput> {
-  const folders = await listFolders(call.resolvedProject(), call.boolean("include-archived"));
+  const folders = await listFolders(call.resolvedProject(), {
+    includeArchived: call.boolean("include-archived"),
+  });
   return { value: folders, text: folderListText(folders) };
 }
 

@@ -1,9 +1,6 @@
-import { homedir } from "node:os";
-import { sep } from "node:path";
+import type { Env } from "../core/env.ts";
 import {
-  type EditingKeys,
   type SettingEntry,
-  USER_SETTING_DEFAULTS,
   USER_SETTING_KEYS,
   type UserSettingKey,
   type UserSettings,
@@ -11,30 +8,10 @@ import {
   userSettingsOf,
   withUserSetting,
 } from "../core/settings.ts";
-import { settingsPath } from "../store/paths.ts";
 import { readUserSettings, writeUserSettings } from "../store/settings-file.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
-
-/** The full path of `settings.json`, which the key bindings are edited in. */
-export function userSettingsFile(env: Env): string {
-  return settingsPath(env);
-}
-
-/** The path with the home folder written `~`, as it is shown to a person. */
-export function shortPath(path: string): string {
-  const home = homedir();
-  if (home === "" || (path !== home && !path.startsWith(home + sep))) return path;
-  return `~${path.slice(home.length)}`;
-}
 
 export function userSettings(env: Env): UserSettings {
   return userSettingsOf(readUserSettings(env));
-}
-
-/** The editing key family the user settings name, or `platform`. */
-export function userEditingKeys(env: Env): EditingKeys {
-  return readUserSettings(env).editingKeys ?? USER_SETTING_DEFAULTS.editingKeys;
 }
 
 export function listUserSettings(env: Env): SettingEntry[] {

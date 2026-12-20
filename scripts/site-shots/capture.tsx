@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { CapturedFrame } from "@opentui/core";
 import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testing";
 import { createRoot } from "@opentui/react";
-import type { Env } from "../../src/cli/io.ts";
+import type { Env } from "../../src/core/env.ts";
 import { createLogger } from "../../src/log/logger.ts";
 import { resolveProject } from "../../src/service/projects.ts";
 import { AppProviders, createAppWiring } from "../../src/tui/app-wiring.tsx";

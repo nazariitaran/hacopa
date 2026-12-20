@@ -5,9 +5,7 @@ import {
   getMilestone,
   listMilestones,
   moveMilestone,
-  renameMilestone,
-  setMilestoneDate,
-  setMilestoneDescription,
+  updateMilestone,
 } from "../../service/milestones.ts";
 import { changedText, columns } from "../output.ts";
 import { placeFlags } from "../place.ts";
@@ -63,10 +61,10 @@ export async function milestoneCreate(call: Call): Promise<CommandOutput> {
 }
 
 export async function milestoneRename(call: Call): Promise<CommandOutput> {
-  const rename = await renameMilestone(
+  const rename = await updateMilestone(
     call.resolvedProject(),
     idArg(call, "milestone"),
-    call.arg("new name"),
+    { name: call.arg("new name") },
     call.string("if-match"),
   );
   const text =
@@ -77,10 +75,10 @@ export async function milestoneRename(call: Call): Promise<CommandOutput> {
 }
 
 export async function milestoneDate(call: Call): Promise<CommandOutput> {
-  const milestone = await setMilestoneDate(
+  const { milestone } = await updateMilestone(
     call.resolvedProject(),
     idArg(call, "milestone"),
-    call.arg("date"),
+    { date: call.arg("date") },
     call.string("if-match"),
   );
   const text =
@@ -91,10 +89,10 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
 }
 
 export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
-  const milestone = await setMilestoneDescription(
+  const { milestone } = await updateMilestone(
     call.resolvedProject(),
     idArg(call, "milestone"),
-    call.arg("description"),
+    { description: call.arg("description") },
     call.string("if-match"),
   );
   const text =

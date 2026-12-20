@@ -38,7 +38,7 @@ export interface PlanChange {
   readonly filter?: string | null;
 }
 
-export interface PlanRename {
+export interface PlanUpdate {
   readonly plan: PlanRecord;
   readonly previousName: string;
 }

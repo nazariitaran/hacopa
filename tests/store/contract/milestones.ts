@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MilestoneRecord, MilestoneRename } from "../../../src/core/entities/milestone.ts";
+import type { MilestoneRecord, MilestoneUpdate } from "../../../src/core/entities/milestone.ts";
 import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
@@ -20,7 +20,7 @@ function rename(
   newName: string,
   now = LATER,
   ifEtag?: string,
-): Promise<MilestoneRename> {
+): Promise<MilestoneUpdate> {
   return store.updateMilestone(id, { name: newName }, now, ifEtag);
 }
 

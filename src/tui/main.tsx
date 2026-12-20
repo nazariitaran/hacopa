@@ -1,12 +1,13 @@
 import { writeSync } from "node:fs";
 import { type CliRenderer, createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
+import type { Env } from "../core/env.ts";
 import { exitCodeOf, HacopaError } from "../core/errors.ts";
 import { envLogLevel } from "../core/log-levels.ts";
 import type { OpenTarget } from "../core/open-target.ts";
 import { sanitize } from "../core/sanitize.ts";
 import { createLogger, type Logger, type SignalName } from "../log/logger.ts";
-import { logFolder } from "../service/logs.ts";
+import { logFolder } from "../service/paths.ts";
 import { type Project, resolveOrCreateProject, resolveProject } from "../service/projects.ts";
 import { AppProviders, createAppWiring } from "./app-wiring.tsx";
 import { captureConsole } from "./console.ts";
@@ -18,8 +19,6 @@ import { createAppSlot } from "./shell/app-slot.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { TestCrash, testCrashMode } from "./test-crash.tsx";
 import { rendererColours, startLook } from "./theme.tsx";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** Where the TUI runs, the project `--project` names, if any, and what to open over its page. */
 export interface TuiPlace {

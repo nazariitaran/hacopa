@@ -4,7 +4,7 @@ import type {
   PlanContents,
   PlanDeletion,
   PlanRecord,
-  PlanRename,
+  PlanUpdate,
 } from "../core/entities/plan.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
@@ -34,23 +34,13 @@ export function createPlan(project: ProjectHandle, plan: NewPlan): Promise<PlanR
  * With `ifEtag`, a plan whose etag is another one is left as it is and the call fails with
  * `conflict`, even when nothing would change.
  */
-export async function updatePlan(
+export function updatePlan(
   project: ProjectHandle,
   id: number,
   change: PlanChange,
   ifEtag?: string,
-): Promise<PlanRecord> {
-  return (await storeOf(project).updatePlan(id, change, ifEtag)).plan;
-}
-
-/** `ifEtag` works as for an update. */
-export function renamePlan(
-  project: ProjectHandle,
-  id: number,
-  newName: string,
-  ifEtag?: string,
-): Promise<PlanRename> {
-  return storeOf(project).updatePlan(id, { name: newName }, ifEtag);
+): Promise<PlanUpdate> {
+  return storeOf(project).updatePlan(id, change, ifEtag);
 }
 
 export function deletePlan(project: ProjectHandle, id: number): Promise<PlanDeletion> {

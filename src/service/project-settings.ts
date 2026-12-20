@@ -1,3 +1,4 @@
+import type { Env } from "../core/env.ts";
 import {
   changedProjectSettingEntry,
   PROJECT_SETTING_KEYS,
@@ -7,12 +8,8 @@ import {
   type SettingEntry,
   type StoredProjectSettings,
 } from "../core/settings.ts";
-import { effectiveTheme as themeOf } from "../core/themes/names.ts";
-import { readUserSettings } from "../store/settings-file.ts";
 import { storeOf } from "./handle.ts";
 import { type ProjectHandle, renameProject } from "./projects.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 function projectSettings(handle: ProjectHandle): Promise<StoredProjectSettings> {
   return storeOf(handle).getProjectSettings();
@@ -55,10 +52,4 @@ export async function setProjectSetting(
       await store.setHideDoneAfterDays(change.value);
       return changedProjectSettingEntry(change);
   }
-}
-
-/** The project's theme when it has one, else the user's, else the default. */
-export async function effectiveTheme(handle: ProjectHandle, env: Env): Promise<string> {
-  const project = await projectSettings(handle);
-  return themeOf(project.theme, readUserSettings(env).theme);
 }

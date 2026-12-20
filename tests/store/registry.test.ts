@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import {
   addFolder,
   addProject,
@@ -36,7 +37,11 @@ function setup() {
   return { env, options: { env }, file: join(env.HACOPA_HOME, "registry.json"), folder };
 }
 
-const id = () => Bun.randomUUIDv7();
+const id = (): ProjectId => {
+  const made = Bun.randomUUIDv7();
+  if (!isProjectId(made)) throw new Error("a new project id is malformed");
+  return made;
+};
 
 describe("reading", () => {
   test("a missing file is an empty registry", () => {
@@ -173,7 +178,8 @@ describe("adding a project", () => {
     const regularFile = join(folder("a"), "not-a-folder");
     writeFileSync(regularFile, "data");
     const cases: [Parameters<typeof addProject>[0], string][] = [
-      [{ id: crypto.randomUUID(), name: "a", folders: [folder("a")] }, "project-id"],
+      // A caller outside the type checker can still pass an id of another UUID version.
+      [{ id: crypto.randomUUID() as ProjectId, name: "a", folders: [folder("a")] }, "project-id"],
       [{ id: id(), name: "", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "  ", folders: [folder("a")] }, "project-name"],
       [{ id: id(), name: "a\tb", folders: [folder("a")] }, "project-name"],

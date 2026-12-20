@@ -1,11 +1,12 @@
 import { useBindings } from "@opentui/keymap/react";
 import { useState } from "react";
+import type { Env } from "../core/env.ts";
 
 const MODES = ["component", "timer", "promise"] as const;
 type Mode = (typeof MODES)[number];
 
 /** `HACOPA_TEST_CRASH`, for tests only: `x` makes the app fail in that way. */
-export function testCrashMode(env: Readonly<Record<string, string | undefined>>): Mode | undefined {
+export function testCrashMode(env: Env): Mode | undefined {
   return MODES.find((mode) => mode === env.HACOPA_TEST_CRASH);
 }
 

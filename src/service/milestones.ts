@@ -2,7 +2,7 @@ import type {
   MilestoneChange,
   MilestoneDeletion,
   MilestoneRecord,
-  MilestoneRename,
+  MilestoneUpdate,
 } from "../core/entities/milestone.ts";
 import type { OrderPlace } from "../core/order.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
@@ -30,49 +30,17 @@ export function createMilestone(
 }
 
 /**
- * Every ticket in the milestone shows the new name, and counts as edited. With `ifEtag`, a milestone
- * whose etag is another one is left as it is and the call fails with `conflict`.
- */
-export function renameMilestone(
-  project: ProjectHandle,
-  id: number,
-  newName: string,
-  ifEtag?: string,
-): Promise<MilestoneRename> {
-  return storeOf(project).updateMilestone(id, { name: newName }, Date.now(), ifEtag);
-}
-
-/** Sets the date, or clears it when it is empty or null. `ifEtag` works as for a rename. */
-export async function setMilestoneDate(
-  project: ProjectHandle,
-  id: number,
-  date: string | null,
-  ifEtag?: string,
-): Promise<MilestoneRecord> {
-  return (await storeOf(project).updateMilestone(id, { date }, Date.now(), ifEtag)).milestone;
-}
-
-/** Sets the description, or clears it when it is empty or null. `ifEtag` works as for a rename. */
-export async function setMilestoneDescription(
-  project: ProjectHandle,
-  id: number,
-  description: string | null,
-  ifEtag?: string,
-): Promise<MilestoneRecord> {
-  return (await storeOf(project).updateMilestone(id, { description }, Date.now(), ifEtag))
-    .milestone;
-}
-
-/**
- * Sets the fields the change gives in one write, checked against `ifEtag` even when none differs
- * from the stored one.
+ * Sets the fields the change gives in one write; an empty or null date or description clears it.
+ * A new name shows on every ticket in the milestone, and counts as an edit of each. With `ifEtag`,
+ * a milestone whose etag is another one is left as it is and the call fails with `conflict`, even
+ * when no field differs from the stored one.
  */
 export function updateMilestone(
   project: ProjectHandle,
   id: number,
   change: MilestoneChange,
   ifEtag?: string,
-): Promise<MilestoneRename> {
+): Promise<MilestoneUpdate> {
   return storeOf(project).updateMilestone(id, change, Date.now(), ifEtag);
 }
 

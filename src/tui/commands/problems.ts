@@ -1,10 +1,9 @@
+import type { Env } from "../../core/env.ts";
 import type { KeyBindings } from "../../core/settings.ts";
 import { commandName, type Logger } from "../../log/logger.ts";
 import { userSettings } from "../../service/user-settings.ts";
 import type { AppStore } from "../state/app-state.ts";
 import { isCommandId, type KeyBindingProblem } from "./registry.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** The user's key bindings; none when `settings.json` does not read, which the app state shows. */
 export function userKeyBindings(env: Env): KeyBindings {

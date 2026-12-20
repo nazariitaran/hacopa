@@ -1,10 +1,11 @@
 import { HacopaError } from "../../core/errors.ts";
-import { LEVELS, type Level } from "../../log/logger.ts";
-import { type LogLine, readLog } from "../../service/logs.ts";
+import { BASE_FIELDS, LEVELS, type Level } from "../../log/logger.ts";
+import { type LogLine, readLog } from "../../log/read.ts";
+import { logFolder } from "../../service/paths.ts";
 import { findProjectIdByName } from "../../service/projects.ts";
 import type { Call, CommandOutput } from "../registry.ts";
 
-const HEAD = new Set(["time", "level", "pid", "front", "project", "event"]);
+const HEAD: ReadonlySet<string> = new Set(BASE_FIELDS);
 const BELOW = new Set(["stack", "text"]);
 
 function levelOf(value: string | undefined): Level {
@@ -38,6 +39,6 @@ export function logs(call: Call): CommandOutput {
   const level = levelOf(call.string("level"));
   const name = call.project;
   const project = name === undefined ? {} : { project: findProjectIdByName(name, call.env) };
-  const lines = readLog(call.env, { level, ...project });
+  const lines = readLog(logFolder(call.env), { level, ...project });
   return { value: lines, text: lines.map(format).join("\n") };
 }

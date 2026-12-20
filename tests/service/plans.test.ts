@@ -1,15 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { LANE_KINDS } from "../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../src/core/plan/layout.ts";
-import { createMilestone, deleteMilestone, renameMilestone } from "../../src/service/milestones.ts";
-import {
-  createPlan,
-  deletePlan,
-  getPlan,
-  listPlans,
-  renamePlan,
-  updatePlan,
-} from "../../src/service/plans.ts";
+import { createMilestone, deleteMilestone, updateMilestone } from "../../src/service/milestones.ts";
+import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "../../src/service/plans.ts";
 import { renameTag } from "../../src/service/tags.ts";
 import { createTicket, deleteTicket, updateTicket } from "../../src/service/tickets.ts";
 import { rejectionOf } from "../store/contract/helpers.ts";
@@ -27,7 +20,7 @@ describe("the plan service", () => {
       });
       expect(created).toMatchObject({ name: "Launch", lanes: "none", tickets: 1, complete: 0 });
 
-      const updated = await updatePlan(
+      const { plan: updated } = await updatePlan(
         project,
         created.id,
         { lanes: "assignee", filter: 'milestone = "alpha" or id = 2' },
@@ -43,7 +36,7 @@ describe("the plan service", () => {
       );
       expect(stale.code).toBe("conflict");
 
-      const renamed = await renamePlan(project, created.id, "Ship", updated.etag);
+      const renamed = await updatePlan(project, created.id, { name: "Ship" }, updated.etag);
       expect(renamed).toEqual({
         plan: { ...updated, name: "Ship", etag: renamed.plan.etag },
         previousName: "Launch",
@@ -89,7 +82,8 @@ describe("the plan service", () => {
       await createPlan(project, { name: "By milestone", filter: 'milestone != "Alpha"' });
       await createPlan(project, { name: "By tag", filter: 'tag = "UI"' });
       await updateTicket(project, 1, { status: "Done" });
-      expect((await renameMilestone(project, alpha.id, "Beta")).changedPlanIds).toEqual([2]);
+      const rename = await updateMilestone(project, alpha.id, { name: "Beta" });
+      expect(rename.changedPlanIds).toEqual([2]);
       expect((await renameTag(project, "ui", "front")).changedPlanIds).toEqual([3]);
       await deleteMilestone(project, alpha.id);
       await deleteTicket(project, 1);

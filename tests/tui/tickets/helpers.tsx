@@ -11,7 +11,7 @@ import type { ProjectHandle } from "../../../src/service/handle.ts";
 import { createMilestone, listMilestones } from "../../../src/service/milestones.ts";
 import { listPages } from "../../../src/service/pages.ts";
 import { listPlans } from "../../../src/service/plans.ts";
-import { setProjectSetting } from "../../../src/service/settings.ts";
+import { setProjectSetting } from "../../../src/service/project-settings.ts";
 import { addStatus } from "../../../src/service/statuses.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import type { ScreenSet } from "../../../src/tui/shell/screens.tsx";

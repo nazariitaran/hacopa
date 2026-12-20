@@ -32,8 +32,8 @@ async function tree(store: Store): Promise<void> {
 }
 
 async function archivedState(store: Store): Promise<[string, boolean][]> {
-  const folders = await store.listFolders(true);
-  const pages = await store.listPages(undefined, true);
+  const folders = await store.listFolders({ includeArchived: true });
+  const pages = await store.listPages({ includeArchived: true });
   return [
     ...folders.map((f): [string, boolean] => [f.path, f.archived]),
     ...pages.map((p): [string, boolean] => [p.name, p.archived]),
@@ -110,19 +110,20 @@ export function archiveContract(factory: StoreFactory): void {
           ["Live", 1],
           ["Old", 1],
         ]);
-        expect((await store.listFolders(true)).map((f) => [f.path, f.pages])).toEqual([
+        expect(
+          (await store.listFolders({ includeArchived: true })).map((f) => [f.path, f.pages]),
+        ).toEqual([
           ["Live", 1],
           ["Old", 1],
           ["Old/Inner", 1],
         ]);
         expect((await store.listPages()).map((p) => p.name)).toEqual(["Current", "Note"]);
-        expect((await store.listPages("Old")).map((p) => p.name)).toEqual(["Note"]);
-        expect((await store.listPages("Old", true)).map((p) => p.name)).toEqual([
-          "Retired",
-          "Note",
-        ]);
+        expect((await store.listPages({ folder: "Old" })).map((p) => p.name)).toEqual(["Note"]);
+        expect(
+          (await store.listPages({ folder: "Old", includeArchived: true })).map((p) => p.name),
+        ).toEqual(["Retired", "Note"]);
         expect((await store.readAllPages()).map((p) => p.name)).toEqual(["Current", "Note"]);
-        expect((await store.readAllPages(true)).map((p) => p.name)).toEqual([
+        expect((await store.readAllPages({ includeArchived: true })).map((p) => p.name)).toEqual([
           "Current",
           "Retired",
           "Note",
@@ -139,7 +140,9 @@ export function archiveContract(factory: StoreFactory): void {
         await store.setPageArchived("Note", true);
         expect((await store.getFolder("Old")).archived).toBe(false);
         expect((await store.listFolders()).find((f) => f.path === "Old")?.pages).toBe(0);
-        expect((await store.listFolders(true)).find((f) => f.path === "Old")?.pages).toBe(1);
+        expect(
+          (await store.listFolders({ includeArchived: true })).find((f) => f.path === "Old")?.pages,
+        ).toBe(1);
       });
     });
 
@@ -181,7 +184,7 @@ export function archiveContract(factory: StoreFactory): void {
           const error = await rejectionOf(write);
           expect([error.code, error.details]).toEqual(["archived", details]);
         }
-        expect((await store.listFolders(true)).map((f) => f.path)).toEqual([
+        expect((await store.listFolders({ includeArchived: true })).map((f) => f.path)).toEqual([
           "Live",
           "Old",
           "Old/Inner",

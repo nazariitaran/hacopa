@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { ERROR_CODES, exitCodeOf, HacopaError, redactedStack } from "../../src/core/errors.ts";
+import {
+  ERROR_CODES,
+  exitCodeOf,
+  HacopaError,
+  hasCode,
+  redactedStack,
+} from "../../src/core/errors.ts";
 
 test("the code strings are pinned", () => {
   expect(ERROR_CODES).toEqual([
@@ -43,6 +49,13 @@ test("an error carries its code, message and details", () => {
 
 test("details default to an empty object", () => {
   expect(new HacopaError("conflict", "the ticket changed").details).toEqual({});
+});
+
+test("hasCode holds for a HacopaError with that code only", () => {
+  expect(hasCode(new HacopaError("not-found", "no ticket 7"), "not-found")).toBe(true);
+  expect(hasCode(new HacopaError("conflict", "the ticket changed"), "not-found")).toBe(false);
+  expect(hasCode(Object.assign(new Error("x"), { code: "not-found" }), "not-found")).toBe(false);
+  expect(hasCode("not-found", "not-found")).toBe(false);
 });
 
 describe("redactedStack", () => {

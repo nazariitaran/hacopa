@@ -2,7 +2,7 @@ import type { MilestoneRecord } from "../core/entities/milestone.ts";
 import type { PlanRecord } from "../core/entities/plan.ts";
 import type { StatusRecord } from "../core/entities/status.ts";
 import type { TicketRecord } from "../core/entities/ticket.ts";
-import { HacopaError } from "../core/errors.ts";
+import { hasCode } from "../core/errors.ts";
 import type { ProjectHandle } from "./handle.ts";
 
 export interface ReferenceNeeds {
@@ -40,7 +40,7 @@ async function ticketsWithIds(
     try {
       found.set(id, await getTicket(project, id));
     } catch (error) {
-      if (!(error instanceof HacopaError && error.code === "not-found")) throw error;
+      if (!hasCode(error, "not-found")) throw error;
     }
   }
   return found;

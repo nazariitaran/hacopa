@@ -1,11 +1,8 @@
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
 import { isProjectId } from "../core/ids.ts";
-
-export { isProjectId, PROJECT_ID_PATTERN } from "../core/ids.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** An empty `HACOPA_HOME` counts as unset, as an empty XDG variable does. */
 export function dataFolder(env: Env = process.env): string {

@@ -39,7 +39,8 @@ import {
   type TicketRecord,
   ticketNotFound,
 } from "../../core/entities/ticket.ts";
-import { HacopaError } from "../../core/errors.ts";
+import type { Env } from "../../core/env.ts";
+import { HacopaError, hasCode } from "../../core/errors.ts";
 import { ICONS, type Icons } from "../../core/icons.ts";
 import { toggleTask } from "../../core/markdown/segments.ts";
 import { type OpenCandidate, type OpenTarget, resolveOpenTarget } from "../../core/open-target.ts";
@@ -104,8 +105,11 @@ import {
   setPageArchived,
   writePageBody,
 } from "../../service/pages.ts";
+import { settingsPath } from "../../service/paths.ts";
 import { createPlan, deletePlan, listPlans, updatePlan } from "../../service/plans.ts";
+import { listProjectSettings, setProjectSetting } from "../../service/project-settings.ts";
 import {
+  checkProjectSchema,
   createProject,
   dataFolderOf,
   defaultNameFor,
@@ -115,8 +119,6 @@ import {
   type Project,
   type ProjectHandle,
 } from "../../service/projects.ts";
-import { checkProjectSchema } from "../../service/schema.ts";
-import { listProjectSettings, setProjectSetting } from "../../service/settings.ts";
 import {
   addStatus,
   listStatuses,
@@ -134,7 +136,7 @@ import {
   updateTicket,
 } from "../../service/tickets.ts";
 import type { UpdateNews } from "../../service/update-check.ts";
-import { setUserSetting, userSettings, userSettingsFile } from "../../service/user-settings.ts";
+import { setUserSetting, userSettings } from "../../service/user-settings.ts";
 import { type DiagramViewState, diagramViewStart, drawnDiagram } from "./diagram-view.ts";
 import {
   DOCS_PAGE_START,
@@ -728,8 +730,6 @@ export const RESTART_NOTICE =
   "the project database is from a newer hacopa; restart hacopa to keep editing";
 export const NO_PROJECT_NOTICE = "no project is open";
 
-type Env = Readonly<Record<string, string | undefined>>;
-
 const NO_CHOICES: StartChoices = { defaultName: "", projects: [], dataFolder: "" };
 
 /** A handle no longer used; a failure to close it changes nothing the app shows. */
@@ -848,11 +848,11 @@ function pathChange<T>(
   counted: LinkCount,
 ): (handle: ProjectHandle) => Promise<{ value: T; broken: number }> {
   return async (handle) => {
-    const before = await listPages(handle, undefined, true);
+    const before = await listPages(handle, { includeArchived: true });
     const value = await write(handle);
     let broken = 0;
     try {
-      const lost = lostPaths(before, await listPages(handle, undefined, true));
+      const lost = lostPaths(before, await listPages(handle, { includeArchived: true }));
       if (lost.size > 0) broken = brokenLinks(await readAllPages(handle), lost);
     } catch (error) {
       counted.failure = { error, handle };
@@ -1125,7 +1125,7 @@ export function createAppStore(options: {
     readOnly: false,
     noticeKind: "info",
     start: null,
-    settingsFile: userSettingsFile(env),
+    settingsFile: settingsPath(env),
     ticketsPage: TICKETS_PAGE_START,
     ticketTable: TICKET_TABLE_START,
     docsPage: DOCS_PAGE_START,
@@ -1198,7 +1198,7 @@ export function createAppStore(options: {
   function fail(error: unknown, handle?: ProjectHandle): void {
     log.logError("tui.error", error);
     const ofOpenProject = handle !== undefined && state.project?.handle === handle;
-    if (ofOpenProject && error instanceof HacopaError && error.code === "schema-version") {
+    if (ofOpenProject && hasCode(error, "schema-version")) {
       readOnlyNotice = isNewerSchema(error) ? RESTART_NOTICE : error.message;
       set({ readOnly: true, notice: readOnlyNotice, noticeKind: "error" });
       return;
@@ -1225,9 +1225,9 @@ export function createAppStore(options: {
       listTickets(handle),
       listMilestones(handle),
       listPlans(handle),
-      listFolders(handle, true),
+      listFolders(handle, { includeArchived: true }),
       listCollapsedFolders(handle),
-      listPages(handle, undefined, true),
+      listPages(handle, { includeArchived: true }),
       countOpenPageThreads(handle),
       listInboxItems(handle),
     ]);
@@ -1294,7 +1294,7 @@ export function createAppStore(options: {
       try {
         ticketComments.set(id, await listTicketComments(project.handle, id));
       } catch (error) {
-        if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+        if (!hasCode(error, "not-found")) throw error;
       }
     }
     return { ...project, ticketComments };
@@ -1389,7 +1389,7 @@ export function createAppStore(options: {
           allThreads.filter((thread) => thread.pageId === id),
         );
       } catch (error) {
-        if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+        if (!hasCode(error, "not-found")) throw error;
       }
     }
     return { ...project, bodies, pageThreads };
@@ -1436,7 +1436,7 @@ export function createAppStore(options: {
         mergePageThreads(threads);
         set({ project: { ...current, bodies, pageThreads } });
       } catch (error) {
-        const gone = error instanceof HacopaError && error.code === "not-found";
+        const gone = hasCode(error, "not-found");
         try {
           if (gone && (await readPagesAway(project.handle, id))) return;
         } catch (readError) {
@@ -1454,8 +1454,8 @@ export function createAppStore(options: {
    */
   async function readPagesAway(handle: ProjectHandle, id: number): Promise<boolean> {
     const [folders, pages, inboxItems] = await Promise.all([
-      listFolders(handle, true),
-      listPages(handle, undefined, true),
+      listFolders(handle, { includeArchived: true }),
+      listPages(handle, { includeArchived: true }),
       listInboxItems(handle),
     ]);
     const current = state.project;
@@ -1485,8 +1485,8 @@ export function createAppStore(options: {
     const result = await work(handle);
     // A delete takes items with it, and an archive hides them, so the items are read again.
     const [folders, pages, openThreadCounts, inboxItems] = await Promise.all([
-      listFolders(handle, true),
-      listPages(handle, undefined, true),
+      listFolders(handle, { includeArchived: true }),
+      listPages(handle, { includeArchived: true }),
       countOpenPageThreads(handle),
       listInboxItems(handle),
     ]);
@@ -1642,7 +1642,7 @@ export function createAppStore(options: {
       try {
         return await work(handle);
       } catch (error) {
-        if (error instanceof HacopaError && error.code === "not-found") {
+        if (hasCode(error, "not-found")) {
           const openThreadCounts = await countOpenPageThreads(handle);
           const current = state.project;
           if (current?.handle === handle) {
@@ -1760,7 +1760,7 @@ export function createAppStore(options: {
    * of the open project also turns the state read-only, as any write's does.
    */
   function refusal(error: unknown, handle?: ProjectHandle): string {
-    if (handle !== undefined && error instanceof HacopaError && error.code === "schema-version") {
+    if (handle !== undefined && hasCode(error, "schema-version")) {
       fail(error, handle);
       return state.notice ?? error.message;
     }
@@ -1904,7 +1904,7 @@ export function createAppStore(options: {
     try {
       return await write();
     } catch (error) {
-      if (error instanceof HacopaError && error.code === "not-found" && error.details.id === id) {
+      if (hasCode(error, "not-found") && error.details.id === id) {
         throw heldMilestoneDeleted(id);
       }
       throw error;
@@ -1923,7 +1923,7 @@ export function createAppStore(options: {
       try {
         return await work(handle);
       } catch (error) {
-        if (error instanceof HacopaError && error.code === "not-found") {
+        if (hasCode(error, "not-found")) {
           const [tickets, milestones, plans] = await Promise.all([
             listTickets(handle),
             listMilestones(handle),
@@ -2050,7 +2050,7 @@ export function createAppStore(options: {
     try {
       return await write();
     } catch (error) {
-      if (error instanceof HacopaError && error.code === "not-found" && error.details.id === id) {
+      if (hasCode(error, "not-found") && error.details.id === id) {
         throw planDeleted(
           id,
           state.project?.plans.find((each) => each.id === id),
@@ -2355,7 +2355,7 @@ export function createAppStore(options: {
             await markInboxItems(handle, target, read);
           } catch (error) {
             // An item deleted elsewhere leaves the state before its failure is the notice.
-            if (error instanceof HacopaError && error.code === "not-found") {
+            if (hasCode(error, "not-found")) {
               const inboxItems = await listInboxItems(handle);
               const current = state.project;
               if (current?.handle === handle) set({ project: { ...current, inboxItems } });
@@ -2946,7 +2946,7 @@ export function createAppStore(options: {
           );
           return { saved };
         } catch (error) {
-          if (error instanceof HacopaError && error.code === "conflict") {
+          if (hasCode(error, "conflict")) {
             log.logError("tui.error", error);
             return { refused: error };
           }
@@ -2972,7 +2972,7 @@ export function createAppStore(options: {
               try {
                 return await getPage(handle, id);
               } catch (error) {
-                if (!(error instanceof HacopaError) || error.code !== "not-found") throw error;
+                if (!hasCode(error, "not-found")) throw error;
                 missing = error;
                 return undefined;
               }
@@ -3018,7 +3018,7 @@ export function createAppStore(options: {
           tickedFrom.set(page.etag, tickRoot(held.etag));
           return page;
         } catch (error) {
-          if (!(error instanceof HacopaError) || error.code !== "conflict") {
+          if (!hasCode(error, "conflict")) {
             fail(error, project.handle);
             return undefined;
           }
@@ -3055,7 +3055,7 @@ export function createAppStore(options: {
             try {
               return await updateTicket(handle, id, { status }, held.etag);
             } catch (error) {
-              if (!(error instanceof HacopaError) || error.code !== "conflict") throw error;
+              if (!hasCode(error, "conflict")) throw error;
               log.logError("tui.error", error);
               conflict = true;
               return getTicket(handle, id);
@@ -3269,7 +3269,7 @@ export function createAppStore(options: {
     },
     savePlan(id, change, ifEtag) {
       return planSave(async (handle) => {
-        return onHeldPlan(id, () => updatePlan(handle, id, change, ifEtag));
+        return (await onHeldPlan(id, () => updatePlan(handle, id, change, ifEtag))).plan;
       });
     },
     readPlan(id) {

@@ -7,7 +7,7 @@ import { USER_SETTING_DEFAULTS } from "../../../src/core/settings.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
-import { listProjectSettings, setProjectSetting } from "../../../src/service/settings.ts";
+import { listProjectSettings, setProjectSetting } from "../../../src/service/project-settings.ts";
 import { listStatuses } from "../../../src/service/statuses.ts";
 import { listTickets } from "../../../src/service/tickets.ts";
 import { listUserSettings } from "../../../src/service/user-settings.ts";

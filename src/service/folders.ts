@@ -2,6 +2,7 @@ import type {
   FolderAddress,
   FolderArchive,
   FolderDeletion,
+  FolderFilter,
   FolderRecord,
   FolderTarget,
 } from "../core/entities/folder.ts";
@@ -17,9 +18,9 @@ import { type ProjectHandle, storeOf } from "./handle.ts";
  */
 export function listFolders(
   project: ProjectHandle,
-  includeArchived?: boolean,
+  filter?: FolderFilter,
 ): Promise<FolderRecord[]> {
-  return storeOf(project).listFolders(includeArchived);
+  return storeOf(project).listFolders(filter);
 }
 
 export function getFolder(project: ProjectHandle, folder: FolderAddress): Promise<FolderRecord> {

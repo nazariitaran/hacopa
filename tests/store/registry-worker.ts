@@ -1,6 +1,7 @@
 // A child process for the registry tests. It reads HACOPA_HOME from its environment.
 import { existsSync, writeFileSync } from "node:fs";
 import { HacopaError } from "../../src/core/errors.ts";
+import { isProjectId } from "../../src/core/ids.ts";
 import { addProject, lockRegistry, readRegistry } from "../../src/store/registry.ts";
 
 const [mode, ...args] = process.argv.slice(2);
@@ -20,7 +21,9 @@ switch (mode) {
     if (go !== "") waitFor(go);
     try {
       const options = timeout === "" ? {} : { lockTimeoutMs: Number(timeout) };
-      addProject({ id: Bun.randomUUIDv7(), name, folders: [folder] }, options);
+      const id = Bun.randomUUIDv7();
+      if (!isProjectId(id)) throw new Error("a new project id is malformed");
+      addProject({ id, name, folders: [folder] }, options);
       report({ ok: true });
     } catch (error) {
       if (!(error instanceof HacopaError)) throw error;

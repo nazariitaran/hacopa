@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { storeOf } from "../../src/service/handle.ts";
 import {
   createProject,
   dataFolderOf,
@@ -9,7 +10,6 @@ import {
   linkFolder,
   listProjects,
   openProject,
-  projectRecord,
   renameProject,
   resolveOrCreateProject,
   resolveProject,
@@ -145,7 +145,7 @@ describe("service/projects", () => {
     expect(resolveProject({ cwd: main, env })).toEqual(created.project);
   });
 
-  test("openProject, projectRecord and renameProject keep database and registry in sync", async () => {
+  test("openProject and renameProject keep database and registry in sync", async () => {
     const env = { HACOPA_HOME: freshHome() };
     const dirA = workFolder("a");
     const dirB = workFolder("b");
@@ -154,11 +154,11 @@ describe("service/projects", () => {
 
     const handle = await openProject(first.project, env);
     try {
-      expect(await projectRecord(handle)).toEqual({ id: first.project.id, name: "Alpha" });
+      expect(await storeOf(handle).getProject()).toEqual({ id: first.project.id, name: "Alpha" });
 
       const renamed = await renameProject(handle, "Gamma", env);
       expect(renamed.name).toBe("Gamma");
-      expect(await projectRecord(handle)).toEqual({ id: first.project.id, name: "Gamma" });
+      expect(await storeOf(handle).getProject()).toEqual({ id: first.project.id, name: "Gamma" });
       expect(findProjectIdByName("gamma", env)).toBe(first.project.id);
 
       // Case-only rename of own name is allowed.

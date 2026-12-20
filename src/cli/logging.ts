@@ -1,3 +1,4 @@
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
 import { DEFAULT_LOG_LEVEL, envLogLevel } from "../core/log-levels.ts";
 import {
@@ -7,9 +8,9 @@ import {
   type Level,
   type Logger,
 } from "../log/logger.ts";
-import { logFolder } from "../service/logs.ts";
+import { logFolder } from "../service/paths.ts";
 import type { ParsedLine } from "./args.ts";
-import type { CliIo, Env } from "./io.ts";
+import type { CliIo } from "./io.ts";
 import { asHacopaError } from "./output.ts";
 
 function logLevel(debug: boolean, configured: Level): Level {

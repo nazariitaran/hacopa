@@ -1,5 +1,5 @@
 import type { PageThread } from "../core/entities/comment.ts";
-import type { FolderTarget } from "../core/entities/folder.ts";
+import type { FolderTarget, PageFilter } from "../core/entities/folder.ts";
 import type {
   NewPage,
   PageAddress,
@@ -17,20 +17,16 @@ import { type ProjectHandle, storeOf } from "./handle.ts";
  * The pages in tree order, without their bodies; with `folder`, those in it and below it. Without
  * `includeArchived`, only the live ones.
  */
-export function listPages(
-  project: ProjectHandle,
-  folder?: FolderTarget,
-  includeArchived?: boolean,
-): Promise<PageSummary[]> {
-  return storeOf(project).listPages(folder, includeArchived);
+export function listPages(project: ProjectHandle, filter?: PageFilter): Promise<PageSummary[]> {
+  return storeOf(project).listPages(filter);
 }
 
 /** Every page with its body, in tree order, in one read; the archived ones only on request. */
 export function readAllPages(
   project: ProjectHandle,
-  includeArchived?: boolean,
+  filter?: Omit<PageFilter, "folder">,
 ): Promise<PageRecord[]> {
-  return storeOf(project).readAllPages(includeArchived);
+  return storeOf(project).readAllPages(filter);
 }
 
 export function getPage(project: ProjectHandle, page: PageAddress): Promise<PageRecord> {

@@ -5,8 +5,6 @@ import {
   getMilestone,
   listMilestones,
   moveMilestone,
-  renameMilestone,
-  setMilestoneDate,
   updateMilestone,
 } from "../../src/service/milestones.ts";
 import { createTicket, getTicket, updateTicket } from "../../src/service/tickets.ts";
@@ -20,14 +18,16 @@ describe("the milestone service", () => {
       const beta = await createMilestone(project, "Beta", "2026-12-01");
       const loaded = await createTicket(project, { title: "First", milestone: "alpha" });
       await createTicket(project, { title: "Second", milestone: "BETA", status: "Done" });
-      expect((await setMilestoneDate(project, alpha.id, "2026-06-30")).date).toBe("2026-06-30");
+      expect(
+        (await updateMilestone(project, alpha.id, { date: "2026-06-30" })).milestone.date,
+      ).toBe("2026-06-30");
       expect((await moveMilestone(project, beta.id, "before", "alpha")).map((m) => m.name)).toEqual(
         ["Beta", "Alpha"],
       );
       expect(await getMilestone(project, beta.id)).toMatchObject({ tickets: 1, complete: 1 });
 
       const before = Date.now();
-      const rename = await renameMilestone(project, alpha.id, "First release");
+      const rename = await updateMilestone(project, alpha.id, { name: "First release" });
       expect([rename.previousName, rename.changedTicketIds]).toEqual(["Alpha", [1]]);
       const renamed = await getTicket(project, 1);
       expect(renamed.milestone).toBe("First release");
@@ -48,10 +48,13 @@ describe("the milestone service", () => {
     await withProject(async (project) => {
       const loaded = await createMilestone(project, "Alpha");
       await createTicket(project, { title: "First", milestone: "Alpha" });
-      const dated = await setMilestoneDate(project, loaded.id, "2026-06-30", loaded.etag);
+      const dated = (await updateMilestone(project, loaded.id, { date: "2026-06-30" }, loaded.etag))
+        .milestone;
       for (const write of [
-        renameMilestone(project, loaded.id, "Next", loaded.etag),
-        setMilestoneDate(project, loaded.id, null, loaded.etag),
+        updateMilestone(project, loaded.id, { name: "Next" }, loaded.etag),
+        updateMilestone(project, loaded.id, { date: null }, loaded.etag).then(
+          (update) => update.milestone,
+        ),
         updateMilestone(project, loaded.id, { name: "Alpha", date: "2026-06-30" }, loaded.etag),
       ]) {
         expect((await rejectionOf(write)).code).toBe("conflict");

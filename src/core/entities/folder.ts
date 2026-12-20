@@ -13,6 +13,15 @@ export interface FolderRecord {
   readonly archived: boolean;
 }
 
+export interface FolderFilter {
+  readonly includeArchived?: boolean;
+}
+
+export interface PageFilter {
+  readonly folder?: FolderTarget | undefined;
+  readonly includeArchived?: boolean;
+}
+
 export interface FolderDeletion {
   readonly deleted: FolderRecord;
   readonly folders: readonly string[];

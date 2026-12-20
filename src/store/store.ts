@@ -11,15 +11,17 @@ import type {
   FolderAddress,
   FolderArchive,
   FolderDeletion,
+  FolderFilter,
   FolderRecord,
   FolderTarget,
+  PageFilter,
 } from "../core/entities/folder.ts";
 import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/entities/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
   MilestoneRecord,
-  MilestoneRename,
+  MilestoneUpdate,
 } from "../core/entities/milestone.ts";
 import type {
   NewPage,
@@ -34,7 +36,7 @@ import type {
   PlanContents,
   PlanDeletion,
   PlanRecord,
-  PlanRename,
+  PlanUpdate,
 } from "../core/entities/plan.ts";
 import type { ProjectRecord, StartupPage } from "../core/entities/project.ts";
 import type { StatusRecord, StatusRemoval } from "../core/entities/status.ts";
@@ -172,7 +174,7 @@ export interface Store {
     change: MilestoneChange,
     now: number,
     ifEtag?: string,
-  ): Promise<MilestoneRename>;
+  ): Promise<MilestoneUpdate>;
   /**
    * Places the milestone before or after `anchor`, and returns every milestone in the new order. No
    * etag changes.
@@ -204,7 +206,7 @@ export interface Store {
    * A change that leaves the plan as stored writes nothing, but still checks `ifEtag`. An empty or
    * null description is none, and a blank or null filter.
    */
-  updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanRename>;
+  updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanUpdate>;
   deletePlan(id: number): Promise<PlanDeletion>;
 
   // Folders and pages. A page is addressed by its id or by its name, ignoring case, and a folder by
@@ -220,7 +222,7 @@ export interface Store {
    * Every folder in tree order: each folder before the folders in it, siblings sorted by name.
    * Without `includeArchived`, the live folders, each counting only its live pages.
    */
-  listFolders(includeArchived?: boolean): Promise<FolderRecord[]>;
+  listFolders(filter?: FolderFilter): Promise<FolderRecord[]>;
   getFolder(folder: FolderAddress): Promise<FolderRecord>;
   /** Creates every folder of the path that does not exist yet; a path that exists is `name-taken`. */
   createFolder(path: string): Promise<FolderRecord>;
@@ -248,9 +250,9 @@ export interface Store {
    * then its own, sorted by name. With `folder`, only those in that folder and below it. Without
    * `includeArchived`, only the live pages.
    */
-  listPages(folder?: FolderTarget, includeArchived?: boolean): Promise<PageSummary[]>;
+  listPages(filter?: PageFilter): Promise<PageSummary[]>;
   /** Every page with its body, in tree order, read at one moment; archived ones on request. */
-  readAllPages(includeArchived?: boolean): Promise<PageRecord[]>;
+  readAllPages(filter?: Omit<PageFilter, "folder">): Promise<PageRecord[]>;
   getPage(page: PageAddress): Promise<PageRecord>;
   /** Created and updated at `now`, at the top level unless it names a folder. */
   createPage(page: NewPage, now: number): Promise<PageRecord>;

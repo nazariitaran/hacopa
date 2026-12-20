@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { MilestoneRecord } from "../../../src/core/entities/milestone.ts";
 import type { NewTicket } from "../../../src/core/entities/ticket.ts";
-import { setMilestoneDescription } from "../../../src/service/milestones.ts";
+import { updateMilestone } from "../../../src/service/milestones.ts";
 import { createPlan, updatePlan } from "../../../src/service/plans.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { tabToField, until } from "../frame.ts";
@@ -42,7 +42,7 @@ async function project(
   await createPlan(loaded.handle, { name: "Bare", filter: 'milestone = "Beta"' });
   if (described.milestone !== undefined) {
     const alpha = await idOf(loaded.handle, "milestone", "Alpha");
-    await setMilestoneDescription(loaded.handle, alpha, described.milestone);
+    await updateMilestone(loaded.handle, alpha, { description: described.milestone });
   }
   await loaded.app.actions.refresh();
   return { ...loaded, launch: launch.id };

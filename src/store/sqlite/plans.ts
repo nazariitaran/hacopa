@@ -10,7 +10,7 @@ import {
   type PlanContents,
   type PlanDeletion,
   type PlanRecord,
-  type PlanRename,
+  type PlanUpdate,
   planConflict,
   planNameTaken,
 } from "../../core/entities/plan.ts";
@@ -286,7 +286,7 @@ export function updatePlan(
   change: PlanChange,
   ifEtag?: string,
   random?: RandomBytes,
-): PlanRename {
+): PlanUpdate {
   if (change.name !== undefined) checkPlanName(change.name);
   const lanes = change.lanes === undefined ? undefined : checkPlanLanes(change.lanes);
   const description =

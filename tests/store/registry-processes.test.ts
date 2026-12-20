@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HacopaError } from "../../src/core/errors.ts";
+import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import { addProject, readRegistry } from "../../src/store/registry.ts";
 
 const WORKER = join(import.meta.dir, "registry-worker.ts");
@@ -32,7 +33,11 @@ async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
   return text.trim();
 }
 
-const id = () => Bun.randomUUIDv7();
+const id = (): ProjectId => {
+  const made = Bun.randomUUIDv7();
+  if (!isProjectId(made)) throw new Error("a new project id is malformed");
+  return made;
+};
 
 describe("several processes", () => {
   test(

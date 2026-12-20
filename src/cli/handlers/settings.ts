@@ -18,7 +18,7 @@ import {
   getProjectSetting,
   listProjectSettings,
   setProjectSetting,
-} from "../../service/settings.ts";
+} from "../../service/project-settings.ts";
 import { getUserSetting, listUserSettings, setUserSetting } from "../../service/user-settings.ts";
 import { usageError } from "../args.ts";
 import { columns } from "../output.ts";

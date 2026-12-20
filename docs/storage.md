@@ -137,4 +137,4 @@ for the `ProjectHandle` / `Store` boundary.
   `legacy_alter_table` pitfall where renaming `<table>_new` corrupts self-referential foreign keys.
 - Databases newer than `SCHEMA_VERSION` fail with `schema-version`; databases below baseline fail with
   a recreate message. Mid-session upgrades by another process are caught by `checkProjectSchema()`
-  (`src/service/schema.ts`) and `stampChecked()` wrapping every `SqliteStore` method.
+  (`src/service/projects.ts`) and `stampChecked()` wrapping every `SqliteStore` method.

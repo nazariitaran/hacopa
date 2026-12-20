@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
 import {
   checkStoredUserSettings,
@@ -8,8 +9,6 @@ import {
 } from "../core/settings.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
 import { settingsPath } from "./paths.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 function broken(path: string, reason: string, key?: string): HacopaError {
   return new HacopaError("validation", `${path} is not a valid settings file: ${reason}`, {

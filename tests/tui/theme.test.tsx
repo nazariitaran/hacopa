@@ -14,7 +14,7 @@ import { MONOKAI } from "../../src/core/themes/monokai.ts";
 import { THEMES } from "../../src/core/themes/registry.ts";
 import type { ColourToken, Theme } from "../../src/core/themes/tokens.ts";
 import { createLogger } from "../../src/log/logger.ts";
-import { setProjectSetting } from "../../src/service/settings.ts";
+import { setProjectSetting } from "../../src/service/project-settings.ts";
 import { setUserSetting } from "../../src/service/user-settings.ts";
 import { settingsPath } from "../../src/store/paths.ts";
 import { AppProviders, type AppWiring, createAppWiring } from "../../src/tui/app-wiring.tsx";

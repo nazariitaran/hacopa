@@ -1,10 +1,9 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Env } from "../core/env.ts";
 import { type UpdateCache, updateCacheOf } from "../core/update-check.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
 import { updateCheckPath } from "./paths.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** The cache, or undefined when it is missing or does not read: either way the TUI checks again. */
 export function readUpdateCache(env: Env): UpdateCache | undefined {

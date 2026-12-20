@@ -6,7 +6,7 @@ import { DARK } from "../../../src/core/themes/dark.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { LIGHT } from "../../../src/core/themes/light.ts";
 import { createLogger } from "../../../src/log/logger.ts";
-import { setProjectSetting } from "../../../src/service/settings.ts";
+import { setProjectSetting } from "../../../src/service/project-settings.ts";
 import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { settingsPath } from "../../../src/store/paths.ts";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";

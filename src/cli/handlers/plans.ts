@@ -5,14 +5,7 @@ import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../../c
 import { layoutPlan, type PlanGraph } from "../../core/plan/layout.ts";
 import { planText } from "../../core/plan/text.ts";
 import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
-import {
-  createPlan,
-  deletePlan,
-  getPlan,
-  listPlans,
-  renamePlan,
-  updatePlan,
-} from "../../service/plans.ts";
+import { createPlan, deletePlan, getPlan, listPlans, updatePlan } from "../../service/plans.ts";
 import { getTicket } from "../../service/tickets.ts";
 import { usageError } from "../args.ts";
 import { columns, counted } from "../output.ts";
@@ -133,7 +126,7 @@ export async function planCreate(call: Call): Promise<CommandOutput> {
 }
 
 export async function planUpdate(call: Call): Promise<CommandOutput> {
-  const plan = await updatePlan(
+  const { plan } = await updatePlan(
     call.resolvedProject(),
     idArg(call, "plan"),
     planChange(call),
@@ -143,10 +136,10 @@ export async function planUpdate(call: Call): Promise<CommandOutput> {
 }
 
 export async function planRename(call: Call): Promise<CommandOutput> {
-  const rename = await renamePlan(
+  const rename = await updatePlan(
     call.resolvedProject(),
     idArg(call, "plan"),
-    call.arg("new name"),
+    { name: call.arg("new name") },
     call.string("if-match"),
   );
   const text =

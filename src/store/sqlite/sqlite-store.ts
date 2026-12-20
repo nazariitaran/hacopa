@@ -13,15 +13,17 @@ import type {
   FolderAddress,
   FolderArchive,
   FolderDeletion,
+  FolderFilter,
   FolderRecord,
   FolderTarget,
+  PageFilter,
 } from "../../core/entities/folder.ts";
 import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../../core/entities/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
   MilestoneRecord,
-  MilestoneRename,
+  MilestoneUpdate,
 } from "../../core/entities/milestone.ts";
 import type {
   NewPage,
@@ -36,7 +38,7 @@ import type {
   PlanContents,
   PlanDeletion,
   PlanRecord,
-  PlanRename,
+  PlanUpdate,
 } from "../../core/entities/plan.ts";
 import {
   checkHideDoneAfterDays,
@@ -69,6 +71,7 @@ import type {
   TicketPlace,
   TicketRecord,
 } from "../../core/entities/ticket.ts";
+import type { Env } from "../../core/env.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { newEtag, type RandomBytes } from "../../core/etag.ts";
 import { type OrderPlace, reorderedIds } from "../../core/order.ts";
@@ -141,8 +144,6 @@ import {
   moveTicket,
   updateTicket,
 } from "./tickets.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 function isUniqueNameViolation(error: unknown): boolean {
   return (
@@ -371,7 +372,7 @@ export class SqliteStore implements Store {
     change: MilestoneChange,
     now: number,
     ifEtag?: string,
-  ): Promise<MilestoneRename> {
+  ): Promise<MilestoneUpdate> {
     return updateMilestone(this.#db, id, change, now, ifEtag, this.#random);
   }
 
@@ -399,7 +400,7 @@ export class SqliteStore implements Store {
     return createPlan(this.#db, plan, this.#random);
   }
 
-  async updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanRename> {
+  async updatePlan(id: number, change: PlanChange, ifEtag?: string): Promise<PlanUpdate> {
     return updatePlan(this.#db, id, change, ifEtag, this.#random);
   }
 
@@ -407,8 +408,8 @@ export class SqliteStore implements Store {
     return deletePlan(this.#db, id);
   }
 
-  async listFolders(includeArchived?: boolean): Promise<FolderRecord[]> {
-    return listFolders(this.#db, includeArchived);
+  async listFolders(filter: FolderFilter = {}): Promise<FolderRecord[]> {
+    return listFolders(this.#db, filter.includeArchived);
   }
 
   async getFolder(folder: FolderAddress): Promise<FolderRecord> {
@@ -443,12 +444,12 @@ export class SqliteStore implements Store {
     setFoldersCollapsed(this.#db, ids, collapsed);
   }
 
-  async listPages(folder?: FolderTarget, includeArchived?: boolean): Promise<PageSummary[]> {
-    return listPages(this.#db, folder, includeArchived);
+  async listPages(filter: PageFilter = {}): Promise<PageSummary[]> {
+    return listPages(this.#db, filter.folder, filter.includeArchived);
   }
 
-  async readAllPages(includeArchived?: boolean): Promise<PageRecord[]> {
-    return readAllPages(this.#db, includeArchived);
+  async readAllPages(filter: Omit<PageFilter, "folder"> = {}): Promise<PageRecord[]> {
+    return readAllPages(this.#db, filter.includeArchived);
   }
 
   async getPage(page: PageAddress): Promise<PageRecord> {

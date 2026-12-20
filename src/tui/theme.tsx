@@ -1,12 +1,11 @@
 import { createContext, type ReactNode, useContext, useSyncExternalStore } from "react";
+import type { Env } from "../core/env.ts";
 import { ICONS, type Icons } from "../core/icons.ts";
 import { USER_SETTING_DEFAULTS } from "../core/settings.ts";
 import { appliedTheme } from "../core/themes/names.ts";
 import type { Theme, ThemeColours } from "../core/themes/tokens.ts";
 import { userSettings } from "../service/user-settings.ts";
 import type { AppStore } from "./state/app-state.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /** The theme and icons the frame is drawn with. */
 export interface Look {

@@ -10,7 +10,7 @@ import {
   refreshAgentSkills,
   removeAgentSkills,
 } from "../../service/agent-skills.ts";
-import { shortPath } from "../../service/user-settings.ts";
+import { shortPath } from "../../service/paths.ts";
 import { usageError } from "../args.ts";
 import { columns } from "../output.ts";
 import type { Call, CallLine, CommandOutput } from "../registry.ts";

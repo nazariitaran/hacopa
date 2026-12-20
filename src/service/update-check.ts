@@ -1,3 +1,4 @@
+import type { Env } from "../core/env.ts";
 import {
   isCheckDue,
   isNewer,
@@ -8,8 +9,6 @@ import {
   versionFromReleaseLocation,
 } from "../core/update-check.ts";
 import { readUpdateCache, writeUpdateCache } from "../store/update-cache.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 

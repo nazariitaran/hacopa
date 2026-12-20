@@ -38,7 +38,7 @@ export async function refCandidates(
     }
     case "page": {
       const { listPages } = await import("../service/pages.ts");
-      return (await listPages(project, undefined, true)).map((page) => ({
+      return (await listPages(project, { includeArchived: true })).map((page) => ({
         id: page.id,
         name: pagePath(page),
       }));

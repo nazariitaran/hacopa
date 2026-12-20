@@ -51,14 +51,6 @@ export function reopenPageThread(project: ProjectHandle, id: number): Promise<Pa
   return storeOf(project).setPageThreadResolved(id, false, Date.now());
 }
 
-export function setPageThreadResolved(
-  project: ProjectHandle,
-  id: number,
-  resolved: boolean,
-): Promise<PageThread> {
-  return storeOf(project).setPageThreadResolved(id, resolved, Date.now());
-}
-
 export function deletePageThread(project: ProjectHandle, id: number): Promise<PageThreadDeletion> {
   return storeOf(project).deletePageThread(id);
 }

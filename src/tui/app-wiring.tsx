@@ -1,6 +1,7 @@
 import type { CliRenderer } from "@opentui/core";
 import { KeymapProvider } from "@opentui/keymap/react";
 import type { ReactNode } from "react";
+import type { Env } from "../core/env.ts";
 import type { Logger } from "../log/logger.ts";
 import { APP_COMMANDS } from "./commands/app-commands.ts";
 import { type AppKeymap, createKeymap, type HostOverrides } from "./commands/keymap.ts";
@@ -25,8 +26,6 @@ import { SelectionClipboard } from "./editing/selection.tsx";
 import { type AppSlot, AppSlotProvider } from "./shell/app-slot.tsx";
 import type { AppStore } from "./state/app-state.ts";
 import { createLookStore, type Look, LookProvider, type LookStore } from "./theme.tsx";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 export interface AppWiringOptions {
   readonly renderer: CliRenderer;

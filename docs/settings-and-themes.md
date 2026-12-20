@@ -6,9 +6,9 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
 - The keys, their types, defaults and rules are in `src/core/settings.ts`; the files and rows are
   read and written in `src/store`, and changed only through `src/service/user-settings.ts` (the user
-  settings) and `src/service/settings.ts` (the project settings). `user-settings.ts` reaches no
-  project store, so reading user settings loads no SQLite code: CLI fast paths stay lean and the
-  TUI reads them before its first frame.
+  settings) and `src/service/project-settings.ts` (the project settings). `user-settings.ts`
+  reaches no project store, so reading user settings loads no SQLite code: CLI fast paths stay lean
+  and the TUI reads them before its first frame.
 - User settings are `settings.json` in the data folder; project settings are rows of `setting`. The
   file holds only the keys that are set. A missing file is all defaults, and reading creates nothing.
 - A file that does not parse, an unknown key or a bad value is a `validation` error with the rule

@@ -22,7 +22,10 @@ export function commandName(name: string): CommandName {
 
 /** Plain strings are refused, so content cannot reach the log through a field. */
 export type FieldValue = number | boolean | null | ErrorCode | CommandName | ProjectId | SignalName;
-type Reserved = "time" | "level" | "pid" | "front" | "project" | "event" | "stack" | "text";
+/** The fields every line starts with, which an error's details never replace. */
+export const BASE_FIELDS = ["time", "level", "pid", "front", "project", "event"] as const;
+export type BaseField = (typeof BASE_FIELDS)[number];
+type Reserved = BaseField | "stack" | "text";
 export type Fields = { readonly [key: string]: FieldValue } & { readonly [K in Reserved]?: never };
 export type EventName = `${string}.${string}`;
 
@@ -82,8 +85,7 @@ export function pruneLogs(folder: string, now: Date): void {
   }
 }
 
-/** The fields every line starts with, which an error's details never replace. */
-const BASE_FIELDS = new Set(["time", "level", "pid", "front", "project", "event"]);
+const BASE: ReadonlySet<string> = new Set(BASE_FIELDS);
 
 export function createLogger(options: LoggerOptions): Logger {
   const { folder, front, mirror, clock = () => new Date() } = options;
@@ -139,7 +141,7 @@ export function createLogger(options: LoggerOptions): Logger {
       if (!(error instanceof Error)) return write("error", event, { ...fields, stack: null });
       const stack = errorTrace(error);
       if (!(error instanceof HacopaError)) return write("error", event, { ...fields, stack });
-      const details = Object.entries(numberDetails(error)).filter(([key]) => !BASE_FIELDS.has(key));
+      const details = Object.entries(numberDetails(error)).filter(([key]) => !BASE.has(key));
       write("error", event, { ...Object.fromEntries(details), code: error.code, ...fields, stack });
     },
     logConsole: (level, text) => write(level, "console.output", { text }),

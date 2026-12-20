@@ -271,7 +271,7 @@ export function searchContract(factory: StoreFactory): void {
         await fixture(store);
         const visit = () => {};
         const folder = await rejectionOf(store.visitSearchRows({ folder: "Guide/Nope" }, visit));
-        const listed = await rejectionOf(store.listPages("Guide/Nope"));
+        const listed = await rejectionOf(store.listPages({ folder: "Guide/Nope" }));
         expect([folder.code, folder.details]).toEqual([listed.code, listed.details]);
         expect(folder.details).toEqual({ rule: "unknown-folder", path: "Guide/Nope" });
 

@@ -1,11 +1,10 @@
 import { realpathSync } from "node:fs";
 import pkg from "../../package.json" with { type: "json" };
+import type { Env } from "../core/env.ts";
 import { isCompiledBinary, UPDATE_SOURCES, type UpdateSources } from "../core/update-check.ts";
 import type { Logger } from "../log/logger.ts";
 import { checkForUpdate, type Fetcher, updateCheckOffByEnv } from "../service/update-check.ts";
 import type { AppStore } from "./state/app-state.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 export interface UpdateCheckDeps {
   /** Only a built binary checks: one run from the source is a checkout, updated with git. */

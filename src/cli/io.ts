@@ -1,6 +1,5 @@
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
-
-export type Env = Readonly<Record<string, string | undefined>>;
 
 /** Everything a call reads from or writes to its process, so tests can run calls in-process. */
 export interface CliIo {

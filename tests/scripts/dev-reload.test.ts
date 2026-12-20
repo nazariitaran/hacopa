@@ -29,7 +29,7 @@ import {
   deleteMilestone,
   listMilestones,
   moveMilestone,
-  renameMilestone,
+  updateMilestone,
 } from "../../src/service/milestones.ts";
 import {
   createPage,
@@ -40,13 +40,7 @@ import {
   setPageArchived,
   writePageBody,
 } from "../../src/service/pages.ts";
-import {
-  createPlan,
-  deletePlan,
-  listPlans,
-  renamePlan,
-  updatePlan,
-} from "../../src/service/plans.ts";
+import { createPlan, deletePlan, listPlans, updatePlan } from "../../src/service/plans.ts";
 import { openProject, resolveProject } from "../../src/service/projects.ts";
 import { listTickets, updateTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
@@ -169,7 +163,7 @@ async function build(place: Place): Promise<void> {
     await updateTicket(project, 3, { milestone: "dropped" });
     await deleteMilestone(project, dropped.id);
     await moveMilestone(project, uber.id, "before", "Alpha");
-    await renameMilestone(project, beta.id, "Beta 2");
+    await updateMilestone(project, beta.id, { name: "Beta 2" });
 
     await createPlan(project, {
       name: "Launch",
@@ -180,7 +174,7 @@ async function build(place: Place): Promise<void> {
     const gone = await createPlan(project, { name: "Gone", filter: "id = 1" });
     const rest = await createPlan(project, { name: "Rest", filter: 'milestone != "Beta 2"' });
     await updatePlan(project, rest.id, { filter: "id = 1" });
-    await renamePlan(project, rest.id, "Ärger");
+    await updatePlan(project, rest.id, { name: "Ärger" });
     await deletePlan(project, gone.id);
   });
 }
@@ -217,7 +211,10 @@ async function withHandle(home: string, use: (project: ProjectHandle) => Promise
 async function pagesOf(home: string): Promise<unknown> {
   let found: unknown;
   await withHandle(home, async (project) => {
-    found = [await listFolders(project, true), await readAllPages(project, true)];
+    found = [
+      await listFolders(project, { includeArchived: true }),
+      await readAllPages(project, { includeArchived: true }),
+    ];
   });
   return found;
 }

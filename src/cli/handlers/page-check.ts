@@ -45,7 +45,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     targets = [{ name: page.name, body: page.body }];
   } else {
     const includeArchived = call.boolean("include-archived");
-    const all = await readAllPages(project, includeArchived);
+    const all = await readAllPages(project, { includeArchived });
     // A link to an archived page is no broken link, so only a list that holds them resolves links.
     if (includeArchived) allPages = all;
     targets = all.map((page) => ({ name: page.name, body: page.body }));
@@ -81,7 +81,9 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
     needsPlans,
     ticketIds,
   });
-  const pages = needsPages ? (allPages ?? (await listPages(project, undefined, true))) : undefined;
+  const pages = needsPages
+    ? (allPages ?? (await listPages(project, { includeArchived: true })))
+    : undefined;
 
   const checkDiagram = parsed.some((entry) => mermaidFences(entry.page).length > 0)
     ? (await import("../../core/markdown/diagram/check.ts")).checkDiagram

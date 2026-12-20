@@ -1,7 +1,7 @@
 import { checkProjectName, defaultProjectName } from "../core/entities/project.ts";
-import { HacopaError } from "../core/errors.ts";
+import type { Env } from "../core/env.ts";
+import { HacopaError, hasCode } from "../core/errors.ts";
 import { isProjectId, type ProjectId } from "../core/ids.ts";
-import { dataFolder } from "../store/paths.ts";
 import {
   canonicalFolder,
   lockRegistry,
@@ -18,17 +18,11 @@ import {
 import { createProjectDatabase, openProjectDatabase } from "../store/sqlite/sqlite-store.ts";
 import { mainCheckoutOf } from "../store/worktree.ts";
 import { handleFor, type ProjectHandle, storeOf } from "./handle.ts";
+import { dataFolder } from "./paths.ts";
 
 export type { ProjectHandle } from "./handle.ts";
 
-type Env = Readonly<Record<string, string | undefined>>;
-
-export interface Project {
-  readonly id: ProjectId;
-  readonly name: string;
-  /** Absolute paths with symlinks resolved. */
-  readonly folders: readonly string[];
-}
+export type Project = RegistryProject;
 
 /** A project and the folder a call registered for it. */
 export interface RegisteredFolder {
@@ -42,13 +36,6 @@ export interface CallPlace {
   readonly env: Env;
 }
 
-function toProject(project: RegistryProject): Project {
-  if (!isProjectId(project.id)) {
-    throw new HacopaError("unexpected", "the registry holds an id that is not a project id");
-  }
-  return { id: project.id, name: project.name, folders: project.folders };
-}
-
 function names(registry: Registry): string[] {
   return registry.projects.map((p) => p.name);
 }
@@ -60,7 +47,7 @@ function knownProjects(registry: Registry): string {
 
 function named(registry: Registry, name: string): Project {
   const project = projectByName(registry, name);
-  if (project !== undefined) return toProject(project);
+  if (project !== undefined) return project;
   throw new HacopaError("not-found", `no project is named "${name}"; ${knownProjects(registry)}`, {
     name,
     projects: names(registry),
@@ -73,7 +60,7 @@ export function findProjectIdByName(name: string, env: Env): ProjectId {
 }
 
 export function listProjects(env: Env): Project[] {
-  return readRegistry({ env }).projects.map(toProject);
+  return [...readRegistry({ env }).projects];
 }
 
 /**
@@ -86,7 +73,7 @@ function initFolders(cwd: string): { folder: string; target: string } {
 }
 
 /** Where every project's data lives: `~/.hacopa`, or what `HACOPA_HOME` names. */
-export function dataFolderOf(env: Readonly<Record<string, string | undefined>>): string {
+export function dataFolderOf(env: Env): string {
   return dataFolder(env);
 }
 
@@ -196,7 +183,7 @@ export function linkFolder(place: CallPlace & { readonly project: string }): Reg
   const linked = projectById(next, project.id);
   if (linked === undefined) throw new HacopaError("unexpected", "the linked project vanished");
   lock.write(next);
-  return { project: toProject(linked), folder: target };
+  return { project: linked, folder: target };
 }
 
 function realFolder(cwd: string): string | undefined {
@@ -220,10 +207,10 @@ export function resolveProject(
   const folder = realFolder(place.cwd);
   if (folder !== undefined) {
     const own = projectByFolder(registry, folder);
-    if (own !== undefined) return toProject(own);
+    if (own !== undefined) return own;
     const main = mainCheckoutOf(folder);
     const shared = main === undefined ? undefined : projectByFolder(registry, main);
-    if (shared !== undefined) return toProject(shared);
+    if (shared !== undefined) return shared;
   }
   throw new HacopaError(
     "no-project",
@@ -232,10 +219,6 @@ export function resolveProject(
       knownProjects(registry),
     { projects: names(registry) },
   );
-}
-
-function hasCode(error: unknown, code: string): boolean {
-  return error instanceof HacopaError && error.code === code;
 }
 
 /**
@@ -262,6 +245,14 @@ export async function openProject(project: Project, env: Env): Promise<ProjectHa
 }
 
 /**
+ * Fails with `schema-version` when the project's database now has another version stamp than the
+ * one this hacopa reads, as after an upgrade by another process. It only reads the stamp.
+ */
+export function checkProjectSchema(project: ProjectHandle): Promise<void> {
+  return storeOf(project).checkSchemaVersion();
+}
+
+/**
  * Renames the project in its database, then in the registry, under the registry lock. A stop between
  * the two writes leaves the registry's old name, which still opens the project, and the next rename
  * writes both. The project's folder keeps its id and does not move.
@@ -278,13 +269,5 @@ export async function renameProject(
   lock.write(next);
   const renamed = projectById(next, handle.id);
   if (renamed === undefined) throw new HacopaError("unexpected", "the renamed project vanished");
-  return toProject(renamed);
-}
-
-/** The project's id and name as its database holds them. */
-export async function projectRecord(
-  handle: ProjectHandle,
-): Promise<{ readonly id: string; readonly name: string }> {
-  const { id, name } = await storeOf(handle).getProject();
-  return { id, name };
+  return renamed;
 }

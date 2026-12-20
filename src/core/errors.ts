@@ -42,6 +42,10 @@ export class HacopaError extends Error {
   }
 }
 
+export function hasCode(error: unknown, code: ErrorCode): error is HacopaError {
+  return error instanceof HacopaError && error.code === code;
+}
+
 export function exitCodeOf(code: ErrorCode): 1 | 2 {
   return code === "usage" ? 2 : 1;
 }

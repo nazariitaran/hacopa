@@ -1,7 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { shortPath } from "../../service/user-settings.ts";
+import { shortPath } from "../../service/paths.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { formatKeys } from "../commands/key-hint.ts";
 import { useCommandContext, useCommandLayer, useCommandRegistry } from "../commands/layers.tsx";

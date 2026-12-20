@@ -7,8 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPage } from "../src/service/pages.ts";
+import { setProjectSetting } from "../src/service/project-settings.ts";
 import { createProject, openProject } from "../src/service/projects.ts";
-import { setProjectSetting } from "../src/service/settings.ts";
 import { median, runPty, timeOf } from "../tests/tui/pty.ts";
 
 const REPO = join(import.meta.dir, "..");

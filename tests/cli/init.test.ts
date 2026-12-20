@@ -10,7 +10,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { readLog } from "../../src/service/logs.ts";
+import { readLog } from "../../src/log/read.ts";
+import { logFolder } from "../../src/service/paths.ts";
 import { addFolder } from "../../src/store/registry.ts";
 import {
   freshHome,
@@ -270,7 +271,7 @@ describe("a command that needs a project", () => {
     const folder = workFolder();
     const { id } = JSON.parse((await init(home, folder)).stdout);
     await where(home, folder);
-    const calls = readLog({ HACOPA_HOME: home }, { level: "info" });
+    const calls = readLog(logFolder({ HACOPA_HOME: home }), { level: "info" });
     expect(calls.map((line) => [line.command, line.project])).toEqual([
       ["init", id],
       ["where", id],

@@ -1,4 +1,4 @@
-import { shortPath } from "../../service/user-settings.ts";
+import { shortPath } from "../../service/paths.ts";
 import { askForm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
 

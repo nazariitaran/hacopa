@@ -109,7 +109,7 @@ export async function commentList(call: Call): Promise<CommandOutput> {
     status: status as "open" | "resolved" | "all",
     includeArchived: call.boolean("include-archived"),
   });
-  const pages = await listPages(project, undefined, true);
+  const pages = await listPages(project, { includeArchived: true });
   const pageNames = new Map(pages.map((p) => [p.id, p.name]));
 
   const ordered =

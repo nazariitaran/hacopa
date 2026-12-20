@@ -3,7 +3,7 @@ import type { CliIo } from "../../src/cli/io.ts";
 import type { CommandSpec } from "../../src/cli/registry.ts";
 import { type CallOutcome, runCli } from "../../src/cli/run.ts";
 import { HacopaError } from "../../src/core/errors.ts";
-import { projectRecord } from "../../src/service/projects.ts";
+import { storeOf } from "../../src/service/handle.ts";
 
 export const TEST_COMMANDS: readonly CommandSpec[] = [
   {
@@ -73,7 +73,7 @@ export const TEST_COMMANDS: readonly CommandSpec[] = [
     needsProject: true,
     run: async (call) => {
       const project = call.resolvedProject();
-      const record = await projectRecord(project);
+      const record = await storeOf(project).getProject();
       return { value: { id: project.id, name: project.name, record }, text: project.name };
     },
   },

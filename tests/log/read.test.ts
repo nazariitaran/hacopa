@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import { commandName, createLogger } from "../../src/log/logger.ts";
-import { logFolder, readLog } from "../../src/service/logs.ts";
+import { readLog } from "../../src/log/read.ts";
 import { freshHome } from "../workspace.ts";
 
 function projectId(): ProjectId {
@@ -12,17 +12,13 @@ function projectId(): ProjectId {
   return id;
 }
 
-describe("service/logs", () => {
-  test("logFolder returns the logs folder inside HACOPA_HOME and readLog returns empty when missing", () => {
-    const home = freshHome();
-    const env = { HACOPA_HOME: home };
-    expect(logFolder(env)).toBe(join(home, "logs"));
-    expect(readLog(env, { level: "debug" })).toEqual([]);
+describe("log/read", () => {
+  test("readLog returns nothing for a folder that does not exist", () => {
+    expect(readLog(join(freshHome(), "logs"), { level: "debug" })).toEqual([]);
   });
 
   test("readLog reads days in chronological order and filters by level and project", () => {
-    const env = { HACOPA_HOME: freshHome() };
-    const folder = logFolder(env);
+    const folder = join(freshHome(), "logs");
     const p1 = projectId();
     const p2 = projectId();
 
@@ -51,38 +47,37 @@ describe("service/logs", () => {
     // Non-log files are ignored.
     writeFileSync(join(folder, "notes.txt"), '{"not":"a log"}\n');
 
-    expect(readLog(env, { level: "debug" }).map((line) => line.event)).toEqual([
+    expect(readLog(folder, { level: "debug" }).map((line) => line.event)).toEqual([
       "cli.parse",
       "cli.call",
       "cli.warn",
       "tui.crash",
       "tui.exit",
     ]);
-    expect(readLog(env, { level: "info" }).map((line) => line.event)).toEqual([
+    expect(readLog(folder, { level: "info" }).map((line) => line.event)).toEqual([
       "cli.call",
       "cli.warn",
       "tui.crash",
       "tui.exit",
     ]);
-    expect(readLog(env, { level: "warn" }).map((line) => line.event)).toEqual([
+    expect(readLog(folder, { level: "warn" }).map((line) => line.event)).toEqual([
       "cli.warn",
       "tui.crash",
     ]);
-    expect(readLog(env, { level: "error" }).map((line) => line.event)).toEqual(["tui.crash"]);
+    expect(readLog(folder, { level: "error" }).map((line) => line.event)).toEqual(["tui.crash"]);
 
-    expect(readLog(env, { level: "debug", project: p1 }).map((line) => line.event)).toEqual([
+    expect(readLog(folder, { level: "debug", project: p1 }).map((line) => line.event)).toEqual([
       "cli.parse",
       "cli.call",
       "cli.warn",
     ]);
-    expect(readLog(env, { level: "debug", project: p2 }).map((line) => line.event)).toEqual([
+    expect(readLog(folder, { level: "debug", project: p2 }).map((line) => line.event)).toEqual([
       "tui.crash",
     ]);
   });
 
   test("readLog skips malformed JSON and lines with missing or invalid required fields", () => {
-    const env = { HACOPA_HOME: freshHome() };
-    const folder = logFolder(env);
+    const folder = join(freshHome(), "logs");
     mkdirSync(folder, { recursive: true });
     const valid = JSON.stringify({
       time: "2026-11-22T12:00:00.000Z",
@@ -119,7 +114,7 @@ describe("service/logs", () => {
     ].join("\n");
     writeFileSync(join(folder, "2026-11-22.jsonl"), content);
 
-    const lines = readLog(env, { level: "debug" });
+    const lines = readLog(folder, { level: "debug" });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ event: "cli.call", pid: 123, front: "cli" });
   });

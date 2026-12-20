@@ -3,11 +3,7 @@ import { act } from "react";
 import type { MilestoneRecord } from "../../../src/core/entities/milestone.ts";
 import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
-import {
-  deleteMilestone,
-  renameMilestone,
-  setMilestoneDate,
-} from "../../../src/service/milestones.ts";
+import { deleteMilestone, updateMilestone } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";
 import { footerOf } from "../commands/harness.tsx";
@@ -49,11 +45,9 @@ async function project(): Promise<LoadedApp & { ids: number[] }> {
     [],
     ["Alpha", "Beta", "Gamma"],
   );
-  await setMilestoneDate(
-    loaded.handle,
-    await idOf(loaded.handle, "milestone", "Alpha"),
-    "2026-12-01",
-  );
+  await updateMilestone(loaded.handle, await idOf(loaded.handle, "milestone", "Alpha"), {
+    date: "2026-12-01",
+  });
   await loaded.app.actions.refresh();
   return loaded;
 }
@@ -553,11 +547,9 @@ describe("moving", () => {
 
   test("under a filter, a move passes the next milestone it shows, and a new one it hides clears it", async () => {
     const loaded = await project();
-    await setMilestoneDate(
-      loaded.handle,
-      await idOf(loaded.handle, "milestone", "Gamma"),
-      "2026-12-24",
-    );
+    await updateMilestone(loaded.handle, await idOf(loaded.handle, "milestone", "Gamma"), {
+      date: "2026-12-24",
+    });
     await loaded.app.actions.refresh();
     const page = await mountMilestones(loaded);
     const filtered = await step(page.setup, () => loaded.app.actions.queryMilestones("2026"));
@@ -790,7 +782,7 @@ describe("a refresh after a write elsewhere", () => {
       loaded.fixture.env,
     );
     try {
-      await renameMilestone(other, await idOf(other, "milestone", "Alpha"), "Launch");
+      await updateMilestone(other, await idOf(other, "milestone", "Alpha"), { name: "Launch" });
     } finally {
       await other.close();
     }

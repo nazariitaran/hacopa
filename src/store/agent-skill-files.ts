@@ -10,10 +10,9 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type AgentTarget, isHacopaStub, SKILL_NAME } from "../core/agent-skill.ts";
+import type { Env } from "../core/env.ts";
 import { HacopaError } from "../core/errors.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /**
  * The home folder the agents' folders are under: `HOME`, as the agents read it, else the system's.

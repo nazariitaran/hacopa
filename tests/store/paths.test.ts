@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { isProjectId } from "../../src/core/ids.ts";
 import {
   dataFolder,
-  isProjectId,
   logFolder,
   projectDatabasePath,
   projectFolder,

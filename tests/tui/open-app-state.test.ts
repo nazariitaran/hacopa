@@ -8,13 +8,13 @@ import { createFolder } from "../../src/service/folders.ts";
 import { createMilestone } from "../../src/service/milestones.ts";
 import { createPage } from "../../src/service/pages.ts";
 import { createPlan } from "../../src/service/plans.ts";
+import { setProjectSetting } from "../../src/service/project-settings.ts";
 import {
   createProject,
   listProjects,
   openProject,
   resolveProject,
 } from "../../src/service/projects.ts";
-import { setProjectSetting } from "../../src/service/settings.ts";
 import { createTicket } from "../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { SCHEMA_VERSION } from "../../src/store/sqlite/database.ts";

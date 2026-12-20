@@ -1,8 +1,7 @@
 import type { InputKeyBinding } from "@opentui/core";
+import type { Env } from "../../core/env.ts";
 import type { EditingKeys } from "../../core/settings.ts";
-import { userEditingKeys } from "../../service/user-settings.ts";
-
-type Env = Readonly<Record<string, string | undefined>>;
+import { userSettings } from "../../service/user-settings.ts";
 
 export type EditingFamily = "mac" | "pc";
 export type FieldKind = "input" | "textarea";
@@ -15,7 +14,7 @@ export function editingFamily(setting: EditingKeys, platform: string): EditingFa
 /** The user's family; the platform's when `settings.json` does not read, which the app state shows. */
 export function userEditingFamily(env: Env, platform: string = process.platform): EditingFamily {
   try {
-    return editingFamily(userEditingKeys(env), platform);
+    return editingFamily(userSettings(env).editingKeys, platform);
   } catch {
     return editingFamily("platform", platform);
   }

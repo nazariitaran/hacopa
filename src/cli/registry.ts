@@ -1,6 +1,6 @@
+import type { Env } from "../core/env.ts";
 import type { Logger } from "../log/logger.ts";
 import type { ProjectHandle } from "../service/projects.ts";
-import type { Env } from "./io.ts";
 
 /** `strings` is a repeatable string flag, as in `--tag a --tag b`. */
 export type FlagKind = "boolean" | "string" | "strings";

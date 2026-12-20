@@ -238,7 +238,7 @@ export function pageContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await tree(store);
           expect((await store.listPages()).map((p) => p.name)).toEqual(TREE_ORDER);
-          expect((await store.listPages("")).map((p) => p.name)).toEqual(TREE_ORDER);
+          expect((await store.listPages({ folder: "" })).map((p) => p.name)).toEqual(TREE_ORDER);
         });
       });
 
@@ -258,12 +258,12 @@ export function pageContract(factory: StoreFactory): void {
         await withNewStore(factory, async (store) => {
           await tree(store);
           const names = async (folder: string | number) =>
-            (await store.listPages(folder)).map((p) => p.name);
+            (await store.listPages({ folder })).map((p) => p.name);
           expect(await names("guide")).toEqual(["Install", "linux", "Overview"]);
           expect(await names("Guide/Setup")).toEqual(["Install", "linux"]);
           expect(await names(3)).toEqual(["Ideas"]);
           for (const path of ["Nope", "Guide/", "Guide//Setup"]) {
-            const error = await rejectionOf(store.listPages(path));
+            const error = await rejectionOf(store.listPages({ folder: path }));
             expect([error.code, error.details]).toEqual([
               "validation",
               { rule: "unknown-folder", path },
