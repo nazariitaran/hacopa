@@ -16,21 +16,17 @@ export function parsedId(text: string): number | undefined {
   return ID.test(text) && Number.isSafeInteger(id) ? id : undefined;
 }
 
-/**
- * The `<id>` argument of a command that changes a thing. It is a usage error when it is not a
- * positive whole number, so a name fails before the project opens; its value is not echoed.
- */
-export function idArg(line: CallLine, command: string, kind: string): number {
-  const id = parsedId(line.arg("id"));
+/** A name is a usage error before the project opens; its value is not echoed. */
+export function idArg(line: CallLine, kind: string, name = "id"): number {
+  const id = parsedId(line.arg(name));
   if (id === undefined) {
-    throw usageError(`<id> is a ${kind} id, a positive whole number`, command.split(" "), {
-      argument: "id",
+    throw usageError(`<${name}> is a ${kind} id, a positive whole number`, line.commandPath, {
+      argument: name,
     });
   }
   return id;
 }
 
-/** Every thing of the kind, with the name a reference addresses it by. */
 export async function refCandidates(
   project: ProjectHandle,
   kind: OpenKind,
@@ -58,15 +54,12 @@ export async function refCandidates(
   }
 }
 
-/** The id of the page at `path`, a flag's or a comment's page, which is never read as an id. */
+/** `path` is never read as an id, even when it is all digits. */
 export async function pageIdAt(project: ProjectHandle, path: string): Promise<number> {
   return resolveOpenTarget({ kind: "page", name: path }, await refCandidates(project, "page")).id;
 }
 
-/**
- * The id of the thing a read command's `<ref>` addresses: an id as given, which the read itself
- * checks, or the id of the thing with that name (a ticket's title, a page's path).
- */
+/** An id is returned as given: the read itself checks that it exists. */
 export async function refId(project: ProjectHandle, kind: OpenKind, ref: string): Promise<number> {
   const target = openTarget(kind, ref);
   if ("id" in target) return target.id;

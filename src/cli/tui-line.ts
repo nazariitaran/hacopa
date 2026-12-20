@@ -2,7 +2,6 @@ import { type OpenTarget, openTarget } from "../core/open-target.ts";
 import { parseLine } from "./args.ts";
 import { type CommandSpec, createRegistry } from "./registry.ts";
 
-/** What the TUI starts with: the project `--project` names, and the screen to open over its page. */
 export interface TuiLine {
   readonly project?: string;
   readonly open?: OpenTarget;

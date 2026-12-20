@@ -1,4 +1,4 @@
-import { HacopaError, type JsonValue } from "../core/errors.ts";
+import { HacopaError, type JsonValue } from "../../core/errors.ts";
 import {
   isProjectSettingKey,
   isSettingScope,
@@ -13,11 +13,16 @@ import {
   USER_SETTING_KEYS,
   type UserSettingKey,
   userSettingFromText,
-} from "../core/settings.ts";
-import { getProjectSetting, listProjectSettings, setProjectSetting } from "../service/settings.ts";
-import { getUserSetting, listUserSettings, setUserSetting } from "../service/user-settings.ts";
-import { usageError } from "./args.ts";
-import type { Call, CallLine, CommandOutput } from "./registry.ts";
+} from "../../core/settings.ts";
+import {
+  getProjectSetting,
+  listProjectSettings,
+  setProjectSetting,
+} from "../../service/settings.ts";
+import { getUserSetting, listUserSettings, setUserSetting } from "../../service/user-settings.ts";
+import { usageError } from "../args.ts";
+import { columns } from "../output.ts";
+import type { Call, CallLine, CommandOutput } from "../registry.ts";
 
 type Addressed =
   | { readonly scope: "user"; readonly key: UserSettingKey }
@@ -44,7 +49,7 @@ function addressedIn(scope: SettingScope, key: string): Addressed {
 }
 
 /** The setting the call names: in `--scope` when given, else in the one scope that has the key. */
-function addressed(call: CallLine, command: string): Addressed {
+function addressed(call: CallLine): Addressed {
   const key = call.arg("key");
   const scope = scopeFlag(call);
   if (scope !== undefined) return addressedIn(scope, key);
@@ -62,7 +67,7 @@ function addressed(call: CallLine, command: string): Addressed {
   if (other !== undefined) {
     throw usageError(
       `"${key}" is a user and a project setting; pass --scope user or --scope project`,
-      ["settings", command],
+      call.commandPath,
       { key, scopes: [...scopes] },
     );
   }
@@ -73,12 +78,8 @@ export function listNeedsProject(call: CallLine): boolean {
   return scopeFlag(call) !== "user";
 }
 
-export function getNeedsProject(call: CallLine): boolean {
-  return addressed(call, "get").scope === "project";
-}
-
-export function setNeedsProject(call: CallLine): boolean {
-  return addressed(call, "set").scope === "project";
+export function keyNeedsProject(call: CallLine): boolean {
+  return addressed(call).scope === "project";
 }
 
 function valueText(value: JsonValue): string {
@@ -91,27 +92,17 @@ function row(entry: SettingEntry): string[] {
   return [entry.scope, entry.key, `${valueText(entry.value)}${suffix}`];
 }
 
-function table(rows: readonly string[][]): string {
-  const widths = [0, 1].map((column) =>
-    Math.max(...rows.map((cells) => cells[column]?.length ?? 0)),
-  );
-  return rows
-    .map((cells) => cells.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join("  "))
-    .join("\n");
-}
-
-/** Without `--scope`, the user settings and then the project's. */
 export async function settingsList(call: Call): Promise<CommandOutput> {
   const scope = scopeFlag(call);
   const entries = [
     ...(scope === "project" ? [] : listUserSettings(call.env)),
     ...(scope === "user" ? [] : await listProjectSettings(call.resolvedProject())),
   ];
-  return { value: entries, text: table(entries.map(row)) };
+  return { value: entries, text: columns(entries.map(row)) };
 }
 
 export async function settingsGet(call: Call): Promise<CommandOutput> {
-  const setting = addressed(call, "get");
+  const setting = addressed(call);
   const entry =
     setting.scope === "user"
       ? getUserSetting(call.env, setting.key)
@@ -121,7 +112,7 @@ export async function settingsGet(call: Call): Promise<CommandOutput> {
 
 /** An empty value puts the setting back to its default. */
 export async function settingsSet(call: Call): Promise<CommandOutput> {
-  const setting = addressed(call, "set");
+  const setting = addressed(call);
   const text = call.arg("value");
   const entry =
     setting.scope === "user"
@@ -131,5 +122,5 @@ export async function settingsSet(call: Call): Promise<CommandOutput> {
           projectSettingFromText(setting.key, text),
           call.env,
         );
-  return { value: entry, text: table([row(entry)]) };
+  return { value: entry, text: columns([row(entry)]) };
 }

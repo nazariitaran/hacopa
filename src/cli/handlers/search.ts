@@ -1,16 +1,21 @@
-import { SEARCH_DEFAULTS, SEARCH_KINDS, type SearchHit, type SearchKind } from "../core/search.ts";
-import type { SearchScope } from "../core/search-rows.ts";
+import {
+  SEARCH_DEFAULTS,
+  SEARCH_KINDS,
+  type SearchHit,
+  type SearchKind,
+} from "../../core/search.ts";
+import type { SearchScope } from "../../core/search-rows.ts";
 import {
   type ProjectSearchOptions,
   type ProjectSearchResult,
   type SearchMeta,
   searchProject,
-} from "../service/search.ts";
-import { usageError } from "./args.ts";
-import { parsedId } from "./refs.ts";
-import type { Call, CallLine, CommandOutput } from "./registry.ts";
+} from "../../service/search.ts";
+import { usageError } from "../args.ts";
+import { counted } from "../output.ts";
+import { parsedId } from "../refs.ts";
+import type { Call, CallLine, CommandOutput } from "../registry.ts";
 
-const PATH = ["search"];
 const SCOPES: readonly SearchScope[] = ["tickets", "pages", "comments"];
 const OFFSET = /^(?:0|[1-9][0-9]*)$/;
 
@@ -23,30 +28,29 @@ function countFlag(line: CallLine, name: string, least: 0 | 1): number | undefin
   if (value === undefined) return undefined;
   const count = least === 1 ? parsedId(value) : OFFSET.test(value) ? Number(value) : undefined;
   if (count === undefined || !Number.isSafeInteger(count)) {
-    throw usageError(`--${name} takes a whole number, at least ${least}`, PATH, {
+    throw usageError(`--${name} takes a whole number, at least ${least}`, line.commandPath, {
       flag: `--${name}`,
     });
   }
   return count;
 }
 
-function clash(first: string, second: string): never {
-  throw usageError(`${first} and ${second} cannot be given together`, PATH, {
+function clash(line: CallLine, first: string, second: string): never {
+  throw usageError(`${first} and ${second} cannot be given together`, line.commandPath, {
     flags: [first, second],
   });
 }
 
-/** The flags as search options; a malformed number, scope or mix of filters is `usage`. */
 export function searchOptions(line: CallLine): ProjectSearchOptions {
   const scope = line.string("in");
   if (scope !== undefined && !isScope(scope)) {
-    throw usageError(`--in takes one of ${SCOPES.join(", ")}`, PATH, { flag: "--in" });
+    throw usageError(`--in takes one of ${SCOPES.join(", ")}`, line.commandPath, { flag: "--in" });
   }
   const folder = line.string("folder");
   const status = line.string("status");
-  if (folder !== undefined && status !== undefined) clash("--folder", "--status");
-  if (scope === "tickets" && folder !== undefined) clash("--in tickets", "--folder");
-  if (scope === "pages" && status !== undefined) clash("--in pages", "--status");
+  if (folder !== undefined && status !== undefined) clash(line, "--folder", "--status");
+  if (scope === "tickets" && folder !== undefined) clash(line, "--in tickets", "--folder");
+  if (scope === "pages" && status !== undefined) clash(line, "--in pages", "--status");
   const perItem = countFlag(line, "per-item", 1);
   const limit = countFlag(line, "limit", 1);
   const offset = countFlag(line, "offset", 0);
@@ -112,7 +116,6 @@ function placeOf(meta: SearchMeta): object {
   }
 }
 
-/** What the item line names beside the kind and id. */
 function placeText(meta: SearchMeta, title: string | undefined): string {
   switch (meta.kind) {
     case "ticket":
@@ -126,10 +129,8 @@ function placeText(meta: SearchMeta, title: string | undefined): string {
   }
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 function hitsText(shown: number, all: number): string {
-  return shown === all ? plural(all, "hit") : `${shown} of ${all} hits`;
+  return shown === all ? counted(all, "hit") : `${shown} of ${all} hits`;
 }
 
 function cutOf(
@@ -204,23 +205,23 @@ export async function search(call: Call): Promise<CommandOutput> {
     for (const out of results[index]?.matches ?? []) lines.push(...matchText(out));
     lines.push("");
   });
-  const totals = `${plural(result.items, "item")}, ${plural(result.hits, "hit")}`;
+  const totals = `${counted(result.items, "item")}, ${counted(result.hits, "hit")}`;
   lines.push(
     Object.keys(cut).length === 0
       ? totals
-      : `${totals}; shown ${plural(results.length, "item")}, ${plural(result.shownHits, "hit")}`,
+      : `${totals}; shown ${counted(results.length, "item")}, ${counted(result.shownHits, "hit")}`,
   );
   const left = SEARCH_KINDS.flatMap((kind) => {
     const count = cut[kind];
     return count === undefined
       ? []
-      : [`${kind}: ${plural(count.items, "item")}, ${plural(count.hits, "hit")}`];
+      : [`${kind}: ${counted(count.items, "item")}, ${counted(count.hits, "hit")}`];
   });
   if (left.length > 0) lines.push(`left out: ${left.join("; ")}`);
   if (result.next !== null) lines.push(`--offset ${result.next} for more`);
   if (result.pastPerItem > 0) {
     lines.push(
-      `--per-item ${result.mostHits} for the ${plural(result.pastPerItem, "hit")} past ${perItemOf(options)} per item`,
+      `--per-item ${result.mostHits} for the ${counted(result.pastPerItem, "hit")} past ${perItemOf(options)} per item`,
     );
   }
   lines.push(READ_MORE);

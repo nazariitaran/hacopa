@@ -4,7 +4,7 @@ import { Database } from "bun:sqlite";
 import { expect } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { type ErrorCode, exitCodeOf } from "../../src/core/errors.ts";
 import type { ProjectHandle } from "../../src/service/handle.ts";
 import { openProject, resolveProject } from "../../src/service/projects.ts";

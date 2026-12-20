@@ -26,7 +26,7 @@ export interface ParsedLine {
   readonly globals: Globals;
 }
 
-export function helpCommand(path: readonly string[]): string {
+function helpCommand(path: readonly string[]): string {
   return ["hacopa", ...path, "--help"].join(" ");
 }
 

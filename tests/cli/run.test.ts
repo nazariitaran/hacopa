@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import pkg from "../../package.json" with { type: "json" };
 import { encodeJson } from "../../src/cli/output.ts";
+import type { CallLine, CommandSpec } from "../../src/cli/registry.ts";
 import { freshHome, workFolder } from "../workspace.ts";
 import { run, TEST_COMMANDS } from "./harness.ts";
 import { newerSchemaProject } from "./project-calls.ts";
@@ -208,6 +209,28 @@ describe("usage errors", () => {
     const result = await run(["sample", "show", "--json"]);
     expect(result.exitCode).toBe(2);
     expect(errorOf(result.stderr).details).toEqual({ argument: "id" });
+  });
+
+  test("check, needsProject and run know the command's path", async () => {
+    const seen: (readonly string[])[] = [];
+    const note = (line: CallLine) => {
+      seen.push(line.commandPath);
+      return false;
+    };
+    const command: CommandSpec = {
+      name: "sample deep show",
+      summary: "show a sample",
+      check: (line) => {
+        note(line);
+      },
+      needsProject: note,
+      run: (call) => {
+        note(call);
+        return { value: {} };
+      },
+    };
+    await run(["--json", "sample", "deep", "show"], { commands: [command] });
+    expect(seen).toEqual(Array(3).fill(["sample", "deep", "show"]));
   });
 });
 

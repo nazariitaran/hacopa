@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { tuiLine } from "../../src/cli/tui-line.ts";
 
 const line = (...argv: string[]) => tuiLine(argv, COMMANDS);

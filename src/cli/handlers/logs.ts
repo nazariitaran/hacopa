@@ -1,8 +1,8 @@
-import { HacopaError } from "../core/errors.ts";
-import { LEVELS, type Level } from "../log/logger.ts";
-import { type LogLine, readLog } from "../service/logs.ts";
-import { findProjectIdByName } from "../service/projects.ts";
-import type { Call, CommandOutput } from "./registry.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { LEVELS, type Level } from "../../log/logger.ts";
+import { type LogLine, readLog } from "../../service/logs.ts";
+import { findProjectIdByName } from "../../service/projects.ts";
+import type { Call, CommandOutput } from "../registry.ts";
 
 const HEAD = new Set(["time", "level", "pid", "front", "project", "event"]);
 const BELOW = new Set(["stack", "text"]);
@@ -19,7 +19,6 @@ function levelOf(value: string | undefined): Level {
   return level;
 }
 
-/** One line per log line; a stack or captured console text follows on indented lines. */
 function format(line: LogLine): string {
   const head = [line.time, line.level.padEnd(5), line.front, line.pid, line.project ?? "-"];
   head.push(line.event);

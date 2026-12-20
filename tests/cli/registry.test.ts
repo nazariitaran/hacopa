@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { type CommandSpec, createRegistry, type FlagSpec } from "../../src/cli/registry.ts";
 import { TEST_COMMANDS } from "./harness.ts";
 

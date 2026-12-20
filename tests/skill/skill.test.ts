@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { BUILT_IN_COMMANDS } from "../../src/cli/registry.ts";
 import { isHacopaStub } from "../../src/core/agent-skill.ts";
 import { ERROR_CODES, exitCodeOf } from "../../src/core/errors.ts";

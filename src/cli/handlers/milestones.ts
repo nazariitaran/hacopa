@@ -1,5 +1,4 @@
-import type { MilestoneRecord } from "../core/entities/milestone.ts";
-import type { OrderPlace } from "../core/order.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -9,40 +8,22 @@ import {
   renameMilestone,
   setMilestoneDate,
   setMilestoneDescription,
-} from "../service/milestones.ts";
-import { usageError } from "./args.ts";
-import { changedPlansText } from "./output.ts";
-import { idArg, refId } from "./refs.ts";
-import type { Call, CallLine, CommandOutput } from "./registry.ts";
-
-function tickets(count: number): string {
-  return `${count} ${count === 1 ? "ticket" : "tickets"}`;
-}
+} from "../../service/milestones.ts";
+import { changedText, columns } from "../output.ts";
+import { placeFlags } from "../place.ts";
+import { idArg, refId } from "../refs.ts";
+import type { Call, CallLine, CommandOutput } from "../registry.ts";
 
 function progress(milestone: MilestoneRecord): string {
   return `${milestone.complete}/${milestone.tickets}`;
 }
 
-/** One line per milestone in order: id, name, date or `-`, then complete over all its tickets. */
-export function milestoneListText(milestones: readonly MilestoneRecord[]): string {
+function milestoneListText(milestones: readonly MilestoneRecord[]): string {
   if (milestones.length === 0) return "no milestones";
-  const idWidth = Math.max(...milestones.map((m) => String(m.id).length));
-  const nameWidth = Math.max(...milestones.map((m) => m.name.length));
-  const dateWidth = Math.max(...milestones.map((m) => (m.date ?? "-").length));
-  return milestones
-    .map((m) =>
-      [
-        String(m.id).padStart(idWidth),
-        m.name.padEnd(nameWidth),
-        (m.date ?? "-").padEnd(dateWidth),
-        progress(m),
-      ].join("  "),
-    )
-    .join("\n");
+  return columns(milestones.map((m) => [m.id, m.name, m.date ?? "-", progress(m)]));
 }
 
-/** The fields one per line, then the description as written. */
-export function milestoneText(milestone: MilestoneRecord): string {
+function milestoneText(milestone: MilestoneRecord): string {
   const fields = [
     `milestone ${milestone.name}`,
     `id        ${milestone.id}`,
@@ -51,12 +32,6 @@ export function milestoneText(milestone: MilestoneRecord): string {
     `etag      ${milestone.etag}`,
   ].join("\n");
   return milestone.description === null ? fields : `${fields}\n\n${milestone.description}`;
-}
-
-function changedTickets(ticketIds: readonly number[]): string {
-  return ticketIds.length === 0
-    ? "no ticket changed"
-    : `${tickets(ticketIds.length)} changed: ${ticketIds.join(", ")}`;
 }
 
 function shownList(milestones: MilestoneRecord[]): CommandOutput {
@@ -90,21 +65,21 @@ export async function milestoneCreate(call: Call): Promise<CommandOutput> {
 export async function milestoneRename(call: Call): Promise<CommandOutput> {
   const rename = await renameMilestone(
     call.resolvedProject(),
-    idArg(call, "milestone rename", "milestone"),
+    idArg(call, "milestone"),
     call.arg("new name"),
     call.string("if-match"),
   );
   const text =
     rename.previousName === rename.milestone.name
       ? `milestone ${rename.milestone.name} already has that name: no change`
-      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changedTickets(rename.changedTicketIds)}\n${changedPlansText(rename.changedPlanIds)}`;
+      : `renamed milestone ${rename.previousName} to ${rename.milestone.name}\n${changedText("ticket", rename.changedTicketIds)}\n${changedText("plan", rename.changedPlanIds)}`;
   return { value: rename, text };
 }
 
 export async function milestoneDate(call: Call): Promise<CommandOutput> {
   const milestone = await setMilestoneDate(
     call.resolvedProject(),
-    idArg(call, "milestone date", "milestone"),
+    idArg(call, "milestone"),
     call.arg("date"),
     call.string("if-match"),
   );
@@ -118,7 +93,7 @@ export async function milestoneDate(call: Call): Promise<CommandOutput> {
 export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
   const milestone = await setMilestoneDescription(
     call.resolvedProject(),
-    idArg(call, "milestone describe", "milestone"),
+    idArg(call, "milestone"),
     call.arg("description"),
     call.string("if-match"),
   );
@@ -129,42 +104,25 @@ export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
   return { value: milestone, text };
 }
 
-const MOVE_FLAGS = ["--before", "--after"];
-
-/** Exactly one of `--before <name>` and `--after <name>`. */
-function milestonePlace(line: CallLine): [OrderPlace, string] {
-  const before = line.string("before");
-  const after = line.string("after");
-  if ((before === undefined) === (after === undefined)) {
-    throw usageError(`give exactly one of ${MOVE_FLAGS.join(", ")}`, ["milestone", "move"], {
-      flags: MOVE_FLAGS,
-    });
-  }
-  return before === undefined ? ["after", after ?? ""] : ["before", before];
-}
-
-export function checkMilestoneId(line: CallLine, command: string): void {
-  idArg(line, command, "milestone");
+export function checkMilestoneId(line: CallLine): void {
+  idArg(line, "milestone");
 }
 
 export function checkMilestoneMove(line: CallLine): void {
-  idArg(line, "milestone move", "milestone");
-  milestonePlace(line);
+  idArg(line, "milestone");
+  placeFlags(line);
 }
 
 export async function milestoneMove(call: Call): Promise<CommandOutput> {
-  const [place, anchor] = milestonePlace(call);
-  const id = idArg(call, "milestone move", "milestone");
+  const [place, anchor] = placeFlags(call);
+  const id = idArg(call, "milestone");
   return shownList(await moveMilestone(call.resolvedProject(), id, place, anchor));
 }
 
 export async function milestoneDelete(call: Call): Promise<CommandOutput> {
-  const deletion = await deleteMilestone(
-    call.resolvedProject(),
-    idArg(call, "milestone delete", "milestone"),
-  );
+  const deletion = await deleteMilestone(call.resolvedProject(), idArg(call, "milestone"));
   return {
     value: deletion,
-    text: `deleted milestone ${deletion.deleted.name}\n${changedTickets(deletion.changedTicketIds)}`,
+    text: `deleted milestone ${deletion.deleted.name}\n${changedText("ticket", deletion.changedTicketIds)}`,
   };
 }

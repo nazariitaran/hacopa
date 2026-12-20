@@ -122,7 +122,8 @@ Every CLI invocation enters `runCli(argv, io, commands)` (wrapped by `runProcess
 
 1. `parse()` builds the command registry and parses global/local flags and positional args.
 2. `configuredLevel()` validates `userSettings` and `HACOPA_LOG_LEVEL` (skipped for `--version`/help).
-3. `callLogger()` creates the per-call `cli` logger (mirroring to stderr on `--debug`).
+3. `callLogger()` (`src/cli/logging.ts`) creates the per-call `cli` logger (mirroring to stderr on
+   `--debug`).
 4. Fast path handles `--version`, `--help`, or empty argv (prints help, exit code 2).
 5. `checkComplete()` validates required args/flags; `spec.check()` runs command-specific syntax checks
    before any project lookup or stdin read.

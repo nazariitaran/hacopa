@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import { type CommandName, commandName, createLogger, logFileName } from "../../src/log/logger.ts";
 import { addProject } from "../../src/store/registry.ts";

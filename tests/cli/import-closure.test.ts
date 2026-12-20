@@ -12,6 +12,7 @@ const PARSER = join(REPO, "src/core/markdown/");
 const DIAGRAM = join(PARSER, "diagram/");
 const SYNTAX = join(PARSER, "syntax/");
 const DRAWING = join(REPO, "src/core/drawing/");
+const HANDLERS = join(REPO, "src/cli/handlers/");
 
 const home = mkdtempSync(join(tmpdir(), "hacopa-closure-"));
 const lists = mkdtempSync(join(tmpdir(), "hacopa-closure-lists-"));
@@ -52,6 +53,9 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
   expect(`${code} ${stderr}`).toBe("0 ");
   return readFileSync(out, "utf8").split("\n").filter(Boolean);
 }
+
+/** The command modules, each loaded only by the commands it runs. */
+const handlerModules = (modules: string[]) => modules.filter((path) => path.startsWith(HANDLERS));
 
 /** The parser itself: the diagram engine and the tokenizers in its folder have their own checks. */
 const parserModules = (modules: string[]) =>
@@ -103,6 +107,7 @@ describe("the CLI does not load the markdown parser", () => {
   test("hacopa --version", async () => {
     const modules = await loadedModules([MAIN, "--version"]);
     expect(modules).toContain(MAIN);
+    expect(handlerModules(modules)).toEqual([]);
     expect(parserModules(modules)).toEqual([]);
     expect(diagramModules(modules)).toEqual([]);
     expect(highlightingModules(modules)).toEqual([]);
@@ -112,43 +117,46 @@ describe("the CLI does not load the markdown parser", () => {
   // parser with import(). In order, each against the state the one before it left; this page
   // update runs on a page with no threads.
   test.each<[string, string[]]>([
-    ["src/cli/tickets.ts", ["ticket", "show", "1"]],
-    ["src/cli/statuses.ts", ["status", "list"]],
-    ["src/cli/tags.ts", ["tag", "list"]],
-    ["src/cli/milestones.ts", ["milestone", "show", "Launch"]],
-    ["src/cli/plans.ts", ["plan", "list"]],
-    ["src/cli/folders.ts", ["page-folder", "list"]],
-    ["src/cli/pages.ts", ["page", "list"]],
-    ["src/cli/pages.ts", ["page", "show", "guides/Install"]],
-    ["src/cli/pages.ts", ["page", "create", "Spare", "--body", "# Spare"]],
-    ["src/cli/pages.ts", ["page", "update", "1", "--body", "# Install twice"]],
-    ["src/cli/pages.ts", ["page", "rename", "3", "Extra"]],
-    ["src/cli/pages.ts", ["page", "move", "3", "--folder", "guides"]],
-    ["src/cli/pages.ts", ["page", "delete", "3"]],
-    ["src/cli/comments.ts", ["page-comment", "list"]],
-    ["src/cli/comments.ts", ["page-comment", "show", "1"]],
-    ["src/cli/comments.ts", ["page-comment", "reply", "1", "--body", "Done."]],
-    ["src/cli/comments.ts", ["page-comment", "resolve", "1"]],
-    ["src/cli/comments.ts", ["page-comment", "reopen", "1"]],
-    ["src/cli/comments.ts", ["page-comment", "delete", "1"]],
-    ["src/cli/comments.ts", ["ticket", "comment", "add", "1", "--body", "Looks good."]],
-    ["src/cli/comments.ts", ["ticket", "comment", "list", "1"]],
-    ["src/cli/comments.ts", ["ticket", "comment", "delete", "1"]],
-    ["src/cli/settings.ts", ["settings", "list"]],
-    ["src/cli/open.ts", ["ticket", "open", "1"]],
-    ["src/cli/syntax.ts", ["syntax"]],
+    ["src/cli/handlers/tickets.ts", ["ticket", "show", "1"]],
+    ["src/cli/handlers/statuses.ts", ["status", "list"]],
+    ["src/cli/handlers/tags.ts", ["tag", "list"]],
+    ["src/cli/handlers/milestones.ts", ["milestone", "show", "Launch"]],
+    ["src/cli/handlers/plans.ts", ["plan", "list"]],
+    ["src/cli/handlers/folders.ts", ["page-folder", "list"]],
+    ["src/cli/handlers/pages.ts", ["page", "list"]],
+    ["src/cli/handlers/pages.ts", ["page", "show", "guides/Install"]],
+    ["src/cli/handlers/pages.ts", ["page", "create", "Spare", "--body", "# Spare"]],
+    ["src/cli/handlers/pages.ts", ["page", "update", "1", "--body", "# Install twice"]],
+    ["src/cli/handlers/pages.ts", ["page", "rename", "3", "Extra"]],
+    ["src/cli/handlers/pages.ts", ["page", "move", "3", "--folder", "guides"]],
+    ["src/cli/handlers/pages.ts", ["page", "delete", "3"]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "list"]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "show", "1"]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "reply", "1", "--body", "Done."]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "resolve", "1"]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "reopen", "1"]],
+    ["src/cli/handlers/page-comments.ts", ["page-comment", "delete", "1"]],
+    [
+      "src/cli/handlers/ticket-comments.ts",
+      ["ticket", "comment", "add", "1", "--body", "Looks good."],
+    ],
+    ["src/cli/handlers/ticket-comments.ts", ["ticket", "comment", "list", "1"]],
+    ["src/cli/handlers/ticket-comments.ts", ["ticket", "comment", "delete", "1"]],
+    ["src/cli/handlers/settings.ts", ["settings", "list"]],
+    ["src/cli/handlers/open.ts", ["ticket", "open", "1"]],
+    ["src/cli/handlers/syntax.ts", ["syntax"]],
   ])("%s: hacopa %p", async (handler, line) => {
     const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
-    expect(modules).toContain(join(REPO, handler));
+    expect(handlerModules(modules)).toEqual([join(REPO, handler)]);
     expect(parserModules(modules)).toEqual([]);
     // The text plan is laid out in cells.
-    expect(diagramModules(modules)).toEqual(handler === "src/cli/plans.ts" ? [TEXT] : []);
+    expect(diagramModules(modules)).toEqual(handler === "src/cli/handlers/plans.ts" ? [TEXT] : []);
     expect(highlightingModules(modules)).toEqual([]);
   });
 
   test("hacopa page check loads the parser and no highlighting", async () => {
     const modules = await loadedModules([MAIN, "page", "check", "--project", fixture.name]);
-    expect(modules).toContain(join(REPO, "src/cli/page-check.ts"));
+    expect(modules).toContain(join(REPO, "src/cli/handlers/page-check.ts"));
     expect(parserModules(modules)).toContain(join(PARSER, "segments.ts"));
     expect(diagramModules(modules)).toEqual(FENCES);
     expect(highlightingModules(modules)).toEqual([]);
@@ -173,7 +181,7 @@ describe("the CLI does not load the markdown parser", () => {
       "--project",
       fixture.name,
     ]);
-    expect(exportedPage).toContain(join(REPO, "src/cli/export.ts"));
+    expect(exportedPage).toContain(join(REPO, "src/cli/handlers/export.ts"));
     expect(parserModules(exportedPage)).toContain(join(PARSER, "export/export.ts"));
     expect(diagramModules(exportedPage)).toEqual([]);
     expect(highlightingModules(exportedPage)).toEqual([]);
@@ -186,7 +194,7 @@ describe("the CLI does not load the markdown parser", () => {
       "--project",
       fixture.name,
     ]);
-    expect(exportedTicket).toContain(join(REPO, "src/cli/export.ts"));
+    expect(exportedTicket).toContain(join(REPO, "src/cli/handlers/export.ts"));
     expect(parserModules(exportedTicket)).toContain(join(PARSER, "export/export.ts"));
     expect(diagramModules(exportedTicket)).toEqual([]);
     expect(highlightingModules(exportedTicket)).toEqual([]);
@@ -197,7 +205,7 @@ describe("the CLI does not load the markdown parser", () => {
       ...[MAIN, "page-comment", "create", "Commented", "--quote", "Check the config."],
       ...["--body", "Clarify this.", "--project", fixture.name],
     ]);
-    expect(created).toContain(join(REPO, "src/cli/comments.ts"));
+    expect(created).toContain(join(REPO, "src/cli/handlers/page-comments.ts"));
     expect(parserModules(created)).toContain(join(PARSER, "anchors.ts"));
     expect(diagramModules(created)).toEqual([]);
     expect(highlightingModules(created)).toEqual([]);
@@ -206,7 +214,7 @@ describe("the CLI does not load the markdown parser", () => {
       ...[MAIN, "page", "update", "2", "--body", "# Guide\n\nPlease check the config.\n"],
       ...["--project", fixture.name],
     ]);
-    expect(updated).toContain(join(REPO, "src/cli/pages.ts"));
+    expect(updated).toContain(join(REPO, "src/cli/handlers/pages.ts"));
     expect(parserModules(updated)).toContain(join(PARSER, "anchors.ts"));
     expect(diagramModules(updated)).toEqual([]);
     expect(highlightingModules(updated)).toEqual([]);
@@ -214,7 +222,7 @@ describe("the CLI does not load the markdown parser", () => {
 });
 
 const SEARCH = [
-  "src/cli/search.ts",
+  "src/cli/handlers/search.ts",
   "src/service/search.ts",
   "src/core/search.ts",
   "src/core/search-rows.ts",

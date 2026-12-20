@@ -157,7 +157,6 @@ function listHelp(
   };
 }
 
-/** Help for the whole CLI, for a group such as `ticket`, or for one command. */
 export function helpFor(
   registry: Registry,
   path: readonly string[],

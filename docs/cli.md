@@ -23,20 +23,25 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
   runs only if this process created today's file, called after stdout/stderr flush.
 - Level comes solely from `HACOPA_LOG_LEVEL` (`error`, `warn`, `info`, `debug`; default `info`; no
   setting holds it). Invalid values fail with `validation` (`rule: "log-level"`) in both CLI and TUI.
-  In the CLI, `--debug` forces `debug` and mirrors lines to stderr (`logLevel()` in `src/cli/run.ts`).
+  In the CLI, `--debug` forces `debug` and mirrors lines to stderr (`logLevel()` in
+  `src/cli/logging.ts`).
   `--version` and help skip reading settings and `HACOPA_LOG_LEVEL`.
 - Every CLI call ends with `cli.call`; an `unexpected` failure logs `cli.unexpected` with its trace
   and points the user to today's log file. `hacopa logs` passes output through `core/sanitize`.
 
 ## Command specs and runner contract
 
-- Commands live in `COMMANDS` (`src/cli/commands.ts`) as `CommandSpec` entries; help and the site's
-  CLI reference (`help --json`) are generated from them. `BUILT_IN_COMMANDS` (`help`/`h`, `version` in
-  `src/cli/registry.ts`) are rewritten by `parseLine` and cannot be shadowed. `hidden: true` omits a
-  command from help listings, the site reference, and the skill test (which runs every non-hidden
-  command).
+- Commands live in `COMMANDS` (`src/cli/commands/index.ts`) as `CommandSpec` entries, a file per
+  command group; help and the site's CLI reference (`help --json`) are generated from them.
+  `BUILT_IN_COMMANDS` (`help`/`h`, `version` in `src/cli/registry.ts`) are rewritten by `parseLine`
+  and cannot be shadowed. `hidden: true` omits a command from help listings, the site reference, and
+  the skill test (which runs every non-hidden command).
+- Every file in `src/cli/commands/` loads on every call, so none imports a module of
+  `src/cli/handlers/` statically: `check`, `needsProject` and `run` load it with `import()`.
 - `spec.check` runs after generic argument/flag parsing and before `needsProject`, project lookup, and
   stdin (`-` is still literal in `check`), so syntax errors report `usage` without opening a project.
+- A handler never spells its own command: a usage error takes the `commandPath` of its call, which the
+  runner fills in from the spec.
 - `needsProject` (`true` or predicate) causes the runner to resolve and open the `ProjectHandle`,
   attach `project.id` to the logger, and close the handle in `finally`. Missing project → `no-project`.
 - Global flags (`--project`, `--json`, `--debug`, `--help`/`-h`, `--version`) work anywhere before
@@ -81,18 +86,18 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
   `src/cli/tui-line.ts`) launch the TUI on a TTY; without a TTY, the CLI validates the target and
   prints `{ kind, id, name }`. New open commands must be added to `OPEN_COMMANDS`, `COMMANDS`, and
   `OpenKind`.
-- **Plan commands**: `src/cli/plans.ts` delegates layout and tracing to `src/core/plan/` over
-  `getPlan` (no OpenTUI). On `plan trace`, the plan is loaded first; an id absent from the laid-out
-  plan throws `validation` with `details.rule: "not-in-plan"`, unless no ticket has that id
+- **Plan commands**: `src/cli/handlers/plans.ts` delegates layout and tracing to `src/core/plan/`
+  over `getPlan` (no OpenTUI). On `plan trace`, the plan is loaded first; an id absent from the
+  laid-out plan throws `validation` with `details.rule: "not-in-plan"`, unless no ticket has that id
   (`not-found`).
-- **Search**: `search` is the sole importer of `src/cli/search.ts` → `src/service/search.ts` →
-  `src/core/search.ts`, streaming via `visitSearchRows` and numbering lines with `bodyLines()` (matching
-  `--lines`).
+- **Search**: `search` is the sole importer of `src/cli/handlers/search.ts` →
+  `src/service/search.ts` → `src/core/search.ts`, streaming via `visitSearchRows` and numbering lines
+  with `bodyLines()` (matching `--lines`).
 - **Skill commands**: `skill show [topic]` embeds `src/core/skill/*.md` via text imports confined to
-  `src/cli/skill.ts` and opportunistically updates already-installed stubs via `refreshAgentSkills()`
-  (failures are logged and non-fatal; manually removed stubs are not recreated). Targets live in
-  `AGENT_TARGETS` (`src/core/agent-skill.ts`; adding an agent also adds a row to
-  `site/src/content/docs/getting-started/working-with-agents.md`). `setAgentSkills()`
+  `src/cli/handlers/skill.ts` and opportunistically updates already-installed stubs via
+  `refreshAgentSkills()` (failures are logged and non-fatal; manually removed stubs are not
+  recreated). Targets live in `AGENT_TARGETS` (`src/core/agent-skill.ts`; adding an agent also adds
+  a row to `site/src/content/docs/getting-started/working-with-agents.md`). `setAgentSkills()`
   (`src/service/agent-skills.ts`) refuses symlinks (`skill-folder`) and writes only into missing,
   empty, or `STUB_MARK`-tagged `SKILL.md` directories, removing empty directories on uninstall; a
   mid-run refusal saves what succeeded, while a refusal with zero changes leaves `agentSkills`
@@ -109,8 +114,9 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
     `hacopa page show --json`.
   - `--binary <path>` enforces the same budgets against baselines compiled with `BUILD_FLAGS`
     (`scripts/build-release.ts`).
-- Every command handler uses dynamic `import()` inside `spec.run` so unused modules stay off the
-  startup path. `tests/cli/import-closure.test.ts` enforces:
+- Dynamic `import()` in the specs keeps unused modules off the startup path.
+  `tests/cli/import-closure.test.ts` enforces:
+  - `--version` loads no module of `src/cli/handlers/`, and a command only its own.
   - The parser in `src/core/markdown/` loads only for `page check`, `page export`, `ticket export`,
     `page-comment create`, and `page update` on pages that have threads.
   - `src/core/markdown/diagram/` past `fences.ts` loads only for `page check` when `mermaidFences()`
@@ -119,4 +125,4 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
   - `src/core/drawing/text.ts` loads only with the diagram parsers and for plan commands;
     `src/core/drawing/picture.ts` never loads in the CLI.
   - `src/core/markdown/syntax/` never loads in the CLI.
-  - `src/cli/search.ts` loads only for `search`; no plan command loads OpenTUI.
+  - `src/cli/handlers/search.ts` loads only for `search`; no plan command loads OpenTUI.

@@ -1,10 +1,10 @@
-import type { PlanChange, PlanRecord } from "../core/entities/plan.ts";
-import { referencesText } from "../core/plan/filter.ts";
-import { cardLabel } from "../core/plan/geometry.ts";
-import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../core/plan/lanes.ts";
-import { layoutPlan, type PlanGraph } from "../core/plan/layout.ts";
-import { planText } from "../core/plan/text.ts";
-import { type PlanTrace, traceOf } from "../core/plan/trace.ts";
+import type { PlanChange, PlanRecord } from "../../core/entities/plan.ts";
+import { referencesText } from "../../core/plan/filter.ts";
+import { cardLabel } from "../../core/plan/geometry.ts";
+import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../../core/plan/lanes.ts";
+import { layoutPlan, type PlanGraph } from "../../core/plan/layout.ts";
+import { planText } from "../../core/plan/text.ts";
+import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
 import {
   createPlan,
   deletePlan,
@@ -12,27 +12,23 @@ import {
   listPlans,
   renamePlan,
   updatePlan,
-} from "../service/plans.ts";
-import { getTicket } from "../service/tickets.ts";
-import { usageError } from "./args.ts";
-import { idArg, parsedId, refId } from "./refs.ts";
-import type { Call, CallLine, CommandOutput } from "./registry.ts";
+} from "../../service/plans.ts";
+import { getTicket } from "../../service/tickets.ts";
+import { usageError } from "../args.ts";
+import { columns, counted } from "../output.ts";
+import { idArg, refId } from "../refs.ts";
+import type { Call, CallLine, CommandOutput } from "../registry.ts";
 
-function path(command: string): string[] {
-  return command.split(" ");
-}
-
-function lanesFlag(line: CallLine, command: string): LaneChoice | undefined {
+function lanesFlag(line: CallLine): LaneChoice | undefined {
   const lanes = line.string("lanes");
   if (lanes === undefined || isLaneChoice(lanes)) return lanes;
-  throw usageError(`--lanes takes one of ${LANE_CHOICES.join(", ")}`, path(command), {
+  throw usageError(`--lanes takes one of ${LANE_CHOICES.join(", ")}`, line.commandPath, {
     flag: "--lanes",
   });
 }
 
-/** What the flags set; a flag left out leaves its part as it is. */
-function planChange(line: CallLine, command: string): PlanChange {
-  const lanes = lanesFlag(line, command);
+function planChange(line: CallLine): PlanChange {
+  const lanes = lanesFlag(line);
   const description = line.string("description");
   const filter = line.string("filter");
   return {
@@ -45,32 +41,26 @@ function planChange(line: CallLine, command: string): PlanChange {
 const CHANGE_FLAGS = ["--description", "--lanes", "--filter"];
 
 export function checkPlanCreate(line: CallLine): void {
-  planChange(line, "plan create");
+  planChange(line);
 }
 
-export function checkPlanId(line: CallLine, command: string): void {
-  idArg(line, command, "plan");
+export function checkPlanId(line: CallLine): void {
+  idArg(line, "plan");
 }
 
 export function checkPlanUpdate(line: CallLine): void {
-  idArg(line, "plan update", "plan");
-  if (Object.keys(planChange(line, "plan update")).length === 0) {
+  idArg(line, "plan");
+  if (Object.keys(planChange(line)).length === 0) {
     throw usageError(
       `the update names nothing to change: give at least one of ${CHANGE_FLAGS.join(", ")}`,
-      path("plan update"),
+      line.commandPath,
       { flags: CHANGE_FLAGS },
     );
   }
 }
 
 function ticketArg(line: CallLine): number {
-  const id = parsedId(line.arg("ticket id"));
-  if (id === undefined) {
-    throw usageError("<ticket id> is a ticket id, a positive whole number", path("plan trace"), {
-      argument: "ticket id",
-    });
-  }
-  return id;
+  return idArg(line, "ticket", "ticket id");
 }
 
 export function checkPlanTrace(line: CallLine): void {
@@ -86,26 +76,12 @@ function progress(plan: PlanRecord): string {
   return `${plan.complete}/${plan.tickets}`;
 }
 
-/** One line per plan by name: id, name, lanes, then complete over all its tickets. */
-export function planListText(plans: readonly PlanRecord[]): string {
+function planListText(plans: readonly PlanRecord[]): string {
   if (plans.length === 0) return "no plans";
-  const idWidth = Math.max(...plans.map((plan) => String(plan.id).length));
-  const nameWidth = Math.max(...plans.map((plan) => plan.name.length));
-  const lanesWidth = Math.max(...plans.map((plan) => plan.lanes.length));
-  return plans
-    .map((plan) =>
-      [
-        String(plan.id).padStart(idWidth),
-        plan.name.padEnd(nameWidth),
-        plan.lanes.padEnd(lanesWidth),
-        progress(plan),
-      ].join("  "),
-    )
-    .join("\n");
+  return columns(plans.map((plan) => [plan.id, plan.name, plan.lanes, progress(plan)]));
 }
 
-/** The fields one per line, then the description as written. */
-export function planRecordText(plan: PlanRecord): string {
+function planRecordText(plan: PlanRecord): string {
   const fields = [
     `plan      ${plan.name}`,
     `id        ${plan.id}`,
@@ -148,17 +124,19 @@ export async function planList(call: Call): Promise<CommandOutput> {
 export async function planCreate(call: Call): Promise<CommandOutput> {
   const plan = await createPlan(call.resolvedProject(), {
     name: call.arg("name"),
-    ...planChange(call, "plan create"),
+    ...planChange(call),
   });
-  const held = plan.tickets === 1 ? "1 ticket" : `${plan.tickets} tickets`;
-  return { value: plan, text: `created plan ${plan.id}: ${plan.name}, holding ${held}` };
+  return {
+    value: plan,
+    text: `created plan ${plan.id}: ${plan.name}, holding ${counted(plan.tickets, "ticket")}`,
+  };
 }
 
 export async function planUpdate(call: Call): Promise<CommandOutput> {
   const plan = await updatePlan(
     call.resolvedProject(),
-    idArg(call, "plan update", "plan"),
-    planChange(call, "plan update"),
+    idArg(call, "plan"),
+    planChange(call),
     call.string("if-match"),
   );
   return { value: plan, text: planRecordText(plan) };
@@ -167,7 +145,7 @@ export async function planUpdate(call: Call): Promise<CommandOutput> {
 export async function planRename(call: Call): Promise<CommandOutput> {
   const rename = await renamePlan(
     call.resolvedProject(),
-    idArg(call, "plan rename", "plan"),
+    idArg(call, "plan"),
     call.arg("new name"),
     call.string("if-match"),
   );
@@ -179,7 +157,7 @@ export async function planRename(call: Call): Promise<CommandOutput> {
 }
 
 export async function planDelete(call: Call): Promise<CommandOutput> {
-  const deletion = await deletePlan(call.resolvedProject(), idArg(call, "plan delete", "plan"));
+  const deletion = await deletePlan(call.resolvedProject(), idArg(call, "plan"));
   return { value: deletion, text: `deleted plan ${deletion.deleted.name}` };
 }
 

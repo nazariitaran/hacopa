@@ -1,5 +1,4 @@
-import type { StatusRecord } from "../core/entities/status.ts";
-import type { OrderPlace } from "../core/order.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
 import {
   addStatus,
   listStatuses,
@@ -7,23 +6,20 @@ import {
   removeStatus,
   renameStatus,
   setStartingStatus,
-} from "../service/statuses.ts";
-import { usageError } from "./args.ts";
-import type { Call, CallLine, CommandOutput } from "./registry.ts";
+} from "../../service/statuses.ts";
+import { columns, counted } from "../output.ts";
+import { placeFlags } from "../place.ts";
+import type { Call, CallLine, CommandOutput } from "../registry.ts";
 
-/** One line per status in order: name, category, then whether it is fixed or the starting one. */
-export function statusListText(statuses: readonly StatusRecord[]): string {
-  const nameWidth = Math.max(...statuses.map((s) => s.name.length));
-  const categoryWidth = Math.max(...statuses.map((s) => s.category.length));
-  return statuses
-    .map((s) => {
-      const notes = [s.isFixed ? "fixed" : undefined, s.isStarting ? "starting" : undefined];
-      return [s.name.padEnd(nameWidth), s.category.padEnd(categoryWidth), ...notes]
-        .filter((part) => part !== undefined)
-        .join("  ")
-        .trimEnd();
-    })
-    .join("\n");
+function statusListText(statuses: readonly StatusRecord[]): string {
+  return columns(
+    statuses.map((s) => [
+      s.name,
+      s.category,
+      ...(s.isFixed ? ["fixed"] : []),
+      ...(s.isStarting ? ["starting"] : []),
+    ]),
+  );
 }
 
 function shownList(statuses: StatusRecord[]): CommandOutput {
@@ -48,26 +44,12 @@ export async function statusRename(call: Call): Promise<CommandOutput> {
   return { value: status, text: `renamed the status to ${status.name} (${status.category})` };
 }
 
-const MOVE_FLAGS = ["--before", "--after"];
-
-/** Exactly one of `--before <name>` and `--after <name>`. */
-function statusPlace(line: CallLine): [OrderPlace, string] {
-  const before = line.string("before");
-  const after = line.string("after");
-  if ((before === undefined) === (after === undefined)) {
-    throw usageError(`give exactly one of ${MOVE_FLAGS.join(", ")}`, ["status", "move"], {
-      flags: MOVE_FLAGS,
-    });
-  }
-  return before === undefined ? ["after", after ?? ""] : ["before", before];
-}
-
 export function checkStatusMove(line: CallLine): void {
-  statusPlace(line);
+  placeFlags(line);
 }
 
 export async function statusMove(call: Call): Promise<CommandOutput> {
-  const [place, anchor] = statusPlace(call);
+  const [place, anchor] = placeFlags(call);
   return shownList(await moveStatus(call.resolvedProject(), call.arg("name"), place, anchor));
 }
 
@@ -81,7 +63,7 @@ export async function statusRemove(call: Call): Promise<CommandOutput> {
   const where =
     moved.length === 0
       ? "no ticket was moved"
-      : `${moved.length} ${moved.length === 1 ? "ticket" : "tickets"} moved to ${removal.movedTo.name}: ${moved.join(", ")}`;
+      : `${counted(moved.length, "ticket")} moved to ${removal.movedTo.name}: ${moved.join(", ")}`;
   return { value: removal, text: `removed status ${removal.removed.name}\n${where}` };
 }
 

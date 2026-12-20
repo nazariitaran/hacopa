@@ -17,10 +17,39 @@ export function encodeJson(value: unknown): string {
   return `${json}\n`;
 }
 
-/** The plans a ticket or milestone write gave new etags, as one line. */
-export function changedPlansText(ids: readonly number[]): string {
-  if (ids.length === 0) return "no plan changed";
-  return `${ids.length} ${ids.length === 1 ? "plan" : "plans"} changed: ${ids.join(", ")}`;
+/** A number is padded on its left, as an id is; text is padded on its right. */
+type Cell = string | number;
+
+/** The last cell of a row is not padded. */
+export function columns(rows: readonly (readonly Cell[])[]): string {
+  const widths: number[] = [];
+  for (const row of rows) {
+    for (const [column, cell] of row.entries()) {
+      widths[column] = Math.max(widths[column] ?? 0, String(cell).length);
+    }
+  }
+  return rows
+    .map((row) =>
+      row
+        .map((cell, column) => {
+          if (column === row.length - 1) return String(cell);
+          const width = widths[column] ?? 0;
+          return typeof cell === "number" ? String(cell).padStart(width) : cell.padEnd(width);
+        })
+        .join("  "),
+    )
+    .join("\n");
+}
+
+/** `1 ticket`, `2 tickets`. */
+export function counted(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+export function changedText(word: string, ids: readonly number[]): string {
+  return ids.length === 0
+    ? `no ${word} changed`
+    : `${counted(ids.length, word)} changed: ${ids.join(", ")}`;
 }
 
 function line(text: string): string {

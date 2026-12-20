@@ -22,7 +22,6 @@ export interface FlagSpec {
 export interface ArgSpec {
   readonly name: string;
   readonly summary: string;
-  /** An optional trailing argument may be omitted. */
   readonly optional?: boolean;
   /** Given `-`, the argument's value is all of stdin. */
   readonly body?: boolean;
@@ -37,37 +36,39 @@ export interface CommandOutput {
   readonly text?: string;
 }
 
-/** What a handler gets. Flag and argument names are the ones in the command's spec. */
+/** Flag and argument names are the ones in the command's spec. */
 export interface Call {
+  /** As in `["ticket", "create"]`. */
+  readonly commandPath: readonly string[];
   readonly cwd: string;
   readonly env: Env;
   /** The `--project` value as typed. */
   readonly project: string | undefined;
   readonly debug: boolean;
-  /** The call's logger. Project lookup calls `setProject` on it once the call's project is known. */
+  /** Project lookup calls `setProject` on it once the call's project is known. */
   readonly log: Logger;
   arg(name: string): string;
   optionalArg(name: string): string | undefined;
   string(name: string): string | undefined;
   strings(name: string): readonly string[];
   boolean(name: string): boolean;
-  /**
-   * The call's project, for a command whose spec sets `needsProject`. The handler passes it to
-   * service functions; the runner closes it once the handler returns or throws.
-   */
+  /** Only for a command whose spec sets `needsProject`. The runner closes it after the handler. */
   resolvedProject(): ProjectHandle;
 }
 
-/** What a spec's `check` and `needsProject` can read: the call's arguments and flags. */
-export type CallLine = Pick<Call, "arg" | "optionalArg" | "string" | "strings" | "boolean">;
+/** What a spec's `check` and `needsProject` can read. */
+export type CallLine = Pick<
+  Call,
+  "commandPath" | "arg" | "optionalArg" | "string" | "strings" | "boolean"
+>;
 
 export interface CommandSpec {
-  /** The command path, words separated by a space, as in `ticket create`. */
+  /** The command path, as in `ticket create`. */
   readonly name: string;
   readonly summary: string;
   /** Left out of help's lists, and so of the docs; it runs, and `help <command>` still shows it. */
   readonly hidden?: boolean;
-  /** Arguments in order; any optional arguments must trail the required ones. */
+  /** Optional arguments come after the required ones. */
   readonly args?: readonly ArgSpec[];
   readonly flags?: readonly FlagSpec[];
   /**
@@ -92,7 +93,6 @@ export const GLOBAL_FLAGS = [
   { name: "version", kind: "boolean", summary: "print the version" },
 ] as const satisfies readonly FlagSpec[];
 
-/** What help shows of a command: a `CommandSpec` without its handler. */
 export type CommandHelpSpec = Pick<CommandSpec, "name" | "summary" | "args" | "flags">;
 
 /**

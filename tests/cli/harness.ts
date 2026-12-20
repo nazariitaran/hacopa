@@ -1,4 +1,4 @@
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import type { CliIo } from "../../src/cli/io.ts";
 import type { CommandSpec } from "../../src/cli/registry.ts";
 import { type CallOutcome, runCli } from "../../src/cli/run.ts";

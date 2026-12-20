@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type CapturedFrame, type CliRenderer, rgbToHex } from "@opentui/core";
 import { useRenderer } from "@opentui/react";
 import { type ReactNode, useMemo } from "react";
-import { COMMANDS } from "../../src/cli/commands.ts";
+import { COMMANDS } from "../../src/cli/commands/index.ts";
 import { CATPPUCCIN_LATTE } from "../../src/core/themes/catppuccin-latte.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
 import { GITHUB_DARK } from "../../src/core/themes/github-dark.ts";

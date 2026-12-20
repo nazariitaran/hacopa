@@ -1,6 +1,6 @@
-import { type OpenKind, openTarget, resolveOpenTarget } from "../core/open-target.ts";
-import { refCandidates } from "./refs.ts";
-import type { Call, CommandOutput } from "./registry.ts";
+import { type OpenKind, openTarget, resolveOpenTarget } from "../../core/open-target.ts";
+import { refCandidates } from "../refs.ts";
+import type { Call, CommandOutput } from "../registry.ts";
 
 /**
  * An open command run without a terminal, as by an agent: it checks that the thing exists, so the
