@@ -3,7 +3,6 @@ import { HacopaError } from "../../src/core/errors.ts";
 import {
   evenRanks,
   FIRST_RANK,
-  placeAnchor,
   RANK_DIGITS,
   rankAfter,
   rankBefore,
@@ -266,26 +265,5 @@ describe("even ranks", () => {
     expect(evenRanks(0)).toEqual([]);
     expect(evenRanks(3)).toEqual(["a0", "a1", "a2"]);
     expect(evenRanks(63).at(-1)).toBe("b00");
-  });
-});
-
-describe("a ticket's place", () => {
-  test("names the anchor", () => {
-    expect(placeAnchor(1, { before: 2 })).toBe(2);
-    expect(placeAnchor(1, { after: 3 })).toBe(3);
-  });
-
-  test("next to the ticket itself is refused", () => {
-    for (const place of [{ before: 4 }, { after: 4 }]) {
-      const error = (() => {
-        try {
-          placeAnchor(4, place);
-        } catch (thrown) {
-          return thrown;
-        }
-      })();
-      expect(error).toBeInstanceOf(HacopaError);
-      expect((error as HacopaError).details).toEqual({ rule: "same-ticket", id: 4 });
-    }
   });
 });

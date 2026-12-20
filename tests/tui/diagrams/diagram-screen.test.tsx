@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
-import * as diagrams from "../../../src/core/diagram/diagram.ts";
-import type { Scene } from "../../../src/core/diagram/scene.ts";
+import * as diagrams from "../../../src/core/markdown/diagram/diagram.ts";
+import type { Scene } from "../../../src/core/markdown/diagram/scene.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { deletePage, writePageBody } from "../../../src/service/pages.ts";
 import { shownDiagram } from "../../../src/tui/diagrams/diagram-commands.ts";

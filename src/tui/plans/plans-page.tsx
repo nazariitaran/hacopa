@@ -1,7 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useMemo, useRef, useState } from "react";
+import type { PlanRecord } from "../../core/entities/plan.ts";
 import type { LaneChoice } from "../../core/plan/lanes.ts";
-import type { PlanRecord } from "../../core/plan/record.ts";
 import { filterControl } from "../commands/filter-commands.ts";
 import { useKeyHint } from "../commands/key-hint.ts";
 import { useCommandLayer } from "../commands/layers.tsx";

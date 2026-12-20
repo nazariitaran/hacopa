@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { createMilestone } from "../../../src/service/milestones.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createTicket } from "../../../src/service/tickets.ts";

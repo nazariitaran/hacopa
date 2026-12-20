@@ -1,14 +1,12 @@
-import type { DiagramCheck } from "../diagram/check.ts";
-import { mermaidFences } from "../diagram/fences.ts";
-import type { DiagramRule } from "../diagram/source.ts";
-import { leafName } from "../doc-tree.ts";
+import { leafName, pagePath } from "../doc-path.ts";
 import { foldName } from "../names.ts";
-import { pagePath } from "../open-target.ts";
 import { type BlockRule, checkBlocks } from "./block-check.ts";
 import { blockSpec, type ProjectReference } from "./block-specs.ts";
+import type { DiagramCheck } from "./diagram/check.ts";
+import { mermaidFences } from "./diagram/fences.ts";
+import type { DiagramRule } from "./diagram/source.ts";
 import { type ParsedPage, type ProblemRule, segmentsOf, walk } from "./segments.ts";
 
-/** Project-aware rules checked after the parser and the block specs. */
 export type ProjectRule =
   | "unknown-status"
   | "unknown-milestone"
@@ -16,7 +14,6 @@ export type ProjectRule =
   | "unknown-page"
   | "unknown-ticket";
 
-/** A Mermaid parser's problems, as page rules. */
 export type DiagramPageRule = "diagram-syntax" | "diagram-too-large";
 
 /** Every rule `checkPage()` can report, in the order the checker runs. */
@@ -49,7 +46,6 @@ export interface PageCheckProblem {
   readonly message: string;
 }
 
-/** What `checkPage()` asks the project when checking statuses, milestones, plans and links. */
 export interface PageCheckProject {
   hasStatus?(name: string): boolean;
   hasMilestone?(name: string): boolean;
@@ -61,7 +57,6 @@ export interface PageCheckProject {
   hasTicket?(id: number): boolean;
 }
 
-/** A page as the checker sees it: its path, or its name and the path of its folder. */
 export type PageCheckPage = string | { readonly name: string; readonly folder: string | null };
 
 export interface PageCheckProjectInput {
@@ -92,7 +87,6 @@ function pagePaths(pages: readonly PageCheckPage[]): {
   return { paths, byName };
 }
 
-/** Builds a reusable project index for `checkPage()`, matching names ignoring case. */
 export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject {
   const statuses = input.statuses === undefined ? undefined : foldedNames(input.statuses);
   const milestones = input.milestones === undefined ? undefined : foldedNames(input.milestones);
@@ -120,7 +114,6 @@ export function pageCheckProject(input: PageCheckProjectInput): PageCheckProject
   };
 }
 
-/** What project data a parsed page's blocks and links refer to, so callers can load only what is needed. */
 export interface PageReferences {
   readonly hasStatus: boolean;
   readonly hasMilestone: boolean;
@@ -136,7 +129,6 @@ const REFERENCES = [
   { refersTo: "plan", rule: "unknown-plan" },
 ] as const satisfies readonly { refersTo: ProjectReference; rule: ProjectRule }[];
 
-/** Each attribute a block gives that names something in the project, with its value. */
 function namedValues(
   page: ParsedPage,
   visit: (refersTo: ProjectReference, value: string, line: number) => void,
@@ -154,7 +146,6 @@ function namedValues(
   });
 }
 
-/** Scans a parsed page for attributes naming statuses, milestones and plans, and for wiki links. */
 export function pageReferences(page: ParsedPage, scanLinks = true): PageReferences {
   const named = new Set<ProjectReference>();
   namedValues(page, (refersTo) => named.add(refersTo));
@@ -189,7 +180,6 @@ const DIAGRAM_RULES: { readonly [R in DiagramRule]: DiagramPageRule } = {
   "too-large": "diagram-too-large",
 };
 
-/** The problems of the page's Mermaid fences of a drawn kind, at their page lines. */
 function diagramProblems(
   page: ParsedPage,
   checkDiagram: DiagramChecker | null,

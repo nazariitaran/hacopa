@@ -8,8 +8,8 @@ import {
 } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { useCallback, useState } from "react";
+import { CELL_BOLD, type CellPicture } from "../../../src/core/drawing/picture.ts";
 import { ICONS } from "../../../src/core/icons.ts";
-import { CELL_BOLD, type CellPicture } from "../../../src/core/picture.ts";
 import { cellGeometry } from "../../../src/core/plan/geometry.ts";
 import { LANE_KINDS } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { leafName } from "../../../src/core/doc-tree.ts";
-import type { FolderRecord } from "../../../src/core/folder.ts";
-import type { PageSummary } from "../../../src/core/page.ts";
+import { leafName } from "../../../src/core/doc-path.ts";
+import type { FolderRecord } from "../../../src/core/entities/folder.ts";
+import type { PageSummary } from "../../../src/core/entities/page.ts";
 import {
   canUnarchive,
   type DocsData,

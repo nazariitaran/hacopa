@@ -1,9 +1,9 @@
 // A project with many pages in a folder tree, for the tests and benchmarks that need a large one. It
 // writes the rows in one transaction, so it is fast; the rows are what the store would write.
 
+import { storedBody } from "../../src/core/entities/page.ts";
+import { newEtag } from "../../src/core/etag.ts";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
-import { storedBody } from "../../src/core/page.ts";
-import { newEtag } from "../../src/core/ticket.ts";
 import { projectDatabasePath } from "../../src/store/paths.ts";
 import { addProject } from "../../src/store/registry.ts";
 import { openDatabaseFile, writeTransaction } from "../../src/store/sqlite/database.ts";

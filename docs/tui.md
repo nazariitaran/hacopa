@@ -37,7 +37,7 @@ hint wording live in code and tests.
 - Every service read/write starts with `checkProjectSchema()`. A schema mismatch flips `readOnly` on
   permanently (even across `refresh()`) until another project loads.
 - `refresh()` is manual-only (no polling, timers, or file watchers) and diffs against known writes
-  (`refreshChanges` in `src/tui/state/refresh-changes.ts`), so TUI writes that add/remove page or
+  (`diffRefresh()` in `src/tui/state/refresh-changes.ts`), so TUI writes that add/remove page or
   ticket comments must update known comment ids/counts or the next refresh flags the TUI's own work.
 - Any state update replacing the project closes pushed screens (`ticket`, `doc`, `milestone`, `plan`,
   `description` overlay) for records no longer present, showing a deletion notice.
@@ -122,10 +122,10 @@ hint wording live in code and tests.
   reads `plainText` only on save and close (never per keystroke, keeping 1 MB pages fast per
   `bench/tui/docs/editor.test.tsx`); it never strips escapes since `<textarea>` displays control
   characters safely in caret notation.
-- `Canvas` (`kit-canvas`) paints a `CellPicture` (`src/core/picture.ts`) into a frame buffer only on
-  resize, a new painter function, or a theme change. Before first layout it skips painting (buffer
-  has a placeholder size); laid out with zero room it keeps its last buffer. Callers must sanitize
-  stored text when building the picture.
+- `Canvas` (`kit-canvas`) paints a `CellPicture` (`src/core/drawing/picture.ts`) into a frame buffer
+  only on resize, a new painter function, or a theme change. Before first layout it skips painting
+  (buffer has a placeholder size); laid out with zero room it keeps its last buffer. Callers must
+  sanitize stored text when building the picture.
 - `SaveMark` ticks via `useAnimationTick` only while spinning, so `ManualClock` tests drive it and
   it never acts as a refresh timer.
 
@@ -202,10 +202,11 @@ hint wording live in code and tests.
   in `APP_COMMANDS`; extra context fields extend `ReaderData` via TypeScript declaration merging and
   `usePageData()`.
 - Web links are terminal hyperlinks (OSC 8): a run's `link`, set from `webLinkUrl()`
-  (`src/core/web-link.ts`, http, https and mailto only, percent-encoded to printable ASCII), becomes
-  the chunk's `link`, and the terminal opens it as it opens a URL it detects in the text. hacopa
-  never opens a URL itself, so a link opens on the machine of the person at the terminal, over ssh
-  or a multiplexer too. OpenTUI sends hyperlinks only when the terminal reports them.
+  (`src/core/markdown/web-link.ts`, http, https and mailto only, percent-encoded to printable
+  ASCII), becomes the chunk's `link`, and the terminal opens it as it opens a URL it detects in the
+  text. hacopa never opens a URL itself, so a link opens on the machine of the person at the
+  terminal, over ssh or a multiplexer too. OpenTUI sends hyperlinks only when the terminal reports
+  them.
 - Only visible content emits stops (hidden tabs/expanders emit none until opened via
   `context.state`; revealing a thread opens ancestor containers and calls fence `reveal()` first).
   `readOnly` omits write stops (such as task ticks). Task ticks queue via `tickTask()` against the
@@ -232,5 +233,5 @@ hint wording live in code and tests.
   read a line's text with `eachFullRun()` and what it draws with `splicedRuns()`
   (`code-scroll.ts`), never from `runs`. Whatever rebuilds a line around another's runs must pass its
   regions on with `movedRegions()`, or the block stops scrolling there.
-- Code highlighting runs synchronously via `tokenizeCode()` (`src/core/syntax-highlight.ts`), cached
+- Code highlighting runs synchronously via `tokenizeCode()` (`src/core/markdown/syntax/`), cached
   per page in `ReaderModel`, and falls back to plain text past `MOST_HIGHLIGHTED_CHARS`.

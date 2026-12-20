@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import type { StatusRecord } from "../../../src/core/entities/status.ts";
 import type { ErrorCode, ErrorDetails } from "../../../src/core/errors.ts";
-import type { StatusRecord } from "../../../src/core/status.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
+import type { StatusRecord } from "../../../src/core/entities/status.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { ICONS } from "../../../src/core/icons.ts";
-import type { StatusRecord } from "../../../src/core/status.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { ALL_COMMANDS, run as runCli } from "../../cli/harness.ts";

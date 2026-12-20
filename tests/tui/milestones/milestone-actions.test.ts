@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { MilestoneRecord } from "../../../src/core/milestone.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { MilestoneRecord } from "../../../src/core/entities/milestone.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { deleteQuestion, TICKETS_SHOWN } from "../../../src/tui/milestones/milestone-actions.ts";
 
 const ALPHA: MilestoneRecord = {

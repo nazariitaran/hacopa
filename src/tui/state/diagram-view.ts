@@ -1,8 +1,10 @@
-import { type Diagram, diagramOf } from "../../core/diagram/diagram.ts";
-import { type MermaidFence, mermaidFences } from "../../core/diagram/fences.ts";
-import type { Mindmap } from "../../core/diagram/mindmap.ts";
-import { mindmapScene } from "../../core/diagram/mindmap-scene.ts";
-import { diagramCues } from "../../core/diagram/picture.ts";
+import { plainLine } from "../../core/drawing/picture.ts";
+import { textWidth } from "../../core/drawing/text.ts";
+import { type Diagram, diagramOf } from "../../core/markdown/diagram/diagram.ts";
+import { type MermaidFence, mermaidFences } from "../../core/markdown/diagram/fences.ts";
+import type { Mindmap } from "../../core/markdown/diagram/mindmap.ts";
+import { mindmapScene } from "../../core/markdown/diagram/mindmap-scene.ts";
+import { diagramCues } from "../../core/markdown/diagram/picture.ts";
 import {
   boxAt,
   type Direction,
@@ -17,16 +19,14 @@ import {
   type SceneBox,
   type SceneEdge,
   sceneBounds,
-} from "../../core/diagram/scene.ts";
+} from "../../core/markdown/diagram/scene.ts";
 import {
   type Detail,
   DIAGRAM_KIND_NAMES,
   DIAGRAM_LIMITS,
   ZOOM_LEVELS,
-} from "../../core/diagram/source.ts";
-import { textWidth } from "../../core/diagram/text.ts";
+} from "../../core/markdown/diagram/source.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
-import { plainLine } from "../../core/picture.ts";
 import { panStep, type ViewSize, WHEEL_COLUMNS, WHEEL_ROWS } from "./plan-view.ts";
 
 // The diagram view's state and its pure moves. A page's fences and each fence's scene are kept by

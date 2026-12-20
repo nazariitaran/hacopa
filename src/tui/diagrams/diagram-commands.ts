@@ -1,4 +1,4 @@
-import type { Direction, Scene } from "../../core/diagram/scene.ts";
+import type { Direction, Scene } from "../../core/markdown/diagram/scene.ts";
 import {
   type CommandContext,
   type CommandSpec,

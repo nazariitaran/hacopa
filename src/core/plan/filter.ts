@@ -1,6 +1,6 @@
+import { isTicketId } from "../entities/ticket.ts";
 import { HacopaError } from "../errors.ts";
 import { foldName, sameName } from "../names.ts";
-import { isTicketId } from "../ticket.ts";
 
 // A plan's filter: comparisons of a ticket's fields joined by `and` and `or`, `and` binding tighter,
 // with parentheses to group. The text is stored as typed; spans let a rename or a removal rewrite
@@ -30,7 +30,6 @@ export type FilterNode =
   | FilterComparison
   | { readonly kind: "and" | "or"; readonly items: readonly FilterNode[] };
 
-/** What a filter reads of a ticket. A `TicketRecord` is one. */
 export interface FilterTicket {
   readonly id: number;
   readonly title: string;
@@ -39,7 +38,6 @@ export interface FilterTicket {
   readonly tags: readonly string[];
 }
 
-/** A value a filter names that the project must have: a ticket id, a title or a milestone. */
 export type FilterReference =
   | { readonly field: "id"; readonly value: number }
   | { readonly field: "title" | "milestone"; readonly value: string };
@@ -324,7 +322,6 @@ export function parseFilter(source: string): FilterNode | null {
   return new Parser(source, tokenize(source)).parse();
 }
 
-/** Blank text is no filter. */
 export function storedFilter(source: string | null | undefined): string | null {
   return source === null || source === undefined || source.trim() === "" ? null : source;
 }
@@ -383,14 +380,12 @@ export function foldedFilterMatcher(node: FilterNode | null): (ticket: FoldedTic
   return node === null ? () => true : compiled(node);
 }
 
-/** Whether the filter holds a ticket; no filter holds every one. */
 export function filterMatcher(node: FilterNode | null): (ticket: FilterTicket) => boolean {
   if (node === null) return () => true;
   const test = compiled(node);
   return (ticket) => test(foldTicket(ticket));
 }
 
-/** Whether a plan whose filter is this text, or none, holds a ticket. */
 export function planHolds(filter: string | null): (ticket: FilterTicket) => boolean {
   return filterMatcher(filter === null ? null : parseFilter(filter));
 }
@@ -433,7 +428,6 @@ function referenceKey(reference: FilterReference): string {
     : `${reference.field}:${foldName(reference.value)}`;
 }
 
-/** The ticket ids, titles and milestones the filter names, each once, in the order written. */
 export function filterReferences(node: FilterNode | null): FilterReference[] {
   return placedReferences(node).map((placed) => placed.reference);
 }
@@ -467,7 +461,6 @@ function exists(reference: FilterReference, targets: FilterTargets): boolean {
   }
 }
 
-/** The references the project lacks, in the order written. */
 export function missingReferences(
   node: FilterNode | null,
   targets: FilterTargets,
@@ -519,13 +512,11 @@ export function referencesText(references: readonly FilterReference[]): string {
   return references.map(referenceText).join(", ");
 }
 
-/** What a plan says of the references its filter names that the project lacks; empty for none. */
 export function missingText(missing: readonly FilterReference[]): string {
   if (missing.length === 0) return "";
   return `the filter names what does not exist: ${referencesText(missing)}`;
 }
 
-/** The text in double quotes, `"` and `\` escaped, as a filter reads it back. */
 export function quoteFilterText(text: string): string {
   return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }

@@ -11,8 +11,9 @@ import type {
   ParsedPage,
   TextBlock,
 } from "../../../core/markdown/segments.ts";
+import { type CodeFiletype, codeFiletype } from "../../../core/markdown/syntax/filetypes.ts";
+import type { TokenSpan } from "../../../core/markdown/syntax/scanner.ts";
 import { sanitize } from "../../../core/sanitize.ts";
-import { type CodeFiletype, codeFiletype, type SyntaxSpan } from "../../../core/syntax.ts";
 import type { ColourToken } from "../../../core/themes/tokens.ts";
 import {
   CODE,
@@ -59,7 +60,7 @@ import { type TokenLooks, tokenStyle, wrapChars, wrapPieces, wrapTokens } from "
 export type CodeColours = (
   filetype: CodeFiletype,
   text: string,
-) => readonly SyntaxSpan[] | undefined;
+) => readonly TokenSpan[] | undefined;
 
 /** A longer code block draws plain: the highlighter is not asked for it. */
 export const MOST_HIGHLIGHTED_CHARS = 100_000;
@@ -133,7 +134,7 @@ function blockColours(block: CodeBlock, code: CodeColours | undefined) {
 function linePieces(
   line: string,
   start: number,
-  spans: readonly SyntaxSpan[],
+  spans: readonly TokenSpan[],
   next: { at: number },
 ): { text: string; style: RunStyle }[] {
   const end = start + line.length;

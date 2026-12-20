@@ -1,5 +1,3 @@
-// A progress bar's cells. Pure, so the TUI reader, widget kit and markdown exporter share it.
-
 export const PROGRESS_DONE_CELL = "█";
 export const PROGRESS_LEFT_CELL = "░";
 

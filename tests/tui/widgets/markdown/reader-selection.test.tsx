@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@opentui/core/testing";
-import type { PageThreadAnchor } from "../../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../../src/core/entities/comment.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { HACOPA } from "../../../../src/core/themes/hacopa.ts";
 import { APP_COMMANDS } from "../../../../src/tui/commands/app-commands.ts";

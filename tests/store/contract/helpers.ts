@@ -1,5 +1,6 @@
+import type { ProjectRecord } from "../../../src/core/entities/project.ts";
 import type { HacopaError } from "../../../src/core/errors.ts";
-import type { ProjectRecord, Store } from "../../../src/store/store.ts";
+import type { Store } from "../../../src/store/store.ts";
 import { catchHacopaError } from "../../hacopa-error.ts";
 import type { StoreFactory } from "./index.ts";
 

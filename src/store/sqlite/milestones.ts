@@ -1,5 +1,4 @@
 import type { Database } from "bun:sqlite";
-import { HacopaError } from "../../core/errors.ts";
 import {
   addressedMilestone,
   checkMilestoneName,
@@ -7,18 +6,19 @@ import {
   checkOtherMilestone,
   type MilestoneChange,
   type MilestoneDeletion,
-  type MilestonePlace,
   type MilestoneRecord,
   type MilestoneRename,
   milestoneConflict,
   milestoneNameTaken,
   namedMilestone,
   progressOf,
-  reorderedMilestoneIds,
   storedMilestoneDate,
-} from "../../core/milestone.ts";
-import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
-import { isEtag, newEtag, type RandomBytes, storedDescription } from "../../core/ticket.ts";
+} from "../../core/entities/milestone.ts";
+import { isStatusCategory, type StatusCategory } from "../../core/entities/status.ts";
+import { storedDescription } from "../../core/entities/ticket.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../core/etag.ts";
+import { type OrderPlace, reorderedIds } from "../../core/order.ts";
 import { writeTransaction } from "./database.ts";
 import { renameInPlanFilters } from "./plan-links.ts";
 
@@ -233,7 +233,7 @@ export function updateMilestone(
 export function moveMilestone(
   db: Database,
   id: number,
-  place: MilestonePlace,
+  place: OrderPlace,
   anchor: number | string,
 ): MilestoneRecord[] {
   return writeTransaction(db, () => {
@@ -241,7 +241,7 @@ export function moveMilestone(
     const moving = addressedMilestone(rows, id);
     const other = namedMilestone(rows, anchor);
     checkOtherMilestone(moving, other);
-    renumber(db, reorderedMilestoneIds(rows, moving.id, place, other.id));
+    renumber(db, reorderedIds(rows, moving.id, place, other.id));
     return readMilestones(db);
   });
 }

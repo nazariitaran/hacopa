@@ -22,7 +22,6 @@ import type { Theme } from "./tokens.ts";
 import { TOKYO_NIGHT } from "./tokyo-night.ts";
 import { TOKYO_NIGHT_DAY } from "./tokyo-night-day.ts";
 
-/** Every theme hacopa has, by name. */
 export const THEMES: readonly Theme[] = [
   CATPPUCCIN_FRAPPE,
   CATPPUCCIN_LATTE,

@@ -35,18 +35,10 @@ export interface SegmentRange {
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const words = new Intl.Segmenter(undefined, { granularity: "word" });
 
-/** Where the grapheme that starts at (or contains) `index` ends. */
 function graphemeEnd(text: string, index: number): number {
   if (index < 0 || index >= text.length) return text.length;
   const data = graphemes.segment(text).containing(index);
   return data !== undefined ? data.index + data.segment.length : text.length;
-}
-
-/** Start of the grapheme that contains `index`. */
-function graphemeStart(text: string, index: number): number {
-  if (text.length === 0) return 0;
-  const clamped = Math.min(Math.max(0, index), text.length - 1);
-  return graphemes.segment(text).containing(clamped)?.index ?? 0;
 }
 
 function lastIndex(text: string): number {
@@ -56,36 +48,6 @@ function lastIndex(text: string): number {
 
 const before = (a: SelectionPoint, b: SelectionPoint): boolean =>
   a.segment < b.segment || (a.segment === b.segment && a.index < b.index);
-
-/** The first point of the page, or `undefined` for a page with no text. */
-export function firstPoint(segments: readonly Segment[], segment = 0): SelectionPoint | undefined {
-  return segments[segment] !== undefined ? { segment, index: 0 } : undefined;
-}
-
-export function lastPoint(segments: readonly Segment[]): SelectionPoint | undefined {
-  const segment = segments.length - 1;
-  const text = segments[segment]?.text;
-  return text === undefined ? undefined : { segment, index: lastIndex(text) };
-}
-
-/** Pulls a point back onto the page and onto the start of a grapheme. */
-export function clampPoint(
-  segments: readonly Segment[],
-  point: SelectionPoint,
-): SelectionPoint | undefined {
-  if (segments.length === 0) return undefined;
-  const segment = Math.min(segments.length - 1, Math.max(0, point.segment));
-  const seg = segments[segment];
-  if (seg === undefined) return undefined;
-  const text = seg.text;
-  return {
-    segment,
-    index: graphemeStart(text, Math.min(Math.max(0, point.index), lastIndex(text))),
-  };
-}
-
-// ---------------------------------------------------------------------------------------------
-// By grapheme
 
 export function moveLeft(segments: readonly Segment[], point: SelectionPoint): SelectionPoint {
   const text = segments[point.segment]?.text;
@@ -114,38 +76,6 @@ export function moveRight(segments: readonly Segment[], point: SelectionPoint): 
     : point;
 }
 
-// ---------------------------------------------------------------------------------------------
-// By word
-
-/** The start of the next word, in this segment or a later one; the last grapheme when there is none. */
-export function nextWord(segments: readonly Segment[], point: SelectionPoint): SelectionPoint {
-  for (let segment = Math.max(0, point.segment); segment < segments.length; segment++) {
-    const seg = segments[segment];
-    if (seg === undefined) continue;
-    const from = segment === point.segment ? point.index : -1;
-    for (const part of words.segment(seg.text)) {
-      if (part.isWordLike && part.index > from) return { segment, index: part.index };
-    }
-  }
-  return lastPoint(segments) ?? point;
-}
-
-/** The start of the word before the caret (or current word when inside it), or the start of the page. */
-export function previousWord(segments: readonly Segment[], point: SelectionPoint): SelectionPoint {
-  for (let segment = Math.min(point.segment, segments.length - 1); segment >= 0; segment--) {
-    const seg = segments[segment];
-    if (seg === undefined) continue;
-    const limit = segment === point.segment ? point.index : Number.POSITIVE_INFINITY;
-    let found: number | undefined;
-    for (const part of words.segment(seg.text)) {
-      if (part.index >= limit) break;
-      if (part.isWordLike) found = part.index;
-    }
-    if (found !== undefined) return { segment, index: found };
-  }
-  return firstPoint(segments) ?? point;
-}
-
 /**
  * The span of the word under the caret. On anything that is not part of a word (a space, a
  * punctuation mark, an emoji) it is the caret's own grapheme.
@@ -166,9 +96,6 @@ export function wordSpan(
   return { from: point, to: { segment: point.segment, index: graphemeEnd(text, point.index) } };
 }
 
-// ---------------------------------------------------------------------------------------------
-// By visual line
-
 const oneLine = (text: string): VisualLines => ({
   starts: [0],
   widths: [indexToColumn(text, text.length)],
@@ -180,7 +107,6 @@ function linesFor(segments: readonly Segment[], segment: number, linesOf: LinesO
   return oneLine(segments[segment]?.text ?? "");
 }
 
-/** The index of the visual line that holds the display column. */
 function lineAt(lines: VisualLines, column: number): number {
   return Math.max(
     0,
@@ -188,7 +114,6 @@ function lineAt(lines: VisualLines, column: number): number {
   );
 }
 
-/** Which visual line of its segment the point is on. */
 export function lineOfPoint(
   segments: readonly Segment[],
   point: SelectionPoint,
@@ -248,25 +173,6 @@ export function moveVertical(
   return { point: { segment, index: indexOnLine(text, lines, target, wanted) }, goal: wanted };
 }
 
-/** The first or the last grapheme of the visual line the point is on. */
-export function moveToLineEdge(
-  segments: readonly Segment[],
-  point: SelectionPoint,
-  edge: "start" | "end",
-  linesOf: LinesOf,
-): SelectionPoint {
-  const text = segments[point.segment]?.text;
-  if (text === undefined) return point;
-  const lines = linesFor(segments, point.segment, linesOf);
-  const toCol = lines.indexToColumn ?? indexToColumn;
-  const line = lineAt(lines, toCol(text, point.index));
-  const offset = edge === "start" ? 0 : Number.POSITIVE_INFINITY;
-  return { segment: point.segment, index: indexOnLine(text, lines, line, offset) };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Selections
-
 /** The span between a fixed end and the caret, both graphemes included, whichever comes first. */
 export function selectionSpan(
   segments: readonly Segment[],
@@ -279,7 +185,6 @@ export function selectionSpan(
   return { from, to: { segment: last.segment, index: graphemeEnd(text, last.index) } };
 }
 
-/** The span as one range per segment it touches; first and last cut at its ends, middle whole. */
 export function spanRanges(segments: readonly Segment[], span: SelectionSpan): SegmentRange[] {
   const ranges: SegmentRange[] = [];
   const startSegment = Math.max(0, span.from.segment);
@@ -296,7 +201,6 @@ export function spanRanges(segments: readonly Segment[], span: SelectionSpan): S
   return ranges;
 }
 
-/** The caret's own cell as a range. */
 export function caretRange(
   segments: readonly Segment[],
   point: SelectionPoint,

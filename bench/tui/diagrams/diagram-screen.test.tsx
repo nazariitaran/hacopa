@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { diagramOf } from "../../../src/core/diagram/diagram.ts";
-import { neighbourBox, type Scene } from "../../../src/core/diagram/scene.ts";
+import { diagramOf } from "../../../src/core/markdown/diagram/diagram.ts";
+import { neighbourBox, type Scene } from "../../../src/core/markdown/diagram/scene.ts";
 import { shownDiagram } from "../../../src/tui/diagrams/diagram-commands.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { SAMPLE_NAMES, SAMPLES } from "../../../tests/fixtures/diagrams/samples.ts";

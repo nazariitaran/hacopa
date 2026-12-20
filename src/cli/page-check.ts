@@ -1,5 +1,6 @@
-import { mermaidFences } from "../core/diagram/fences.ts";
+import type { PageSummary } from "../core/entities/page.ts";
 import { HacopaError } from "../core/errors.ts";
+import { mermaidFences } from "../core/markdown/diagram/fences.ts";
 import {
   checkPage,
   type PageCheckRule,
@@ -7,7 +8,6 @@ import {
   pageReferences,
 } from "../core/markdown/page-check.ts";
 import { parsePage } from "../core/markdown/segments.ts";
-import type { PageSummary } from "../core/page.ts";
 import { getPage, listPages, readAllPages } from "../service/pages.ts";
 import { usageError } from "./args.ts";
 import type { Call, CallLine, CommandOutput } from "./registry.ts";
@@ -106,7 +106,7 @@ export async function pageCheck(call: Call): Promise<CommandOutput> {
   }
 
   const checkDiagram = parsed.some((entry) => mermaidFences(entry.page).length > 0)
-    ? (await import("../core/diagram/check.ts")).checkDiagram
+    ? (await import("../core/markdown/diagram/check.ts")).checkDiagram
     : null;
 
   const index = pageCheckProject({

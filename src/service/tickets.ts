@@ -1,11 +1,11 @@
-import type { TicketPlace } from "../core/rank.ts";
 import type {
   NewTicket,
   TicketChange,
   TicketDeletion,
   TicketFilter,
+  TicketPlace,
   TicketRecord,
-} from "../core/ticket.ts";
+} from "../core/entities/ticket.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A write's time is the service's clock. The store looks up the starting status, a status name

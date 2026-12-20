@@ -1,4 +1,4 @@
-import type { PlanRecord } from "../../core/plan/record.ts";
+import type { PlanRecord } from "../../core/entities/plan.ts";
 import {
   type FilterControl,
   filterCommandNames,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HacopaError } from "../../../src/core/errors.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
 import { updateTicket } from "../../../src/service/tickets.ts";
 import {
   idsOf,

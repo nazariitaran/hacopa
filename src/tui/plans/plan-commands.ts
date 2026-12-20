@@ -1,6 +1,6 @@
+import type { PlanRecord } from "../../core/entities/plan.ts";
 import type { Direction } from "../../core/plan/geometry.ts";
 import type { PlanGraph } from "../../core/plan/layout.ts";
-import type { PlanRecord } from "../../core/plan/record.ts";
 import {
   type CommandContext,
   type CommandSpec,

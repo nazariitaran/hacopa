@@ -3,7 +3,7 @@ import {
   isThreadDetached,
   type PageThread,
   type TicketComment,
-} from "../core/comment.ts";
+} from "../core/entities/comment.ts";
 import { HacopaError } from "../core/errors.ts";
 import {
   addTicketComment,

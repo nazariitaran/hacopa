@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { PageThread } from "../../../src/core/comment.ts";
-import { localDateTime } from "../../../src/core/local-time.ts";
+import type { PageThread } from "../../../src/core/entities/comment.ts";
+import { localDateTime } from "../../../src/core/time.ts";
 import {
   createPageThread,
   replyToPageThread,

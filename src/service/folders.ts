@@ -4,7 +4,7 @@ import type {
   FolderDeletion,
   FolderRecord,
   FolderTarget,
-} from "../core/folder.ts";
+} from "../core/entities/folder.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A folder is addressed by its id or its path, each name compared ignoring case; the place a folder

@@ -83,7 +83,7 @@ the rules hacopa follows for each.
 - Never install `web-tree-sitter`, construct `TreeSitterClient`, call `getTreeSitterClient()`,
   `addFiletypeParser()`, or `addDefaultParsers()`, or render `<code>` (spawns the default
   Tree-sitter client and writes to `~/.local/share/opentui`). Code highlighting is pure TypeScript
-  in `src/core/syntax-highlight.ts`.
+  in `src/core/markdown/syntax/`.
 
 ## Rechecking after an OpenTUI bump
 

@@ -171,14 +171,14 @@ See [`tui.md`](./tui.md) and [`opentui.md`](./opentui.md) for TUI internals.
 
 - **Markdown (`src/core/markdown/`)**: `parsePage()` → `checkBlocks()` / `checkPage()` → `segmentsOf()`
   (plus anchor mapping and `toggleTask()`). See [`markdown-subset.md`](./markdown-subset.md).
-- **Syntax highlighting (`src/core/syntax-highlight.ts`)**: built-in pure TypeScript tokenizers
+- **Syntax highlighting (`src/core/markdown/syntax/`)**: built-in pure TypeScript tokenizers
   (`tokenizeCode()`); zero WASM, workers, Tree-sitter, or disk cache.
 - **Plans (`src/core/plan/`)**: `filter.ts` + `planInput()` → `layoutPlan()` → `cellGeometry()` +
-  `routeEdges()` → `planPicture()` producing a `CellPicture` (`src/core/picture.ts`), plus `traceOf()`
-  for dependency tracing shared by CLI and TUI.
-- **Diagrams (`src/core/diagram/`)**: `mermaidFences()` (`fences.ts`) → `checkDiagram()` (`check.ts`,
-  parse-only for CLI `page check`) or `diagramOf()` (`diagram.ts`) → `diagramPicture()` (`picture.ts`)
-  producing a `CellPicture`. See [`diagrams.md`](./diagrams.md).
+  `routeEdges()` → `planPicture()` producing a `CellPicture` (`src/core/drawing/picture.ts`), plus
+  `traceOf()` for dependency tracing shared by CLI and TUI.
+- **Diagrams (`src/core/markdown/diagram/`)**: `mermaidFences()` (`fences.ts`) → `checkDiagram()`
+  (`check.ts`, parse-only for CLI `page check`) or `diagramOf()` (`diagram.ts`) →
+  `diagramPicture()` (`picture.ts`) producing a `CellPicture`. See [`diagrams.md`](./diagrams.md).
 - **Themes (`src/core/themes/`)**: data-only colour token tables (`tokens.ts`, `registry.ts`) verified
   against WCAG contrast minimums (`contrast.ts`). See [`settings-and-themes.md`](./settings-and-themes.md).
 

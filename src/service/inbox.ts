@@ -1,4 +1,4 @@
-import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/inbox.ts";
+import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/entities/inbox.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // The Inbox: comments an agent flagged for the user. Only the user marks an item read or unread.

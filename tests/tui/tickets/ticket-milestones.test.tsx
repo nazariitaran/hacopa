@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import { deleteMilestone } from "../../../src/service/milestones.ts";
 import { openProject } from "../../../src/service/projects.ts";
 import { atCursor, CURSOR, cursorLine, cursorRow, tabToField, unmark } from "../frame.ts";

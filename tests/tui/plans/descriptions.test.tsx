@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { MilestoneRecord } from "../../../src/core/milestone.ts";
-import type { NewTicket } from "../../../src/core/ticket.ts";
+import type { MilestoneRecord } from "../../../src/core/entities/milestone.ts";
+import type { NewTicket } from "../../../src/core/entities/ticket.ts";
 import { setMilestoneDescription } from "../../../src/service/milestones.ts";
 import { createPlan, updatePlan } from "../../../src/service/plans.ts";
 import { footerOf } from "../commands/harness.tsx";

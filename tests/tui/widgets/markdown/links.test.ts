@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { PageSummary } from "../../../../src/core/entities/page.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
-import type { PageSummary } from "../../../../src/core/page.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { ReaderModel } from "../../../../src/tui/widgets/markdown/reader-model.ts";
 import {

@@ -1,4 +1,5 @@
-import type { MilestonePlace, MilestoneRecord } from "../core/milestone.ts";
+import type { MilestoneRecord } from "../core/entities/milestone.ts";
+import type { OrderPlace } from "../core/order.ts";
 import {
   createMilestone,
   deleteMilestone,
@@ -131,7 +132,7 @@ export async function milestoneDescribe(call: Call): Promise<CommandOutput> {
 const MOVE_FLAGS = ["--before", "--after"];
 
 /** Exactly one of `--before <name>` and `--after <name>`. */
-function milestonePlace(line: CallLine): [MilestonePlace, string] {
+function milestonePlace(line: CallLine): [OrderPlace, string] {
   const before = line.string("before");
   const after = line.string("after");
   if ((before === undefined) === (after === undefined)) {

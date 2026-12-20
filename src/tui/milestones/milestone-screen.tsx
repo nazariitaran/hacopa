@@ -1,9 +1,9 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useMemo, useState } from "react";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { DESCRIPTION_WIDTH } from "../plans/description-screen.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";

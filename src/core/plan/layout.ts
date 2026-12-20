@@ -26,22 +26,18 @@ export interface PlanLayout {
   readonly problems: readonly PlanProblem[];
 }
 
-/** The layout with what the geometry, the trace, the text grid and a painter read beside it. */
 export interface PlanGraph {
   readonly layout: PlanLayout;
-  /** Each card's ticket, by id. */
   readonly tickets: ReadonlyMap<number, PlanTicket>;
-  /** Each card's node, by ticket id, in layout order. */
+  /** In layout order. */
   readonly nodes: ReadonlyMap<number, PlanNode>;
   /** The cards each card waits for. An outside card waits for none. */
   readonly waitsFor: ReadonlyMap<number, readonly number[]>;
-  /** The cards that wait for each card, in layout order. */
+  /** Each list in layout order. */
   readonly waitedOnBy: ReadonlyMap<number, readonly number[]>;
-  /** How many card rows each lane has, at least one. */
+  /** At least one for each lane. */
   readonly laneRows: readonly number[];
-  /** Each lane's name as drawn. */
   readonly laneLabels: readonly string[];
-  /** False when lanes are off: then no column of lane names is drawn. */
   readonly lanesShown: boolean;
 }
 

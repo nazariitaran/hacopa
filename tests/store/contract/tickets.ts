@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ETAG_PATTERN,
-  isoTime,
   matchingTickets,
   type NewTicket,
   type TicketRecord,
-} from "../../../src/core/ticket.ts";
+} from "../../../src/core/entities/ticket.ts";
+import { ETAG_PATTERN } from "../../../src/core/etag.ts";
+import { isoTime } from "../../../src/core/time.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

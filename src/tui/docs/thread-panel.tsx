@@ -7,9 +7,9 @@ import {
   type PageThread,
   type PageThreadAnchor,
   threadQuote,
-} from "../../core/comment.ts";
-import { localDateTime } from "../../core/local-time.ts";
+} from "../../core/entities/comment.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
+import { localDateTime } from "../../core/time.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { ChangedMark } from "../widgets/changed-mark.tsx";

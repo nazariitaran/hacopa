@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import type { MilestoneRecord } from "../../../../src/core/entities/milestone.ts";
+import type { StatusRecord } from "../../../../src/core/entities/status.ts";
+import { matchingTickets, type TicketRecord } from "../../../../src/core/entities/ticket.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
-import type { MilestoneRecord } from "../../../../src/core/milestone.ts";
-import type { StatusRecord } from "../../../../src/core/status.ts";
-import { matchingTickets, type TicketRecord } from "../../../../src/core/ticket.ts";
 import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import {
   type ReaderData,

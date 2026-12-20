@@ -6,23 +6,28 @@ import type {
   PageThreadReanchor,
   TicketComment,
   TicketCommentDeletion,
-} from "../core/comment.ts";
+} from "../core/entities/comment.ts";
 import type {
   FolderAddress,
   FolderArchive,
   FolderDeletion,
   FolderRecord,
   FolderTarget,
-} from "../core/folder.ts";
-import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/inbox.ts";
+} from "../core/entities/folder.ts";
+import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../core/entities/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
-  MilestonePlace,
   MilestoneRecord,
   MilestoneRename,
-} from "../core/milestone.ts";
-import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
+} from "../core/entities/milestone.ts";
+import type {
+  NewPage,
+  PageAddress,
+  PageDeletion,
+  PageRecord,
+  PageSummary,
+} from "../core/entities/page.ts";
 import type {
   NewPlan,
   PlanChange,
@@ -30,26 +35,21 @@ import type {
   PlanDeletion,
   PlanRecord,
   PlanRename,
-} from "../core/plan/record.ts";
-import type { StartupPage } from "../core/project.ts";
-import type { TicketPlace } from "../core/rank.ts";
-import type { SearchRow, SearchRowFilter } from "../core/search-rows.ts";
-import type { StoredProjectSettings } from "../core/settings.ts";
-import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
-import type { TagDeletion, TagRecord, TagRename } from "../core/tag.ts";
+} from "../core/entities/plan.ts";
+import type { ProjectRecord, StartupPage } from "../core/entities/project.ts";
+import type { StatusRecord, StatusRemoval } from "../core/entities/status.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../core/entities/tag.ts";
 import type {
   NewTicket,
   TicketChange,
   TicketDeletion,
   TicketFilter,
+  TicketPlace,
   TicketRecord,
-} from "../core/ticket.ts";
-
-/** The project's own record, as its database holds it. */
-export interface ProjectRecord {
-  readonly id: string;
-  readonly name: string;
-}
+} from "../core/entities/ticket.ts";
+import type { OrderPlace } from "../core/order.ts";
+import type { SearchRow, SearchRowFilter } from "../core/search-rows.ts";
+import type { StoredProjectSettings } from "../core/settings.ts";
 
 /**
  * One project's storage. Every method returns a promise, so a provider that is not in-process can
@@ -75,7 +75,7 @@ export interface Store {
   addStatus(name: string, category: string): Promise<StatusRecord>;
   renameStatus(name: string, newName: string): Promise<StatusRecord>;
   /** Places the status before or after `anchor`, and returns every status in the new order. */
-  moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]>;
+  moveStatus(name: string, place: OrderPlace, anchor: string): Promise<StatusRecord[]>;
   /**
    * Moves the status's tickets to `moveTo`, or to Backlog when it is not given, and removes the
    * status, in one transaction. Each moved ticket gets a new etag and is updated at `now`, as an
@@ -177,11 +177,7 @@ export interface Store {
    * Places the milestone before or after `anchor`, and returns every milestone in the new order. No
    * etag changes.
    */
-  moveMilestone(
-    id: number,
-    place: MilestonePlace,
-    anchor: number | string,
-  ): Promise<MilestoneRecord[]>;
+  moveMilestone(id: number, place: OrderPlace, anchor: number | string): Promise<MilestoneRecord[]>;
   /**
    * Clears the milestone from every ticket in it, each getting a new etag and updated at `now`, and
    * deletes it, in one transaction. A plan filter that names it is left as it is.

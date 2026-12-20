@@ -1,4 +1,4 @@
-import type { TagRecord } from "../core/tag.ts";
+import type { TagRecord } from "../core/entities/tag.ts";
 import { deleteTag, listTags, renameTag } from "../service/tags.ts";
 import { changedPlansText } from "./output.ts";
 import type { Call, CommandOutput } from "./registry.ts";

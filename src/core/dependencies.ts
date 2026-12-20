@@ -1,22 +1,15 @@
+import type { TicketChange } from "./entities/ticket.ts";
 import { HacopaError } from "./errors.ts";
-import type { TicketChange } from "./ticket.ts";
 
-/**
- * A project's dependencies: every ticket's id, each mapped to the ids it depends on. An edge points
- * from a ticket to a ticket it depends on.
- */
+/** Every ticket's id, mapped to the ids it depends on. */
 export type DependencyGraph = ReadonlyMap<number, readonly number[]>;
 
-/**
- * What the checks read of a graph: whether an id is a ticket, and what a ticket depends on. A
- * `DependencyGraph` is one; the store reads one ticket at a time, so a check costs what it walks.
- */
+/** The store reads one ticket at a time, so a check costs what it walks. */
 export interface DependencyLookup {
   has(id: number): boolean;
   get(id: number): readonly number[] | undefined;
 }
 
-/** The ids as a set, sorted. */
 export function dependencySet(ids: readonly number[]): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
@@ -29,11 +22,7 @@ export function changesDependencies(change: TicketChange): boolean {
   );
 }
 
-/**
- * The ticket's dependencies after `change`, sorted, or undefined when the change leaves them as they
- * are. `dependsOn` replaces the set, then `addDeps` and `removeDeps` apply; removing an id that is
- * not there does nothing.
- */
+/** Undefined when the change leaves them as they are. */
 export function changedDependencies(
   current: readonly number[],
   change: TicketChange,
@@ -76,11 +65,7 @@ export function withBlocks(
   return next;
 }
 
-/**
- * Checks that ticket `id` can block each of `blocks`, against the graph as it would be after the
- * write. Refuses the ticket itself, an id that is no ticket, and one that would close a cycle, with
- * the cycle's path in `details.path`.
- */
+/** Checks against the graph as it would be after the write. */
 export function checkBlocks(graph: DependencyLookup, id: number, blocks: readonly number[]): void {
   if (blocks.includes(id)) {
     throw new HacopaError("validation", `ticket ${id} cannot block itself`, {
@@ -148,10 +133,7 @@ export function dependencyCycle(
   return undefined;
 }
 
-/**
- * The tickets that depend on ticket `id`, directly or through others: exactly the tickets that
- * would close a cycle if `id` depended on them.
- */
+/** Exactly the tickets that would close a cycle if `id` depended on them. */
 export function dependentsOf(graph: DependencyGraph, id: number): Set<number> {
   const dependents = new Map<number, number[]>();
   for (const [ticket, dependsOn] of graph) {
@@ -173,11 +155,7 @@ export function dependentsOf(graph: DependencyGraph, id: number): Set<number> {
   return found;
 }
 
-/**
- * Checks `dependsOn` as the whole new set of ticket `id`'s dependencies, or of a ticket not created
- * yet when `id` is undefined. Refuses the ticket itself, an id that is no ticket of `graph`, and a
- * set that would close a cycle, with the cycle's path in `details.path`.
- */
+/** `id` is undefined for a ticket not created yet. */
 export function checkDependencies(
   graph: DependencyLookup,
   dependsOn: readonly number[],

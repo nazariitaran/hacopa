@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { useAppState } from "../shell/app-slot.tsx";
 import { askWith, type DialogPlace } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";

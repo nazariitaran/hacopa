@@ -1,12 +1,13 @@
 // A mermaid fence drawn as its diagram at the reader's width. Pure: no OpenTUI or React.
-import { type Diagram, diagramOf, problemLines } from "../../../core/diagram/diagram.ts";
-import { fenceLine, mermaidFences } from "../../../core/diagram/fences.ts";
-import { diagramPicture } from "../../../core/diagram/picture.ts";
-import { type Rect, type Scene, sceneBounds } from "../../../core/diagram/scene.ts";
-import { DIAGRAM_KIND_NAMES } from "../../../core/diagram/source.ts";
+
+import { plainLine } from "../../../core/drawing/picture.ts";
 import type { Icons } from "../../../core/icons.ts";
+import { type Diagram, diagramOf, problemLines } from "../../../core/markdown/diagram/diagram.ts";
+import { fenceLine, mermaidFences } from "../../../core/markdown/diagram/fences.ts";
+import { diagramPicture } from "../../../core/markdown/diagram/picture.ts";
+import { type Rect, type Scene, sceneBounds } from "../../../core/markdown/diagram/scene.ts";
+import { DIAGRAM_KIND_NAMES } from "../../../core/markdown/diagram/source.ts";
 import type { CodeBlock, ParsedPage } from "../../../core/markdown/segments.ts";
-import { plainLine } from "../../../core/picture.ts";
 import { pictureLines } from "./picture-lines.ts";
 import {
   cutRuns,

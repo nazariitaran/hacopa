@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkDiagram } from "../../../src/core/diagram/check.ts";
+import { checkDiagram } from "../../../src/core/markdown/diagram/check.ts";
 import {
   checkPage,
   PAGE_CHECK_RULES,

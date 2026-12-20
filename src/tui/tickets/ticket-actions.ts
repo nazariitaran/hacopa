@@ -1,6 +1,6 @@
+import { sameStatusName } from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../core/icons.ts";
-import { sameStatusName } from "../../core/status.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import type { CommandContext, CommandSpec } from "../commands/registry.ts";
 import { choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";

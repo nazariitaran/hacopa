@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { moveTicket } from "../../../src/service/tickets.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { CURSOR, tabToField } from "../frame.ts";

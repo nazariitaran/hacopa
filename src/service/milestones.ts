@@ -1,10 +1,10 @@
 import type {
   MilestoneChange,
   MilestoneDeletion,
-  MilestonePlace,
   MilestoneRecord,
   MilestoneRename,
-} from "../core/milestone.ts";
+} from "../core/entities/milestone.ts";
+import type { OrderPlace } from "../core/order.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A milestone is addressed by id; a move target by id or by name, compared ignoring case. The store
@@ -80,7 +80,7 @@ export function updateMilestone(
 export function moveMilestone(
   project: ProjectHandle,
   id: number,
-  place: MilestonePlace,
+  place: OrderPlace,
   anchor: number | string,
 ): Promise<MilestoneRecord[]> {
   return storeOf(project).moveMilestone(id, place, anchor);

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
-import type { MilestoneRecord } from "../../../src/core/milestone.ts";
+import type { MilestoneRecord } from "../../../src/core/entities/milestone.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
 import {
   deleteMilestone,
   renameMilestone,

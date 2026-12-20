@@ -5,7 +5,7 @@ import type {
   PlanDeletion,
   PlanRecord,
   PlanRename,
-} from "../core/plan/record.ts";
+} from "../core/entities/plan.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A plan is addressed by id. The store looks it, and every ticket id, title and milestone a filter

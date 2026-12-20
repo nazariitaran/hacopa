@@ -1,8 +1,8 @@
 // Plans for the layout, geometry and painter tests and their speed checks: a believable 60-ticket
 // plan and a generated 1,000-ticket one. Tickets are listed in rank order.
 
+import type { StatusCategory } from "../../src/core/entities/status.ts";
 import type { PlanTicket } from "../../src/core/plan/lanes.ts";
-import type { StatusCategory } from "../../src/core/status.ts";
 import { generator } from "./tickets.ts";
 
 export function planTicket(id: number, fields: Partial<Omit<PlanTicket, "id">> = {}): PlanTicket {

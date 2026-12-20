@@ -1,8 +1,8 @@
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { queryTerms } from "../../core/match.ts";
-import type { MilestoneRecord } from "../../core/milestone.ts";
 import { foldName } from "../../core/names.ts";
-import type { StatusRecord } from "../../core/status.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import {
   firstDirection,
   isTableColumn,

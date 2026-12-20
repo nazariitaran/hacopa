@@ -9,7 +9,9 @@ const REPO = join(import.meta.dir, "../..");
 const MAIN = join(REPO, "src/main.ts");
 const RECORDER = join(import.meta.dir, "module-recorder.ts");
 const PARSER = join(REPO, "src/core/markdown/");
-const DIAGRAM = join(REPO, "src/core/diagram/");
+const DIAGRAM = join(PARSER, "diagram/");
+const SYNTAX = join(PARSER, "syntax/");
+const DRAWING = join(REPO, "src/core/drawing/");
 
 const home = mkdtempSync(join(tmpdir(), "hacopa-closure-"));
 const lists = mkdtempSync(join(tmpdir(), "hacopa-closure-lists-"));
@@ -51,35 +53,46 @@ async function loadedModules(argv: readonly string[]): Promise<string[]> {
   return readFileSync(out, "utf8").split("\n").filter(Boolean);
 }
 
+/** The parser itself: the diagram engine and the tokenizers in its folder have their own checks. */
 const parserModules = (modules: string[]) =>
-  modules.filter((path) => path.startsWith(PARSER) && !path.endsWith("/syntax.md"));
+  modules.filter(
+    (path) =>
+      path.startsWith(PARSER) &&
+      !path.startsWith(DIAGRAM) &&
+      !path.startsWith(SYNTAX) &&
+      !path.endsWith("/syntax.md"),
+  );
 
+/** The diagram engine, and the drawing code it shares with plans. */
 const diagramModules = (modules: string[]) =>
-  modules.filter((path) => path.startsWith(DIAGRAM)).sort();
+  modules.filter((path) => path.startsWith(DIAGRAM) || path.startsWith(DRAWING)).sort();
 
 /**
- * What `page check` may load of the diagram engine: the fence listing, and the parsers for a page
- * with a mermaid fence.
+ * What `page check` may load of `diagramModules()`: the fence listing, and for a page with a
+ * mermaid fence the parsers and the text measuring they use.
  */
 const FENCES = [join(DIAGRAM, "fences.ts")];
+const TEXT = join(DRAWING, "text.ts");
 const PARSERS = [
-  "c4.ts",
-  "check.ts",
-  "er.ts",
-  "fences.ts",
-  "flowchart.ts",
-  "marks.ts",
-  "mindmap.ts",
-  "sequence.ts",
-  "source.ts",
-  "state.ts",
-  "text.ts",
-].map((name) => join(DIAGRAM, name));
+  TEXT,
+  ...[
+    "c4.ts",
+    "check.ts",
+    "er.ts",
+    "fences.ts",
+    "flowchart.ts",
+    "marks.ts",
+    "mindmap.ts",
+    "sequence.ts",
+    "source.ts",
+    "state.ts",
+  ].map((name) => join(DIAGRAM, name)),
+];
 
+const UI_PACKAGE = /\/node_modules\/(@opentui|react)\//;
 /** OpenTUI, React, and hacopa's syntax tokenizers must never load in the CLI. */
-const HIGHLIGHTING = /\/node_modules\/(@opentui|react)\/|\/src\/core\/syntax-highlight\.ts$/;
 const highlightingModules = (modules: string[]) =>
-  modules.filter((path) => HIGHLIGHTING.test(path));
+  modules.filter((path) => path.startsWith(SYNTAX) || UI_PACKAGE.test(path));
 
 describe("the CLI does not load the markdown parser", () => {
   test("the recorder sees the parser in a process that loads it", async () => {
@@ -128,7 +141,8 @@ describe("the CLI does not load the markdown parser", () => {
     const modules = await loadedModules([MAIN, ...line, "--project", fixture.name]);
     expect(modules).toContain(join(REPO, handler));
     expect(parserModules(modules)).toEqual([]);
-    expect(diagramModules(modules)).toEqual([]);
+    // The text plan is laid out in cells.
+    expect(diagramModules(modules)).toEqual(handler === "src/cli/plans.ts" ? [TEXT] : []);
     expect(highlightingModules(modules)).toEqual([]);
   });
 
@@ -160,7 +174,7 @@ describe("the CLI does not load the markdown parser", () => {
       fixture.name,
     ]);
     expect(exportedPage).toContain(join(REPO, "src/cli/export.ts"));
-    expect(parserModules(exportedPage)).toContain(join(PARSER, "export.ts"));
+    expect(parserModules(exportedPage)).toContain(join(PARSER, "export/export.ts"));
     expect(diagramModules(exportedPage)).toEqual([]);
     expect(highlightingModules(exportedPage)).toEqual([]);
 
@@ -173,7 +187,7 @@ describe("the CLI does not load the markdown parser", () => {
       fixture.name,
     ]);
     expect(exportedTicket).toContain(join(REPO, "src/cli/export.ts"));
-    expect(parserModules(exportedTicket)).toContain(join(PARSER, "export.ts"));
+    expect(parserModules(exportedTicket)).toContain(join(PARSER, "export/export.ts"));
     expect(diagramModules(exportedTicket)).toEqual([]);
     expect(highlightingModules(exportedTicket)).toEqual([]);
   });
@@ -232,8 +246,8 @@ describe("only hacopa search loads the search modules", () => {
 });
 
 describe("the TUI's syntax tokenizers", () => {
-  test("the recorder sees syntax-highlight.ts in a process that loads the reader model", async () => {
+  test("the recorder sees the tokenizers in a process that loads the reader model", async () => {
     const modules = await loadedModules([join(REPO, "src/tui/widgets/markdown/reader-model.ts")]);
-    expect(modules).toContain(join(REPO, "src/core/syntax-highlight.ts"));
+    expect(highlightingModules(modules)).toContain(join(SYNTAX, "tokenize.ts"));
   });
 });

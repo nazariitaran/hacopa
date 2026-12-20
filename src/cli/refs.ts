@@ -1,8 +1,8 @@
+import { pagePath } from "../core/doc-path.ts";
 import {
   type OpenCandidate,
   type OpenKind,
   openTarget,
-  pagePath,
   resolveOpenTarget,
 } from "../core/open-target.ts";
 import type { ProjectHandle } from "../service/projects.ts";

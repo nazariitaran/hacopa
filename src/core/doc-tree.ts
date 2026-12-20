@@ -1,29 +1,18 @@
-import { type FolderRecord, PATH_SEPARATOR } from "./folder.ts";
+import { parentPath } from "./doc-path.ts";
+import type { FolderRecord } from "./entities/folder.ts";
+import type { PageSummary } from "./entities/page.ts";
 import { compareNames } from "./names.ts";
-import type { PageSummary } from "./page.ts";
-
-/** The path of the folder that holds `path`, or `""` at the top level. */
-export function parentPath(path: string): string {
-  const index = path.lastIndexOf(PATH_SEPARATOR);
-  return index === -1 ? "" : path.slice(0, index);
-}
-
-/** The last name of a folder path. */
-export function leafName(path: string): string {
-  return path.slice(path.lastIndexOf(PATH_SEPARATOR) + 1);
-}
 
 export interface DocFolderRow {
   readonly kind: "folder";
   readonly folder: FolderRecord;
-  /** 0 at the top level. */
   readonly depth: number;
   readonly open: boolean;
   /** The folders below it, at any depth. */
   readonly folderCount: number;
   /** The pages in it and in the folders below it. */
   readonly pageCount: number;
-  /** Open page comment threads across all pages in it and in folders below it. */
+  /** On the pages in it and in the folders below it. */
   readonly openThreadCount: number;
 }
 
@@ -31,13 +20,11 @@ export interface DocPageRow {
   readonly kind: "page";
   readonly page: PageSummary;
   readonly depth: number;
-  /** Open page comment threads on this page. */
   readonly openThreadCount: number;
 }
 
 export type DocTreeRow = DocFolderRow | DocPageRow;
 
-/** What the docs tree has selected: a page or a folder, by id. */
 export interface DocSelection {
   readonly kind: "folder" | "page";
   readonly id: number;
@@ -142,13 +129,7 @@ export function sameSelection(a: DocSelection | null, b: DocSelection | null): b
   return a === b || (a !== null && b !== null && a.kind === b.kind && a.id === b.id);
 }
 
-/** The row's index, or -1 when no row is the selection. */
 export function rowIndex(rows: readonly DocTreeRow[], selection: DocSelection | null): number {
   if (selection === null) return -1;
   return rows.findIndex((row) => sameSelection(selectionOf(row), selection));
-}
-
-/** True when `path` is the folder `folder` itself or anything inside it. */
-export function isWithin(path: string, folder: string): boolean {
-  return path === folder || path.startsWith(`${folder}${PATH_SEPARATOR}`);
 }

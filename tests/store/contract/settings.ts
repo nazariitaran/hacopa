@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { StartupPage } from "../../../src/core/project.ts";
+import type { StartupPage } from "../../../src/core/entities/project.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";
 

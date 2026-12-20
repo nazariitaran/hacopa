@@ -1,7 +1,11 @@
 import pkg from "../../../package.json" with { type: "json" };
+import {
+  DEFAULT_STARTUP_PAGE,
+  isStartupPage,
+  type StartupPage,
+} from "../../core/entities/project.ts";
 import { HacopaError } from "../../core/errors.ts";
 import type { IconSet } from "../../core/icons.ts";
-import { DEFAULT_STARTUP_PAGE, isStartupPage, type StartupPage } from "../../core/project.ts";
 import {
   type EditingKeys,
   projectSettingFromText,

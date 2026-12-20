@@ -1,7 +1,7 @@
 import type { Renderable } from "@opentui/core";
 import type { ManualClock, TestRendererSetup } from "@opentui/core/testing";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import type { PageThread, PageThreadAnchor } from "../../../../src/core/comment.ts";
+import type { PageThread, PageThreadAnchor } from "../../../../src/core/entities/comment.ts";
 import { createAnchor } from "../../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../../src/core/markdown/segments.ts";
 import { rendererColours } from "../../../../src/tui/theme.tsx";

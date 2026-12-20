@@ -9,7 +9,6 @@ import { HacopaError } from "./errors.ts";
 
 export const RANK_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-/** The rank of the first ticket in an empty order. */
 export const FIRST_RANK = "a0";
 
 const ZERO = RANK_DIGITS[0] as string;
@@ -27,7 +26,6 @@ function invalidRank(): HacopaError {
   return new HacopaError("unexpected", "a ticket rank is not a valid key");
 }
 
-/** Splits a rank into its integer part and its fraction, and refuses a malformed one. */
 export function rankParts(rank: string): { integer: string; fraction: string } {
   const length = integerLength(rank.charAt(0));
   if (rank.length < length) throw invalidRank();
@@ -38,7 +36,6 @@ export function rankParts(rank: string): { integer: string; fraction: string } {
   return { integer, fraction };
 }
 
-/** The next integer part, or undefined after the largest one. */
 function incremented(integer: string): string | undefined {
   const head = integer.charAt(0);
   const digits = integer.slice(1).split("");
@@ -56,7 +53,6 @@ function incremented(integer: string): string | undefined {
   return next > "a" ? next + digits.join("") + ZERO : next + digits.slice(1).join("");
 }
 
-/** A rank after `last`, or the first rank when the order is empty. */
 export function rankAfter(last: string | null): string {
   if (last === null) return FIRST_RANK;
   const next = incremented(rankParts(last).integer);
@@ -64,7 +60,6 @@ export function rankAfter(last: string | null): string {
   return next;
 }
 
-/** The previous integer part, or undefined before the smallest one. */
 function decremented(integer: string): string | undefined {
   const head = integer.charAt(0);
   const digits = integer.slice(1).split("");
@@ -102,7 +97,6 @@ function midpoint(low: string, high: string | null): string {
   return (RANK_DIGITS[lowDigit] as string) + midpoint(low.slice(1), null);
 }
 
-/** A rank before `first`. */
 export function rankBefore(first: string): string {
   const { integer, fraction } = rankParts(first);
   if (fraction !== "") {
@@ -134,35 +128,8 @@ export function rankBetween(lower: string | null, upper: string | null): string 
 /** A longer computed rank makes the move rewrite every rank with `evenRanks`. */
 export const MAX_RANK_LENGTH = 64;
 
-/** `count` ranks in order, as appending them one by one gives. */
 export function evenRanks(count: number): string[] {
   const ranks: string[] = [];
   for (let n = 0; n < count; n++) ranks.push(rankAfter(ranks.at(-1) ?? null));
   return ranks;
-}
-
-/** Where a ticket moves to: before or after another ticket, or to the top or the bottom. */
-export type TicketPlace =
-  | "top"
-  | "bottom"
-  | { readonly before: number }
-  | { readonly after: number };
-
-/** The ticket a place before or after names, refusing the moved ticket itself. */
-export function placeAnchor(id: number, place: Exclude<TicketPlace, string>): number {
-  const anchor = "before" in place ? place.before : place.after;
-  if (anchor === id) {
-    throw new HacopaError("validation", `ticket ${id} cannot be placed next to itself`, {
-      rule: "same-ticket",
-      id,
-    });
-  }
-  return anchor;
-}
-
-export function unknownTicket(id: number): HacopaError {
-  return new HacopaError("validation", `ticket ${id} does not exist`, {
-    rule: "unknown-ticket",
-    id,
-  });
 }

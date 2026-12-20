@@ -1,6 +1,12 @@
-import type { PageThread } from "../core/comment.ts";
-import type { FolderTarget } from "../core/folder.ts";
-import type { NewPage, PageAddress, PageDeletion, PageRecord, PageSummary } from "../core/page.ts";
+import type { PageThread } from "../core/entities/comment.ts";
+import type { FolderTarget } from "../core/entities/folder.ts";
+import type {
+  NewPage,
+  PageAddress,
+  PageDeletion,
+  PageRecord,
+  PageSummary,
+} from "../core/entities/page.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // A write's time is the service's clock. A page is addressed by its id or its name, compared

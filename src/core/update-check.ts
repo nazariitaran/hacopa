@@ -25,13 +25,11 @@ export function parseVersion(text: string): readonly [number, number, number] | 
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-/** `1.2.0` for `v1.2.0`; undefined for what `parseVersion` refuses. */
 export function plainVersion(text: string): string | undefined {
   const parts = parseVersion(text);
   return parts === undefined ? undefined : parts.join(".");
 }
 
-/** Whether `latest` is a later release than `current`; false when either does not parse. */
 export function isNewer(latest: string, current: string): boolean {
   const a = parseVersion(latest);
   const b = parseVersion(current);
@@ -43,7 +41,6 @@ export function isNewer(latest: string, current: string): boolean {
   return false;
 }
 
-/** The version a `latest.json` body names, or undefined. */
 export function versionFromLatestJson(body: string): string | undefined {
   let value: unknown;
   try {
@@ -56,7 +53,6 @@ export function versionFromLatestJson(body: string): string | undefined {
   return typeof version === "string" ? plainVersion(version) : undefined;
 }
 
-/** The version of the tag a latest-release redirect points to, or undefined. */
 export function versionFromReleaseLocation(location: string | null): string | undefined {
   const tag = location === null ? undefined : /\/releases\/tag\/([^/?#]+)$/.exec(location)?.[1];
   if (tag === undefined) return undefined;
@@ -67,13 +63,12 @@ export function versionFromReleaseLocation(location: string | null): string | un
   }
 }
 
-/** What `update-check.json` holds: when the last check ran, and the latest version it learned. */
 export interface UpdateCache {
   readonly checkedAt: number;
   readonly latest: string | null;
 }
 
-/** The cache as read, or undefined when it is not one; a bad cache only means checking again. */
+/** Undefined when it is not a cache: that only means checking again. */
 export function updateCacheOf(value: unknown): UpdateCache | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { checkedAt, latest } = value as { checkedAt?: unknown; latest?: unknown };
@@ -100,7 +95,6 @@ export function upgradeCommand(executable: string): string | undefined {
   return executable.includes("/Cellar/hacopa/") ? "brew upgrade hacopa" : undefined;
 }
 
-/** The notice of a newer release: the command that installs it, else where to get it. */
 export function updateNotice(latest: string, command: string | undefined): string {
   return `hacopa ${latest} is available: ${command ?? RELEASES_URL}`;
 }

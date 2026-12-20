@@ -1,6 +1,6 @@
-import type { PageThread, TicketComment } from "../../core/comment.ts";
-import type { PageSummary } from "../../core/page.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { PageThread, TicketComment } from "../../core/entities/comment.ts";
+import type { PageSummary } from "../../core/entities/page.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 
 /** Ticket comments with an id above `above` and up to `upTo`: ids only grow. */
 export interface CommentIdRange {

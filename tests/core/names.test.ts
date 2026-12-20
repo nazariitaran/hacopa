@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { tagSet } from "../../src/core/entities/ticket.ts";
 import { compareNames, foldName, sameName } from "../../src/core/names.ts";
-import { tagSet } from "../../src/core/ticket.ts";
 
 test("names are compared ignoring case, letters outside ASCII included", () => {
   expect(sameName("Über", "über")).toBe(true);

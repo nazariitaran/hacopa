@@ -1,4 +1,4 @@
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import {
   backlogRows,
   filterTickets,

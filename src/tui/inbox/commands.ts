@@ -1,4 +1,4 @@
-import type { InboxAbout, InboxStatusFilter } from "../../core/inbox.ts";
+import type { InboxAbout, InboxStatusFilter } from "../../core/entities/inbox.ts";
 import {
   type FilterControl,
   filterCommandNames,

@@ -39,7 +39,7 @@ and mechanics that neither shows; add to one only when a mistake would be easy a
 | `bun link` | puts `hacopa` in `~/.bun/bin`, running from this checkout; that folder has to be on `PATH` |
 | `bun src/main.ts` | runs hacopa from this checkout; with no command, or only `--project <name>`, in a terminal, it opens the TUI |
 | `bun scripts/fuzz-markdown.ts [rounds]` | the full differential fuzz of the markdown parser against commonmark.js and micromark, `rounds` CommonMark pages per seed (100,000 by default); exits 1 on a difference the deviation list does not explain; outside `bun run check` |
-| `bun scripts/gen-entities.ts` | writes `src/core/markdown/entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
+| `bun scripts/gen-entities.ts` | writes `src/core/markdown/html-entities.ts` from the HTML5 entity list commonmark.js depends on; a test checks the file is current |
 | `bun scripts/dev-reload.ts dump <file> [--project <name>]` | writes a project's settings, statuses, tags, milestones, tickets, order, dependencies, plans, folders, pages, comments and inbox items to a JSON file of mode `0600` |
 | `bun scripts/dev-reload.ts load <file> [--name <name>]` | creates a project from a dump in `HACOPA_HOME` with the same ids, ranks, etags and times; registers no folder; refuses existing names/ids or invalid data |
 | `bun scripts/bench-tui-start.ts [runs] [docs-code]` | time to the TUI's first frame under a pty against a one-line OpenTUI app (`docs-code` opens Docs on a TypeScript code block and times it too); outside `bun run check` |
@@ -155,7 +155,7 @@ before handing the work over.
   closed folders, a column of each folder's row. Viewing writes nothing but an inbox item's read
   time, when its comment is shown; starting writes `update-check.json` at most once a day. Nothing refreshes on its own: no polling, timer or file watcher.
 - Syntax highlighting: all fenced code highlighting uses the built-in pure TypeScript tokenizers in
-  `src/core/syntax-highlight.ts` (no worker, no WASM, no disk cache). hacopa never installs
+  `src/core/markdown/syntax/` (no worker, no WASM, no disk cache). hacopa never installs
   `web-tree-sitter`, never creates a `TreeSitterClient`, never calls `getTreeSitterClient()`,
   `addFiletypeParser()` or `addDefaultParsers()`, and never draws OpenTUI's `<code>`: without a
   client it makes OpenTUI's default Tree-sitter client, which writes to `~/.local/share/opentui`.

@@ -5,10 +5,9 @@
  * surrounding context (plus segment key and offset hints) and is resolved against the page's
  * current segments instead of trusting stored offsets alone.
  */
-import type { PageThreadAnchor } from "../comment.ts";
+import type { PageThreadAnchor } from "../entities/comment.ts";
 import { type Inline, parsePage, type Segment, segmentsOf } from "./segments.ts";
 
-/** Characters of context kept on each side of a quote. */
 export const CONTEXT_LENGTH = 32;
 
 /** Where an anchor landed in the current segments. `end` is exclusive. */
@@ -19,22 +18,9 @@ export interface ResolvedAnchor {
   readonly end: number;
 }
 
-export interface ThreadRange extends ResolvedAnchor {
-  /** Index into the thread's `anchors`. */
-  readonly anchor: number;
-}
-
-export interface ThreadResolution {
-  readonly threadId: number;
-  /** The anchors that were found; may be fewer than the thread has. */
-  readonly ranges: readonly ThreadRange[];
-  /** No anchor was found: the thread is listed with its original quote only. */
-  readonly detached: boolean;
-}
-
 export interface SelectionPoint {
   readonly segment: number;
-  /** String index into the segment's text. */
+  /** A string index, not a display column. */
   readonly index: number;
 }
 
@@ -62,7 +48,6 @@ export interface HighlightPiece {
   token: Inline;
   /** Ids covering this piece, in the order their ranges were given; empty = unmarked. */
   readonly threads: HighlightId[];
-  /** Index of the token this piece was cut from. */
   readonly source: number;
 }
 
@@ -89,9 +74,6 @@ export type QuoteMatch =
       readonly count: number;
       readonly occurrences: readonly QuoteOccurrence[];
     };
-
-// ---------------------------------------------------------------------------------------------
-// Display columns <-> string indices
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -123,7 +105,6 @@ export function columnToIndex(
   return text.length;
 }
 
-/** The display column at which the string index `index` starts; the inverse of `columnToIndex`. */
 export function indexToColumn(text: string, index: number): number {
   let col = 0;
   for (const { segment, index: at } of segmenter.segment(text)) {
@@ -132,9 +113,6 @@ export function indexToColumn(text: string, index: number): number {
   }
   return col;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Creating anchors
 
 const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
 const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
@@ -174,10 +152,6 @@ function anchorAt(
   };
 }
 
-/**
- * An anchor for the string range `[start, end)` of one segment, or `undefined` when the
- * segment does not exist or the selection is empty or only whitespace.
- */
 export function createAnchor(
   segments: readonly Segment[],
   segment: number,
@@ -217,9 +191,6 @@ export function createAnchors(
   }
   return anchors;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Resolving and re-anchoring
 
 function commonSuffixBefore(prefix: string, text: string, start: number): number {
   let n = 0;
@@ -272,7 +243,6 @@ class SegmentIndex {
     this.segments = segments;
   }
 
-  /** The first segment with `key`, or -1. */
   indexOfKey(key: string): number {
     if (this.#byKey === undefined) {
       this.#byKey = new Map();
@@ -418,48 +388,11 @@ export function resolveAnchor(
   return resolveIn(new SegmentIndex(segments), anchor);
 }
 
-function resolveThreadIn(
-  index: SegmentIndex,
-  thread: { readonly id: number; readonly anchors: readonly PageThreadAnchor[] },
-): ThreadResolution {
-  const ranges: ThreadRange[] = [];
-  for (let at = 0; at < thread.anchors.length; at++) {
-    const anchor = thread.anchors[at];
-    if (anchor === undefined) continue;
-    const found = resolveIn(index, anchor);
-    if (found) ranges.push({ anchor: at, ...found });
-  }
-  return { threadId: thread.id, ranges, detached: ranges.length === 0 };
-}
-
-/** Resolve every anchor of a thread. Partially resolved threads keep the ranges that were found. */
-export function resolveThread(
-  segments: readonly Segment[],
-  thread: { readonly id: number; readonly anchors: readonly PageThreadAnchor[] },
-): ThreadResolution {
-  return resolveThreadIn(new SegmentIndex(segments), thread);
-}
-
-export function resolveThreads(
-  segments: readonly Segment[],
-  threads: readonly { readonly id: number; readonly anchors: readonly PageThreadAnchor[] }[],
-): ThreadResolution[] {
-  const index = new SegmentIndex(segments);
-  return threads.map((thread) => resolveThreadIn(index, thread));
-}
-
 /**
  * Re-anchor a list of anchors against updated segments. Resolved anchors refresh their segment
  * key, offsets, context and clear `detached`; unresolved anchors keep their quote and hints and
  * are marked `detached: true`. `changed` is false when every anchor stayed identical.
  */
-export function reanchorAnchors(
-  segments: readonly Segment[],
-  anchors: readonly PageThreadAnchor[],
-): { readonly anchors: readonly PageThreadAnchor[]; readonly changed: boolean } {
-  return reanchorAnchorsIn(new SegmentIndex(segments), anchors);
-}
-
 function reanchorAnchorsIn(
   index: SegmentIndex,
   anchors: readonly PageThreadAnchor[],
@@ -565,9 +498,6 @@ export function reanchorAhead<
     };
   };
 }
-
-// ---------------------------------------------------------------------------------------------
-// Quote matching (CLI `page-comment create`)
 
 function findQuoteOccurrences(segments: readonly Segment[], quote: string): QuoteOccurrence[] {
   const occurrences: QuoteOccurrence[] = [];
@@ -693,9 +623,6 @@ export function matchQuote(
 
   return { kind: "not-found" };
 }
-
-// ---------------------------------------------------------------------------------------------
-// Highlighting
 
 const highlightKey = (ids: readonly HighlightId[]): string =>
   ids.map((id) => (typeof id === "number" ? `#${id}` : `s:${id}`)).join("\u0000");

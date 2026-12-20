@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rgbToHex } from "@opentui/core";
+import type { NewPlan, PlanRecord } from "../../../src/core/entities/plan.ts";
+import type { NewTicket } from "../../../src/core/entities/ticket.ts";
 import { ICONS } from "../../../src/core/icons.ts";
-import type { NewPlan, PlanRecord } from "../../../src/core/plan/record.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
-import type { NewTicket } from "../../../src/core/ticket.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
 import { shownCard } from "../../../src/tui/state/plan-view.ts";

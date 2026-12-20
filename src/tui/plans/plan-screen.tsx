@@ -1,11 +1,10 @@
 import type { MouseEvent } from "@opentui/core";
 import { useMemo, useRef } from "react";
-import { READINESS_ICONS } from "../../core/icons.ts";
 import { missingText } from "../../core/plan/filter.ts";
 import type { Direction } from "../../core/plan/geometry.ts";
 import { cardLabel } from "../../core/plan/geometry.ts";
 import { planPicture } from "../../core/plan/picture.ts";
-import { READINESS, type Readiness } from "../../core/plan/readiness.ts";
+import { READINESS, READINESS_ICONS, type Readiness } from "../../core/plan/readiness.ts";
 import type { ColourToken } from "../../core/themes/tokens.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";

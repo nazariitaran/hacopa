@@ -1,9 +1,9 @@
 import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { TicketComment } from "../../core/comment.ts";
-import { localDateTime } from "../../core/local-time.ts";
+import type { TicketComment } from "../../core/entities/comment.ts";
 import { parsePage } from "../../core/markdown/segments.ts";
+import { localDateTime } from "../../core/time.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useColours, useIcons } from "../theme.tsx";
 import { ChangedMark } from "../widgets/changed-mark.tsx";

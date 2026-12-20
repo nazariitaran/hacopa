@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import * as diagrams from "../../../../src/core/diagram/diagram.ts";
-import * as pictures from "../../../../src/core/diagram/picture.ts";
-import { sceneBounds } from "../../../../src/core/diagram/scene.ts";
-import { DIAGRAM_LIMITS } from "../../../../src/core/diagram/source.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
+import * as diagrams from "../../../../src/core/markdown/diagram/diagram.ts";
+import * as pictures from "../../../../src/core/markdown/diagram/picture.ts";
+import { sceneBounds } from "../../../../src/core/markdown/diagram/scene.ts";
+import { DIAGRAM_LIMITS } from "../../../../src/core/markdown/diagram/source.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
 import type { ColourToken } from "../../../../src/core/themes/tokens.ts";
 import { revealAncestors } from "../../../../src/tui/widgets/markdown/highlights.ts";

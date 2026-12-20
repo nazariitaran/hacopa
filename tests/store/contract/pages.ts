@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { NewPage, PageRecord } from "../../../src/core/page.ts";
-import { isEtag } from "../../../src/core/ticket.ts";
+import type { NewPage, PageRecord } from "../../../src/core/entities/page.ts";
+import { isEtag } from "../../../src/core/etag.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

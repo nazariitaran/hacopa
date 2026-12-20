@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { changedDependencies } from "../../../src/core/dependencies.ts";
+import type { TicketChange, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { type ErrorDetails, HacopaError } from "../../../src/core/errors.ts";
-import type { TicketChange, TicketRecord } from "../../../src/core/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { hasCycle, isCycleOf, withDependencies } from "../../fixtures/dependencies.ts";
 import { generator } from "../../fixtures/tickets.ts";

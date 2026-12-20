@@ -85,12 +85,10 @@ export class DocumentSearchIndex {
     this.#joined = parts.join(SEPARATOR);
   }
 
-  /** Index of `key` in `segments`, or -1 when not searchable. */
   indexOfKey(key: string): number {
     return this.#byKey.get(key) ?? -1;
   }
 
-  /** Find all non-overlapping case-insensitive occurrences of `query` in segment reading order. */
   search(query: string): DocumentSearchResults {
     if (query.length === 0 || this.segments.length === 0) {
       return EMPTY_SEARCH_RESULTS;
@@ -171,7 +169,6 @@ export class DocumentSearchResults {
     this.count = Math.floor(data.length / 3);
   }
 
-  /** The `i`-th match (0-based), or undefined when out of range. */
   at(i: number): DocumentMatch | undefined {
     if (i < 0 || i >= this.count || this.#index === undefined) return undefined;
     const base = i * 3;
@@ -195,7 +192,6 @@ export class DocumentSearchResults {
     const target = this.#index.indexOfKey(segmentKey);
     if (target < 0) return;
 
-    // Lower-bound binary search for first match with `segment >= target`.
     let low = 0;
     let high = this.count;
     while (low < high) {

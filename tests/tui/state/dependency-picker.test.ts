@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import {
   blockedTickets,
   cyclePath,

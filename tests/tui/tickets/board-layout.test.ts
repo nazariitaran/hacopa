@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { StatusCategory, StatusRecord } from "../../../src/core/status.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { StatusCategory, StatusRecord } from "../../../src/core/entities/status.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import {
   boardColumns,
   CARD_HEIGHT,

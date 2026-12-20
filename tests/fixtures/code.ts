@@ -1,4 +1,4 @@
-import type { CodeFiletype } from "../../src/core/syntax-highlight.ts";
+import type { CodeFiletype } from "../../src/core/markdown/syntax/filetypes.ts";
 
 /** One typical line of each language, repeated to make large inputs. */
 const LINES: Record<CodeFiletype, string> = {

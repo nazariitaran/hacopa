@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { PlanRecord } from "../../../src/core/plan/record.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { PlanRecord } from "../../../src/core/entities/plan.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import {
   cardAfter,
   cardUnder,

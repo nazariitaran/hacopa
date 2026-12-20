@@ -1,7 +1,6 @@
 import { HacopaError } from "../errors.ts";
 import type { PlanGraph } from "./layout.ts";
 
-/** What a card needs and what it unblocks, through every path of the plan's edges, as ticket ids. */
 export interface PlanTrace {
   readonly origin: number;
   /** Every card the origin waits for, in layout order. */

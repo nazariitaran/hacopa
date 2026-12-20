@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { MAX_RANK_LENGTH, rankParts, type TicketPlace } from "../../../src/core/rank.ts";
+import type { TicketPlace } from "../../../src/core/entities/ticket.ts";
+import { MAX_RANK_LENGTH, rankParts } from "../../../src/core/rank.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
 import { createProjectDatabase, SqliteStore } from "../../../src/store/sqlite/sqlite-store.ts";

@@ -1,5 +1,6 @@
 import { describe } from "bun:test";
-import type { ProjectRecord, Store } from "../../../src/store/store.ts";
+import type { ProjectRecord } from "../../../src/core/entities/project.ts";
+import type { Store } from "../../../src/store/store.ts";
 import { archiveContract } from "./archive.ts";
 import { commentContract } from "./comments.ts";
 import { dependencyContract } from "./dependencies.ts";

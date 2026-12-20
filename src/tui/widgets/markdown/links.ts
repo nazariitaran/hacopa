@@ -1,8 +1,8 @@
+import { pagePath } from "../../../core/doc-path.ts";
+import type { PageSummary } from "../../../core/entities/page.ts";
+import type { TicketRecord } from "../../../core/entities/ticket.ts";
 import { foldName } from "../../../core/names.ts";
-import { pagePath } from "../../../core/open-target.ts";
-import type { PageSummary } from "../../../core/page.ts";
 import { STATUS_TOKENS } from "../../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../../core/ticket.ts";
 import { oneLine } from "../cut.ts";
 import type { MarkdownStops, StopActions } from "./runs.ts";
 

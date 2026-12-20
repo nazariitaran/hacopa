@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../src/core/entities/comment.ts";
 import { createAnchor, reanchorThreads } from "../../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";

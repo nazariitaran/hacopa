@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { checkDiagram } from "../../../src/core/diagram/check.ts";
-import { DIAGRAM_LIMITS } from "../../../src/core/diagram/source.ts";
 import { BLOCK_SPECS } from "../../../src/core/markdown/block-specs.ts";
+import { checkDiagram } from "../../../src/core/markdown/diagram/check.ts";
+import { DIAGRAM_LIMITS } from "../../../src/core/markdown/diagram/source.ts";
 import {
   checkPage,
   PAGE_CHECK_RULES,
@@ -9,8 +9,8 @@ import {
   pageCheckProject,
 } from "../../../src/core/markdown/page-check.ts";
 import { blocksOf, parsePage } from "../../../src/core/markdown/segments.ts";
+import { FENCE_NAMES } from "../../../src/core/markdown/syntax/filetypes.ts";
 import SYNTAX_REFERENCE from "../../../src/core/markdown/syntax.md" with { type: "text" };
-import { FENCE_NAMES } from "../../../src/core/syntax.ts";
 
 const SAMPLE_PROJECT = pageCheckProject({
   statuses: ["Backlog", "To do", "In progress", "Done"],

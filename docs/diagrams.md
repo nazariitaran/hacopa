@@ -2,7 +2,7 @@
 
 Sections refer to each other by name; they may be in a sibling file of `docs/`.
 
-The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()` in `diagram.ts` parses, lays out and routes; `checkDiagram()` in `check.ts` only parses, and that module loads no layout or routing code, so `page check` stays cheap: layout lives in `graph-scene.ts`, `sequence-scene.ts` and `mindmap-scene.ts`, apart from the parsers.
+The engine is `src/core/markdown/diagram/`: Mermaid source in, a scene out. `diagramOf()` in `diagram.ts` parses, lays out and routes; `checkDiagram()` in `check.ts` only parses, and that module loads no layout or routing code, so `page check` stays cheap: layout lives in `graph-scene.ts`, `sequence-scene.ts` and `mindmap-scene.ts`, apart from the parsers.
 
 ## The fence index
 
@@ -23,18 +23,18 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 
 ## Limits
 
-- The limits are `DIAGRAM_LIMITS` in `src/core/diagram/source.ts`. Over one, the diagram has no scene and one `too-large` problem, on the line that passes it; the parser stops there.
+- The limits are `DIAGRAM_LIMITS` in `src/core/markdown/diagram/source.ts`. Over one, the diagram has no scene and one `too-large` problem, on the line that passes it; the parser stops there.
 - The source's length is checked before anything is parsed, so the parsers never see more than it.
 - The laid-out area (`cells`) is known only after layout, so `checkDiagram()` cannot report it: a fence can check clean and still be too large to draw. It applies to every kind, sequence diagrams included, whose notes and dividers can reach millions of cells within the other limits. It is checked before any route or line's cells are made, and it bounds the router's memory, which is 91 bytes a cell: some 45 MB at the limit.
-- Groups reach the layout as a tree whatever the parser gives: `soundGroups()` in `src/core/diagram/layered.ts` keeps the first of a repeated id and moves a group whose parent is unknown or its own descendant to the root, since the layout recurses over groups.
-- Routing is bounded by search steps, not by the area: `ROUTE_STEPS` for one route and `SCENE_ROUTE_STEPS` for all routes of a diagram, in `src/core/diagram/graph-scene.ts`. A route that cannot be found otherwise searches the whole grid, and a fan-in into one box takes every way into it, so without the budgets a diagram well inside the count limits takes minutes. Steps are counted, not timed, so a scene is the same on every machine. An edge left unrouted is a note; more than three are one note. A graph laid out a second time for its labels ("Edge labels") routes again with budgets of its own, so a scene costs at most two layouts and two routings.
+- Groups reach the layout as a tree whatever the parser gives: `soundGroups()` in `src/core/markdown/diagram/layered.ts` keeps the first of a repeated id and moves a group whose parent is unknown or its own descendant to the root, since the layout recurses over groups.
+- Routing is bounded by search steps, not by the area: `ROUTE_STEPS` for one route and `SCENE_ROUTE_STEPS` for all routes of a diagram, in `src/core/markdown/diagram/graph-scene.ts`. A route that cannot be found otherwise searches the whole grid, and a fan-in into one box takes every way into it, so without the budgets a diagram well inside the count limits takes minutes. Steps are counted, not timed, so a scene is the same on every machine. An edge left unrouted is a note; more than three are one note. A graph laid out a second time for its labels ("Edge labels") routes again with budgets of its own, so a scene costs at most two layouts and two routings.
 - A route with every way into its target taken fails at once, before any search.
-- Every regex in a parser runs in linear time on a long hostile line. Two whitespace runs on either side of an optional group (`\s*(x)?\s*`) can split one run of spaces in quadratic ways: put the second run inside the group (`\s*(?:x\s*)?`). `tests/core/diagram/limits.test.ts` runs each parser on lines of 300,000 characters; a synchronous loop cannot be stopped by a test's timeout, so a quadratic one hangs the run.
+- Every regex in a parser runs in linear time on a long hostile line. Two whitespace runs on either side of an optional group (`\s*(x)?\s*`) can split one run of spaces in quadratic ways: put the second run inside the group (`\s*(?:x\s*)?`). `tests/core/markdown/diagram/limits.test.ts` runs each parser on lines of 300,000 characters; a synchronous loop cannot be stopped by a test's timeout, so a quadratic one hangs the run.
 - ER attributes have no limit of their own: the source's length bounds them to a few thousand rows, which cost linear time, and the area they take counts against `cells`.
 
 ## ER diagrams
 
-- A relationship's cardinality is drawn as glyphs over the two cells of its route next to each box (`cardinalityGlyphs()` in `src/core/diagram/marks.ts`). Each marked edge is a net of its own and is routed with `lead` 2: those cells run straight out of the box, no other net crosses or touches them, and the route is at least four cells long. So the glyphs never land on a corner, a crossing or each other, and need no room beside the line, as a label does. A label that falls back to its own line keeps off those cells (`labelSpot()`'s `lead`).
+- A relationship's cardinality is drawn as glyphs over the two cells of its route next to each box (`cardinalityGlyphs()` in `src/core/markdown/diagram/marks.ts`). Each marked edge is a net of its own and is routed with `lead` 2: those cells run straight out of the box, no other net crosses or touches them, and the route is at least four cells long. So the glyphs never land on a corner, a crossing or each other, and need no room beside the line, as a label does. A label that falls back to its own line keeps off those cells (`labelSpot()`'s `lead`).
 - A bar is double (`╪`, `╫`), so a mark never reads as two lines crossing.
 - A marked edge has no arrowhead, so it gets a junction on the border where it meets its target too; on a table's divider row the junction is `┼`.
 - Compact detail leaves out attribute types and comments; names and keys stay.
@@ -49,14 +49,14 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 
 ## Zoom levels
 
-- `ZOOM_LEVELS` in `source.ts` lists each kind's levels, most detailed first; the reader uses `full` and `compact` only. A level only leaves text out and moves boxes closer: it keeps every box and edge of the full diagram, by id, so the full-screen view's focus carries across a zoom. Edge ids are `edge:<i>` by the parsed edge's index, so a level never drops or reorders an edge. The test "zoom levels" in `tests/core/diagram/diagram.test.ts` checks it on every sample.
+- `ZOOM_LEVELS` in `source.ts` lists each kind's levels, most detailed first; the reader uses `full` and `compact` only. A level only leaves text out and moves boxes closer: it keeps every box and edge of the full diagram, by id, so the full-screen view's focus carries across a zoom. Edge ids are `edge:<i>` by the parsed edge's index, so a level never drops or reorders an edge. The test "zoom levels" in `tests/core/markdown/diagram/diagram.test.ts` checks it on every sample.
 - A level that draws no edge label sets `edgeLabels: false` on the graph's spec rather than dropping the labels: the label then reserves no room and makes no edge a net of its own, and stays in the edge's detail and in its source's neighbours. A node whose lines cut its label gives the whole label as `name`, which details use.
 - A level is not sure to be smaller than the one before: fewer rows or labels can pack the layers wider.
 
 ## Scenes
 
 - The same source and detail give the same scene: nothing is random, ties keep the source's order, and there is no module-level cache. The reader caches scenes per parsed node.
-- Text is measured with `textWidth()` in `src/core/diagram/text.ts`: a grapheme takes at most two cells, as the drawing gives it.
+- Text is measured with `textWidth()` in `src/core/drawing/text.ts`: a grapheme takes at most two cells, as the drawing gives it.
 - Tones are what a box or line stands for, not colours; the drawing maps each to a theme token.
 
 ## Edge labels
@@ -68,8 +68,8 @@ The engine is `src/core/diagram/`: Mermaid source in, a scene out. `diagramOf()`
 
 ## Drawing
 
-- `diagramPicture()` in `src/core/diagram/picture.ts` draws a scene, or a window of it, as a `CellPicture` (`src/core/picture.ts`), the cell type the plan view's picture uses too, so the `Canvas` widget and `pictureLines()` take either. It is pure: the same scene, highlight and window give the same cells.
-- Colours are theme tokens only (`DIAGRAM_TONE_TOKENS` in `src/core/themes/tokens.ts` and the focus/fade rules in `picture.ts`). A bang stays double when focused because Unicode has no heavy double box glyphs, so focus shows by colour alone. A new colour is a token in every theme with its contrast pairs, never a colour computed from others.
+- `diagramPicture()` in `src/core/markdown/diagram/picture.ts` draws a scene, or a window of it, as a `CellPicture` (`src/core/drawing/picture.ts`), the cell type the plan view's picture uses too, so the `Canvas` widget and `pictureLines()` take either. It is pure: the same scene, highlight and window give the same cells.
+- Colours are theme tokens only (`DIAGRAM_TONE_TOKENS` and the focus/fade rules in `picture.ts`). A bang stays double when focused because Unicode has no heavy double box glyphs, so focus shows by colour alone. A new colour is a token in every theme with its contrast pairs, never a colour computed from others.
 - The edge grid holds the window's cells only, and a box outside the window is not drawn: a picture walks each route's cells once and otherwise costs what the window does, whatever the scene's area. Keep any new pass to the window.
 - The first `stickyTop` rows of the scene stay at the top of every window, and the rows below pan by `top` under them. Any new part goes through the same row mapping, so a window is always the same cells as the full picture at its rows, but for the divider under the sticky rows when panned down (`top > 0`) and any overflow cues drawn when `icons` is given.
 - A line meets a box's side with a junction in the side's own style: `╟`, `╢`, `╤` or `╧` on a bang's double border.

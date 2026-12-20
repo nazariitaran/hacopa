@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { focusRect, type Scene } from "../../../src/core/diagram/scene.ts";
+import { focusRect, type Scene } from "../../../src/core/markdown/diagram/scene.ts";
 import {
   canExpandAll,
   canZoom,

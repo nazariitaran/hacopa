@@ -1,4 +1,4 @@
-import type { TagDeletion, TagRecord, TagRename } from "../core/tag.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../core/entities/tag.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // Tags are addressed by name, compared ignoring case. The store looks a name up in the same

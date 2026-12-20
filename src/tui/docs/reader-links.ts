@@ -1,5 +1,5 @@
+import { pagePath } from "../../core/doc-path.ts";
 import { sameName } from "../../core/names.ts";
-import { pagePath } from "../../core/open-target.ts";
 import type { AppStore } from "../state/app-state.ts";
 
 declare module "../widgets/markdown/runs.ts" {

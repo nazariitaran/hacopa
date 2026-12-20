@@ -8,7 +8,7 @@ import {
 } from "@opentui/core";
 import { extend } from "@opentui/react";
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { CELL_BOLD, type CellPicture } from "../../core/picture.ts";
+import { CELL_BOLD, type CellPicture } from "../../core/drawing/picture.ts";
 import type { ThemeColours } from "../../core/themes/tokens.ts";
 import { useColours } from "../theme.tsx";
 import { colourOf } from "./colours.ts";

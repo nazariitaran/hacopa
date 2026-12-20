@@ -1,6 +1,6 @@
+import type { TicketRecord } from "../../../../src/core/entities/ticket.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
-import type { TicketRecord } from "../../../../src/core/ticket.ts";
 import type { ProjectState } from "../../../../src/tui/state/app-state.ts";
 import { type LayoutOptions, layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import type { PageLayout, PageLine, RunStyle } from "../../../../src/tui/widgets/markdown/runs.ts";

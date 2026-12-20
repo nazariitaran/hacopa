@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MilestoneRecord, MilestoneRename } from "../../../src/core/milestone.ts";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import type { MilestoneRecord, MilestoneRename } from "../../../src/core/entities/milestone.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

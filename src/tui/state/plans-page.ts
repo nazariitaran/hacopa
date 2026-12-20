@@ -1,6 +1,6 @@
+import type { NewPlan, PlanChange, PlanRecord } from "../../core/entities/plan.ts";
 import { storedFilter } from "../../core/plan/filter.ts";
 import type { LaneChoice } from "../../core/plan/lanes.ts";
-import type { NewPlan, PlanChange, PlanRecord } from "../../core/plan/record.ts";
 import { keptFilter } from "./filter.ts";
 
 // Pure selectors and the plan form's rules, for the Plans page.

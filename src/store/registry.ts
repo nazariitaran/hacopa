@@ -1,9 +1,9 @@
 import { Database, SQLiteError } from "bun:sqlite";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
+import { checkProjectName } from "../core/entities/project.ts";
 import { HacopaError } from "../core/errors.ts";
 import { foldName } from "../core/names.ts";
-import { checkProjectName } from "../core/project.ts";
 import { writeFileAtomically } from "./atomic-file.ts";
 import { isProjectId, registryPath } from "./paths.ts";
 

@@ -1,6 +1,10 @@
+import type {
+  NewTicket,
+  TicketChange,
+  TicketPlace,
+  TicketRecord,
+} from "../core/entities/ticket.ts";
 import { sliceLines } from "../core/line-range.ts";
-import type { TicketPlace } from "../core/rank.ts";
-import type { NewTicket, TicketChange, TicketRecord } from "../core/ticket.ts";
 import {
   createTicket,
   deleteTicket,

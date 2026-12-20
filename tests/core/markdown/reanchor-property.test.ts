@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../src/core/entities/comment.ts";
 import {
   createAnchor,
   reanchorAhead,
   reanchorThreads,
   resolveAnchor,
-  resolveThreads,
 } from "../../../src/core/markdown/anchors.ts";
 import { parsePage, type Segment, segmentsOf } from "../../../src/core/markdown/segments.ts";
 import { referenceReanchorThreads, referenceResolveAnchor } from "./anchors-reference.ts";
@@ -128,15 +127,6 @@ describe("re-anchoring agrees with the per-anchor reference", () => {
           expect(got.threads[i] === current[i]).toBe(want.threads[i] === current[i]);
         }
       }
-
-      expect(resolveThreads(after, threads).map((r) => r.ranges)).toEqual(
-        threads.map((thread) =>
-          thread.anchors.flatMap((anchor, index) => {
-            const found = referenceResolveAnchor(after, anchor);
-            return found === undefined ? [] : [{ anchor: index, ...found }];
-          }),
-        ),
-      );
     }
     expect(anchorsChecked).toBeGreaterThan(3000);
   });

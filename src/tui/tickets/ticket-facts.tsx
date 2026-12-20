@@ -1,8 +1,8 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../core/icons.ts";
-import { localDateTime } from "../../core/local-time.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import { localDateTime } from "../../core/time.ts";
 import { useColours, useIcons } from "../theme.tsx";
 import { Chips } from "../widgets/chips.tsx";
 import { lineWidth } from "../widgets/cut.ts";

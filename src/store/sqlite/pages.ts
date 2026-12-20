@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
-import type { PageThreadReanchor } from "../../core/comment.ts";
-import { HacopaError } from "../../core/errors.ts";
-import type { FolderTarget, FolderTree } from "../../core/folder.ts";
+import type { PageThreadReanchor } from "../../core/entities/comment.ts";
+import type { FolderTarget, FolderTree } from "../../core/entities/folder.ts";
 import {
   checkPageName,
   isPageId,
@@ -15,8 +14,10 @@ import {
   pageNameTaken,
   pageNotFound,
   storedBody,
-} from "../../core/page.ts";
-import { isEtag, isoTime, newEtag, type RandomBytes } from "../../core/ticket.ts";
+} from "../../core/entities/page.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../core/etag.ts";
+import { isoTime } from "../../core/time.ts";
 import { reanchorPageThreads } from "./comments.ts";
 import { writeTransaction } from "./database.ts";
 import { readFolderTree } from "./folders.ts";

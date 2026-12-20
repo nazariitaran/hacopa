@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { useSyncExternalStore } from "react";
-import type { PageThreadAnchor } from "../../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../../src/core/entities/comment.ts";
 import { DARK } from "../../../../src/core/themes/dark.ts";
 import { APP_COMMANDS } from "../../../../src/tui/commands/app-commands.ts";
 import { Reader } from "../../../../src/tui/widgets/markdown/reader.tsx";

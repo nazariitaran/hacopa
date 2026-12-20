@@ -1,11 +1,9 @@
-/** Scanners shared by the block and inline steps: escapes, entities, link destinations, titles. */
-
 // The table of 2,125 names is loaded on the first named reference, so a page without one, and
 // every module that imports the parser without parsing, skips its cost.
 let entities: Readonly<Record<string, string>> | undefined;
 function named(name: string): string | undefined {
   if (entities === undefined) {
-    entities = (require("./entities.ts") as typeof import("./entities.ts")).ENTITIES;
+    entities = (require("./html-entities.ts") as typeof import("./html-entities.ts")).ENTITIES;
   }
   return entities[name];
 }
@@ -52,7 +50,6 @@ export function entityAt(s: string, i: number): { text: string; end: number } | 
   return text === undefined ? null : { text, end: j + 1 };
 }
 
-/** Backslash escapes and entity references decoded (link destinations, titles, info strings). */
 export function unescapeString(s: string): string {
   if (!s.includes("\\") && !s.includes("&")) return s;
   let out = "";
@@ -75,7 +72,6 @@ export function unescapeString(s: string): string {
   return out + s.slice(from);
 }
 
-/** Label matching: case fold, collapse inner white space, trim. */
 export const normalizeLabel = (label: string): string =>
   label
     .trim()

@@ -16,10 +16,16 @@ import {
   type TicketCommentDeletion,
   threadNotFound,
   ticketCommentNotFound,
-} from "../../core/comment.ts";
+} from "../../core/entities/comment.ts";
+import {
+  isPageId,
+  type PageAddress,
+  pageArchived,
+  pageNotFound,
+} from "../../core/entities/page.ts";
+import { isTicketId, ticketNotFound } from "../../core/entities/ticket.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { isPageId, type PageAddress, pageArchived, pageNotFound } from "../../core/page.ts";
-import { isoTime, isTicketId, ticketNotFound } from "../../core/ticket.ts";
+import { isoTime } from "../../core/time.ts";
 import { writeTransaction } from "./database.ts";
 import { flagPageComment, flagTicketComment } from "./inbox.ts";
 import { pageNamed } from "./page-names.ts";

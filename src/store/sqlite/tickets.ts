@@ -8,41 +8,34 @@ import {
   type DependencyLookup,
   dependencySet,
 } from "../../core/dependencies.ts";
-import { HacopaError } from "../../core/errors.ts";
-import { namedMilestone } from "../../core/milestone.ts";
-import { compareNames, foldName, sameName } from "../../core/names.ts";
-import {
-  evenRanks,
-  MAX_RANK_LENGTH,
-  placeAnchor,
-  rankAfter,
-  rankBetween,
-  type TicketPlace,
-  unknownTicket,
-} from "../../core/rank.ts";
-import { isStatusCategory, namedStatus } from "../../core/status.ts";
+import { namedMilestone } from "../../core/entities/milestone.ts";
+import { isStatusCategory, namedStatus } from "../../core/entities/status.ts";
 import {
   changedTags,
   checkCategoryFilter,
   checkNewTicket,
   checkTicketChange,
   givenMilestone,
-  isEtag,
-  isoTime,
   isTicketId,
   type NewTicket,
-  newEtag,
-  type RandomBytes,
+  placeAnchor,
   storedAssignee,
   storedDescription,
   type TicketChange,
   type TicketDeletion,
   type TicketFilter,
+  type TicketPlace,
   type TicketRecord,
   tagSet,
   ticketConflict,
   ticketNotFound,
-} from "../../core/ticket.ts";
+  unknownTicket,
+} from "../../core/entities/ticket.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../core/etag.ts";
+import { compareNames, foldName, sameName } from "../../core/names.ts";
+import { evenRanks, MAX_RANK_LENGTH, rankAfter, rankBetween } from "../../core/rank.ts";
+import { isoTime } from "../../core/time.ts";
 import { deleteUnusedTags, writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
 import { readStatuses } from "./status-rows.ts";

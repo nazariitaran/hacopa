@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import type { PageRecord } from "../../../src/core/page.ts";
+import type { PageRecord } from "../../../src/core/entities/page.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { settle } from "../editing/fields.tsx";
 import { until } from "../frame.ts";

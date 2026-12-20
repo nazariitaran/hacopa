@@ -12,7 +12,6 @@ const WORD_BREAK = /[\s\-_/.:]/;
 
 const isWordStart = (text: string, at: number) => at === 0 || WORD_BREAK.test(text.charAt(at - 1));
 
-/** Whether the term's letters stand in the text in order, however far apart. */
 function inOrder(text: string, term: string): boolean {
   let at = -1;
   for (let index = 0; index < term.length; index += 1) {
@@ -54,7 +53,6 @@ function fewestRuns(text: string, term: string): number {
   return runs[0] ?? Infinity;
 }
 
-/** How well a term matches a text, both folded: 0 when it does not. */
 export function termScore(text: string, term: string): number {
   if (text.startsWith(term)) return PREFIX;
   let inside = false;
@@ -68,7 +66,6 @@ export function termScore(text: string, term: string): number {
   return runs === Infinity ? 0 : (2 * WORD_RUNS) / runs;
 }
 
-/** The query's terms: split at white space, ignoring case. */
 export function queryTerms(query: string): string[] {
   return foldName(query).split(/\s+/).filter(Boolean);
 }

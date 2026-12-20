@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../src/core/entities/comment.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

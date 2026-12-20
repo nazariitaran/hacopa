@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import { type ReactNode, useMemo, useRef, useState } from "react";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";

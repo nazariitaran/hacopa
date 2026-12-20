@@ -1,10 +1,10 @@
+import { leafName } from "./doc-path.ts";
+import { milestoneNotFound } from "./entities/milestone.ts";
+import { pageNotFound } from "./entities/page.ts";
+import { planNotFound } from "./entities/plan.ts";
+import { ticketNotFound } from "./entities/ticket.ts";
 import { HacopaError } from "./errors.ts";
-import { PATH_SEPARATOR } from "./folder.ts";
-import { milestoneNotFound } from "./milestone.ts";
 import { sameName } from "./names.ts";
-import { pageNotFound } from "./page.ts";
-import { planNotFound } from "./plan/record.ts";
-import { ticketNotFound } from "./ticket.ts";
 
 export type OpenKind = "ticket" | "page" | "plan" | "milestone";
 
@@ -17,7 +17,6 @@ export type OpenTarget = { readonly kind: OpenKind } & (
   | { readonly name: string }
 );
 
-/** A thing `<kind> open` can address, with the name it is addressed by. */
 export interface OpenCandidate {
   readonly id: number;
   readonly name: string;
@@ -37,12 +36,6 @@ export function openTarget(kind: OpenKind, ref: string): OpenTarget {
   return ID.test(ref) && Number.isSafeInteger(id) ? { kind, id } : { kind, name: ref };
 }
 
-/** The path a page is opened by: its folder's path, then its name. */
-export function pagePath(page: { readonly name: string; readonly folder: string | null }): string {
-  return page.folder === null ? page.name : `${page.folder}${PATH_SEPARATOR}${page.name}`;
-}
-
-/** The thing `target` addresses among `candidates`, which hold every thing of its kind. */
 export function resolveOpenTarget(
   target: OpenTarget,
   candidates: readonly OpenCandidate[],
@@ -94,12 +87,10 @@ function nameNotFound(
   }
 }
 
-const lastPart = (path: string) => path.slice(path.lastIndexOf(PATH_SEPARATOR) + 1);
-
 /** A nested page given by its name alone is not found, so the refusal names the path to use. */
 function pageNotAt(path: string, pages: readonly OpenCandidate[]): HacopaError {
-  const name = lastPart(path);
-  const named = pages.find((page) => sameName(lastPart(page.name), name));
+  const name = leafName(path);
+  const named = pages.find((page) => sameName(leafName(page.name), name));
   const hint = named === undefined ? "" : `; a page of that name is at "${named.name}"`;
   return new HacopaError("not-found", `no page is at "${path}"${hint}`, { path });
 }

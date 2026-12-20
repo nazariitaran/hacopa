@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { SCHEMA_VERSION } from "../../../src/store/sqlite/database.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";
 import { placeInList, type TicketMove } from "../../../src/tui/state/ticket-moves.ts";

@@ -1,7 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { confirm } from "../shell/dialogs.tsx";

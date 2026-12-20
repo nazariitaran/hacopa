@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { useState } from "react";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { boardColumns, initialBoardCursor } from "../../../src/tui/tickets/board-layout.ts";
 import { BoardView } from "../../../src/tui/tickets/board-view.tsx";

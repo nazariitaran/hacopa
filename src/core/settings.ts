@@ -1,23 +1,21 @@
 import { checkAgentSkills } from "./agent-skill.ts";
-import { HacopaError, type JsonValue } from "./errors.ts";
-import { ICON_SETS, type IconSet } from "./icons.ts";
-import { checkName } from "./names.ts";
 import {
   checkProjectName,
   checkStartupPage,
   DEFAULT_STARTUP_PAGE,
   hideDoneAfterDaysFromText,
   type StartupPage,
-} from "./project.ts";
+} from "./entities/project.ts";
+import { HacopaError, type JsonValue } from "./errors.ts";
+import { ICON_SETS, type IconSet } from "./icons.ts";
+import { checkName } from "./names.ts";
 import { checkStoredThemeName, checkThemeName, DEFAULT_THEME } from "./themes/names.ts";
 
 export const SETTING_SCOPES = ["user", "project"] as const;
 export type SettingScope = (typeof SETTING_SCOPES)[number];
 
-/** A command id and the keys bound to it. */
 export type KeyBindings = { readonly [command: string]: readonly string[] };
 
-/** Which editing keys the text fields take: the platform's family, or one named. */
 export const EDITING_KEYS = ["platform", "mac", "pc"] as const;
 export type EditingKeys = (typeof EDITING_KEYS)[number];
 
@@ -32,13 +30,11 @@ export interface UserSettings {
   readonly editingKeys: EditingKeys;
   readonly name: string | undefined;
   readonly agentSkills: readonly string[] | undefined;
-  /** Whether the TUI asks for the latest release, at most once a day. */
   readonly updateCheck: boolean;
 }
 
 export type UserSettingKey = keyof UserSettings;
 
-/** What `settings.json` holds: the keys that are set. */
 export type StoredUserSettings = { readonly [K in UserSettingKey]?: NonNullable<UserSettings[K]> };
 
 export const USER_SETTING_DEFAULTS: UserSettings = {
@@ -51,7 +47,6 @@ export const USER_SETTING_DEFAULTS: UserSettings = {
   updateCheck: true,
 };
 
-/** What the project database holds: the name always, the others when they are set. */
 export interface StoredProjectSettings {
   readonly name: string;
   readonly startupPage?: StartupPage;
@@ -63,14 +58,14 @@ export interface StoredProjectSettings {
 export const PROJECT_SETTING_KEYS = ["name", "startupPage", "theme", "hideDoneAfterDays"] as const;
 export type ProjectSettingKey = (typeof PROJECT_SETTING_KEYS)[number];
 
-/** A change to one project setting. `undefined` removes the setting, so its default applies. */
+/** `undefined` removes the setting, so its default applies. */
 export type ProjectSettingChange =
   | { readonly key: "name"; readonly value: string }
   | { readonly key: "startupPage"; readonly value: StartupPage | undefined }
   | { readonly key: "theme"; readonly value: string | undefined }
   | { readonly key: "hideDoneAfterDays"; readonly value: number | undefined };
 
-/** One setting as the commands show it. An unset setting with no default has the value null. */
+/** An unset setting with no default has the value null. */
 export interface SettingEntry {
   readonly scope: SettingScope;
   readonly key: string;
@@ -82,9 +77,7 @@ export interface SettingEntry {
 export const RESET = "";
 
 interface Rule<T> {
-  /** The command line's text as the JSON value `check` takes. */
   readonly fromText: (text: string) => unknown;
-  /** The check of a stored value. */
   readonly check: (value: unknown) => T;
   /** The check of a value being set, when it is stricter than the stored one. */
   readonly checkNew?: (value: unknown) => T;
@@ -198,20 +191,17 @@ export function isProjectSettingKey(key: string): key is ProjectSettingKey {
   return (PROJECT_SETTING_KEYS as readonly string[]).includes(key);
 }
 
-/** The scopes that have the key, user first. */
 export function scopesOf(key: string): SettingScope[] {
   return SETTING_SCOPES.filter((scope) =>
     scope === "user" ? isUserSettingKey(key) : isProjectSettingKey(key),
   );
 }
 
-/** The value of a user setting given on the command line; `undefined` for `RESET`. */
 export function userSettingFromText(key: UserSettingKey, text: string): unknown {
   if (key === "agentSkills") return agentSkillsFromText();
   return text === RESET ? undefined : USER_RULES[key].fromText(text);
 }
 
-/** The settings with one key set to `value`, checked, or removed when `value` is `undefined`. */
 export function withUserSetting(
   stored: StoredUserSettings,
   key: UserSettingKey,
@@ -269,7 +259,6 @@ export function userSettingEntry(stored: StoredUserSettings, key: UserSettingKey
   return { scope: "user", key, value: value ?? null, isDefault: stored[key] === undefined };
 }
 
-/** A project setting given on the command line, checked. */
 export function projectSettingFromText(key: ProjectSettingKey, text: string): ProjectSettingChange {
   switch (key) {
     case "name":
@@ -308,7 +297,6 @@ export function projectSettingEntry(
   return projectEntry(key, stored[key]);
 }
 
-/** The entry a change leaves, built from the change alone. */
 export function changedProjectSettingEntry(change: ProjectSettingChange): SettingEntry {
   return projectEntry(change.key, change.value);
 }

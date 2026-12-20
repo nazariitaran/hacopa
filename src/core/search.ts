@@ -13,13 +13,10 @@ export type SearchItem<M = undefined> =
   | { kind: "ticket-comment" | "page-comment"; id: number; body: string | null; meta: M };
 
 export interface SearchOptions {
-  /** Hits shown per item. */
   perItem: number;
-  /** Hits shown in all. */
   limit: number;
   /** Hits skipped, in result order after the per-item cap. */
   offset: number;
-  /** Whether each hit carries the paragraph around it. */
   paragraphs: boolean;
 }
 
@@ -34,7 +31,7 @@ export const LINE_CUT = 200;
 export const PARAGRAPH_CUT = 600;
 
 export interface SearchParagraph {
-  /** The paragraph's first and last body lines. */
+  /** Body lines, from 1; `to` is included. */
   from: number;
   to: number;
   text: string;
@@ -58,7 +55,6 @@ export interface SearchMatch<M = undefined> {
   hitCount: number;
   titleHit: boolean;
   headingHit: boolean;
-  /** Whether the item holds every term of the query. */
   allTerms: boolean;
   /** The hits shown on this page. */
   hits: SearchHit[];
@@ -83,7 +79,6 @@ export interface SearchResult<M = undefined> {
   next: number | null;
   /** Hits past the per-item cap, which no offset reaches. */
   pastPerItem: number;
-  /** The most hits one item holds. */
   mostHits: number;
   byKind: Record<SearchKind, SearchKindCount>;
   matches: SearchMatch<M>[];
@@ -94,7 +89,6 @@ export interface Search<M> {
   result(): SearchResult<M>;
 }
 
-/** The query's words, folded as names are, each once. */
 export function searchTerms(query: string): string[] {
   const terms: string[] = [];
   for (const word of query.split(/\s+/)) {

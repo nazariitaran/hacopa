@@ -1,6 +1,6 @@
 // Inline text wrapped at word boundaries by display width. Pure.
 import type { Inline } from "../../../core/markdown/segments.ts";
-import { webLinkUrl } from "../../../core/web-link.ts";
+import { webLinkUrl } from "../../../core/markdown/web-link.ts";
 import { cells, graphemesOf, type Run, type RunStyle } from "./runs.ts";
 
 /** How a token draws inside a block whose text has `base`. */

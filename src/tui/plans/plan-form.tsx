@@ -1,8 +1,8 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useRef, useState } from "react";
+import type { PlanRecord } from "../../core/entities/plan.ts";
 import type { HacopaError } from "../../core/errors.ts";
 import { isLaneChoice, LANE_CHOICES } from "../../core/plan/lanes.ts";
-import type { PlanRecord } from "../../core/plan/record.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";

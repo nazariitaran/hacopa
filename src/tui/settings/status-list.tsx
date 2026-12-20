@@ -1,16 +1,16 @@
 import type { BoxRenderable } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { STATUS_ICONS } from "../../core/icons.ts";
 import {
   checkNotStarting,
   findStatus,
   NEW_STATUS_CATEGORIES,
   type StatusRecord,
   sameStatusName,
-} from "../../core/status.ts";
+} from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
+import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { askForm, choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";

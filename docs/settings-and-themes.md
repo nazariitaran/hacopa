@@ -48,7 +48,7 @@ Sections refer to each other by name; they may be in a sibling file of `docs/`.
   and each token's line names the palette colour it takes. A palette colour that fails the contrast
   check is replaced by another of the palette that fits the role, or else shifted in lightness by
   the least that passes, with a comment naming the original. The built-in tokenizers in
-  `src/core/syntax-highlight.ts` emit `syntax*` tokens directly.
+  `src/core/markdown/syntax/` emit `syntax*` tokens directly.
 - `checkContrast(theme)` (`contrast.ts`) enforces WCAG 2 contrast on every theme: 4.5:1 for text
   pairs (`CONTRAST_PAIRS`) on `background`, `surface` (unfocused cursor row) and `selection`
   (focused cursor row), plus `text`, coloured foreground tokens and `syntax*` on `commentHighlight`

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { PlanRecord } from "../../../src/core/plan/record.ts";
+import type { PlanRecord } from "../../../src/core/entities/plan.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { BAR_WIDTH } from "../../../src/tui/milestones/milestones-page.tsx";

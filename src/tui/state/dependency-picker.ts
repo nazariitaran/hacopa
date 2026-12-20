@@ -5,9 +5,9 @@ import {
   dependentsOf,
   withBlocks,
 } from "../../core/dependencies.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { HacopaError } from "../../core/errors.ts";
 import { rankMatches, termScore } from "../../core/match.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { isHiddenDone } from "./tickets.ts";
 
 const graphs = new WeakMap<readonly TicketRecord[], DependencyGraph>();

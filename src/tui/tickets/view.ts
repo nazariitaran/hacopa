@@ -1,7 +1,7 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
-import type { MilestoneRecord } from "../../core/milestone.ts";
-import type { StatusRecord } from "../../core/status.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 
 /**
  * What the Tickets page gives each of its views. A view also reports the ticket under its cursor

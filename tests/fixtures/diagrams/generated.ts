@@ -1,4 +1,4 @@
-import { DIAGRAM_LIMITS } from "../../../src/core/diagram/source.ts";
+import { DIAGRAM_LIMITS } from "../../../src/core/markdown/diagram/source.ts";
 
 const { nodes, edges, groups, participants, events, mindmapNodes } = DIAGRAM_LIMITS;
 

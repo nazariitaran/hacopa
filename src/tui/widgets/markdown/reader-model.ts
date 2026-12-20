@@ -1,4 +1,4 @@
-import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
+import type { PageThread, PageThreadAnchor } from "../../../core/entities/comment.ts";
 import type { Icons } from "../../../core/icons.ts";
 import {
   CARET_HIGHLIGHT,
@@ -34,7 +34,9 @@ import {
   segmentsOf,
   walk,
 } from "../../../core/markdown/segments.ts";
-import { type CodeFiletype, type SyntaxSpan, tokenizeCode } from "../../../core/syntax.ts";
+import type { CodeFiletype } from "../../../core/markdown/syntax/filetypes.ts";
+import type { TokenSpan } from "../../../core/markdown/syntax/scanner.ts";
+import { tokenizeCode } from "../../../core/markdown/syntax/tokenize.ts";
 import type { ThemeColours } from "../../../core/themes/tokens.ts";
 import type { RowMove, Step } from "../commands.ts";
 import { type ScrollBarSlot, sizeScrollBar } from "../scroll-bar.ts";
@@ -240,7 +242,7 @@ export class ReaderModel {
     },
   };
   /** Cached syntax spans for the shown page's code blocks by filetype and text. */
-  private code = new Map<string, readonly SyntaxSpan[]>();
+  private code = new Map<string, readonly TokenSpan[]>();
   private readonly layouts = new Map<number, PageLayout>();
   private lineStarts: number[] | undefined;
   private segmentCache: SegmentCache | undefined;
@@ -1794,7 +1796,7 @@ export class ReaderModel {
       };
     }
     const known = this.code;
-    const code = (filetype: CodeFiletype, text: string): readonly SyntaxSpan[] => {
+    const code = (filetype: CodeFiletype, text: string): readonly TokenSpan[] => {
       const key = `${filetype}\n${text}`;
       let spans = known.get(key);
       if (spans === undefined) {

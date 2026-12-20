@@ -22,9 +22,6 @@ import { type InlineOptions, InlineParser, type Node } from "./inline.ts";
 export { MAX_BLOCK_DEPTH, MAX_NESTING, type ProblemRule } from "./blocks.ts";
 export { MAX_PARENS } from "./scan.ts";
 
-// ---------------------------------------------------------------------------------------------
-// Types
-
 export interface Inline {
   text: string;
   bold?: true;
@@ -105,7 +102,6 @@ export interface MarkdownNode {
   blocks: PageBlock[];
 }
 
-/** A `::: name` block and what it holds, up to its `:::`. */
 export interface ContainerNode {
   kind: "container";
   id: string;
@@ -116,7 +112,6 @@ export interface ContainerNode {
   children: PageNode[];
 }
 
-/** A one-line `::name` block. */
 export interface OneLineNode {
   kind: "one-line";
   id: string;
@@ -148,9 +143,6 @@ export interface ParseOptions {
   /** "wiki-links" parses inlines only in blocks containing `[[`, for checking without rendering. */
   inlines?: "all" | "wiki-links";
 }
-
-// ---------------------------------------------------------------------------------------------
-// The parser entry: blocks, then inlines over every paragraph, heading and cell
 
 export interface DocumentOptions extends BlockOptions, InlineOptions {
   inlines?: "all" | "wiki-links";
@@ -187,9 +179,6 @@ export function parseDocument(source: string, options: DocumentOptions = {}): Do
   }
   return parsed;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Blocks
 
 export const CONTAINER_BLOCKS = ["tabs", "tab", "details", "callout", "columns", "column"] as const;
 export const ONE_LINE_BLOCKS = ["ticket-list", "ticket-table", "progress", "plan"] as const;
@@ -230,9 +219,6 @@ function message(issue: Issue): string {
         : `"${name}" is nested deeper than ${MAX_BLOCK_DEPTH} blocks and is shown as text`;
   }
 }
-
-// ---------------------------------------------------------------------------------------------
-// Inline tree -> flat tokens
 
 type Style = Omit<Inline, "text">;
 
@@ -365,9 +351,6 @@ export function inlineTokens(root: Node | null): Inline[] {
 
 const textOf = (tokens: Inline[]): string => tokens.map((token) => token.text).join("");
 
-// ---------------------------------------------------------------------------------------------
-// Tree -> flat blocks
-
 interface Context {
   quote: number;
   depth: number;
@@ -485,9 +468,6 @@ function flatten(blocks: Block[], out: PageBlock[]): void {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Page
-
 /** Parses a page: markdown, `:::` blocks and one-line `::` blocks. It never throws. */
 export function parsePage(content: string, options: ParseOptions = {}): ParsedPage {
   let source = content.replace(/^﻿/, "");
@@ -583,9 +563,6 @@ function build(blocks: Block[], parent: string, strays: number[]): PageNode[] {
   return nodes;
 }
 
-// ---------------------------------------------------------------------------------------------
-// What the app reads
-
 export interface Segment {
   key: string;
   kind: "heading" | "paragraph" | "item" | "task" | "quote" | "code" | "cell" | "html";
@@ -594,7 +571,6 @@ export interface Segment {
   line?: number;
 }
 
-/** Visits every node in reading order, a container before what it holds. */
 export function walk(nodes: PageNode[], visit: (node: PageNode) => void): void {
   const stack = [...nodes].reverse();
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {

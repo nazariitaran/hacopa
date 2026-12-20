@@ -8,30 +8,28 @@ import type {
   PageThreadReanchor,
   TicketComment,
   TicketCommentDeletion,
-} from "../../core/comment.ts";
-import { HacopaError } from "../../core/errors.ts";
+} from "../../core/entities/comment.ts";
 import type {
   FolderAddress,
   FolderArchive,
   FolderDeletion,
   FolderRecord,
   FolderTarget,
-} from "../../core/folder.ts";
-import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../../core/inbox.ts";
+} from "../../core/entities/folder.ts";
+import type { InboxItem, InboxMarkTarget, InboxStatusFilter } from "../../core/entities/inbox.ts";
 import type {
   MilestoneChange,
   MilestoneDeletion,
-  MilestonePlace,
   MilestoneRecord,
   MilestoneRename,
-} from "../../core/milestone.ts";
+} from "../../core/entities/milestone.ts";
 import type {
   NewPage,
   PageAddress,
   PageDeletion,
   PageRecord,
   PageSummary,
-} from "../../core/page.ts";
+} from "../../core/entities/page.ts";
 import type {
   NewPlan,
   PlanChange,
@@ -39,18 +37,16 @@ import type {
   PlanDeletion,
   PlanRecord,
   PlanRename,
-} from "../../core/plan/record.ts";
+} from "../../core/entities/plan.ts";
 import {
   checkHideDoneAfterDays,
   checkProjectName,
   checkStartupPage,
   hideDoneAfterDaysFromText,
   isStartupPage,
+  type ProjectRecord,
   type StartupPage,
-} from "../../core/project.ts";
-import type { TicketPlace } from "../../core/rank.ts";
-import type { SearchRow, SearchRowFilter } from "../../core/search-rows.ts";
-import type { StoredProjectSettings } from "../../core/settings.ts";
+} from "../../core/entities/project.ts";
 import {
   addressedStatus,
   checkNotFixed,
@@ -60,25 +56,27 @@ import {
   checkStatusName,
   checkStatusNameFree,
   namedStatus,
-  reorderedIds,
-  type StatusPlace,
   type StatusRecord,
   type StatusRemoval,
   statusNameTaken,
-} from "../../core/status.ts";
-import type { TagDeletion, TagRecord, TagRename } from "../../core/tag.ts";
+} from "../../core/entities/status.ts";
+import type { TagDeletion, TagRecord, TagRename } from "../../core/entities/tag.ts";
+import type {
+  NewTicket,
+  TicketChange,
+  TicketDeletion,
+  TicketFilter,
+  TicketPlace,
+  TicketRecord,
+} from "../../core/entities/ticket.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { newEtag, type RandomBytes } from "../../core/etag.ts";
+import { type OrderPlace, reorderedIds } from "../../core/order.ts";
+import type { SearchRow, SearchRowFilter } from "../../core/search-rows.ts";
+import type { StoredProjectSettings } from "../../core/settings.ts";
 import { checkStoredThemeName, checkThemeName } from "../../core/themes/names.ts";
-import {
-  type NewTicket,
-  newEtag,
-  type RandomBytes,
-  type TicketChange,
-  type TicketDeletion,
-  type TicketFilter,
-  type TicketRecord,
-} from "../../core/ticket.ts";
 import { projectDatabasePath, projectFolder } from "../paths.ts";
-import type { ProjectRecord, Store } from "../store.ts";
+import type { Store } from "../store.ts";
 import {
   addTicketComment,
   countOpenPageThreads,
@@ -262,7 +260,7 @@ export class SqliteStore implements Store {
     });
   }
 
-  async moveStatus(name: string, place: StatusPlace, anchor: string): Promise<StatusRecord[]> {
+  async moveStatus(name: string, place: OrderPlace, anchor: string): Promise<StatusRecord[]> {
     return this.#write(() => {
       const statuses = this.#statuses();
       const moving = addressedStatus(statuses, name);
@@ -379,7 +377,7 @@ export class SqliteStore implements Store {
 
   async moveMilestone(
     id: number,
-    place: MilestonePlace,
+    place: OrderPlace,
     anchor: number | string,
   ): Promise<MilestoneRecord[]> {
     return moveMilestone(this.#db, id, place, anchor);

@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { HacopaError } from "../../core/errors.ts";
+import { PATH_SEPARATOR } from "../../core/doc-path.ts";
 import {
   checkFolderName,
   type FolderAddress,
@@ -11,9 +11,9 @@ import {
   FolderTree,
   folderNameTaken,
   inArchivedFolder,
-  PATH_SEPARATOR,
   parseFolderPath,
-} from "../../core/folder.ts";
+} from "../../core/entities/folder.ts";
+import { HacopaError } from "../../core/errors.ts";
 import { writeTransaction } from "./database.ts";
 
 export function readFolderTree(db: Database): FolderTree {

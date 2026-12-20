@@ -95,7 +95,6 @@ export interface RefDef {
   href: string;
   title: string;
 }
-/** The names of the `:::` blocks and of the one-line `::` blocks. */
 export interface Directives {
   containers: readonly string[];
   leaves: readonly string[];
@@ -241,8 +240,6 @@ class BlockParser {
     return this.line.slice(this.offset);
   }
 
-  // ---- the open-block stack
-
   pop(endLine: number): void {
     const b = this.stack.pop();
     if (b === undefined) return;
@@ -271,8 +268,6 @@ class BlockParser {
   closeTo(depth: number, endLine: number): void {
     while (this.stack.length - 1 > depth) this.pop(endLine);
   }
-
-  // ---- lines
 
   run(lines: string[]): ParsedBlocks {
     for (const [i, line] of lines.entries()) this.processLine(line, i);
@@ -772,8 +767,6 @@ class BlockParser {
     this.lineDone();
     return true;
   }
-
-  // ---- closing blocks
 
   finalize(b: Block, endLine: number): void {
     const last = b.children.at(-1);

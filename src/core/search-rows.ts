@@ -1,14 +1,14 @@
 /** What `--in` narrows a search to: `comments` holds both ticket and page comments. */
 export type SearchScope = "tickets" | "pages" | "comments";
 
-/** Which rows a search reads. Each filter given leaves out what it does not cover. */
+/** Each filter given leaves out what it does not cover. */
 export interface SearchRowFilter {
   readonly scope?: SearchScope;
   /** A folder's path: the pages in it and in the folders below it, with their comments. */
   readonly folder?: string;
   /** A status's name: the tickets in it, with their comments. */
   readonly status?: string;
-  /** Archived pages and folders, and the comments on their pages, are read only when set. */
+  /** Unless set, archived pages and the comments on them are left out. */
   readonly includeArchived?: boolean;
 }
 

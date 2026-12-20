@@ -1,5 +1,4 @@
-import type { Readiness } from "./plan/readiness.ts";
-import type { StatusCategory } from "./status.ts";
+import type { StatusCategory } from "./entities/status.ts";
 
 export const ICON_SETS = ["unicode", "nerd-font"] as const;
 export type IconSet = (typeof ICON_SETS)[number];
@@ -83,7 +82,6 @@ function nerdFont(part: 0 | 1): Icons {
   return out;
 }
 
-/** The Nerd Fonts name of each Nerd Font icon's glyph, such as `nf-cod-check`. */
 export const NERD_FONT_GLYPHS: { readonly [K in IconName]: string } = nerdFont(0);
 
 export const ICONS: { readonly [K in IconSet]: Icons } = {
@@ -126,12 +124,4 @@ export const STATUS_ICONS: { readonly [K in StatusCategory]: IconName } = {
   unstarted: "statusUnstarted",
   started: "statusStarted",
   complete: "statusComplete",
-};
-
-/** Done and in progress share the status icons; `check` and the unstarted circle mean one thing. */
-export const READINESS_ICONS: { readonly [K in Readiness]: IconName } = {
-  done: "statusComplete",
-  "in-progress": "statusStarted",
-  ready: "ready",
-  blocked: "blocked",
 };

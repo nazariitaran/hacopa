@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { SyntaxSpan } from "../../../../src/core/syntax.ts";
+import type { TokenSpan } from "../../../../src/core/markdown/syntax/scanner.ts";
 import {
   CODE,
   indexedRuns,
@@ -257,7 +257,7 @@ describe("laid out to scroll", () => {
   });
 
   test("the code's colours hold where a token is cut", () => {
-    const spans: SyntaxSpan[] = [
+    const spans: TokenSpan[] = [
       { start: 0, end: 5, token: "syntaxKeyword" },
       { start: 15, end: 22, token: "syntaxString" },
     ];

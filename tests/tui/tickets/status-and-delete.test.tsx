@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { cursorLine } from "../frame.ts";
 import { mountPerTest, step } from "../render.ts";

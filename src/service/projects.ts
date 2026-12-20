@@ -1,6 +1,6 @@
+import { checkProjectName, defaultProjectName } from "../core/entities/project.ts";
 import { HacopaError } from "../core/errors.ts";
 import { isProjectId, type ProjectId } from "../core/ids.ts";
-import { checkProjectName, defaultProjectName } from "../core/project.ts";
 import { dataFolder } from "../store/paths.ts";
 import {
   canonicalFolder,

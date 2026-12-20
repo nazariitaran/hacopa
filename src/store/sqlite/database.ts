@@ -1,9 +1,9 @@
 import { Database } from "bun:sqlite";
+import type { ProjectRecord } from "../../core/entities/project.ts";
+import { DEFAULT_STATUSES } from "../../core/entities/status.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { DEFAULT_STATUSES } from "../../core/status.ts";
 import { writeFileAtomically } from "../atomic-file.ts";
 import { migrationCopyPath } from "../paths.ts";
-import type { ProjectRecord } from "../store.ts";
 import { BASELINE_VERSION, latestVersion, MIGRATIONS, type Migration } from "./migrations.ts";
 import SCHEMA from "./schema.sql" with { type: "text" };
 

@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { isEtag, newEtag, type RandomBytes } from "../../../src/core/ticket.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../../src/core/etag.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import { openDatabaseFile } from "../../../src/store/sqlite/database.ts";
 import { createProjectDatabase, SqliteStore } from "../../../src/store/sqlite/sqlite-store.ts";

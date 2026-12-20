@@ -1,25 +1,13 @@
-import { ICONS, READINESS_ICONS } from "../icons.ts";
+import { fit, textWidth } from "../drawing/text.ts";
+import { ICONS } from "../icons.ts";
 import { cardLabel } from "./geometry.ts";
 import type { PlanGraph, PlanNode } from "./layout.ts";
+import { READINESS_ICONS } from "./readiness.ts";
 import type { PlanTrace } from "./trace.ts";
-
-/** Cut to `max` cells, with `…` at the cut. */
-function fit(text: string, max: number): string {
-  if (Bun.stringWidth(text) <= max) return text;
-  let out = "";
-  let width = 0;
-  for (const char of text) {
-    const w = Bun.stringWidth(char);
-    if (width + w > max - 1) break;
-    out += char;
-    width += w;
-  }
-  return `${out}…`;
-}
 
 function pad(text: string, width: number): string {
   const cut = fit(text, width);
-  return cut + " ".repeat(Math.max(0, width - Bun.stringWidth(cut)));
+  return cut + " ".repeat(Math.max(0, width - textWidth(cut)));
 }
 
 /**
@@ -45,7 +33,7 @@ export function planText(graph: PlanGraph, trace: PlanTrace | null = null, cellW
             : " ";
 
   const laneWidth = graph.lanesShown
-    ? Math.max(...graph.laneLabels.map((label) => Bun.stringWidth(label))) + 2
+    ? Math.max(...graph.laneLabels.map((label) => textWidth(label))) + 2
     : 0;
   const cell = new Map<string, PlanNode>();
   for (const node of layout.nodes) cell.set(`${node.lane}:${node.step}:${node.slot}`, node);

@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
+import { isStatusCategory, type StatusRecord } from "../../core/entities/status.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { isStatusCategory, type StatusRecord } from "../../core/status.ts";
 
 interface StatusRow {
   id: number;

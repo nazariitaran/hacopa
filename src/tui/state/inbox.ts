@@ -1,4 +1,8 @@
-import { INBOX_STATUSES, type InboxItem, type InboxStatusFilter } from "../../core/inbox.ts";
+import {
+  INBOX_STATUSES,
+  type InboxItem,
+  type InboxStatusFilter,
+} from "../../core/entities/inbox.ts";
 import { queryTerms } from "../../core/match.ts";
 import { foldName } from "../../core/names.ts";
 import { filterCount } from "./filter.ts";

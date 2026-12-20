@@ -3,8 +3,8 @@ import {
   STATUS_CATEGORIES,
   type StatusCategory,
   type StatusRecord,
-} from "../../../src/core/status.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+} from "../../../src/core/entities/status.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { listStatuses } from "../../../src/service/statuses.ts";
 import { deleteTicket, listTickets, moveTicket } from "../../../src/service/tickets.ts";
 import {

@@ -1,6 +1,6 @@
 // The straightforward re-anchoring that `src/core/markdown/anchors.ts` must agree with: every
 // anchor looks its hint up by a scan and searches every segment for its quote on its own.
-import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../src/core/entities/comment.ts";
 import type { ResolvedAnchor } from "../../../src/core/markdown/anchors.ts";
 import type { Segment } from "../../../src/core/markdown/segments.ts";
 

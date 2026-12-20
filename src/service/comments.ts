@@ -5,8 +5,8 @@ import type {
   PageThreadFilter,
   TicketComment,
   TicketCommentDeletion,
-} from "../core/comment.ts";
-import type { PageAddress } from "../core/page.ts";
+} from "../core/entities/comment.ts";
+import type { PageAddress } from "../core/entities/page.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // Page comment threads and ticket comments. A write's time is the service's clock.

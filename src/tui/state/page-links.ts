@@ -1,7 +1,7 @@
+import { pagePath } from "../../core/doc-path.ts";
+import type { PageRecord, PageSummary } from "../../core/entities/page.ts";
 import { parsePage, segmentsOf } from "../../core/markdown/segments.ts";
 import { foldName } from "../../core/names.ts";
-import { pagePath } from "../../core/open-target.ts";
-import type { PageRecord, PageSummary } from "../../core/page.ts";
 
 /**
  * The paths, folded, that a page was at before a write and none is at after: a page's or a folder's

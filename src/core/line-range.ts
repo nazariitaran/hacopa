@@ -7,7 +7,6 @@ export interface LineRange {
   readonly to: number | null;
 }
 
-/** The lines a range picked out of a body, and how many lines the body has. */
 export interface LineSlice {
   readonly from: number;
   readonly to: number;

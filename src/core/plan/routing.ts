@@ -1,4 +1,4 @@
-import { HEAVY_LINES, LIGHT_LINES, LINE_E, LINE_N, LINE_S, LINE_W } from "../picture.ts";
+import { HEAVY_LINES, LIGHT_LINES, LINE_E, LINE_N, LINE_S, LINE_W } from "../drawing/picture.ts";
 import type { CellGeometry } from "./geometry.ts";
 import type { PlanGraph } from "./layout.ts";
 import type { PlanTrace } from "./trace.ts";
@@ -31,7 +31,7 @@ export interface RoutedEdge {
   readonly target: number;
   /** The source is in a `complete` status. */
   readonly complete: boolean;
-  /** The source is an outside card, so the edge is faded. */
+  /** The source is an outside card. */
   readonly outside: boolean;
   /** The path's corners as `x, y` pairs, from the source's right edge to the arrowhead's left. */
   readonly points: readonly number[];
@@ -46,7 +46,6 @@ export interface PlanRoutes {
   readonly edges: readonly RoutedEdge[];
 }
 
-/** A rectangle of plan cells. */
 export interface EdgeWindow {
   readonly left: number;
   readonly top: number;
@@ -54,7 +53,6 @@ export interface EdgeWindow {
   readonly height: number;
 }
 
-/** The routed edges over a window of the plan, row by row. */
 export interface EdgeCells extends EdgeWindow {
   /** Direction bits per cell (N, E, S, W), plus the arrowhead bit. */
   readonly mask: Uint8Array;
@@ -100,7 +98,6 @@ export function routeEdges(graph: PlanGraph, geometry: CellGeometry): PlanRoutes
   return { width, height, edges };
 }
 
-/** Marks one cell of an edge of style `s`. */
 function mark(mask: Uint8Array, style: Uint8Array, i: number, bits: number, s: number): void {
   const current = style[i] as number;
   // A lit edge is drawn alone, so a traced path has no stubs from the faded ones under it.
@@ -188,7 +185,6 @@ export function edgeCells(
   return { left, top, width: w, height: h, mask, style };
 }
 
-/** The character of an edge cell; a traced edge is drawn with heavy lines. */
 export function edgeGlyph(mask: number, style: number): string {
   if ((mask & EDGE_ARROW) !== 0) return "▶";
   return (isLit(style) ? HEAVY_LINES : LIGHT_LINES)[mask & 15] ?? " ";

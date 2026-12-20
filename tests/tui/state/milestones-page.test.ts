@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HacopaError } from "../../../src/core/errors.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
 import * as milestoneService from "../../../src/service/milestones.ts";
 import {
   deleteMilestone,

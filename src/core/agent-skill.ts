@@ -1,11 +1,8 @@
 import { HacopaError } from "./errors.ts";
 
-/** A skills folder in the home folder that coding agents load the hacopa skill from. */
 export interface AgentTarget {
   readonly id: string;
-  /** The agents that read the folder, as the user knows them. */
   readonly label: string;
-  /** The skills folder, as path parts under the home folder. */
   readonly skills: readonly string[];
   /** Folders under the home folder, any of which shows that one of the agents is set up. */
   readonly signs: readonly (readonly string[])[];
@@ -53,10 +50,8 @@ export const AGENT_TARGETS: readonly AgentTarget[] = [
 
 export const AGENT_IDS: readonly string[] = AGENT_TARGETS.map((target) => target.id);
 
-/** The skill's folder name in a skills folder. */
 export const SKILL_NAME = "hacopa";
 
-/** What `hacopa skill show` prints besides the core. */
 export const SKILL_TOPICS = ["plans", "docs", "admin"] as const;
 export type SkillTopic = (typeof SKILL_TOPICS)[number];
 
@@ -82,7 +77,6 @@ function unknownAgent(id: string): HacopaError {
   });
 }
 
-/** The targets the ids name, in the order of `AGENT_TARGETS`; an unknown id is refused. */
 export function agentTargetsOf(ids: readonly string[]): AgentTarget[] {
   for (const id of ids) {
     if (agentTarget(id) === undefined) throw unknownAgent(id);
@@ -90,11 +84,7 @@ export function agentTargetsOf(ids: readonly string[]): AgentTarget[] {
   return AGENT_TARGETS.filter((target) => ids.includes(target.id));
 }
 
-/**
- * The stored value of `agentSkills`: the ids of the targets the skill is installed in, each once. A
- * stored id no target has is kept, so a file written by another version still reads; a new value
- * names known targets only.
- */
+/** A stored id no target has is kept, so a file written by another version still reads. */
 export function checkAgentSkills(value: unknown, known: boolean): string[] {
   const rule = "agent-skills";
   if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id !== "")) {

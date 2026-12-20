@@ -18,8 +18,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
-import { checkDiagram } from "../../../core/diagram/check.ts";
+import type { PageThread, PageThreadAnchor } from "../../../core/entities/comment.ts";
+import { checkDiagram } from "../../../core/markdown/diagram/check.ts";
 import { checkPage, type PageCheckProblem } from "../../../core/markdown/page-check.ts";
 import { type ParsedPage, parsePage } from "../../../core/markdown/segments.ts";
 import { notifyAvailability } from "../../commands/availability.ts";

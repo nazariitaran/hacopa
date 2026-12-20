@@ -1,4 +1,6 @@
-import type { MilestoneRecord } from "../../core/milestone.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { PlanChange, PlanRecord } from "../../core/entities/plan.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { filterWithout, planHolds, quoteFilterText } from "../../core/plan/filter.ts";
 import {
   type CellGeometry,
@@ -12,10 +14,8 @@ import {
 } from "../../core/plan/geometry.ts";
 import { LANE_KINDS, type LaneChoice } from "../../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph, planInput } from "../../core/plan/layout.ts";
-import type { PlanChange, PlanRecord } from "../../core/plan/record.ts";
 import { type PlanRoutes, routeEdges } from "../../core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../core/plan/trace.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 
 // The plan view's state and its pure moves. The layout, the geometry and the routes are kept per
 // input object, so a move or a trace lays out and routes nothing; a paint draws only the edges in

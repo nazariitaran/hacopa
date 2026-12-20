@@ -11,10 +11,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { comparePageThreads, type PageThread, type PageThreadAnchor } from "../../core/comment.ts";
+import {
+  comparePageThreads,
+  type PageThread,
+  type PageThreadAnchor,
+} from "../../core/entities/comment.ts";
+import type { PageSummary } from "../../core/entities/page.ts";
 import { pageCheckProject } from "../../core/markdown/page-check.ts";
 import type { ParsedPage } from "../../core/markdown/segments.ts";
-import type { PageSummary } from "../../core/page.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { noFieldFocused, useCommandLayer } from "../commands/layers.tsx";
 import { confirm } from "../shell/dialogs.tsx";

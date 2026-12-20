@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { InboxItem } from "../../../src/core/inbox.ts";
+import type { InboxItem } from "../../../src/core/entities/inbox.ts";
 import {
   aboutText,
   hasUnread,

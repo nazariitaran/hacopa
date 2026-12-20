@@ -1,5 +1,6 @@
-import { type DocSelection, isWithin, parentPath } from "../../core/doc-tree.ts";
-import type { FolderRecord } from "../../core/folder.ts";
+import { isWithin, parentPath } from "../../core/doc-path.ts";
+import type { DocSelection } from "../../core/doc-tree.ts";
+import type { FolderRecord } from "../../core/entities/folder.ts";
 import { askForm, choose, confirm } from "../shell/dialogs.tsx";
 import type { AppStore } from "../state/app-state.ts";
 import { docRows, docsView, folderAt, folderOf, holderOf, pageOf } from "../state/docs.ts";

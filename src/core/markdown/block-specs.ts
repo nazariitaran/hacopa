@@ -1,4 +1,4 @@
-import { STATUS_CATEGORIES } from "../status.ts";
+import { STATUS_CATEGORIES } from "../entities/status.ts";
 
 /**
  * The `:::` and `::` blocks a page may hold, as the reader, the page checker and the syntax
@@ -19,7 +19,6 @@ export interface AttributeSpec {
   readonly refersTo?: ProjectReference;
 }
 
-/** What a block's attribute can name in the project. */
 export type ProjectReference = "status" | "milestone" | "plan";
 
 export interface BlockSpec {
@@ -47,7 +46,6 @@ const POSITIVE_INT = /^[1-9][0-9]*$/;
 const isPositiveInt = (value: string): boolean =>
   POSITIVE_INT.test(value) && Number.isSafeInteger(Number(value));
 
-/** A `::ticket-table` block's columns, in the order it draws them when it names none. */
 export const TICKET_TABLE_COLUMNS = [
   "id",
   "title",
@@ -123,7 +121,6 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   },
 ];
 
-/** The spec of the block with this name. */
 export function blockSpec(name: string): BlockSpec | undefined {
   return BLOCK_SPECS.find((spec) => spec.name === name);
 }

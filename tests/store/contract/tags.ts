@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

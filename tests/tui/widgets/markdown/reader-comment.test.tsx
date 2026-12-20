@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { CliRenderEvents } from "@opentui/core";
 import type { ReactiveMatcher } from "@opentui/keymap";
-import type { PageThreadAnchor } from "../../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../../src/core/entities/comment.ts";
 import { Reader } from "../../../../src/tui/widgets/markdown/reader.tsx";
 import { Line } from "../../../../src/tui/widgets/text.tsx";
 import { footerOf, mountApp } from "../../commands/harness.tsx";

@@ -1,5 +1,4 @@
 import type { Database } from "bun:sqlite";
-import { compareNames, sameName } from "../../core/names.ts";
 import {
   checkTagName,
   type TagDeletion,
@@ -7,8 +6,9 @@ import {
   type TagRename,
   tagNameTaken,
   tagNotFound,
-} from "../../core/tag.ts";
-import { newEtag, type RandomBytes } from "../../core/ticket.ts";
+} from "../../core/entities/tag.ts";
+import { newEtag, type RandomBytes } from "../../core/etag.ts";
+import { compareNames, sameName } from "../../core/names.ts";
 import { writeTransaction } from "./database.ts";
 import { renameInPlanFilters } from "./plan-links.ts";
 

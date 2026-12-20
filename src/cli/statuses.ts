@@ -1,4 +1,5 @@
-import type { StatusPlace, StatusRecord } from "../core/status.ts";
+import type { StatusRecord } from "../core/entities/status.ts";
+import type { OrderPlace } from "../core/order.ts";
 import {
   addStatus,
   listStatuses,
@@ -50,7 +51,7 @@ export async function statusRename(call: Call): Promise<CommandOutput> {
 const MOVE_FLAGS = ["--before", "--after"];
 
 /** Exactly one of `--before <name>` and `--after <name>`. */
-function statusPlace(line: CallLine): [StatusPlace, string] {
+function statusPlace(line: CallLine): [OrderPlace, string] {
   const before = line.string("before");
   const after = line.string("after");
   if ((before === undefined) === (after === undefined)) {

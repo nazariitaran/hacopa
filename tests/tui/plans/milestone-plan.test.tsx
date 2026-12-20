@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { NewTicket } from "../../../src/core/ticket.ts";
+import type { NewTicket } from "../../../src/core/entities/ticket.ts";
 import { shownPlan } from "../../../src/tui/plans/plan-commands.ts";
 import { shownCard } from "../../../src/tui/state/plan-view.ts";
 import { footerOf } from "../commands/harness.tsx";

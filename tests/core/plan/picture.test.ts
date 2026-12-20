@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { ICONS } from "../../../src/core/icons.ts";
 import {
   CELL_BOLD,
   type CellPicture,
   pictureCell,
   pictureText,
-} from "../../../src/core/picture.ts";
+} from "../../../src/core/drawing/picture.ts";
+import { ICONS } from "../../../src/core/icons.ts";
 import { cellGeometry, type Density } from "../../../src/core/plan/geometry.ts";
 import { LANE_KINDS, type LaneKind, type PlanTicket } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph } from "../../../src/core/plan/layout.ts";

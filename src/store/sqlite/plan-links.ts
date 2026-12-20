@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
+import { newEtag, type RandomBytes } from "../../core/etag.ts";
 import { renamedInFilter } from "../../core/plan/filter.ts";
-import { newEtag, type RandomBytes } from "../../core/ticket.ts";
 
 /**
  * Rewrites every plan filter that names the milestone or tag by its old name to name it by the new

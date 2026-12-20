@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { InboxItem } from "../../core/inbox.ts";
+import type { InboxItem } from "../../core/entities/inbox.ts";
 import { useAvailabilityReport } from "../commands/availability.ts";
 import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";

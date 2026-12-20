@@ -1,9 +1,9 @@
 import type { ReactiveMatcher } from "@opentui/keymap";
 import { type ReactNode, useMemo, useRef, useState } from "react";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
+import { checkTitle, type TicketRecord } from "../../core/entities/ticket.ts";
 import { HacopaError } from "../../core/errors.ts";
-import type { MilestoneRecord } from "../../core/milestone.ts";
-import type { StatusRecord } from "../../core/status.ts";
-import { checkTitle, type TicketRecord } from "../../core/ticket.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { ask, confirm } from "../shell/dialogs.tsx";
 import { useScreen } from "../shell/screen-place.tsx";

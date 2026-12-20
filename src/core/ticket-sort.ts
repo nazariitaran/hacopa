@@ -1,8 +1,7 @@
+import type { StatusRecord } from "./entities/status.ts";
+import type { TicketRecord } from "./entities/ticket.ts";
 import { foldName } from "./names.ts";
-import type { StatusRecord } from "./status.ts";
-import type { TicketRecord } from "./ticket.ts";
 
-/** The ticket table's columns, in the order they draw and sort. */
 export const TABLE_COLUMNS = [
   "id",
   "title",
@@ -26,14 +25,12 @@ export interface TicketTableSort {
   readonly direction: TableDirection;
 }
 
-/** The direction a column sorts in first: the latest change first, every other column ascending. */
 export function firstDirection(column: TableColumn): TableDirection {
   return column === "updated" ? "descending" : "ascending";
 }
 
 type SortKey = string | number | null;
 
-/** Where each status and milestone stands in its order, by folded name. */
 interface Places {
   readonly statuses: ReadonlyMap<string, number>;
   readonly milestones: ReadonlyMap<string, number>;
@@ -66,7 +63,6 @@ function compareKeys(a: string | number, b: string | number): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Each name's place in the list, folded. */
 function placesOf(list: readonly { readonly name: string }[]): ReadonlyMap<string, number> {
   return new Map(list.map((each, index) => [foldName(each.name), index]));
 }

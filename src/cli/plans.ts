@@ -1,8 +1,8 @@
+import type { PlanChange, PlanRecord } from "../core/entities/plan.ts";
 import { referencesText } from "../core/plan/filter.ts";
 import { cardLabel } from "../core/plan/geometry.ts";
 import { isLaneChoice, LANE_CHOICES, LANE_KINDS, type LaneChoice } from "../core/plan/lanes.ts";
 import { layoutPlan, type PlanGraph } from "../core/plan/layout.ts";
-import type { PlanChange, PlanRecord } from "../core/plan/record.ts";
 import { planText } from "../core/plan/text.ts";
 import { type PlanTrace, traceOf } from "../core/plan/trace.ts";
 import {

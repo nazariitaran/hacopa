@@ -111,8 +111,12 @@ CLI invariants, addressing rules, diagnostic logging, and startup budgets. See
     (`scripts/build-release.ts`).
 - Every command handler uses dynamic `import()` inside `spec.run` so unused modules stay off the
   startup path. `tests/cli/import-closure.test.ts` enforces:
-  - `src/core/markdown/` loads only for `page check`, `page export`, `ticket export`,
+  - The parser in `src/core/markdown/` loads only for `page check`, `page export`, `ticket export`,
     `page-comment create`, and `page update` on pages that have threads.
-  - `src/core/diagram/` past `fences.ts` loads only for `page check` when `mermaidFences()` finds a
-    mermaid fence (`checkDiagram` is dynamically imported; otherwise `null` is passed to `checkPage()`).
+  - `src/core/markdown/diagram/` past `fences.ts` loads only for `page check` when `mermaidFences()`
+    finds a mermaid fence (`checkDiagram` is dynamically imported; otherwise `null` is passed to
+    `checkPage()`).
+  - `src/core/drawing/text.ts` loads only with the diagram parsers and for plan commands;
+    `src/core/drawing/picture.ts` never loads in the CLI.
+  - `src/core/markdown/syntax/` never loads in the CLI.
   - `src/cli/search.ts` loads only for `search`; no plan command loads OpenTUI.

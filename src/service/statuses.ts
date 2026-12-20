@@ -1,4 +1,5 @@
-import type { StatusPlace, StatusRecord, StatusRemoval } from "../core/status.ts";
+import type { StatusRecord, StatusRemoval } from "../core/entities/status.ts";
+import type { OrderPlace } from "../core/order.ts";
 import { type ProjectHandle, storeOf } from "./handle.ts";
 
 // Statuses are addressed by name, compared ignoring case. The store looks a name up in the same
@@ -27,7 +28,7 @@ export function renameStatus(
 export function moveStatus(
   project: ProjectHandle,
   name: string,
-  place: StatusPlace,
+  place: OrderPlace,
   anchor: string,
 ): Promise<StatusRecord[]> {
   return storeOf(project).moveStatus(name, place, anchor);

@@ -11,7 +11,6 @@ function isControl(c: number): boolean {
   return (c < 0x20 && c !== 0x0a && c !== 0x09) || (c >= 0x7f && c <= 0x9f);
 }
 
-/** Returns the index after a CSI body that starts at `i`. */
 function skipCsi(text: string, i: number): number {
   let j = i;
   while (j < text.length) {
@@ -33,7 +32,6 @@ function skipString(text: string, i: number): number {
   return text.length;
 }
 
-/** Returns the index after an escape sequence whose ESC is at `i`. */
 function skipEscape(text: string, i: number): number {
   const next = text.charCodeAt(i + 1);
   if (next === LEFT_BRACKET) return skipCsi(text, i + 2);

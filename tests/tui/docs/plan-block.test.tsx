@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { NewTicket } from "../../../src/core/ticket.ts";
+import type { NewTicket } from "../../../src/core/entities/ticket.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import { createPlan } from "../../../src/service/plans.ts";
 import { createTicket } from "../../../src/service/tickets.ts";

@@ -689,7 +689,7 @@ const noTreeSitter: Rule = {
         rule: this.name,
         file: file.path,
         message:
-          "uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/syntax-highlight.ts",
+          "uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/markdown/syntax/",
       });
     }
     return violations;
@@ -910,7 +910,7 @@ describe("fixtures", () => {
 
   test("OpenTUI's Tree-sitter API anywhere in src/", () => {
     expect(checkAll(scanTree(join(FIXTURES, "tree-sitter")))).toEqual([
-      "src/tui/docs/highlight.ts uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/syntax-highlight.ts [no Tree-sitter client]",
+      "src/tui/docs/highlight.ts uses OpenTUI's Tree-sitter API; syntax highlighting uses built-in tokenizers in src/core/markdown/syntax/ [no Tree-sitter client]",
     ]);
   });
 });

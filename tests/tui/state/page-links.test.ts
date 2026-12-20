@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { PageRecord } from "../../../src/core/page.ts";
+import type { PageRecord } from "../../../src/core/entities/page.ts";
 import { createFolder } from "../../../src/service/folders.ts";
 import { createPage, renamePage } from "../../../src/service/pages.ts";
 import type { AppStore } from "../../../src/tui/state/app-state.ts";

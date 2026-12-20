@@ -1,8 +1,8 @@
 import { ManualClock } from "@opentui/core/testing";
 import { act } from "react";
 import type { DocSelection } from "../../../src/core/doc-tree.ts";
-import type { FolderRecord } from "../../../src/core/folder.ts";
-import type { PageSummary } from "../../../src/core/page.ts";
+import type { FolderRecord } from "../../../src/core/entities/folder.ts";
+import type { PageSummary } from "../../../src/core/entities/page.ts";
 import { createFolder } from "../../../src/service/folders.ts";
 import { createPage } from "../../../src/service/pages.ts";
 import type { ProjectHandle } from "../../../src/service/projects.ts";

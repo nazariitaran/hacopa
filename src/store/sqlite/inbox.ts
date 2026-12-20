@@ -8,8 +8,8 @@ import {
   type InboxStatusFilter,
   inboxItemNotFound,
   isInboxItemId,
-} from "../../core/inbox.ts";
-import { isoTime } from "../../core/ticket.ts";
+} from "../../core/entities/inbox.ts";
+import { isoTime } from "../../core/time.ts";
 import { writeTransaction } from "./database.ts";
 
 interface ItemRow {

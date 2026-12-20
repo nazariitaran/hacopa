@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { RunContext } from "../../../src/tui/commands/registry.ts";
 import { APP_SCREENS, type ScreenSet } from "../../../src/tui/shell/screens.tsx";
 import { createAppStore } from "../../../src/tui/state/app-state.ts";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { localDateTime } from "../../../src/core/local-time.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
+import { localDateTime } from "../../../src/core/time.ts";
 import { addTicketComment } from "../../../src/service/comments.ts";
 import { createTicket } from "../../../src/service/tickets.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";

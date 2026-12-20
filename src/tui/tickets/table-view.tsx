@@ -1,8 +1,8 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useMemo, useRef } from "react";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import type { AppStore } from "../state/app-state.ts";

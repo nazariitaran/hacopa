@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { STATUS_CATEGORIES } from "../../src/core/entities/status.ts";
 import { ICON_NAMES, ICON_SETS, ICONS, NERD_FONT_GLYPHS } from "../../src/core/icons.ts";
-import { STATUS_CATEGORIES } from "../../src/core/status.ts";
 import { checkContrast, contrastRatio, measureContrast } from "../../src/core/themes/contrast.ts";
 import { DARK } from "../../src/core/themes/dark.ts";
 import { HACOPA } from "../../src/core/themes/hacopa.ts";

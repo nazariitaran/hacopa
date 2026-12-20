@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PageThreadReanchor } from "../../src/core/comment.ts";
+import type { PageThreadReanchor } from "../../src/core/entities/comment.ts";
 import { isProjectId } from "../../src/core/ids.ts";
 import { createAnchor } from "../../src/core/markdown/anchors.ts";
 import { parsePage, segmentsOf } from "../../src/core/markdown/segments.ts";

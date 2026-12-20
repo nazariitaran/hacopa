@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/picture.ts";
+import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/drawing/picture.ts";
 import {
   cardAt,
   cellGeometry,

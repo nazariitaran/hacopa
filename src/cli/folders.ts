@@ -3,7 +3,7 @@ import {
   type FolderArchive,
   type FolderRecord,
   parseFolderPath,
-} from "../core/folder.ts";
+} from "../core/entities/folder.ts";
 import {
   createFolder,
   deleteFolder,

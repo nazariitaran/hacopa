@@ -1,5 +1,5 @@
-import type { MilestoneRecord } from "../../core/milestone.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { type AskedForm, ask, askForm, confirm } from "../shell/dialogs.tsx";
 import type { AppStore, MilestoneSave } from "../state/app-state.ts";
 import {

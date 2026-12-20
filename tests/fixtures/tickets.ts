@@ -4,9 +4,9 @@
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { newEtag } from "../../src/core/etag.ts";
 import { isProjectId, type ProjectId } from "../../src/core/ids.ts";
 import { rankAfter } from "../../src/core/rank.ts";
-import { newEtag } from "../../src/core/ticket.ts";
 import { dataFolder, projectDatabasePath } from "../../src/store/paths.ts";
 import { addProject } from "../../src/store/registry.ts";
 import {

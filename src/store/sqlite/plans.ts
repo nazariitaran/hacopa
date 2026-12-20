@@ -1,6 +1,23 @@
 import type { Database } from "bun:sqlite";
+import { progressOf } from "../../core/entities/milestone.ts";
+import {
+  addressedPlan,
+  checkPlanLanes,
+  checkPlanName,
+  checkPlanNameFree,
+  type NewPlan,
+  type PlanChange,
+  type PlanContents,
+  type PlanDeletion,
+  type PlanRecord,
+  type PlanRename,
+  planConflict,
+  planNameTaken,
+} from "../../core/entities/plan.ts";
+import { isStatusCategory, type StatusCategory } from "../../core/entities/status.ts";
+import { storedDescription } from "../../core/entities/ticket.ts";
 import { HacopaError } from "../../core/errors.ts";
-import { progressOf } from "../../core/milestone.ts";
+import { isEtag, newEtag, type RandomBytes } from "../../core/etag.ts";
 import { compareNames, foldName } from "../../core/names.ts";
 import {
   checkFilterReferences,
@@ -18,22 +35,6 @@ import {
 } from "../../core/plan/filter.ts";
 import { LANE_KINDS } from "../../core/plan/lanes.ts";
 import { planInput } from "../../core/plan/layout.ts";
-import {
-  addressedPlan,
-  checkPlanLanes,
-  checkPlanName,
-  checkPlanNameFree,
-  type NewPlan,
-  type PlanChange,
-  type PlanContents,
-  type PlanDeletion,
-  type PlanRecord,
-  type PlanRename,
-  planConflict,
-  planNameTaken,
-} from "../../core/plan/record.ts";
-import { isStatusCategory, type StatusCategory } from "../../core/status.ts";
-import { isEtag, newEtag, type RandomBytes, storedDescription } from "../../core/ticket.ts";
 import { writeTransaction } from "./database.ts";
 import { readMilestoneRows } from "./milestones.ts";
 import { readTickets } from "./tickets.ts";

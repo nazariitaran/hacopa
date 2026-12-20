@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/picture.ts";
+import { LINE_E, LINE_N, LINE_S, LINE_W } from "../../../src/core/drawing/picture.ts";
+import type { StatusCategory } from "../../../src/core/entities/status.ts";
 import { cellGeometry, DENSITIES, type Density } from "../../../src/core/plan/geometry.ts";
 import { LANE_CHOICES, LANE_KINDS, type PlanTicket } from "../../../src/core/plan/lanes.ts";
 import { layoutPlan } from "../../../src/core/plan/layout.ts";
@@ -11,7 +12,6 @@ import {
   routeEdges,
 } from "../../../src/core/plan/routing.ts";
 import { type PlanTrace, traceOf } from "../../../src/core/plan/trace.ts";
-import type { StatusCategory } from "../../../src/core/status.ts";
 import { planTicket } from "../../fixtures/plans.ts";
 import { generator } from "../../fixtures/tickets.ts";
 

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { NewPlan, PlanChange, PlanRecord } from "../../../src/core/entities/plan.ts";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import type { ErrorDetails } from "../../../src/core/errors.ts";
 import type { LaneChoice } from "../../../src/core/plan/lanes.ts";
-import type { NewPlan, PlanChange, PlanRecord } from "../../../src/core/plan/record.ts";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { Store } from "../../../src/store/store.ts";
 import { rejectionOf, withNewStore, withOpenedStore } from "./helpers.ts";
 import type { StoreFactory } from "./index.ts";

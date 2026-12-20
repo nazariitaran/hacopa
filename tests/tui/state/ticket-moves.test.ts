@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { placeInList, placeTicket } from "../../../src/tui/state/ticket-moves.ts";
 
 function ticket(id: number): TicketRecord {

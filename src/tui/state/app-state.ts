@@ -1,32 +1,48 @@
+import { changesBlocks } from "../../core/dependencies.ts";
+import { pagePath } from "../../core/doc-path.ts";
+import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
 import type {
   PageThread,
   PageThreadAnchor,
   PageThreadDeletion,
   TicketComment,
   TicketCommentDeletion,
-} from "../../core/comment.ts";
-import { changesBlocks } from "../../core/dependencies.ts";
-import { type DocSelection, sameSelection } from "../../core/doc-tree.ts";
-import { HacopaError } from "../../core/errors.ts";
-import { checkFolderName, type FolderDeletion, type FolderRecord } from "../../core/folder.ts";
-import { ICONS, type Icons } from "../../core/icons.ts";
-import type { InboxItem, InboxMarkTarget } from "../../core/inbox.ts";
-import { toggleTask } from "../../core/markdown/segments.ts";
-import type { MilestoneChange, MilestoneDeletion, MilestoneRecord } from "../../core/milestone.ts";
+} from "../../core/entities/comment.ts";
 import {
-  type OpenCandidate,
-  type OpenTarget,
-  pagePath,
-  resolveOpenTarget,
-} from "../../core/open-target.ts";
+  checkFolderName,
+  type FolderDeletion,
+  type FolderRecord,
+} from "../../core/entities/folder.ts";
+import type { InboxItem, InboxMarkTarget } from "../../core/entities/inbox.ts";
+import type {
+  MilestoneChange,
+  MilestoneDeletion,
+  MilestoneRecord,
+} from "../../core/entities/milestone.ts";
 import {
   type PageDeletion,
   type PageRecord,
   type PageSummary,
   pageNotFound,
-} from "../../core/page.ts";
-import type { NewPlan, PlanChange, PlanDeletion, PlanRecord } from "../../core/plan/record.ts";
-import { DEFAULT_STARTUP_PAGE, hideDoneBefore } from "../../core/project.ts";
+} from "../../core/entities/page.ts";
+import type { NewPlan, PlanChange, PlanDeletion, PlanRecord } from "../../core/entities/plan.ts";
+import { DEFAULT_STARTUP_PAGE, hideDoneBefore } from "../../core/entities/project.ts";
+import {
+  type StatusRecord,
+  type StatusRemoval,
+  sameStatusName,
+} from "../../core/entities/status.ts";
+import {
+  type NewTicket,
+  type TicketChange,
+  type TicketDeletion,
+  type TicketRecord,
+  ticketNotFound,
+} from "../../core/entities/ticket.ts";
+import { HacopaError } from "../../core/errors.ts";
+import { ICONS, type Icons } from "../../core/icons.ts";
+import { toggleTask } from "../../core/markdown/segments.ts";
+import { type OpenCandidate, type OpenTarget, resolveOpenTarget } from "../../core/open-target.ts";
 import {
   type ProjectSettingChange,
   type SettingEntry,
@@ -34,16 +50,8 @@ import {
   type UserSettingKey,
   type UserSettings,
 } from "../../core/settings.ts";
-import { type StatusRecord, type StatusRemoval, sameStatusName } from "../../core/status.ts";
 import { appliedTheme, unknownThemeNotice } from "../../core/themes/names.ts";
 import type { Theme } from "../../core/themes/tokens.ts";
-import {
-  type NewTicket,
-  type TicketChange,
-  type TicketDeletion,
-  type TicketRecord,
-  ticketNotFound,
-} from "../../core/ticket.ts";
 import { updateNotice } from "../../core/update-check.ts";
 import type { Logger } from "../../log/logger.ts";
 import {

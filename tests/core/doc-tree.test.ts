@@ -1,15 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildDocTree,
-  type DocTreeRow,
-  isWithin,
-  leafName,
-  parentPath,
-  rowIndex,
-  selectionOf,
-} from "../../src/core/doc-tree.ts";
-import type { FolderRecord } from "../../src/core/folder.ts";
-import type { PageSummary } from "../../src/core/page.ts";
+import { leafName } from "../../src/core/doc-path.ts";
+import { buildDocTree, type DocTreeRow, rowIndex, selectionOf } from "../../src/core/doc-tree.ts";
+import type { FolderRecord } from "../../src/core/entities/folder.ts";
+import type { PageSummary } from "../../src/core/entities/page.ts";
 
 const TIME = "2026-01-01T00:00:00.000Z";
 
@@ -41,21 +34,6 @@ function outline(rows: readonly DocTreeRow[]): string[] {
     return `${"  ".repeat(row.depth)}${row.kind}:${name}`;
   });
 }
-
-describe("folder paths", () => {
-  test("parentPath and leafName split a path at its last separator", () => {
-    expect(parentPath("Guides/Deep/Inner")).toBe("Guides/Deep");
-    expect(parentPath("Guides")).toBe("");
-    expect(leafName("Guides/Deep/Inner")).toBe("Inner");
-    expect(leafName("Guides")).toBe("Guides");
-  });
-
-  test("isWithin holds for the folder and what is below it, not a folder that shares a prefix", () => {
-    expect(isWithin("Guides", "Guides")).toBe(true);
-    expect(isWithin("Guides/Deep", "Guides")).toBe(true);
-    expect(isWithin("Guidesx", "Guides")).toBe(false);
-  });
-});
 
 describe("buildDocTree", () => {
   test("folders first, then pages, each by name; closed folders hide their contents", () => {

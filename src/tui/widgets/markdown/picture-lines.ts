@@ -1,4 +1,4 @@
-import { CELL_BOLD, type CellPicture } from "../../../core/picture.ts";
+import { CELL_BOLD, type CellPicture } from "../../../core/drawing/picture.ts";
 import type { PageLine, Run, RunStyle } from "./runs.ts";
 
 /**

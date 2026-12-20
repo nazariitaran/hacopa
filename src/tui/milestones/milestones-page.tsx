@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useMemo, useRef, useState } from "react";
-import type { MilestoneRecord } from "../../core/milestone.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
 import { filterControl } from "../commands/filter-commands.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";

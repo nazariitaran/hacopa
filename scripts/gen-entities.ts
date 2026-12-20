@@ -1,10 +1,10 @@
-// Writes src/core/markdown/entities.ts from the WHATWG named character references, as the
+// Writes src/core/markdown/html-entities.ts from the WHATWG named character references, as the
 // entities.json that commonmark.js depends on lists them. The output is already in Biome's format.
 // Usage: bun scripts/gen-entities.ts
 import { dirname, join } from "node:path";
 
 const REPO = join(import.meta.dir, "..");
-export const ENTITIES_PATH = join(REPO, "src/core/markdown/entities.ts");
+export const ENTITIES_PATH = join(REPO, "src/core/markdown/html-entities.ts");
 
 export async function readEntityList(): Promise<Record<string, string>> {
   const commonmark = dirname(Bun.resolveSync("commonmark/package.json", REPO));

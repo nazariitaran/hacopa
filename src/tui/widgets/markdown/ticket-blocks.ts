@@ -1,11 +1,16 @@
 // The ticket blocks: ticket-list, ticket-table and progress. Pure: no OpenTUI or React.
+
+import type { MilestoneRecord } from "../../../core/entities/milestone.ts";
+import type { StatusRecord } from "../../../core/entities/status.ts";
+import {
+  matchingTickets,
+  type TicketFilter,
+  type TicketRecord,
+} from "../../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../../core/icons.ts";
 import { TICKET_TABLE_COLUMNS } from "../../../core/markdown/block-specs.ts";
-import type { MilestoneRecord } from "../../../core/milestone.ts";
 import { sanitize } from "../../../core/sanitize.ts";
-import type { StatusRecord } from "../../../core/status.ts";
 import { STATUS_TOKENS } from "../../../core/themes/tokens.ts";
-import { matchingTickets, type TicketFilter, type TicketRecord } from "../../../core/ticket.ts";
 import {
   firstDirection,
   reverseSort,

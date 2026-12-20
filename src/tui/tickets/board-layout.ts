@@ -1,5 +1,5 @@
-import type { StatusRecord } from "../../core/status.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { type StatusGroup, ticketsByStatus } from "../state/tickets.ts";
 import { cut, lineWidth, oneLine } from "../widgets/cut.ts";
 

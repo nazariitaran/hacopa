@@ -1,5 +1,4 @@
-import type { TicketPlace } from "../../core/rank.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
+import type { TicketPlace, TicketRecord } from "../../core/entities/ticket.ts";
 
 // Moves within a list of tickets, such as the backlog, which is a part of the project's rank order:
 // each is a place next to another ticket of the list, so tickets outside it keep their places.

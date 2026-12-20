@@ -1,10 +1,10 @@
 import type { MouseEvent } from "@opentui/core";
 import { useMemo, useRef } from "react";
-import { problemLines } from "../../core/diagram/diagram.ts";
-import { diagramPicture } from "../../core/diagram/picture.ts";
-import type { Direction, Focus } from "../../core/diagram/scene.ts";
-import { DETAIL_NAMES } from "../../core/diagram/source.ts";
-import { textWidth } from "../../core/diagram/text.ts";
+import { textWidth } from "../../core/drawing/text.ts";
+import { problemLines } from "../../core/markdown/diagram/diagram.ts";
+import { diagramPicture } from "../../core/markdown/diagram/picture.ts";
+import type { Direction, Focus } from "../../core/markdown/diagram/scene.ts";
+import { DETAIL_NAMES } from "../../core/markdown/diagram/source.ts";
 import { useAppState, useAppStore } from "../shell/app-slot.tsx";
 import { useScreen } from "../shell/screen-place.tsx";
 import {

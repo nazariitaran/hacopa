@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { PlanRecord } from "../../../src/core/entities/plan.ts";
 import { type ErrorDetails, HacopaError } from "../../../src/core/errors.ts";
-import type { PlanRecord } from "../../../src/core/plan/record.ts";
 import { createPlan, listPlans } from "../../../src/service/plans.ts";
 import {
   newPlanOf,

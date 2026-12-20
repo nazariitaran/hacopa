@@ -24,28 +24,28 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { checkDependencies } from "../src/core/dependencies.ts";
 import {
   checkAuthor,
   checkCommentBody,
   checkThreadAnchors,
   type PageThreadAnchor,
-} from "../src/core/comment.ts";
-import { checkDependencies } from "../src/core/dependencies.ts";
+} from "../src/core/entities/comment.ts";
+import { checkFolderName, FolderTree } from "../src/core/entities/folder.ts";
+import { checkInboxTarget } from "../src/core/entities/inbox.ts";
+import { checkMilestoneName, isMilestoneDate } from "../src/core/entities/milestone.ts";
+import { checkPageName } from "../src/core/entities/page.ts";
+import { checkPlanName } from "../src/core/entities/plan.ts";
+import { checkProjectName } from "../src/core/entities/project.ts";
+import { isStatusCategory } from "../src/core/entities/status.ts";
 import { HacopaError } from "../src/core/errors.ts";
-import { checkFolderName, FolderTree } from "../src/core/folder.ts";
+import { isEtag } from "../src/core/etag.ts";
 import { isProjectId } from "../src/core/ids.ts";
-import { checkInboxTarget } from "../src/core/inbox.ts";
-import { checkMilestoneName, isMilestoneDate } from "../src/core/milestone.ts";
 import { sameName } from "../src/core/names.ts";
-import { checkPageName } from "../src/core/page.ts";
 import { parseFilter, storedFilter } from "../src/core/plan/filter.ts";
 import { isLaneChoice } from "../src/core/plan/lanes.ts";
-import { checkPlanName } from "../src/core/plan/record.ts";
-import { checkProjectName } from "../src/core/project.ts";
 import { rankParts } from "../src/core/rank.ts";
 import { sanitize } from "../src/core/sanitize.ts";
-import { isStatusCategory } from "../src/core/status.ts";
-import { isEtag } from "../src/core/ticket.ts";
 import { resolveProject } from "../src/service/projects.ts";
 import { projectDatabasePath, projectFolder } from "../src/store/paths.ts";
 import { lockRegistry, projectById, projectByName, withProject } from "../src/store/registry.ts";

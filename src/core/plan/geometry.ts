@@ -18,7 +18,6 @@ export interface DensityMetrics {
   readonly rowGap: number;
   readonly padTop: number;
   readonly padBottom: number;
-  /** The column of lane names, when lanes are drawn. */
   readonly labelW: number;
   readonly minGutter: number;
 }
@@ -44,7 +43,6 @@ export interface CellGeometry {
   readonly labelW: number;
   readonly nodeW: number;
   readonly nodeH: number;
-  /** The left column of each step. */
   readonly colX: readonly number[];
   readonly laneTop: readonly number[];
   readonly laneHeight: readonly number[];
@@ -58,7 +56,6 @@ export interface CellGeometry {
   readonly tracks: ReadonlyMap<number, number>;
 }
 
-/** What one source needs in one gutter. */
 interface Net {
   readonly source: number;
   readonly out: boolean;
@@ -68,7 +65,6 @@ interface Net {
   readonly right: Set<number>;
 }
 
-/** The card label of the text grid and the smallest density. */
 export function cardLabel(ticket: number): string {
   return `#${ticket}`;
 }
@@ -328,7 +324,6 @@ export function fitDensity(
   return DENSITIES[lowest] as Density;
 }
 
-/** The card under a plan cell. */
 export function cardAt(geometry: CellGeometry, x: number, y: number): number | null {
   for (const [id, p] of geometry.positions) {
     if (x >= p.x && x < p.x + geometry.nodeW && y >= p.y && y < p.y + geometry.nodeH) return id;
@@ -343,7 +338,6 @@ const ROW_ASPECT = 2;
 // How much a step off the straight line costs against a step along it.
 const ACROSS_WEIGHT = 2.5;
 
-/** The nearest card whose centre lies in that direction, favouring the straight line. */
 export function neighbourOf(
   geometry: CellGeometry,
   from: number,

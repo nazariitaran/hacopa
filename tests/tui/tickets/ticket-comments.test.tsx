@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import type { TicketComment } from "../../../src/core/comment.ts";
-import { localDateTime } from "../../../src/core/local-time.ts";
+import type { TicketComment } from "../../../src/core/entities/comment.ts";
+import { localDateTime } from "../../../src/core/time.ts";
 import { addTicketComment } from "../../../src/service/comments.ts";
 import { setUserSetting } from "../../../src/service/user-settings.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";

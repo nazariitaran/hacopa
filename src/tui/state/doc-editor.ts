@@ -1,4 +1,4 @@
-import { checkDiagram } from "../../core/diagram/check.ts";
+import { checkDiagram } from "../../core/markdown/diagram/check.ts";
 import {
   checkPage,
   type PageCheckProblem,

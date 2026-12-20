@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act } from "react";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { projectDatabasePath } from "../../../src/store/paths.ts";
 import type { TicketView } from "../../../src/tui/state/tickets.ts";
 import { settle } from "../editing/fields.tsx";

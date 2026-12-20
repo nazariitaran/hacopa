@@ -1,0 +1,53 @@
+export const C_TAB = 9;
+export const C_LF = 10;
+export const C_CR = 13;
+export const C_SPACE = 32;
+export const C_DQUOTE = 34;
+export const C_HASH = 35;
+export const C_DOLLAR = 36;
+export const C_AMP = 38;
+export const C_SQUOTE = 39;
+export const C_LPAREN = 40;
+export const C_RPAREN = 41;
+export const C_STAR = 42;
+export const C_PLUS = 43;
+export const C_MINUS = 45;
+export const C_DOT = 46;
+export const C_SLASH = 47;
+export const C_0 = 48;
+export const C_9 = 57;
+export const C_COLON = 58;
+export const C_SEMI = 59;
+export const C_LT = 60;
+export const C_EQ = 61;
+export const C_GT = 62;
+export const C_QMARK = 63;
+export const C_AT = 64;
+export const C_A = 65;
+export const C_Z = 90;
+export const C_LBRACK = 91;
+export const C_BSLASH = 92;
+export const C_RBRACK = 93;
+export const C_UNDERSCORE = 95;
+export const C_BTICK = 96;
+export const C_a = 97;
+export const C_z = 122;
+export const C_LBRACE = 123;
+export const C_RBRACE = 125;
+
+export const isSpace = (c: number) => c === C_SPACE || c === C_TAB;
+export const isWhitespace = (c: number) => c === C_SPACE || c === C_TAB || c === C_LF || c === C_CR;
+export const isDigit = (c: number) => c >= C_0 && c <= C_9;
+export const isHex = (c: number) =>
+  (c >= C_0 && c <= C_9) || (c >= C_A && c <= 70) || (c >= C_a && c <= 102);
+export const isOct = (c: number) => c >= C_0 && c <= 55;
+export const isBin = (c: number) => c === C_0 || c === 49;
+export const isUpper = (c: number) => c >= C_A && c <= C_Z;
+export const isLower = (c: number) => c >= C_a && c <= C_z;
+export const isAlpha = (c: number) => isUpper(c) || isLower(c);
+export const isIdentStart = (c: number) => isAlpha(c) || c === C_UNDERSCORE;
+export const isIdentPart = (c: number) => isIdentStart(c) || isDigit(c);
+export const isPascal = (word: string) =>
+  word.length > 0 && isUpper(word.charCodeAt(0)) && /[a-z]/.test(word);
+export const isAllCaps = (word: string) =>
+  word.length >= 2 && isUpper(word.charCodeAt(0)) && /^[A-Z][A-Z0-9_]+$/.test(word);

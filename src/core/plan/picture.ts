@@ -1,16 +1,16 @@
-import { type Icons, READINESS_ICONS } from "../icons.ts";
-import { CELL_BOLD, type CellPicture, PictureDraft, plainLine } from "../picture.ts";
+import { CELL_BOLD, type CellPicture, PictureDraft, plainLine } from "../drawing/picture.ts";
+import { graphemes, graphemeWidth } from "../drawing/text.ts";
+import type { Icons } from "../icons.ts";
 import { type ColourToken, PLAN_CARD_TOKENS, STATUS_TOKENS } from "../themes/tokens.ts";
 import { type CellGeometry, cardLabel } from "./geometry.ts";
 import type { PlanGraph } from "./layout.ts";
+import { READINESS_ICONS } from "./readiness.ts";
 import { EdgeStyle, edgeCells, edgeGlyph, type PlanRoutes } from "./routing.ts";
 import type { PlanTrace } from "./trace.ts";
 
 export interface PictureOptions {
   readonly graph: PlanGraph;
-  /** The geometry at the density drawn. */
   readonly geometry: CellGeometry;
-  /** The edges routed on `geometry`. */
   readonly routes: PlanRoutes;
   readonly trace: PlanTrace | null;
   readonly selected: number | null;
@@ -32,13 +32,10 @@ const EDGE_TOKENS: { readonly [K in EdgeStyle]: ColourToken } = {
   [EdgeStyle.unblocks]: "planUnblocks",
 };
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-/** Each grapheme of the text with the cells it takes, as `textCells` counts them. */
 function cellsOf(text: string): Array<readonly [string, number]> {
   const out: Array<readonly [string, number]> = [];
-  for (const { segment } of graphemes.segment(text)) {
-    const width = Math.min(2, Bun.stringWidth(segment));
+  for (const { segment } of graphemes(text)) {
+    const width = graphemeWidth(segment);
     if (width > 0) out.push([segment, width]);
   }
   return out;

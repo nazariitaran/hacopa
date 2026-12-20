@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { NewTicket, TicketRecord } from "../../../src/core/entities/ticket.ts";
 import { HACOPA } from "../../../src/core/themes/hacopa.ts";
-import type { NewTicket, TicketRecord } from "../../../src/core/ticket.ts";
 import type { TicketTableState } from "../../../src/tui/state/ticket-table.ts";
 import { footerOf } from "../commands/harness.tsx";
 import { atCursor, unmark, until } from "../frame.ts";

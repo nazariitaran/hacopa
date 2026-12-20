@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { PlanRecord } from "../../../../src/core/entities/plan.ts";
+import type { TicketRecord } from "../../../../src/core/entities/ticket.ts";
 import { ICONS } from "../../../../src/core/icons.ts";
 import { parsePage } from "../../../../src/core/markdown/segments.ts";
 import { DENSITIES, type Density } from "../../../../src/core/plan/geometry.ts";
 import { planPicture } from "../../../../src/core/plan/picture.ts";
-import type { PlanRecord } from "../../../../src/core/plan/record.ts";
-import type { TicketRecord } from "../../../../src/core/ticket.ts";
 import { geometryOf, planGraphOf, routesOf } from "../../../../src/tui/state/plan-view.ts";
 import { layoutPage } from "../../../../src/tui/widgets/markdown/layout.ts";
 import { pictureLines } from "../../../../src/tui/widgets/markdown/picture-lines.ts";

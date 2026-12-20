@@ -1,8 +1,8 @@
 import { dependencySet } from "../../core/dependencies.ts";
+import type { StatusRecord } from "../../core/entities/status.ts";
+import type { NewTicket, TicketChange, TicketRecord } from "../../core/entities/ticket.ts";
 import type { HacopaError } from "../../core/errors.ts";
 import { foldName, sameName } from "../../core/names.ts";
-import type { StatusRecord } from "../../core/status.ts";
-import type { NewTicket, TicketChange, TicketRecord } from "../../core/ticket.ts";
 import { cyclePath } from "./dependency-picker.ts";
 
 /** The ticket form's fields as typed. */

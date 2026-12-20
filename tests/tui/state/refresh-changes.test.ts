@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { PageThread, TicketComment } from "../../../src/core/comment.ts";
-import type { PageSummary } from "../../../src/core/page.ts";
-import type { TicketRecord } from "../../../src/core/ticket.ts";
+import type { PageThread, TicketComment } from "../../../src/core/entities/comment.ts";
+import type { PageSummary } from "../../../src/core/entities/page.ts";
+import type { TicketRecord } from "../../../src/core/entities/ticket.ts";
 import {
   diffRefresh,
   EMPTY_REFRESH_CHANGES,

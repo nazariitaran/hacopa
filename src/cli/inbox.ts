@@ -1,4 +1,4 @@
-import { checkInboxStatusFilter, type InboxItem } from "../core/inbox.ts";
+import { checkInboxStatusFilter, type InboxItem } from "../core/entities/inbox.ts";
 import { listInboxItems } from "../service/inbox.ts";
 import type { Call, CommandOutput } from "./registry.ts";
 

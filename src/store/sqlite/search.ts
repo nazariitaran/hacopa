@@ -1,7 +1,7 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import { pagePath } from "../../core/open-target.ts";
+import { pagePath } from "../../core/doc-path.ts";
+import { namedStatus } from "../../core/entities/status.ts";
 import type { SearchRow, SearchRowFilter } from "../../core/search-rows.ts";
-import { namedStatus } from "../../core/status.ts";
 import { readFolderTree } from "./folders.ts";
 import { readStatuses } from "./status-rows.ts";
 

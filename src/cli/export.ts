@@ -1,15 +1,14 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { TicketRecord } from "../core/entities/ticket.ts";
 import { HacopaError } from "../core/errors.ts";
+import type { ExportData } from "../core/markdown/export/context.ts";
+import { exportMarkdown, exportTicketMarkdown } from "../core/markdown/export/export.ts";
 import {
-  type ExportData,
   type ExportRequirements,
-  exportMarkdown,
   exportRequirements,
-  exportTicketMarkdown,
   mergeExportRequirements,
-} from "../core/markdown/export.ts";
-import type { TicketRecord } from "../core/ticket.ts";
+} from "../core/markdown/export/requirements.ts";
 import { listTicketComments } from "../service/comments.ts";
 import { getPage } from "../service/pages.ts";
 import type { ProjectHandle } from "../service/projects.ts";

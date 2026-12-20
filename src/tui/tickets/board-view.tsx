@@ -1,8 +1,8 @@
 import type { BoxRenderable, MouseEvent, ScrollBarRenderable } from "@opentui/core";
 import { type ReactNode, useCallback, useMemo, useReducer, useRef, useState } from "react";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { STATUS_ICONS } from "../../core/icons.ts";
 import { STATUS_TOKENS } from "../../core/themes/tokens.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { useCommandLayer } from "../commands/layers.tsx";
 import { cursorTicket, type StatusGroup, viewTickets } from "../state/tickets.ts";
 import { useColours, useIcons } from "../theme.tsx";

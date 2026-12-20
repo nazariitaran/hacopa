@@ -6,7 +6,6 @@ import type { Theme } from "./tokens.ts";
 
 export const DEFAULT_THEME = HACOPA.name;
 
-/** The one check of a theme name being set, for the user's theme and a project's. */
 export function checkThemeName(name: string): void {
   if (findTheme(name) !== undefined) return;
   throw new HacopaError("validation", `theme is one of ${THEME_NAMES.join(", ")}`, {
@@ -23,7 +22,6 @@ export function checkStoredThemeName(name: string): void {
   checkName(name, "theme name", "theme-name");
 }
 
-/** The project's theme when it has one, else the user's, else the default. */
 export function effectiveTheme(
   projectTheme: string | undefined,
   userTheme: string | undefined,
@@ -37,7 +35,6 @@ export interface AppliedTheme {
   readonly unknownName?: string;
 }
 
-/** The theme the effective name gives, or the default theme when there is no such theme. */
 export function appliedTheme(
   projectTheme: string | undefined,
   userTheme: string | undefined,
@@ -47,7 +44,6 @@ export function appliedTheme(
   return theme === undefined ? { theme: HACOPA, unknownName: name } : { theme };
 }
 
-/** The notice for a theme name that no theme has. */
 export function unknownThemeNotice(name: string): string {
   return `there is no theme "${name}"; showing ${DEFAULT_THEME}; the themes: ${THEME_NAMES.join(", ")}`;
 }

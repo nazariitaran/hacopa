@@ -1,5 +1,5 @@
+import { checkPageName, type PageSummary } from "../core/entities/page.ts";
 import { sliceLines } from "../core/line-range.ts";
-import { checkPageName, type PageSummary } from "../core/page.ts";
 import {
   createPage,
   deletePage,

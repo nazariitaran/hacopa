@@ -3,8 +3,9 @@
  * entities, escapes, breaks), GFM strikethrough and bare-URL autolinks, and wiki links. Written
  * from the spec text. Output is a node tree.
  */
+
+import { isTicketId } from "../entities/ticket.ts";
 import { sanitize } from "../sanitize.ts";
-import { isTicketId } from "../ticket.ts";
 import type { RefDef } from "./blocks.ts";
 import {
   entityAt,

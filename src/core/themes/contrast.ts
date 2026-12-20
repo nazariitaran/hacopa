@@ -1,5 +1,5 @@
+import { STATUS_CATEGORIES } from "../entities/status.ts";
 import { HacopaError } from "../errors.ts";
-import { STATUS_CATEGORIES } from "../status.ts";
 import {
   COLOUR_TOKENS,
   type ColourToken,
@@ -39,7 +39,6 @@ const COLOURED: readonly ColourToken[] = [
   "planBlocked",
 ];
 
-/** The colours of highlighted code, which is drawn on `surface` and reader highlights. */
 const SYNTAX: readonly ColourToken[] = COLOUR_TOKENS.filter((token) => token.startsWith("syntax"));
 
 const STATUSES: readonly ColourToken[] = STATUS_CATEGORIES.map(
@@ -102,7 +101,6 @@ const NON_TEXT_PAIRS: readonly ContrastPair[] = [
   ),
 ];
 
-/** The pairs the contrast check measures, with the WCAG ratio each needs. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...BACKGROUNDS.map((bg): ContrastPair => ({ fg: "text", bg, minimum: 4.5 })),
   ...BACKGROUNDS.flatMap((bg) => COLOURED.map((fg): ContrastPair => ({ fg, bg, minimum: 3 }))),
@@ -137,7 +135,6 @@ function luminance(hex: string): number {
   );
 }
 
-/** The WCAG 2 contrast ratio of two `#rrggbb` colours, from 1 to 21. */
 export function contrastRatio(a: string, b: string): number {
   const x = luminance(a);
   const y = luminance(b);
@@ -155,7 +152,6 @@ export function measureContrast(theme: Theme): MeasuredPair[] {
   }));
 }
 
-/** Refuses a theme with a pair under its ratio; the error names the first such pair. */
 export function checkContrast(theme: Theme): void {
   const low = measureContrast(theme).find((pair) => pair.ratio < pair.minimum);
   if (low === undefined) return;

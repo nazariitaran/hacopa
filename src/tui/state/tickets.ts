@@ -1,6 +1,10 @@
+import {
+  STATUS_CATEGORIES,
+  type StatusCategory,
+  type StatusRecord,
+} from "../../core/entities/status.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { foldName } from "../../core/names.ts";
-import { STATUS_CATEGORIES, type StatusCategory, type StatusRecord } from "../../core/status.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 
 // Pure selectors over the open project's tickets, which the state holds in rank order, and its
 // statuses. Every list they give keeps rank order.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PageThreadAnchor } from "../../../src/core/comment.ts";
+import type { PageThreadAnchor } from "../../../src/core/entities/comment.ts";
 import {
   CARET_HIGHLIGHT,
   columnToIndex,
@@ -9,8 +9,6 @@ import {
   matchQuote,
   reanchorThreads,
   resolveAnchor,
-  resolveThread,
-  resolveThreads,
   SELECTION_HIGHLIGHT,
   splitTokens,
 } from "../../../src/core/markdown/anchors.ts";
@@ -299,50 +297,6 @@ describe("resolving and re-anchoring", () => {
     ).toBeUndefined();
   });
 
-  test("a thread is detached when no anchor resolves and partial when some do", () => {
-    const segments = pageSegments("alpha beta\n\ngamma");
-    const a: PageThreadAnchor = {
-      segmentKey: segments[0]?.key ?? "",
-      start: 0,
-      end: 5,
-      quote: "alpha",
-      prefix: "",
-      suffix: " beta",
-      detached: false,
-    };
-    const gone: PageThreadAnchor = {
-      segmentKey: segments[1]?.key ?? "",
-      start: 0,
-      end: 5,
-      quote: "delta",
-      prefix: "",
-      suffix: "",
-      detached: false,
-    };
-    const c: PageThreadAnchor = {
-      segmentKey: segments[1]?.key ?? "",
-      start: 0,
-      end: 5,
-      quote: "gamma",
-      prefix: "",
-      suffix: "",
-      detached: false,
-    };
-
-    expect(resolveThread(segments, thread(1, [gone]))).toEqual({
-      threadId: 1,
-      ranges: [],
-      detached: true,
-    });
-
-    const partial = resolveThread(segments, thread(2, [a, gone, c]));
-    expect(partial.detached).toBe(false);
-    expect(partial.ranges).toEqual([
-      { anchor: 0, segment: 0, segmentKey: segments[0]?.key ?? "", start: 0, end: 5 },
-      { anchor: 2, segment: 1, segmentKey: segments[1]?.key ?? "", start: 0, end: 5 },
-    ]);
-  });
-
   test("re-anchoring moves shifted anchors, marks missing detached, stays unchanged on repeat, and re-attaches when text returns", () => {
     const before = pageSegments("intro\n\nkeep this phrase here\n\nlost words");
     const kept = createAnchor(before, 1, 0, 16);
@@ -399,19 +353,11 @@ describe("resolving and re-anchoring", () => {
     });
   });
 
-  test("resolveThreads resolves every thread and reanchorThreads refreshes context-only edits", () => {
+  test("re-anchoring refreshes context-only edits", () => {
     const before = pageSegments("old prefix target old suffix");
     const anchor = createAnchor(before, 0, 11, 17);
     if (!anchor) throw new Error("expected anchor");
     const list = [thread(1, [anchor])];
-
-    expect(resolveThreads(before, list)).toEqual([
-      {
-        threadId: 1,
-        detached: false,
-        ranges: [{ anchor: 0, segment: 0, segmentKey: "0:0:0", start: 11, end: 17 }],
-      },
-    ]);
 
     // Same offset (11..17), but surrounding context changed.
     const after = pageSegments("new prefix target new suffix");

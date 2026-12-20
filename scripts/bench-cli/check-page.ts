@@ -2,7 +2,7 @@
 // parses and checks it with `core`, and prints the same JSON bytes.
 // Usage: bun scripts/bench-cli/check-page.ts <project.db> <pageName>
 import { Database } from "bun:sqlite";
-import { mermaidFences } from "../../src/core/diagram/fences.ts";
+import { mermaidFences } from "../../src/core/markdown/diagram/fences.ts";
 import { checkPage, pageCheckProject, pageReferences } from "../../src/core/markdown/page-check.ts";
 import { parsePage } from "../../src/core/markdown/segments.ts";
 import { sameName } from "../../src/core/names.ts";
@@ -72,7 +72,7 @@ const index = pageCheckProject({
 });
 const checkDiagram =
   mermaidFences(parsed).length > 0
-    ? (await import("../../src/core/diagram/check.ts")).checkDiagram
+    ? (await import("../../src/core/markdown/diagram/check.ts")).checkDiagram
     : null;
 const problems = checkPage(parsed, index, checkDiagram).map((problem) => ({
   page: row.name,

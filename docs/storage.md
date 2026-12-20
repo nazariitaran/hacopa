@@ -84,9 +84,9 @@ for the `ProjectHandle` / `Store` boundary.
 - **Pages and folders**:
   - Separate namespaces; folder uniqueness uses an index on `ifnull(parent_id, 0)` because SQLite
     treats `NULL`s as distinct in unique indexes.
-  - Folder writes load the entire `FolderTree` (`src/core/folder.ts`) inside the write transaction so
-    path resolution and cycle checks see one consistent snapshot. Folder deletion reads doomed rows
-    in-transaction before cascading via `ON DELETE CASCADE`.
+  - Folder writes load the entire `FolderTree` (`src/core/entities/folder.ts`) inside the write
+    transaction so path resolution and cycle checks see one consistent snapshot. Folder deletion
+    reads doomed rows in-transaction before cascading via `ON DELETE CASCADE`.
   - Archiving/unarchiving a folder updates its entire subtree via recursive CTE so `archived` is
     always self-contained. Unarchiving a page inside an archived folder moves it to top level
     (archived folders never hold live rows). Archiving does not touch `etag` or `updated`. Archived

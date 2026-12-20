@@ -1,15 +1,15 @@
+import { pagePath, parentPath } from "../../core/doc-path.ts";
 import {
   buildDocTree,
   type DocSelection,
   type DocTreeRow,
-  parentPath,
   sameSelection,
   selectionOf,
 } from "../../core/doc-tree.ts";
-import { type FolderRecord, PATH_SEPARATOR } from "../../core/folder.ts";
+import type { FolderRecord } from "../../core/entities/folder.ts";
+import type { PageSummary } from "../../core/entities/page.ts";
 import { queryTerms } from "../../core/match.ts";
 import { foldName } from "../../core/names.ts";
-import type { PageSummary } from "../../core/page.ts";
 
 // Pure selectors over the open project's folders and pages, which the state holds without bodies.
 
@@ -189,10 +189,6 @@ export function isFiltering(query: string): boolean {
   return queryTerms(query).length > 0;
 }
 
-function pathOf(page: PageSummary): string {
-  return page.folder === null ? page.name : `${page.folder}${PATH_SEPARATOR}${page.name}`;
-}
-
 /**
  * What the filter shows: each page and folder whose path holds every word of the query, ignoring
  * case, and the folders above them. A folder's path is in its pages' and folders' paths, so a
@@ -231,7 +227,7 @@ export function docMatches(data: DocsData, query: string): DocMatches | null {
     withAncestors(folder.path);
   }
   for (const page of data.pages) {
-    if (!holdsAll(pathOf(page))) continue;
+    if (!holdsAll(pagePath(page))) continue;
     pages.add(page.id);
     withAncestors(page.folder ?? "");
   }

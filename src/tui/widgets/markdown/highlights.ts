@@ -1,6 +1,6 @@
 // Pure helpers for reader thread highlights, keyboard caret layout mapping, and revealing hidden
 // segments inside closed expanders or inactive tabs. No OpenTUI or React.
-import type { PageThread, PageThreadAnchor } from "../../../core/comment.ts";
+import type { PageThread, PageThreadAnchor } from "../../../core/entities/comment.ts";
 import {
   CARET_HIGHLIGHT,
   type HighlightId,

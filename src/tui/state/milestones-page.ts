@@ -1,6 +1,6 @@
-import type { MilestoneRecord } from "../../core/milestone.ts";
+import type { MilestoneRecord } from "../../core/entities/milestone.ts";
+import type { TicketRecord } from "../../core/entities/ticket.ts";
 import { foldName } from "../../core/names.ts";
-import type { TicketRecord } from "../../core/ticket.ts";
 import { keptFilter } from "./filter.ts";
 
 // Pure selectors for the Milestones page and the milestone screen.
