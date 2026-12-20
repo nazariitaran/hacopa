@@ -314,6 +314,8 @@ export interface Store {
   deletePageThread(id: number): Promise<PageThreadDeletion>;
   /** Open thread counts keyed by `pageId`, omitting pages with 0 open threads. */
   countOpenPageThreads(): Promise<Record<number, number>>;
+  /** Open threads on `pageId`; 0 for a page that has none or does not exist. */
+  countOpenThreadsOnPage(pageId: number): Promise<number>;
 
   /** Comments on `ticketId` in chronological order (`id ASC`). Fails with `not-found` if missing. */
   listTicketComments(ticketId: number): Promise<TicketComment[]>;

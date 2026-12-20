@@ -59,6 +59,10 @@ export function countOpenPageThreads(project: ProjectHandle): Promise<Record<num
   return storeOf(project).countOpenPageThreads();
 }
 
+export function countOpenThreadsOnPage(project: ProjectHandle, pageId: number): Promise<number> {
+  return storeOf(project).countOpenThreadsOnPage(pageId);
+}
+
 export function listTicketComments(
   project: ProjectHandle,
   ticketId: number,

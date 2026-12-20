@@ -89,7 +89,10 @@ describe("archiving through the CLI", () => {
 
   test("page archive and unarchive write the flag alone", async () => {
     const place = await docs();
-    const before = ok(await run(["page", "show", "4", "--json"], place)) as object;
+    const { openThreads, ...before } = ok(await run(["page", "show", "4", "--json"], place)) as {
+      openThreads: number;
+    };
+    expect(openThreads).toBe(0);
     expect(ok(await run(["page", "archive", "4", "--json"], place))).toEqual({
       ...before,
       archived: true,

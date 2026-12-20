@@ -398,6 +398,15 @@ export function countOpenPageThreads(db: Database): Record<number, number> {
   return counts;
 }
 
+export function countOpenThreadsOnPage(db: Database, pageId: number): number {
+  const row = db
+    .query<{ count: number }, [number]>(
+      "SELECT count(*) AS count FROM page_thread WHERE page_id = ? AND resolved = 0",
+    )
+    .get(pageId);
+  return row?.count ?? 0;
+}
+
 export function listTicketComments(db: Database, ticketId: number): TicketComment[] {
   return db.transaction(() => {
     requireTicket(db, ticketId);

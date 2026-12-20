@@ -47,16 +47,26 @@ export async function pageList(call: Call): Promise<CommandOutput> {
   return { value: pages, text: pageListText(pages) };
 }
 
+function withThreads(openThreads: number, text: string): string {
+  if (openThreads === 0) return text;
+  const head = `threads   ${openThreads} open`;
+  return text === "" ? head : `${head}\n\n${text}`;
+}
+
 export async function pageShow(call: Call): Promise<CommandOutput> {
   const project = call.resolvedProject();
   const page = await getPage(project, await refId(project, "page", call.arg("ref")));
+  const { countOpenThreadsOnPage } = await import("../../service/comments.ts");
+  const openThreads = await countOpenThreadsOnPage(project, page.id);
   const range = linesFlag(call);
-  if (range === undefined) return { value: page, text: page.body ?? "" };
+  if (range === undefined) {
+    return { value: { ...page, openThreads }, text: withThreads(openThreads, page.body ?? "") };
+  }
   const slice = sliceLines(page.body, range, "body");
   const { from, to, total } = slice;
   return {
-    value: { ...page, body: slice.text, lines: { from, to, total } },
-    text: sliceText(slice),
+    value: { ...page, body: slice.text, openThreads, lines: { from, to, total } },
+    text: withThreads(openThreads, sliceText(slice)),
   };
 }
 

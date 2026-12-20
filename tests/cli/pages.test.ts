@@ -21,6 +21,7 @@ interface Page {
   readonly body?: string | null;
   readonly etag: string;
   readonly updated: string;
+  readonly openThreads?: number;
 }
 
 async function showPage(place: Place, name: string): Promise<Page> {
@@ -66,8 +67,9 @@ describe("the JSON contract", () => {
     const empty = ok(await run(["page", "create", "Notes", "--json"], place));
     expect(empty).toMatchObject({ id: 2, name: "Notes", folder: null, body: null });
 
-    expect(ok(await run(["page", "show", "GUIDES/install", "--json"], place))).toEqual(created);
-    expect(ok(await run(["page", "show", "1", "--json"], place))).toEqual(created);
+    const shown = { ...created, openThreads: 0 };
+    expect(ok(await run(["page", "show", "GUIDES/install", "--json"], place))).toEqual(shown);
+    expect(ok(await run(["page", "show", "1", "--json"], place))).toEqual(shown);
 
     expect(ok(await run(["page", "list", "--json"], place))).toEqual([
       withoutBody(created),
@@ -136,7 +138,7 @@ describe("the JSON contract", () => {
 
   test("a rename to the same name, or a move to the same folder, changes nothing", async () => {
     const place = await pages();
-    const before = await showPage(place, "guides/Install");
+    const { openThreads: _, ...before } = await showPage(place, "guides/Install");
     expect(ok(await run(["page", "rename", "1", "Install", "--json"], place))).toEqual(before);
     expect(ok(await run(["page", "move", "1", "--folder", "GUIDES", "--json"], place))).toEqual(
       before,
@@ -175,6 +177,39 @@ describe("the JSON contract", () => {
     });
     expect(databaseHash(place.home)).toBe(before);
     expect((await showPage(place, "Home")).body).toBe("Changed");
+  });
+});
+
+describe("open threads", () => {
+  test("page show counts the open threads, with and without --lines", async () => {
+    const place = await pages();
+    const show = async (...flags: string[]) => {
+      const json = ok(await run(["page", "show", "Home", "--json", ...flags], place));
+      const text = (await run(["page", "show", "Home", ...flags], place)).stdout;
+      return { openThreads: (json as { openThreads: number }).openThreads, text };
+    };
+    expect(await show()).toEqual({ openThreads: 0, text: "Welcome\n" });
+    for (const body of ["Why?", "Since when?", "Who?"]) {
+      const argv = ["page-comment", "create", "Home", "--quote", "Welcome", "--body", body];
+      ok(await run([...argv, "--json"], place));
+    }
+    ok(await run(["page-comment", "resolve", "3", "--json"], place));
+    expect(await show()).toEqual({ openThreads: 2, text: "threads   2 open\n\nWelcome\n" });
+    expect(await show("--lines", "1")).toEqual({
+      openThreads: 2,
+      text: "threads   2 open\n\nlines 1-1 of 1\nWelcome\n",
+    });
+    const lines = ok(await run(["page", "show", "Home", "--lines", "1", "--json"], place));
+    expect(lines).toMatchObject({ body: "Welcome", openThreads: 2, lines: { from: 1, total: 1 } });
+    expect((await run(["page", "show", "guides/Install", "--json"], place)).stdout).toContain(
+      '"openThreads":0',
+    );
+
+    // Emptying the body detaches the open threads; they still count.
+    ok(await run(["page", "update", "3", "--body", "", "--json"], place));
+    expect(await show()).toEqual({ openThreads: 2, text: "threads   2 open\n" });
+    for (const id of ["1", "2"]) ok(await run(["page-comment", "resolve", id, "--json"], place));
+    expect(await show()).toEqual({ openThreads: 0, text: "" });
   });
 });
 

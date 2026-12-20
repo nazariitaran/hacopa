@@ -83,6 +83,7 @@ import type { Store } from "../store.ts";
 import {
   addTicketComment,
   countOpenPageThreads,
+  countOpenThreadsOnPage,
   countTicketComments,
   createPageThread,
   deletePageThread,
@@ -543,6 +544,10 @@ export class SqliteStore implements Store {
 
   async deleteTicketComment(id: number): Promise<TicketCommentDeletion> {
     return deleteTicketComment(this.#db, id);
+  }
+
+  async countOpenThreadsOnPage(pageId: number): Promise<number> {
+    return countOpenThreadsOnPage(this.#db, pageId);
   }
 
   async countTicketComments(ticketId: number): Promise<number> {

@@ -195,17 +195,23 @@ export function commentContract(factory: StoreFactory): void {
           const b = await createPage(store, "Beta");
           await createPage(store, "Gamma");
           expect(await store.countOpenPageThreads()).toEqual({});
+          const onPages = () =>
+            Promise.all([a.id, b.id, 99].map((id) => store.countOpenThreadsOnPage(id)));
+          expect(await onPages()).toEqual([0, 0, 0]);
 
           const t1 = await store.createPageThread(a.id, [anchor("Hello")], "A1", null, NOW);
           await store.createPageThread(a.id, [anchor("world")], "A2", null, NOW);
           const t3 = await store.createPageThread(b.id, [anchor("Hello")], "B1", null, NOW);
           expect(await store.countOpenPageThreads()).toEqual({ [a.id]: 2, [b.id]: 1 });
+          expect(await onPages()).toEqual([2, 1, 0]);
 
           await store.setPageThreadResolved(t3.id, true, LATER);
           expect(await store.countOpenPageThreads()).toEqual({ [a.id]: 2 });
+          expect(await onPages()).toEqual([2, 0, 0]);
 
           await store.deletePageThread(t1.id);
           expect(await store.countOpenPageThreads()).toEqual({ [a.id]: 1 });
+          expect(await onPages()).toEqual([1, 0, 0]);
         });
       });
 

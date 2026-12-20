@@ -7,7 +7,9 @@ search and errors.
 
 A page is `{id, name, folder, body, created, updated, etag, archived}`, unique ignoring case; `folder` is a
 path (`guides/setup`) or `null` at top level (`--folder ""`); `body` is `null` when empty and
-omitted in `page list` (read it with `page show`). `--body -` reads stdin; `page update` replaces
+omitted in `page list` (read it with `page show`). `page show` adds `openThreads`, how many open comment
+threads the page has (a `threads   N open` line above the body in text output, when there are any):
+answers to a page often sit there, so read them with `page-comment list --page <path>`. `--body -` reads stdin; `page update` replaces
 the body. Writes and renames change `etag` (moves do not). A `[[...]]` page link names the page's
 path ignoring case (`[[guides/setup/Next]]`; a top-level page's path is its name), never a name
 alone; renaming or moving a page or folder leaves links to the old path pointing nowhere (`page
@@ -83,6 +85,7 @@ hacopa page-comment resolve 1 --json
 hacopa page-comment list --json
 hacopa page-comment list --page Guide --status all --json
 hacopa page-comment reopen 1 --json
+hacopa page show Guide --json | jq .openThreads
 printf 'Is `~/.config/app.toml` the only place it reads?\n' | hacopa page-comment reply 1 --body - --author Claude --inbox --json
 ```
 
